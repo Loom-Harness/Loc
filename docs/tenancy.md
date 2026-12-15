@@ -392,8 +392,10 @@ ordinary by-id read as the caller: its read gate (`policy { read X requires
 … }`, or the deny literal under `denyByDefault`), then a lookup under its read
 scope.  A row the caller could not read — another tenant's, one the gate
 refuses, one that does not exist — is refused alike, with the same 422.  This
-holds for any target, `crossTenant` and untenanted ones included (there is no
-foreign key across contexts, so existence is checked too).
+holds for any target, `crossTenant` and untenanted ones included (existence is
+checked too; where the two contexts share one database the id also gets a
+foreign key with `ON DELETE RESTRICT`, see
+[`target-language.md`](target-language.md) section 6).
 
 ```ddd
 context Orders {
@@ -404,7 +406,8 @@ context Orders {
 ```
 
 A target the deployable cannot reach — another storage, another deployable —
-cannot be checked.  Under `enforcement: denyByDefault` the model does not
+cannot be checked; the field says `unchecked`
+([`target-language.md`](target-language.md) section 6).  Under `enforcement: denyByDefault` the model does not
 compile (`loom.tenancy-ref-unresolvable`, naming the fixes: host the producer
 beside the writer on its storage, move the reference into the producer's
 context, or carry a value instead of the id); under `opt` a tenant-scoped
@@ -432,7 +435,8 @@ refusal:
 
 A reference persisted by an event-sourced, `shape: document` or `shape:
 embedded` aggregate has no probe: the model
-is refused with `loom.target-unsupported#reference-admission-unrealized`.
+is refused with `loom.target-unsupported#reference-admission-unrealized`
+unless the field is `unchecked`.
 
 ## Event-sourced aggregates — the tenant lives on the stream
 

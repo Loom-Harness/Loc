@@ -798,6 +798,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.heex-handler-name-collision"],
     note: "A bare store-action handler (`onClick: Cart.clear`) now names its own hyphenated event (`store-cart-clear`), which no `snake(action)` clause can spell, so the only cross-surface clause collisions left are page/component action names \u2014 exactly what loom.heex-handler-name-collision refuses.",
   },
+  "src/generator/elixir/migrations-emit.ts#renderEctoStep": {
+    invariant:
+      "`addForeignKey` / `dropForeignKey` are derived only for a cross-context reference `crossContextForeignKeys` admits, and it admits none for a frozen host, which every Elixir deployable is; no .ddd input reaches the throw. (src/ir/plan/cross-context-fk.ts)",
+  },
 
   "src/generator/elixir/realtime-liveview.ts#go": {
     guardedBy: ["loom.toast-message-unsupported"],

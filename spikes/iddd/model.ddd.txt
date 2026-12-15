@@ -1,0 +1,1659 @@
+// SaaSOvation (VaughnVernon/IDDD_Samples) expressed in Loom — modelling spike.
+//
+// One `system` holds all three bounded contexts: an `on(e: Ctx.Event)`
+// subscription across subdomains only resolves when the subdomains sit
+// INSIDE the system block (see FINDINGS.md, papercut P1), and a project may
+// have only one `system`, so the contexts cannot live in separate files.
+// Root-level value objects (the shared kernel) do live in their own file.
+import "./kernel.ddd"
+
+system SaaSOvation {
+  user { id: string  tenantId: string  username: string  role: string  permissions: string[] }
+
+  tenancy by user.tenantId of Tenant
+
+  // Default-deny: every client-reachable command and read must state who may
+  // call it (a `requires`, or a context `policy` rule); upstream has no
+  // authorization on its application services at all.
+  auth {
+    enforcement: denyByDefault
+    provider: keycloak
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: "saasovation"
+      clientSecret: env("OIDC_CLIENT_SECRET")
+      audience: "saasovation-api"
+      scopes: ["openid", "profile"]
+    }
+    sessions: jwt
+    claims: { role: "role", permissions: "realm_access.roles", tenantId: "tenant_id", username: "preferred_username" }
+  }
+
+// IdentityAccess bounded context (upstream: iddd_identityaccess).
+//
+// Loom delegates AUTHENTICATION to an OIDC provider (Keycloak in the generated
+// stack).  What stays in the model is the tenancy/membership half of the
+// upstream context: the Tenant registry, the per-tenant User profile (person,
+// enablement), Groups and Roles, and registration invitations.  Passwords,
+// password strength, encryption and `AuthenticationService` are IdP work and
+// are deliberately NOT modelled (see FINDINGS.md).
+
+  subdomain IdentityAccess {
+    // Who may administer identity.  Upstream's application services check
+    // nothing; the caller's rights come from the IdP's role claims here.
+    permissions { administerPlatform, administerTenant implies viewIdentity, viewIdentity }
+    context Identity {
+      policy {
+        read DeadLetter requires currentUser.role == "ops"
+        write DeadLetter requires currentUser.role == "ops"
+        read Tenant requires currentUser.permissions.contains(permissions.administerPlatform)
+        write Tenant requires currentUser.isSystem || currentUser.permissions.contains(permissions.administerPlatform)
+        read User requires currentUser.permissions.contains(permissions.viewIdentity)
+        write User requires currentUser.isSystem || currentUser.permissions.contains(permissions.administerTenant)
+        read Group requires currentUser.permissions.contains(permissions.viewIdentity)
+        write Group requires currentUser.isSystem || currentUser.permissions.contains(permissions.administerTenant)
+        read Role requires currentUser.permissions.contains(permissions.viewIdentity)
+        write Role requires currentUser.isSystem || currentUser.permissions.contains(permissions.administerTenant)
+      }
+
+
+      // Enablement (identity/Enablement.java): enabled flag + optional window.
+      published valueobject Enablement {
+        enabled: bool
+        startDate: datetime?
+        endDate: datetime?
+        // "The start date must be provided." / "The end date must be provided."
+        invariant enablementWindowIsBothOrNeither: (startDate == null) == (endDate == null)
+        // "Enablement start and/or end date is invalid."
+        invariant enablementStartNotAfterEnd: startDate == null || endDate == null || startDate <= endDate
+      }
+
+      published enum GroupMemberType { UserMember, GroupMember }
+
+      // ----------------------------------------------------------------
+      // Tenant — the tenancy REGISTRY (`tenancy by user.tenantId of Tenant`).
+      // ----------------------------------------------------------------
+      published event TenantProvisioned { tenant: Tenant id }
+      published event TenantActivated { tenant: Tenant id }
+      published event TenantDeactivated { tenant: Tenant id }
+
+      aggregate Tenant with versioned {
+        name: string check tenantNameRequiredAtMost100: name.trim().length >= 1 && name.length <= 100
+        description: string check tenantDescriptionRequiredAtMost100: description.trim().length >= 1 && description.length <= 100
+        active: bool = true
+        contains invitations: RegistrationInvitation[]
+        derived display: string = name
+        unique (name)   // iam.sql: UNIQUE KEY k_name
+
+        entity RegistrationInvitation {
+          invitationId: string check invitationIdRequiredAtMost36: invitationId.length >= 1 && invitationId.length <= 36
+          description: string check invitationDescriptionRequiredAtMost100: description.length >= 1 && description.length <= 100
+          startingOn: datetime?
+          until: datetime?
+          // assertValidInvitationDates
+          invariant invitationIsOpenEndedOrBounded: (startingOn == null) == (until == null)
+          invariant invitationStartsBeforeUntil: startingOn == null || until == null || startingOn <= until
+        }
+
+        // RegistrationInvitation.isIdentifiedBy + isAvailable
+        function isRegistrationAvailableThrough(identifier: string, at: datetime): bool =
+          invitations.any(i => (i.invitationId == identifier || i.description == identifier)
+            && (i.startingOn == null || i.until == null || (i.startingOn <= at && i.until >= at)))
+        function hasInvitation(identifier: string): bool =
+          invitations.any(i => i.invitationId == identifier || i.description == identifier)
+
+        // Tenant(...) constructor.  Founding a tenant must be gated
+        // (loom.tenancy-root-create-ungated); `requires` is only legal as a
+        // body statement of a create, not as a header clause.
+        create(name: string, description: string) {
+          requires currentUser.permissions.contains(permissions.administerPlatform)
+          emit TenantProvisioned { tenant: id }
+        }
+
+        operation activate() {
+          if !active {
+            active := true
+            emit TenantActivated { tenant: id }
+          }
+        }
+
+        operation deactivate() {
+          if active {
+            active := false
+            emit TenantDeactivated { tenant: id }
+          }
+        }
+
+        // "Tenant is not active." (assertStateTrue) is a `when` gate (409).
+        // "Invitation already exists." — the upstream checks availability
+        // by the description; invitationId is caller-supplied (no UUID
+        // generator in the language).
+        operation offerRegistrationInvitation(invitationId: string, description: string) when active {
+          precondition invitationAlreadyExists: !isRegistrationAvailableThrough(description, now())
+          invitations += RegistrationInvitation {
+            invitationId: invitationId, description: description, startingOn: null, until: null
+          }
+        }
+
+        // redefineRegistrationInvitationAs(id).openEnded()
+        operation redefineRegistrationInvitationAsOpenEnded(identifier: string) when active {
+          invitations := invitations.map(i => (i.invitationId == identifier || i.description == identifier)
+            ? RegistrationInvitation { invitationId: i.invitationId, description: i.description, startingOn: null, until: null }
+            : i)
+        }
+
+        // RegistrationInvitation.startingOn(date): "Cannot set starting-on
+        // date after until date."; sets until = date + 1 day as a placeholder.
+        operation invitationStartingOn(identifier: string, startingOn: datetime) when active {
+          precondition cannotSetStartingOnAfterUntil: !invitations.any(i => (i.invitationId == identifier || i.description == identifier) && i.until != null)
+          invitations := invitations.map(i => (i.invitationId == identifier || i.description == identifier)
+            ? RegistrationInvitation { invitationId: i.invitationId, description: i.description, startingOn: startingOn, until: startingOn + days(1) }
+            : i)
+        }
+
+        // RegistrationInvitation.until(date): "Cannot set until date before
+        // setting starting-on date."
+        operation invitationUntil(identifier: string, until: datetime) when active {
+          precondition cannotSetUntilBeforeStartingOn: !invitations.any(i => (i.invitationId == identifier || i.description == identifier) && i.startingOn == null)
+          invitations := invitations.map(i => (i.invitationId == identifier || i.description == identifier)
+            ? RegistrationInvitation { invitationId: i.invitationId, description: i.description, startingOn: i.startingOn, until: until }
+            : i)
+        }
+
+        // withdrawInvitation: NOT gated on active upstream.
+        operation withdrawInvitation(identifier: string) {
+          invitations := invitations.where(i => i.invitationId != identifier && i.description != identifier)
+        }
+      }
+
+      repository Tenants for Tenant { }
+
+      // ----------------------------------------------------------------
+      // User — the per-tenant PERSON/profile.  The credential half
+      // (password, changePassword, the weak-password / same-as-username /
+      // unchanged-password rules, encryption) lives in the identity
+      // provider and is not modelled.  `username` is the IdP username.
+      // ----------------------------------------------------------------
+      published event UserRegistered { user: User id, username: string, name: FullName, email: EmailAddress }
+      published event UserEnablementChanged { user: User id, username: string, enablement: Enablement }
+      published event PersonNameChanged { user: User id, username: string, name: FullName, occurredOn: datetime }
+      published event PersonContactInformationChanged { user: User id, username: string, contactInformation: ContactInformation, occurredOn: datetime }
+
+      aggregate User with tenantOwned, versioned {
+        username: string immutable check usernameIs3To250: username.length >= 3 && username.length <= 250
+        enablement: Enablement
+        // Person is a separate entity upstream (with its own tenantId and a
+        // back-pointer to User); here its two value objects sit on the root.
+        name: FullName
+        contactInformation: ContactInformation
+        unique (tenantId, username)
+        derived display: string = username
+
+        // Enablement.isEnablementEnabled: enabled and not time-expired.
+        function isEnabled(at: datetime): bool =
+          enablement.enabled && (enablement.startDate == null || enablement.endDate == null
+            || (enablement.startDate <= at && enablement.endDate >= at))
+
+        create(username: string, enablement: Enablement, name: FullName, contactInformation: ContactInformation) {
+          emit UserRegistered { user: id, username: username, name: name, email: contactInformation.emailAddress }
+        }
+
+        operation defineEnablement(enablement: Enablement) {
+          this.enablement := enablement
+          emit UserEnablementChanged { user: id, username: username, enablement: enablement }
+        }
+
+        operation changePersonalName(name: FullName) {
+          this.name := name
+          emit PersonNameChanged { user: id, username: username, name: name, occurredOn: now() }
+        }
+
+        operation changePersonalContactInformation(contactInformation: ContactInformation) {
+          this.contactInformation := contactInformation
+          emit PersonContactInformationChanged { user: id, username: username, contactInformation: contactInformation, occurredOn: now() }
+        }
+      }
+
+      repository Users for User { }
+
+      // ----------------------------------------------------------------
+      // Group — a set of GroupMembers (users or nested groups).
+      // ----------------------------------------------------------------
+      valueobject GroupMember {
+        name: string check memberNameRequiredAtMost100: name.trim().length >= 1 && name.length <= 100
+        type: GroupMemberType
+      }
+
+      published event GroupProvisioned { group: Group id, name: string }
+      published event GroupUserAdded { group: Group id, groupName: string, username: string }
+      published event GroupUserRemoved { group: Group id, groupName: string, username: string }
+      published event GroupGroupAdded { group: Group id, groupName: string, nestedGroupName: string }
+      published event GroupGroupRemoved { group: Group id, groupName: string, nestedGroupName: string }
+
+      aggregate Group with tenantOwned, versioned {
+        name: string check groupNameRequiredAtMost100: name.trim().length >= 1 && name.length <= 100
+        description: string check groupDescriptionRequiredAtMost250: description.trim().length >= 1 && description.length <= 250
+        members: GroupMember[]
+        unique (tenantId, name)
+        // "The group name has an invalid format." — an internal (role
+        // backing) group name must end in a UUID.
+        invariant internalGroupNameEndsInUuid: !name.startsWith("ROLE-INTERNAL-GROUP: ")
+          || name.matches("^ROLE-INTERNAL-GROUP: [0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+        derived display: string = name
+        function isInternalGroup(): bool = name.startsWith("ROLE-INTERNAL-GROUP: ")
+        function hasMember(memberName: string, type: GroupMemberType): bool =
+          members.any(m => m.name == memberName && m.type == type)
+
+        // Tenant.provisionGroup — "Tenant is not active." is checked by the
+        // workflow `provisionGroup` (the tenant is another aggregate).
+        create(name: string, description: string)
+
+        // addUser(User): "User is not enabled." and "Wrong tenant for this
+        // group." need the User — checked by workflow `addUserToGroup`
+        // (the tenant check is reference admission there).
+        operation addUser(username: string) {
+          if !hasMember(username, UserMember) {
+            members += GroupMember { name: username, type: UserMember }
+            if !isInternalGroup() {
+              emit GroupUserAdded { group: id, groupName: name, username: username }
+            }
+          }
+        }
+
+        operation removeUser(username: string) {
+          if hasMember(username, UserMember) {
+            members -= GroupMember { name: username, type: UserMember }
+            if !isInternalGroup() {
+              emit GroupUserRemoved { group: id, groupName: name, username: username }
+            }
+          }
+        }
+
+        // addGroup(Group, GroupMemberService): "Group recurrsion." needs a
+        // recursive walk over other Group aggregates — the extern handler
+        // `AddGroupToGroup` runs it, then calls this operation.
+        operation addGroup(nestedGroupName: string) {
+          precondition groupCannotContainItself: nestedGroupName != name
+          if !hasMember(nestedGroupName, GroupMember) {
+            members += GroupMember { name: nestedGroupName, type: GroupMember }
+            if !isInternalGroup() {
+              emit GroupGroupAdded { group: id, groupName: name, nestedGroupName: nestedGroupName }
+            }
+          }
+        }
+
+        operation removeGroup(nestedGroupName: string) {
+          if hasMember(nestedGroupName, GroupMember) {
+            members -= GroupMember { name: nestedGroupName, type: GroupMember }
+            if !isInternalGroup() {
+              emit GroupGroupRemoved { group: id, groupName: name, nestedGroupName: nestedGroupName }
+            }
+          }
+        }
+      }
+
+      repository Groups for Group { }
+
+      // ----------------------------------------------------------------
+      // Role — named role backed by an internal group (access/Role.java).
+      // ----------------------------------------------------------------
+      published event RoleProvisioned { role: Role id, name: string }
+      published event UserAssignedToRole {
+        role: Role id
+        roleName: string
+        username: string
+        firstName: string
+        lastName: string
+        emailAddress: string
+        occurredOn: datetime
+      }
+      published event UserUnassignedFromRole { role: Role id, roleName: string, username: string, occurredOn: datetime }
+      published event GroupAssignedToRole { role: Role id, roleName: string, groupName: string }
+      published event GroupUnassignedFromRole { role: Role id, roleName: string, groupName: string }
+
+      aggregate Role with tenantOwned, versioned {
+        name: string check roleNameRequiredAtMost250: name.trim().length >= 1 && name.length <= 250
+        description: string check roleDescriptionRequiredAtMost250: description.trim().length >= 1 && description.length <= 250
+        supportsNesting: bool = false
+        // Upstream Role OWNS a Group object ("ROLE-INTERNAL-GROUP: <uuid>")
+        // persisted inside the Role.  A Loom aggregate cannot hold another
+        // aggregate, so the internal group's members are held directly.
+        members: GroupMember[]
+        unique (tenantId, name)
+        derived display: string = name
+
+        create(name: string, description: string, supportsNesting: bool)
+
+        // "User must not be null." / "Wrong tenant for this user." — the
+        // User is loaded by the workflow (reference admission scopes it).
+        operation assignUser(username: string, firstName: string, lastName: string, emailAddress: string) {
+          if !members.any(m => m.name == username && m.type == UserMember) {
+            members += GroupMember { name: username, type: UserMember }
+          }
+          emit UserAssignedToRole {
+            role: id, roleName: name, username: username,
+            firstName: firstName, lastName: lastName, emailAddress: emailAddress,
+            occurredOn: now()
+          }
+        }
+
+        operation unassignUser(username: string) {
+          members := members.where(m => !(m.name == username && m.type == UserMember))
+          emit UserUnassignedFromRole { role: id, roleName: name, username: username, occurredOn: now() }
+        }
+
+        // "This role does not support group nesting." (assertStateTrue).
+        // The internal group's own "Group recurrsion." check is the extern
+        // handler's job (see AssignGroupToRole).
+        operation assignGroup(groupName: string) when supportsNesting {
+          if !members.any(m => m.name == groupName && m.type == GroupMember) {
+            members += GroupMember { name: groupName, type: GroupMember }
+          }
+          emit GroupAssignedToRole { role: id, roleName: name, groupName: groupName }
+        }
+
+        operation unassignGroup(groupName: string) when supportsNesting {
+          members := members.where(m => !(m.name == groupName && m.type == GroupMember))
+          emit GroupUnassignedFromRole { role: id, roleName: name, groupName: groupName }
+        }
+      }
+
+      repository Roles for Role { }
+
+      // ---- multi-aggregate application services ----
+
+      // Tenant.provisionGroup: "Tenant is not active."
+      // Upstream publishes every identity event to a RabbitMQ exchange
+      // (NotificationService + RabbitMQ publisher).  The consumers live on
+      // another deployable, so the events must ride a broker channel.
+      channel IdentityEvents {
+        carries: [UserAssignedToRole, UserUnassignedFromRole, PersonNameChanged, PersonContactInformationChanged]
+        delivery: queue
+        retention: work
+      }
+
+      workflow provisionGroup {
+        create(tenant: Tenant id, name: string, description: string): Group id {
+          requires currentUser.permissions.contains(permissions.administerTenant)
+          let t = Tenants.get(tenant)
+          precondition groupTenantIsNotActive: t.active
+          let g = Group.create(name: name, description: description)
+          emit GroupProvisioned { group: g.id, name: name }
+          return g.id
+        }
+      }
+
+      // Tenant.provisionRole: "Tenant is not active."
+      workflow provisionRole {
+        create(tenant: Tenant id, name: string, description: string, supportsNesting: bool): Role id {
+          requires currentUser.permissions.contains(permissions.administerTenant)
+          let t = Tenants.get(tenant)
+          precondition roleTenantIsNotActive: t.active
+          let r = Role.create(name: name, description: description, supportsNesting: supportsNesting)
+          emit RoleProvisioned { role: r.id, name: name }
+          return r.id
+        }
+      }
+
+      // Tenant.registerUser(invitation, username, password, enablement,
+      // person): "Tenant is not active." + the invitation must be available.
+      // Upstream returns null (no user) when the invitation is unavailable;
+      // here it is a refusal.  The new User is stamped with the CALLER's
+      // tenant, not `tenant` — see FINDINGS (tenancy).
+      workflow registerUser {
+        create(tenant: Tenant id, invitation: string, username: string, enablement: Enablement, name: FullName, contactInformation: ContactInformation): User id {
+          requires currentUser.id != ""   // self-service: any signed-in caller holding a valid invitation
+          let t = Tenants.get(tenant)
+          precondition registrationTenantIsNotActive: t.active
+          precondition registrationNotAvailable: t.isRegistrationAvailableThrough(invitation, now())
+          let u = User.create(username: username, enablement: enablement, name: name, contactInformation: contactInformation)
+          return u.id
+        }
+      }
+
+      // Role.assignUser(User) / Group.addUser(User): "User is not enabled."
+      workflow assignUserToRole {
+        create(role: Role id, user: User id) {
+          requires currentUser.permissions.contains(permissions.administerTenant)
+          let r = Roles.get(role)
+          let u = Users.get(user)
+          precondition roleUserIsNotEnabled: u.isEnabled(now())
+          r.assignUser(u.username, u.name.firstName, u.name.lastName, u.contactInformation.emailAddress.address)
+        }
+      }
+
+      workflow unassignUserFromRole {
+        create(role: Role id, user: User id) {
+          requires currentUser.permissions.contains(permissions.administerTenant)
+          let r = Roles.get(role)
+          let u = Users.get(user)
+          r.unassignUser(u.username)
+        }
+      }
+
+      workflow addUserToGroup {
+        create(group: Group id, user: User id) {
+          requires currentUser.permissions.contains(permissions.administerTenant)
+          let g = Groups.get(group)
+          let u = Users.get(user)
+          precondition groupUserIsNotEnabled: u.isEnabled(now())
+          g.addUser(u.username)
+        }
+      }
+
+      workflow removeUserFromGroup {
+        create(group: Group id, user: User id) {
+          requires currentUser.permissions.contains(permissions.administerTenant)
+          let g = Groups.get(group)
+          let u = Users.get(user)
+          g.removeUser(u.username)
+        }
+      }
+
+      // GroupMemberService.isMemberGroup: the recursive "Group recurrsion."
+      // walk loads Group aggregates by name, recursively.  No Loom body can
+      // recurse over a repository, so the whole command is hand-written.
+      commandHandler AddGroupToGroup(group: Group id, nestedGroup: Group id) extern;
+      commandHandler AssignGroupToRole(role: Role id, group: Group id) extern;
+
+      // AuthorizationService.isUserInRole / Group.isMember / Role.isInRole:
+      // enabled user, direct member or member of a nested group (recursive).
+      queryHandler IsUserInRole(username: string, roleName: string): bool extern;
+      queryHandler IsGroupMember(group: Group id, username: string): bool extern;
+
+      // TenantProvisioningService.provisionTenant: create the tenant,
+      // offer+consume an "init" invitation, register "admin" INSIDE the new
+      // tenant, provision the Administrator role and assign the admin.
+      workflow provisionTenant {
+        create(name: string, description: string, adminName: FullName, contact: ContactInformation): Tenant id {
+          requires currentUser.permissions.contains(permissions.administerPlatform)
+          let t = Tenant.create(name: name, description: description)
+          // The admin User and Role must belong to the NEW tenant `t.id`,
+          // but tenantOwned stamps tenantId from the CALLER's claim, and
+          // `with organizationContext.org = t.id { … }` does not parse yet.
+          let admin = User.create(
+            username: "admin",
+            enablement: Enablement { enabled: true, startDate: null, endDate: null },
+            name: adminName,
+            contactInformation: contact)
+          let adminRole = Role.create(name: "Administrator", description: "Default " + t.name + " administrator.", supportsNesting: true)
+          adminRole.assignUser(admin.username, adminName.firstName, adminName.lastName, contact.emailAddress.address)
+          emit TenantProvisioned { tenant: t.id }
+          return t.id
+        }
+      }
+    }
+  }
+
+  // AgilePM bounded context (upstream: iddd_agilepm, "ProjectOvation").
+  subdomain AgilePM {
+    // The upstream Scrum roles, as permissions (ScrumProductOwner implies
+    // ScrumTeamMember's rights).
+    permissions { scrumProductOwner implies scrumTeamMember, scrumTeamMember }
+
+    // ------------------------------------------------------------------
+    // Team: ProductOwner / TeamMember, mirrored from IdentityAccess role
+    // assignments (the upstream's RabbitMQ*Listener anti-corruption layer).
+    // ------------------------------------------------------------------
+    context Team {
+      policy {
+        read ProductOwner requires currentUser.permissions.contains(permissions.scrumTeamMember)
+        write ProductOwner requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumProductOwner)
+        read TeamMember requires currentUser.permissions.contains(permissions.scrumTeamMember)
+        write TeamMember requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumProductOwner)
+        read Team requires currentUser.permissions.contains(permissions.scrumTeamMember)
+        write Team requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumProductOwner)
+      }
+
+
+      // MemberChangeTracker: guards against out-of-order notifications by
+      // remembering when each attribute last changed.
+      valueobject MemberChangeTracker {
+        emailAddressChangedOn: datetime
+        enablingOn: datetime
+        nameChangedOn: datetime
+        function canChangeEmailAddress(asOf: datetime): bool = emailAddressChangedOn < asOf
+        function canChangeName(asOf: datetime): bool = nameChangedOn < asOf
+        function canToggleEnabling(asOf: datetime): bool = enablingOn < asOf
+      }
+
+      // team/Member.java — abstract base.  Loom forbids behaviour on an
+      // abstract base (loom.abstract-aggregate-behavior), so the four change
+      // operations are written out twice, once per subtype.
+      abstract aggregate Member inheritanceUsing: ownTable with tenantOwned, versioned {
+        username: string check usernameIsValid: username.trim().length > 0 && username.length <= 250
+        firstName: string? check firstNameIsShort: firstName == null || firstName.length <= 50
+        lastName: string? check lastNameIsShort: lastName == null || lastName.length <= 50
+        emailAddress: string? check emailIsShort: emailAddress == null || emailAddress.length <= 100
+        enabled: bool = true
+        changeTracker: MemberChangeTracker
+        unique (tenantId, username)
+        derived display: string = username
+      }
+
+      aggregate ProductOwner extends Member inheritanceUsing: ownTable {
+        create(username: string, firstName: string?, lastName: string?, emailAddress: string?, changeTracker: MemberChangeTracker)
+
+        operation changeEmailAddress(emailAddress: string, asOf: datetime) {
+          if changeTracker.canChangeEmailAddress(asOf) && this.emailAddress != emailAddress {
+            this.emailAddress := emailAddress
+            changeTracker := MemberChangeTracker { emailAddressChangedOn: asOf, enablingOn: changeTracker.enablingOn, nameChangedOn: changeTracker.nameChangedOn }
+          }
+        }
+        operation changeName(firstName: string, lastName: string, asOf: datetime) {
+          if changeTracker.canChangeName(asOf) {
+            this.firstName := firstName
+            this.lastName := lastName
+            changeTracker := MemberChangeTracker { emailAddressChangedOn: changeTracker.emailAddressChangedOn, enablingOn: changeTracker.enablingOn, nameChangedOn: asOf }
+          }
+        }
+        operation enable(asOf: datetime) {
+          if changeTracker.canToggleEnabling(asOf) {
+            enabled := true
+            changeTracker := MemberChangeTracker { emailAddressChangedOn: changeTracker.emailAddressChangedOn, enablingOn: asOf, nameChangedOn: changeTracker.nameChangedOn }
+          }
+        }
+        operation disable(asOf: datetime) {
+          if changeTracker.canToggleEnabling(asOf) {
+            enabled := false
+            changeTracker := MemberChangeTracker { emailAddressChangedOn: changeTracker.emailAddressChangedOn, enablingOn: asOf, nameChangedOn: changeTracker.nameChangedOn }
+          }
+        }
+      }
+
+      aggregate TeamMember extends Member inheritanceUsing: ownTable {
+        create(username: string, firstName: string?, lastName: string?, emailAddress: string?, changeTracker: MemberChangeTracker)
+
+        operation changeEmailAddress(emailAddress: string, asOf: datetime) {
+          if changeTracker.canChangeEmailAddress(asOf) && this.emailAddress != emailAddress {
+            this.emailAddress := emailAddress
+            changeTracker := MemberChangeTracker { emailAddressChangedOn: asOf, enablingOn: changeTracker.enablingOn, nameChangedOn: changeTracker.nameChangedOn }
+          }
+        }
+        operation changeName(firstName: string, lastName: string, asOf: datetime) {
+          if changeTracker.canChangeName(asOf) {
+            this.firstName := firstName
+            this.lastName := lastName
+            changeTracker := MemberChangeTracker { emailAddressChangedOn: changeTracker.emailAddressChangedOn, enablingOn: changeTracker.enablingOn, nameChangedOn: asOf }
+          }
+        }
+        operation enable(asOf: datetime) {
+          if changeTracker.canToggleEnabling(asOf) {
+            enabled := true
+            changeTracker := MemberChangeTracker { emailAddressChangedOn: changeTracker.emailAddressChangedOn, enablingOn: asOf, nameChangedOn: changeTracker.nameChangedOn }
+          }
+        }
+        operation disable(asOf: datetime) {
+          if changeTracker.canToggleEnabling(asOf) {
+            enabled := false
+            changeTracker := MemberChangeTracker { emailAddressChangedOn: changeTracker.emailAddressChangedOn, enablingOn: asOf, nameChangedOn: changeTracker.nameChangedOn }
+          }
+        }
+      }
+
+      // team/Team.java
+      aggregate Team with tenantOwned, versioned {
+        name: string check teamNameRequiredAtMost100: name.trim().length > 0 && name.length <= 100
+        productOwner: ProductOwner id?
+        teamMembers: TeamMember id[]
+        derived display: string = name
+        create(name: string, productOwner: ProductOwner id?)
+        // "Product owner must be of the same tenant." — reference admission
+        // refuses another tenant's id like a missing one (automatic).
+        operation assignProductOwner(owner: ProductOwner id) { productOwner := owner }
+        operation assignTeamMember(member: TeamMember id) { teamMembers += member }
+        operation removeTeamMember(member: TeamMember id) { teamMembers -= member }
+        function isTeamMember(member: TeamMember id): bool = teamMembers.contains(member)
+      }
+
+      // Upstream asserts "same tenant" by hand in Team, Product, BacklogItem,
+      // Task, Release, Sprint.  Here the read scope does it; this test pins it.
+      test "another tenant cannot read acme's team" as { tenantId: "acme" } {
+        let t = Team.create(name: "Core", productOwner: null)
+        as { tenantId: "beta" }
+        let r = Team.find(t.id)
+        expect(r).toBeNull()
+      }
+
+      repository ProductOwners for ProductOwner { }
+      repository TeamMembers for TeamMember { }
+      repository Teams for Team { }
+
+      // ---- Anti-corruption layer: IdentityAccess -> Team ----
+      // RabbitMQTeamMemberEnablerListener: UserAssignedToRole for the two
+      // Scrum roles enables (or creates) the matching member.
+      workflow TeamMemberEnabler {
+        on(e: Identity.UserAssignedToRole) {
+          if e.roleName == "ScrumProductOwner" {
+            if let po = ProductOwners.findBy(username: e.username) {
+              po.enable(e.occurredOn)
+            } else {
+              let created = ProductOwner.create(
+                username: e.username, firstName: e.firstName, lastName: e.lastName,
+                emailAddress: e.emailAddress,
+                changeTracker: MemberChangeTracker { emailAddressChangedOn: e.occurredOn, enablingOn: e.occurredOn, nameChangedOn: e.occurredOn })
+            }
+          } else if e.roleName == "ScrumTeamMember" {
+            if let tm = TeamMembers.findBy(username: e.username) {
+              tm.enable(e.occurredOn)
+            } else {
+              let created = TeamMember.create(
+                username: e.username, firstName: e.firstName, lastName: e.lastName,
+                emailAddress: e.emailAddress,
+                changeTracker: MemberChangeTracker { emailAddressChangedOn: e.occurredOn, enablingOn: e.occurredOn, nameChangedOn: e.occurredOn })
+            }
+          }
+        }
+      }
+
+      // RabbitMQTeamMemberDisablerListener: UserUnassignedFromRole.
+      workflow TeamMemberDisabler {
+        on(e: Identity.UserUnassignedFromRole) {
+          if e.roleName == "ScrumProductOwner" {
+            if let po = ProductOwners.findBy(username: e.username) { po.disable(e.occurredOn) }
+          } else if e.roleName == "ScrumTeamMember" {
+            if let tm = TeamMembers.findBy(username: e.username) { tm.disable(e.occurredOn) }
+          }
+        }
+      }
+
+      // RabbitMQTeamMemberNameChangedListener: PersonNameChanged.
+      workflow TeamMemberNameChanged {
+        on(e: Identity.PersonNameChanged) {
+          if let po = ProductOwners.findBy(username: e.username) { po.changeName(e.name.firstName, e.name.lastName, e.occurredOn) }
+          if let tm = TeamMembers.findBy(username: e.username) { tm.changeName(e.name.firstName, e.name.lastName, e.occurredOn) }
+        }
+      }
+
+      // RabbitMQTeamMemberEmailAddressChangedListener: PersonContactInformationChanged.
+      workflow TeamMemberEmailChanged {
+        on(e: Identity.PersonContactInformationChanged) {
+          if let po = ProductOwners.findBy(username: e.username) { po.changeEmailAddress(e.contactInformation.emailAddress.address, e.occurredOn) }
+          if let tm = TeamMembers.findBy(username: e.username) { tm.changeEmailAddress(e.contactInformation.emailAddress.address, e.occurredOn) }
+        }
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Products: Product, BacklogItem (+Task), Release, Sprint.
+    // ------------------------------------------------------------------
+    context Products {
+      policy {
+        read DeadLetter requires currentUser.role == "ops"
+        write DeadLetter requires currentUser.role == "ops"
+        read Product requires currentUser.permissions.contains(permissions.scrumTeamMember)
+        write Product requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumProductOwner)
+        read BacklogItem requires currentUser.permissions.contains(permissions.scrumTeamMember)
+        write BacklogItem requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumTeamMember)
+        read Release requires currentUser.permissions.contains(permissions.scrumTeamMember)
+        write Release requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumProductOwner)
+        read Sprint requires currentUser.permissions.contains(permissions.scrumTeamMember)
+        // Team members commit items to a sprint (commitBacklogItemToSprint calls
+        // Sprint.commit), so the Sprint write gate admits them; scheduling a
+        // sprint stays product-owner-only through the scheduleSprint workflow.
+        write Sprint requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumTeamMember)
+      }
+
+
+      published enum DiscussionAvailability { AddOnNotEnabled, Failed, NotRequested, Ready, Requested }
+      enum BacklogItemStatus { Planned, Scheduled, Committed, Done, Removed }
+      enum BacklogItemType { Feature, Enhancement, Defect, Foundation, Integration }
+      enum TaskStatus { NotStarted, InProgress, Impeded, Done }
+      enum StoryPoints { Zero, One, Two, Three, Five, Eight, Thirteen, Twenty, Forty, OneHundred }
+
+      // ProductDiscussion / BacklogItemDiscussion (identical shapes upstream):
+      // availability + DiscussionDescriptor (an id, "UNDEFINED" when none).
+      valueobject DiscussionRef {
+        availability: DiscussionAvailability
+        descriptor: string = "UNDEFINED"
+        function isReady(): bool = availability == Ready
+        function isRequested(): bool = availability == Requested
+        function isUndefined(): bool = descriptor == "UNDEFINED"
+      }
+
+      // BusinessPriorityRatings: four 1..9 ratings (assertArgumentRange).
+      valueobject BusinessPriorityRatings {
+        benefit: int check benefitBetween1And9: benefit >= 1 && benefit <= 9
+        penalty: int check penaltyBetween1And9: penalty >= 1 && penalty <= 9
+        cost: int check costBetween1And9: cost >= 1 && cost <= 9
+        risk: int check riskBetween1And9: risk >= 1 && risk <= 9
+        function totalValue(): int = benefit + penalty
+      }
+
+      valueobject BusinessPriorityTotals {
+        totalBenefit: int
+        totalPenalty: int
+        totalValue: int
+        totalCost: int
+        totalRisk: int
+      }
+
+      // ================= Product =================
+      published event ProductCreated {
+        product: Product id
+        productOwner: Team.ProductOwner id
+        name: string
+        description: string
+        requestingDiscussion: bool
+      }
+      published event ProductDiscussionRequested { product: Product id, productOwner: Team.ProductOwner id, name: string, description: string, requestingDiscussion: bool }
+      event ProductDiscussionInitiated { product: Product id, availability: DiscussionAvailability, descriptor: string }
+      event ProductBacklogItemPlanned { product: Product id, backlogItem: BacklogItem id, summary: string, category: string, itemType: BacklogItemType, storyPoints: StoryPoints }
+      event ProductReleaseScheduled { product: Product id, release: Release id, name: string, description: string, begins: datetime, ends: datetime }
+      event ProductSprintScheduled { product: Product id, sprint: Sprint id, name: string, goals: string, begins: datetime, ends: datetime }
+
+      aggregate Product with tenantOwned, versioned, auditable {
+        name: string check nameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
+        description: string check descriptionMustBeProvidedAndAtMost500: description.trim().length > 0 && description.length <= 500
+        // "The productOwner must have the same tenant." — reference admission.
+        productOwner: Team.ProductOwner id
+        discussion: DiscussionRef
+        discussionInitiationId: string? check initiationIdAtMost100: discussionInitiationId == null || discussionInitiationId.length <= 100
+        // TimeConstrainedProcessTracker state, folded onto the product.
+        discussionInitiatedAt: datetime?
+        contains backlogItems: ProductBacklogItem[]
+        derived display: string = name
+
+        entity ProductBacklogItem {
+          backlogItem: BacklogItem id
+          ordering: int
+        }
+
+        create(name: string, description: string, productOwner: Team.ProductOwner id, discussion: DiscussionRef) {
+          // ProductDiscussion.fromAvailability: "Cannot be created ready."
+          precondition discussionCannotBeCreatedReady: discussion.availability != Ready
+          emit ProductCreated {
+            product: id, productOwner: productOwner, name: name, description: description,
+            requestingDiscussion: discussion.availability == Requested
+          }
+        }
+
+        operation changeProductOwner(owner: Team.ProductOwner id) {
+          if productOwner != owner { productOwner := owner }
+        }
+
+        operation requestDiscussion(availability: DiscussionAvailability) {
+          if !discussion.isReady() {
+            precondition requestedDiscussionCannotBeReady: availability != Ready
+            discussion := DiscussionRef { availability: availability, descriptor: "UNDEFINED" }
+            emit ProductDiscussionRequested {
+              product: id, productOwner: productOwner, name: name, description: description,
+              requestingDiscussion: availability == Requested
+            }
+          }
+        }
+
+        operation startDiscussionInitiation(initiationId: string) {
+          if !discussion.isReady() {
+            discussionInitiationId := initiationId
+            discussionInitiatedAt := now()
+          }
+        }
+
+        operation failDiscussionInitiation() {
+          if !discussion.isReady() {
+            discussionInitiationId := null
+            discussion := DiscussionRef { availability: Failed, descriptor: "UNDEFINED" }
+          }
+        }
+
+        operation initiateDiscussion(descriptor: string) {
+          if discussion.isRequested() {
+            // ProductDiscussion.nowReady: "The discussion descriptor must be defined."
+            precondition discussionDescriptorMustBeDefined: descriptor != "UNDEFINED"
+            discussion := DiscussionRef { availability: Ready, descriptor: descriptor }
+            emit ProductDiscussionInitiated { product: id, availability: Ready, descriptor: descriptor }
+          }
+        }
+
+        // plannedProductBacklogItem: same tenant (reference admission) and
+        // "The backlog item must belong to product." (checked by the caller
+        // workflow, which has the BacklogItem loaded).
+        operation plannedProductBacklogItem(item: BacklogItem id) {
+          // upstream holds a Set: adding an item twice is a no-op
+          if !backlogItems.any(b => b.backlogItem == item) {
+            backlogItems += ProductBacklogItem { backlogItem: item, ordering: backlogItems.count + 1 }
+          }
+        }
+
+        // reorderFrom: renumber every part (collection rebuilt with map).
+        operation reorderFrom(item: BacklogItem id, ordering: int) {
+          backlogItems := backlogItems.map(p => ProductBacklogItem {
+            backlogItem: p.backlogItem,
+            ordering: p.backlogItem == item ? ordering : (p.ordering >= ordering ? p.ordering + 1 : p.ordering)
+          })
+        }
+      }
+
+      // ================= BacklogItem =================
+      event BacklogItemCommitted { backlogItem: BacklogItem id, sprint: Sprint id }
+      event BacklogItemUncommitted { backlogItem: BacklogItem id, sprint: Sprint id }
+      event BacklogItemScheduled { backlogItem: BacklogItem id, release: Release id }
+      event BacklogItemUnscheduled { backlogItem: BacklogItem id, release: Release id }
+      event BacklogItemMarkedAsRemoved { backlogItem: BacklogItem id }
+      event BacklogItemStatusChanged { backlogItem: BacklogItem id, status: BacklogItemStatus }
+      event BacklogItemSummarized { backlogItem: BacklogItem id, summary: string }
+      event BacklogItemStoryTold { backlogItem: BacklogItem id, story: string }
+      event BacklogItemCategoryChanged { backlogItem: BacklogItem id, category: string }
+      event BacklogItemTypeChanged { backlogItem: BacklogItem id, itemType: BacklogItemType }   // upstream field `type`: renamed, Loom emits it over the event discriminator (TS1117)
+      event BacklogItemStoryPointsAssigned { backlogItem: BacklogItem id, storyPoints: StoryPoints }
+      event BusinessPriorityAssigned { backlogItem: BacklogItem id, ratings: BusinessPriorityRatings }
+      published event BacklogItemDiscussionRequested { product: Product id, backlogItem: BacklogItem id, requestingDiscussion: bool }
+      event BacklogItemDiscussionInitiated { backlogItem: BacklogItem id, availability: DiscussionAvailability, descriptor: string }
+      event TaskDefined { backlogItem: BacklogItem id, task: string, volunteer: Team.TeamMember id, name: string, description: string, hoursRemaining: int }
+      event TaskDescribed { backlogItem: BacklogItem id, task: string, description: string }
+      event TaskRenamed { backlogItem: BacklogItem id, task: string, name: string }
+      event TaskVolunteerAssigned { backlogItem: BacklogItem id, task: string, volunteer: Team.TeamMember id }
+      event TaskRemoved { backlogItem: BacklogItem id, task: string }
+      event TaskStatusChanged { backlogItem: BacklogItem id, task: string, status: TaskStatus }
+      event TaskHoursRemainingEstimated { backlogItem: BacklogItem id, task: string, hoursRemaining: int }
+
+      aggregate BacklogItem with tenantOwned, versioned, auditable {
+        product: Product id immutable
+        summary: string check summaryMustBeProvidedAndAtMost100: summary.trim().length > 0 && summary.length <= 100
+        story: string? check storyAtMost65000: story == null || story.length <= 65000
+        category: string check categoryMustBeProvidedAndAtMost25: category.trim().length > 0 && category.length <= 25
+        type: BacklogItemType
+        status: BacklogItemStatus = Planned
+        storyPoints: StoryPoints
+        businessPriority: BusinessPriorityRatings?
+        associatedIssueId: string?
+        // BacklogItemDiscussion is a value object upstream, always
+        // NOT_REQUESTED at construction.  A value-object default is refused
+        // (loom.create-param-required-omitted: not a compile-time constant)
+        // and a create body cannot assign, so the VO is flattened.
+        discussionAvailability: DiscussionAvailability = NotRequested
+        discussionDescriptor: string = "UNDEFINED"
+        discussionInitiationId: string? check itemInitiationIdAtMost100: discussionInitiationId == null || discussionInitiationId.length <= 100
+        release: Release id?
+        sprint: Sprint id?
+        contains tasks: Task[]
+        // Upstream nests EstimationLogEntry inside Task (each entry also
+        // carries its taskId).  A part inside a part cannot be appended to
+        // from the root (no `+=` through a selected part, no list `+`), so
+        // the log is held at the root, keyed by the task.
+        contains estimationLog: EstimationLogEntry[]
+        derived display: string = summary
+
+        // Upstream TaskId is a generated UUID.  A part's implicit id cannot be
+        // carried through a rebuild (a part literal takes no `id`), so tasks
+        // are addressed by a caller-supplied key.
+        entity Task {
+          taskKey: string
+          volunteer: Team.TeamMember id
+          name: string check taskNameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
+          description: string check taskDescriptionMustBeProvidedAndAtMost65000: description.trim().length > 0 && description.length <= 65000
+          hoursRemaining: int
+          status: TaskStatus
+        }
+
+        entity EstimationLogEntry {
+          taskKey: string
+          date: date
+          hoursRemaining: int
+        }
+
+        function isCommittedToSprint(): bool = sprint != null
+        function isScheduledForRelease(): bool = release != null
+        function isDone(): bool = status == Done
+        function isPlanned(): bool = status == Planned
+        function isRemoved(): bool = status == Removed
+        function hasBusinessPriority(): bool = businessPriority != null
+        function totalTaskHoursRemaining(): int = tasks.sum(t => t.hoursRemaining)
+        function anyTaskHoursRemaining(): bool = totalTaskHoursRemaining() > 0
+        function hasTask(key: string): bool = tasks.any(t => t.taskKey == key)
+        // StoryPoints.pointValue(): an enum with per-constant behaviour.
+        function pointValue(): int =
+          match {
+            storyPoints == Zero => 0, storyPoints == One => 1, storyPoints == Two => 2,
+            storyPoints == Three => 3, storyPoints == Five => 5, storyPoints == Eight => 8,
+            storyPoints == Thirteen => 13, storyPoints == Twenty => 20, storyPoints == Forty => 40,
+            else => 100
+          }
+
+        create(product: Product id, summary: string, category: string, type: BacklogItemType, storyPoints: StoryPoints)
+
+        operation associateWithIssue(issueId: string) {
+          if associatedIssueId == null { associatedIssueId := issueId }
+        }
+
+        operation assignBusinessPriority(ratings: BusinessPriorityRatings) {
+          businessPriority := ratings
+          emit BusinessPriorityAssigned { backlogItem: id, ratings: ratings }
+        }
+
+        operation assignStoryPoints(points: StoryPoints) {
+          storyPoints := points
+          emit BacklogItemStoryPointsAssigned { backlogItem: id, storyPoints: points }
+        }
+
+        operation changeCategory(category: string) {
+          this.category := category
+          emit BacklogItemCategoryChanged { backlogItem: id, category: category }
+        }
+
+        operation changeType(type: BacklogItemType) {
+          this.type := type
+          emit BacklogItemTypeChanged { backlogItem: id, itemType: type }
+        }
+
+        operation summarize(summary: string) {
+          this.summary := summary
+          emit BacklogItemSummarized { backlogItem: id, summary: summary }
+        }
+
+        operation tellStory(story: string) {
+          this.story := story
+          emit BacklogItemStoryTold { backlogItem: id, story: story }
+        }
+
+        // ---- discussion (same protocol as Product) ----
+        operation requestDiscussion(availability: DiscussionAvailability) {
+          if discussionAvailability != Ready {
+            precondition itemRequestedDiscussionCannotBeReady: availability != Ready
+            discussionAvailability := availability
+            discussionDescriptor := "UNDEFINED"
+            emit BacklogItemDiscussionRequested { product: product, backlogItem: id, requestingDiscussion: availability == Requested }
+          }
+        }
+        operation startDiscussionInitiation(initiationId: string) {
+          if discussionAvailability != Ready { discussionInitiationId := initiationId }
+        }
+        operation failDiscussionInitiation() {
+          if discussionAvailability != Ready {
+            discussionInitiationId := null
+            discussionAvailability := Failed
+            discussionDescriptor := "UNDEFINED"
+          }
+        }
+        operation initiateDiscussion(descriptor: string) {
+          if discussionAvailability == Requested {
+            precondition itemDiscussionDescriptorMustBeDefined: descriptor != "UNDEFINED"
+            discussionAvailability := Ready
+            discussionDescriptor := descriptor
+            emit BacklogItemDiscussionInitiated { backlogItem: id, availability: Ready, descriptor: descriptor }
+          }
+        }
+
+        // ---- scheduling (release) ----
+        // scheduleFor(Release): "Release must be of same tenant" is reference
+        // admission; "Release must be of same product." needs the Release
+        // loaded, so it is a precondition of the calling workflow.
+        operation scheduleFor(target: Release id) {
+          if release != null && release != target {
+            // inline unscheduleFromRelease()
+            precondition mustFirstUncommit: sprint == null
+            status := Planned
+            emit BacklogItemUnscheduled { backlogItem: id, release: release }
+          }
+          if status == Planned { status := Scheduled }
+          release := target
+          emit BacklogItemScheduled { backlogItem: id, release: target }
+        }
+
+        operation unscheduleFromRelease() {
+          precondition mustUncommitBeforeUnscheduling: sprint == null
+          precondition notScheduledForRelease: release != null
+          status := Planned
+          // `precondition release != null` does not narrow `release` (P3).
+          if release != null { emit BacklogItemUnscheduled { backlogItem: id, release: release } }
+          release := null
+        }
+
+        // ---- commitment (sprint) ----
+        operation commitTo(target: Sprint id) {
+          precondition mustBeScheduledForRelease: release != null
+          if sprint != null && sprint != target {
+            // inline uncommitFromSprint()
+            emit BacklogItemUncommitted { backlogItem: id, sprint: sprint }
+            status := Scheduled
+          }
+          // elevateStatusWith(COMMITTED): only a Scheduled item moves up.
+          if status == Scheduled { status := Committed }
+          sprint := target
+          emit BacklogItemCommitted { backlogItem: id, sprint: target }
+        }
+
+        operation uncommitFromSprint() {
+          precondition notCurrentlyCommitted: sprint != null
+          status := Scheduled
+          if sprint != null { emit BacklogItemUncommitted { backlogItem: id, sprint: sprint } }
+          sprint := null
+        }
+
+        operation markAsRemoved() {
+          precondition alreadyRemovedNotOutstanding: status != Removed
+          precondition alreadyDoneNotOutstanding: status != Done
+          // An `if x != null` block that also assigns x does not narrow x (P3),
+          // so each emit sits in its own block before the assignment.
+          if sprint != null {
+            emit BacklogItemUncommitted { backlogItem: id, sprint: sprint }
+            status := Scheduled
+          }
+          sprint := null
+          if release != null {
+            emit BacklogItemUnscheduled { backlogItem: id, release: release }
+            status := Planned
+          }
+          release := null
+          status := Removed
+          emit BacklogItemMarkedAsRemoved { backlogItem: id }
+        }
+
+        // ---- tasks ----
+        // "The volunteer must be of the same tenant." — reference admission.
+        operation defineTask(key: string, volunteer: Team.TeamMember id, name: string, description: string, hoursRemaining: int) {
+          precondition taskKeyMustBeUnique: !hasTask(key)
+          tasks += Task {
+            taskKey: key, volunteer: volunteer, name: name, description: description,
+            hoursRemaining: hoursRemaining, status: NotStarted
+          }
+          emit TaskDefined { backlogItem: id, task: key, volunteer: volunteer, name: name, description: description, hoursRemaining: hoursRemaining }
+        }
+
+        operation removeTask(key: string) {
+          precondition removedTaskDoesNotExist: hasTask(key)
+          tasks -= tasks.where(t => t.taskKey == key).first
+          emit TaskRemoved { backlogItem: id, task: key }
+        }
+
+        // Upstream: task(key).changeStatus(s).  Assigning through a selected
+        // part is refused (loom.assign-through-local-unsupported), so every
+        // task mutation rebuilds the collection with one part replaced.
+        operation changeTaskStatus(key: string, status: TaskStatus) {
+          precondition statusTaskDoesNotExist: hasTask(key)
+          tasks := tasks.map(t => t.taskKey == key
+            ? Task { taskKey: t.taskKey, volunteer: t.volunteer, name: t.name, description: t.description, hoursRemaining: t.hoursRemaining, status: status }
+            : t)
+          emit TaskStatusChanged { backlogItem: id, task: key, status: status }
+        }
+
+        operation describeTask(key: string, description: string) {
+          precondition describedTaskDoesNotExist: hasTask(key)
+          tasks := tasks.map(t => t.taskKey == key
+            ? Task { taskKey: t.taskKey, volunteer: t.volunteer, name: t.name, description: description, hoursRemaining: t.hoursRemaining, status: t.status }
+            : t)
+          emit TaskDescribed { backlogItem: id, task: key, description: description }
+        }
+
+        operation renameTask(key: string, name: string) {
+          precondition renamedTaskDoesNotExist: hasTask(key)
+          tasks := tasks.map(t => t.taskKey == key
+            ? Task { taskKey: t.taskKey, volunteer: t.volunteer, name: name, description: t.description, hoursRemaining: t.hoursRemaining, status: t.status }
+            : t)
+          emit TaskRenamed { backlogItem: id, task: key, name: name }
+        }
+
+        operation assignTaskVolunteer(key: string, volunteer: Team.TeamMember id) {
+          precondition volunteerTaskDoesNotExist: hasTask(key)
+          tasks := tasks.map(t => t.taskKey == key
+            ? Task { taskKey: t.taskKey, volunteer: volunteer, name: t.name, description: t.description, hoursRemaining: t.hoursRemaining, status: t.status }
+            : t)
+          emit TaskVolunteerAssigned { backlogItem: id, task: key, volunteer: volunteer }
+        }
+
+        // estimateTaskHoursRemaining = Task.estimateHoursRemaining (hours,
+        // task status, estimation log) + the backlog item's own status rule.
+        operation estimateTaskHoursRemaining(key: string, hours: int) {
+          precondition estimatedTaskDoesNotExist: hasTask(key)
+          precondition hoursRemainingIsIllegal: hours >= 0
+          let task = tasks.where(t => t.taskKey == key).first
+          if hours != task.hoursRemaining {
+            let newStatus = hours == 0 && task.status != TaskStatus.Done ? TaskStatus.Done
+              : (hours > 0 && task.status != TaskStatus.InProgress ? TaskStatus.InProgress : task.status)
+            tasks := tasks.map(t => t.taskKey == key
+              ? Task { taskKey: t.taskKey, volunteer: t.volunteer, name: t.name, description: t.description, hoursRemaining: hours, status: newStatus }
+              : t)
+            emit TaskHoursRemainingEstimated { backlogItem: id, task: key, hoursRemaining: hours }
+            if newStatus != task.status {
+              emit TaskStatusChanged { backlogItem: id, task: key, status: newStatus }
+            }
+            // logEstimation: update today's entry for this task, else append.
+            if estimationLog.any(l => l.taskKey == key && l.date == today()) {
+              estimationLog := estimationLog.map(l => l.taskKey == key && l.date == today()
+                ? EstimationLogEntry { taskKey: l.taskKey, date: l.date, hoursRemaining: hours }
+                : l)
+            } else {
+              estimationLog += EstimationLogEntry { taskKey: key, date: today(), hoursRemaining: hours }
+            }
+          }
+          if hours == 0 {
+            if !anyTaskHoursRemaining() {
+              status := Done
+              emit BacklogItemStatusChanged { backlogItem: id, status: Done }
+            }
+          } else if status == Done {
+            // regress to the logical previous state
+            if sprint != null {
+              status := Committed
+            } else if release != null {
+              status := Scheduled
+            } else {
+              status := Planned
+            }
+            emit BacklogItemStatusChanged { backlogItem: id, status: status }
+          }
+        }
+      }
+
+      // ================= Release / Sprint =================
+      aggregate Release with tenantOwned, versioned {
+        product: Product id immutable
+        name: string check releaseNameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
+        description: string check releaseDescriptionAtMost500: description.length <= 500
+        begins: datetime
+        ends: datetime
+        archived: bool = false
+        contains backlogItems: ScheduledBacklogItem[]
+        invariant releaseMustNotEndBeforeItBegins: ends >= begins
+        derived display: string = name
+
+        entity ScheduledBacklogItem {
+          backlogItem: BacklogItem id
+          ordering: int
+        }
+
+        create(product: Product id, name: string, description: string, begins: datetime, ends: datetime)
+
+        // upstream method `archived(boolean)` shares the field name: one member namespace
+        operation archive(archived: bool) { this.archived := archived }
+        operation describeAs(description: string) { this.description := description }
+        operation rename(name: string) { this.name := name }
+        operation nowBeginsOn(begins: datetime) { this.begins := begins }
+        operation nowEndsOn(ends: datetime) { this.ends := ends }
+        // "Must have same tenants." — reference admission; "Must have same
+        // products." — precondition in the calling workflow.
+        operation schedule(item: BacklogItem id) {
+          // upstream holds a Set: adding an item twice is a no-op
+          if !backlogItems.any(b => b.backlogItem == item) {
+            backlogItems += ScheduledBacklogItem { backlogItem: item, ordering: backlogItems.count + 1 }
+          }
+        }
+        operation unschedule(item: BacklogItem id) {
+          backlogItems := backlogItems.where(s => s.backlogItem != item)
+        }
+        operation reorderFrom(item: BacklogItem id, ordering: int) {
+          backlogItems := backlogItems.map(s => ScheduledBacklogItem {
+            backlogItem: s.backlogItem,
+            ordering: s.backlogItem == item ? ordering : (s.ordering >= ordering ? s.ordering + 1 : s.ordering)
+          })
+        }
+      }
+
+      aggregate Sprint with tenantOwned, versioned {
+        product: Product id immutable
+        name: string check sprintNameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
+        goals: string check goalsAtMost500: goals.length <= 500
+        retrospective: string? check retrospectiveAtMost5000: retrospective == null || retrospective.length <= 5000
+        begins: datetime
+        ends: datetime
+        contains backlogItems: CommittedBacklogItem[]
+        invariant sprintMustNotEndBeforeItBegins: ends >= begins
+        derived display: string = name
+
+        entity CommittedBacklogItem {
+          backlogItem: BacklogItem id
+          ordering: int
+        }
+
+        create(product: Product id, name: string, goals: string, begins: datetime, ends: datetime)
+
+        operation adjustGoals(goals: string) { this.goals := goals }
+        operation captureRetrospectiveMeetingResults(retrospective: string) { this.retrospective := retrospective }
+        operation rename(name: string) { this.name := name }
+        operation nowBeginsOn(begins: datetime) { this.begins := begins }
+        operation nowEndsOn(ends: datetime) { this.ends := ends }
+        operation commit(item: BacklogItem id) {
+          // upstream holds a Set: adding an item twice is a no-op
+          if !backlogItems.any(b => b.backlogItem == item) {
+            backlogItems += CommittedBacklogItem { backlogItem: item, ordering: backlogItems.count + 1 }
+          }
+        }
+        operation uncommit(item: BacklogItem id) {
+          backlogItems := backlogItems.where(c => c.backlogItem != item)
+        }
+        operation reorderFrom(item: BacklogItem id, ordering: int) {
+          backlogItems := backlogItems.map(c => CommittedBacklogItem {
+            backlogItem: c.backlogItem,
+            ordering: c.backlogItem == item ? ordering : (c.ordering >= ordering ? c.ordering + 1 : c.ordering)
+          })
+        }
+      }
+
+      repository Products for Product { }
+      repository BacklogItems for BacklogItem { }
+      repository Releases for Release { }
+      repository Sprints for Sprint { }
+
+      // BacklogItemRepository.allOutstandingProductBacklogItems
+      criterion OutstandingForProduct(p: Product id) of BacklogItem =
+        this.product == p && this.status != Done && this.status != Removed
+
+      // BusinessPriorityCalculator — a READING domain service.
+      domainService BusinessPriorityCalculator {
+        operation businessPriorityTotals(p: Product id): BusinessPriorityTotals {
+          let items = BacklogItems.all(OutstandingForProduct(p))
+          // `.where(i => i.businessPriority != null)` does not narrow the
+          // element type, so every read repeats the null test.
+          let benefit = items.sum(i => i.businessPriority != null ? i.businessPriority.benefit : 0)
+          let penalty = items.sum(i => i.businessPriority != null ? i.businessPriority.penalty : 0)
+          return BusinessPriorityTotals {
+            totalBenefit: benefit,
+            totalPenalty: penalty,
+            totalValue: benefit + penalty,
+            totalCost: items.sum(i => i.businessPriority != null ? i.businessPriority.cost : 0),
+            totalRisk: items.sum(i => i.businessPriority != null ? i.businessPriority.risk : 0)
+          }
+        }
+      }
+
+      // ---- Application-service orchestration (Product's factory methods) ----
+
+      // Product.planBacklogItem + Product.plannedProductBacklogItem.
+      channel ProductEvents {
+        carries: ProductCreated
+        delivery: queue
+        retention: work
+      }
+
+      workflow planBacklogItem {
+        create(product: Product id, summary: string, category: string, type: BacklogItemType, storyPoints: StoryPoints): BacklogItem id {
+          requires currentUser.permissions.contains(permissions.scrumProductOwner)
+          let p = Products.get(product)
+          let item = BacklogItem.create(
+            product: product, summary: summary, category: category, type: type,
+            storyPoints: storyPoints)
+          p.plannedProductBacklogItem(item.id)
+          emit ProductBacklogItemPlanned { product: product, backlogItem: item.id, summary: summary, category: category, itemType: type, storyPoints: storyPoints }
+          return item.id
+        }
+      }
+
+      workflow scheduleRelease {
+        create(product: Product id, name: string, description: string, begins: datetime, ends: datetime): Release id {
+          requires currentUser.permissions.contains(permissions.scrumProductOwner)
+          let p = Products.get(product)
+          let r = Release.create(product: product, name: name, description: description, begins: begins, ends: ends)
+          emit ProductReleaseScheduled { product: product, release: r.id, name: name, description: description, begins: begins, ends: ends }
+          return r.id
+        }
+      }
+
+      workflow scheduleSprint {
+        create(product: Product id, name: string, goals: string, begins: datetime, ends: datetime): Sprint id {
+          requires currentUser.permissions.contains(permissions.scrumProductOwner)
+          let p = Products.get(product)
+          let s = Sprint.create(product: product, name: name, goals: goals, begins: begins, ends: ends)
+          emit ProductSprintScheduled { product: product, sprint: s.id, name: name, goals: goals, begins: begins, ends: ends }
+          return s.id
+        }
+      }
+
+      // BacklogItem.scheduleFor(release) + Release.schedule(item).
+      workflow scheduleBacklogItemForRelease transactional {
+        create(item: BacklogItem id, release: Release id) {
+          requires currentUser.permissions.contains(permissions.scrumProductOwner)
+          let b = BacklogItems.get(item)
+          let r = Releases.get(release)
+          precondition releaseMustBeOfSameProduct: r.product == b.product
+          b.scheduleFor(release)
+          r.schedule(item)
+        }
+      }
+
+      // BacklogItem.commitTo(sprint) + Sprint.commit(item).
+      workflow commitBacklogItemToSprint transactional {
+        create(item: BacklogItem id, sprint: Sprint id) {
+          requires currentUser.permissions.contains(permissions.scrumTeamMember)
+          let b = BacklogItems.get(item)
+          let s = Sprints.get(sprint)
+          precondition sprintMustBeOfSameProduct: s.product == b.product
+          b.commitTo(sprint)
+          s.commit(item)
+        }
+      }
+
+      // Sprint.uncommit(item) + BacklogItem.uncommitFromSprint().
+      workflow uncommitBacklogItemFromSprint transactional {
+        create(item: BacklogItem id, sprint: Sprint id) {
+          requires currentUser.permissions.contains(permissions.scrumTeamMember)
+          let b = BacklogItems.get(item)
+          let s = Sprints.get(sprint)
+          precondition uncommitSprintMustBeOfSameProduct: s.product == b.product
+          b.uncommitFromSprint()
+          s.uncommit(item)
+        }
+      }
+
+      // ---- AgilePM <-> Collaboration (the "product discussion" process) ----
+
+      // RabbitMQProductDiscussionRequestedListener, agilepm half: before
+      // asking Collaboration, remember the correlation id on the product.
+      workflow ProductDiscussionRequestedListener {
+        on(e: ProductCreated) {
+          if e.requestingDiscussion {
+            let p = Products.get(e.product)
+            p.startDiscussionInitiation(string(e.product))
+          }
+        }
+      }
+
+      // RabbitMQDiscussionStartedListener: DiscussionStarted carries the
+      // product's discussionInitiationId as its exclusive owner (an opaque
+      // string in Collaboration's language) — translated back here.
+      criterion ProductByDiscussionInitiation(initiation: string) of Product =
+        this.discussionInitiationId == initiation
+
+      // ProductDiscussionRequestTimedOut / TimeConstrainedProcessTracker:
+      // a requested discussion that Collaboration never confirmed is failed
+      // after a timeout.  (Upstream also retries N times before timing out.)
+      event DiscussionTimeoutTick { at: datetime }
+      channel Ticks { carries: DiscussionTimeoutTick }
+      criterion DiscussionInitiationTimedOut(before: datetime) of Product =
+        this.discussion.availability == Requested && this.discussionInitiatedAt != null && this.discussionInitiatedAt < before
+      retrieval TimedOutDiscussions(before: datetime) of Product { where: DiscussionInitiationTimedOut(before) }
+
+      workflow DiscussionTimeoutSweep {
+        on(t: DiscussionTimeoutTick) {
+          // The timer has no tenant (loom.timer-tenant-read), so the sweep
+          // must read across tenants explicitly (loom.tenancy-filter-bypass).
+          let due = Products.all(TimedOutDiscussions(t.at - minutes(5))) ignoring tenantOwned
+          for p in due { p.failDiscussionInitiation() }
+        }
+      }
+
+      workflow DiscussionStartedListener {
+        on(e: Forums.DiscussionStartedNotice) {
+          if let p = Products.find(ProductByDiscussionInitiation(e.exclusiveOwner ?? "")) {
+            p.initiateDiscussion(string(e.discussion))
+          }
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Collaboration (upstream: iddd_collaboration) — the Forum part.
+  // Forum, Discussion and Post are EventSourcedRootEntity upstream;
+  // here they are `persistedAs: eventLog` with `apply` folds.
+  // ------------------------------------------------------------------
+  subdomain Collaboration {
+    permissions { moderate implies collaborate, collaborate }
+    context Forums {
+      policy {
+        read DeadLetter requires currentUser.role == "ops"
+        write DeadLetter requires currentUser.role == "ops"
+        read Forum requires currentUser.permissions.contains(permissions.collaborate)
+        read Discussion requires currentUser.permissions.contains(permissions.collaborate)
+        read Post requires currentUser.permissions.contains(permissions.collaborate)
+      }
+
+
+      // Author / Creator / Moderator / Owner / Participant are five
+      // identical Collaborator subclasses upstream (identity, name, email).
+      published valueobject Collaborator {
+        identity: string
+        name: string
+        emailAddress: string
+      }
+
+      published event ForumStarted { forum: Forum id, creator: Collaborator, moderator: Collaborator, subject: string, description: string, exclusiveOwner: string? }
+      event ForumSubjectChanged { forum: Forum id, subject: string }
+      event ForumDescriptionChanged { forum: Forum id, description: string }
+      event ForumModeratorChanged { forum: Forum id, moderator: Collaborator }
+      event ForumClosed { forum: Forum id }
+      event ForumReopened { forum: Forum id }
+
+      aggregate Forum persistedAs: eventLog with tenantOwned {
+        creator: Collaborator
+        moderator: Collaborator
+        subject: string
+        description: string
+        exclusiveOwner: string?
+        closed: bool
+
+        function isModeratedBy(m: Collaborator): bool = moderator == m
+
+        create(creator: Collaborator, moderator: Collaborator, subject: string, description: string, exclusiveOwner: string?) {
+          precondition forumSubjectRequired: subject.trim().length > 0
+          precondition forumDescriptionRequired: description.trim().length > 0
+          emit ForumStarted { forum: id, creator: creator, moderator: moderator, subject: subject, description: description, exclusiveOwner: exclusiveOwner }
+        }
+        operation assignModerator(moderator: Collaborator) when !closed {
+          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+          emit ForumModeratorChanged { forum: id, moderator: moderator }
+        }
+        operation changeDescription(description: string) when !closed {
+          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+          precondition changedDescriptionRequired: description.trim().length > 0
+          emit ForumDescriptionChanged { forum: id, description: description }
+        }
+        operation changeSubject(subject: string) when !closed {
+          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+          precondition changedSubjectRequired: subject.trim().length > 0
+          emit ForumSubjectChanged { forum: id, subject: subject }
+        }
+        operation close() when !closed {
+          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+          emit ForumClosed { forum: id }
+        }
+        operation reopen() when closed {
+          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+          emit ForumReopened { forum: id }
+        }
+
+        apply(e: ForumStarted) {
+          creator := e.creator
+          moderator := e.moderator
+          subject := e.subject
+          description := e.description
+          exclusiveOwner := e.exclusiveOwner
+          closed := false
+        }
+        apply(e: ForumSubjectChanged) { subject := e.subject }
+        apply(e: ForumDescriptionChanged) { description := e.description }
+        apply(e: ForumModeratorChanged) { moderator := e.moderator }
+        apply(e: ForumClosed) { closed := true }
+        apply(e: ForumReopened) { closed := false }
+      }
+
+      published event DiscussionStarted { discussion: Discussion id, forum: string, author: Collaborator, subject: string, exclusiveOwner: string? }
+      event DiscussionClosed { discussion: Discussion id }
+      event DiscussionReopened { discussion: Discussion id }
+
+      // `forum: Forum id` is refused on an event-sourced tenantOwned
+      // aggregate (loom.target-unsupported: reference admission cannot run),
+      // so the references below are opaque strings.
+      aggregate Discussion persistedAs: eventLog with tenantOwned {
+        forum: string
+        author: Collaborator
+        subject: string
+        exclusiveOwner: string?
+        closed: bool
+
+        create(forum: string, author: Collaborator, subject: string, exclusiveOwner: string?) {
+          precondition discussionSubjectRequired: subject.trim().length > 0
+          emit DiscussionStarted { discussion: id, forum: forum, author: author, subject: subject, exclusiveOwner: exclusiveOwner }
+        }
+        operation close() when !closed {
+          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+          emit DiscussionClosed { discussion: id }
+        }
+        operation reopen() when closed {
+          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+          emit DiscussionReopened { discussion: id }
+        }
+
+        apply(e: DiscussionStarted) {
+          forum := e.forum
+          author := e.author
+          subject := e.subject
+          exclusiveOwner := e.exclusiveOwner
+          closed := false
+        }
+        apply(e: DiscussionClosed) { closed := true }
+        apply(e: DiscussionReopened) { closed := false }
+      }
+
+      event PostedToDiscussion { post: Post id, forum: string, discussion: string, replyTo: string?, author: Collaborator, subject: string, bodyText: string, occurredOn: datetime }
+      event PostContentAltered { post: Post id, subject: string, bodyText: string, occurredOn: datetime }
+
+      aggregate Post persistedAs: eventLog with tenantOwned {
+        forum: string
+        discussion: string
+        replyTo: string?
+        author: Collaborator
+        subject: string
+        bodyText: string
+        createdOn: datetime = now()
+        changedOn: datetime = now()
+
+        create(forum: string, discussion: string, replyTo: string?, author: Collaborator, subject: string, bodyText: string) {
+          precondition postSubjectRequired: subject.trim().length > 0
+          precondition postBodyRequired: bodyText.trim().length > 0
+          emit PostedToDiscussion { post: id, forum: forum, discussion: discussion, replyTo: replyTo, author: author, subject: subject, bodyText: bodyText, occurredOn: now() }
+        }
+        // alterPostContent is `protected` upstream: only Forum.moderatePost
+        // calls it.  Loom has no package-private operation; see moderatePost.
+        operation alterPostContent(subject: string, bodyText: string) {
+          requires currentUser.isSystem || currentUser.permissions.contains(permissions.moderate)
+          precondition alteredSubjectRequired: subject.trim().length > 0
+          precondition alteredBodyRequired: bodyText.trim().length > 0
+          emit PostContentAltered { post: id, subject: subject, bodyText: bodyText, occurredOn: now() }
+        }
+
+        apply(e: PostedToDiscussion) {
+          forum := e.forum
+          discussion := e.discussion
+          replyTo := e.replyTo
+          author := e.author
+          subject := e.subject
+          bodyText := e.bodyText
+          createdOn := e.occurredOn
+          changedOn := e.occurredOn
+        }
+        apply(e: PostContentAltered) {
+          subject := e.subject
+          bodyText := e.bodyText
+          changedOn := e.occurredOn
+        }
+      }
+
+      repository Forums for Forum { }
+      repository Discussions for Discussion { }
+      repository Posts for Post { }
+
+      // Forum.startDiscussionFor: "Forum is closed." then a new Discussion.
+      // An event-sourced aggregate's events cannot ride a broker channel on
+      // node (loom.target-unsupported), so a relay reaction re-announces
+      // DiscussionStarted as a workflow-level event the channel can carry.
+      published event DiscussionStartedNotice { discussion: Discussion id, forum: string, subject: string, exclusiveOwner: string? }
+      workflow DiscussionStartedRelay {
+        on(e: DiscussionStarted) {
+          emit DiscussionStartedNotice { discussion: e.discussion, forum: e.forum, subject: e.subject, exclusiveOwner: e.exclusiveOwner }
+        }
+      }
+      channel ForumEvents {
+        carries: DiscussionStartedNotice
+        delivery: queue
+        retention: work
+      }
+
+      workflow startDiscussion {
+        create(forum: Forum id, author: Collaborator, subject: string): Discussion id {
+          requires currentUser.permissions.contains(permissions.collaborate)
+          let f = Forums.get(forum)
+          precondition forumIsClosed: !f.closed
+          // startDiscussion(...) delegates to startDiscussionFor(..., null).
+          let d = Discussion.create(forum: string(forum), author: author, subject: subject, exclusiveOwner: null)
+          return d.id
+        }
+      }
+
+      // Discussion.post(...): "Discussion is closed" is NOT checked upstream.
+      workflow postToDiscussion {
+        create(discussion: Discussion id, replyTo: Post id?, author: Collaborator, subject: string, bodyText: string): Post id {
+          requires currentUser.permissions.contains(permissions.collaborate)
+          let d = Discussions.get(discussion)
+          let p = Post.create(forum: d.forum, discussion: string(discussion), replyTo: replyTo != null ? string(replyTo) : null, author: author, subject: subject, bodyText: bodyText)
+          return p.id
+        }
+      }
+
+      // Forum.moderatePost(post, moderator, subject, body).
+      workflow moderatePost {
+        create(forum: Forum id, post: Post id, moderator: Collaborator, subject: string, bodyText: string) {
+          requires currentUser.permissions.contains(permissions.moderate)
+          let f = Forums.get(forum)
+          let p = Posts.get(post)
+          precondition forumIsClosedForModeration: !f.closed
+          precondition notAPostOfThisForum: p.forum == string(forum)
+          precondition notTheModerator: f.isModeratedBy(moderator)
+          p.alterPostContent(subject, bodyText)
+        }
+      }
+
+      // ExclusiveDiscussionCreationListener: AgilePM asked for a product
+      // discussion (ProductCreated with requestingDiscussion) — start an
+      // exclusive forum plus its discussion.  Upstream this hop is a
+      // COMMAND message (CreateExclusiveDiscussion) over RabbitMQ.
+      workflow ExclusiveDiscussionCreation {
+        on(e: Products.ProductCreated) {
+          if e.requestingDiscussion {
+            let owner = Collaborator { identity: string(e.productOwner), name: "", emailAddress: "" }
+            let f = Forum.create(creator: owner, moderator: owner,
+              subject: "ProjectOvation Forum: " + e.name, description: e.description,
+              exclusiveOwner: string(e.product))
+            let d = Discussion.create(forum: string(f.id), author: owner,
+              subject: e.name, exclusiveOwner: string(e.product))
+          }
+        }
+      }
+    }
+  }
+
+  api IdentityApi from IdentityAccess
+  api AgilePMApi from AgilePM
+  api CollaborationApi from Collaboration
+
+  storage pg { type: postgres }
+  storage bus { type: rabbitmq }
+  channelSource identityBus { for: IdentityEvents, use: bus }
+  channelSource productBus { for: ProductEvents, use: bus }
+  channelSource forumBus { for: ForumEvents, use: bus }
+  timerSource discussionTimeouts { for: DiscussionTimeoutTick, cron: "*/1 * * * *" }
+  resource identityState { for: Identity, kind: state, use: pg }
+  resource teamState { for: Team, kind: state, use: pg }
+  resource productsState { for: Products, kind: state, use: pg }
+  resource forumsLog { for: Forums, kind: eventLog, use: pg }
+
+  deployable identity {
+    platform: node
+    contexts: [Identity]
+    dataSources: [identityState]
+    channels: [identityBus]
+    serves: IdentityApi
+    port: 4001
+    auth: required
+  }
+
+  deployable agilepm {
+    platform: node
+    contexts: [Team, Products]
+    dataSources: [teamState, productsState]
+    channels: [identityBus, productBus, forumBus]
+    serves: AgilePMApi
+    port: 4002
+    auth: required
+  }
+
+  deployable collaboration {
+    platform: node
+    contexts: [Forums]
+    dataSources: [forumsLog]
+    channels: [productBus, forumBus]
+    serves: CollaborationApi
+    port: 4003
+    auth: required
+  }
+}

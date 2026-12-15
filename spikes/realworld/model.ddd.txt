@@ -1,0 +1,491 @@
+// RealWorld "Conduit" (gothinkster/realworld), CONTRACT-FAITHFUL attempt.
+// Goal: serve specs/api/openapi.yml as closely as today's Loom allows.
+// Every place the wire still differs is marked `WIRE:`; every simplification
+// is marked `SIMPLIFIED:`. Findings: spikes/realworld/FINDINGS.md.
+// The Loom-native design is spikes/realworld/native.ddd.
+system Conduit {
+
+  // RealWorld issues its own JWT from POST /users/login and reads
+  // `Authorization: Token <jwt>`. Loom verifies OIDC bearer tokens only.
+  // WIRE: the scheme is `Bearer`, and the token comes from the IdP.
+  user {
+    id: string
+  }
+  auth {
+    enforcement: opt
+    provider: keycloak
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+      audience: env("OIDC_AUDIENCE")
+    }
+  }
+
+  subdomain Social {
+    // One context: `exists` may only quantify over an aggregate of the same
+    // context (loom.exists-cross-context), and the feed filter quantifies
+    // over Follow from Article.
+    context Blog {
+
+      // ---- Aggregates ----------------------------------------------------
+
+      // Named `Profile`, not `User`: an aggregate called `User` silently takes
+      // over the principal type that `auditable` stamps (`createdBy: User id`),
+      // which then becomes a uuid FK to this table filled with the OIDC subject.
+      aggregate Profile {
+        subject: string                 // the OIDC `sub` that owns this profile
+        username: string
+        email: string
+        bio: string?
+        image: string?
+        unique (subject)
+        unique (username)
+        unique (email)
+        derived display: string = username
+
+        create(subject: string, username: string, email: string) {
+          requires subject == currentUser.id
+          precondition usernameNotBlank: username.trim().length > 0
+          precondition emailNotBlank: email.trim().length > 0
+          // SIMPLIFIED: RealWorld wants `format: email` → 422 "is invalid";
+          // there is no email type or regex intrinsic, so "contains @" stands in.
+          precondition emailIsValid: email.contains("@")
+        }
+
+        // PUT /user: every field optional; absent keeps the value.
+        // SIMPLIFIED: an explicit `"bio": null` and an absent `bio` are the
+        // same here (merge-patch semantics are not expressible).
+        operation updateProfile(newUsername: string?, newEmail: string?, newBio: string?, newImage: string?) {
+          requires subject == currentUser.id
+          username := newUsername ?? username
+          email := newEmail ?? email
+          bio := newBio ?? bio
+          image := newImage ?? image
+        }
+      }
+      repository Profiles for Profile { }
+
+      // A follow edge. The follower is the caller's OIDC subject (stamped), so
+      // the feed criterion compares it with `currentUser.id` directly.
+      aggregate Follow {
+        followerSubject: string managed
+        followee: Profile id
+        unique (followerSubject, followee)
+        create(followee: Profile id) { }
+        stamp onCreate { followerSubject := currentUser.id }
+        destroy {
+          requires followerSubject == currentUser.id
+        }
+      }
+      repository Follows for Follow { }
+
+      aggregate Article with auditable {
+        slug: string managed
+        title: string
+        description: string
+        body: string
+        tagList: string[]
+        author: Profile id
+        favoritedBy: Profile id[]
+        derived favoritesCount: int = favoritedBy.count
+        derived display: string = title
+        unique (slug)
+
+        // SIMPLIFIED: RealWorld requires distinct slugs for duplicate titles
+        // (errors_articles.hurl "Duplicate titles are allowed"). A stamp cannot
+        // read the row id or a sequence, so a duplicate title answers 409 here.
+        function slugOf(): string = title.trim().toLower().replace(" ", "-")
+        stamp onCreate { slug := slugOf() }
+        stamp onUpdate { slug := slugOf() }
+
+        // Each lifecycle member below is also mounted on the derived
+        // /api/articles routes, so each carries its own ownership gate.
+        create(title: string, description: string, body: string, tagList: string[], author: Profile id) {
+          requires exists Profile as p where p.id == author && p.subject == currentUser.id
+          precondition titleNotBlank: title.trim().length > 0
+          precondition descriptionNotBlank: description.trim().length > 0
+          precondition bodyNotBlank: body.trim().length > 0
+        }
+
+        operation edit(newTitle: string?, newDescription: string?, newBody: string?, newTags: string[]?) {
+          requires exists Profile as p where p.id == this.author && p.subject == currentUser.id
+          // A named precondition in an operation also works around an emitter
+          // bug: with named preconditions only in `create` bodies, the node
+          // kernel's DomainError lacks the code/params arguments they pass.
+          precondition titleStaysNonBlank: (newTitle ?? title).trim().length > 0
+          title := newTitle ?? title
+          description := newDescription ?? description
+          body := newBody ?? body
+          tagList := newTags ?? tagList
+        }
+
+        operation favorite(by: Profile id) {
+          requires exists Profile as p where p.id == by && p.subject == currentUser.id
+          favoritedBy += by
+        }
+        operation unfavorite(by: Profile id) {
+          requires exists Profile as p where p.id == by && p.subject == currentUser.id
+          favoritedBy -= by
+        }
+        destroy {
+          requires exists Profile as p where p.id == this.author && p.subject == currentUser.id
+        }
+      }
+      repository Articles for Article { }
+
+      // WIRE: RealWorld comment ids are integers; Loom ids are uuids.
+      aggregate Comment with auditable {
+        article: Article id
+        author: Profile id
+        body: string
+        derived display: string = body
+        create(article: Article id, author: Profile id, body: string) {
+          requires exists Profile as p where p.id == author && p.subject == currentUser.id
+          precondition bodyNotBlank: body.trim().length > 0
+        }
+        destroy {
+          requires exists Profile as p where p.id == this.author && p.subject == currentUser.id
+        }
+      }
+      repository Comments for Comment { }
+
+      // ---- Criteria ----------------------------------------------------------
+      criterion AnyProfile of Profile = this.username != ""
+      criterion MyFeed of Article =
+        exists Follow as f where f.followerSubject == currentUser.id && f.followee == this.author
+      criterion OnArticle(a: Article id) of Comment = this.article == a
+
+      // ---- Wire views (value objects inside payload envelopes) ----------------
+      // The envelope `{"article": {...}}` is a payload whose one field is a value
+      // object: a response/payload record may not nest another transport record,
+      // but a value object may nest value objects and arrays.
+      valueobject ProfileView { username: string  bio: string?  image: string?  following: bool }
+      valueobject UserView { email: string  token: string  username: string  bio: string?  image: string? }
+      valueobject ArticleView {
+        slug: string  title: string  description: string  body: string  tagList: string[]
+        createdAt: datetime  updatedAt: datetime  favorited: bool  favoritesCount: int
+        author: ProfileView
+      }
+      valueobject ArticleListItem {
+        slug: string  title: string  description: string  tagList: string[]
+        createdAt: datetime  updatedAt: datetime  favorited: bool  favoritesCount: int
+        author: ProfileView
+      }
+      // WIRE: `id` is a keyword and cannot name a value-object field, so the
+      // comment's id travels as `commentId` (and is a uuid, not an integer).
+      valueobject CommentView { commentId: Comment id  createdAt: datetime  updatedAt: datetime  body: string  author: ProfileView }
+
+      payload SingleProfile { profile: ProfileView }
+      payload SingleUser { user: UserView }
+      payload SingleArticle { article: ArticleView }
+      payload MultipleArticles { articles: ArticleListItem[]  articlesCount: int }
+      payload SingleComment { comment: CommentView }
+      payload MultipleComments { comments: CommentView[] }
+      payload TagList { tags: string[] }
+
+      // Request envelopes: `{"article": {...}}` is a command whose one field is a
+      // value object.
+      valueobject NewUser { username: string  email: string  password: string }
+      valueobject LoginUser { email: string  password: string }
+      valueobject UpdateUserIn { email: string?  username: string?  password: string?  bio: string?  image: string? }
+      // SIMPLIFIED: `tagList` is optional in RealWorld; an optional array field on
+      // a value object generates an `equals` that fails tsc (TS18047), so it is
+      // required here.
+      valueobject NewArticle { title: string  description: string  body: string  tagList: string[] }
+      valueobject UpdateArticleIn { title: string?  description: string?  body: string? }
+      valueobject NewComment { body: string }
+
+      // A workflow may answer a payload only as the success arm of a `T or E`
+      // union, which puts a `"type"` tag on the body.  WIRE: write responses
+      // carry `"type": "SingleArticle"` etc. beside the envelope key.
+      error NoProfile { subject: string }
+
+      // ---- Users ----------------------------------------------------------------
+      // POST /users and POST /users/login: credentials belong to the identity
+      // provider. Hand-written: create the IdP user, run the password grant,
+      // insert the Profile, answer `{"user": {..., "token"}}`.
+      command Register { user: NewUser }
+      commandHandler Register(cmd: Register): SingleUser extern { requires true }
+      command Login { user: LoginUser }
+      commandHandler Login(cmd: Login): SingleUser extern { requires true }
+
+      // GET /user. The token is echoed from the request header.
+      // WIRE: the echoed value is the IdP access token, prefixed `Bearer `
+      // stripped by hand.
+      query CurrentUser { authorization: string }
+      queryHandler CurrentUser(q: CurrentUser): SingleUser {
+        requires currentUser.id != ""
+        let me = Profiles.getBy(subject: currentUser.id)
+        return SingleUser { user: UserView { email: me.email, token: q.authorization.replace("Bearer ", ""), username: me.username, bio: me.bio, image: me.image } }
+      }
+
+      command UpdateUser { user: UpdateUserIn  authorization: string }
+      commandHandler UpdateUser(cmd: UpdateUser): SingleUser {
+        let me = Profiles.getBy(subject: currentUser.id)
+        me.updateProfile(cmd.user.username, cmd.user.email, cmd.user.bio, cmd.user.image)
+        return SingleUser { user: UserView { email: me.email, token: cmd.authorization.replace("Bearer ", ""), username: me.username, bio: me.bio, image: me.image } }
+      }
+
+      // ---- Profiles -------------------------------------------------------------
+      // RealWorld: "Auth is optional" — a signed-in caller sees `following`.
+      // A Loom route is either anonymous (the token is not even verified, so
+      // `currentUser` is unset) or signed-in. A route whose reads are all
+      // `requires true` is anonymous, and reading `currentUser.id` there
+      // compiles but throws at run time for every caller.
+      // SIMPLIFIED: optional-auth reads are anonymous; `following` / `favorited`
+      // are always false on them.
+      query GetProfile { username: string }
+      queryHandler GetProfile(q: GetProfile): SingleProfile {
+        let u = Profiles.getBy(username: q.username)
+        return SingleProfile { profile: ProfileView { username: u.username, bio: u.bio, image: u.image, following: false } }
+      }
+
+      command FollowUser { username: string }
+      workflow Following transactional {
+        create(cmd: FollowUser): SingleProfile or NoProfile {
+          let other = Profiles.getBy(username: cmd.username)
+          let f = Follow.create(followee: other.id)
+          return SingleProfile { profile: ProfileView { username: other.username, bio: other.bio, image: other.image, following: true } }
+        }
+      }
+      command UnfollowUser { username: string }
+      workflow Unfollowing transactional {
+        create(cmd: UnfollowUser): SingleProfile or NoProfile {
+          let other = Profiles.getBy(username: cmd.username)
+          let f = Follows.getBy(followerSubject: currentUser.id, followee: other.id)
+          Follows.remove(f)
+          return SingleProfile { profile: ProfileView { username: other.username, bio: other.bio, image: other.image, following: false } }
+        }
+      }
+
+      // ---- Articles: reads --------------------------------------------------------
+      // GET /articles?tag=&author=&favorited=&limit=&offset= is hand-written:
+      // a criterion cannot take an optional parameter (`tag == null || …` is
+      // refused: "a comparison with no column on either side"), a handler cannot
+      // branch to different reads (`return` must be last), and `string[]`
+      // membership (`this.tagList.contains(t)`) is not queryable.
+      query ListArticles { tag: string?  author: string?  favorited: string?  limit: int?  offset: int? }
+      queryHandler ListArticles(q: ListArticles): MultipleArticles extern { requires true }
+
+      // GET /articles/feed — native. Authors are joined in memory: a lambda may
+      // not read a repository, so every profile and the caller's follows are
+      // loaded up front.
+      // SIMPLIFIED: `articlesCount` is the size of the returned page, not the
+      // total (pagination.hurl expects the total); a count over a criterion is
+      // not readable from a handler.
+      // SIMPLIFIED: `Profiles.all(AnyProfile)` loads every profile per request.
+      retrieval RecentFeed of Article {
+        where: MyFeed
+        sort: [createdAt desc]
+      }
+      query Feed { limit: int?  offset: int? }
+      queryHandler Feed(q: Feed): MultipleArticles {
+        requires currentUser.id != ""
+        let me = Profiles.getBy(subject: currentUser.id)
+        let xs = Articles.all(RecentFeed, page: { offset: q.offset ?? 0, limit: q.limit ?? 20 })
+        let ps = Profiles.all(AnyProfile)
+        return MultipleArticles {
+          articles: xs.map(a => ArticleListItem {
+            slug: a.slug, title: a.title, description: a.description, tagList: a.tagList,
+            createdAt: a.createdAt, updatedAt: a.updatedAt,
+            favorited: a.favoritedBy.contains(me.id), favoritesCount: a.favoritesCount,
+            author: ProfileView { username: ps.first(p => p.id == a.author).username, bio: ps.first(p => p.id == a.author).bio, image: ps.first(p => p.id == a.author).image, following: true }
+          }),
+          articlesCount: xs.count
+        }
+      }
+
+      query GetArticle { slug: string }
+      queryHandler GetArticle(q: GetArticle): SingleArticle {
+        let a = Articles.getBy(slug: q.slug)
+        let u = Profiles.get(a.author)
+        return SingleArticle { article: ArticleView {
+          slug: a.slug, title: a.title, description: a.description, body: a.body, tagList: a.tagList,
+          createdAt: a.createdAt, updatedAt: a.updatedAt,
+          favorited: false, favoritesCount: a.favoritesCount,
+          author: ProfileView { username: u.username, bio: u.bio, image: u.image, following: false }
+        } }
+      }
+
+      // ---- Articles: writes ---------------------------------------------------------
+      // A commandHandler may touch one aggregate TYPE, and reads count
+      // (loom.command-handler-multi-aggregate), so every write that resolves the
+      // caller's Profile or the author's Profile is a workflow.
+      command CreateArticle { article: NewArticle }
+      workflow Authoring transactional {
+        create(cmd: CreateArticle): SingleArticle or NoProfile {
+          let me = Profiles.getBy(subject: currentUser.id)
+          let a = Article.create(title: cmd.article.title, description: cmd.article.description, body: cmd.article.body, tagList: cmd.article.tagList, author: me.id)
+          return SingleArticle { article: ArticleView {
+            slug: a.slug, title: a.title, description: a.description, body: a.body, tagList: a.tagList,
+            createdAt: a.createdAt, updatedAt: a.updatedAt, favorited: false, favoritesCount: 0,
+            author: ProfileView { username: me.username, bio: me.bio, image: me.image, following: false }
+          } }
+        }
+      }
+
+      command UpdateArticle { slug: string  article: UpdateArticleIn }
+      workflow Editing transactional {
+        create(cmd: UpdateArticle): SingleArticle or NoProfile {
+          let me = Profiles.getBy(subject: currentUser.id)
+          let a = Articles.getBy(slug: cmd.slug)
+          a.edit(cmd.article.title, cmd.article.description, cmd.article.body, null)
+          return SingleArticle { article: ArticleView {
+            slug: a.slug, title: a.title, description: a.description, body: a.body, tagList: a.tagList,
+            createdAt: a.createdAt, updatedAt: a.updatedAt,
+            favorited: a.favoritedBy.contains(me.id), favoritesCount: a.favoritesCount,
+            author: ProfileView { username: me.username, bio: me.bio, image: me.image, following: false }
+          } }
+        }
+      }
+
+      // comments.hurl deletes an article that still has a comment (204). A
+      // reference `Article id` is a RESTRICT foreign key (only `contains` parts
+      // cascade), so the comments are removed first, by hand.
+      // SIMPLIFIED: at most 1000 comments are removed.
+      command DeleteArticle { slug: string }
+      workflow Deleting transactional {
+        create(cmd: DeleteArticle) {
+          // `Repo.remove` does NOT run the aggregate's `destroy` gate (an op
+          // call does run its gate), so the ownership check is repeated here.
+          let me = Profiles.getBy(subject: currentUser.id)
+          let a = Articles.getBy(slug: cmd.slug)
+          requires a.author == me.id
+          let cs = Comments.all(OnArticle(a.id), page: { limit: 1000 })
+          for c in cs {
+            Comments.remove(c)
+          }
+          Articles.remove(a)
+        }
+      }
+
+      command FavoriteArticle { slug: string }
+      workflow Favoriting transactional {
+        create(cmd: FavoriteArticle): SingleArticle or NoProfile {
+          let me = Profiles.getBy(subject: currentUser.id)
+          let a = Articles.getBy(slug: cmd.slug)
+          a.favorite(me.id)
+          let u = Profiles.get(a.author)
+          let f = Follows.findBy(followerSubject: currentUser.id, followee: u.id)
+          return SingleArticle { article: ArticleView {
+            slug: a.slug, title: a.title, description: a.description, body: a.body, tagList: a.tagList,
+            createdAt: a.createdAt, updatedAt: a.updatedAt, favorited: true, favoritesCount: a.favoritesCount,
+            author: ProfileView { username: u.username, bio: u.bio, image: u.image, following: f != null }
+          } }
+        }
+      }
+      command UnfavoriteArticle { slug: string }
+      workflow Unfavoriting transactional {
+        create(cmd: UnfavoriteArticle): SingleArticle or NoProfile {
+          let me = Profiles.getBy(subject: currentUser.id)
+          let a = Articles.getBy(slug: cmd.slug)
+          a.unfavorite(me.id)
+          let u = Profiles.get(a.author)
+          let f = Follows.findBy(followerSubject: currentUser.id, followee: u.id)
+          return SingleArticle { article: ArticleView {
+            slug: a.slug, title: a.title, description: a.description, body: a.body, tagList: a.tagList,
+            createdAt: a.createdAt, updatedAt: a.updatedAt, favorited: false, favoritesCount: a.favoritesCount,
+            author: ProfileView { username: u.username, bio: u.bio, image: u.image, following: f != null }
+          } }
+        }
+      }
+
+      // ---- Comments -----------------------------------------------------------------
+      query ListComments { slug: string }
+      queryHandler ListComments(q: ListComments): MultipleComments {
+        let a = Articles.getBy(slug: q.slug)
+        let cs = Comments.all(OnArticle(a.id), sort: [createdAt asc], page: { limit: 500 })
+        let ps = Profiles.all(AnyProfile)
+        return MultipleComments { comments: cs.map(c => CommentView {
+          commentId: c.id, createdAt: c.createdAt, updatedAt: c.updatedAt, body: c.body,
+          author: ProfileView { username: ps.first(p => p.id == c.author).username, bio: ps.first(p => p.id == c.author).bio, image: ps.first(p => p.id == c.author).image, following: false }
+        }) }
+      }
+
+      command AddComment { slug: string  comment: NewComment }
+      workflow Commenting transactional {
+        create(cmd: AddComment): SingleComment or NoProfile {
+          let me = Profiles.getBy(subject: currentUser.id)
+          let a = Articles.getBy(slug: cmd.slug)
+          let c = Comment.create(article: a.id, author: me.id, body: cmd.comment.body)
+          return SingleComment { comment: CommentView {
+            commentId: c.id, createdAt: c.createdAt, updatedAt: c.updatedAt, body: c.body,
+            author: ProfileView { username: me.username, bio: me.bio, image: me.image, following: false }
+          } }
+        }
+      }
+
+      command DeleteComment { slug: string  id: Comment id }
+      workflow Uncommenting {
+        create(cmd: DeleteComment) {
+          let me = Profiles.getBy(subject: currentUser.id)
+          let a = Articles.getBy(slug: cmd.slug)
+          let c = Comments.get(cmd.id)
+          requires c.author == me.id
+          Comments.remove(c)
+        }
+      }
+
+      // GET /tags: distinct values over every article's `tagList`. A grouped
+      // projection cannot aggregate a collection field
+      // (loom.projection-columnless-source), so it is hand-written.
+      queryHandler GetTags(): TagList extern { requires true }
+
+      policy {
+        read Profile requires true
+        read Article requires true
+        read Comment requires true
+        read Follow requires true
+      }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource blogState { for: Blog, kind: state, use: primary }
+
+  // WIRE: every route is mounted under /api (RealWorld's server url is
+  // https://api.realworld.show/api, so the paths line up).
+  api ConduitApi {
+    httpStatus Register -> 201
+    httpStatus CreateArticle -> 201
+    httpStatus AddComment -> 201
+    httpStatus NoProfile -> 404
+    route POST   "/users/login"                    send Blog.Login
+    route POST   "/users"                          send Blog.Register
+    route GET    "/user"                           send Blog.CurrentUser { authorization: header "Authorization" }
+    route PUT    "/user"                           send Blog.UpdateUser { authorization: header "Authorization" }
+    route GET    "/profiles/{username}"            send Blog.GetProfile
+    route POST   "/profiles/{username}/follow"     send Blog.FollowUser
+    route DELETE "/profiles/{username}/follow"     send Blog.UnfollowUser
+    route GET    "/articles/feed"                  send Blog.Feed
+    route GET    "/articles"                       send Blog.ListArticles
+    route POST   "/articles"                       send Blog.CreateArticle
+    route GET    "/articles/{slug}"                send Blog.GetArticle
+    route PUT    "/articles/{slug}"                send Blog.UpdateArticle
+    route DELETE "/articles/{slug}"                send Blog.DeleteArticle
+    route GET    "/articles/{slug}/comments"       send Blog.ListComments
+    route POST   "/articles/{slug}/comments"       send Blog.AddComment
+    route DELETE "/articles/{slug}/comments/{id}"  send Blog.DeleteComment
+    route POST   "/articles/{slug}/favorite"       send Blog.FavoriteArticle
+    route DELETE "/articles/{slug}/favorite"       send Blog.UnfavoriteArticle
+    route GET    "/tags"                           -> Blog.GetTags
+  }
+
+  deployable api {
+    platform: node
+    contexts: [Blog]
+    dataSources: [blogState]
+    serves: ConduitApi
+    port: 3000
+    auth: required
+  }
+
+  ui ConduitWeb with scaffold(subdomains: [Social]) { }
+  deployable web {
+    platform: web
+    targets: api
+    ui: ConduitWeb
+    design: shadcn
+    port: 3001
+  }
+}

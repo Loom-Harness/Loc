@@ -76,6 +76,13 @@ export function renderPgStep(step: MigrationStep): string {
         `ALTER TABLE ${qualified(step.schema, step.table)} ` +
         `DROP CONSTRAINT IF EXISTS ${ident(step.name)};`
       );
+    case "addForeignKey":
+      return renderAddForeignKey(step.table, step.schema, step.fk);
+    case "dropForeignKey":
+      return (
+        `ALTER TABLE ${qualified(step.schema, step.table)} ` +
+        `DROP CONSTRAINT IF EXISTS ${ident(fkConstraintName(step.table, step.column))};`
+      );
     case "renameIndex":
       return `${renderRenameIndexSql(step)};`;
     case "sqlComment":
@@ -239,7 +246,7 @@ function renderCreateTable(table: TableShape): string {
     lines.push(`  PRIMARY KEY (${table.primaryKey.map(ident).join(", ")})`);
   }
   // FK targets live in the same context as the table, hence the same
-  // schema — qualify them with the table's schema so the reference
+  // schema, unless the FK names another context's (`refSchema`) — qualify them with the table's schema so the reference
   // resolves under `search_path = public` (which is all the backends set).
   for (const fk of table.foreignKeys) {
     lines.push("  " + renderFkConstraint(fk, table.schema));
@@ -277,8 +284,8 @@ function renderAddColumn(
   if (fk) {
     // FK targets live in the same schema as the referencing table.
     sql +=
-      `\nALTER TABLE ${t} ADD CONSTRAINT ${ident(table + "_" + column.name + "_fk")} ` +
-      `FOREIGN KEY (${ident(column.name)}) REFERENCES ${qualified(schema, fk.refTable)} ` +
+      `\nALTER TABLE ${t} ADD CONSTRAINT ${ident(fk.refSchema ? fkConstraintName(table, column.name) : table + "_" + column.name + "_fk")} ` +
+      `FOREIGN KEY (${ident(column.name)}) REFERENCES ${qualified(fk.refSchema ?? schema, fk.refTable)} ` +
       `ON DELETE ${fk.onDelete.toUpperCase()};`;
   }
   return sql;
@@ -324,9 +331,28 @@ function renderAddCheck(check: CheckShape, schema?: string): string {
   );
 }
 
+/** The constraint name Postgres gives an inline foreign key. */
+function fkConstraintName(table: string, column: string): string {
+  return `${table}_${column}_fkey`;
+}
+
+/** `ADD CONSTRAINT … NOT VALID`, then `VALIDATE CONSTRAINT`: the stored rows are
+ *  checked after the constraint already guards new writes, under a lock that
+ *  lets them continue. */
+function renderAddForeignKey(table: string, schema: string | undefined, fk: FKShape): string {
+  const t = qualified(schema, table);
+  const name = ident(fkConstraintName(table, fk.column));
+  return (
+    `ALTER TABLE ${t} ADD CONSTRAINT ${name} ` +
+    `FOREIGN KEY (${ident(fk.column)}) REFERENCES ${qualified(fk.refSchema ?? schema, fk.refTable)} ` +
+    `ON DELETE ${fk.onDelete.toUpperCase()} NOT VALID;\n` +
+    `ALTER TABLE ${t} VALIDATE CONSTRAINT ${name};`
+  );
+}
+
 function renderFkConstraint(fk: FKShape, schema?: string): string {
   return (
-    `FOREIGN KEY (${ident(fk.column)}) REFERENCES ${qualified(schema, fk.refTable)} ` +
+    `FOREIGN KEY (${ident(fk.column)}) REFERENCES ${qualified(fk.refSchema ?? schema, fk.refTable)} ` +
     `ON DELETE ${fk.onDelete.toUpperCase()}`
   );
 }

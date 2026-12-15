@@ -20,6 +20,14 @@
   },
   {
     "kind": "refusal",
+    "why": "the Ecto step renderer refuses the cross-context foreign-key steps; crossContextForeignKeys gives a frozen host none, so no elixir chain holds one",
+    "reviewUntil": "2027-01-14",
+    "files": {
+      "src/generator/elixir/migrations-emit.ts": "086b3791438703401774a16d32670d0be852b7abfa280d138beceb9e198b3f7f"
+    }
+  },
+  {
+    "kind": "refusal",
     "why": "workflow steps (step, undo, final) are refused as loom.workflow-steps-later-version and a command create that sends a command must be transactional, so the frozen emitters drop the step runner, undo stack and per-send commit and render a send only inside the body's transaction",
     "reviewUntil": "2027-01-14",
     "files": {

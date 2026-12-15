@@ -496,6 +496,8 @@ export function stepTable(step: MigrationStep): string | undefined {
     case "alterColumnDefault":
     case "dropIndex":
     case "dropCheck":
+    case "addForeignKey":
+    case "dropForeignKey":
     case "backfillColumn":
       return step.table;
     case "renameIndex":
