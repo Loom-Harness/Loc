@@ -218,7 +218,7 @@ function renderDeployment(
 ): string {
   const storage = `  storage primary { type: postgres }
   resource appState { for: ${context}, kind: state, use: primary }`;
-  const serves = api ? `\n    serves: ${api},` : "";
+  const serves = `\n    serves: ${api ?? "none"},`;
 
   if (isLiveView(platform, design)) {
     // Phoenix LiveView on `platform: elixir`: a single fullstack deployable

@@ -25,7 +25,7 @@ describe("expressions in text positions", () => {
             body:  Heading { \`Hello, {name}\` }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
           design: mantine
@@ -60,7 +60,7 @@ describe("expressions in text positions", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -91,7 +91,7 @@ describe("expressions in text positions", () => {
             body:  Stat { \`Active: {count}\`, total - count }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
           design: mantine
@@ -122,7 +122,7 @@ describe("expressions in text positions", () => {
             body:  Card { \`Profile: {name}\`, Text { "hello" } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
           design: mantine
@@ -152,7 +152,7 @@ describe("expressions in text positions", () => {
             body:  Card { label, Text { "body" } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -180,7 +180,7 @@ describe("expressions in text positions", () => {
             body:  Card { Text { "just content" } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -207,7 +207,7 @@ describe("expressions in text positions", () => {
             body:  Text { 42 }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web

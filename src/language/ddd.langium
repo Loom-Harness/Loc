@@ -837,7 +837,7 @@ CanonicalProp:
 // distinguish presets from named refs by the literal value; cross-ref
 // scoping is per-system because layouts are SystemMembers.
 LayoutProp:
-    'layout' ':' value=ID;
+    'layout' ':' value=LooseName;
 
 // Named layout declaration.  A page or ui can opt into a named layout
 // (`layout: AdminFrame`) which lowers to a wrapping React Router

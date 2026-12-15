@@ -170,7 +170,7 @@ author's choice, so there is no implicit default deployable:
 system SalesSystem {
   storage db { type: postgres }
   resource salesState { for: Sales, kind: state, use: db }
-  deployable sales { platform: node, contexts: [Sales], dataSources: [salesState]   serves: none
+  deployable sales { platform: node, contexts: [Sales], dataSources: [salesState], serves: none
 }
 }
 

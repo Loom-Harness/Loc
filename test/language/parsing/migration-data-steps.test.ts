@@ -16,7 +16,7 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }
 `;

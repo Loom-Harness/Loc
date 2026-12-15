@@ -52,7 +52,7 @@ describe("named `action` declarations", () => {
             body: Stack { Text { draft } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
       }
@@ -80,7 +80,7 @@ describe("named `action` declarations", () => {
             body: Stack { Text { n } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
       }
@@ -121,7 +121,7 @@ describe("named `action` declarations", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
       }

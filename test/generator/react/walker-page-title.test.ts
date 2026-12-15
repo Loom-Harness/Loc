@@ -21,7 +21,7 @@ describe("page title via useEffect(document.title)", () => {
             body:  Heading { "Welcome" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -52,7 +52,7 @@ describe("page title via useEffect(document.title)", () => {
             body:  Heading { name }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -83,7 +83,7 @@ describe("page title via useEffect(document.title)", () => {
             body:  Button { "+", onClick: bump }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -119,7 +119,7 @@ describe("page title via useEffect(document.title)", () => {
             body:  Text { "hi" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -148,7 +148,7 @@ describe("page title via useEffect(document.title)", () => {
             body:  Heading { "hi" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web

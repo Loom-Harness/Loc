@@ -516,7 +516,7 @@ describe("Model v2 — view-graph per level", () => {
   }
   ui Web {
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
   deployable webApp { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
 }`;

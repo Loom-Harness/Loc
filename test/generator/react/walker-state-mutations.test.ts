@@ -38,7 +38,7 @@ describe("state + onClick mutations in walker pages", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -76,7 +76,7 @@ describe("state + onClick mutations in walker pages", () => {
             body:  Heading { "No state in sight" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -109,7 +109,7 @@ describe("state + onClick mutations in walker pages", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -140,7 +140,7 @@ describe("state + onClick mutations in walker pages", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -174,7 +174,7 @@ describe("state + onClick mutations in walker pages", () => {
             body:  Button {"Bump", onClick: bump}
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -209,7 +209,7 @@ describe("state + onClick mutations in walker pages", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web

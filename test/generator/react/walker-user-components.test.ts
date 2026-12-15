@@ -23,7 +23,7 @@ describe("user-defined components", () => {
             body:  Heading { "home" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
           design: mantine
@@ -60,7 +60,7 @@ describe("user-defined components", () => {
             body:  WelcomeBox("Alice")
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
           design: mantine
@@ -91,7 +91,7 @@ describe("user-defined components", () => {
             body:  CounterBadge(x)
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
           design: mantine
@@ -121,7 +121,7 @@ describe("user-defined components", () => {
             body:  LabeledIcon(icon: "star", label: "Featured")
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -153,7 +153,7 @@ describe("user-defined components", () => {
             body:  Stack { Foo("a"), Bar("b"), Foo("c") }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -190,7 +190,7 @@ describe("user-defined components", () => {
             body:  Outer("X")
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -217,7 +217,7 @@ describe("user-defined components", () => {
             body:  Heading { "hi" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -255,7 +255,7 @@ describe("user-defined components", () => {
             body: Hero("Welcome")
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
           design: mantine
@@ -297,7 +297,7 @@ describe("user-defined components", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
           design: mantine
@@ -345,7 +345,7 @@ describe("user-defined components", () => {
             body: Panel { body: Text { "no heading provided" } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -391,7 +391,7 @@ describe("user-defined components", () => {
             body: Hero("World")
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
           design: mantine
@@ -431,7 +431,7 @@ describe("user-defined components", () => {
             body: Heading { "Hi", level: 1 }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
           design: mantine
@@ -476,7 +476,7 @@ describe("user-defined components", () => {
             body: Heading { "Hi", level: 1 }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
           design: mantine

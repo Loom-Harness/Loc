@@ -58,7 +58,7 @@ system R {
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
   resource b { for: B, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [A, B], dataSources: [a, b], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [A, B], dataSources: [a, b], port: 3000, serves: none }
 }
 `;
 

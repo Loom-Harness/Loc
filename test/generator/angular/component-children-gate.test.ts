@@ -50,7 +50,7 @@ async function childrenDiags(
         ${decl}
         page P { route: "/p" body: ${pageBody} }
       }
-      deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none }
       deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
     }
   `);

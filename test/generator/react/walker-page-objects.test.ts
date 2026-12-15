@@ -41,7 +41,7 @@ describe("walker-side e2e page-object emitter", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -68,7 +68,7 @@ describe("walker-side e2e page-object emitter", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -92,7 +92,7 @@ describe("walker-side e2e page-object emitter", () => {
             body:  Heading { "Order", testid: "order-detail-h" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -126,7 +126,7 @@ describe("walker-side e2e page-object emitter", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -159,7 +159,7 @@ describe("walker-side e2e page-object emitter", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -188,7 +188,7 @@ describe("walker-side e2e page-object emitter", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }

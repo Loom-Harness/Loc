@@ -308,7 +308,7 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
       }
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
-      deployable d { platform: ${platformSource(p)} contexts: [C] dataSources: [st] port: 3000 }
+      deployable d { platform: ${platformSource(p)} contexts: [C] dataSources: [st] port: 3000  serves: none }
     }
   `;
   it("python / .NET / node", async () => {

@@ -481,7 +481,7 @@ describe("page metamodel — IR shape", () => {
     const loom = await buildLoom(`
       system Acme {
         subdomain M { context C { } }
-        deployable api { platform: dotnet, port: 8080   serves: none
+        deployable api { platform: dotnet, port: 8080, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }
@@ -547,7 +547,7 @@ describe("page metamodel — IR shape", () => {
         system Acme {
           subdomain M { context C { } }
           ui WebApp { framework: react }
-          deployable api { platform: dotnet design: mantine, contexts: [C], hosts: WebApp, port: 8080   serves: none
+          deployable api { platform: dotnet design: mantine, contexts: [C], hosts: WebApp, port: 8080, serves: none
 }
         }
       `);
@@ -558,7 +558,7 @@ describe("page metamodel — IR shape", () => {
       const loom = await buildLoom(`
         system Acme {
           subdomain M { context C { } }
-          deployable api { platform: node, contexts: [C], port: 3000   serves: none
+          deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         }
       `);
@@ -570,7 +570,7 @@ describe("page metamodel — IR shape", () => {
         system Acme {
           subdomain M { context C { } }
           ui Admin { framework: phoenixLiveView }
-          deployable app { platform: elixir design: coreComponents, contexts: [C], hosts: Admin, port: 4000   serves: none
+          deployable app { platform: elixir design: coreComponents, contexts: [C], hosts: Admin, port: 4000, serves: none
 }
         }
       `);
@@ -586,7 +586,7 @@ describe("page metamodel — IR shape", () => {
           subdomain M { context C { } }
           ui Web { framework: react }
           ui Admin { framework: phoenixLiveView }
-          deployable app { platform: elixir design: mantine, contexts: [C], hosts: [Web, Admin], port: 4000   serves: none
+          deployable app { platform: elixir design: mantine, contexts: [C], hosts: [Web, Admin], port: 4000, serves: none
 }
         }
       `);
@@ -619,7 +619,7 @@ describe("page metamodel — IR shape", () => {
         system Acme {
           subdomain M { context C { } }
           ui Admin { framework: phoenixLiveView }
-          deployable app { platform: elixir design: coreComponents, contexts: [C], hosts: Admin, port: 4000   serves: none
+          deployable app { platform: elixir design: coreComponents, contexts: [C], hosts: Admin, port: 4000, serves: none
 }
         }
       `);
@@ -632,7 +632,7 @@ describe("page metamodel — IR shape", () => {
           subdomain M { context C { } }
           ui Web { framework: react }
           ui Admin { framework: phoenixLiveView }
-          deployable app { platform: elixir design: mantine, contexts: [C], hosts: [Web, Admin], port: 4000   serves: none
+          deployable app { platform: elixir design: mantine, contexts: [C], hosts: [Web, Admin], port: 4000, serves: none
 }
         }
       `);

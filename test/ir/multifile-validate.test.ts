@@ -98,12 +98,12 @@ describe("workspace-uniqueness validation (multi-file)", () => {
       `,
       "a.ddd": `system Shop {
         subdomain M { }
-        deployable api { platform: node, contexts: [Sales]   serves: none
+        deployable api { platform: node, contexts: [Sales], serves: none
 }
       }`,
       "b.ddd": `system Shop {
         subdomain M2 { }
-        deployable api2 { platform: node, contexts: [M2]   serves: none
+        deployable api2 { platform: node, contexts: [M2], serves: none
 }
       }`,
     });
@@ -145,7 +145,7 @@ describe("workspace-uniqueness validation (multi-file)", () => {
           subdomain M { }
           storage db { type: postgres }
           resource salesState { for: Sales, kind: state, use: db }
-          deployable api { platform: node, contexts: [Sales], dataSources: [salesState]   serves: none
+          deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: none
 }
         }
       `,

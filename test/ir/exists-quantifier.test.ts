@@ -134,7 +134,7 @@ describe("exists quantifier", () => {
         }`,
       `storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable d { platform: ${platform}  contexts: [C]  dataSources: [state]  port: 4000 }`,
+  deployable d { platform: ${platform}  contexts: [C]  dataSources: [state]  port: 4000  serves: none }`,
     ).replace(
       "repository Docs for Doc",
       `repository Docs for Doc

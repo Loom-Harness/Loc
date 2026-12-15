@@ -33,7 +33,7 @@ describe("ternary conditional rendering in walker pages", () => {
             body:  loading ? Empty { "Loading..." } : Stack { Heading { "Done" } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -74,7 +74,7 @@ describe("ternary conditional rendering in walker pages", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -106,7 +106,7 @@ describe("ternary conditional rendering in walker pages", () => {
             body:  count > limit ? Heading { "Over" } : Heading { "Under" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -133,7 +133,7 @@ describe("ternary conditional rendering in walker pages", () => {
             body:  active ? Heading { "Yes" } : Heading { "No" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web

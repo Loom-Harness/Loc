@@ -49,7 +49,7 @@ const spaSystem = (target: string): string => {
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000  serves: none }
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
     deployable web { platform: ${selfHosted ? target : "web"}${designClauseFor(target)}, targets: api, ui: Web, port: 3001 }
   }
 `;

@@ -64,7 +64,7 @@ async function storeModules(framework: string): Promise<Map<string, string>> {
           body: Stack { Heading { Mem.label, level: 1 }, Heading { Url.label, level: 1 }, Heading { Expr.n, level: 1 } }
         }
       }
-      deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none }
       deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
     }
   `);

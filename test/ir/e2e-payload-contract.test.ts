@@ -383,7 +383,7 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
         } }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000   serves: none
+        deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000, serves: none
 }
         test e2e "t" against d {
           let c = api.customers.create({ name: "Acme", creditLimit: 1 })
@@ -474,7 +474,7 @@ const readSys = (body: string) => `
     } }
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
-    deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000   serves: none
+    deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000, serves: none
 }
     test e2e "t" against d {
       let w = api.widgets.create({ code: "W" })

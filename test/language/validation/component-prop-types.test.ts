@@ -22,7 +22,7 @@ system S {
       body: ${body}
     }
   }
-  deployable api { platform: node, contexts: [C], port: 3000   serves: none
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
   deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
 }`;
@@ -65,7 +65,7 @@ system S {
     component Price(amount: decimal) { body: Text { string(amount) } }
     page Home { route: "/"  body: Price(5) }
   }
-  deployable api { platform: node, contexts: [C], port: 3000   serves: none
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
   deployable web { platform: web design: mantine targets: api ui: WebApp port: 3001 }
 }`,

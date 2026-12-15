@@ -31,7 +31,7 @@ system Shop {
       repository Docs for Doc { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }
 `;

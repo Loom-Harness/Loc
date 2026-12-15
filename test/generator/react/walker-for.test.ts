@@ -13,7 +13,7 @@ async function emit(body: string, state = ""): Promise<string> {
       ui WebApp {
         page P { route: "/p" ${state} body: ${body} }
       }
-      deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none }
       deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     }
   `);

@@ -102,7 +102,7 @@ deployable shop { platform: web, targets: api, ui: Shop, design: vuetify }
 The grammar accepts two forms:
 
 ```ddd
-deployable api1 { platform: node,        ...  serves: none }              // bareword
+deployable api1 { platform: node,        ..., serves: none }              // bareword
 deployable api2 { platform: "node@v5",   ... }              // pinned
 ```
 

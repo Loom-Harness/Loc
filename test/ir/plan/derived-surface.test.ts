@@ -30,7 +30,7 @@ system Shop {
   resource orderState { for: Ordering, kind: state, use: pg }
   resource shipState { for: Shipping, kind: state, use: pg }
   deployable both { platform: dotnet, contexts: [Ordering, Shipping], dataSources: [orderState, shipState], serves: SalesApi }
-  deployable neither { platform: dotnet, contexts: [Ordering], dataSources: [orderState]   serves: none
+  deployable neither { platform: dotnet, contexts: [Ordering], dataSources: [orderState], serves: none
 }
 }
 `;

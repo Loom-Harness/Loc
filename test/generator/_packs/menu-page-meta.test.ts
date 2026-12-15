@@ -27,7 +27,7 @@ describe("per-page menuMeta drives the sidebar", () => {
             body: Heading { "Reports" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -66,7 +66,7 @@ describe("per-page menuMeta drives the sidebar", () => {
             body: Heading { "Settings" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -103,7 +103,7 @@ describe("per-page menuMeta drives the sidebar", () => {
             body: Heading { "Secret" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -142,7 +142,7 @@ describe("per-page menuMeta drives the sidebar", () => {
             body: Heading { "A" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -179,7 +179,7 @@ describe("per-page menuMeta drives the sidebar", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web

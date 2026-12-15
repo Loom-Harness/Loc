@@ -56,8 +56,7 @@ const provScaffoldSystem = (frontend: string): string => `
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
     deployable api {
-      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000
-    serves: none
+      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: none
     }
     deployable web { platform: ${hostFor(frontend)}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }

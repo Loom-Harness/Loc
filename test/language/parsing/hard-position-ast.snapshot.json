@@ -716,6 +716,7 @@
             "name": "Api",
             "platform": "node",
             "persistence": "memory",
+            "servesNone": true,
             "apps": [],
             "channelRefs": [],
             "contextRefs": [],
@@ -4450,6 +4451,7 @@
               }
             ],
             "port": 3000,
+            "servesNone": true,
             "apps": [],
             "channelRefs": [],
             "dataSourceRefs": [],
@@ -4477,7 +4479,8 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
-            "serves": []
+            "serves": [],
+            "servesNone": false
           }
         ]
       }
@@ -4707,6 +4710,7 @@
               }
             ],
             "port": 3000,
+            "servesNone": true,
             "apps": [],
             "channelRefs": [],
             "dataSourceRefs": [],
@@ -4734,7 +4738,8 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
-            "serves": []
+            "serves": [],
+            "servesNone": false
           }
         ]
       }
@@ -4964,6 +4969,7 @@
               }
             ],
             "port": 3000,
+            "servesNone": true,
             "apps": [],
             "channelRefs": [],
             "dataSourceRefs": [],
@@ -4991,7 +4997,8 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
-            "serves": []
+            "serves": [],
+            "servesNone": false
           }
         ]
       }
@@ -5221,6 +5228,7 @@
               }
             ],
             "port": 3000,
+            "servesNone": true,
             "apps": [],
             "channelRefs": [],
             "dataSourceRefs": [],
@@ -5248,7 +5256,8 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
-            "serves": []
+            "serves": [],
+            "servesNone": false
           }
         ]
       }
@@ -5478,6 +5487,7 @@
               }
             ],
             "port": 3000,
+            "servesNone": true,
             "apps": [],
             "channelRefs": [],
             "dataSourceRefs": [],
@@ -5505,7 +5515,8 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
-            "serves": []
+            "serves": [],
+            "servesNone": false
           }
         ]
       }
@@ -5619,7 +5630,8 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
-            "serves": []
+            "serves": [],
+            "servesNone": false
           }
         ]
       }
@@ -5732,7 +5744,8 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
-            "serves": []
+            "serves": [],
+            "servesNone": false
           }
         ]
       }
@@ -5845,7 +5858,8 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
-            "serves": []
+            "serves": [],
+            "servesNone": false
           }
         ]
       }
@@ -5958,7 +5972,8 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
-            "serves": []
+            "serves": [],
+            "servesNone": false
           }
         ]
       }
@@ -6071,7 +6086,8 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
-            "serves": []
+            "serves": [],
+            "servesNone": false
           }
         ]
       }
@@ -6184,7 +6200,8 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
-            "serves": []
+            "serves": [],
+            "servesNone": false
           }
         ]
       }
@@ -6297,7 +6314,8 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
-            "serves": []
+            "serves": [],
+            "servesNone": false
           }
         ]
       }

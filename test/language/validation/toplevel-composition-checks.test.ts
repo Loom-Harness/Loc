@@ -16,7 +16,7 @@ describe("validator: top-level composition members get per-System checks", () =>
       system S {
         subdomain M { context C { aggregate A { x: int } } }
       }
-      deployable api { platform: node, contexts: [C], port: 3000   serves: none
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
       deployable web { platform: web design: mantine, targets: api, port: 3001 }
     `);
@@ -30,7 +30,7 @@ describe("validator: top-level composition members get per-System checks", () =>
     const { errors } = await parse(`
       system S {
         subdomain M { context C { aggregate A { x: int } } }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }
@@ -52,7 +52,7 @@ describe("validator: top-level composition members get per-System checks", () =>
         }
       }
       ui WebApp with scaffold(subdomains: [M]) { }
-      deployable api { platform: node, contexts: [C], port: 3000   serves: none
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
       deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     `);

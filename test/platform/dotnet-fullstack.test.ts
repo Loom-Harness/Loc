@@ -30,7 +30,7 @@ system FullstackDemo {
   ui WebApp with scaffold(subdomains: [Sales]) { }
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg }
-  deployable app { platform: dotnet design: mantine, contexts: [T], dataSources: [tState], ui: WebApp, port: 8080   serves: none
+  deployable app { platform: dotnet design: mantine, contexts: [T], dataSources: [tState], ui: WebApp, port: 8080, serves: none
 }
 }
 `;

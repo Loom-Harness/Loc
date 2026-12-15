@@ -31,7 +31,7 @@ const model = (opts: { order: string; migration?: string; page?: string }) => `
     ui WebApp with scaffold(subdomains: [M]) {
       ${opts.page ?? ""}
     }
-    deployable api { platform: node, contexts: [Sales], port: 3000  serves: none }
+    deployable api { platform: node, contexts: [Sales], port: 3000, serves: none }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
   ${opts.migration ?? ""}
@@ -101,7 +101,7 @@ describe("ddd i18n sync - renames reach the overrides and the stale sidecar", ()
           context Sales { aggregate ${name} { qty: int  invariant qtyBound: qty >= 0 } }
           context Billing { aggregate ${name} { qty: int  invariant qtyBound: qty >= 0 } }
         }
-        deployable api { platform: node, contexts: [Sales, Billing], port: 3000  serves: none }
+        deployable api { platform: node, contexts: [Sales, Billing], port: 3000, serves: none }
       }
       ${migration}`;
     write(two("Order"));
@@ -131,14 +131,14 @@ describe("ddd i18n extract - source language", () => {
       system A { i18n { source: "en" }
         subdomain M { context C { } }
         ui WebA { page P { route: "/a" body: Heading { "Hello" } } }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebA, port: 3001 }
       }
       system B { i18n { source: "de" }
         subdomain N { context D { } }
         ui WebB { page Q { route: "/b" body: Heading { "Hallo" } } }
-        deployable api2 { platform: node, contexts: [D], port: 3010   serves: none
+        deployable api2 { platform: node, contexts: [D], port: 3010, serves: none
 }
         deployable web2 { platform: web design: mantine, targets: api2, ui: WebB, port: 3011 }
       }
@@ -196,7 +196,7 @@ describe("ddd i18n extract - action bodies", () => {
           body: Stack { Heading { "Hi" }, Button { "Go", onClick: done } }
         }
       }
-      deployable api { platform: node, contexts: [Sales], port: 3000  serves: none }
+      deployable api { platform: node, contexts: [Sales], port: 3000, serves: none }
       deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     }`;
 

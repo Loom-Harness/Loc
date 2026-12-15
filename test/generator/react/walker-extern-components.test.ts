@@ -25,7 +25,7 @@ describe("extern components", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -59,7 +59,7 @@ describe("extern components", () => {
           component Banner(text: string) extern from "widgets/banner"
           page Home { route: "/" body: Banner(text: "hello") }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -79,7 +79,7 @@ describe("extern components", () => {
           component Spinner() extern from "widgets/spinner"
           page Home { route: "/" body: Heading { "hi" } }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -113,7 +113,7 @@ describe("extern components — action params (Tier 2)", () => {
       }
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
-      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
       deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     }

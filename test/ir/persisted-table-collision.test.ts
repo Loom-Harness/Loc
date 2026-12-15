@@ -18,7 +18,7 @@ ${body}
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
 }`;
 
 async function collisions(body: string): Promise<string[]> {
@@ -147,7 +147,7 @@ system K {
   } }
   storage pg { type: postgres }
   resource st { for: Ctx, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Ctx], dataSources: [st], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Ctx], dataSources: [st], port: 3000, serves: none
 }
 }`;
 

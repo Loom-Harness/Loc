@@ -30,7 +30,7 @@ async function reactPage(body: string): Promise<string> {
       ui WebApp {
         page P { route: "/p" body: ${body} }
       }
-      deployable api { platform: node, contexts: [C], port: 3000   serves: none
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
       deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     }
@@ -48,7 +48,7 @@ async function vuePage(body: string): Promise<string> {
         framework: vue
         page P { route: "/p" body: ${body} }
       }
-      deployable api { platform: node, contexts: [C], port: 3000   serves: none
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
       deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3002 }
     }
@@ -66,7 +66,7 @@ async function sveltePage(body: string): Promise<string> {
         framework: svelte
         page P { route: "/p" body: ${body} }
       }
-      deployable api { platform: node, contexts: [C], port: 3000   serves: none
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
       deployable web { platform: web design: shadcnSvelte, targets: api, ui: WebApp, port: 3004 }
     }

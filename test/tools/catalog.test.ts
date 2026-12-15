@@ -153,7 +153,7 @@ describe("agent-tool catalog", () => {
     const v1 = `system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Sales], dataSources: [st]   serves: none
+  deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
 }
   subdomain Selling { context Sales {
     aggregate Order with crudish { reference: string }
@@ -179,7 +179,7 @@ describe("agent-tool catalog", () => {
     const source = `system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Sales], dataSources: [st]   serves: none
+  deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
 }
   subdomain Selling { context Sales {
     aggregate Order with crudish { reference: string }
@@ -198,7 +198,7 @@ describe("agent-tool catalog", () => {
     const v1 = `system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Sales], dataSources: [st]   serves: none
+  deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
 }
   subdomain Selling { context Sales {
     aggregate Order with crudish { reference: string }
@@ -229,7 +229,7 @@ describe("agent-tool catalog", () => {
     const shop = (fields: string) => `system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Sales], dataSources: [st]  serves: none }
+  deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none }
   subdomain Selling { context Sales {
     aggregate Order with crudish { ${fields} }
     repository Orders for Order { }

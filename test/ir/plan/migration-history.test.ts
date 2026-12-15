@@ -35,7 +35,7 @@ system S {
   resource salesState { for: Sales, kind: state, use: pg, schema: "shop" }
   resource billingState { for: Billing, kind: state, use: pg }
   resource plainState { for: Plain, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Sales, Billing, Plain], dataSources: [salesState, billingState, plainState], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Sales, Billing, Plain], dataSources: [salesState, billingState, plainState], port: 3000, serves: none
 }
 }
 `;
@@ -144,7 +144,7 @@ system S {
   storage pg { type: postgres }
   resource aState { for: A, kind: state, use: pg }
   resource bState { for: B, kind: state, use: pg }
-  deployable api { platform: node, contexts: [A, B], dataSources: [aState, bState], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [A, B], dataSources: [aState, bState], port: 3000, serves: none }
 }
 ${move ? `migration "${move}" { ${move === "to-b" ? "A.Note -> B.Note" : "B.Note -> A.Note"} }` : ""}
 `;
@@ -201,8 +201,8 @@ system S {
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
   resource billingState { for: Billing, kind: state, use: pg }
-  deployable api { platform: ${platform}, contexts: [${contexts}], dataSources: [${contexts === "Sales" ? "salesState" : "salesState, billingState"}], port: 3000 }
-  ${contexts === "Sales" ? "deployable api2 { platform: node, contexts: [Billing], dataSources: [billingState], port: 3001  serves: none }" : ""}
+  deployable api { platform: ${platform}, contexts: [${contexts}], dataSources: [${contexts === "Sales" ? "salesState" : "salesState, billingState"}], port: 3000, serves: none }
+  ${contexts === "Sales" ? "deployable api2 { platform: node, contexts: [Billing], dataSources: [billingState], port: 3001, serves: none }" : ""}
 }
 `;
   const refusals = async (src: string): Promise<LoomDiagnostic[]> => {

@@ -115,7 +115,7 @@ describe("shared walker migration — files.put nested in a for-each body", () =
       storage files { type: s3, config: { bucket: "b" } }
       resource salesState { for: Sales, kind: state, use: pg }
       resource salesFiles { for: Sales, kind: objectStore, use: files }
-      deployable api { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles], port: 3000   serves: none
+      deployable api { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles], port: 3000, serves: none
 }
     }
   `;

@@ -30,7 +30,7 @@ async function parse(source: string) {
 const sys = (platform: string) => `
   system S {
     subdomain M { context C { } }
-    deployable api { platform: ${platformSource(platform)}, contexts: [C], port: 8000 }
+    deployable api { platform: ${platformSource(platform)}, contexts: [C], port: 8000, serves: none }
   }
 `;
 
@@ -116,7 +116,7 @@ describe("python platform — grammar + validation", () => {
       system S {
         subdomain M { context C { } }
         ui W { page Home() { route: "/" body: Heading { "hi" } } }
-        deployable api { platform: python design: mantine, contexts: [C], ui: W, port: 8000   serves: none
+        deployable api { platform: python design: mantine, contexts: [C], ui: W, port: 8000, serves: none
 }
       }
     `);
@@ -146,7 +146,7 @@ describe("python platform — lowering normalisation", () => {
       `
       system S {
         subdomain M { context C { } }
-        deployable api { platform: python, contexts: [C]   serves: none
+        deployable api { platform: python, contexts: [C], serves: none
 }
       }
     `,

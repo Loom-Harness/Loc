@@ -32,7 +32,7 @@ function pageWithBody(body: string): string {
       }
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
-      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
       deployable web {
         platform: web
@@ -113,7 +113,7 @@ describe("formatter primitives", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -192,7 +192,7 @@ describe("formatter primitives", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
         deployable web {
           platform: web

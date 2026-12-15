@@ -120,9 +120,9 @@ describe("analyzeDeployables lists every frontend", () => {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   resource bt { for: Stock, kind: state, use: primary }
-  deployable writer { platform: node, contexts: [Sales], dataSources: [st], port: 3000   serves: none
+  deployable writer { platform: node, contexts: [Sales], dataSources: [st], port: 3000, serves: none
 }
-  deployable reader { platform: node, contexts: [Stock], dataSources: [bt], port: 3002   serves: none
+  deployable reader { platform: node, contexts: [Stock], dataSources: [bt], port: 3002, serves: none
 }
   deployable shopWeb { platform: web design: vuetify, targets: reader, ui: ShopApp, port: 3003 }
   deployable adminWeb { platform: web design: mantine, targets: writer, ui: WebApp, port: 3001 }
@@ -189,9 +189,9 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   resource bt { for: Stock, kind: state, use: primary }
-  deployable jvApi { platform: java, contexts: [Sales], dataSources: [st], port: 3000   serves: none
+  deployable jvApi { platform: java, contexts: [Sales], dataSources: [st], port: 3000, serves: none
 }
-  deployable pyApi { platform: python, contexts: [Stock], dataSources: [bt], port: 3002   serves: none
+  deployable pyApi { platform: python, contexts: [Stock], dataSources: [bt], port: 3002, serves: none
 }
   deployable fzWeb { platform: feliz design: corporate, targets: jvApi, ui: WebApp, port: 3001 }
   deployable flWeb { platform: flutter, targets: pyApi, ui: BackApp, port: 3003 }

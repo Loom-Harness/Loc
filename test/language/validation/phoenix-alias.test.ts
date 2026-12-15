@@ -40,7 +40,7 @@ describe("validator: retired phoenix-family platform + framework aliases", () =>
       system S {
         subdomain M { context C { aggregate A { x: int } } }
         ui Admin { framework: phoenixLiveView }
-        deployable app { platform: elixir design: coreComponents, contexts: [C], hosts: Admin, port: 4000   serves: none
+        deployable app { platform: elixir design: coreComponents, contexts: [C], hosts: Admin, port: 4000, serves: none
 }
       }
     `);
@@ -55,7 +55,7 @@ describe("validator: retired phoenix-family platform + framework aliases", () =>
       system S {
         subdomain M { context C { aggregate A { x: int } } }
         ui Web { framework: react }
-        deployable app { platform: elixir design: mantine, contexts: [C], hosts: Web, port: 4000   serves: none
+        deployable app { platform: elixir design: mantine, contexts: [C], hosts: Web, port: 4000, serves: none
 }
       }
     `);
@@ -70,7 +70,7 @@ describe("validator: retired phoenix-family platform + framework aliases", () =>
       system S {
         subdomain M { context C { aggregate A { x: int } } }
         ui Admin { framework: phoenixLiveView }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: coreComponents, targets: api, hosts: Admin, port: 3001 }
       }
@@ -87,7 +87,7 @@ describe("validator: retired phoenix-family platform + framework aliases", () =>
       system S {
         subdomain M { context C { aggregate A { x: int = 0 } repository As for A { } } }
         ui Admin { framework: phoenixLiveView  page Home { route: "/" } }
-        deployable app { platform: elixir, contexts: [C], hosts: Admin, port: 4000, design: coreComponents   serves: none
+        deployable app { platform: elixir, contexts: [C], hosts: Admin, port: 4000, design: coreComponents, serves: none
 }
       }
     `);

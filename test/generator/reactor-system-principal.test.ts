@@ -53,7 +53,7 @@ system S {
   }
   storage primary { type: postgres }
   resource st { for: Ord, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Ord], dataSources: [st], port: 3000, auth: required }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Ord], dataSources: [st], port: 3000, auth: required, serves: none }
 }`;
 
 const GATE = "currentUser.isSystem || currentUser.permissions.contains(permissions.close)";
@@ -107,7 +107,7 @@ system S {
   }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Shop], dataSources: [st], port: 3000, auth: required   serves: none
+  deployable api { platform: node, contexts: [Shop], dataSources: [st], port: 3000, auth: required, serves: none
 }
 }`);
     const mw = files.get("api/platform/auth/middleware.ts") ?? "";

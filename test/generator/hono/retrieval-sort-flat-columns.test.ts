@@ -17,7 +17,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Billing], dataSources: [st], port: 4000   serves: none
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], port: 4000, serves: none
 }
 }`;
 

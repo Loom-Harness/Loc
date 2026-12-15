@@ -50,7 +50,7 @@ const baseOrderSystem = (body: string) => `
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
@@ -100,7 +100,7 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -135,7 +135,7 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -178,7 +178,7 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -236,7 +236,7 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
         ui WebApp {
           page Broken { route: "/x"  body: CreateForm {} }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -272,7 +272,7 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, auth: required   serves: none
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, auth: required, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -315,7 +315,7 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -356,7 +356,7 @@ describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }

@@ -142,7 +142,7 @@ system S {
       body: Text { "hi" }
     }
   }
-  deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none }
   deployable web { platform: web, targets: api, ui: Web, port: 3001 }
 }`;
 

@@ -39,7 +39,7 @@ describe("function + method calls in walker bodies", () => {
             body:  Button { "Save", onClick: save }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -71,7 +71,7 @@ describe("function + method calls in walker bodies", () => {
             body:  Button {"Bump", onClick: bump}
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -105,7 +105,7 @@ describe("function + method calls in walker bodies", () => {
             body:  Button { "Sync", onClick: e => { Orders.create(draft) } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -144,7 +144,7 @@ describe("function + method calls in walker bodies", () => {
             body:  Text { \`doubled: {double(count)}\` }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
           design: mantine
@@ -177,7 +177,7 @@ describe("function + method calls in walker bodies", () => {
             body:  Button { "Mix", onClick: e => { mixer.combine(a, b, "extra") } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web

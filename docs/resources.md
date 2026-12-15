@@ -420,7 +420,7 @@ write.  Lists, `findAll`, criterion and paged reads always go to the database.
 ```ddd
 storage hotCache { type: redis }   // or `type: inMemory` (one deployable, one process)
 resource catalogCache { for: Catalog, kind: cache, use: hotCache, keyPrefix: "shop", ttl: 120 }
-deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState, catalogCache], …  serves: none }
+deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState, catalogCache], …, serves: none }
 ```
 
 One plan (`src/ir/plan/cache.ts`) decides everything a backend renders, so no

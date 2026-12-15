@@ -1948,7 +1948,7 @@ export function isLayoutNamedSlot(item: unknown): item is LayoutNamedSlot {
 export interface LayoutProp extends langium.AstNode {
     readonly $container: Page;
     readonly $type: 'LayoutProp';
-    value: string;
+    value: LooseName;
 }
 
 export const LayoutProp = {

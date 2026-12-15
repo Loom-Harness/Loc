@@ -98,7 +98,7 @@ describe("action→action lowering (Fix 1)", () => {
             body: Stack { Button { "Go", onClick: go } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
       }
@@ -122,7 +122,7 @@ describe("action→action lowering (Fix 1)", () => {
             body: Stack { Button { "Go", onClick: go } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
       }
@@ -148,7 +148,7 @@ describe("action→action lowering (Fix 1)", () => {
             body: Stack { Button { "A", onClick: a } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
       }

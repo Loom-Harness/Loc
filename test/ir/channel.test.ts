@@ -97,8 +97,8 @@ function wiredSrc(producerChannels: string, consumerChannels: string): string {
       }
       storage bus { type: redis }
       channelSource lifecycleBus { for: Lifecycle, use: bus }
-      deployable salesApi { platform: node contexts: [Orders] ${producerChannels} port: 3000 }
-      deployable shipApi  { platform: node contexts: [Shipping] ${consumerChannels} port: 3001 }
+      deployable salesApi { platform: node contexts: [Orders] ${producerChannels} port: 3000  serves: none }
+      deployable shipApi  { platform: node contexts: [Shipping] ${consumerChannels} port: 3001  serves: none }
     }
   `;
 }

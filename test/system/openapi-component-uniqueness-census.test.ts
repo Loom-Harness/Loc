@@ -195,7 +195,7 @@ describe("no generated OpenAPI document mints one component name twice (F-026, t
   }
   storage p { type: postgres }
   resource r { for: Work, kind: state, use: p }
-  deployable api { platform: node, contexts: [Work], dataSources: [r], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Work], dataSources: [r], port: 3000, serves: none
 }
 }`;
     const files = await generateSystemFiles(colliding);

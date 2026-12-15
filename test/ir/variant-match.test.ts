@@ -26,7 +26,7 @@ const SYS = (consumer: string) => `
     api SalesApi from Sales
     storage pg { type: postgres }
     resource shopState { for: Shop, kind: state, use: pg }
-    deployable api { platform: node, contexts: [Shop], dataSources: [shopState], port: 4000  serves: none }
+    deployable api { platform: node, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none }
   }
 `;
 

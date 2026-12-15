@@ -36,7 +36,7 @@ system Tx {
   }
   storage primary { type: postgres }
   resource appState { for: Jobs, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Jobs], dataSources: [appState], port: 8000   serves: none
+  deployable api { platform: node, contexts: [Jobs], dataSources: [appState], port: 8000, serves: none
 }
 }
 `;

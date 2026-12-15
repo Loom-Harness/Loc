@@ -33,7 +33,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: pg }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [ordersState], port: 4000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [ordersState], port: 4000, serves: none }
 }
 `;
 }
@@ -73,9 +73,9 @@ system Shop {
   }
   storage pg { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: pg }
-  deployable honoApi { platform: node, contexts: [Ordering], dataSources: [ordersState], port: 3000   serves: none
+  deployable honoApi { platform: node, contexts: [Ordering], dataSources: [ordersState], port: 3000, serves: none
 }
-  deployable dotnetApi { platform: dotnet, contexts: [Ordering], dataSources: [ordersState], port: 8080   serves: none
+  deployable dotnetApi { platform: dotnet, contexts: [Ordering], dataSources: [ordersState], port: 8080, serves: none
 }
 }
 `;

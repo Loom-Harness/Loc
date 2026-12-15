@@ -45,7 +45,7 @@ function model(platform: Backend): string {
     ${ui ? "ui WebApp with scaffold(subdomains: [Core]) { }" : ""}
     deployable api {
       platform: ${platformSource(platform)}, contexts: [Accounting],
-      dataSources: [accountingState], port: 3000
+      dataSources: [accountingState], port: 3000, serves: none
     }
     ${ui ? "deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }" : ""}
     test e2e "an entry round-trips" against api {

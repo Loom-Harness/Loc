@@ -42,7 +42,7 @@ const SYS = (enumDecl: string, extra = "") => `system M {
     ${extra}
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
 }`;
 
 const V1 = "enum Status { Draft, Placed }";
@@ -237,7 +237,7 @@ describe("enum value rename — the migration chain", () => {
     repository Orders for Order { }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
 }`;
     const { second, warnings } = await evolve(doc(V1), `${doc(V2)}\n${RENAME}`);
     // The relational column is updated …

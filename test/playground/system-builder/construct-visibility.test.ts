@@ -166,7 +166,7 @@ const SRC = `system Shop {
       }
     }
   }
-  deployable api { platform: node, contexts: [Sales], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Sales], port: 3000, serves: none
 }
   test e2e "smoke" against api {
   }

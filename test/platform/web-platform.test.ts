@@ -11,7 +11,7 @@ const system = (uiFramework: string, platform = "web"): string => `
   system S {
     subdomain M { context C { aggregate A { x: int } } }
     ui Web { ${uiFramework} }
-    deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+    deployable api { platform: node, contexts: [C], port: 3000, serves: none }
     deployable web { platform: ${platform}${designClauseFor(platform === "web" ? uiFramework.replace(/framework:\s*/, "") || "react" : platform)}, targets: api, ui: Web }
   }
 `;
@@ -73,7 +73,7 @@ describe("D-WEB-PLATFORM", () => {
       system S {
         subdomain M { context C { aggregate A { x: int } } }
         ui web { }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable site { platform: web design: mantine, targets: api, ui: web }
       }
@@ -86,7 +86,7 @@ describe("D-WEB-PLATFORM", () => {
       system S {
         subdomain M { context C { aggregate A { x: int } } }
         ui W { }
-        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable site { platform: web design: mantine, framework: vue, targets: api, ui: W }
       }
     `);

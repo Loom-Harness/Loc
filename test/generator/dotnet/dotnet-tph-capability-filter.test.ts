@@ -78,6 +78,7 @@ const model = (criterionBody: string, platform = "dotnet"): string => `
       contexts: [Fleet]
       dataSources: [fleetState]
       port: 8080
+    serves: none
     }
   }
 `;

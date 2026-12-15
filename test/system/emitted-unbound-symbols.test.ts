@@ -58,7 +58,7 @@ system ScopeVo {
   }
   storage primary { type: postgres }
   resource s { for: V, kind: state, use: primary }
-  deployable api { platform: node, contexts: [V], dataSources: [s], port: 3000   serves: none
+  deployable api { platform: node, contexts: [V], dataSources: [s], port: 3000, serves: none
 }
 }
 `;
@@ -73,7 +73,7 @@ system ScopeClaim {
   }
   storage primary { type: postgres }
   resource s { for: V, kind: state, use: primary }
-  deployable api { platform: node, contexts: [V], dataSources: [s], port: 3000, auth: required   serves: none
+  deployable api { platform: node, contexts: [V], dataSources: [s], port: 3000, auth: required, serves: none
 }
 }
 `;
@@ -98,7 +98,7 @@ system ScopeWf {
   }
   storage primary { type: postgres }
   resource s { for: V, kind: state, use: primary }
-  deployable api { platform: node, contexts: [V], dataSources: [s], port: 3000   serves: none
+  deployable api { platform: node, contexts: [V], dataSources: [s], port: 3000, serves: none
 }
 }
 `;

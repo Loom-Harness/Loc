@@ -36,7 +36,7 @@ system R { subdomain S { context A {
 } }
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
-  deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000   serves: none
+  deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000, serves: none
 }
 }
 `;

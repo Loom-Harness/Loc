@@ -55,6 +55,7 @@ system Desk {
     dataSources: [agentState]
     port: 4000
     auth: required
+  serves: none
   }
 }
 `;

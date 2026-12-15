@@ -16,7 +16,7 @@ const deployed = (members = "", ctx = "", deployableClauses = ""): string =>
   sys(
     `  storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 ${deployableClauses} }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 ${deployableClauses}  serves: none }
 ${members}`,
     ctx,
   );
@@ -69,10 +69,7 @@ export const ROWS_A: Record<string, SlotRow> = {
   "ApiStatus.error": {
     resolves: "loom.api-status-unknown",
     fixture: fx(
-      deployed(`  api A from D { httpStatus Nothing -> 418 }`).replace(
-        "port: 3000",
-        "serves: A port: 3000",
-      ),
+      deployed(`  api A from D { httpStatus Nothing -> 418 }`).replace("serves: none", "serves: A"),
       "Nothing",
     ),
   },

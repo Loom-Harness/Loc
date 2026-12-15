@@ -27,7 +27,7 @@ describe("validator: ui framework must be hostable by the deployable (D-PHOENIX-
       system S {
         subdomain M { context C { aggregate A { x: int } } }
         ui Admin { framework: phoenixLiveView }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: coreComponents, targets: api, ui: Admin, port: 3001 }
       }
@@ -43,7 +43,7 @@ describe("validator: ui framework must be hostable by the deployable (D-PHOENIX-
       system S {
         subdomain M { context C { aggregate A { x: int } } }
         ui Admin { framework: phoenixLiveView }
-        deployable app { platform: elixir design: coreComponents, contexts: [C], ui: Admin, port: 4000   serves: none
+        deployable app { platform: elixir design: coreComponents, contexts: [C], ui: Admin, port: 4000, serves: none
 }
       }
     `);
@@ -58,7 +58,7 @@ describe("validator: ui framework must be hostable by the deployable (D-PHOENIX-
       system S {
         subdomain M { context C { aggregate A { x: int } } }
         ui WebApp { framework: react }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -74,7 +74,7 @@ describe("validator: ui framework must be hostable by the deployable (D-PHOENIX-
       system S {
         subdomain M { context C { aggregate A { x: int } } }
         ui WebApp { framework: react }
-        deployable app { platform: dotnet design: mantine, contexts: [C], ui: WebApp, port: 8080   serves: none
+        deployable app { platform: dotnet design: mantine, contexts: [C], ui: WebApp, port: 8080, serves: none
 }
       }
     `);
@@ -89,7 +89,7 @@ describe("validator: ui framework must be hostable by the deployable (D-PHOENIX-
       system S {
         subdomain M { context C { aggregate A { x: int } } }
         ui WebApp { }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }

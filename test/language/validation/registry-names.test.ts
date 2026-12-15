@@ -18,7 +18,7 @@ system S {
   subdomain M { context C { aggregate A with crudish { n: string } repository As for A { } } }
   storage db { type: ${type} }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000   serves: none
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
 }
 }`;
 

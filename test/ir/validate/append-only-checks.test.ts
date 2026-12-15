@@ -25,7 +25,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource sr { for: Orders, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Orders], dataSources: [sr], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [Orders], dataSources: [sr], port: 3000, serves: none }
 }`;
 
 async function appendOnlyDiags(opts: Parameters<typeof model>[0] = {}): Promise<string[]> {

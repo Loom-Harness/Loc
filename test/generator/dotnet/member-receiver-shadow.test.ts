@@ -216,7 +216,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Probes, kind: state, use: pg }
-  deployable api { platform: dotnet${persistence} contexts: [Probes] dataSources: [st] port: 3000 }
+  deployable api { platform: dotnet${persistence} contexts: [Probes] dataSources: [st] port: 3000  serves: none }
 }
 `;
   /** A bare (unqualified) use of `name` as a static receiver. */

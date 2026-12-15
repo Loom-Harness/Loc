@@ -48,7 +48,7 @@ const OPTIONAL_SOURCE = `
     api PeopleApi from M
     storage primary { type: postgres }
     resource peopleState { for: People, kind: state, use: primary }
-    deployable honoApi { platform: node, contexts: [People], dataSources: [peopleState], port: 3000   serves: none
+    deployable honoApi { platform: node, contexts: [People], dataSources: [peopleState], port: 3000, serves: none
 }
   }
 `;

@@ -21,7 +21,7 @@ system Sys { subdomain Sales { context Sales {
 } }
 storage bus { type: rabbitmq }
 resource jobs { for: Sales, kind: queue, use: bus }
-deployable api { platform: node, contexts: [Sales], dataSources: [jobs], port: 3000   serves: none
+deployable api { platform: node, contexts: [Sales], dataSources: [jobs], port: 3000, serves: none
 }
 }`;
 

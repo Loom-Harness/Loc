@@ -62,7 +62,7 @@ system S {
   }
   storage pg { type: postgres }
   resource sr { for: Sales, kind: state, use: pg }
-  deployable api { platform: ${platformSource(opts.platform ?? "node")}, contexts: [Sales], dataSources: [sr], port: 3000 }
+  deployable api { platform: ${platformSource(opts.platform ?? "node")}, contexts: [Sales], dataSources: [sr], port: 3000, serves: none }
 }`;
 
 async function load(opts: Parameters<typeof model>[0] = {}) {

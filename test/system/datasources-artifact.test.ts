@@ -22,8 +22,7 @@ describe("docs/datasources.md", () => {
         storage pg { type: postgres }
         resource cState { for: C, kind: state, use: pg }
         deployable api {
-          platform: node, contexts: [C], dataSources: [cState], port: 3000
-          serves: none
+          platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
       }
     `);
@@ -39,8 +38,7 @@ describe("docs/datasources.md", () => {
         resource ordersState { for: Orders, kind: state, use: pg }
         deployable api {
           platform: node, contexts: [Orders],
-          dataSources: [ordersState], port: 3000
-          serves: none
+          dataSources: [ordersState], port: 3000, serves: none
 }
       }
     `);
@@ -59,8 +57,7 @@ describe("docs/datasources.md", () => {
         resource s { for: CustomerOrders, kind: state, use: pg }
         deployable api {
           platform: node, contexts: [CustomerOrders],
-          dataSources: [s], port: 3000
-          serves: none
+          dataSources: [s], port: 3000, serves: none
 }
       }
     `);
@@ -75,8 +72,7 @@ describe("docs/datasources.md", () => {
         storage pg { type: postgres }
         resource s { for: C, kind: state, use: pg, schema: "legacy_app" }
         deployable api {
-          platform: node, contexts: [C], dataSources: [s], port: 3000
-          serves: none
+          platform: node, contexts: [C], dataSources: [s], port: 3000, serves: none
 }
       }
     `);
@@ -95,8 +91,7 @@ describe("docs/datasources.md", () => {
         resource cCache { for: C, kind: cache, use: r }
         deployable api {
           platform: node, contexts: [C],
-          dataSources: [cState, cCache], port: 3000
-          serves: none
+          dataSources: [cState, cCache], port: 3000, serves: none
 }
       }
     `);
@@ -117,8 +112,7 @@ describe("docs/datasources.md", () => {
         resource bState { for: B, kind: state, use: pg }
         deployable api {
           platform: node, contexts: [A, B],
-          dataSources: [aState, bState], port: 3000
-          serves: none
+          dataSources: [aState, bState], port: 3000, serves: none
 }
       }
     `);
@@ -135,8 +129,7 @@ describe("docs/datasources.md", () => {
         storage unused { type: redis }
         resource s { for: C, kind: state, use: pg }
         deployable api {
-          platform: node, contexts: [C], dataSources: [s], port: 3000
-          serves: none
+          platform: node, contexts: [C], dataSources: [s], port: 3000, serves: none
 }
       }
     `);
@@ -152,8 +145,7 @@ describe("docs/datasources.md", () => {
         resource s     { for: C, kind: state, use: pg }
         resource extra { for: C, kind: cache, use: pg }
         deployable api {
-          platform: node, contexts: [C], dataSources: [s], port: 3000
-          serves: none
+          platform: node, contexts: [C], dataSources: [s], port: 3000, serves: none
 }
       }
     `);
@@ -169,8 +161,7 @@ describe("docs/datasources.md", () => {
         storage pg { type: postgres }
         resource s { for: C, kind: state, use: pg }
         deployable api {
-          platform: node, contexts: [C], dataSources: [s], port: 3000
-          serves: none
+          platform: node, contexts: [C], dataSources: [s], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }

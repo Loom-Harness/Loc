@@ -38,8 +38,8 @@ const SYS = (opts: {
     resource a { for: A, kind: state, use: primary }
     ${
       opts.target === "elixir"
-        ? "deployable api { platform: elixir design: coreComponents, contexts: [A], dataSources: [a], port: 3000, ui: W  serves: none }"
-        : `deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000  serves: none }
+        ? "deployable api { platform: elixir design: coreComponents, contexts: [A], dataSources: [a], port: 3000, ui: W, serves: none }"
+        : `deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000, serves: none }
     deployable web { platform: ${WEB_FRAMEWORKS.has(opts.target) ? "web" : opts.target}, targets: api, ui: W, port: 3001${opts.design ? `, design: ${opts.design}` : designClauseFor(WEB_FRAMEWORKS.has(opts.target) ? "web" : opts.target)} }`
     }
   }

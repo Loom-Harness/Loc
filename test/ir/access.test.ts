@@ -57,7 +57,7 @@ ${fields}
       }
     }
   }
-  deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none }
 }
 `;
 

@@ -19,7 +19,7 @@ system S {
   } }
   storage pg { ${clause} }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
 }`;
 
 /** An api whose one route line is the defect. */
@@ -65,7 +65,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource os { for: Ordering, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Ordering], dataSources: [os], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Ordering], dataSources: [os], port: 3000, serves: none
 }
 }`;
 

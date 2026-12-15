@@ -59,7 +59,7 @@ describe("deployable composition (serves + ui-compose)", () => {
         system S {
           ${SALES_DOMAIN}
           ui WebApp { page X { route: "/x" body: Heading { "hi" } } }
-          deployable api { platform: node, contexts: [Orders], port: 3000  serves: none }
+          deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
           deployable webApp {
             platform: web
             design: mantine
@@ -316,7 +316,7 @@ describe("deployable composition (serves + ui-compose)", () => {
         system S {
           subdomain M { context C { } }
           ui WebApp { page X { route: "/x" body: Heading { "hi" } } }
-          deployable api { platform: node, contexts: [C], port: 3000   serves: none
+          deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }

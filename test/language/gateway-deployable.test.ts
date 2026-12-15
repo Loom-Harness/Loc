@@ -130,7 +130,7 @@ describe("gateway — the well-formed control", () => {
 describe("gateway — the clause's shape (AST)", () => {
   it("loom.gateway-gathers-misplaced: `gathers:` on a backend", async () => {
     const src = sys(`${PARTS}
-  deployable api3 { platform: node contexts: [Orders] dataSources: [st] port: 3010 gathers: [ backoffice at "/" ]  serves: none }`);
+  deployable api3 { platform: node contexts: [Orders] dataSources: [st] port: 3010 gathers: [ backoffice at "/" ] }`);
     expect(await codes(src)).toContain("loom.gateway-gathers-misplaced");
     expect(await codes(WELL_FORMED)).not.toContain("loom.gateway-gathers-misplaced");
   });

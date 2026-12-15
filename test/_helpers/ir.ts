@@ -158,7 +158,7 @@ export function hostSource(source: string): string {
     `    contexts: [${names.join(", ")}]`,
     `    dataSources: [${sources.join(", ")}]`,
     "    port: 8080",
-    "  }",
+    ", serves: none }",
     "",
   ].join("\n");
   return source.slice(0, close) + splice + source.slice(close);

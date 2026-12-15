@@ -96,7 +96,7 @@ system CrossContextTest {
   storage primary { type: postgres }
   resource dirState { for: Directory, kind: state, use: primary }
   resource dispState { for: Dispatch, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Directory, Dispatch], dataSources: [dirState, dispState], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Directory, Dispatch], dataSources: [dirState, dispState], port: 3000, serves: none
 }
 }
 `;
@@ -126,7 +126,7 @@ system SameContextTest {
   }
   storage primary { type: postgres }
   resource dispState { for: Dispatch, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Dispatch], dataSources: [dispState], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Dispatch], dataSources: [dispState], port: 3000, serves: none
 }
 }
 `;
@@ -163,7 +163,7 @@ system NamedCreateCrossContext {
   storage primary { type: postgres }
   resource dirState { for: Directory, kind: state, use: primary }
   resource dispState { for: Dispatch, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Directory, Dispatch], dataSources: [dirState, dispState], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Directory, Dispatch], dataSources: [dirState, dispState], port: 3000, serves: none
 }
 }
 `;

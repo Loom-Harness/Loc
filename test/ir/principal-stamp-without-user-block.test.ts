@@ -42,7 +42,7 @@ system X {
   }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], port: 4000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], port: 4000, serves: none }
 }
 `;
 
@@ -50,7 +50,7 @@ system X {
 const withAuth = (platform: string): string =>
   noAuth(platform)
     .replace("system X {", "system X {\n  user { id: string }")
-    .replace(`dataSources: [r], port: 4000 }`, `dataSources: [r], auth: required, port: 4000 }`);
+    .replace("port: 4000", "auth: required, port: 4000");
 
 describe("F-046 — a capability-injected principal stamp reaches the gate", () => {
   it.each(BACKENDS)("%s refuses `with auditable` when the deployable has no auth", async (p) => {
@@ -111,7 +111,7 @@ system X {
   }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000   serves: none
+  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none
 }
 }
 `;

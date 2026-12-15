@@ -70,8 +70,7 @@ system Shop {
     contexts: [Orders],
     dataSources: [st],
     port: 3000,
-    auth: required
-  serves: none
+    auth: required, serves: none
   }
 }
 `;
@@ -100,7 +99,7 @@ system S {
     }
     repository Things for Thing { }
   } }
-  deployable api { platform: node, contexts: [C], port: 3000, auth: required   serves: none
+  deployable api { platform: node, contexts: [C], port: 3000, auth: required, serves: none
 }
 }
 `;
@@ -120,7 +119,7 @@ system S {
     }
     repository Things for Thing { }
   } }
-  deployable api { platform: node, contexts: [C], port: 3000   serves: none
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
 }
 `;

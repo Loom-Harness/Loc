@@ -23,7 +23,7 @@ describe("Image + Avatar in walker stdlib", () => {
             body:  Image { src: "/logo.png", alt: "Acme" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -50,7 +50,7 @@ describe("Image + Avatar in walker stdlib", () => {
             body:  Avatar { src: "/u.png", alt: "User" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -78,7 +78,7 @@ describe("Image + Avatar in walker stdlib", () => {
             body:  Image { "/spacer.png", decorative: true }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
@@ -97,7 +97,7 @@ describe("Image + Avatar in walker stdlib", () => {
             body:  Image {}
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -122,7 +122,7 @@ describe("Image + Avatar in walker stdlib", () => {
             body:  Avatar { src: slug, alt: "User" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web
@@ -157,7 +157,7 @@ describe("Image + Avatar in walker stdlib", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web {
           platform: web

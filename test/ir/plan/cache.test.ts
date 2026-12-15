@@ -39,7 +39,7 @@ system C {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource ca { for: Main, kind: cache, use: hot, keyPrefix: "app", ttl: 30 }
-  deployable d { platform: node, contexts: [Main], dataSources: [st, ca], port: 3000, auth: required   serves: none
+  deployable d { platform: node, contexts: [Main], dataSources: [st, ca], port: 3000, auth: required, serves: none
 }
 }
 `;

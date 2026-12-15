@@ -46,12 +46,12 @@ const BANK = `
         repository Campaigns for Campaign { }
       }
     }
-    deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000   serves: none
+    deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000, serves: none
 }
     resource bankingState { for: Banking, kind: state, use: loomDb }
     storage loomDb { type: postgres }
     resource promoState { for: Promo, kind: state, use: loomDb }
-    deployable marketingApi { platform: node, contexts: [Promo], dataSources: [promoState], port: 3010   serves: none
+    deployable marketingApi { platform: node, contexts: [Promo], dataSources: [promoState], port: 3010, serves: none
 }
     ui WebUi with scaffold(subdomains: [Accounts]) { }
     deployable webApp { platform: web design: mantine, targets: honoApi, ui: WebUi, port: 8080 }
@@ -151,7 +151,7 @@ const TO_THROW = `
     }
     storage loomDb { type: postgres }
     resource bankingState { for: Banking, kind: state, use: loomDb }
-    deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000   serves: none
+    deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000, serves: none
 }
 
     test e2e "negative balance is rejected" against honoApi {
@@ -240,7 +240,7 @@ const SAME_INSTANT = `
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable honoApi { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+    deployable honoApi { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
 
     test e2e "instant round-trips regardless of wire format" against honoApi {

@@ -60,6 +60,7 @@ system P5 {
     contexts: [C]
     dataSources: [st]
     port: 4000
+  serves: none
   }
 }
 `;

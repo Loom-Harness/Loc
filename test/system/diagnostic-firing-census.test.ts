@@ -582,8 +582,8 @@ system S {
   storage pg { type: postgres }
   resource os { for: Ordering, kind: state, use: pg }
   resource bs { for: Billing, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Ordering${remote ? "" : ", Billing"}], dataSources: [os${remote ? "" : ", bs"}], port: 3000 }
-  ${remote ? "deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001  serves: none }" : ""}
+  deployable api { platform: node, contexts: [Ordering${remote ? "" : ", Billing"}], dataSources: [os${remote ? "" : ", bs"}], port: 3000, serves: none }
+  ${remote ? "deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001, serves: none }" : ""}
 }`;
 
 const FIRING_FIXTURES: Record<string, string> = {
@@ -1082,7 +1082,7 @@ system S {
   resource cState { for: C, kind: state, use: primary }
   resource cCache { for: C, kind: cache, use: hot }
   deployable api { platform: node, contexts: [C], dataSources: [cState, cCache], serves: A, port: 3000 }
-  deployable worker { platform: python, contexts: [C], dataSources: [cState], port: 3001   serves: none
+  deployable worker { platform: python, contexts: [C], dataSources: [cState], port: 3001, serves: none
 }
 }
 `,
@@ -1790,7 +1790,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4103   serves: none
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4103, serves: none
 }
   test e2e "t" against d {
     let w = api.widgets.create({ code: "W-1", qty: "not-a-number" })
@@ -1809,7 +1809,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100   serves: none
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100, serves: none
 }
   test e2e "t" against d {
     let n = api.notes.create({ text: "a" })
@@ -1824,7 +1824,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4102   serves: none
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4102, serves: none
 }
   test e2e "t" against d {
     let w = api.widgets.create({ code: "W-1" })
@@ -1855,7 +1855,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104   serves: none
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104, serves: none
 }
   test e2e "t" against d {
     let w = api.widgets.create({ code: "W-1" })
@@ -1913,7 +1913,7 @@ system S {
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
   deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 
@@ -1942,7 +1942,7 @@ system S {
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
 }
   deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 
@@ -1976,7 +1976,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4101   serves: none
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4101, serves: none
 }
   test e2e "t" against d {
     let w = api.widgets.create({ kode: "W-1" })
@@ -1990,7 +1990,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104   serves: none
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104, serves: none
 }
   test e2e "t" against d {
     let ws = api.widgets.all({ pgae: 2 })
@@ -2004,7 +2004,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104   serves: none
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104, serves: none
 }
   test e2e "t" against d {
     let w = api.widgets.create({ code: "W-1" })
@@ -2029,7 +2029,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100   serves: none
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100, serves: none
 }
   test e2e "t" against d {
     let p = api.products.create({ sku: "W-1" })
@@ -3081,9 +3081,9 @@ migration "fill-code" { Order.code = label.toUpper() }`,
 system S {
   subdomain D1 { context A { aggregate Keep with crudish { name: string }  repository Keeps for Keep } }
   subdomain D2 { context B { aggregate Note with crudish { name: string }  repository Notes for Note } }
-  deployable one { platform: node, contexts: [A], port: 3000   serves: none
+  deployable one { platform: node, contexts: [A], port: 3000, serves: none
 }
-  deployable two { platform: node, contexts: [B], port: 3001   serves: none
+  deployable two { platform: node, contexts: [B], port: 3001, serves: none
 }
 }
 migration "m" { A.Note -> B.Note }`,
@@ -3317,7 +3317,7 @@ system OrgCtx {
   }
   storage primary { type: postgres }
   resource b { for: Books, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Books], dataSources: [b], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Books], dataSources: [b], port: 3000, serves: none
 }
 }`,
   // M-T3.6 items 3+5 — `organizationContext` has exactly one member, `.orgPath`.
@@ -3342,7 +3342,7 @@ system OrgCtx {
   }
   storage primary { type: postgres }
   resource b { for: Books, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Books], dataSources: [b], auth: required, port: 3000   serves: none
+  deployable api { platform: node, contexts: [Books], dataSources: [b], auth: required, port: 3000, serves: none
 }
 }`,
 
@@ -3554,7 +3554,7 @@ system S {
   ui WebApp with scaffold(subdomains: [Sub]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
   deployable web { platform: reactt, targets: api, ui: WebApp, port: 3001 }
 }`,
   // Only a command or query record may name a field `id`.
@@ -4565,7 +4565,8 @@ system S {
     { ui: true },
   ),
   "loom.serves-required": topology(
-    "deployable api2 { platform: node contexts: [Orders] dataSources: [st] port: 3002  serves: none }",
+    "deployable api2 { platform: node contexts: [Billing] dataSources: [other] port: 3002 }",
+    { secondContext: true },
   ),
   // Two apis scaffolding one subdomain, served by the deployable hosting it.
   "loom.serves-route-duplicate": `
@@ -4629,9 +4630,9 @@ system S {
   }
   storage pg { type: postgres }
   resource a { for: A, kind: state, use: pg }
-  deployable da { platform: node, contexts: [A], dataSources: [a], port: 3000, auth: required   serves: none
+  deployable da { platform: node, contexts: [A], dataSources: [a], port: 3000, auth: required, serves: none
 }
-  deployable db { platform: node, contexts: [B], port: 3001, auth: required   serves: none
+  deployable db { platform: node, contexts: [B], port: 3001, auth: required, serves: none
 }
 }`,
   "loom.shareable-no-tenancy": `
@@ -4729,7 +4730,7 @@ system S {
   } }
   storage pg { type: postgress }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000   serves: none
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
 }
 }`,
   // A store field's default is evaluated when the store is created, so on the
@@ -4845,7 +4846,7 @@ system GridOnFlutter {
   deployable web { platform: flutter, targets: api, port: 3001, ui: WebApp { Sales: api } }
 }`,
   "loom.targets-misplaced": topology(
-    "deployable api2 { platform: node targets: api contexts: [Orders] dataSources: [st] port: 3002  serves: none }",
+    "deployable api2 { platform: node targets: api contexts: [Orders] dataSources: [st] port: 3002 }",
   ),
 
   // F-005: a one-word `ignoring tenantOwned` on an UNGATED query-time
@@ -5047,7 +5048,7 @@ system Billder {
   }
   storage primary { type: postgres }
   resource b { for: Accounts, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Accounts], dataSources: [b], auth: required, port: 3000   serves: none
+  deployable api { platform: node, contexts: [Accounts], dataSources: [b], auth: required, port: 3000, serves: none
 }
 }`,
   // `as tenant` in a reaction to a tenant event.
@@ -6025,7 +6026,7 @@ system S {
   }
   storage pg { type: postgres }
   resource cs { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [cs], port: 3000   serves: none
+  deployable d { platform: node, contexts: [C], dataSources: [cs], port: 3000, serves: none
 }
 }`,
   // An event-sourced workflow with only a command-triggered create and no
@@ -6160,7 +6161,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000   serves: none
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
 }
 }`,
   "loom.workflow-inline-repository-call":

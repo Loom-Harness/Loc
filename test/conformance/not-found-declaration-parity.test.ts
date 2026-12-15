@@ -278,9 +278,9 @@ describe("F13 (runtime) — every backend ANSWERS the not-found rung on a miss",
     const repo = files.get(key!)!;
     const at = repo.indexOf("public async Task<Wallet> GetByOwnerRef(");
     expect(at, "no non-optional GetByOwnerRef method emitted").toBeGreaterThan(-1);
-    const body = repo.slice(at, repo.indexOf("\n     serves: none }", at));
+    const body = repo.slice(at, repo.indexOf("\n    }", at));
     expect(body).toMatch(/r is null \? throw new AggregateNotFoundException\("not_found"\)/);
-    expect(body).not.toMatch(/r is null serves: none {2}\? null/);
+    expect(body).not.toMatch(/r is null \? null/);
   });
 
   it("elixir answers the problem response instead of `200 null`", async () => {

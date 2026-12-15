@@ -20,7 +20,7 @@ system Sys {
   storage files { type: s3, config: { bucket: "b" } }
   resource salesState { for: Sales, kind: state, use: pg }
   resource salesFiles { for: Sales, kind: objectStore, use: files }
-  deployable api { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles], port: 3000, serves: none
 }
 }`;
 }
@@ -91,7 +91,7 @@ system Sys {
   storage files { type: s3, config: { bucket: "b" } }
   resource salesState { for: Sales, kind: state, use: pg }
   resource salesFiles { for: Sales, kind: objectStore, use: files }
-  deployable api { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles], port: 3000, serves: none
 }
 }`;
 
@@ -137,7 +137,7 @@ system Sys {
   storage mailServer { type: smtp, config: { from: "no-reply@acme.test" } }
   resource salesState { for: Sales, kind: state, use: pg }
   resource mail { for: Sales, kind: mailer, use: mailServer }
-  deployable api { platform: node, contexts: [Sales], dataSources: [salesState, mail], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Sales], dataSources: [salesState, mail], port: 3000, serves: none
 }
 }`;
 

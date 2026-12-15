@@ -53,7 +53,7 @@ system Shop {
       repository Customers for Customer { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }
 `;
@@ -95,7 +95,7 @@ describe("schemaFromModule", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
       }`);
     const snap = schemaFromModule(loom.systems[0]!.subdomains[0]!);
@@ -131,7 +131,7 @@ describe("schemaFromModule", () => {
             repository Invoices for Invoice { }
           }
         }
-        deployable api { platform: node, contexts: [Cost], port: 3000   serves: none
+        deployable api { platform: node, contexts: [Cost], port: 3000, serves: none
 }
       }
     `);
@@ -175,7 +175,7 @@ describe("schemaFromModule", () => {
             repository Shipments for Shipment { }
           }
         }
-        deployable api { platform: node, contexts: [Orders, Shipping], port: 3000   serves: none
+        deployable api { platform: node, contexts: [Orders, Shipping], port: 3000, serves: none
 }
       }
     `;
@@ -742,7 +742,7 @@ system Shop {
       repository Tags for Tag { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }`;
 
@@ -838,9 +838,9 @@ system Shop {
       repository Shipments for Shipment { }
     }
   }
-  deployable sales { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable sales { platform: node, contexts: [Orders], port: 3000, serves: none
 }
-  deployable ship { platform: node, contexts: [Shipping], port: 3001   serves: none
+  deployable ship { platform: node, contexts: [Shipping], port: 3001, serves: none
 }
 }`;
 
@@ -915,7 +915,7 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }
 migration "rename-qty" { Order.qty -> quantity }
@@ -972,7 +972,7 @@ system Reg {
       repository Customers for Customer { }
     }
   }
-  deployable api { platform: node, contexts: [Parties], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Parties], port: 3000, serves: none
 }
 }
 migration "rename-credit" { Customer.creditLimit -> creditCap }
@@ -1050,7 +1050,7 @@ describe("buildMigrations", () => {
 system Twin {
   subdomain A { context Ca { aggregate X { n: int } } }
   subdomain B { context Cb { aggregate Y { n: int } } }
-  deployable api { platform: node, contexts: [Ca], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Ca], port: 3000, serves: none
 }
 }
 `);
@@ -1137,9 +1137,9 @@ describe("migrationsOwner enrichment", () => {
 system S {
   subdomain M { context C { aggregate X { n: int } } }
   storage pg { type: postgres }
-  deployable first { platform: node, contexts: [C], port: 3000   serves: none
+  deployable first { platform: node, contexts: [C], port: 3000, serves: none
 }
-  deployable second { platform: dotnet, contexts: [C], port: 3001   serves: none
+  deployable second { platform: dotnet, contexts: [C], port: 3001, serves: none
 }
 }
 `);
@@ -1185,7 +1185,7 @@ system Shop {
       repository Customers for Customer { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }
 `;
@@ -1235,7 +1235,7 @@ system Shop {
       repository Customers for Customer { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }
 `;
@@ -1273,7 +1273,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource cartsState { for: Orders, kind: state, use: pg, shape: document }
-  deployable api { platform: dotnet, contexts: [Orders], dataSources: [cartsState], port: 5000   serves: none
+  deployable api { platform: dotnet, contexts: [Orders], dataSources: [cartsState], port: 5000, serves: none
 }
 }
 `);
@@ -1322,7 +1322,7 @@ system Shop {
       repository BillingOrders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Sales, Billing], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Sales, Billing], port: 3000, serves: none
 }
 }
 `);
@@ -1350,8 +1350,7 @@ system Shop {
   resource billingState { for: Billing, kind: state, use: pg, schema: "billing" }
   deployable api {
     platform: node, contexts: [Sales, Billing],
-    dataSources: [salesState, billingState], port: 3000
-    serves: none
+    dataSources: [salesState, billingState], port: 3000, serves: none
 }
 }
 `);
@@ -1861,7 +1860,7 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }
 migration "add-status" { Order.status = quantity > 0 ? "open" : "pending" }
@@ -1980,7 +1979,7 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }
 migration "fixup" { sql "UPDATE orders SET status = 'x' WHERE status IS NULL" }
@@ -2025,7 +2024,7 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }
 `;
@@ -2037,7 +2036,7 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }
 migration "evolve" {
@@ -2133,7 +2132,7 @@ system Fleet {
       repository Sponsors for Sponsor { }
     }
   }
-  deployable api { platform: node, contexts: [Reg], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Reg], port: 3000, serves: none
 }
 }
 migration "vendor-to-sponsor" { Vendor -> Sponsor }
@@ -2200,7 +2199,7 @@ system Fleet {
       repository Trucks for Truck { }
     }
   }
-  deployable api { platform: node, contexts: [Reg], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Reg], port: 3000, serves: none
 }
 }`;
     const mig = await buildRename(TPC, "Car", "Sedan");
@@ -2224,7 +2223,7 @@ system Shop {
       repository Customers for Customer { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }`;
     const mig = await buildRename(DOC, "Cart", "Basket");
@@ -2251,7 +2250,7 @@ system Shop {
       repository Customers for Customer { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }`;
     const mig = await buildRename(EMB, "Cart", "Basket");
@@ -2286,7 +2285,7 @@ system Tally {
   storage pg { type: postgres }
   resource coreLog { for: Core, kind: eventLog, use: pg }
   resource coreState { for: Core, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Core], dataSources: [coreLog, coreState], port: 4000   serves: none
+  deployable api { platform: node, contexts: [Core], dataSources: [coreLog, coreState], port: 4000, serves: none
 }
 }`;
     const oldLoom = await buildLoomModel(ES("Counter"));
@@ -2339,7 +2338,7 @@ system Shop {
       repository Customers for Customer { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
 }`;
 
   const baselineFor = async (shape: string): Promise<SchemaSnapshot> => {
@@ -2432,7 +2431,7 @@ system Fleet {
       repository Sponsors for Sponsor { }
     }
   }
-  deployable api { platform: node, contexts: [Reg], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [Reg], port: 3000, serves: none }
 }`;
     const tph = await buildLoomModel(HIER("sharedTable"));
     const baseline: SchemaSnapshot = {
@@ -2478,7 +2477,7 @@ system Shop {
       ${extra}
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
 }`;
   const ORDER = "aggregate Order { cart: Cart id }\n      repository Orders for Order { }";
 
@@ -2722,7 +2721,7 @@ system P {
       repository Orders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Ord], port: 3000   serves: none
+  deployable api { platform: node, contexts: [Ord], port: 3000, serves: none
 }
 }
 `;
@@ -2822,7 +2821,7 @@ system P {
       repository As for A { }
     }
   }
-  deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none }
 }
 ${extra}
 `;
@@ -3064,7 +3063,7 @@ system P {
       repository As for A { }
     }
   }
-  deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none }
 }
 `;
     const prev = await snapOf(withPart("", ""));
@@ -3389,7 +3388,7 @@ system M {
       repository Parts for Part { }
     }
   }
-  deployable api { platform: node, contexts: [C], port: 3000  serves: none }
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none }
 }
 `;
 
@@ -3608,7 +3607,7 @@ system M {
       repository Parts for Part { }
     }
   }
-  deployable api { platform: node, contexts: [C], port: 3000   serves: none
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
 }
 `;

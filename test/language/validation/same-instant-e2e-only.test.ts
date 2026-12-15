@@ -35,7 +35,7 @@ const E2E_OK = `
         repository Entries for Entry { }
       }
     }
-    deployable api { platform: node, contexts: [C], port: 3000   serves: none
+    deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
 
     test e2e "instant round-trips" against api {

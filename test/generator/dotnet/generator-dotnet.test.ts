@@ -1374,7 +1374,7 @@ describe(".NET generator", () => {
     }
           }
         }
-        deployable api { platform: dotnet, contexts: [Orders], port: 8080, auth: required   serves: none
+        deployable api { platform: dotnet, contexts: [Orders], port: 8080, auth: required, serves: none
 }
       }
     `;
