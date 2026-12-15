@@ -57,56 +57,77 @@ function run(url: string, sql: string): { ok: boolean; out: string } {
   }
 }
 
+interface Booted {
+  owner: string;
+  asRuntime: string;
+  base: string;
+  server: PgServer;
+}
+
+/** Generate `fixture` for node, boot it as the runtime role against a fresh
+ *  database (the role is made the way the compose db-init makes it), and hand
+ *  the booted server to `body`. */
+async function withRuntimeRole(fixture: string, body: (b: Booted) => Promise<void>): Promise<void> {
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-runtime-role-"));
+  const appDir = path.join(tree, "d");
+  const server = await startPgServer();
+  let child: ReturnType<typeof spawn> | undefined;
+  try {
+    resetDatabase(server, "d");
+    const owner = urlFor(server, server.user, server.password, "d");
+    const pg0 = urlFor(server, server.user, server.password, "postgres");
+    expect(run(pg0, `CREATE ROLE ${ROLE} LOGIN PASSWORD '${ROLE}'`).ok).toBe(true);
+    expect(run(pg0, `GRANT CONNECT ON DATABASE d TO ${ROLE}`).ok).toBe(true);
+
+    generate(readFixtureFile(`../../../fixtures/corpus/${fixture}`), "node", tree);
+    installGeneratedProject(appDir, { timeout: 180_000 });
+
+    const port = await freePort();
+    child = spawn("npx", ["tsx", "host/index.ts"], {
+      cwd: appDir,
+      env: {
+        ...process.env,
+        DATABASE_URL: urlFor(server, ROLE, ROLE, "d"),
+        MIGRATOR_DATABASE_URL: owner,
+        RUNTIME_DB_ROLE: ROLE,
+        PORT: String(port),
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+      detached: true,
+    });
+    const h = handleFor(child, `http://127.0.0.1:${port}`);
+    await waitForReady(h.handle.base, h.handle.bootLog, 90_000);
+    await body({
+      owner,
+      asRuntime: urlFor(server, ROLE, ROLE, "d"),
+      base: h.handle.base,
+      server,
+    });
+  } finally {
+    killChild(child);
+    server.stop();
+    fs.rmSync(tree, { recursive: true, force: true });
+  }
+}
+
 describe.skipIf(!ENABLED)(
   "runtime-role gate over the generated node backend (LOOM_RUNTIME_ROLE_E2E=1)",
   () => {
     it("refuses UPDATE/DELETE on an append-only table as the runtime role; an owner is not bound", async () => {
-      const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-runtime-role-"));
-      const appDir = path.join(tree, "d");
-      const server = await startPgServer();
-      let child: ReturnType<typeof spawn> | undefined;
-      try {
-        resetDatabase(server, "d");
-        const owner = urlFor(server, server.user, server.password, "d");
-        // What the compose db-init does for the deployable's database.
-        const pg0 = urlFor(server, server.user, server.password, "postgres");
-        expect(run(pg0, `CREATE ROLE ${ROLE} LOGIN PASSWORD '${ROLE}'`).ok).toBe(true);
-        expect(run(pg0, `GRANT CONNECT ON DATABASE d TO ${ROLE}`).ok).toBe(true);
-
-        generate(readFixtureFile("../../../fixtures/corpus/append-only.ddd"), "node", tree);
-        installGeneratedProject(appDir, { timeout: 180_000 });
-
-        const port = await freePort();
-        const pg = connFor(server, "d");
-        child = spawn("npx", ["tsx", "host/index.ts"], {
-          cwd: appDir,
-          env: {
-            ...process.env,
-            DATABASE_URL: urlFor(server, ROLE, ROLE, pg.db),
-            MIGRATOR_DATABASE_URL: owner,
-            RUNTIME_DB_ROLE: ROLE,
-            PORT: String(port),
-          },
-          stdio: ["ignore", "pipe", "pipe"],
-          detached: true,
-        });
-        const h = handleFor(child, `http://127.0.0.1:${port}`);
-        await waitForReady(h.handle.base, h.handle.bootLog, 90_000);
-
+      await withRuntimeRole("append-only.ddd", async ({ owner, asRuntime, base, server }) => {
         // The runtime role owns nothing.
         expect(run(owner, `SELECT tableowner FROM pg_tables WHERE tablename = 'entries'`).out).toBe(
           server.user,
         );
 
         // A row written through the running server (as the runtime role).
-        const res = await fetch(`${h.handle.base}/api/entries`, {
+        const res = await fetch(`${base}/api/entries`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ memo: "opening", amount: 100 }),
         });
         expect(res.status).toBeLessThan(300);
 
-        const asRuntime = urlFor(server, ROLE, ROLE, "d");
         expect(run(asRuntime, `SELECT count(*) FROM ledger.entries`).out).toBe("1");
         const upd = run(asRuntime, `UPDATE ledger.entries SET memo = 'changed'`);
         expect(upd.ok, upd.out).toBe(false);
@@ -120,11 +141,31 @@ describe.skipIf(!ENABLED)(
         expect(run(owner, `ALTER TABLE ledger.entries OWNER TO ${ROLE}`).ok).toBe(true);
         const owned = run(asRuntime, `UPDATE ledger.entries SET memo = 'changed'`);
         expect(owned.ok, owned.out).toBe(true);
-      } finally {
-        killChild(child);
-        server.stop();
-        fs.rmSync(tree, { recursive: true, force: true });
-      }
+      });
+    }, 480_000);
+
+    it("the built-in AuditEntry store is insert-only for the runtime role", async () => {
+      await withRuntimeRole("change-audited.ddd", async ({ owner, asRuntime }) => {
+        const table = "orders.audit_entries";
+        expect(run(asRuntime, `SELECT count(*) FROM ${table}`).ok).toBe(true);
+        for (const verb of ["INSERT", "SELECT"]) {
+          expect(
+            run(owner, `SELECT has_table_privilege('${ROLE}', '${table}', '${verb}')`).out,
+            verb,
+          ).toBe("t");
+        }
+        const upd = run(asRuntime, `UPDATE ${table} SET action = 'x'`);
+        expect(upd.ok, upd.out).toBe(false);
+        expect(upd.out).toMatch(/permission denied for table audit_entries/);
+        const del = run(asRuntime, `DELETE FROM ${table}`);
+        expect(del.ok, del.out).toBe(false);
+        expect(del.out).toMatch(/permission denied for table audit_entries/);
+
+        // Control: ownership lifts the REVOKE.
+        expect(run(owner, `ALTER TABLE ${table} OWNER TO ${ROLE}`).ok).toBe(true);
+        const owned = run(asRuntime, `UPDATE ${table} SET action = 'x'`);
+        expect(owned.ok, owned.out).toBe(true);
+      });
     }, 480_000);
   },
 );
