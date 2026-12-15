@@ -3079,7 +3079,7 @@ system MemberBackstop {
   "loom.migration-enum-value-form": `
 enum Status { Open, Closed }
 ${systemScope("")}
-migration "m" { Status.Draft = Open }`,
+migration "m" { Status.Draft := Open }`,
   "loom.migration-enum-value-unknown": `
 enum Status { Open, Closed }
 ${systemScope("")}

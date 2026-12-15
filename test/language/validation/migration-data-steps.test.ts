@@ -196,7 +196,7 @@ describe("migration data steps — IR validation (M-T2.3)", () => {
   });
 
   it("tells a collection backfill it is unnecessary (the add fills it empty)", async () => {
-    const { model } = await parseString(`${SYS}\nmigration "x" { Order.tags = [] }`, {
+    const { model } = await parseString(`${SYS}\nmigration "x" { Order.tags := [] }`, {
       validate: false,
     });
     const d = validateLoomModel(enrichLoomModel(lowerModel(model))).find(

@@ -124,7 +124,7 @@ describe("enum value rename — AST validation", () => {
   });
 
   it("rejects the backfill `=` form on an enum", async () => {
-    expect(await codes(`migration "m" { Status.Draft = Pending }`)).toEqual([
+    expect(await codes(`migration "m" { Status.Draft := Pending }`)).toEqual([
       "loom.migration-enum-value-form",
     ]);
   });
