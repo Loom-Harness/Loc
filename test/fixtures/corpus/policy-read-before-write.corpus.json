@@ -217,5 +217,66 @@
       "authorized": 200
     },
     "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+  },
+  "behavioural": {
+    "xfail": {
+      "python": {
+        "issue": "#7409",
+        "expect": "fail",
+        "tests": {
+          "a caller the read gate refuses is refused every write of the row, before the write gates": "expected the call to reject, but it resolved",
+          "the same order through scaffolded handlers": "expected the call to reject, but it resolved",
+          "item update \u2014 the read gate first \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "item destroy \u2014 the read gate first \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "item destroy \u2014 the read gate first \u2014 authorized \u2192 204": "expected 204, got 404",
+          "task update \u2014 the read gate first \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "task destroy \u2014 the read gate first \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "task destroy \u2014 the read gate first \u2014 authorized \u2192 204": "expected 204, got 404"
+        },
+        "reason": "frozen target: a write on an existing row runs its own gates without the row's read gate (the write-before-read order, a known difference in docs/target-language.md); the authorized destroy then finds the row the refused one already deleted"
+      },
+      "java": {
+        "issue": "#7409",
+        "expect": "fail",
+        "tests": {
+          "a caller the read gate refuses is refused every write of the row, before the write gates": "expected the call to reject, but it resolved",
+          "the same order through scaffolded handlers": "expected the call to reject, but it resolved",
+          "item update \u2014 the read gate first \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "item destroy \u2014 the read gate first \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "item destroy \u2014 the read gate first \u2014 authorized \u2192 204": "expected 204, got 404",
+          "task update \u2014 the read gate first \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "task destroy \u2014 the read gate first \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "task destroy \u2014 the read gate first \u2014 authorized \u2192 204": "expected 204, got 404"
+        },
+        "reason": "frozen target: a write on an existing row runs its own gates without the row's read gate (the write-before-read order, a known difference in docs/target-language.md); the authorized destroy then finds the row the refused one already deleted"
+      },
+      "elixir": {
+        "issue": "#7409",
+        "expect": "fail",
+        "tests": {
+          "a caller the read gate refuses is refused every write of the row, before the write gates": "expected the call to reject, but it resolved",
+          "the same order through scaffolded handlers": "expected the call to reject, but it resolved",
+          "item update \u2014 the read gate first \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "item destroy \u2014 the read gate first \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "item destroy \u2014 the read gate first \u2014 authorized \u2192 204": "expected 204, got 404",
+          "task update \u2014 the read gate first \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "task destroy \u2014 the read gate first \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
+          "task destroy \u2014 the read gate first \u2014 authorized \u2192 204": "expected 204, got 404"
+        },
+        "reason": "frozen target: a write on an existing row runs its own gates without the row's read gate (the write-before-read order, a known difference in docs/target-language.md); the authorized destroy then finds the row the refused one already deleted"
+      },
+      "dotnet": {
+        "issue": "#7466",
+        "expect": "error",
+        "match": "CS0104",
+        "reason": "frozen target: an aggregate named Task is ambiguous with System.Threading.Tasks.Task in the Get<Agg>ByIdEntry query/handler, so the build fails"
+      },
+      "dapper": {
+        "issue": "#7466",
+        "expect": "error",
+        "match": "CS0104",
+        "reason": "frozen target: an aggregate named Task is ambiguous with System.Threading.Tasks.Task in the Get<Agg>ByIdEntry query/handler, so the build fails"
+      }
+    }
   }
 }
