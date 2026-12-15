@@ -936,7 +936,15 @@ function payloadDecl(
 ): PayloadDecl & ContextMember {
   const origin = currentOrigin();
   const node: PayloadDecl = tag(
-    mkPayloadDecl({ $type: "PayloadDecl", published: false, kind, name, fields, variants: [], legacyBar: false }),
+    mkPayloadDecl({
+      $type: "PayloadDecl",
+      published: false,
+      kind,
+      name,
+      fields,
+      variants: [],
+      legacyBar: false,
+    }),
     origin,
   );
   fields.forEach((f, i) => {
