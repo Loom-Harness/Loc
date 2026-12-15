@@ -225,8 +225,8 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
           storage shared   { type: postgres }
           resource salesState { for: SalesOps, kind: state, use: salesPg }
           resource mktgState  { for: MktgOps,  kind: state, use: mktgPg }
-          resource salesBi    { for: SalesOps, kind: replica, use: shared }
-          resource mktgBi     { for: MktgOps,  kind: replica, use: shared }
+          resource salesBi    { for: SalesOps, kind: state, use: shared }
+          resource mktgBi     { for: MktgOps,  kind: state, use: shared }
           deployable api {
             platform: node
             contexts: [SalesOps, MktgOps]

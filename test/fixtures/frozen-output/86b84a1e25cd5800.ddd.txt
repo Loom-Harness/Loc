@@ -794,7 +794,7 @@ system DevPlatform {
     resource peopleState   { for: People,  kind: state, use: primarySql }
     // A by-id read cache over the Catalog context (resources.md → "The by-id
     // read cache"), wired on every backend deployable.
-    resource catalogCache  { for: Catalog, kind: cache, use: hotCache, keyPrefix: "showcase", ttl: 120 }
+    resource catalogCache  { for: Catalog, kind: cache, use: hotCache, keyPrefix: "showcase", ttl: 2m }
 
     // ----- TimerSource: time as an event source (scheduling.md, M-T4.1) -----
     // Fires CatalogSweepTick on a nightly cadence.  On the node backend this

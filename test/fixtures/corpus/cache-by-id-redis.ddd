@@ -49,7 +49,7 @@ system CacheByIdRedis {
   storage primary { type: postgres }
   storage hot { type: redis }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  resource catalogCache { for: Catalog, kind: cache, use: hot, ttl: 300 }
+  resource catalogCache { for: Catalog, kind: cache, use: hot, ttl: 5m }
   deployable d {
     platform: __PLATFORM__
     contexts: [Catalog]

@@ -100,20 +100,6 @@ export function checkDataSource(ds: Resource, accept: ValidationAcceptor): void 
       code: "loom.resource-knob-kind-mismatch",
     });
   }
-  if (ds.every != null && kind && kind !== "eventLog" && kind !== "snapshot") {
-    accept(
-      "error",
-      diagMessage("loom.resource-knob-kind-mismatch#every", { name: ds.name, kind }),
-      { node: ds, property: "every", code: "loom.resource-knob-kind-mismatch" },
-    );
-  }
-  if (ds.retain != null && kind && kind !== "eventLog" && kind !== "snapshot") {
-    accept(
-      "error",
-      diagMessage("loom.resource-knob-kind-mismatch#retain", { name: ds.name, kind }),
-      { node: ds, property: "retain", code: "loom.resource-knob-kind-mismatch" },
-    );
-  }
   if (ds.isolationLevel && kind === "cache") {
     accept(
       "error",

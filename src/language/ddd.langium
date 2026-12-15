@@ -437,20 +437,22 @@ type ResourceTarget = Storage | Api;
 // `storage` — the configured realization of a logical need.  All `for:` /
 // `kind:` / `use:` are required by the validator; declared as optional in the
 // grammar so missing-field diagnostics are friendlier than a hard parse
-// error.  Per-kind config keys (schema, every, retain, …) are validated
-// against the resolved storage's `type`.
+// error.  Per-kind config keys (schema, ttl, …) are validated against the
+// resolved storage's `type`.  `ttl` is a duration; a unitless `ttl`, `every`
+// and `retain` (the dropped snapshot-policy knobs) still parse as `legacy…` so
+// the error lands on the keyword the author wrote.
 Resource:
     'resource' name=LooseName '{'
         (
           ('for'  ':' context=[BoundedContext:ID] ','?)
-          | ('kind' ':' kind=DataSourceKind ','?)
+          | ('kind' ':' (kind=DataSourceKind | legacyKind=RemovedDataSourceKind) ','?)
           | ('use'  ':' use=[ResourceTarget:LooseName] ','?)
           | ('schema'         ':' schema=STRING ','?)
           | ('tablePrefix'    ':' tablePrefix=STRING ','?)
           | ('keyPrefix'      ':' keyPrefix=STRING ','?)
-          | ('ttl'            ':' ttl=INT ','?)
-          | ('every'          ':' every=INT ','?)
-          | ('retain'         ':' retain=INT ','?)
+          | ('ttl'            ':' (ttl=DURATION | legacyTtl=INT) ','?)
+          | ('every'          ':' legacyEvery=INT ','?)
+          | ('retain'         ':' legacyRetain=INT ','?)
           | ('isolationLevel' ':' isolationLevel=IsolationLevel ','?)
           | ('readonly'       ':' readonly?='true' ','?)
           | ('shape'          ':' shape=SavingShape ','?)
@@ -471,8 +473,13 @@ IndexSpec:
     entity=ID '.' ('(' columns+=LooseName (',' columns+=LooseName)* ','? ')' | columns+=LooseName);
 
 DataSourceKind returns string:
-    'state' | 'eventLog' | 'snapshot' | 'cache' | 'replica'
+    'state' | 'eventLog' | 'cache'
     | 'objectStore' | 'queue' | 'api' | 'mailer';
+
+// The dropped kinds: they still parse so the error names the kind the author
+// wrote (`loom.removed-resource-kind`).
+RemovedDataSourceKind returns string:
+    'snapshot' | 'replica';
 
 UiSugarBinding:
     'ui' ':' ref=[Ui:UiName] ','?;

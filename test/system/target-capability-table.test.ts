@@ -475,27 +475,13 @@ system W {
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required }
 }
 `,
-  "resource:replica@resource": (platform) =>
-    resourceWitness(
-      platform,
-      "storage pg { type: postgres }",
-      "resource st { for: Main, kind: state, use: pg }\n  resource rd { for: Main, kind: replica, use: pg }",
-    ),
   // The deployable wires the cache, so its by-id read is cached.
   "resource:cache@resource": (platform) =>
     resourceWitness(
       platform,
       "storage pg { type: postgres }\n  storage rd { type: redis }",
-      "resource st { for: Main, kind: state, use: pg }\n  resource ca { for: Main, kind: cache, use: rd, ttl: 30 }",
+      "resource st { for: Main, kind: state, use: pg }\n  resource ca { for: Main, kind: cache, use: rd, ttl: 30s }",
     ).replace("dataSources: [st]", "dataSources: [st, ca]"),
-  "resource:snapshot@resource": (platform) =>
-    resourceWitness(
-      platform,
-      "storage pg { type: postgres }",
-      "resource st { for: Main, kind: state, use: pg }\n  resource sn { for: Main, kind: snapshot, use: pg }",
-    ),
-  "knob:every@resource": (platform) => knobWitness(platform, "eventLog", "every: 100"),
-  "knob:retain@resource": (platform) => knobWitness(platform, "eventLog", "retain: 5"),
   "knob:readonly@resource": (platform) => knobWitness(platform, "state", "readonly: true"),
   "resource:eventLog-on-kafka@resource": (platform) =>
     resourceWitness(

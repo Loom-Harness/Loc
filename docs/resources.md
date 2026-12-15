@@ -16,7 +16,7 @@ resource    the configured binding — `resource X { for: Ctx, kind, use: storag
 need        what the context requires (kind + capabilities) — derived, never authored
 sourceType  built-in technology descriptor (postgres, s3, rabbitmq, …) — platform-internal
             per kind it declares: capabilities + interfaces
-kind        semantic role:  state | eventLog | snapshot | cache | replica
+kind        semantic role:  state | eventLog | cache
                             | objectStore | queue | api | mailer
 capability  refines a kind (crud, blob, signedUrl, enqueue, …) — registry data
 interface   access mode (sql / rest / amqp / sdk) — selected per kind, derived
@@ -87,9 +87,7 @@ infrastructure roles:
 |---|---|---|
 | `state` | primary state store | postgres, mysql, sqlite, inMemory |
 | `eventLog` | event stream | postgres, mysql, sqlite, inMemory, kafka |
-| `snapshot` | event-sourced snapshot | postgres, mysql, sqlite, inMemory |
 | `cache` | derived cache | redis, inMemory |
-| `replica` | read replica | postgres, mysql, sqlite |
 | `objectStore` | blob storage | s3, localDisk |
 | `queue` | message queue | rabbitmq |
 | `api` | external HTTP API | restApi |
@@ -113,9 +111,11 @@ secret in your deployment to send through a real relay.
 
 The validator rejects a `kind` on an incompatible sourceType
 (`loom.resource-kind-storage-mismatch`, raised in `src/language/validators/datasource.ts`).
-The resource knobs are validated the same way: `ttl` / `every` / `retain` / `isolationLevel` on a kind that has no use for them is `loom.resource-knob-kind-mismatch`; `schema` / `tablePrefix` / `keyPrefix` / `isolationLevel` on a storage type that cannot honour them is `loom.resource-knob-storage-mismatch`. The persistence kinds (`state`/`snapshot`/`replica`)
-are modelled internally as capabilities under a `database` infra-kind; that
-reframe stays inside the registry — the surface keeps the fine-grained names.
+The resource knobs are validated the same way: `ttl` / `isolationLevel` on a kind that has no use for them is `loom.resource-knob-kind-mismatch`; `schema` / `tablePrefix` / `keyPrefix` / `isolationLevel` on a storage type that cannot honour them is `loom.resource-knob-storage-mismatch`. The persistence kind (`state`)
+is modelled internally as a capability under a `database` infra-kind; that
+reframe stays inside the registry.
+
+The `snapshot` and `replica` kinds and the `every` / `retain` knobs do not exist: each is refused with `loom.removed-resource-kind` / `loom.removed-resource-knob`. A `ttl` takes a duration (`60s`, `5m`, `1h`, `1d`); a bare number is refused with `loom.removed-resource-knob`.
 
 ### Unknown storage types
 
@@ -134,7 +134,7 @@ is accepted the same way, with no grammar change.
 
 ### Manual indexes — `index: [...]`
 
-A `state`/`replica` resource may declare **manual performance indexes** — pure
+A `state` resource may declare **manual performance indexes** — pure
 infrastructure, never on the aggregate (uniqueness stays the domain `unique (...)`
 invariant; these are non-unique). Each entry names the entity **explicitly** —
 `Entity.col` is single-column, `Entity.(a, b)` composite — because the binding
@@ -418,7 +418,7 @@ write.  Lists, `findAll`, criterion and paged reads always go to the database.
 
 ```ddd
 storage hotCache { type: redis }   // or `type: inMemory` (one deployable, one process)
-resource catalogCache { for: Catalog, kind: cache, use: hotCache, keyPrefix: "shop", ttl: 120 }
+resource catalogCache { for: Catalog, kind: cache, use: hotCache, keyPrefix: "shop", ttl: 2m }
 deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState, catalogCache], … }
 ```
 
@@ -440,7 +440,7 @@ backend composes a key or an eviction set of its own
 - **Eviction** — every write of an aggregate reaches its repository's `save`
   (create, update, operation, workflow / handler / reactor write, soft delete)
   or `delete`; both evict the id's whole entry, every scope at once.
-- **ttl** — `ttl:` seconds, default 60.
+- **ttl** — `ttl:` a duration (`60s`, `5m`, `1h`, `1d`), default `60s`.
 - **Entry** — one envelope on every backend, so backends sharing a redis read
   each other's entries: the value under the key is a JSON object mapping each
   scope fingerprint to `{"body": "<the wire answer's JSON text>", "etag":

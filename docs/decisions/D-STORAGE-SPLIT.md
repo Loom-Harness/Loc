@@ -9,7 +9,7 @@ binding with rich per-binding config (`storage orderEvents { use: pg,
 for: Sales.Order, kind: eventLog, schema: "sales" }`). The two forms
 share nothing beyond the word — the physical form carries
 `type`/`instance`/`connection`/`outbox`/`follows`; the logical form
-carries `schema`/`tablePrefix`/`kind`/`ttl`/`every`/`retain`/etc.
+carries `schema`/`tablePrefix`/`kind`/`ttl`/etc.
 Disambiguation by "presence of `for:`" is an accident, not a design.
 
 **Decision.** Three distinct keywords, one job each:
@@ -17,7 +17,7 @@ Disambiguation by "presence of `for:`" is an accident, not a design.
 | Keyword | Role | Carries |
 |---|---|---|
 | `storage` | Physical infrastructure instance | `type`, `instance`, `connection`, `outbox`, `follows` |
-| `resource` | Logical (context, kind) → storage binding | `for: <Context>`, `kind: <state\|eventLog\|snapshot\|cache\|replica>`, `use: <storage>`, plus per-`kind` config (`schema`/`ttl`/`every`/`retain`/`keyPrefix`/…) |
+| `resource` | Logical (context, kind) → storage binding | `for: <Context>`, `kind: <state\|eventLog\|cache>`, `use: <storage>`, plus per-`kind` config (`schema`/`ttl`/`keyPrefix`/…) |
 | `deployable` | Process/runtime unit | `contexts: [...]`, `dataSources: [...]`, platform config |
 
 Worked example:
@@ -29,14 +29,12 @@ storage redis  { type: redis }
 
 resource ordersState      { for: Orders, kind: state,    use: pg }
 resource ordersEvents     { for: Orders, kind: eventLog, use: kafka }
-resource ordersCache      { for: Orders, kind: cache,    use: redis, ttl: 60 }
-resource ordersSnapshot   { for: Orders, kind: snapshot, use: redis,
-                          every: 100, retain: 5 }
+resource ordersCache      { for: Orders, kind: cache,    use: redis, ttl: 1m }
 
 deployable api {
   platform:    node
   contexts:    [Orders]
-  dataSources: [ordersState, ordersEvents, ordersCache, ordersSnapshot]
+  dataSources: [ordersState, ordersEvents, ordersCache]
 }
 ```
 

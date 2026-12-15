@@ -98,7 +98,6 @@ const NO_READER_DEBT: Readonly<Record<string, string>> = {
   priority: "#4636",
   readonly: "#4636",
   resourceInterfaces: "#4636",
-  retain: "#4636",
   rootEnums: "#4636",
   sessions: "#4636",
   testCaseId: "#4636",

@@ -1440,7 +1440,7 @@ describe("validation", () => {
           storage pg { type: postgres }
           storage r { type: redis }
           resource cState { for: C, kind: state, use: pg }
-          resource cCache { for: C, kind: cache, use: r, ttl: 60 }
+          resource cCache { for: C, kind: cache, use: r, ttl: 1m }
         }
       `);
       expect(errors.filter((e) => /dataSource/.test(e))).toEqual([]);
@@ -1451,29 +1451,11 @@ describe("validation", () => {
         system S {
           subdomain M { context C { aggregate A { x: int } } }
           storage pg { type: postgres }
-          resource cState { for: C, kind: state, use: pg, ttl: 60 }
+          resource cState { for: C, kind: state, use: pg, ttl: 1m }
         }
       `);
       expect(
         errors.some((e) => /resource 'cState': 'ttl' is only meaningful on kind: cache/.test(e)),
-        errors.join("\n"),
-      ).toBe(true);
-    });
-
-    it("rejects 'every' and 'retain' on kind: state", async () => {
-      const { errors } = await parse(`
-        system S {
-          subdomain M { context C { aggregate A { x: int } } }
-          storage pg { type: postgres }
-          resource cState { for: C, kind: state, use: pg, every: 100, retain: 5 }
-        }
-      `);
-      expect(
-        errors.some((e) => /'every' is a snapshot-policy knob/.test(e)),
-        errors.join("\n"),
-      ).toBe(true);
-      expect(
-        errors.some((e) => /'retain' is a snapshot-policy knob/.test(e)),
         errors.join("\n"),
       ).toBe(true);
     });
@@ -1530,19 +1512,6 @@ describe("validation", () => {
         errors.some((e) => /'isolationLevel' is not meaningful on kind: cache/.test(e)),
         errors.join("\n"),
       ).toBe(true);
-    });
-
-    it("accepts 'every' / 'retain' on kind: eventLog", async () => {
-      const { errors } = await parse(`
-        system S {
-          subdomain M { context C {
-            aggregate A persistedAs: eventLog { x: int }
-          } }
-          storage pg { type: postgres }
-          resource cLog { for: C, kind: eventLog, use: pg, every: 100, retain: 5 }
-        }
-      `);
-      expect(errors.filter((e) => /dataSource/.test(e))).toEqual([]);
     });
 
     it("rejects duplicate resource names within a system", async () => {
@@ -2760,31 +2729,7 @@ describe("Loom IR validation (post-lowering)", async () => {
     ).toBe(true);
   });
 
-  it("warns on kind: snapshot binding when no aggregate is eventSourced", async () => {
-    const loom = await loomFrom(`
-      system S {
-        subdomain M { context C { aggregate A { x: int } } }
-        storage pg { type: postgres }
-        resource cState { for: C, kind: state, use: pg }
-        resource cSnap  { for: C, kind: snapshot, use: pg }
-        deployable api {
-          platform: node, contexts: [C],
-          dataSources: [cState, cSnap], port: 3000
-        }
-      }
-    `);
-    const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");
-    expect(
-      warnings.some(
-        (d) =>
-          /lists resource 'cSnap' \(kind: snapshot\)/.test(d.message) &&
-          /no aggregate is persistedAs: eventLog/.test(d.message),
-      ),
-      JSON.stringify(warnings),
-    ).toBe(true);
-  });
-
-  it("does NOT warn on kind: cache or kind: replica when an aggregate exists", async () => {
+  it("does NOT warn on kind: cache when an aggregate exists", async () => {
     const loom = await loomFrom(`
       system S {
         subdomain M { context C { aggregate A { x: int } } }
@@ -2792,10 +2737,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         storage r  { type: redis }
         resource cState   { for: C, kind: state, use: pg }
         resource cCache   { for: C, kind: cache, use: r }
-        resource cReplica { for: C, kind: replica, use: pg }
         deployable api {
           platform: node, contexts: [C],
-          dataSources: [cState, cCache, cReplica], port: 3000
+          dataSources: [cState, cCache], port: 3000
         }
       }
     `);
@@ -2847,7 +2791,7 @@ describe("Loom IR validation (post-lowering)", async () => {
         storage pg { type: postgres }
         storage r  { type: redis }
         resource cState { for: C, kind: state, use: pg }
-        resource cCache { for: C, kind: cache, use: r, ttl: 60 }
+        resource cCache { for: C, kind: cache, use: r, ttl: 1m }
         deployable api {
           platform: node, contexts: [C],
           dataSources: [cState, cCache], port: 3000
@@ -2856,31 +2800,6 @@ describe("Loom IR validation (post-lowering)", async () => {
     `);
     const errors = validateLoomModel(loom).filter((d) => d.code === "loom.target-unsupported");
     expect(errors, JSON.stringify(errors)).toEqual([]);
-  });
-
-  it("refuses 'every' and 'retain' on a kind: eventLog dataSource", async () => {
-    const loom = await loomFrom(`
-      system S {
-        subdomain M { context C {
-          aggregate A persistedAs: eventLog { x: int }
-        } }
-        storage pg { type: postgres }
-        resource cLog { for: C, kind: eventLog, use: pg, every: 100, retain: 5 }
-        deployable api {
-          platform: node, contexts: [C],
-          dataSources: [cLog], port: 3000
-        }
-      }
-    `);
-    const errors = validateLoomModel(loom).filter((d) => d.code === "loom.target-unsupported");
-    expect(
-      errors.some((d) => /resource 'cLog' \(sets `every:`/.test(d.message)),
-      JSON.stringify(errors),
-    ).toBe(true);
-    expect(
-      errors.some((d) => /resource 'cLog' \(sets `retain:`/.test(d.message)),
-      JSON.stringify(errors),
-    ).toBe(true);
   });
 
   it("does NOT warn when 'isolationLevel' is set on a kind: state resource (now wired through resolveWorkflowIsolation)", async () => {

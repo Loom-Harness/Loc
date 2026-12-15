@@ -57,7 +57,7 @@ export interface SystemIR {
   storages: StorageIR[];
   /** DataSource declarations at system scope.  Each binds a
    *  `(BoundedContext, DataSourceKind)` pair to a physical storage,
-   *  optionally with per-kind config (`schema:` / `every:` / `ttl:` /
+   *  optionally with per-kind config (`schema:` / `ttl:` /
    *  …).  Deployables list which dataSources they host via the
    *  `dataSources:` clause. */
   dataSources: DataSourceIR[];

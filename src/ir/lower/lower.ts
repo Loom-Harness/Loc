@@ -898,9 +898,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         ...(d.schema ? { schema: d.schema } : {}),
         ...(d.tablePrefix ? { tablePrefix: d.tablePrefix } : {}),
         ...(d.keyPrefix ? { keyPrefix: d.keyPrefix } : {}),
-        ...(typeof d.ttl === "number" ? { ttl: d.ttl } : {}),
-        ...(typeof d.every === "number" ? { every: d.every } : {}),
-        ...(typeof d.retain === "number" ? { retain: d.retain } : {}),
+        ...(d.ttl ? { ttl: Math.max(1, Math.round(parseDurationMs(d.ttl) / 1000)) } : {}),
         ...(d.isolationLevel
           ? {
               isolationLevel: d.isolationLevel as DataSourceIR["isolationLevel"],

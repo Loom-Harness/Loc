@@ -95,6 +95,7 @@ import {
   checkQueueStatsName,
   checkReadGates,
   checkRecordTypeCalls,
+  checkRemovedForms,
   checkRepoKeyLookups,
   checkRepoVerbs,
   checkReservedBuiltinNames,
@@ -385,6 +386,7 @@ export class DddValidator {
     // position, its reserved name and the two members it adds to every event.
     guard("event-stream-positions", model, () => checkEventStreamUnionPositions(model, accept));
     guard("event-stream-names", model, () => checkEventStreamNames(model, accept));
+    guard("removed-forms", model, () => checkRemovedForms(model, accept));
     guard("queue-stats-name", model, () => checkQueueStatsName(model, accept));
     guard("builtin-aggregate-uses", model, () => checkBuiltinAggregateUses(model, accept));
     // Seed datasets (database-seeding.md): a seed may only populate
@@ -694,7 +696,7 @@ export class DddValidator {
         //   - Names unique within the system.
         //   - kind ↔ storage.type compatibility (e.g. kind: cache
         //     requires redis or inMemory).
-        //   - per-kind config knobs (ttl, every/retain, isolation-
+        //   - per-kind config knobs (ttl, isolation-
         //     Level) match the declared kind.
         //   - storage-shaped knobs (schema, tablePrefix, keyPrefix)
         //     match the resolved storage's type.

@@ -133,14 +133,14 @@ export function validateDataSourceCoverage(sys: SystemIR, diags: LoomDiagnostic[
 // ---------------------------------------------------------------------------
 // One database connection per storage type.  A backend deployable connects to
 // one database of each storage type, chosen from its first `state` resource
-// (src/ir/util/databases.ts); a `state`, `snapshot` or
+// (src/ir/util/databases.ts); a `state` or
 // `eventLog` resource bound to a SECOND storage of the same type would be
 // generated against the first storage's database and its own storage never
 // created.  The deployable is refused until a deployable can span databases.
 // ---------------------------------------------------------------------------
 
 /** The resource kinds that live in the deployable's database. */
-const DATABASE_RESOURCE_KINDS: ReadonlySet<string> = new Set(["state", "snapshot", "eventLog"]);
+const DATABASE_RESOURCE_KINDS: ReadonlySet<string> = new Set(["state", "eventLog"]);
 
 export function validateSingleStoragePerType(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const dsByName = new Map<string, DataSourceIR>();
@@ -711,10 +711,10 @@ function coverageGapReason(kind: string, ctx: BoundedContextIR): string | undefi
   if (kind === "state" && !hasState) {
     return "every aggregate is persistedAs: eventLog (none need kind: state persistence)";
   }
-  if ((kind === "eventLog" || kind === "snapshot") && !hasES) {
+  if (kind === "eventLog" && !hasES) {
     return "no aggregate is persistedAs: eventLog (kind: " + kind + " has no event stream to back)";
   }
-  // cache / replica only require at least one aggregate, already
+  // cache only requires at least one aggregate, already
   // checked above.
   return undefined;
 }

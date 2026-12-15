@@ -156,23 +156,15 @@ export type BackendConstruct =
   /** `with shareable` on a state aggregate — the share aggregate it unfolds to
    *  and the row rules that open the row to its grantees (D-SHARING). */
   | "capability:shareable@aggregate"
-  /** `resource r { kind: replica, … }` — a read-replica binding. */
-  | "resource:replica@resource"
   /** `resource r { kind: cache, … }` — the by-id read cache, with its `ttl`
    *  and `keyPrefix` knobs (they are valid on no other kind). */
   | "resource:cache@resource"
-  /** `resource r { kind: snapshot, … }` — an event-sourced snapshot store. */
-  | "resource:snapshot@resource"
-  /** `resource r { …, every: … }` — a snapshot cadence. */
-  | "knob:every@resource"
-  /** `resource r { …, retain: … }` — a snapshot retention count. */
-  | "knob:retain@resource"
   /** `resource r { …, readonly: … }` — a replica-aware connection. */
   | "knob:readonly@resource"
   /** `resource r { kind: eventLog, use: <kafka storage> }` — an event stream
    *  held in Kafka rather than the relational event table. */
   | "resource:eventLog-on-kafka@resource"
-  /** A `state` / `snapshot` / `eventLog` resource bound to a `type: mysql`
+  /** A `state` / `eventLog` resource bound to a `type: mysql`
    *  storage. */
   | "storage:mysql@resource"
   /** The same, bound to a `type: sqlite` storage. */
@@ -283,11 +275,7 @@ export const BACKEND_CONSTRUCTS: readonly BackendConstruct[] = [
   "effect:mutate-held-row@command-body",
   "capability:tenantOwned@event-sourced",
   "capability:shareable@aggregate",
-  "resource:replica@resource",
   "resource:cache@resource",
-  "resource:snapshot@resource",
-  "knob:every@resource",
-  "knob:retain@resource",
   "knob:readonly@resource",
   "resource:eventLog-on-kafka@resource",
   "storage:mysql@resource",
@@ -553,31 +541,23 @@ const ES_CREATE_REQUIRES_REFUSED: CapabilityVerdict = {
 };
 
 /** The persistence cells no backend realizes.  A relational `state` /
- *  `snapshot` / `eventLog` resource is emitted as Postgres (the migrations, the
+ *  `eventLog` resource is emitted as Postgres (the migrations, the
  *  ORM mapping and the compose `db` service are all Postgres), so a model that
- *  names another database would silently run on Postgres; `replica` and a
- *  Kafka-held event log have no emitter at all.  Every backend shares the
+ *  names another database would silently run on Postgres; a Kafka-held event
+ *  log has no emitter at all.  Every backend shares the
  *  verdicts, so the part of the table that moves when one gains support is
  *  this one object. */
 const UNREALIZED_RESOURCES: Pick<
   Record<BackendConstruct, CapabilityVerdict>,
-  | "resource:replica@resource"
   | "resource:cache@resource"
-  | "resource:snapshot@resource"
-  | "knob:every@resource"
-  | "knob:retain@resource"
   | "knob:readonly@resource"
   | "resource:eventLog-on-kafka@resource"
   | "storage:mysql@resource"
   | "storage:sqlite@resource"
   | "storage:inMemory@resource"
 > = {
-  "resource:replica@resource": refused("resource-kind-unrealized"),
   // The by-id read cache: `src/ir/plan/cache.ts` rendered on every backend.
   "resource:cache@resource": SUPPORTED,
-  "resource:snapshot@resource": refused("resource-kind-unrealized"),
-  "knob:every@resource": refused("resource-knob-unrealized"),
-  "knob:retain@resource": refused("resource-knob-unrealized"),
   "knob:readonly@resource": refused("resource-knob-unrealized"),
   "resource:eventLog-on-kafka@resource": refused("resource-kind-unrealized"),
   "storage:mysql@resource": refused("storage-type-unrealized"),

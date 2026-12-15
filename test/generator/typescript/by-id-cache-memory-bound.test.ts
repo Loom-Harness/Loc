@@ -18,7 +18,7 @@ system S {
   storage primary { type: postgres }
   storage hot { type: inMemory }
   resource cState { for: C, kind: state, use: primary }
-  resource cCache { for: C, kind: cache, use: hot, ttl: 30 }
+  resource cCache { for: C, kind: cache, use: hot, ttl: 30s }
   deployable d { platform: node, contexts: [C], dataSources: [cState, cCache], serves: A, port: 3000 }
 }`;
 

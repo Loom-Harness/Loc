@@ -91,11 +91,11 @@ system Sys {
   }
   storage pg { type: postgres }
   resource cartEvents   { for: Shopping, kind: eventLog, use: pg }
-  resource cartSnapshot { for: Shopping, kind: snapshot, use: pg, shape: embedded }
+  resource cartState { for: Shopping, kind: state, use: pg, shape: embedded }
   deployable api {
     platform: dotnet
     contexts: [Shopping]
-    dataSources: [cartEvents, cartSnapshot]
+    dataSources: [cartEvents, cartState]
     port: 5000
   }
 }
@@ -110,9 +110,9 @@ system Sys {
     expect(ledger.persistedAs).toBe("eventLog");
   });
 
-  it("DataSourceIR.shape === embedded for a `shape: embedded` snapshot binding", async () => {
+  it("DataSourceIR.shape === embedded for a `shape: embedded` state binding", async () => {
     const loom = lowerModel(await parseValid(SRC));
-    const ds = loom.systems[0]!.dataSources.find((d) => d.name === "cartSnapshot")!;
+    const ds = loom.systems[0]!.dataSources.find((d) => d.name === "cartState")!;
     expect(ds.shape).toBe("embedded");
   });
 });

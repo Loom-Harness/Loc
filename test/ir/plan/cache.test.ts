@@ -38,7 +38,7 @@ system C {
   storage hot { type: redis }
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  resource ca { for: Main, kind: cache, use: hot, keyPrefix: "app", ttl: 30 }
+  resource ca { for: Main, kind: cache, use: hot, keyPrefix: "app", ttl: 30s }
   deployable d { platform: node, contexts: [Main], dataSources: [st, ca], port: 3000, auth: required }
 }
 `;
@@ -83,7 +83,7 @@ describe("cache plan", () => {
 
   it("defaults the ttl and the prefix", async () => {
     const loom = await buildLoomModel(
-      SRC.replace(`, keyPrefix: "app", ttl: 30`, "").replace("type: redis", "type: inMemory"),
+      SRC.replace(`, keyPrefix: "app", ttl: 30s`, "").replace("type: redis", "type: inMemory"),
     );
     const sys = loom.systems[0]!;
     const note = cachePlanFor(sys, sys.subdomains[0]!.contexts[0]!).cached.find(

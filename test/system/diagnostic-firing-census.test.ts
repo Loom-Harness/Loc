@@ -4056,6 +4056,15 @@ system S {
     }
   } }
 }`,
+  // The dropped resource kinds and knobs still parse so the error lands on the
+  // keyword.  The old spelling is the point of these fixtures: keep it as written.
+  "loom.removed-resource-kind":
+    "system S { subdomain D { context C { aggregate Thing { name: string } } }\n" +
+    "  storage pg { type: postgres }\n  resource snap { for: C, kind: snapshot, use: pg } }",
+  "loom.removed-resource-knob":
+    "system S { subdomain D { context C { aggregate Thing { name: string } } }\n" +
+    "  storage pg { type: postgres }\n  resource st { for: C, kind: state, use: pg, retain: 5 } }",
+
   // `all(…)` over an inline predicate rather than a criterion / retrieval
   // reference.
   "loom.repo-all-arg": `
@@ -4208,7 +4217,7 @@ system S {
   "loom.reserved-type-name": repoOnly(`    valueobject Promise { v: string }`),
   "loom.resource-kind-storage-mismatch": resourced("resource bad { for: C, kind: state, use: kv }"),
   "loom.resource-knob-kind-mismatch": resourced(
-    "resource ttlBad { for: C, kind: state, use: pg, ttl: 60 }",
+    "resource ttlBad { for: C, kind: state, use: pg, ttl: 1m }",
   ),
   "loom.resource-knob-storage-mismatch": resourced(
     'resource schemaBad { for: C, kind: cache, use: kv, schema: "s" }',

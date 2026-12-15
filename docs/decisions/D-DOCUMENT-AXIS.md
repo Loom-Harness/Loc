@@ -64,7 +64,7 @@ in #724 — `shape: relational` == old `normalised(true)`, `shape: document`
   dedicated `document` value-type. **Dropped:** a per-containment
   `as document/table` hint.
 - ES + document needs **no new `kind`**: a `kind: eventLog` binding +
-  a `kind: snapshot` (or `state`) binding carrying `shape: document`.
+  a `kind: state` binding carrying `shape: document`.
 - **No dedicated Marten backend.** "Store as a document" is *the
   aggregate read model in one JSONB column*, which every backend's ORM
   already supports — so the `document` shape is a **mode added to the

@@ -27,10 +27,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
  *  predicate matrix:
  *    - state    → needs at least one stateBased aggregate
  *    - eventLog → needs at least one eventSourced aggregate
- *    - snapshot → needs at least one eventSourced aggregate
- *      (snapshot policy applies to ES streams)
  *    - cache    → needs at least one aggregate of any strategy
- *    - replica  → needs at least one aggregate of any strategy
  */
 // ---------------------------------------------------------------------------
 // Need ⊆ sourceType capability check (RFC §5.3).  For each derived need

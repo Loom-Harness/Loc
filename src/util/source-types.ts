@@ -21,13 +21,11 @@
 // `platform/`.
 //
 // NOTE: the user-facing `kind:` keyword keeps its fine-grained
-// values (`state`/`snapshot`/`replica`/`eventLog`/`cache`); those map to
+// values (`state`/`eventLog`/`cache`/…); those map to
 // the coarse infra `kind` + a refining `capability` via
 // `SURFACE_KIND_MAP`.  The registry is seeded to reproduce the previous
 // hardcoded compatibility matrix exactly (relational stores back
-// state/snapshot/replica; kv stores back cache; append stores back
-// eventLog), so swapping it in for the old `KIND_STORAGE` tables is a
-// behaviour-preserving change.
+// state; kv stores back cache; append stores back eventLog).
 
 import type { DataSourceKind, LoomInterface } from "../ir/types/loom-ir.js";
 
@@ -87,8 +85,6 @@ export const SURFACE_KIND_MAP: Record<
   { infraKind: InfraKind; capability?: string }
 > = {
   state: { infraKind: "database", capability: "state" },
-  snapshot: { infraKind: "database", capability: "snapshot" },
-  replica: { infraKind: "database", capability: "replica" },
   eventLog: { infraKind: "eventLog" },
   cache: { infraKind: "cache" },
   objectStore: { infraKind: "objectStore" },
@@ -105,16 +101,15 @@ const set = <T>(...xs: T[]): ReadonlySet<T> => new Set(xs);
 // ── Built-in registry ────────────────────────────────────────────────
 //
 // Seeded to reproduce the prior `validators/datasource.ts` matrix:
-//   state/snapshot → postgres, mysql, sqlite, inMemory
-//   replica        → postgres, mysql, sqlite       (NOT inMemory)
-//   cache          → redis, inMemory
-//   eventLog       → postgres, mysql, sqlite, inMemory, kafka
+//   state    → postgres, mysql, sqlite, inMemory
+//   cache    → redis, inMemory
+//   eventLog → postgres, mysql, sqlite, inMemory, kafka
 // Every entry binds at least one kind: the registry is the one list of
 // storage types `storage { type: … }` accepts (D-REGISTRY-NAMES), so a type
 // nothing can use is not registered.
 
 const RELATIONAL_DB: KindSupport = {
-  capabilities: set("state", "snapshot", "replica", "crud", "query", "transactions"),
+  capabilities: set("state", "crud", "query", "transactions"),
   interfaces: set<LoomInterface>("sql"),
 };
 const RELATIONAL_EVENTLOG: KindSupport = {
@@ -171,10 +166,8 @@ function seedBuiltins(): void {
   registerSourceType({
     name: "inMemory",
     supports: {
-      // inMemory backs state/snapshot but NOT replica (matches the old
-      // matrix: replica → postgres/mysql/sqlite only).
       database: {
-        capabilities: set("state", "snapshot", "crud", "query", "transactions"),
+        capabilities: set("state", "crud", "query", "transactions"),
         interfaces: set<LoomInterface>("sql"),
       },
       eventLog: RELATIONAL_EVENTLOG,
