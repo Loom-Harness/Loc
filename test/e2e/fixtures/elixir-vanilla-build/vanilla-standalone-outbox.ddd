@@ -4,7 +4,7 @@
 // under `mix compile --warnings-as-errors`.
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         customerId: string
         status: string
@@ -20,7 +20,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }

@@ -22,7 +22,7 @@ system Billing {
   tenancy by user.orgId of Org
   subdomain Money {
     permissions { manageOrgs }
-    context Invoicing {
+    context Invoicing with scaffoldHandlers {
       aggregate Org { name: string  seats: int  active: bool }
       aggregate Invoice with tenantOwned { number: string }
       repository Orgs for Org { }
@@ -31,7 +31,7 @@ system Billing {
   }
   storage primary { type: postgres }
   resource invState { for: Invoicing, kind: state, use: primary }
-  api MoneyApi from Money
+  api MoneyApi with scaffoldApi(of: Money)
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Invoicing]

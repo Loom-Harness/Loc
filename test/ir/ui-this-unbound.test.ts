@@ -16,9 +16,9 @@ import { parseString } from "../_helpers/parse.js";
 
 const src = (action: string, web: string): string => `
 system Shop {
-  api ShopApi from Catalog
+  api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat {
+    context Cat with scaffoldHandlers {
       aggregate Product with crudish { name: string }
       repository Products for Product { }
     }

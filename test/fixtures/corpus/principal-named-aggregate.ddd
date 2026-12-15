@@ -10,7 +10,7 @@
 system PrincipalNamedAggregate {
   user { id: guid  role: string }
   subdomain Accounts {
-    context Accounts {
+    context Accounts with scaffoldHandlers {
       stamp onCreate { stampedRole := currentUser.role + ":" + email }
       aggregate User with crudish {
         email: string
@@ -29,7 +29,7 @@ system PrincipalNamedAggregate {
   }
   storage primary { type: postgres }
   resource accountState { for: Accounts, kind: state, use: primary }
-  api AccountsApi from Accounts
+  api AccountsApi with scaffoldApi(of: Accounts)
   deployable d {
     platform: __PLATFORM__
     contexts: [Accounts]

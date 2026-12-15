@@ -16,7 +16,7 @@ system FoldTenancy {
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Main {
+    context Main with scaffoldHandlers {
       event Paid { acct: Acct id, amount: int }
       event Opened { ledger: Ledger id, owner: string }
       event Deposited { ledger: Ledger id, acct: Acct id, amount: int }
@@ -65,7 +65,7 @@ system FoldTenancy {
         on(e: Booked) { seats := e.seats }
       }
     }
-    context Registry {
+    context Registry with scaffoldHandlers {
       aggregate Org with crudish {
         name: string
         implements tenantRegistry
@@ -75,7 +75,7 @@ system FoldTenancy {
       policy { write Org requires currentUser.role == "admin" }
     }
   }
-  api MainApi from Core
+  api MainApi with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource mainState { for: Main, kind: state, use: pg }
   resource mainLog { for: Main, kind: eventLog, use: pg }

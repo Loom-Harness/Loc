@@ -29,7 +29,7 @@ import { buildLoomModelUnchecked, generateSystemFiles } from "../_helpers/index.
 const SRC = (deployable: string) => `
 system Acme {
   subdomain Ops {
-    context Fulfil {
+    context Fulfil with scaffoldHandlers {
       aggregate Order with crudish {
         sku: string
       }
@@ -43,7 +43,7 @@ system Acme {
       }
     }
   }
-  api FulfilApi from Ops
+  api FulfilApi with scaffoldApi(of: Ops)
   storage primarySql { type: postgres }
   resource fState { for: Fulfil, kind: state, use: primarySql }
   deployable api {
@@ -85,7 +85,7 @@ describe("command-triggered create on a state-bearing workflow (F58)", () => {
 const UNCORRELATED = `
 system Acme {
   subdomain Ops {
-    context Fulfil {
+    context Fulfil with scaffoldHandlers {
       aggregate Order with crudish {
         sku: string
       }
@@ -99,7 +99,7 @@ system Acme {
       }
     }
   }
-  api FulfilApi from Ops
+  api FulfilApi with scaffoldApi(of: Ops)
   storage primarySql { type: postgres }
   resource fState { for: Fulfil, kind: state, use: primarySql }
   deployable api {
@@ -158,7 +158,7 @@ describe("an uncorrelated command workflow that writes state", () => {
 const ASSIGNED = (deployable: string) => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string }
       repository Orders for Order { }
       workflow Fulfilment {
@@ -171,7 +171,7 @@ system Shop {
       }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {

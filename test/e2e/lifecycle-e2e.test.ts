@@ -113,7 +113,7 @@ function fixture(cell: Cell, v2: boolean): string {
   return `
 system Lifecycle {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         customerId: string
         status: string${v2 ? "\n        priority: int?" : ""}
@@ -130,7 +130,7 @@ system Lifecycle {
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       channel Pings { carries: OrderPinged  delivery: broadcast  retention: ephemeral }
     }
-    context Shipping {
+    context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish {
         orderRef: Orders.Order id
         status: string
@@ -171,7 +171,7 @@ system Lifecycle {
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   channelSource pingBus { for: Pings, use: cache }
   timerSource sweep { for: SweepTick, every: 2s }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Orders, Shipping]
@@ -648,13 +648,13 @@ system Gate {
     enforcement: opt
     oidc { issuer: env("OIDC_ISSUER") clientId: "gate" audience: env("OIDC_AUDIENCE") }
   }
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate Doc with crudish { title: string }
     repository Docs for Doc { }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api GateApi from M
+  api GateApi with scaffoldApi(of: M)
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [C]

@@ -31,7 +31,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system Framework {
   subdomain Ops {
-    context Ops {
+    context Ops with scaffoldHandlers {
       aggregate Item {
         label: string
         create(label: string) { }
@@ -39,7 +39,7 @@ system Framework {
       repository Items for Item { }
     }
   }
-  api OpsApi from Ops
+  api OpsApi with scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable api {

@@ -11,12 +11,12 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const nodeSystem = (agg: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering {
+      context Ordering with scaffoldHandlers {
         ${agg}
         repository Customers for Customer { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {
@@ -79,7 +79,7 @@ describe("unique (...) → Postgres unique index DDL", () => {
 const elixirSystem = (agg: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering {
+      context Ordering with scaffoldHandlers {
         ${agg}
         repository Customers for Customer { }
       }

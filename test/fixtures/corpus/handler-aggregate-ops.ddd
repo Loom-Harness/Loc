@@ -19,7 +19,7 @@
 // dropped the body param or never deleted is a wrong VALUE, not a 200.
 system HandlerAggregateOps {
   subdomain Sales {
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         status: string
@@ -61,7 +61,7 @@ system HandlerAggregateOps {
       }
     }
   }
-  api SalesApi from Sales {
+  api SalesApi with scaffoldApi(of: Sales) {
     route POST   "/orders/{orderId}/cancellations" -> Ordering.Cancel
     route GET    "/orders/{orderId}/status"        -> Ordering.Status
     route GET    "/orders/{orderId}/view"          -> Ordering.Fetch

@@ -18,10 +18,10 @@ const GRID = `QueryView { of: Sales.Customer.all, data: rows => DataGrid(
 async function genPage(design: string): Promise<string> {
   const files = await generateSystemFiles(`
     system S {
-      subdomain Sales { context Orders {
+      subdomain Sales { context Orders with scaffoldHandlers {
         aggregate Customer { name: string  tier: int }
         repository Customers for Customer { } } }
-      api SalesApi from Sales
+      api SalesApi with scaffoldApi(of: Sales)
       storage pg { type: postgres }
       ui WebApp {
         api Sales: SalesApi

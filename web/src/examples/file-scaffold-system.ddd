@@ -6,7 +6,7 @@
 // (which is not a ReactNode and tsc-errors).  In the `generated-react-build` matrix.
 system FileScaffold {
   subdomain Media {
-    context Docs {
+    context Docs with scaffoldHandlers {
       aggregate Attachment with crudish {
         title: string check titleIsRequired: title.trim().length > 0
         blob: File
@@ -18,7 +18,7 @@ system FileScaffold {
 
   ui WebApp with scaffold(subdomains: [Media]) { }
 
-  api DocsApi from Media
+  api DocsApi with scaffoldApi(of: Media)
   storage primary { type: postgres }
   storage uploads { type: localDisk }
   resource docsState { for: Docs, kind: state, use: primary }

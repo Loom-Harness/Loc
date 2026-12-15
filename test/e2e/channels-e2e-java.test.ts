@@ -32,7 +32,7 @@ const ENABLED = process.env.LOOM_CHANNELS_E2E_JAVA === "1";
 const FIXTURE = `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         customerId: string
         status: string
@@ -48,7 +48,7 @@ system Acme {
     }
   }
   subdomain Fulfilment {
-    context Shipping {
+    context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish {
         orderRef: Orders.Order id
         status: string
@@ -69,9 +69,9 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: shipping }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   deployable salesApi { platform: node contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
-  api FulfilmentApi from Fulfilment
+  api FulfilmentApi with scaffoldApi(of: Fulfilment)
   deployable shipApi  { platform: java contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
 }
 `;

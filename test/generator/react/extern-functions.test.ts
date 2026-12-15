@@ -13,11 +13,11 @@ import { generateSystemFiles, parseString } from "../../_helpers/index.js";
 
 const SRC = `
   system S {
-    subdomain M { context Sales {
+    subdomain M { context Sales with scaffoldHandlers {
       aggregate Order { customerId: string }
       repository Orders for Order { }
     } }
-    api SalesApi from M
+    api SalesApi with scaffoldApi(of: M)
     ui WebApp {
       api Sales: SalesApi
       function initials(name: string): string extern from "./helpers/initials"
@@ -61,7 +61,7 @@ describe("extern frontend functions", () => {
 
   it("rejects a name shadowing a walker-stdlib primitive", async () => {
     const { errors } = await parseString(`
-      system S { subdomain M { context C { } }
+      system S { subdomain M { context C with scaffoldHandlers { } }
         ui W {
           function Heading(name: string): string extern from "./helpers/h"
           page Home { route: "/" body: Heading { "hi" } }
@@ -73,7 +73,7 @@ describe("extern frontend functions", () => {
 
   it("rejects a duplicate function name within the ui", async () => {
     const { errors } = await parseString(`
-      system S { subdomain M { context C { } }
+      system S { subdomain M { context C with scaffoldHandlers { } }
         ui W {
           function f(name: string): string extern from "./helpers/a"
           function f(name: string): string extern from "./helpers/b"
@@ -86,7 +86,7 @@ describe("extern frontend functions", () => {
 
   it("a bodied (non-extern) ui-level function does not parse", async () => {
     const { errors } = await parseString(`
-      system S { subdomain M { context C { } }
+      system S { subdomain M { context C with scaffoldHandlers { } }
         ui W {
           function f(name: string): string = name
           page Home { route: "/" body: Heading { "hi" } }

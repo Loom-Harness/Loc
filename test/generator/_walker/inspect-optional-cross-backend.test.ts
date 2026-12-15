@@ -32,7 +32,7 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const OPTIONAL_SOURCE = `
   system Directory {
     subdomain M { sensitivity { pii }
-      context People {
+      context People with scaffoldHandlers {
         enum Tier { free, paid }
         aggregate Person {
           fullName: string
@@ -45,7 +45,7 @@ const OPTIONAL_SOURCE = `
         repository People for Person { }
       }
     }
-    api PeopleApi from M
+    api PeopleApi with scaffoldApi(of: M)
     storage primary { type: postgres }
     resource peopleState { for: People, kind: state, use: primary }
     deployable honoApi { platform: node, contexts: [People], dataSources: [peopleState], port: 3000 }

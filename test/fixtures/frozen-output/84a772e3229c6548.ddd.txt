@@ -1,7 +1,7 @@
 
 system S {
   subdomain D {
-    context C with scaffoldGet(of: ByMinBalance), scaffoldGet(of: BySeq),
+    context C with scaffoldHandlers, scaffoldGet(of: ByMinBalance), scaffoldGet(of: BySeq),
                    scaffoldGet(of: ByRate), scaffoldGet(of: ByHolder) {
       aggregate Account with crudish {
         holder: string
@@ -29,8 +29,8 @@ system S {
       }
     }
   }
-  api A with scaffoldGetApi(of: ByMinBalance), scaffoldGetApi(of: BySeq),
-           scaffoldGetApi(of: ByRate), scaffoldGetApi(of: ByHolder) from D {
+  api A with scaffoldApi(of: D), scaffoldGetApi(of: ByMinBalance), scaffoldGetApi(of: BySeq),
+           scaffoldGetApi(of: ByRate), scaffoldGetApi(of: ByHolder) {
     route GET "/richer" -> C.ListRicher
   }
   storage pg { type: postgres }

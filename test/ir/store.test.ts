@@ -32,8 +32,8 @@ const frameworkClause = (frontend: string) =>
 
 const wrap = (ui: string, frontend = "react") => `
 system Demo {
-  subdomain S { context C { aggregate Order with crudish { customerId: string } } }
-  api A from S
+  subdomain S { context C with scaffoldHandlers { aggregate Order with crudish { customerId: string } } }
+  api A with scaffoldApi(of: S)
   ui Web {
     ${frameworkClause(frontend)}api C: A
     ${ui}
@@ -261,8 +261,8 @@ describe("store — validation negatives", () => {
     // store on LiveView is clean.
     const liveview = `
 system Demo {
-  subdomain S { context C { aggregate Order with crudish { customerId: string } } }
-  api A from S
+  subdomain S { context C with scaffoldHandlers { aggregate Order with crudish { customerId: string } } }
+  api A with scaffoldApi(of: S)
   ui Web {
     api C: A
     store Cart { state { count: int = 0 } action bump() { count += 1 } }
@@ -308,8 +308,8 @@ system Demo {
     // here is acyclic, so only the cross-store gate fires.)
     const mk = (body: string) => `
 system Demo {
-  subdomain S { context C { aggregate Order with crudish { customerId: string } } }
-  api A from S
+  subdomain S { context C with scaffoldHandlers { aggregate Order with crudish { customerId: string } } }
+  api A with scaffoldApi(of: S)
   ui Web {
     api C: A
     ${body}
@@ -362,7 +362,7 @@ system Demo {
     const asyncSystem = (frontend: string, route: string, arms: string, op = "reserve()") => `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       error OrderMissing { missingRef: string }
       aggregate Order with crudish {
         customerId: string
@@ -372,7 +372,7 @@ system Demo {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     ${frameworkClause(frontend)}api C: A
     page P${route.includes(":id") ? "(id: Order id)" : ""} {
@@ -433,7 +433,7 @@ ${arms}
     const compSys = (frontend: string) => `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       error OrderMissing { missingRef: string }
       aggregate Order with crudish {
         customerId: string
@@ -441,7 +441,7 @@ system Demo {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     ${frameworkClause(frontend)}api C: A
     component Confirmer(order: Order) {

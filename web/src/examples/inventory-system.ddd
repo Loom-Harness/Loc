@@ -12,7 +12,7 @@ system InventorySystem {
   }
 
   subdomain Inventory {
-    context Inventory {
+    context Inventory with scaffoldHandlers {
 
       enum ReservationStatus { Held, Released, Consumed }
 
@@ -113,7 +113,7 @@ system InventorySystem {
   storage primary { type: postgres }
   resource inventoryState { for: Inventory, kind: state, use: primary }
 
-  api InventoryApi from Inventory
+  api InventoryApi with scaffoldApi(of: Inventory)
   deployable api {
     platform: node contexts: [Inventory]
     dataSources: [inventoryState] port: 3000

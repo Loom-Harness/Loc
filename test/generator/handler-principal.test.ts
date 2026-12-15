@@ -43,7 +43,7 @@ const handWritten = (platform: string, withUser = true): string => `
 system Sys {
   user { id: string role: string }
   subdomain S {
-    context Tickets {
+    context Tickets with scaffoldHandlers {
       aggregate Ticket with crudish { subject: string open: bool }
       repository Tickets for Ticket { }
       criterion BySubject(s: string) of Ticket = this.subject == s${withUser ? USER_HANDLERS : ""}
@@ -55,7 +55,7 @@ system Sys {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary, index: [Ticket.subject] }
-  api Api from S {${withUser ? USER_ROUTES : ""}
+  api Api with scaffoldApi(of: S) {${withUser ? USER_ROUTES : ""}
     route GET "/plain_tickets/{s}" -> Tickets.FindPlain
   }
   deployable api { platform: ${platformSource(platform)}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
@@ -68,7 +68,7 @@ const scaffolded = (platform: string): string => `
 system Sys {
   user { id: string role: string }
   subdomain S {
-    context Tickets with scaffoldGet(of: BySubject) {
+    context Tickets with scaffoldHandlers, scaffoldGet(of: BySubject) {
       aggregate Ticket { subject: string open: bool }
       repository Tickets for Ticket { }
       criterion BySubject(s: string) of Ticket = this.subject == s
@@ -77,7 +77,7 @@ system Sys {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary, index: [Ticket.subject] }
-  api Api with scaffoldGetApi(of: BySubject) from S
+  api Api with scaffoldApi(of: S), scaffoldGetApi(of: BySubject)
   deployable api { platform: ${platformSource(platform)}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
 }
 `;
@@ -170,7 +170,7 @@ system Ten {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Sales {
-    context Orders with scaffoldGet(of: ByCode) {
+    context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
       aggregate Order with tenantOwned, crudish { code: string }
       repository Orders for Order { }
       criterion ByCode(c: string) of Order = this.code == c
@@ -179,11 +179,11 @@ system Ten {
         return o != null
       }
     }
-    context Accounts {
+    context Accounts with scaffoldHandlers {
       aggregate Organization { name: string }
     }
   }
-  api OrdersApi with scaffoldGetApi(of: ByCode) from Sales
+  api OrdersApi with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg, index: [Order.code] }
   resource accountsState { for: Accounts, kind: state, use: pg }

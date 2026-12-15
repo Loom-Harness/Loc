@@ -1,7 +1,7 @@
 // Pagination: the implicit `all` returns the Paged<T> envelope.
 system PagedShop {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  region: string }
       repository Orders for Order
       criterion OrdersInRegion(region: string) of Order = this.region == region
@@ -11,7 +11,7 @@ system PagedShop {
       }
     }
   }
-  api OrdersApi from Sales {
+  api OrdersApi with scaffoldApi(of: Sales) {
     route GET "/orders/in_region/{region}" -> Orders.ListOrdersInRegion
   }
   storage primary { type: postgres }

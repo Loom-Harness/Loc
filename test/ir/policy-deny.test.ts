@@ -24,7 +24,7 @@ const hierarchy = (opts: { policy: string; extra?: string }): string => `
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain S {
-      context C {
+      context C with scaffoldHandlers {
         aggregate Invoice with tenantOwned, crudish { amount: int }
         aggregate Order with tenantOwned, crudish { total: int }
         ${opts.extra ?? ""}
@@ -40,7 +40,7 @@ const hierarchy = (opts: { policy: string; extra?: string }): string => `
         }
       }
     }
-    api ShopApi from S
+    api ShopApi with scaffoldApi(of: S)
     storage primarySql { type: postgres }
     resource shopState { for: C, kind: state, use: primarySql }
     deployable api {

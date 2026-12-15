@@ -17,7 +17,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     const files = await emit(`
       system Sys {
         subdomain M {
-          context C {
+          context C with scaffoldHandlers {
             aggregate Customer {
               name: string
               derived display: string = name
@@ -36,7 +36,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     }
           }
         }
-  api MApi from M
+  api MApi with scaffoldApi(of: M)
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: serializable
@@ -58,7 +58,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     const files = await emit(`
       system Sys {
         subdomain M {
-          context C {
+          context C with scaffoldHandlers {
             aggregate Customer {
               name: string
               derived display: string = name
@@ -77,7 +77,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     }
           }
         }
-  api MApi from M
+  api MApi with scaffoldApi(of: M)
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: serializable
@@ -99,7 +99,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     const files = await emit(`
       system Sys {
         subdomain M {
-          context C {
+          context C with scaffoldHandlers {
             aggregate Customer {
               name: string
               derived display: string = name
@@ -118,7 +118,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     }
           }
         }
-  api MApi from M
+  api MApi with scaffoldApi(of: M)
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: serializable
@@ -138,7 +138,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     const files = await emit(`
       system Sys {
         subdomain M {
-          context C {
+          context C with scaffoldHandlers {
             aggregate Customer {
               name: string
               derived display: string = name
@@ -157,7 +157,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     }
           }
         }
-        api CApi from M
+        api CApi with scaffoldApi(of: M)
         ui Admin with scaffold(subdomains: [M]) { }
         storage pg { type: postgres }
         resource cState {
@@ -188,7 +188,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     const files = await emit(`
       system Sys {
         subdomain M {
-          context C {
+          context C with scaffoldHandlers {
             aggregate Customer {
               name: string
               derived display: string = name
@@ -207,7 +207,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     }
           }
         }
-        api CApi from M
+        api CApi with scaffoldApi(of: M)
         ui Admin with scaffold(subdomains: [M]) { }
         storage pg { type: postgres }
         resource cState {
@@ -234,7 +234,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
   const nodeModel = (platform: string, workflowHeader: string, dsIsolation = "serializable") => `
     system Sys {
       subdomain M {
-        context C {
+        context C with scaffoldHandlers {
           aggregate Customer {
             name: string
             creditLimit: decimal
@@ -252,7 +252,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
           }
         }
       }
-  api MApi from M
+  api MApi with scaffoldApi(of: M)
       storage pg { type: postgres }
       resource cState { for: C, kind: state, use: pg, isolationLevel: ${dsIsolation} }
       deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [cState], port: 3000 serves: MApi }

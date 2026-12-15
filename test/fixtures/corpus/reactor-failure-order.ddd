@@ -6,7 +6,7 @@
 // (workflow.md § "Reactor failures").
 system ReactorFailureOrder {
   subdomain Desk {
-    context Desk {
+    context Desk with scaffoldHandlers {
       event TicketResolved { ticket: Ticket id, email: string, score: int }
 
       aggregate Ticket with crudish {
@@ -53,7 +53,7 @@ system ReactorFailureOrder {
     }
   }
 
-  api DeskApi from Desk
+  api DeskApi with scaffoldApi(of: Desk)
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
   deployable d {

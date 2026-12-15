@@ -18,7 +18,7 @@ type Platform = (typeof PLATFORMS)[number];
 const src = (platform: Platform, repo = "Orders") => `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  total: money }
       repository ${repo} for Order
       criterion ByCode(code: string) of Order = this.code == code
@@ -38,7 +38,7 @@ system S {
       }
     }
   }
-  api A from Sales {
+  api A with scaffoldApi(of: Sales) {
     route GET "/orders/by_code" -> Orders.OrderByCode
     route GET "/orders/uni" -> Orders.OrderByUni
     route GET "/orders/big" -> Orders.OrderBig
@@ -77,13 +77,13 @@ describe("a routed `T?` entity return answers its miss as the find-absence 404",
     const files = await generateSystemFiles(`
 system S {
   subdomain Sales {
-    context Orders with scaffoldGet(of: ByCode) {
+    context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
       aggregate Order with crudish { code: string  total: int }
       repository Orders for Order
       criterion ByCode(code: string) of Order = this.code == code
     }
   }
-  api A with scaffoldGetApi(of: ByCode) from Sales
+  api A with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }

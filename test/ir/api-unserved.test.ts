@@ -8,11 +8,11 @@ import { validate } from "../../src/api/index.js";
 
 const system = (tail: string) => `
 system Shop {
-  subdomain Sd { context Catalog {
+  subdomain Sd { context Catalog with scaffoldHandlers {
     aggregate Item with crudish { name: string }
     repository Items for Item { }
   } }
-  api CatalogApi from Sd
+  api CatalogApi with scaffoldApi(of: Sd)
 ${tail}
 }`;
 
@@ -28,7 +28,7 @@ async function unserved(src: string) {
 
 describe("loom.api-unserved (#29)", () => {
   it("warns on an api no deployable serves, naming it and the backends", async () => {
-    const diags = await unserved(system(`  api OrphanApi from Sd\n${BACKEND}`));
+    const diags = await unserved(system(`  api OrphanApi with scaffoldApi(of: Sd)\n${BACKEND}`));
     expect(diags).toHaveLength(1);
     expect(diags[0]!.severity).toBe("warning");
     expect(diags[0]!.message).toContain(

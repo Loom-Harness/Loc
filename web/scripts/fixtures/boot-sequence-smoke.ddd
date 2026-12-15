@@ -19,7 +19,7 @@
 
 system BootSmoke {
   subdomain Catalog {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Product with crudish {
         sku: string
         price: Money
@@ -65,7 +65,7 @@ system BootSmoke {
     }
   }
 
-  api SalesApi from Catalog
+  api SalesApi with scaffoldApi(of: Catalog)
 
   storage primarySql { type: postgres }
   storage bus { type: redis }

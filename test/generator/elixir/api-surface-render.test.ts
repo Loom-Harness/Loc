@@ -29,7 +29,7 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 const SOURCE = `
 system P {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       error Missing { resource: string }
       aggregate Order with crudish {
         code: string
@@ -42,7 +42,7 @@ system P {
       policy { read Order requires currentUser.role == "admin" }
     }
   }
-  api SalesApi from D { }
+  api SalesApi with scaffoldApi(of: D) { }
   user { id: string  role: string }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }

@@ -57,7 +57,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const SOURCE = (platform: string): string => `
 system RW {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       enum Kind { case, plain }
       valueobject Span { double: int  char: string }
       event Switched { case: string  do: int }
@@ -89,7 +89,7 @@ system RW {
       }
     }
   }
-  api A from S {
+  api A with scaffoldApi(of: S) {
     route GET "/tickets/by_case" -> C.ListByCase
   }
   storage pg { type: postgres }

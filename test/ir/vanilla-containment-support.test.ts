@@ -57,13 +57,13 @@ function sys(
   return `
 system Shop {
   subdomain Sales {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Order${shapeMod} {
         code: string${body}
       }
     }
   }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }

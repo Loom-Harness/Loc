@@ -45,7 +45,7 @@ import { parseString } from "../_helpers/parse.js";
 const head = (extra = "") => `
   system Routed {
     subdomain D {
-      context Sales {
+      context Sales with scaffoldHandlers {
         aggregate Order with crudish {
           code: string
         }
@@ -55,7 +55,7 @@ const head = (extra = "") => `
         commandHandler Note(sku: string, memo: string): string { return memo }
       }
     }
-    api A from D {
+    api A with scaffoldApi(of: D) {
       route POST "/echo/{text}" -> Sales.Echo
       route GET  "/sum/{a}/{b}" -> Sales.Sum
       route POST "/notes/{sku}" -> Sales.Note
@@ -173,13 +173,13 @@ describe("e2e routed handlers — precedence", () => {
     const collide = `
   system Collide {
     subdomain D {
-      context Orders {
+      context Orders with scaffoldHandlers {
         aggregate Order with crudish { code: string }
         repository Orders for Order { }
         queryHandler Tally(n: int): int { return n }
       }
     }
-    api A from D { route GET "/tally/{n}" -> Orders.Tally }
+    api A with scaffoldApi(of: D) { route GET "/tally/{n}" -> Orders.Tally }
     storage pg { type: postgres }
     resource s { for: Orders, kind: state, use: pg }
     deployable d {
@@ -253,13 +253,13 @@ describe("e2e routed handlers — the refusals", () => {
     const bodyless = `
   system Bodyless {
     subdomain D {
-      context Sales {
+      context Sales with scaffoldHandlers {
         aggregate Order with crudish { code: string }
         repository Orders for Order { }
         queryHandler Quote(sku: string): string { return sku }
       }
     }
-    api A from D { route GET "/quote" -> Sales.Quote }
+    api A with scaffoldApi(of: D) { route GET "/quote" -> Sales.Quote }
     storage pg { type: postgres }
     resource s { for: Sales, kind: state, use: pg }
     deployable d {

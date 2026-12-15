@@ -125,7 +125,7 @@ const SYSTEM_SYNTAX = `context C {
   command PlaceCmd { code: string }
   commandHandler place(cmd: PlaceCmd) { }
 }
-api OrdApi from C {
+api OrdApi with scaffoldApi(of: C) {
   route POST "/place" -> C.place
 }
 system S {
@@ -270,7 +270,7 @@ system S {
   command PlaceCmd { code: string }
   commandHandler place(cmd: PlaceCmd) { }
 }
-api OrdApi from C {
+api OrdApi with scaffoldApi(of: C) {
   route POST "/place" -> C.place
 }
 ui U {

@@ -21,7 +21,7 @@ import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 const FIXTURE = `
 system Demo {
   subdomain Shop {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Product with crudish {
         sku: string
         price: decimal
@@ -36,7 +36,7 @@ system Demo {
       repository Ledgers for Ledger { }
     }
   }
-  api ShopApi from Shop
+  api ShopApi with scaffoldApi(of: Shop)
   storage primarySql { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primarySql }
   deployable honoApi   { platform: node   contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }

@@ -237,7 +237,7 @@ function source(backend: Backend, pos: Position, bodies: readonly string[]): str
   return `
 system S {
   subdomain P {
-    context C {
+    context C with scaffoldHandlers {
       event OrderPlaced { order: Order id }
       event Noted { order: Order id }
       event Pinged { order: Order id }
@@ -269,7 +269,7 @@ ${copies("fulfil", fulfilHost)}
 ${copies("track", trackHost)}
     }
   }
-  api PA from P
+  api PA with scaffoldApi(of: P)
   storage pg { type: postgres }
   storage mailServer { type: smtp, config: { from: "no-reply@s.test" } }
   resource st { for: C, kind: state, use: pg }

@@ -27,7 +27,7 @@
 // into the baseline snapshot.
 system ShopEvo {
   subdomain Catalog {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       enum Status { draft, live }
       enum Stage { drafted, done }
       enum Aisle { front, back }
@@ -45,7 +45,7 @@ system ShopEvo {
       repository Products for Product { }
     }
   }
-  api CatalogApi from Catalog
+  api CatalogApi with scaffoldApi(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

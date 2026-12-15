@@ -10,7 +10,7 @@
 //     own: the instance's amount drops to 0 and its `Note` is written.
 system WorkflowTxContinuation {
   subdomain Banking {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       error Insufficient { needed: int }
       error Declined { available: int }
       event Released { account: Account id }
@@ -60,7 +60,7 @@ system WorkflowTxContinuation {
       }
     }
   }
-  api BankApi from Banking {
+  api BankApi with scaffoldApi(of: Banking) {
     httpStatus Declined -> 409
     httpStatus Insufficient -> 409
   }

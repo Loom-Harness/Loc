@@ -5,7 +5,7 @@
 // field, a value object, and a `shape: embedded` containment array.
 system DaisyuiPack {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Customer {
         name: string
         derived display: string = name
@@ -20,7 +20,7 @@ system DaisyuiPack {
     }
   }
   subdomain Shopping {
-    context Shopping {
+    context Shopping with scaffoldHandlers {
       aggregate Wishlist shape: embedded {
         owner: string
         label: string
@@ -35,8 +35,8 @@ system DaisyuiPack {
       repository Wishlists for Wishlist { }
     }
   }
-  api SalesApi from Sales
-  api ShoppingApi from Shopping
+  api SalesApi with scaffoldApi(of: Sales)
+  api ShoppingApi with scaffoldApi(of: Shopping)
   ui SalesAdmin with scaffold(subdomains: [Sales]) { }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }

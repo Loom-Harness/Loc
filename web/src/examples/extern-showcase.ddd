@@ -21,7 +21,7 @@
 system ExternShowcase {
 
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
 
       enum OrderStatus { Draft, Confirmed, Cancelled }
 
@@ -88,7 +88,7 @@ system ExternShowcase {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   deployable api {
     platform: node contexts: [Sales]
     dataSources: [salesState] port: 3000

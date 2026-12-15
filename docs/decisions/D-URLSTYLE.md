@@ -14,7 +14,7 @@ against the real model here.
 **Decision.**
 
 1. **`urlStyle` lives on the `api`, as an optional body** —
-   `api SalesApi from Sales { urlStyle: literal | resource }`, default
+   `api SalesApi with scaffoldApi(of: Sales) { urlStyle: literal | resource }`, default
    `literal` (D-LIFECYCLE-VERB). On the *api* (the shared contract), not
    the deployable (URL shape isn't per-process) nor a system default
    (too coarse; a system-default-with-override is a deferred v2 nicety).
@@ -30,7 +30,7 @@ against the real model here.
    The HTTP verb + path skeleton stays Phase-3 emitter logic keyed on
    `kind` + `canonical` + `routeSlug`.
 3. **The surfacing api is resolved by subdomain.** Aggregate → one
-   context → one subdomain → the api `from` it. Enrichment threads the
+   context → one subdomain → the api that scaffolds it. Enrichment threads the
    subdomain's style into `enrichAggregate`. Top-level contexts (no api)
    default to `literal`. If two apis surface one subdomain with differing
    `urlStyle`, the **first declared wins** and the validator warns

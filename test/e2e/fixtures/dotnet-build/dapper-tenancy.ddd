@@ -18,10 +18,10 @@ system DapperTenant {
 
   tenancy by user.tenantId of Organization
 
-  api BillingApi from Core
+  api BillingApi with scaffoldApi(of: Core)
 
   subdomain Core {
-    context Billing {
+    context Billing with scaffoldHandlers {
       aggregate Invoice with tenantOwned, auditable, crudish {
         number:    string
         amountDue: int

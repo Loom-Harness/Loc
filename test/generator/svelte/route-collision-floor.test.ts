@@ -21,10 +21,10 @@ import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 
 const sys = (alphaRoute: string, betaRoute: string) => `
 system RouteFloor {
-  subdomain Work { context Ops {
+  subdomain Work { context Ops with scaffoldHandlers {
     aggregate Job with crudish { name: string }
   } }
-  api OpsApi from Work
+  api OpsApi with scaffoldApi(of: Work)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   ui Console {

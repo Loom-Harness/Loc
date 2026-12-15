@@ -44,7 +44,7 @@ const SOURCE = (platform: string) => `
 system Census {
   user { id: string  level: int }
   subdomain S {
-    context S {
+    context S with scaffoldHandlers {
       aggregate Item with crudish {
         name: string
         qty: int
@@ -58,7 +58,7 @@ system Census {
       repository Items for Item { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }
   deployable api {
@@ -157,7 +157,10 @@ describe("M-T9.25 — the 7807 arm census", () => {
     // the default" from "hardcoded" — only a non-default override can, which is
     // the same trap the sibling denial-ladder suite documents.
     const files = await generateSystemFiles(
-      SOURCE("node").replace("api A from S", "api A from S { httpStatus DomainError -> 418 }"),
+      SOURCE("node").replace(
+        "api A with scaffoldApi(of: S)",
+        "api A with scaffoldApi(of: S) { httpStatus DomainError -> 418 }",
+      ),
     );
     const routers = [...files.keys()].filter((k) => isRouter(k) && !k.endsWith("host/app.ts"));
     expect(
@@ -203,7 +206,7 @@ describe("M-T9.25 — the 7807 arm census", () => {
   const LADDER_SOURCE = `
 system LadderCensus {
   subdomain S {
-    context S {
+    context S with scaffoldHandlers {
       aggregate Item with crudish, versioned {
         name: string
         qty: int
@@ -225,7 +228,7 @@ system LadderCensus {
       commandHandler PlaceItem(name: string): Item id extern;
     }
   }
-  api A from S {
+  api A with scaffoldApi(of: S) {
     route POST "/place" -> S.PlaceItem
   }
   storage pg { type: postgres }

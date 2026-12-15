@@ -496,7 +496,7 @@ export function validateUnservedApis(sys: SystemIR, diags: LoomDiagnostic[]): vo
 }
 
 /** `loom.serves-context-unhosted`: a backend deployable `serves:` an api whose
- *  surface it cannot serve.  The derived surface of `from <Subdomain>` is the
+ *  surface it cannot serve.  The derived surface of `scaffoldApi(of: <Subdomain>)` is the
  *  hosted contexts' share of it, so a deployable hosting none of the
  *  subdomain's contexts serves nothing of it; an explicit route to a context
  *  the deployable does not host is never mounted.  Hosting some of the

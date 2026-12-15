@@ -34,11 +34,11 @@ const CODE = "loom.resource-op-outside-workflow";
 const wrap = (ctxBody: string) => `
 system RC {
   subdomain D {
-    context Sales {
+    context Sales with scaffoldHandlers {
       ${ctxBody}
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   storage files { type: s3, config: { bucket: "app-files" } }
   resource salesState { for: Sales, kind: state, use: pg }

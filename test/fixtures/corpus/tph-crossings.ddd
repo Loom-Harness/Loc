@@ -29,7 +29,7 @@
 // floor no fixture can reach.
 system TphCrossings {
   subdomain Depot {
-    context Depot {
+    context Depot with scaffoldHandlers {
       abstract aggregate Shipment inheritanceUsing: sharedTable {
         reference: string
       }
@@ -67,7 +67,7 @@ system TphCrossings {
       repository Crates for Crate { }
     }
   }
-  api DepotApi from Depot {
+  api DepotApi with scaffoldApi(of: Depot) {
     route GET "/parcels/by_courier/{c}" -> Depot.ListParcelsByCourier
   }
   storage primary { type: postgres }

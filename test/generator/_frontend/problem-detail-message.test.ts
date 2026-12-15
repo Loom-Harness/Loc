@@ -46,7 +46,7 @@ function systemFor(framework: string, port: number): string {
   return `
 system Detail {
   subdomain People {
-    context P {
+    context P with scaffoldHandlers {
       aggregate Engineer with crudish {
         handle: string
         invariant handle.length > 0
@@ -54,7 +54,7 @@ system Detail {
       repository Engineers for Engineer { }
     }
   }
-  api PeopleApi from People
+  api PeopleApi with scaffoldApi(of: People)
   ui WebApp with scaffold(subdomains: [People]) {
     framework: ${framework}
     api People: PeopleApi

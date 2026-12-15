@@ -51,7 +51,7 @@ const HOST: Record<string, string> = {
 const jsSystem = (framework: string, uiBody: string) => `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Item with crudish {
         name: string
         operation activate() { }
@@ -59,7 +59,7 @@ system Demo {
       repository Items for Item { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     framework: ${framework}
     api Shop: A
@@ -74,7 +74,7 @@ system Demo {
 const heexSystem = (uiBody: string) => `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Item with crudish {
         name: string
         operation activate() { }
@@ -82,7 +82,7 @@ system Demo {
       repository Items for Item { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     framework: phoenixLiveView
     api Shop: A

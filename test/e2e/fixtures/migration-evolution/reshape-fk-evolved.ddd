@@ -2,14 +2,14 @@
 // survives and still references it.
 system ReshapeFk {
   subdomain Sales {
-    context Ord {
+    context Ord with scaffoldHandlers {
       aggregate Cart shape: document { label: string }
       aggregate Order { code: string  cart: Cart id }
       repository Carts for Cart { }
       repository Orders for Order { }
     }
   }
-  api OrdApi from Sales
+  api OrdApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource ordState { for: Ord, kind: state, use: primary }
   deployable d {

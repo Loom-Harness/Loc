@@ -27,7 +27,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Acme {
   subdomain Sales {
-    context S with scaffoldPaged(of: OrdersByQty) {
+    context S with scaffoldHandlers, scaffoldPaged(of: OrdersByQty) {
       aggregate Order with crudish {
         qty: int
         note: string
@@ -42,7 +42,7 @@ system Acme {
       queryHandler Heavy(): int { return 1 }
     }
   }
-  api SalesApi with scaffoldPagedApi(of: OrdersByQty) from Sales {
+  api SalesApi with scaffoldApi(of: Sales), scaffoldPagedApi(of: OrdersByQty) {
     route GET "/orders/heavy" -> S.Heavy
   }
   storage primarySql { type: postgres }

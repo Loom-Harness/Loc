@@ -420,7 +420,7 @@ dispatch calls it, preserving your implementation across regenerations.
 
 ```ddd
 subdomain Sales {
-  context Ordering {
+  context Ordering with scaffoldHandlers {
     aggregate Order { code: string }
     repository Orders for Order { }
 
@@ -431,7 +431,7 @@ subdomain Sales {
   }
 }
 
-api SalesApi from Sales {
+api SalesApi with scaffoldApi(of: Sales) {
   route POST "/orders"       -> Ordering.PlaceOrder
   route GET  "/quotes/{sku}" -> Ordering.GetQuote
 }

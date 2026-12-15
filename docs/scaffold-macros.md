@@ -210,7 +210,7 @@ function-form policy) gates the handler, the same rule as `crudish(requires:)`:
 
 ```ddd
 context Projects with scaffoldPaged(of: TasksInProject, requires: Members) { … }
-api TasksApi with scaffoldPagedApi(of: TasksInProject) from Core { }
+api TasksApi with scaffoldApi(of: Core), scaffoldPagedApi(of: TasksInProject) { }
 ```
 
 expands to (unfold ejects exactly this):
@@ -250,7 +250,7 @@ context Shop with scaffoldGet(of: ByCode, requires: Clerks),
   criterion ByCode(code: string) of Order = this.code == code
   …
 }
-api ShopApi with scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku") from Sales { }
+api ShopApi with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku") { }
 ```
 
 expands to (unfold ejects exactly this):
@@ -317,19 +317,18 @@ async (httpCtx) => {
 
 A context that ships an API carries the declared contract of that API as
 `response` / `command` / `query` records. This applies whether the context is
-exposed by the implicit `api X from <Subdomain>` form, by a deployable's
-`contexts: [...]`, or by `with scaffoldHandlers`. The records are the same ones
+exposed by a deployable's `contexts: [...]` or by `with scaffoldHandlers`. The records are the same ones
 `scaffoldHandlers` splices, and they are real source you can read with `unfold`
 or print:
 
 ```ddd
 subdomain Sales {
-  context Ordering {
+  context Ordering with scaffoldHandlers {
     aggregate Order { code: string  status: string  create(code: string, status: string) { … } }
     repository Orders for Order { }
   }
 }
-api SalesApi from Sales
+api SalesApi with scaffoldApi(of: Sales)
 ```
 
 The `Ordering` context gains:
@@ -340,8 +339,8 @@ query GetOrderByIdQuery { }
 command CreateOrderCommand { code: string, status: string }
 ```
 
-For the implicit form the routes and handlers stay derived, so generated code
-is unchanged. Every backend's response DTO / schema emitter renders
+For a context a deployable hosts directly the routes and handlers stay derived,
+so generated code is unchanged. Every backend's response DTO / schema emitter renders
 `OrderResponse` through `declaredResponseFor` (`src/ir/util/declared-response.ts`):
 
 ```ts

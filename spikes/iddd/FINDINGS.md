@@ -100,7 +100,7 @@ Non-FITS guards:
 | `product/release/Release.java`: `assertArgumentEquals(productId(), aBacklogItem.productId(), "Must have same products.");` | WORKAROUND | cross-aggregate rule as a workflow precondition; the raw operation route bypasses it |
 | `product/sprint/Sprint.java`: `assertArgumentEquals(productId(), aBacklogItem.productId(), "Must have same products.");` | WORKAROUND | cross-aggregate rule as a workflow precondition; the raw operation route bypasses it |
 
-"Raw operation route bypasses it" is checked, not assumed. `api AgilePMApi from AgilePM` serves `POST /api/backlog_items/{id}/commit_to` (`agile-pm-api/backlogItem.routes.ts`, route `commitToBacklogItem`). That route loads, calls `commitTo`, and saves. It never loads the Sprint and never checks the product. Reference admission only proves the sprint is in the caller's tenant. Making the operation `private` is refused (`loom.workflow-private-operation`: "'BacklogItem.commitTo' is private.  Workflows can only call public operations."), so a workflow-only operation cannot be written.
+"Raw operation route bypasses it" is checked, not assumed. `api AgilePMApi with scaffoldApi(of: AgilePM)` serves `POST /api/backlog_items/{id}/commit_to` (`agile-pm-api/backlogItem.routes.ts`, route `commitToBacklogItem`). That route loads, calls `commitTo`, and saves. It never loads the Sprint and never checks the product. Reference admission only proves the sprint is in the caller's tenant. Making the operation `private` is refused (`loom.workflow-private-operation`: "'BacklogItem.commitTo' is private.  Workflows can only call public operations."), so a workflow-only operation cannot be written.
 
 ### Structural and behavioural elements (41)
 

@@ -3,5 +3,11 @@
   "title": "the by-id read cache on a redis store: `cache-by-id`'s scenarios on the valkey sidecar, and the stored entry envelope every backend writes",
   "doc": "resources",
   "backends": "ALL",
-  "inherits": "cache-by-id"
+  "inherits": "cache-by-id",
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "a bare `null` literal: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  }
 }

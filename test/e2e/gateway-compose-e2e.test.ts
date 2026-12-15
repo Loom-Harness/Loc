@@ -53,7 +53,7 @@ const GATEWAY = "http://localhost:8088";
 // through `Apps {}`.
 const FIXTURE = `
 system Gw {
-  subdomain Catalog { context Catalog {
+  subdomain Catalog { context Catalog with scaffoldHandlers {
     aggregate Product with crudish { sku: string }
   } }
   ui Back with scaffold(subdomains: [Catalog]) { page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
@@ -64,7 +64,7 @@ system Gw {
   ui Mob with scaffold(subdomains: [Catalog]) { framework: flutter page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  api CatalogApi from Catalog
+  api CatalogApi with scaffoldApi(of: Catalog)
   deployable admin { platform: node contexts: [Catalog] serves: CatalogApi dataSources: [catalogState] port: 3000 }
   deployable back { platform: web design: mantine targets: admin ui: Back port: 3001 }
   deployable shop { platform: web design: vuetify targets: admin ui: Shop port: 3002 }

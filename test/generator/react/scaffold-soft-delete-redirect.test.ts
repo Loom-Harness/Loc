@@ -27,7 +27,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Soft {
   subdomain Work {
-    context W {
+    context W with scaffoldHandlers {
       aggregate Project with crudish, softDeletable, softDelete {
         name: string
         derived display: string = name
@@ -36,7 +36,7 @@ system Soft {
       repository Projects for Project { }
     }
   }
-  api WorkApi from Work
+  api WorkApi with scaffoldApi(of: Work)
   ui WebApp with scaffold(subdomains: [Work]) { api Work: WorkApi }
   storage primary { type: postgres }
   resource wState { for: W, kind: state, use: primary }

@@ -8,12 +8,12 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 
 const SRC = (read: string) => `
   system S {
-    subdomain Sub { context Sales with scaffoldPaged(of: InStatus) {
+    subdomain Sub { context Sales with scaffoldHandlers, scaffoldPaged(of: InStatus) {
       aggregate Order { status: string  customerId: string }
       repository Orders for Order
       criterion InStatus(status: string) of Order = this.status == status
     } }
-    api SalesApi with scaffoldPagedApi(of: InStatus) from Sub
+    api SalesApi with scaffoldApi(of: Sub), scaffoldPagedApi(of: InStatus)
     ui WebApp {
       api Sub: SalesApi
       page ByStatus {

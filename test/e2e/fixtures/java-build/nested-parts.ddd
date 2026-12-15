@@ -13,7 +13,7 @@
 // `shipment`.  Compiles under `gradle testClasses bootJar` (the java-build gate).
 system NestedParts {
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Order {
         code: string
         contains shipment: Shipment
@@ -36,7 +36,7 @@ system NestedParts {
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api {

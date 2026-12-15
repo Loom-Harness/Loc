@@ -46,7 +46,7 @@ const OIDC_BLOCK = `
 function source(opts: { oidc: boolean }): string {
   return `system Helpdesk {${USER_AUTH}${opts.oidc ? OIDC_BLOCK : ""}
   subdomain Support {
-    context Tickets {
+    context Tickets with scaffoldHandlers {
       aggregate Ticket with crudish {
         subject: string
         open: bool
@@ -56,7 +56,7 @@ function source(opts: { oidc: boolean }): string {
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi from Support
+  api SupportApi with scaffoldApi(of: Support)
   deployable api {
     platform: elixir
     design: coreComponents
@@ -74,7 +74,7 @@ function source(opts: { oidc: boolean }): string {
 function sourceWithUi(opts: { oidc: boolean }): string {
   return `system Helpdesk {${USER_AUTH}${opts.oidc ? OIDC_BLOCK : ""}
   subdomain Support {
-    context Tickets {
+    context Tickets with scaffoldHandlers {
       aggregate Ticket with crudish {
         subject: string
         open: bool
@@ -84,7 +84,7 @@ function sourceWithUi(opts: { oidc: boolean }): string {
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi from Support
+  api SupportApi with scaffoldApi(of: Support)
   ui WebApp {
     api Support: SupportApi
     page Home { route: "/" body: Heading { "Home" } }

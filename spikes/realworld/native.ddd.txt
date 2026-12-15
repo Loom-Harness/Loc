@@ -16,7 +16,7 @@ system Conduit {
   }
 
   subdomain Social {
-    context Blog with scaffoldPaged(of: RecentTagged, requires: Anyone), scaffoldPaged(of: RecentByAuthor, requires: Anyone), scaffoldPaged(of: RecentFavoritedBy, requires: Anyone), scaffoldPaged(of: Feed, requires: SignedIn), scaffoldPaged(of: Thread, requires: Anyone) {
+    context Blog with scaffoldHandlers, scaffoldPaged(of: RecentTagged, requires: Anyone), scaffoldPaged(of: RecentByAuthor, requires: Anyone), scaffoldPaged(of: RecentFavoritedBy, requires: Anyone), scaffoldPaged(of: Feed, requires: SignedIn), scaffoldPaged(of: Thread, requires: Anyone) {
 
       policy Anyone(): bool = true
       policy SignedIn(): bool = currentUser.id != ""
@@ -170,7 +170,7 @@ system Conduit {
   storage primary { type: postgres }
   resource blogState { for: Blog, kind: state, use: primary }
 
-  api ConduitApi with scaffoldPagedApi(of: RecentTagged), scaffoldPagedApi(of: RecentByAuthor), scaffoldPagedApi(of: RecentFavoritedBy), scaffoldPagedApi(of: Feed), scaffoldPagedApi(of: Thread) from Social { }
+  api ConduitApi with scaffoldApi(of: Social), scaffoldPagedApi(of: RecentTagged), scaffoldPagedApi(of: RecentByAuthor), scaffoldPagedApi(of: RecentFavoritedBy), scaffoldPagedApi(of: Feed), scaffoldPagedApi(of: Thread) { }
 
   deployable api {
     platform: node

@@ -107,7 +107,7 @@ describe("typescript generator — capability filter (contextFilters)", () => {
     const RETRIEVAL_SRC = `
 system T {
   subdomain S {
-    context Sales {
+    context Sales with scaffoldHandlers {
       criterion InCategory(c: string) of Doc = this.category == c
       aggregate Doc {
         subject: string
@@ -121,7 +121,7 @@ system T {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
@@ -140,7 +140,7 @@ system T {
     const NOFILTER_SRC = `
 system T {
   subdomain S {
-    context Sales {
+    context Sales with scaffoldHandlers {
       criterion InCategory(c: string) of Doc = this.category == c
       aggregate Doc {
         subject: string
@@ -152,7 +152,7 @@ system T {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
@@ -192,7 +192,7 @@ const PRINCIPAL_SRC = `
 system Bank {
   user { id: string  tenantId: string }
   subdomain Core {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       aggregate Account {
         tenantId: string
         balance: int
@@ -202,7 +202,7 @@ system Bank {
       criterion AccountsRich(min: int) of Account = balance >= min
     }
   }
-  api LedgerApi from Core
+  api LedgerApi with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
   deployable api { platform: node, contexts: [Ledger], dataSources: [ledgerState], serves: LedgerApi, auth: required, port: 4000 }

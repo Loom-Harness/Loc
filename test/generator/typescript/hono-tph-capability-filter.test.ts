@@ -30,13 +30,18 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 // the context — so the fixture declares the deployable and emits through the
 // system orchestrator.  The map is re-keyed to drop the deployable directory,
 // so every assertion below reads a project-relative path.
-async function gen(contextSrc: string): Promise<Map<string, string>> {
+async function gen(rawContextSrc: string): Promise<Map<string, string>> {
+  // `scaffoldApi(of: D)` routes through the handlers `scaffoldHandlers` writes.
+  const contextSrc = rawContextSrc.replace(
+    /\bcontext\s+([A-Z]\w*)\s*\{/g,
+    "context $1 with scaffoldHandlers {",
+  );
   const files = await generateSystemFiles(`
     system Fleets {
       subdomain D {
         ${contextSrc}
       }
-  api DApi from D
+  api DApi with scaffoldApi(of: D)
       storage primary { type: postgres }
       resource fleetState { for: Fleet, kind: state, use: primary }
       deployable api { platform: node
@@ -107,10 +112,10 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
         user { id: guid  tenantId: string }
         tenancy by user.tenantId of Org
         subdomain D {
-          context Accounts {
+          context Accounts with scaffoldHandlers {
             aggregate Org { title: string }
           }
-          context Fleet {
+          context Fleet with scaffoldHandlers {
             abstract aggregate Vehicle with tenantOwned {
               name: string
             }
@@ -124,7 +129,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
             repository Trucks for Truck { }
           }
         }
-        api A from D
+        api A with scaffoldApi(of: D)
         storage primary { type: postgres }
         resource fleetState { for: Fleet, kind: state, use: primary }
         resource accountsState { for: Accounts, kind: state, use: primary }

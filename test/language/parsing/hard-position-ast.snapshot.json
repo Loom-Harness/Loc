@@ -825,8 +825,24 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "source": {
-          "$ref": "C"
+        "withClause": {
+          "$type": "WithClause",
+          "calls": [
+            {
+              "$type": "MacroCall",
+              "name": "scaffoldApi",
+              "args": [
+                {
+                  "$type": "MacroArg",
+                  "name": "of",
+                  "value": {
+                    "$type": "MacroArgRef",
+                    "ref": "C"
+                  }
+                }
+              ]
+            }
+          ]
         },
         "routes": [
           {
@@ -4323,8 +4339,24 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "source": {
-          "$ref": "C"
+        "withClause": {
+          "$type": "WithClause",
+          "calls": [
+            {
+              "$type": "MacroCall",
+              "name": "scaffoldApi",
+              "args": [
+                {
+                  "$type": "MacroArg",
+                  "name": "of",
+                  "value": {
+                    "$type": "MacroArgRef",
+                    "ref": "C"
+                  }
+                }
+              ]
+            }
+          ]
         },
         "routes": [
           {
@@ -4580,8 +4612,24 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "source": {
-          "$ref": "C"
+        "withClause": {
+          "$type": "WithClause",
+          "calls": [
+            {
+              "$type": "MacroCall",
+              "name": "scaffoldApi",
+              "args": [
+                {
+                  "$type": "MacroArg",
+                  "name": "of",
+                  "value": {
+                    "$type": "MacroArgRef",
+                    "ref": "C"
+                  }
+                }
+              ]
+            }
+          ]
         },
         "routes": [
           {
@@ -4837,8 +4885,24 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "source": {
-          "$ref": "C"
+        "withClause": {
+          "$type": "WithClause",
+          "calls": [
+            {
+              "$type": "MacroCall",
+              "name": "scaffoldApi",
+              "args": [
+                {
+                  "$type": "MacroArg",
+                  "name": "of",
+                  "value": {
+                    "$type": "MacroArgRef",
+                    "ref": "C"
+                  }
+                }
+              ]
+            }
+          ]
         },
         "routes": [
           {
@@ -5094,8 +5158,24 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "source": {
-          "$ref": "C"
+        "withClause": {
+          "$type": "WithClause",
+          "calls": [
+            {
+              "$type": "MacroCall",
+              "name": "scaffoldApi",
+              "args": [
+                {
+                  "$type": "MacroArg",
+                  "name": "of",
+                  "value": {
+                    "$type": "MacroArgRef",
+                    "ref": "C"
+                  }
+                }
+              ]
+            }
+          ]
         },
         "routes": [
           {
@@ -5351,8 +5431,24 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "source": {
-          "$ref": "C"
+        "withClause": {
+          "$type": "WithClause",
+          "calls": [
+            {
+              "$type": "MacroCall",
+              "name": "scaffoldApi",
+              "args": [
+                {
+                  "$type": "MacroArg",
+                  "name": "of",
+                  "value": {
+                    "$type": "MacroArgRef",
+                    "ref": "C"
+                  }
+                }
+              ]
+            }
+          ]
         },
         "routes": [
           {

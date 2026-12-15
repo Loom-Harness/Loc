@@ -13,7 +13,7 @@ system S {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org {
         name: string
         create(name: string) {
@@ -53,7 +53,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api SApi from Core
+  api SApi with scaffoldApi(of: Core)
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required, serves: SApi }
 }
 `;

@@ -29,7 +29,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 function sys(channel: string): string {
   return `
   system Shop {
-    subdomain Sales { context Orders {
+    subdomain Sales { context Orders with scaffoldHandlers {
       enum OrderStatus { Placed Shipped }
       event OrderPlaced  { order: Order id }
       event OrderShipped { order: Order id }
@@ -43,7 +43,7 @@ function sys(channel: string): string {
         on(e: OrderShipped) { status := Shipped }
       }
     }}
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     storage primarySql { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primarySql }
     deployable api {

@@ -440,9 +440,9 @@ describe("pack-render reachability — static", () => {
  *  observed the fall-through it exists to bound. */
 const FORM_HEAVY = (framework: string, design: string) => `
 system Shop {
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   subdomain Sales {
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       enum Status { draft, placed }
       valueobject Address { street: string  city: string }
       valueobject LineItem { sku: string  qty: int }

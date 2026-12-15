@@ -5,10 +5,10 @@
 // post-sets the ref-collection list on the reconstructed roots — the two
 // hydrate passes compose in sequence.  Build under `dotnet build /warnaserror`.
 system DapperPartsRefs {
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
 
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Tag with crudish {
         label: string
       }

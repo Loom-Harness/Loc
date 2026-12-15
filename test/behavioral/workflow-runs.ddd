@@ -5,7 +5,7 @@
 // undos ran in.
 system WorkflowRuns {
   subdomain Bank {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       aggregate Account with crudish {
         name: string
         bal: int
@@ -52,7 +52,7 @@ system WorkflowRuns {
     }
   }
 
-  api BankApi from Bank
+  api BankApi with scaffoldApi(of: Bank)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
   deployable d {

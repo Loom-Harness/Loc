@@ -21,7 +21,7 @@ system S {
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Organization
   subdomain Sales {
-    context Customers {
+    context Customers with scaffoldHandlers {
       aggregate Customer with tenantOwned, crudish {
         name: string
         email: string mask unless currentUser.role == "ops"
@@ -29,7 +29,7 @@ system S {
       repository Customers for Customer
       policy { read Customer requires currentUser.role == "manager" }
     }
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { customer: Customers.Customer id  total: int }
       repository Orders for Order
       projection OrdersWithName {
@@ -40,7 +40,7 @@ system S {
         select total = o.total, name = c.name
       }
     }
-    context Archive {
+    context Archive with scaffoldHandlers {
       aggregate Box with crudish { label: string }
     }
   }
@@ -57,7 +57,7 @@ system S {
       policy { write Organization requires currentUser.role == "admin" }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   storage other { type: postgres }
   resource customersState { for: Customers, kind: state, use: pg }

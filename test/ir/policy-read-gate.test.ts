@@ -20,7 +20,7 @@ const src = (policy: string) => `
 system Sys {
   user { id: string role: string }
   subdomain S {
-    context Tickets {
+    context Tickets with scaffoldHandlers {
       aggregate Ticket audited with crudish { subject: string open: bool }
       repository Tickets for Ticket
       ${policy}
@@ -28,7 +28,7 @@ system Sys {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api Api from S
+  api Api with scaffoldApi(of: S)
   deployable api { platform: node contexts: [Tickets] serves: Api dataSources: [st] port: 8080 auth: required }
 }
 `;

@@ -21,7 +21,7 @@ import { parseString } from "../_helpers/index.js";
 const system = (field: string) => `
 system Probe {
   subdomain Ops {
-    context Ops {
+    context Ops with scaffoldHandlers {
       aggregate Release with crudish {
         ${field}
         notes: string
@@ -29,7 +29,7 @@ system Probe {
       repository Releases for Release { }
     }
   }
-  api OpsApi from Ops
+  api OpsApi with scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable svc {

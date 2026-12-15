@@ -14,7 +14,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system Shop {
   subdomain D {
-    context Sales {
+    context Sales with scaffoldHandlers {
       error Rejected { reason: string }
       payload Receipt { code: string }
       domainService Pricing {
@@ -64,7 +64,7 @@ system Shop {
       }
     }
   }
-  api A from D {
+  api A with scaffoldApi(of: D) {
     httpStatus Rejected -> 409
     route POST "/orders/{orderId}/close" -> Sales.Close
   }
@@ -194,7 +194,7 @@ describe("statement match — dotnet / java / python handler and workflow bodies
 const ELIXIR_SOURCE = `
 system Shop {
   subdomain D {
-    context Sales {
+    context Sales with scaffoldHandlers {
       error Rejected { reason: string }
       payload Receipt { code: string }
       event Settled { orderId: Order id }
@@ -267,7 +267,7 @@ system Shop {
       }
     }
   }
-  api A from D {
+  api A with scaffoldApi(of: D) {
     httpStatus Rejected -> 409
     route POST "/orders/{orderId}/close" -> Sales.Close
   }

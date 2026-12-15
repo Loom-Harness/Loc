@@ -39,7 +39,7 @@ const SHAPES = {
 const sys = (framework: string, body: string) => `
 system OpForm {
   subdomain S {
-    context Ops {
+    context Ops with scaffoldHandlers {
       aggregate Item {
         name: string
         active: bool
@@ -56,7 +56,7 @@ system OpForm {
       body: Stack { ${body} }
     }
   }
-  api OpsApi from S
+  api OpsApi with scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }

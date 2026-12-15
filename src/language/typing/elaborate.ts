@@ -1590,8 +1590,8 @@ export class Elaborator {
     return undefined;
   }
 
-  /** The contexts an api serves: `from S` names one subdomain; an api without
-   *  `from` (`with scaffoldApi(of: S)`, or hand-written `route`s) serves the
+  /** The contexts an api serves: `with scaffoldApi(of: S)` names one
+   *  subdomain; an api with only hand-written `route`s serves the
    *  subdomain of each route's target context (the AST twin of `apiSubdomains`). */
   private apiContexts(api: Api): readonly BoundedContext[] {
     const from = apiCoveredSubdomain(api);

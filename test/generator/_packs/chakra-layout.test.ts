@@ -40,7 +40,7 @@ const DESIGNS_DIR = path.resolve(__dirname, "..", "..", "..", "designs", "chakra
 const SRC = (design: string) => `
 system ChakraLayout {
   subdomain Sales {
-    context Cat {
+    context Cat with scaffoldHandlers {
       aggregate Item { name: string }
       repository Items for Item { }
     }
@@ -59,7 +59,7 @@ system ChakraLayout {
       }
     }
   }
-  api CatApi from Sales
+  api CatApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource catState { for: Cat, kind: state, use: primary }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: CatApi port: 4400 }

@@ -24,16 +24,16 @@ const ACME = readFileSync(path.resolve(__dirname, "../../web/src/examples/acme.d
  *  hosting its own context (a context belongs to exactly one deployable), and a
  *  React frontend scaffolding the subdomain of the backend it targets. */
 const SHOP = `system Shop {
-  subdomain Sales { context Orders { aggregate Order with crudish { code: string } } }
-  subdomain Pricing { context Prices { aggregate PriceList with crudish { name: string } } }
-  subdomain Catalog { context Products { aggregate Product with crudish { sku: string } } }
+  subdomain Sales { context Orders with scaffoldHandlers { aggregate Order with crudish { code: string } } }
+  subdomain Pricing { context Prices with scaffoldHandlers { aggregate PriceList with crudish { name: string } } }
+  subdomain Catalog { context Products with scaffoldHandlers { aggregate Product with crudish { sku: string } } }
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   resource pricesState { for: Prices, kind: state, use: primarySql }
   resource productsState { for: Products, kind: state, use: primarySql }
-  api SalesApi from Sales
-  api PricingApi from Pricing
-  api CatalogApi from Catalog
+  api SalesApi with scaffoldApi(of: Sales)
+  api PricingApi with scaffoldApi(of: Pricing)
+  api CatalogApi with scaffoldApi(of: Catalog)
   ui WebApp with scaffold(subdomains: [Sales]) { }
   deployable api { platform: dotnet, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
   deployable catalogApi { platform: dotnet, contexts: [Prices], dataSources: [pricesState], serves: PricingApi, port: 8081 }

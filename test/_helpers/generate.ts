@@ -398,6 +398,15 @@ export async function generateBackendFiles(
   if (names.length === 0) {
     throw new Error("generateBackendFiles: the fixture declares no `context Name { … }` block");
   }
+  // `scaffoldApi(of: Fixture)` routes each context through the handlers
+  // `scaffoldHandlers` writes there.
+  contexts = contexts.replace(
+    /\bcontext\s+([A-Z]\w*)(?:\s+with\s+([^{]*?))?\s*\{/g,
+    (whole, name: string, calls?: string) =>
+      calls && /\bscaffoldHandlers\b/.test(calls)
+        ? whole
+        : `context ${name} with scaffoldHandlers${calls ? `, ${calls.trim()}` : ""} {`,
+  );
   const eventLog = /persistedAs:\s*eventLog/.test(contexts);
   const resources = names.flatMap((c) => [
     `  resource ${c}State { for: ${c}, kind: state, use: pg }`,
@@ -410,7 +419,7 @@ export async function generateBackendFiles(
     "  subdomain Fixture {",
     contexts,
     "  }",
-    "  api FixtureApi from Fixture",
+    "  api FixtureApi with scaffoldApi(of: Fixture)",
     "  storage pg { type: postgres }",
     ...resources,
     "  deployable app {",

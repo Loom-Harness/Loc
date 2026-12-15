@@ -27,14 +27,14 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 const backend = `
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  api CApi from S
+  api CApi with scaffoldApi(of: S)
   deployable api { platform: node, contexts: [C], dataSources: [r], serves: CApi, port: 3000 }
 `;
 
 const model = (framework: string) => `
 system OccDemo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Doc with crudish, versioned {
         title: string
         body: string
@@ -170,7 +170,7 @@ describe("If-Match: the generated client sends the precondition it promises", ()
 const selfHosted = (platform: "feliz" | "flutter") => `
 system OccDemo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Doc with crudish, versioned {
         title: string
         body: string

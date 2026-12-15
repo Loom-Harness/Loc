@@ -44,7 +44,7 @@ function systemFor(platform: string, port: number): string {
   return `
 system Refd {
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Project with crudish {
         name: string
       }
@@ -57,7 +57,7 @@ system Refd {
       repository Issues for Issue { }
     }
   }
-  api RefdApi from M
+  api RefdApi with scaffoldApi(of: M)
   storage primary { type: postgres }
   resource refdState { for: C, kind: state, use: primary }
   deployable api {
@@ -175,12 +175,12 @@ describe("a still-referenced delete resolves to ReferencedInUse on all five back
     const noRefs = `
 system Plain {
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Note with crudish { body: string }
       repository Notes for Note { }
     }
   }
-  api PlainApi from M
+  api PlainApi with scaffoldApi(of: M)
   storage primary { type: postgres }
   resource plainState { for: C, kind: state, use: primary }
   deployable api {

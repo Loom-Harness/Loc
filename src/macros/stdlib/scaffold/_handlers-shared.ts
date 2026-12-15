@@ -64,7 +64,8 @@ import { routeSegmentFor } from "../../../util/storage-names.js";
 import { createInputProperties } from "../../api/index.js";
 /** The id parameter name a generated handler takes, and the path parameter
  * its route binds: `id`, the spelling the derived surface serves, so a
- * scaffolded route and `api X from S` declare the same contract.  Inside the
+ * scaffolded route and a frozen backend's derived route declare the same
+ * contract.  Inside the
  * handler the declared `id` shadows the implicit entity id. */
 export const ID_PARAM = "id";
 
