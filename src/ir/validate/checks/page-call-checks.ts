@@ -42,6 +42,21 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
       }
       const op = c.resolved.pageApiOp;
       if (!op) continue;
+      if (op.bare) {
+        if (!c.formOperand || op.kind !== "operation") {
+          once({
+            severity: "error",
+            code: "loom.api-call-argument",
+            message: diagMessage("loom.api-call-argument#bare", {
+              site: c.site,
+              api: c.api,
+              operation: c.operation,
+            }),
+            source: `${ui.name}/${c.site}`,
+          });
+        }
+        continue;
+      }
       const spec = callParameters(op, sys);
       const params = spec.map((p) => p.name);
       const list = params.length > 0 ? params.join(", ") : "(none)";

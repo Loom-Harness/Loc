@@ -138,6 +138,7 @@ const SHIPPED: Record<string, string[] | null> = {
   PageApiOp: [
     "aggregate",
     "apiName",
+    "bare",
     "errorStatuses",
     "kind",
     "method",

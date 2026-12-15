@@ -1526,6 +1526,34 @@ function applySuffixToRecv(
     const own = thisDataRef(ms.member, env);
     if (own) return { recv: own, recvType: stepType };
   }
+  // `<Api>.<operationId>` with no argument list: the operation NAMED, as the operand of an
+  // `OperationForm`.  The form supplies the arguments.
+  if (env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
+    const opDef = findApiOperations(recv.name)?.find((o) => o.id === ms.member);
+    if (opDef) {
+      return {
+        recv: {
+          kind: "call",
+          callKind: "page-api-op",
+          name: ms.member,
+          args: [],
+          pageApiOp: {
+            apiName: recv.name,
+            operationId: opDef.id,
+            method: opDef.method,
+            path: opDef.path,
+            params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+            errorStatuses: [...opDef.errorStatuses],
+            kind: opDef.kind,
+            aggregate: opDef.aggregate,
+            verb: pageApiVerb(opDef),
+            bare: true,
+          },
+        },
+        recvType: opDef.responseType ?? { kind: "primitive", name: "string" },
+      };
+    }
+  }
   const memberIR: ExprIR = {
     kind: "member",
     receiver: recv,

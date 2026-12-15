@@ -70,6 +70,9 @@ export const messages = {
   }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\` without '${p.arg}', a required parameter of that ` +
     `operation.`,
+  "loom.api-call-argument#bare": (p: { site: unknown; api: unknown; operation: unknown }) =>
+    `${p.site} names \`${p.api}.${p.operation}\` without calling it.  Only an \`OperationForm\` takes ` +
+    `an api operation by name, and only a write on an aggregate (\`OperationForm { ${p.api}.<operation> }\`).`,
   "loom.api-call-unserved": (p: {
     site: unknown;
     api: unknown;
