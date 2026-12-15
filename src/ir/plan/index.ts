@@ -193,6 +193,7 @@ export {
   observesAt,
 } from "./observers.js";
 export { lookupOp } from "./operation-lookup.js";
+export { type CallParameter, callParameters, type PageApiCall, pageCallsOf } from "./page-calls.js";
 export { type ProbeSubject, requirementsForProbe } from "./probe-requirements.js";
 export {
   assignsFoldKey,
