@@ -146,7 +146,7 @@ subdomain Sales {
     // ── Retrieval — a named query bundle (predicate + sort); pagination
     // is supplied at the call site, not here.
     retrieval OpenOrdersFor(c: Customer id) of SalesOrder {
-      where: OpenOrder && ForCustomer(c)
+      where OpenOrder && ForCustomer(c)
       sort:  [placedAt desc]
     }
 

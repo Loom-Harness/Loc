@@ -1378,7 +1378,7 @@ system D {
       aggregate Customer with crudish { name: string  active: bool }
       repository Customers for Customer { }
       criterion NameIs(n: string) of Customer = name == n
-      retrieval ByNameSorted(n: string) of Customer { where: NameIs(n) sort: [name asc] }
+      retrieval ByNameSorted(n: string) of Customer { where NameIs(n) sort: [name asc] }
     }
   }
   storage pg { type: postgres }

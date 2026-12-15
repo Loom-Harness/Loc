@@ -104,7 +104,7 @@ system Todo {
       criterion TasksByProject(projectId: Project id) of Task = this.project == projectId
 
       retrieval OpenByPriority(projectId: Project id) of Task {
-        where: InProject(projectId) && this.status != Done
+        where InProject(projectId) && this.status != Done
         sort:  [priority desc]
       }
       // Who may found a tenant: the registry's create is the root-org create.

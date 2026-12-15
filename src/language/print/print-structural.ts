@@ -988,14 +988,14 @@ function printDomainServiceOperation(
 }
 
 /** `retrieval <Name>[(<params>)] of <T>` — single-line `= <where>` when no
- *  `sort`/`loads`, otherwise the `{ where: … sort: … loads: … }` block. */
+ *  `sort`/`loads`, otherwise the `{ where … sort: … loads: … }` block. */
 function printRetrieval(node: import("../generated/ast.js").Retrieval): string {
   const params = node.params.length > 0 ? `(${node.params.map(printParameter).join(", ")})` : "";
   const head = `retrieval ${node.name}${params} of ${printTypeRef(node.target)}`;
   if (node.sort.length === 0 && node.loads.length === 0) {
     return `${head} = ${printExpr(node.where)}`;
   }
-  const items: string[] = [`where: ${printExpr(node.where)}`];
+  const items: string[] = [`where ${printExpr(node.where)}`];
   if (node.sort.length > 0) {
     items.push(`sort: [${node.sort.map(printSortItem).join(", ")}]`);
   }

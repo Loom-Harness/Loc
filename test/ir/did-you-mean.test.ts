@@ -78,14 +78,14 @@ describe("IR unknown-name diagnostics suggest the nearest real name", () => {
   it("loom.retrieval-sort-unknown-field — the newcomer repro", async () => {
     const m = await messageOf("loom.retrieval-sort-unknown-field", {
       ctx: `criterion Hi of Order = priority == High
-            retrieval R of Order { where: Hi  sort: [titel asc] }`,
+            retrieval R of Order { where Hi  sort: [titel asc] }`,
     });
     expect(m).toContain("unknown field 'titel' on aggregate 'Order'. Did you mean 'title'?");
   });
 
   it("loom.retrieval-sort-unknown-field — a later path segment", async () => {
     const m = await messageOf("loom.retrieval-sort-unknown-field", {
-      ctx: `retrieval R of Order { where: true  sort: [addr.cty asc] }`,
+      ctx: `retrieval R of Order { where true  sort: [addr.cty asc] }`,
     });
     expect(m).toContain(
       "sort path 'addr.cty' names 'cty', which is not a member of 'Addr'. Did you mean 'city'?",
@@ -94,14 +94,14 @@ describe("IR unknown-name diagnostics suggest the nearest real name", () => {
 
   it("loom.retrieval-sort-unknown-field — a segment past a column", async () => {
     const m = await messageOf("loom.retrieval-sort-unknown-field", {
-      ctx: `retrieval R of Order { where: true  sort: [title.len asc] }`,
+      ctx: `retrieval R of Order { where true  sort: [title.len asc] }`,
     });
     expect(m).toContain("names 'len', which is not a member of column 'title'.");
   });
 
   it("a sort path through a value object field resolves", async () => {
     const codes = (
-      await irDiags({ ctx: `retrieval R of Order { where: true  sort: [addr.city asc] }` })
+      await irDiags({ ctx: `retrieval R of Order { where true  sort: [addr.city asc] }` })
     ).map((d) => d.code);
     expect(codes).not.toContain("loom.retrieval-sort-unknown-field");
   });
@@ -109,7 +109,7 @@ describe("IR unknown-name diagnostics suggest the nearest real name", () => {
   it("loom.retrieval-where-unknown-field", async () => {
     const m = await messageOf("loom.retrieval-where-unknown-field", {
       ctx: `criterion ByT(t: string) of Order = this.titel == t
-            retrieval R(t: string) of Order { where: ByT(t) }`,
+            retrieval R(t: string) of Order { where ByT(t) }`,
     });
     expect(m).toContain("Did you mean 'this.title'?");
   });
@@ -117,7 +117,7 @@ describe("IR unknown-name diagnostics suggest the nearest real name", () => {
   it("loom.retrieval-where-unknown-field — a value-object sub-field", async () => {
     const m = await messageOf("loom.retrieval-where-unknown-field", {
       ctx: `criterion ByCity(c: string) of Order = this.addr.cty == c
-            retrieval R(c: string) of Order { where: ByCity(c) }`,
+            retrieval R(c: string) of Order { where ByCity(c) }`,
     });
     expect(m).toContain("Did you mean 'this.addr.city'?");
   });
@@ -231,7 +231,7 @@ describe("IR unknown-name diagnostics suggest the nearest real name", () => {
   it("control — no near miss, no suggestion", async () => {
     const m = await messageOf("loom.retrieval-sort-unknown-field", {
       ctx: `criterion Hi of Order = priority == High
-            retrieval R of Order { where: Hi  sort: [zzzzzz asc] }`,
+            retrieval R of Order { where Hi  sort: [zzzzzz asc] }`,
     });
     expect(m).not.toContain("Did you mean");
   });

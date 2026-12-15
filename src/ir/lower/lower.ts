@@ -1668,7 +1668,7 @@ function lowerCriterion(c: Criterion, env: Env): CriterionIR {
   };
 }
 
-/** Lower a `retrieval <Name>(params) of <T> { where: … sort: … loads: … }`
+/** Lower a `retrieval <Name>(params) of <T> { where … sort: … loads: … }`
  *  declaration to RetrievalIR.  The `where` predicate is lowered in the
  *  retrieval's own scope exactly like a criterion body (aggregate
  *  candidate binds `this` + bare field names; parameters become `param`

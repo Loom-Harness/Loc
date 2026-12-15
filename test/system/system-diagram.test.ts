@@ -176,7 +176,7 @@ system Sweep {
         operation markCounted() { counted := true }
       }
       retrieval ItemsToRecount(w: string) of StockItem {
-        where: this.warehouseId == w
+        where this.warehouseId == w
       }
       repository StockItems for StockItem { }
       workflow recountWarehouse {

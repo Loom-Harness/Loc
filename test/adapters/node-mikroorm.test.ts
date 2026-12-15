@@ -201,7 +201,7 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
       }
       repository Orders for Order { }
       retrieval BulkOrders(min: int) of Order {
-        where: this.status == Status.Confirmed && this.quantity >= min
+        where this.status == Status.Confirmed && this.quantity >= min
         sort: [placedAt desc]
       }
     }
@@ -237,8 +237,8 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
     // FilterQuery subset — it lowers to `{ active: true }` (drizzle's `col =
     // true` analogue), so the retrieval is accepted and emits a real run method.
     const src = RETRIEVAL_SRC.replace(
-      "where: this.status == Status.Confirmed && this.quantity >= min",
-      "where: this.active",
+      "where this.status == Status.Confirmed && this.quantity >= min",
+      "where this.active",
     ).replace("BulkOrders(min: int)", "Active()");
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);

@@ -374,7 +374,7 @@ context Sales with scaffoldPaged(of: TopInRegion, requires: Staff) {
   repository Orders for Order { }
   policy Staff(): bool = true
   criterion InRegion(rgn: string) of Order = region == rgn
-  retrieval TopInRegion(rgn: string) of Order { where: InRegion(rgn)  sort: [rank desc] }
+  retrieval TopInRegion(rgn: string) of Order { where InRegion(rgn)  sort: [rank desc] }
 }
 `;
     const unfolded = await unfold(source, "scaffoldPaged");

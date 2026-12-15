@@ -220,7 +220,7 @@ system S {
   criterion Small of Order = this.total < 2
   retrieval Recent() of Order = Big()
   retrieval Ranked(floor: int) of Order {
-    where: this.total > floor
+    where this.total > floor
     sort: [total desc]
   }
 }

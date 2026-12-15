@@ -109,7 +109,7 @@ aggregate Ticket {
 }
 // Overdue, AND still Open — so every row satisfies flagBreached's gate.
 criterion DueOpen(asOf: datetime) of Ticket = dueAt < asOf && status == Open
-retrieval Due(asOf: datetime) of Ticket { where: DueOpen(asOf) }
+retrieval Due(asOf: datetime) of Ticket { where DueOpen(asOf) }
 
 // in the workflow / timer body
 let due = Tickets.all(Due(now()))

@@ -76,7 +76,7 @@ system FulfillmentSystem {
       // Retrieval — a named query bundle (composed predicate + sort).
       // Pagination is supplied at the call site, not here.
       retrieval PendingByPriority(p: Priority) of Order {
-        where: AwaitingPick && AtPriority(p)
+        where AwaitingPick && AtPriority(p)
         sort:  [placedAt asc]
       }
 

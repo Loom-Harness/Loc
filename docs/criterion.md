@@ -170,7 +170,7 @@ reusable object:
 
 ```ddd
 criterion NamedLike(needle: string) of Customer = this.name == needle
-retrieval ByName(needle: string) of Customer { where: NamedLike(needle) sort: [name asc] }
+retrieval ByName(needle: string) of Customer { where NamedLike(needle) sort: [name asc] }
 repository Customers for Customer { }
 // … Customers.all(NamedLike(needle)) and Customers.all(ByName(needle)) share it
 ```
@@ -217,7 +217,7 @@ that still inline).
 | `loom.criterion-impure` | The body calls a mutating `operation`. Criteria are pure — call a pure `function` instead. |
 | `loom.criterion-cycle` | A criterion (transitively) references itself. |
 | `loom.criterion-arity` | A criterion call supplies the wrong number of arguments. |
-| `loom.criterion-retrieval-name-clash` | A `retrieval` has the same name as a `criterion` in its context — `run(<Name>)`, `scaffoldPaged(of: <Name>)` and `where: <Name>` would each have to pick one silently. Rename one. |
+| `loom.criterion-retrieval-name-clash` | A `retrieval` has the same name as a `criterion` in its context — `run(<Name>)`, `scaffoldPaged(of: <Name>)` and `where <Name>` would each have to pick one silently. Rename one. |
 | `loom.call-arg-type` | A criterion call supplies an argument whose type isn't assignable to the declared parameter (the shared call-argument type check; arity stays `loom.criterion-arity`). Checked at the env-bearing call sites (body `precondition` / `requires`, `derived`, …). |
 
 The body is an ordinary expression, so mutation (`:=`, `+=`), `emit`,

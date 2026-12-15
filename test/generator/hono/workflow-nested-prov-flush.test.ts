@@ -23,7 +23,7 @@ system OrderingSystem {
       repository Orders for Order
       criterion RefIs(r: string) of Order = reference == r
       retrieval ByRef(r: string) of Order {
-        where: RefIs(r)
+        where RefIs(r)
       }
       workflow repriceAll transactional {
         create(ref: string, price: int) {

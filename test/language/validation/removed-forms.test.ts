@@ -27,4 +27,17 @@ describe("removed forms", () => {
     const { diagnostics } = await parseString(model("valueObject"));
     expect(codes(diagnostics)).not.toContain("loom.removed-valueobject");
   });
+
+  it("a retrieval's `where:` is refused with the colon-free spelling named", async () => {
+    const src = (where: string): string => `
+      system S { subdomain M { context C {
+        aggregate Order { code: string }
+        retrieval ByCode of Order { ${where} code == "a" }
+      } } }
+    `;
+    const old = await parseString(src("where:"));
+    expect(codes(old.diagnostics)).toContain("loom.removed-retrieval-where-colon");
+    const next = await parseString(src("where"));
+    expect(codes(next.diagnostics)).not.toContain("loom.removed-retrieval-where-colon");
+  });
 });

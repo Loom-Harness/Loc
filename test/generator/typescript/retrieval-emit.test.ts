@@ -15,7 +15,7 @@ const SRC = `
     criterion InRegion(rgn: string) of Customer = region == rgn
 
     retrieval ActiveInRegion(region: string) of Customer {
-      where: ActiveCustomer && InRegion(region)
+      where ActiveCustomer && InRegion(region)
       sort:  [name asc]
     }
   }
@@ -102,8 +102,8 @@ const LOADS_SRC = `
         }
         repository Orders for Order { }
         criterion Open(s: string) of Order = status == s
-        retrieval Recent(s: string) of Order { where: Open(s) }
-        retrieval Slim(s: string) of Order { where: Open(s) loads: [this.lines] }
+        retrieval Recent(s: string) of Order { where Open(s) }
+        retrieval Slim(s: string) of Order { where Open(s) loads: [this.lines] }
       }
     }
     storage primary { type: postgres }

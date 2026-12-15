@@ -463,7 +463,7 @@ context Catalog with scaffoldPaged(of: Cheapest, requires: Staff) {
   repository Products for Product { }
   policy Staff(): bool = currentUser.role == "staff"
   criterion Named(needle: string) of Product = this.name == needle
-  retrieval Cheapest(needle: string) of Product { where: Named(needle)  sort: [price asc] }
+  retrieval Cheapest(needle: string) of Product { where Named(needle)  sort: [price asc] }
 }
 api CatalogApi with scaffoldPagedApi(of: Cheapest) from Sales { }
 ```

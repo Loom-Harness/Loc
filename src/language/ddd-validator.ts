@@ -269,7 +269,7 @@ export class DddValidator {
     guard("factory-create-field-types", model, () => checkFactoryCreateFieldTypes(model, accept));
     // Per-argument TYPE checks at the predicate-bearing
     // expression slots the statement/expression walk never reaches: find
-    // `where`/`requires`, retrieval `where:`, criterion / policy-fn bodies, and
+    // `where`/`requires`, retrieval `where`, criterion / policy-fn bodies, and
     // operation `requires`/`when` gates.  (Predicate arity is already model-wide.)
     guard("predicate-slot-args", model, () => checkPredicateSlotArgs(model, accept));
     // A save-time precondition is a predicate on every aggregate it reaches.

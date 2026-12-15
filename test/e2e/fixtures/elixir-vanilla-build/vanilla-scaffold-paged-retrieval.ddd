@@ -24,7 +24,7 @@ system P {
       policy Staff(): bool = currentUser.role == "staff"
       criterion OwnedBy(o: string) of Thing = owner == o
       retrieval MyThings(o: string) of Thing {
-        where: OwnedBy(o)
+        where OwnedBy(o)
         sort: [rank desc]
       }
       repository Things for Thing { }

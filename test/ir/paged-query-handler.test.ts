@@ -105,7 +105,7 @@ system S {
       aggregate Order${aggHeader} { code: string  region: string }
       repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
-      retrieval RegionByCode(rgn: string) of Order { where: InRegion(rgn)  sort: [code desc] }
+      retrieval RegionByCode(rgn: string) of Order { where InRegion(rgn)  sort: [code desc] }
       queryHandler ListViaRetrieval(rgn: string): Order paged {
         ${extra}
         let r = Orders.all(RegionByCode(rgn))

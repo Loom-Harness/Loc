@@ -20,10 +20,10 @@ describe("parsing — retrieval declaration", () => {
 
         retrieval AllActive of Customer = ActiveCustomer
 
-        retrieval WhereOnly of Customer { where: ActiveCustomer }
+        retrieval WhereOnly of Customer { where ActiveCustomer }
 
         retrieval ActiveInRegion(region: string) of Customer {
-          where: ActiveCustomer && InRegion(region)
+          where ActiveCustomer && InRegion(region)
           sort:  [name asc]
           loads: [this.region]
         }
@@ -47,7 +47,7 @@ describe("parsing — retrieval declaration", () => {
         criterion HighValue of Order = total > 1000
 
         retrieval TopOrders of Order {
-          where: HighValue
+          where HighValue
           sort:  [total desc, createdAt asc]
           loads: [this.lines[].product, this.customer]
         }

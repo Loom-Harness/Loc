@@ -177,7 +177,7 @@ const RETRIEVAL_SRC = (platform: string, ctxMacro: string, apiMacro: string, bod
         repository Orders for Order { }
         policy Staff(): bool = currentUser.role == "staff"
         criterion InRegion(rgn: string) of Order = region == rgn
-        retrieval TopInRegion(rgn: string) of Order { where: InRegion(rgn)  sort: [rank desc] }
+        retrieval TopInRegion(rgn: string) of Order { where InRegion(rgn)  sort: [rank desc] }
         ${body}
       }
     }

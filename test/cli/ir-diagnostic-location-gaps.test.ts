@@ -27,7 +27,7 @@ const SOURCE = `system Help {
       }
       repository Tickets for Ticket { }
       retrieval Recent() of Ticket {
-        where: title != ""
+        where title != ""
         sort: [nope desc]
       }
     }

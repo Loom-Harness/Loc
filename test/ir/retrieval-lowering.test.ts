@@ -18,7 +18,7 @@ const SRC = `
     retrieval AllActive of Customer = ActiveCustomer
 
     retrieval ActiveInRegion(region: string) of Customer {
-      where: ActiveCustomer && InRegion(region)
+      where ActiveCustomer && InRegion(region)
       sort:  [name asc]
       loads: [this.region]
     }
@@ -85,8 +85,8 @@ describe("lowering — zero-arg criterion called with parens is queryable", () =
       criterion Cheap() of Product = price < 10
       criterion Named(n: string) of Product = name == n
 
-      retrieval CheapOnes() of Product { where: Cheap() }
-      retrieval CheapNamed(n: string) of Product { where: Cheap() && Named(n) }
+      retrieval CheapOnes() of Product { where Cheap() }
+      retrieval CheapNamed(n: string) of Product { where Cheap() && Named(n) }
     }
   `;
 

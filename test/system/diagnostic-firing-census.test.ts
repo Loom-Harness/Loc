@@ -1297,7 +1297,7 @@ system P {
   "loom.criterion-retrieval-name-clash": repoOnly(`    aggregate Thing with crudish { name: string }
     repository Things for Thing
     criterion Named(n: string) of Thing = this.name == n
-    retrieval Named(n: string) of Thing { where: this.name == n  sort: [name asc] }`),
+    retrieval Named(n: string) of Thing { where this.name == n  sort: [name asc] }`),
   // A workflow fold constructing an entity part of an aggregate: nothing
   // outside the owning aggregate can hold one (the IR arm; the AST arm — a part
   // TYPE named outside its aggregate — never links, see `ddd-scope.ts`).
@@ -3068,7 +3068,7 @@ system MoneySort {
       aggregate Invoice with crudish { total: Money }
       repository Invoices for Invoice
       criterion Any() of Invoice = true
-      retrieval Biggest() of Invoice { where: Any()  sort: [total desc] }
+      retrieval Biggest() of Invoice { where Any()  sort: [total desc] }
     }
   }
 }`,
@@ -3413,7 +3413,7 @@ system S {
     aggregate Order with crudish { code: string  region: string }
     repository Orders for Order
     criterion InRegion(rgn: string) of Order = region == rgn
-    retrieval ByRegion(rgn: string) of Order { where: InRegion(rgn)  sort: [code asc] }
+    retrieval ByRegion(rgn: string) of Order { where InRegion(rgn)  sort: [code asc] }
     queryHandler ListViaRetrieval(rgn: string): Order paged {
       let tag = "x"
       let r = Orders.all(ByRegion(rgn))
@@ -3959,6 +3959,12 @@ system S {
 }`,
   // The dropped spelling still parses so the error lands on the keyword.
   // The old spelling is the point of this fixture: keep `valueobject` as written.
+  // Written with the removed colon on purpose: this fixture proves the old spelling is refused.
+  "loom.removed-retrieval-where-colon":
+    "system S { subdomain M { context C {\n" +
+    "  aggregate Order { code: string }\n" +
+    '  retrieval ByCode of Order { where: code == "a" }\n} } }',
+
   "loom.removed-valueobject":
     "system S { subdomain M { context C {\n" +
     "  valueobject Cost { amount: decimal }\n  aggregate Order { code: string }\n} } }",
@@ -3981,7 +3987,7 @@ system S {
   "loom.repo-find-retrieval": repoOnly(`    aggregate Order with crudish { code: string }
     repository Orders for Order
     criterion ByCode(c: string) of Order = this.code == c
-    retrieval Coded(c: string) of Order { where: ByCode(c)  sort: [code desc] }
+    retrieval Coded(c: string) of Order { where ByCode(c)  sort: [code desc] }
     workflow w { create(c: string) { if let o = Orders.find(Coded(c)) { } } }`),
   // `get` takes an id; a criterion read is `find`.
   "loom.repo-get-criterion": repoOnly(`    aggregate Order with crudish { code: string }
@@ -4001,7 +4007,7 @@ system S {
   "loom.repo-sort-placement": repoOnly(`    aggregate Order with crudish { code: string }
     repository Orders for Order
     criterion ByCode(c: string) of Order = this.code == c
-    retrieval Coded(c: string) of Order { where: ByCode(c) }
+    retrieval Coded(c: string) of Order { where ByCode(c) }
     workflow w { create(c: string) { let xs = Orders.all(Coded(c), sort: [code desc], page: { limit: 5 }) } }`),
   // A repository read by a name no contract verb spells.
   "loom.repo-unknown-read": repoOnly(`    aggregate Order with crudish { code: string }
@@ -4192,14 +4198,14 @@ system S {
   "loom.retrieval-where-column-column":
     repoOnly(`    aggregate Thing with crudish { name: string  other: string }
     repository Things for Thing
-    retrieval Same() of Thing { where: name == other }`),
+    retrieval Same() of Thing { where name == other }`),
 
   "loom.retrieval-where-unknown-field": repoOnly(`    aggregate Thing with crudish {
       name: string
       derived shouty: string = name
     }
     repository Things for Thing
-    retrieval Loud() of Thing { where: this.shouty == "X" }`),
+    retrieval Loud() of Thing { where this.shouty == "X" }`),
   "loom.return-missing": orderOps("operation bad(): int { if total > 0 { return 1 } }"),
   // Every other callable with a declared result type: an operation here; the
   // domain-service operation and handler arms share the check.
@@ -6166,7 +6172,7 @@ system S {
   "loom.workflow-run-unknown-retrieval":
     repoOnly(`    aggregate Order with crudish { code: string  archived: bool }
     criterion Active of Order = !this.archived
-    retrieval ActiveOrders() of Order { where: Active  sort: [code asc] }
+    retrieval ActiveOrders() of Order { where Active  sort: [code asc] }
     repository Orders for Order
     workflow W {
       create(n: string) { let batch = Orders.all(Nope()) }

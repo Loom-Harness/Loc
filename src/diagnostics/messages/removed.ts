@@ -11,4 +11,6 @@ export const segments = ["removed"] as const;
 
 export const messages = {
   "loom.removed-valueobject": () => "`valueobject` is spelled `valueObject` (capital O).",
+  "loom.removed-retrieval-where-colon": () =>
+    "A retrieval's `where` takes no colon: write `where <expr>`, not `where: <expr>`.",
 } as const satisfies Record<string, MessageEntry>;

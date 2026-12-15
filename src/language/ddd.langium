@@ -1947,7 +1947,7 @@ Criterion:
 //
 //   retrieval AllActive of Customer = ActiveCustomer
 //   retrieval HighValueInRegion(region: string) of Order {
-//     where: InRegion(region) && OrderTotalAtLeast(1000)
+//     where InRegion(region) && OrderTotalAtLeast(1000)
 //     sort:  [total desc, createdAt asc]
 //     loads: [this.lines[].product]
 //   }
@@ -1960,7 +1960,7 @@ Retrieval:
     (
         '=' where=Expression
       | '{' (
-            ('where' ':' where=Expression ','?)
+            ('where' (legacyColon?=':')? where=Expression ','?)
           | ('sort'  ':' '[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']' ','?)
           | ('loads' ':' '[' (loads+=LoadPath (',' loads+=LoadPath)* ','?)? ']' ','?)
         )* '}'

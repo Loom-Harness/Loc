@@ -255,11 +255,11 @@ system Helpdesk {
 
       criterion OpenFor(a: Agent id) of Ticket = assignee == a && status != Resolved && status != Closed
       retrieval AgentQueue(a: Agent id) of Ticket {
-        where: OpenFor(a)
+        where OpenFor(a)
         sort: [priority desc, createdAt asc]
       }
       retrieval Unassigned of Ticket {
-        where: assignee == null && status == Open
+        where assignee == null && status == Open
         sort: [createdAt asc]
       }
 

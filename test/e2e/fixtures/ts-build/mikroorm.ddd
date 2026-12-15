@@ -42,7 +42,7 @@ system MikroNode {
       // repository method on MikroORM (DEBT-17): where (enum + scalar compare)
       // + sort + call-site page.
       retrieval BulkOrders(min: int) of Order {
-        where: this.status == Status.Confirmed && this.quantity >= min
+        where this.status == Status.Confirmed && this.quantity >= min
         sort: [placedAt desc]
       }
     }

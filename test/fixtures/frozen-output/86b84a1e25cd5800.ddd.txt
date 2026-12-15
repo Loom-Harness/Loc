@@ -148,7 +148,7 @@ system DevPlatform {
             criterion ActiveNamed(needle: string) of Project = this.active == true && this.name == needle
 
             retrieval ByActiveName(needle: string) of Project {
-                where: ActiveNamed(needle)
+                where ActiveNamed(needle)
                 sort:  [name asc, sequence desc]
             }
 

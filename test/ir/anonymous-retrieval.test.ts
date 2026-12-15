@@ -1,4 +1,4 @@
-// Anonymous retrieval literals — `Repo.run(retrieval { where: <Criterion>
+// Anonymous retrieval literals — `Repo.run(retrieval { where <Criterion>
 // sort: [...] loads: [...] }, page?)` (criterion.md, use site 3).
 //
 // The inline `retrieval { … }` block is the call-site twin of a declared

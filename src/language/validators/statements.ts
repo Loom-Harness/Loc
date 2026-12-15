@@ -600,7 +600,7 @@ function domainServiceOperation(
 
 /** Arg-type + construction-value checking at the EXPRESSION
  *  slots the operation/function/default/invariant/derived walk never reaches:
- *  retrieval `where:` (named +
+ *  retrieval `where` (named +
  *  anonymous), criterion / policy-fn bodies, and operation `requires` / `when`
  *  gates.  Each holds an `Expression` that can nest a criterion/policy predicate
  *  call, a free/member domain call, or a record construction — all already

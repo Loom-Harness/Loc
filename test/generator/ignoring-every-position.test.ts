@@ -278,7 +278,7 @@ system S {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
   subdomain D { context C {
     criterion Big(min: int) of Order = this.total > min
-    retrieval Recent() of Order { where: this.total > 0 }
+    retrieval Recent() of Order { where this.total > 0 }
     aggregate Order with crudish, softDeletable { total: int }
     repository Orders for Order
     domainService Q {

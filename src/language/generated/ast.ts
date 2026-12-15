@@ -3431,6 +3431,7 @@ export function isResourceTarget(item: unknown): item is ResourceTarget {
 export interface Retrieval extends langium.AstNode {
     readonly $container: BoundedContext;
     readonly $type: 'Retrieval';
+    legacyColon: boolean;
     loads: Array<LoadPath>;
     name: string;
     params: Array<Parameter>;
@@ -3441,6 +3442,7 @@ export interface Retrieval extends langium.AstNode {
 
 export const Retrieval = {
     $type: 'Retrieval',
+    legacyColon: 'legacyColon',
     loads: 'loads',
     name: 'name',
     params: 'params',
@@ -7743,6 +7745,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         Retrieval: {
             name: Retrieval.$type,
             properties: {
+                legacyColon: {
+                    name: Retrieval.legacyColon,
+                    defaultValue: false,
+                    optional: true
+                },
                 loads: {
                     name: Retrieval.loads,
                     defaultValue: [],

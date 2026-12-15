@@ -14288,8 +14288,14 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                             "value": "where"
                           },
                           {
-                            "$type": "Keyword",
-                            "value": ":"
+                            "$type": "Assignment",
+                            "feature": "legacyColon",
+                            "operator": "?=",
+                            "terminal": {
+                              "$type": "Keyword",
+                              "value": ":"
+                            },
+                            "cardinality": "?"
                           },
                           {
                             "$type": "Assignment",

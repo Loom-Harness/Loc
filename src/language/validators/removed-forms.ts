@@ -4,7 +4,7 @@
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { isValueObject, type Model } from "../generated/ast.js";
+import { isRetrieval, isValueObject, type Model } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
 export function checkRemovedForms(model: Model, accept: ValidationAcceptor): void {
@@ -14,6 +14,13 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         node,
         keyword: "valueobject",
         code: "loom.removed-valueobject",
+      });
+    }
+    if (isRetrieval(node) && node.legacyColon) {
+      accept("error", diagMessage("loom.removed-retrieval-where-colon", {}), {
+        node,
+        property: "legacyColon",
+        code: "loom.removed-retrieval-where-colon",
       });
     }
   }

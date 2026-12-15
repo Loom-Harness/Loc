@@ -104,7 +104,7 @@ subdomain Inventory {
     criterion InWarehouse(w: Warehouse id) of StockItem = warehouseId == w
 
     retrieval ItemsToRecount(w: Warehouse id) of StockItem {
-      where: InWarehouse(w)
+      where InWarehouse(w)
       sort:  [reorderPoint desc]
     }
 

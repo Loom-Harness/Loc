@@ -417,6 +417,7 @@
               "bypass": [],
               "bypassAll": false
             },
+            "legacyColon": false,
             "loads": [],
             "params": [],
             "sort": []
@@ -500,6 +501,7 @@
                 "direction": "desc"
               }
             ],
+            "legacyColon": false,
             "loads": []
           }
         ]

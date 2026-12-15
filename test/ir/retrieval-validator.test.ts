@@ -31,7 +31,7 @@ describe("validator — retrieval", () => {
   it("accepts a well-formed retrieval (composed where + valid sort)", async () => {
     const diags = await diagsFor(`
       retrieval ActiveInRegion(region: string) of Customer {
-        where: ActiveCustomer && InRegion(region)
+        where ActiveCustomer && InRegion(region)
         sort:  [name asc]
       }
     `);
@@ -41,14 +41,14 @@ describe("validator — retrieval", () => {
   it("accepts the single-line and where-only forms", async () => {
     const diags = await diagsFor(`
       retrieval AllActive of Customer = ActiveCustomer
-      retrieval WhereOnly of Customer { where: InRegion("EU") }
+      retrieval WhereOnly of Customer { where InRegion("EU") }
     `);
     expect(diags).toEqual([]);
   });
 
   it("rejects a non-queryable where (a method call cannot lower to SQL)", async () => {
     const diags = await diagsFor(`
-      retrieval BadWhere of Customer { where: region.matches("x") }
+      retrieval BadWhere of Customer { where region.matches("x") }
     `);
     expect(diags.length).toBeGreaterThanOrEqual(1);
     expect(diags[0]!.message).toMatch(/not queryable/);
@@ -58,7 +58,7 @@ describe("validator — retrieval", () => {
   it("rejects a sort over an unknown field", async () => {
     const diags = await diagsFor(`
       retrieval BadSort of Customer {
-        where: ActiveCustomer
+        where ActiveCustomer
         sort:  [nope desc]
       }
     `);
@@ -73,7 +73,7 @@ describe("validator — retrieval", () => {
     // valid-looking path is rejected just the same.
     const diags = await diagsFor(`
       retrieval Narrowed of Customer {
-        where: ActiveCustomer
+        where ActiveCustomer
         loads: [this.region]
       }
     `);
