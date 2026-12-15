@@ -494,6 +494,7 @@ function verifyCallTarget(
     case "workflow-fn":
     case "resource-op":
     case "remote-api-op":
+    case "page-api-op":
     case "action":
     case "store-action":
     case "free":

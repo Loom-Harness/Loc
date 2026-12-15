@@ -50,6 +50,7 @@ export type CallKind =
   | "private-operation" // calls a private operation
   | "resource-op" // a verb call on an ambient resource handle
   | "remote-api-op" // a TYPED call on an in-system api-bound resource (M-T4.8)
+  | "page-api-op" // a TYPED call on an api declaration from a page/component body (`SalesApi.shipOrder(…)`)
   | "repo-read" // a read-only repository query in a `reading` domain-service body (domain-services.md rev. 4)
   | "domain-service" // a member call on a `domainService` (domain-services.md)
   | "action" // a bare call to a SIBLING page/component `action` (Proposal A Stage 1)
@@ -663,6 +664,29 @@ export type CallTarget =
           type: TypeIR;
         }[];
         errorStatuses: readonly number[];
+      };
+    }
+  | {
+      callKind: "page-api-op";
+      /** A call a page or component body makes on an api declaration, by the operation's id.  The
+       *  operation is resolved against the api's derived operation set at lowering, so a backend or
+       *  frontend emitter renders it without re-resolving the receiver.  `params` are in the
+       *  operation's declared order; the call's `args` bind to them by `argNames`. */
+      pageApiOp: {
+        apiName: string;
+        /** `ApiOperationIR.id`. */
+        operationId: string;
+        method: string;
+        /** Absolute wire path, `API_BASE_PATH` included. */
+        path: string;
+        params: readonly {
+          name: string;
+          location: "path" | "query" | "body";
+          type: TypeIR;
+        }[];
+        errorStatuses: readonly number[];
+        /** The operation's kind (`ApiOperationIR.kind`): a read (`getById`, `find`) or a write. */
+        kind: "create" | "getById" | "destroy" | "operation" | "gateProbe" | "find";
       };
     }
   | {

@@ -1,0 +1,102 @@
+// ---------------------------------------------------------------------------
+// A page's call on an api operation (`NotesApi.createNote(title: "x")`).
+//
+// The call resolves against the operation set of the named api, so the IR
+// carries its method, path and parameters; `loom.api-call-*` refuses an
+// unknown operation, an argument that fills no parameter, and an api the
+// page's backend does not serve.
+// ---------------------------------------------------------------------------
+
+import { describe, expect, it } from "vitest";
+import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
+import { lowerModel } from "../../src/ir/lower/lower.js";
+import { pageCallsOf } from "../../src/ir/plan/page-calls.js";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { parseString } from "../_helpers/parse.js";
+
+const system = (call: string) => `
+system S {
+  subdomain Notes {
+    context NotesCtx {
+      aggregate Note with crudish { title: string }
+      repository Notes for Note { }
+    }
+  }
+  subdomain Tasks {
+    context TasksCtx {
+      aggregate Task with crudish { name: string }
+      repository Tasks for Task { }
+    }
+  }
+  api NotesApi from Notes
+  api TasksApi from Tasks
+  storage db { type: postgres }
+  resource notesState { for: NotesCtx, kind: state, use: db }
+  resource tasksState { for: TasksCtx, kind: state, use: db }
+  deployable api {
+    platform: node
+    contexts: [NotesCtx]
+    dataSources: [notesState]
+    serves: NotesApi
+    port: 3000
+  }
+  deployable tasksApi {
+    platform: node
+    contexts: [TasksCtx]
+    dataSources: [tasksState]
+    serves: TasksApi
+    port: 3002
+  }
+  ui Web {
+    page Board {
+      route: "/board"
+      action go() { match await ${call} { } }
+      body: Stack { Button { "Go", onClick: go } }
+    }
+  }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}`;
+
+async function lowered(src: string) {
+  const { model, errors } = await parseString(src);
+  if (errors.length) throw new Error(`unexpected parse errors:\n${errors.join("\n")}`);
+  return enrichLoomModel(lowerModel(model));
+}
+
+const codes = async (call: string) =>
+  validateLoomModel(await lowered(system(call)))
+    .filter((d) => d.code.startsWith("loom.api-call-"))
+    .map((d) => d.code);
+
+describe("a page's call on an api operation", () => {
+  it("resolves against the api's operation set", async () => {
+    const m = await lowered(system('NotesApi.createNote(title: "x")'));
+    const ui = m.systems[0]!.uis[0]!;
+    const [call] = pageCallsOf(ui, m.systems[0]!);
+    expect(call?.api).toBe("NotesApi");
+    expect(call?.resolved?.pageApiOp).toMatchObject({
+      operationId: "createNote",
+      method: "post",
+      path: "/api/notes",
+    });
+    expect(await codes('NotesApi.createNote(title: "x")')).toEqual([]);
+  });
+
+  it("refuses an operation the api routes no such name for", async () => {
+    expect(await codes('NotesApi.createNot(title: "x")')).toEqual([
+      "loom.api-call-unknown-operation",
+    ]);
+  });
+
+  it("refuses a positional argument, an unknown name and a missing parameter", async () => {
+    expect(await codes('NotesApi.createNote("x")')).toContain("loom.api-call-argument");
+    expect(await codes('NotesApi.createNote(title: "x", colour: "r")')).toEqual([
+      "loom.api-call-argument",
+    ]);
+    expect(await codes("NotesApi.createNote()")).toEqual(["loom.api-call-argument"]);
+  });
+
+  it("refuses an api the page's backend does not serve (the planted leak)", async () => {
+    expect(await codes('TasksApi.createTask(name: "x")')).toEqual(["loom.api-call-unserved"]);
+  });
+});

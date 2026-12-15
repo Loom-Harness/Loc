@@ -1,0 +1,122 @@
+// A page's call on an api operation (`SalesApi.shipOrder(carrier: c)`).
+//
+// Three refusals, each read off the `pageCallsOf` plan fact:
+//   - the api routes no operation of that name;
+//   - an argument that is positional, names no parameter, or leaves a
+//     required parameter out;
+//   - the api is not one the page's backend serves (the reach check): a page
+//     calls only the operations the apis served by the deployable it is
+//     generated against route.
+
+import { diagMessage } from "../../../diagnostics/messages.js";
+import { descriptorFor } from "../../../platform/metadata.js";
+import { callParameters, pageCallsOf } from "../../plan/page-calls.js";
+import type { SystemIR } from "../../types/loom-ir.js";
+import { apisServedBy } from "../../util/routed-handler.js";
+import type { LoomDiagnostic } from "./diagnostic.js";
+
+export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const seen = new Set<string>();
+  const once = (d: LoomDiagnostic): void => {
+    const key = `${d.code}|${d.message}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    diags.push(d);
+  };
+  for (const ui of sys.uis) {
+    const calls = pageCallsOf(ui, sys);
+    for (const c of calls) {
+      if (!c.resolved) {
+        once({
+          severity: "error",
+          code: "loom.api-call-unknown-operation",
+          message: diagMessage("loom.api-call-unknown-operation", {
+            site: c.site,
+            api: c.api,
+            operation: c.operation,
+          }),
+          source: `${ui.name}/${c.site}`,
+        });
+        continue;
+      }
+      const op = c.resolved.pageApiOp;
+      if (!op) continue;
+      const spec = callParameters(op, sys);
+      const params = spec.map((p) => p.name);
+      const list = params.length > 0 ? params.join(", ") : "(none)";
+      const names = c.resolved.argNames ?? [];
+      const given = new Set<string>();
+      c.resolved.args.forEach((_, i) => {
+        const n = names[i];
+        if (!n) {
+          once({
+            severity: "error",
+            code: "loom.api-call-argument",
+            message: diagMessage("loom.api-call-argument#positional", {
+              site: c.site,
+              api: c.api,
+              operation: c.operation,
+              params: list,
+            }),
+            source: `${ui.name}/${c.site}`,
+          });
+        } else if (!params.includes(n)) {
+          once({
+            severity: "error",
+            code: "loom.api-call-argument",
+            message: diagMessage("loom.api-call-argument#unknown", {
+              site: c.site,
+              api: c.api,
+              operation: c.operation,
+              arg: n,
+              params: list,
+            }),
+            source: `${ui.name}/${c.site}`,
+          });
+        } else given.add(n);
+      });
+      for (const p of spec) {
+        if (given.has(p.name) || !p.required) continue;
+        once({
+          severity: "error",
+          code: "loom.api-call-argument",
+          message: diagMessage("loom.api-call-argument#missing", {
+            site: c.site,
+            api: c.api,
+            operation: c.operation,
+            arg: p.name,
+          }),
+          source: `${ui.name}/${c.site}`,
+        });
+      }
+    }
+    // Reach: the apis the ui's backend serves.
+    const reachable = calls.filter((c) => c.resolved);
+    if (reachable.length === 0) continue;
+    for (const d of sys.deployables) {
+      const selfHosted = !descriptorFor(d.platform).isFrontend;
+      const mounts = [d.uiName, ...(d.hostedUiNames ?? [])].includes(ui.name);
+      if (!mounts) continue;
+      const backend = selfHosted ? d : sys.deployables.find((t) => t.name === d.targetName);
+      if (!backend) continue;
+      const served = new Set(apisServedBy(backend, sys.apis).map((a) => a.name));
+      for (const c of reachable) {
+        if (served.has(c.api)) continue;
+        once({
+          severity: "error",
+          code: "loom.api-call-unserved",
+          message: diagMessage("loom.api-call-unserved", {
+            site: c.site,
+            api: c.api,
+            operation: c.operation,
+            ui: ui.name,
+            deployable: d.name,
+            backend: backend.name,
+            served: [...served].sort().join(", ") || "(none)",
+          }),
+          source: `${d.name}/${ui.name}`,
+        });
+      }
+    }
+  }
+}
