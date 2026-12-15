@@ -4043,7 +4043,7 @@ system S {
   // The dropped spelling still parses so the error lands on the keyword.
   "loom.removed-valueobject":
     "system S { subdomain M { context C {\n" +
-    "  valueobject Cost { amount: decimal }\n  aggregate Order { code: string }\n} } }",
+    "  valueObject Cost { amount: decimal }\n  aggregate Order { code: string }\n} } }",
 
   // `all(…)` over an inline predicate rather than a criterion / retrieval
   // reference.

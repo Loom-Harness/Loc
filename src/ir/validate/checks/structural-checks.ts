@@ -69,7 +69,7 @@ export function validateWorkspaceUniqueness(
       diags.push({
         severity: "error",
         code: "loom.duplicate-valueobject",
-        source: `valueobject ${vo.name}`,
+        source: `valueObject ${vo.name}`,
         origin: vo.origin,
         message: diagMessage("loom.duplicate-valueobject", { name: vo.name }),
       });
