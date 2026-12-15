@@ -43,7 +43,10 @@ describe.skipIf(!ENABLED)("node: the served OpenAPI document", () => {
         .replace("dataSources: [cState]", "dataSources: [cState, files]"),
     );
     expect(Object.keys(doc), JSON.stringify(doc).slice(0, 400)).toContain("components");
-    const schemas = doc.components.schemas as Record<string, any>;
+    const schemas = doc.components.schemas as Record<
+      string,
+      { type?: unknown; properties: Record<string, { anyOf?: unknown[]; $ref?: string }> }
+    >;
     const props = schemas.TicketResponse.properties;
     expect(props.attachment.anyOf).toContainEqual({ type: "null" });
     expect(props.cover.$ref).toBe("#/components/schemas/FileRef");
