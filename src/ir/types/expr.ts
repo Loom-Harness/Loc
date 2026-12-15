@@ -687,6 +687,11 @@ export type CallTarget =
         errorStatuses: readonly number[];
         /** The operation's kind (`ApiOperationIR.kind`): a read (`getById`, `find`) or a write. */
         kind: "create" | "getById" | "destroy" | "operation" | "gateProbe" | "find";
+        /** The aggregate the operation belongs to. */
+        aggregate: string;
+        /** What the operation is called on its aggregate: `create`, `byId`, `delete`, the
+         *  operation's own name, or the find's name (`all` for the list). */
+        verb: string;
       };
     }
   | {

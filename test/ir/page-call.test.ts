@@ -13,8 +13,9 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { pageCallsOf } from "../../src/ir/plan/page-calls.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { designClauseFor } from "../fixtures/corpus/backends.js";
 
-const system = (call: string) => `
+const system = (call: string, frontend = "react") => `
 system S {
   subdomain Notes {
     context NotesCtx {
@@ -48,13 +49,14 @@ system S {
     port: 3002
   }
   ui Web {
+    framework: ${frontend}
     page Board {
       route: "/board"
       action go() { match await ${call} { } }
       body: Stack { Button { "Go", onClick: go } }
     }
   }
-  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+  deployable web { platform: web${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
 }`;
 
 async function lowered(src: string) {
@@ -98,5 +100,14 @@ describe("a page's call on an api operation", () => {
 
   it("refuses an api the page's backend does not serve (the planted leak)", async () => {
     expect(await codes('TasksApi.createTask(name: "x")')).toEqual(["loom.api-call-unserved"]);
+  });
+
+  it("refuses the call on every frozen frontend", async () => {
+    for (const frontend of ["vue", "svelte", "angular"]) {
+      const found = validateLoomModel(
+        await lowered(system('NotesApi.createNote(title: "x")', frontend)),
+      ).filter((d) => d.code === "loom.target-frozen-unsupported");
+      expect(found.map((d) => d.message).join("\n"), frontend).toContain("api operation");
+    }
   });
 });

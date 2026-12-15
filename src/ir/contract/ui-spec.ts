@@ -167,9 +167,17 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       operationId: keep,
       method: keep,
       path: keep,
-      params: keep,
+      params: list(
+        record<PageApiOp["params"][number]>("PageApiOpParam", {
+          name: keep,
+          location: keep,
+          type: typeRule,
+        }),
+      ),
       errorStatuses: keep,
       kind: keep,
+      aggregate: keep,
+      verb: keep,
     }),
     serviceRef: deny("a domain-service call never ships to a frontend"),
     repoRead: deny(DOMAIN_READ),
