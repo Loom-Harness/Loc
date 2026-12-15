@@ -3957,14 +3957,14 @@ system S {
     }
   } }
 }`,
-  // The dropped spelling still parses so the error lands on the keyword.
-  // The old spelling is the point of this fixture: keep `valueobject` as written.
-  // Written with the removed colon on purpose: this fixture proves the old spelling is refused.
+  // The dropped spelling still parses so the error lands on the keyword; the old
+  // spelling (`where:`) is the point of this fixture, so keep it as written.
   "loom.removed-retrieval-where-colon":
     "system S { subdomain M { context C {\n" +
     "  aggregate Order { code: string }\n" +
     '  retrieval ByCode of Order { where: code == "a" }\n} } }',
 
+  // Likewise `valueobject` stays as written.
   "loom.removed-valueobject":
     "system S { subdomain M { context C {\n" +
     "  valueobject Cost { amount: decimal }\n  aggregate Order { code: string }\n} } }",
