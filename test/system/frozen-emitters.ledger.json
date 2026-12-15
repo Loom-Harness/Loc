@@ -1,1 +1,21 @@
-[]
+[
+  {
+    "kind": "flow-through",
+    "why": "A switch over the call kinds takes the page-only `page-api-op` arm, a frontend call a backend expression never carries; no emitted byte changes.",
+    "reviewUntil": "2027-01-14",
+    "files": {
+      "src/generator/dotnet/render-expr.ts": "e32b3eb0fe1b2fcb5ec31399a0d2e34e07a87727c24b66e46c6b4a0910675e44",
+      "src/generator/elixir/render-expr.ts": "481e57d2fb802e4ed6beb08a63a624e892965253350c439ee19c4f5ef56513c4",
+      "src/generator/java/render-expr.ts": "e58af5377dcd96b73679534cf2acf487f9353e596941c2457d6f717273bd760a",
+      "src/generator/python/render-expr.ts": "d3f837e6e1734e61ce9ee7dccd8199f02d6cdf9f061ab66070a0ce6a771613c8"
+    }
+  },
+  {
+    "kind": "byte-identical",
+    "why": "the elixir operation ladder switch names the new read rung, which only a live backend's ladder carries; frozen output unchanged",
+    "reviewUntil": "2027-01-14",
+    "files": {
+      "src/generator/elixir/vanilla/operation-returns-emit.ts": "f0a4dba3112a1e81db3ecd48b1079d84d181cfaf23d74d87788b347bc8b689e4"
+    }
+  }
+]

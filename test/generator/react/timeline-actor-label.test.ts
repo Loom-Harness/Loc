@@ -1,0 +1,46 @@
+// String tier by necessity: the History section only shows once an audited row
+// has been written and read back through the backend; the corpus legs do not
+// drive that page, and the failure is a rendered `[object Object]`, which no
+// compile tier sees.
+//
+// The history endpoint serves `actor` as an object (`{ id, kind, name, … }`)
+// and a `provenanced` field's change as `{ value, lineage }`.  The Timeline must
+// print the actor's name / email / id and the change's value — never
+// `String(<object>)`.
+
+import { describe, expect, it } from "vitest";
+import { generateSystemFiles } from "../../_helpers/index.js";
+
+const SRC = `
+system Clinic {
+  subdomain Care {
+    context Patients {
+      aggregate Patient audited {
+        fullName: string
+        riskScore: int provenanced
+        create() { }
+        operation rescore(score: int) { riskScore := score }
+      }
+      repository Patients for Patient { }
+    }
+  }
+  api CareApi from Care
+  storage db { type: postgres }
+  resource st { for: Patients, kind: state, use: db }
+  ui Web with scaffold(subdomains: [Care]) { api Care: CareApi }
+  deployable api { platform: node contexts: [Patients] dataSources: [st] serves: CareApi port: 3000 }
+  deployable web { platform: web design: "shadcn@v4" targets: api ui: Web { Care: api } port: 3001 }
+}
+`;
+
+describe("React Timeline entries", () => {
+  it("labels the actor and unwraps changed values instead of stringifying objects", async () => {
+    const files = await generateSystemFiles(SRC);
+    const detail = [...files].find(([p]) => p.endsWith("pages/patients/detail.tsx"))?.[1];
+    expect(detail).toBeDefined();
+    expect(detail).not.toContain("{String(__e.actor)}");
+    expect(detail).not.toContain('<dd>{String(__c.before ?? "—")}');
+    expect(detail).toContain("(__e.actor as Record<string, unknown>).name");
+    expect(detail).toContain("(__c.before as { value: unknown }).value");
+  });
+});

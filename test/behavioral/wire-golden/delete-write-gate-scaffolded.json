@@ -22,13 +22,6 @@
     },
     {
       "seq": 2,
-      "method": "POST",
-      "path": "/api/orders/{id}/update",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 3,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 403,
@@ -42,11 +35,32 @@
       }
     },
     {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}/update",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
       "seq": 4,
       "method": "DELETE",
       "path": "/api/orders/{id}",
-      "status": 204,
-      "body": ""
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/orders/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
     },
     {
       "seq": 5,
@@ -70,11 +84,53 @@
       "body": {
         "code": "O-1",
         "id": "<volatile:key>",
-        "rowVersion": 2
+        "rowVersion": 1
       }
     },
     {
       "seq": 7,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "code": "O-2",
+        "id": "<volatile:key>",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "O-1",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          },
+          {
+            "code": "O-2",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 404,
@@ -91,7 +147,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 11,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -100,7 +156,7 @@
           {
             "code": "O-1",
             "id": "<volatile:key>",
-            "rowVersion": 2
+            "rowVersion": 1
           }
         ],
         "page": 1,
@@ -110,7 +166,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 12,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -124,7 +180,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 13,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -138,7 +194,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 14,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -152,7 +208,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 15,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -162,24 +218,7 @@
       }
     },
     {
-      "seq": 13,
-      "method": "POST",
-      "path": "/api/orders/{id}/update",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/update",
-        "params": {
-          "type": "Orders.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 14,
+      "seq": 16,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -188,7 +227,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 17,
       "method": "GET",
       "path": "/api/orders",
       "status": 403,
@@ -202,7 +241,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 18,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -211,7 +250,7 @@
           {
             "code": "O-1",
             "id": "<volatile:key>",
-            "rowVersion": 2
+            "rowVersion": 1
           },
           {
             "code": "authz ladder probe",
@@ -226,7 +265,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 19,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 403,
@@ -240,7 +279,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 20,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -251,7 +290,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 21,
       "method": "POST",
       "path": "/api/orders",
       "status": 403,
@@ -265,7 +304,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 22,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -274,7 +313,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 23,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 403,
@@ -288,14 +327,14 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 24,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 23,
+      "seq": 25,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 403,
@@ -309,7 +348,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 26,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 204,

@@ -16,6 +16,7 @@ import type {
   BoundedContextIR,
   EnrichedBoundedContextIR,
   FieldIR,
+  ManualIndexIR,
   ProjectionIR,
   TypeIR,
   WorkflowIR,
@@ -214,8 +215,8 @@ export function renderSchema(
             part.fields,
             directParentName(agg, part.name, owner),
             ctx,
-            new Set(),
-            { table: partTableName(part), schema, prefix },
+            partFkColumns(part.fields),
+            { table: partTableName(part), schema, prefix, manual: lookup?.(agg)?.manualIndexes },
           ),
         );
       }
@@ -260,7 +261,13 @@ export function renderSchema(
     // Embedded (`shape: embedded`): queryable root row + one jsonb column
     // per containment.  No part tables, no join tables.
     if (shape === "embedded") {
-      tables.push(emitEmbeddedTable(agg, ctx, indexedColumnsFor(agg, false), { schema, prefix }));
+      tables.push(
+        emitEmbeddedTable(agg, ctx, indexedColumnsFor(agg, false), {
+          schema,
+          prefix,
+          manual: lookup?.(agg)?.manualIndexes,
+        }),
+      );
       continue;
     }
     const indexed = indexedColumnsFor(agg, true);
@@ -270,6 +277,7 @@ export function renderSchema(
         schema,
         prefix,
         uniqueOf: agg,
+        manual: lookup?.(agg)?.manualIndexes,
       }),
     );
     for (const part of agg.parts) {
@@ -279,8 +287,8 @@ export function renderSchema(
           part.fields,
           directParentName(agg, part.name, agg.name),
           ctx,
-          new Set(),
-          { table: partTableName(part), schema, prefix },
+          partFkColumns(part.fields),
+          { table: partTableName(part), schema, prefix, manual: lookup?.(agg)?.manualIndexes },
         ),
       );
     }
@@ -835,6 +843,47 @@ function indexedColumnsFor(agg: AggregateIR, uniqueIndexed: boolean): Set<string
   return new Set(fkIndexedFields(agg, uniqueIndexed).map((f) => f.name));
 }
 
+/** A part's `X id` columns — the migration puts a covering index on each. */
+function partFkColumns(fields: readonly FieldIR[]): Set<string> {
+  return new Set(
+    fields
+      .filter((f) => (f.type.kind === "optional" ? f.type.inner : f.type).kind === "id")
+      .map((f) => f.name),
+  );
+}
+
+/** The index entries the migration creates beyond the FK covering ones: the
+ *  binding's manual `resource index:` entries for this table's entity.  Names follow
+ *  the migration (`<table>_<cols>_idx`) and an entry whose name the table
+ *  already declares is skipped, as there. */
+function extraIndexEntries(args: {
+  entity: string;
+  tableName: string;
+  declared: Set<string>;
+  manual: readonly ManualIndexIR[] | undefined;
+  /** Whether a manual index's column names a column of this table: a
+   *  relational reference collection lives in a join table, not a column. */
+  isColumn: (name: string) => boolean;
+}): string[] {
+  const { entity, tableName, declared, manual, isColumn } = args;
+  const out: string[] = [];
+  const push = (cols: readonly string[], keys: readonly string[]): void => {
+    const name = `${tableName}_${cols.join("_")}_idx`;
+    if (declared.has(name)) return;
+    declared.add(name);
+    const key = `${lowerFirst(entity)}${keys.map((k) => pascalize(k)).join("")}Idx`;
+    out.push(`    ${key}: index("${name}").on(${keys.map((k) => `table.${k}`).join(", ")}),`);
+  };
+  for (const m of manual ?? []) {
+    if (m.entity !== entity || !m.columns.every(isColumn)) continue;
+    push(
+      m.columns.map((c) => snake(c)),
+      m.columns,
+    );
+  }
+  return out;
+}
+
 /** Embedded-children persistence table (`shape: embedded`): the root's
  *  scalar / `X id` fields stay queryable columns (like the relational
  *  root), but each containment folds into a single jsonb column and
@@ -845,7 +894,11 @@ function emitEmbeddedTable(
   agg: AggregateIR,
   ctx: BoundedContextIR,
   indexedColumns: Set<string>,
-  options: { schema?: string; prefix?: string } = {},
+  options: {
+    schema?: string;
+    prefix?: string;
+    manual?: readonly ManualIndexIR[];
+  } = {},
 ): string {
   const baseTable = aggregateTableName(agg, ctx.aggregates);
   const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
@@ -872,6 +925,15 @@ function emitEmbeddedTable(
   const indexEntries = [...indexedColumns].map(
     (col) =>
       `    ${lowerFirst(agg.name)}${pascalize(col)}Idx: index("${tableName}_${snake(col)}_idx").on(table.${col}),`,
+  );
+  indexEntries.push(
+    ...extraIndexEntries({
+      entity: agg.name,
+      tableName,
+      declared: new Set([...indexedColumns].map((c) => `${tableName}_${snake(c)}_idx`)),
+      manual: options.manual,
+      isColumn: (c) => c === "id" || agg.fields.some((f) => f.name === c),
+    }),
   );
   if (indexEntries.length === 0) {
     lines.push(`});`);
@@ -1070,7 +1132,13 @@ function emitTable(
   ctx: BoundedContextIR,
   indexedColumns: Set<string>,
   /** `table` is the row's table (`aggregateTableName` / `partTableName`). */
-  options: { table: string; schema?: string; prefix?: string; uniqueOf?: AggregateIR },
+  options: {
+    table: string;
+    schema?: string;
+    prefix?: string;
+    uniqueOf?: AggregateIR;
+    manual?: readonly ManualIndexIR[];
+  },
 ): string {
   const baseTable = options.table;
   const tableName = options.prefix ? `${options.prefix}${baseTable}` : baseTable;
@@ -1123,6 +1191,19 @@ function emitTable(
     );
   }
   if (options.uniqueOf) indexEntries.push(...uniqueIndexEntries(options.uniqueOf, tableName));
+  const declared = new Set<string>(
+    indexEntries.map((e) => /(?:index|uniqueIndex)\("([^"]+)"\)/i.exec(e)?.[1] ?? ""),
+  );
+  indexEntries.push(
+    ...extraIndexEntries({
+      entity: name,
+      tableName,
+      declared,
+      manual: options.manual,
+      isColumn: (c) =>
+        c === "id" || fields.some((f) => f.name === c && !isRefCollectionType(f.type)),
+    }),
+  );
   if (indexEntries.length === 0) {
     lines.push(`});`);
   } else {

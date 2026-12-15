@@ -95,11 +95,29 @@ describe("a route into an action handler is that action's entry", () => {
     expect(e.ladder.some((r) => r.step === "domain")).toBe(false);
   });
 
-  it("lets the write gates alone decide a write, and the read policy a read", async () => {
+  it("puts the row's read gate ahead of the write gates of a write, as the by-id read has it", async () => {
     const { at, handler } = await load();
-    // The operation's own `requires`, not the read policy.
-    expect(at("post", "/api/orders/{id}/close").gates).toHaveLength(1);
-    expect(at("delete", "/api/orders/{id}").gates).toEqual([]);
+    // The read policy, then the operation's own `requires`.
+    expect(at("post", "/api/orders/{id}/close").gates).toHaveLength(2);
+    expect(at("post", "/api/orders/{id}/close").ladder.map((r) => r.step)).toEqual([
+      "read",
+      "load",
+      "requires",
+      "version",
+      "when",
+    ]);
+    expect(at("post", "/api/orders/{id}/close").ladder[0]).toMatchObject({
+      step: "read",
+      source: "find byId",
+    });
+    // A destroy carries the read policy and no gate of its own.
+    expect(at("delete", "/api/orders/{id}").gates).toHaveLength(1);
+    expect(at("delete", "/api/orders/{id}").ladder.map((r) => r.step)).toEqual([
+      "read",
+      "load",
+      "version",
+    ]);
+    // The handler body itself holds no gate: the plan puts the read gate ahead of its load.
     expect(handler("DestroyOrder").statements.some((s) => s.kind === "requires")).toBe(false);
     // The by-id read keeps the read policy.
     expect(at("get", "/api/orders/{id}").gates).toHaveLength(1);

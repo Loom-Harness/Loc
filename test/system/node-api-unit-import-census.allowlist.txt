@@ -675,6 +675,13 @@ policy-document.ddd d/main-api/routes.ts repository main/note.repository
 policy-document.ddd d/main-api/routes.ts repository main/thing.repository
 policy-document.ddd d/main-api/routes.ts repository registry/org.repository
 policy-document.ddd d/main-api/thing.routes.ts repository main/thing.repository
+policy-read-before-write.ddd d/direct-api/item.routes.ts aggregate direct/item
+policy-read-before-write.ddd d/direct-api/item.routes.ts repository direct/item.repository
+policy-read-before-write.ddd d/direct-api/org.routes.ts aggregate direct/org
+policy-read-before-write.ddd d/direct-api/org.routes.ts repository direct/org.repository
+policy-read-before-write.ddd d/handled-api/routes.ts host-schema host/schema
+policy-read-before-write.ddd d/handled-api/routes.ts repository scaffolded/task.repository
+policy-read-before-write.ddd d/handled-api/task.routes.ts repository scaffolded/task.repository
 policy-row-rules-scaffolded.ddd d/catalog-api/category.routes.ts repository catalog/category.repository
 policy-row-rules-scaffolded.ddd d/catalog-api/categoryShare.routes.ts repository catalog/categoryShare.repository
 policy-row-rules-scaffolded.ddd d/catalog-api/ledger.routes.ts repository catalog/ledger.repository

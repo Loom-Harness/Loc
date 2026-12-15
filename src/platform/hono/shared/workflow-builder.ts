@@ -4286,12 +4286,17 @@ export function honoWorkflowStmtTarget(
     receiver: string,
     paramExpr?: (name: string) => string | undefined,
     present?: string,
+    /** A gate that opens the body (a row's read gate) is widened to `boolean`:
+     *  a claim compared to literals would otherwise narrow, past the throw, the
+     *  claim a later gate compares to other literals (TS2367). */
+    widen = false,
   ): string => {
-    const pred = renderTsExpr(g.expr, {
+    const rendered = renderTsExpr(g.expr, {
       thisName: receiver,
       ...(paramExpr ? { paramExpr } : {}),
       ...(existsHandle ? { existsHandle } : {}),
     });
+    const pred = widen && g.expr.kind !== "literal" ? `(${rendered}) as boolean` : rendered;
     const cond = present === undefined ? `!(${pred})` : `${present} !== undefined && !(${pred})`;
     return `${indent}if (${cond}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
   };
@@ -4465,7 +4470,7 @@ export function honoWorkflowStmtTarget(
       // calls on its row before it, and their row-reading gates right after it
       // (`gates`), as the derived route's ladder does.
       return [
-        ...gates.beforeRead(st).map((g) => gateLine(g, indent, "this")),
+        ...gates.beforeRead(st).map((g) => gateLine(g, indent, "this", undefined, undefined, true)),
         ...gates.beforeLoad(st).map((h) => hoistedGateLine(h, indent)),
         ...load,
         ...gates.afterLoad(st).map((h) => hoistedGateLine(h, indent)),
@@ -4648,7 +4653,9 @@ export function honoWorkflowStmtTarget(
       const thenSaves = blockSaves(inner, st.savesInThen);
       const elseSaves = blockSaves(inner, st.savesInElse);
       // A by-id source runs its read gates before the read (`gates`).
-      const readGateLines = gates.beforeRead(st).map((g) => gateLine(g, indent, "this"));
+      const readGateLines = gates
+        .beforeRead(st)
+        .map((g) => gateLine(g, indent, "this", undefined, undefined, true));
       // A guard — nothing on a hit, the 404 on a miss — reads as one negated
       // branch; the binding stays narrowed to non-null after it.
       if (thenLines.length === 0 && thenSaves.length === 0 && elseLines.length > 0) {

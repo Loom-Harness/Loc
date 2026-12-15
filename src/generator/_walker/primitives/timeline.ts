@@ -84,6 +84,17 @@ function guardedList(entries: string): string {
   return /^\(.*\?\?\s*\[\]\)$/.test(trimmed) ? trimmed : `(${entries} ?? [])`;
 }
 
+/** The text an actor object shows: the resolved name, else the stored copy's
+ *  email, else its id.  `actor` is `unknown` on the wire, so the label reads it
+ *  through a record cast; a non-object actor prints as itself. */
+const REACT_ACTOR_LABEL = (v: string): string =>
+  `typeof ${v} === "object" && ${v} !== null ? String((${v} as Record<string, unknown>).name ?? (${v} as Record<string, unknown>).email ?? (${v} as Record<string, unknown>).id ?? "") : String(${v})`;
+
+/** The text a changed value shows: a `provenanced` field's `{ value, lineage }`
+ *  shows its value, any other object its JSON, anything else itself. */
+const REACT_CHANGE_VALUE = (v: string): string =>
+  `typeof ${v} === "object" && ${v} !== null ? ("value" in ${v} ? String((${v} as { value: unknown }).value ?? "—") : JSON.stringify(${v})) : String(${v} ?? "—")`;
+
 /** React — `{(entries ?? []).map(...)}`. */
 function reactTimeline(entries: string, testid: string, locale: string): string {
   return [
@@ -92,13 +103,13 @@ function reactTimeline(entries: string, testid: string, locale: string): string 
     `    <li key={__e.auditId} className="app-timeline-entry">`,
     `      <span className="app-timeline-action">{__e.action}</span>`,
     `      <time dateTime={__e.at}>{new Date(__e.at).toLocaleString(${locale})}</time>`,
-    `      {__e.actor != null ? <span className="app-timeline-actor">{String(__e.actor)}</span> : null}`,
+    `      {__e.actor != null ? <span className="app-timeline-actor">{${REACT_ACTOR_LABEL("__e.actor")}}</span> : null}`,
     `      {__e.changes.length > 0 ? (`,
     `        <dl className="app-timeline-changes">`,
     `          {__e.changes.map((__c) => (`,
     `            <div key={__c.field}>`,
     `              <dt>{__c.field}</dt>`,
-    `              <dd>{String(__c.before ?? "—")} → {String(__c.after ?? "—")}</dd>`,
+    `              <dd>{${REACT_CHANGE_VALUE("__c.before")}} → {${REACT_CHANGE_VALUE("__c.after")}}</dd>`,
     `            </div>`,
     `          ))}`,
     `        </dl>`,

@@ -73,7 +73,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
   {
     name: "missing gate on delete",
     breaks:
-      "Ticket's destroy no longer checks its gate (a delete is admitted by its own gate, not the read gate)",
+      "Ticket's destroy no longer checks its gate (a delete passes the row's read gate, then its own gate)",
     rule: 'requires: Ticket destroy requires currentUser.role == "agent"',
     edits: [
       {

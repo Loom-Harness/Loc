@@ -87,7 +87,7 @@ FAIL P-2 Gates hold
 |---|---|
 | `tenancy` | A row one tenant wrote is answered to another tenant (same role) like a missing row: 404 on every entry that loads it, absent from its lists (`total` 0), and unchanged afterwards; a foreign row and a missing row answer the same problem `code`; a create naming another tenant in its body still writes the caller's tenant; declared reads (handlers, projections) are scanned for the row's values. `crossTenant` rows are read across tenants as a control; a registry row is visible only to the tenant it is. |
 | `reference` | A write naming another tenant's row in a `row-tenant` reference is refused with 422, on every write path that takes one (create, update, operation and workflow parameters). |
-| `requires` | A caller the gate refuses gets 403 and changes nothing; one it grants passes; a gate that reads no row refuses an absent id with 403, not 404 (gate order). A delete is admitted by its own gate, not the read gate. |
+| `requires` | A caller the gate refuses gets 403 and changes nothing; one it grants passes; a gate that runs before the load refuses an absent id with 403, not 404 (gate order): the row's read gate on a write that addresses a row, which comes before the write gates, and a gate that reads no row on a read or on a write with no read gate. A write is refused by the read gate first, then its own gate. |
 | `deny-by-default` | Under `enforcement: denyByDefault`, an ungated read refuses every caller with 403. |
 | `invariant` | A create or a merge-patch update that breaks exactly one rule is refused with 422 and stores nothing. |
 | `mask` | A caller the mask refuses never sees the value on the by-id read or the list; one it admits does. |

@@ -14,6 +14,16 @@ the operation's own `requires` and `when` answer `{ "allowed": false }`. An
 operation with a gate that reads a parameter has no `can_<op>`: the ladder
 cannot run without the body, so the operation's own submit answers.
 
+On a live backend a write that addresses an existing row (an operation, the
+generic `update`, a destroy, a command handler's by-id load that a call then
+changes) reads first: authn → request shape → the row's read gate (403,
+`Forbidden: find byId`, the by-id read's own sentence) → load through the read
+and write scope (404) → every `requires`, the row-independent ones first (403)
+→ version → `when` → body (`READ_FIRST_GATE_ORDER`, `addressedReadGate`). A
+caller the read gate refuses gets the read's 403 for every write of the row, and
+a row outside the read rules is 404. The frozen backends keep the order above,
+a listed known difference.
+
 Two shapes place a gate by what it reads, not by where it is written. On a
 merge-patch `update` (RS-47) a gate that reads a parameter reads the merged
 value — the stored one when the body omits the key — so it needs the row and
@@ -39,4 +49,4 @@ the `authzLadder` of the `auth-simple`, `read-gates` and
 `inheritance-read-gates` corpus fixtures (their `.corpus.json` sidecars),
 run by every behavioural runner.
 
-**Enforced by:** `test/system/gate-ladder-census.test.ts`, `test/fixtures/corpus/auth-simple.ddd`, `test/fixtures/corpus/read-gates.ddd`, `test/fixtures/corpus/inheritance-read-gates.ddd`
+**Enforced by:** `test/system/gate-ladder-census.test.ts`, `test/fixtures/corpus/auth-simple.ddd`, `test/fixtures/corpus/read-gates.ddd`, `test/fixtures/corpus/inheritance-read-gates.ddd`, `test/fixtures/corpus/policy-read-before-write.ddd`

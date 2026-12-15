@@ -31,6 +31,8 @@ import {
 } from "../../../generator/_symbols/plan.js";
 import {
   FILE_REF_ZOD,
+  isNullishZod,
+  nullishZod,
   tsInstantWire,
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
@@ -90,6 +92,7 @@ import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-pr
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
 import { isChangeAudited } from "../../../ir/plan/change-audit.js";
 import {
+  addressedReadGate,
   canOpLadder,
   createLadder,
   destroyLadder,
@@ -1362,8 +1365,14 @@ export function buildRoutesFile(
     lines.push(`    }),`);
     lines.push(`    async (c) => {`);
     lines.push(`      const { id } = c.req.valid("param");`);
-    const destroyLadderChecks = destroyLadder(canonicalDestroy(agg), { readsIfMatch: false });
+    // A read-first backend opens the ladder with the row's read gate.
+    const destroyReadGate = addressedReadGate(ctx, agg.name);
+    const destroyLadderChecks = destroyLadder(canonicalDestroy(agg), {
+      readsIfMatch: false,
+      readGate: destroyReadGate,
+    });
     const destroyGates = [
+      ...ladderGates(destroyLadderChecks, "read"),
       ...ladderGates(destroyLadderChecks, "requires"),
       ...ladderGates(destroyLadderChecks, "row-requires"),
     ];
@@ -1381,14 +1390,22 @@ export function buildRoutesFile(
       // BOUND there — it still runs (it is the 404 probe), it just has no
       // receiver to name.
       const readsRow = lifecycleGatesReadRow(canonicalDestroy(agg));
-      if (lifecycleGatesUseCurrentUser(canonicalDestroy(agg))) {
+      if (
+        lifecycleGatesUseCurrentUser(canonicalDestroy(agg)) ||
+        (destroyReadGate !== undefined && exprUsesCurrentUser(destroyReadGate.expr))
+      ) {
         lines.push(currentUserBindLine("      "));
       }
       // The gate ladder (`ir/plan/gate-ladder.ts` → `destroyLadder`): a gate
       // that reads no row refuses before the load, so a missing id answers
       // the refused caller's 403; one that reads the row runs after it.
-      for (const step of destroyLadder(canonicalDestroy(agg), { readsIfMatch: destroyIfMatch })) {
-        if (step.step === "requires") lines.push(...lifecycleGateLine(step.gate, "      "));
+      for (const step of destroyLadder(canonicalDestroy(agg), {
+        readsIfMatch: destroyIfMatch,
+        readGate: destroyReadGate,
+      })) {
+        if (step.step === "read")
+          lines.push(...lifecycleGateLine(step.gate, "      ", undefined, undefined, true));
+        else if (step.step === "requires") lines.push(...lifecycleGateLine(step.gate, "      "));
         else if (step.step === "load")
           lines.push(
             readsRow || destroyIfMatch
@@ -1667,6 +1684,54 @@ function requiresGateLines(
   });
 }
 
+/** The lines an addressed write runs around its by-id load, in the plan's
+ *  order (`ir/plan/gate-ladder.ts`).  `beforeLoad` runs ahead of the load,
+ *  `afterLoad` right after it.
+ *
+ *  On a read-first backend with a read gate the ladder is: the row's read gate
+ *  (`Forbidden: find byId`, as `GET /{id}` refuses), the load, every write
+ *  gate, the `If-Match` binding, then `when`.  Otherwise the row-independent
+ *  gates run before the load, then the `If-Match` binding, the row-reading
+ *  gates and `when`. */
+function addressedWriteLines(args: {
+  agg: AggregateIR;
+  op: OperationIR;
+  ctx: BoundedContextIR;
+  check: VersionCheck;
+  padBefore: string;
+  padAfter: string;
+}): { beforeLoad: string[]; afterLoad: string[] } {
+  const { agg, op, ctx, check, padBefore, padAfter } = args;
+  const readGate = addressedReadGate(ctx, agg.name);
+  const when = whenGateLine(agg, op, padAfter);
+  if (!readGate) {
+    return {
+      beforeLoad: requiresGateLines(op, padBefore, ctx, undefined, "row-free"),
+      afterLoad: [
+        ...expectedVersionLines(check, padAfter),
+        ...requiresGateLines(op, padAfter, ctx),
+        ...when,
+      ],
+    };
+  }
+  return {
+    beforeLoad: lifecycleGateLine(readGate, padBefore, undefined, undefined, true),
+    afterLoad: [
+      ...requiresGateLines(op, padAfter, ctx, undefined, "row-free"),
+      ...requiresGateLines(op, padAfter, ctx),
+      ...expectedVersionLines(check, padAfter),
+      ...when,
+    ],
+  };
+}
+
+/** True when the by-id read gate an addressed write passes first reads
+ *  `currentUser`, so the route must bind the principal. */
+function readGateUsesCurrentUser(agg: AggregateIR, ctx: BoundedContextIR): boolean {
+  const gate = addressedReadGate(ctx, agg.name);
+  return gate !== undefined && exprUsesCurrentUser(gate.expr);
+}
+
 /** The canonical `create` / `destroy` authorization gate, in the ROUTE.
  *
  *  Same shape as `requiresGateLines` above — the same `requires` statements,
@@ -1697,13 +1762,18 @@ function lifecycleGateLine(
   pad: string,
   thisName?: string,
   paramExpr?: (name: string) => string | undefined,
+  /** A read gate that opens a write is widened to `boolean`: a claim compared to
+   *  literals would otherwise narrow, past the throw, the claim a later gate
+   *  compares to other literals (TS2367). */
+  widen = false,
 ): string[] {
   // A create gate's parameters are the create-input fields the body
   // carries (`loom.lifecycle-guard-unreadable` admits no other).
-  const pred = renderTsExpr(g.expr, {
+  const rendered = renderTsExpr(g.expr, {
     thisName: thisName ?? "this",
     ...(paramExpr ? { paramExpr } : {}),
   });
+  const pred = widen && g.expr.kind !== "literal" ? `(${rendered}) as boolean` : rendered;
   return [
     `${pad}if (!(${pred})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`,
   ];
@@ -1904,15 +1974,21 @@ function auditProvTxLines(args: {
   // request-id middleware.
   // The row-independent gates refuse before the transaction opens (the gate
   // ladder's step 2); the row-reading ones run after the load inside it.
-  out.push(...requiresGateLines(op, "    ", ctx, undefined, "row-free"));
+  const gateLines = addressedWriteLines({
+    agg,
+    op,
+    ctx,
+    check,
+    padBefore: "    ",
+    padAfter: "      ",
+  });
+  out.push(...gateLines.beforeLoad);
   out.push(`    const reqCtx = requestContext();`);
   out.push(`    const __deferred = deferredDispatcher(events);`);
   out.push(`    ${args.capture ? "const result = await" : "await"} ${txWrapperCall(usingMikro)}`);
   out.push(`      const repoTx = new ${agg.name}Repository(tx, __deferred);`);
   out.push(`      const aggregate = await repoTx.getById(${T.Ids}.${agg.name}Id(id));`);
-  out.push(...expectedVersionLines(check, "      "));
-  out.push(...requiresGateLines(op, "      ", ctx));
-  out.push(...whenGateLine(agg, op, "      "));
+  out.push(...gateLines.afterLoad);
   if (audit) out.push(`      const before = repoTx.toWire(aggregate);`);
   out.push(...mutation("      "));
   if (args.capture && args.errorTags && args.errorTags.length > 0) {
@@ -2110,7 +2186,7 @@ function emitOperationRoute(
   // The operation body reads the typed `currentUser` only when it references
   // it directly; lifecycle stamps do not thread the principal through the
   // handler (they are stamped persist-time in the drizzle save()).
-  if (usesUser || operationGatesUseCurrentUser(op)) {
+  if (usesUser || operationGatesUseCurrentUser(op) || readGateUsesCurrentUser(agg, ctx)) {
     out.push(
       `    const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
     );
@@ -2131,11 +2207,17 @@ function emitOperationRoute(
   ];
 
   if (!audit && !prov) {
-    out.push(...requiresGateLines(op, "    ", ctx, undefined, "row-free"));
+    const gateLines = addressedWriteLines({
+      agg,
+      op,
+      ctx,
+      check,
+      padBefore: "    ",
+      padAfter: "    ",
+    });
+    out.push(...gateLines.beforeLoad);
     out.push(`    const aggregate = await repo.getById(${T.Ids}.${agg.name}Id(id));`);
-    out.push(...expectedVersionLines(check, "    "));
-    out.push(...requiresGateLines(op, "    ", ctx));
-    out.push(...whenGateLine(agg, op, "    "));
+    out.push(...gateLines.afterLoad);
     out.push(...mutation("    "));
     out.push(checkedSaveLine(check, "repo", "    "));
   } else {
@@ -2251,7 +2333,7 @@ function emitReturningOperationRoute(
   );
   out.push(`    recordDomainOperation("${agg.name}", "${op.name}");`);
   const usesUser = operationBodyUsesCurrentUser(op);
-  if (usesUser || operationGatesUseCurrentUser(op)) {
+  if (usesUser || operationGatesUseCurrentUser(op) || readGateUsesCurrentUser(agg, ctx)) {
     out.push(
       `    const currentUser = (c as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User }).get("currentUser");`,
     );
@@ -2280,11 +2362,17 @@ function emitReturningOperationRoute(
     );
   } else {
     const check = operationVersionCheck(agg, op);
-    out.push(...requiresGateLines(op, "    ", ctx, undefined, "row-free"));
+    const gateLines = addressedWriteLines({
+      agg,
+      op,
+      ctx,
+      check,
+      padBefore: "    ",
+      padAfter: "    ",
+    });
+    out.push(...gateLines.beforeLoad);
     out.push(`    const aggregate = await repo.getById(${T.Ids}.${agg.name}Id(id));`);
-    out.push(...expectedVersionLines(check, "    "));
-    out.push(...requiresGateLines(op, "    ", ctx));
-    out.push(...whenGateLine(agg, op, "    "));
+    out.push(...gateLines.afterLoad);
     // Lifecycle stamps are applied persist-time in the drizzle save()
     // — the handler does not stamp.
     out.push(
@@ -2562,8 +2650,8 @@ export function emitResponseDtoSchema(
       // takes, so the OpenAPI required set agrees with the other backends
       // (a nullable property is not required on any of them).
       const z = zodForResponse(wf.type, wf.optional);
-      const masked = wf.maskUnless !== undefined && !z.endsWith(".nullish()") ? ".nullish()" : "";
-      lines.push(`  ${wf.name}: ${z}${masked},`);
+      const masked = wf.maskUnless !== undefined && !isNullishZod(z) ? nullishZod(z) : z;
+      lines.push(`  ${wf.name}: ${masked},`);
     }
   }
   // (M-T6.12) No trailing `<field>_provenance` sibling any more: the lineage
@@ -2797,7 +2885,7 @@ export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "b
     const inner = peelNullable(t);
     const innerContext =
       context === "create-body" && wireTypeInfo(inner, "request").isCollection ? "body" : context;
-    return `${zodFor(inner, innerContext)}.nullish()`;
+    return nullishZod(zodFor(inner, innerContext));
   }
   if (info.isCollection) {
     const arr = `z.array(${zodFor(peelCollection(t), context)})`;
@@ -2899,12 +2987,12 @@ export function zodForResponse(t: TypeIR, optional: boolean): string {
   // only add it for an `optional` field whose type isn't already nullable,
   // so an optional `T?` field doesn't emit `.nullish().nullish()`.
   const alreadyNullable = wireTypeInfo(t, "response").isNullable;
-  return optional && !alreadyNullable ? `${z}.nullish()` : z;
+  return optional && !alreadyNullable ? nullishZod(z) : z;
 }
 
 export function zodForResponseInner(t: TypeIR): string {
   const info = wireTypeInfo(t, "response");
-  if (info.isNullable) return `${zodForResponseInner(peelNullable(t))}.nullish()`;
+  if (info.isNullable) return nullishZod(zodForResponseInner(peelNullable(t)));
   if (info.isCollection) return `z.array(${zodForResponseInner(peelCollection(t))})`;
   switch (info.refKind) {
     case "primitive":

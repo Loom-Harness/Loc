@@ -1,0 +1,98 @@
+// The calls a ui's pages and components make on an api's operations
+// (`SalesApi.shipOrder(id: o.id)`).
+//
+// One walk over every expression a page or component carries finds each call
+// whose receiver names an api: one resolved against the api's operation set
+// (`page-api-op`), and one whose member names no operation the api routes (a
+// method call on the api's name).  The reach check, the argument check and the
+// renderers read this list; none of them re-derives it.
+
+import { isRequiredCreateInput } from "../enrich/wire-projection.js";
+import type { ExprIR, SystemIR, UiIR } from "../types/loom-ir.js";
+import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
+import { createRequestFields } from "./create-request.js";
+
+type PageApiCallExpr = Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>;
+type MethodCallExpr = Extract<ExprIR, { kind: "method-call" }>;
+
+/** One call a page or component makes on an api. */
+export interface PageApiCall {
+  /** Where it stands: `page <Name> (<route>)` or `component <Name>`. */
+  readonly site: string;
+  readonly api: string;
+  readonly operation: string;
+  /** The call resolved against the api's operation set; absent when the api
+   *  routes no operation of that name. */
+  readonly resolved?: PageApiCallExpr;
+  /** The unresolved call, when `resolved` is absent. */
+  readonly unresolved?: MethodCallExpr;
+}
+
+/** Every call `ui`'s pages and components make on an api of `sys`. */
+export function pageCallsOf(ui: UiIR, sys: Pick<SystemIR, "apis">): readonly PageApiCall[] {
+  const apiNames = new Set(sys.apis.map((a) => a.name));
+  const out: PageApiCall[] = [];
+  const scan = (
+    site: string,
+    host: Pick<UiIR["pages"][number], "state" | "derived" | "actions" | "body" | "title">,
+  ): void => {
+    const visit = (e: ExprIR): void => {
+      if (e.kind === "call" && e.callKind === "page-api-op") {
+        out.push({
+          site,
+          api: e.pageApiOp.apiName,
+          operation: e.pageApiOp.operationId,
+          resolved: e,
+        });
+      } else if (
+        e.kind === "method-call" &&
+        e.receiver.kind === "ref" &&
+        e.receiver.refKind === "unknown" &&
+        apiNames.has(e.receiver.name)
+      ) {
+        out.push({ site, api: e.receiver.name, operation: e.member, unresolved: e });
+      }
+    };
+    if (host.title) walkExprDeep(host.title, visit);
+    for (const f of host.state) if (f.init) walkExprDeep(f.init, visit);
+    for (const d of host.derived) walkExprDeep(d.expr, visit);
+    for (const a of host.actions) for (const st of a.body) walkStmtExprsDeep(st, visit);
+    if (host.body) walkExprDeep(host.body, visit);
+  };
+  for (const p of ui.pages) scan(p.route ? `page ${p.name} (${p.route})` : `page ${p.name}`, p);
+  for (const c of ui.components) scan(`component ${c.name}`, { ...c, title: undefined });
+  return out;
+}
+
+/** One argument an operation call takes, named after the request field it
+ *  fills. */
+export interface CallParameter {
+  readonly name: string;
+  readonly required: boolean;
+}
+
+/** The named arguments a call on `op` takes.  A path or query parameter is its
+ *  own argument; a body parameter that carries an aggregate's create request is
+ *  that request's fields, one argument each. */
+export function callParameters(
+  op: PageApiCallExpr["pageApiOp"],
+  sys: Pick<SystemIR, "subdomains">,
+): readonly CallParameter[] {
+  const out: CallParameter[] = [];
+  for (const p of op.params) {
+    if (p.name === "body" && p.type.kind === "entity" && p.type.declKind === "aggregate") {
+      for (const sd of sys.subdomains) {
+        for (const c of sd.contexts) {
+          const agg = c.aggregates.find((a) => a.name === (p.type as { name: string }).name);
+          if (!agg) continue;
+          for (const f of createRequestFields(c.payloads, agg)) {
+            out.push({ name: f.name, required: isRequiredCreateInput(f) });
+          }
+        }
+      }
+    } else {
+      out.push({ name: p.name, required: p.type.kind !== "optional" });
+    }
+  }
+  return out;
+}

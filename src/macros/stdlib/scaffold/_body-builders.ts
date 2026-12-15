@@ -1399,6 +1399,11 @@ function kindForType(type: TypeRef, voAsText: boolean): ColumnKind | null {
     if (!base.target.ref && base.target.$refText === PRINCIPAL_TYPE_NAME) {
       return { tag: "text" };
     }
+    // A `<Base> id` naming an `abstract` aggregate is not navigable either: a
+    // base has no repository and no page of its own (the scaffold skips it), so
+    // `/<bases>/{id}` is a route nothing serves.  The id renders as plain text.
+    if (base.target.ref?.$type === "Aggregate" && base.target.ref.isAbstract)
+      return { tag: "text" };
     return { tag: "id", targetName: base.target.ref?.name ?? base.target.$refText };
   }
   if (base.$type === "PrimitiveType") {

@@ -213,6 +213,10 @@ export interface Env {
     string,
     { fields: Map<string, TypeIR>; actions: Map<string, { paramType?: TypeIR }> }
   >;
+  /** A page's `use <name> = <Api>.<read>(…)` handles, keyed by name to the
+   *  lowered read: a reference to the name is that read, so the handle's
+   *  `.data` / `.isLoading` / `.error` are the read's own. */
+  uses?: ReadonlyMap<string, ExprIR>;
   /** Repositories visible to a `domainService` operation body, keyed by name
    *  (domain-services.md rev. 4, the `reading` tier).  Set ONLY while lowering
    *  a domain-service operation, so a recognised repository READ
