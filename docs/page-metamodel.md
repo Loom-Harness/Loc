@@ -820,6 +820,17 @@ page Board {
 }
 ```
 
+A read can be named once as a handle and read through its parts. The handle is the read it names, so
+`order.data`, `order.isLoading` and `order.error` are the read's own:
+
+```ddd
+page OrderDetail {
+  route: "/orders/:id"
+  use order = SalesApi.getOrderById(id: id)
+  body: Text { order.data.status }
+}
+```
+
 The call resolves against the operations the api routes, so it carries the operation's method, path,
 parameters and response type. A path or query parameter is an argument of its own name; a body
 parameter is its request record's fields, one argument each.
@@ -827,6 +838,7 @@ parameter is its request record's fields, one argument each.
 - `loom.api-call-unknown-operation`: the api routes no operation of that name.
 - `loom.api-call-argument`: an argument is positional, names no parameter, or a required parameter is
   missing.
+- `loom.api-use-not-a-call`: a `use` handle names something other than a call on an api operation.
 - `loom.api-call-unserved`: the api is not served by the backend the page's frontend is generated
   against, so the call has no route to reach.
 

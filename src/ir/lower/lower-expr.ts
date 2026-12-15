@@ -1038,6 +1038,38 @@ function applySuffixToRecv(
       recvType: fieldType,
     };
   }
+  // `<Api>.<read>(…).data` / `.isLoading` / `.error`: the handle properties
+  // of a page's read, which stay on the read as they do on an aggregate-shaped one.
+  if (!ms.call && recv.kind === "call" && recv.callKind === "page-api-op") {
+    const readType = findApiOperations(recv.pageApiOp.apiName)?.find(
+      (o) => o.id === recv.pageApiOp.operationId,
+    )?.responseType;
+    const rows: TypeIR | undefined =
+      readType?.kind === "genericInstance" && readType.ctor === "paged"
+        ? { kind: "array", element: readType.arg }
+        : readType;
+    const memberType: TypeIR | undefined =
+      ms.member === "data"
+        ? rows
+        : ms.member === "isLoading" || ms.member === "isError"
+          ? { kind: "primitive", name: "bool" }
+          : ms.member === "error"
+            ? { kind: "optional", inner: { kind: "primitive", name: "string" } }
+            : undefined;
+    if (memberType) {
+      const handle: TypeIR = { kind: "entity", name: "__QueryHandle__", declKind: "synthetic" };
+      return {
+        recv: {
+          kind: "member",
+          receiver: recv,
+          member: ms.member,
+          receiverType: handle,
+          memberType,
+        },
+        recvType: memberType,
+      };
+    }
+  }
   if (ms.call && ms.member === "sortBy" && ms.sorted)
     return lowerMultiKeySort(recv, recvType, ms, env);
   if (ms.call) {
@@ -2931,6 +2963,9 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   if (env.criterionArgs?.has(name)) {
     return env.criterionArgs.get(name) as ExprIR;
   }
+  // A page's `use` handle is the read it names.
+  const use = env.uses?.get(name);
+  if (use) return use;
   // `currentUser` magic identifier — resolves to a synthetic entity
   // shape backed by the system's `user { ... }` block.  Always wins
   // over locals so a let-binding can't shadow it.  When no user block

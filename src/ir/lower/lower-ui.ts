@@ -402,6 +402,12 @@ function lowerPage(
   // `action-ref` (named-actions-and-stores.md, Proposal A Stage 1).
   const actionDecls = p.props.filter((prop): prop is ActionDecl => prop.$type === "ActionDecl");
   env = { ...env, actions: indexActions(actionDecls) };
+  // `use <name> = <Api>.<read>(…)` handles, in source order (a later handle may
+  // name an earlier one's data in its arguments).
+  for (const prop of p.props) {
+    if (prop.$type !== "UseProp") continue;
+    env = { ...env, uses: new Map([...(env.uses ?? []), [prop.name, lowerExpr(prop.value, env)]]) };
+  }
   // Page-derived bindings — read-only computed values in the render scope.
   // Lowered sequentially (in source order) so a derived may reference
   // params, state, and EARLIER derived; each name binds into `env` after

@@ -203,6 +203,10 @@ export const ROWS_E: Record<string, SlotRow> = {
   "Ui.name": {
     declares: "names the Ui it declares; a declaration introduces a name, nothing to resolve",
   },
+  "UseProp.name": {
+    declares:
+      "names the page-local handle it declares; a declaration introduces a name, nothing to resolve",
+  },
   "UiApiParam.name": {
     declares:
       "names the UiApiParam it declares; a declaration introduces a name, nothing to resolve",

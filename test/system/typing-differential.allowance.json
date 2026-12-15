@@ -1,4 +1,5 @@
 {
+  "test/system/diagnostic-firing-census.test.ts#a3242e9700 :: ir-differs": {"n": 2, "why": "the page body's two walker builder calls (`Stack`, `Text`): a builder call lowers to a record, the pass types it a slot"},
   "test/system/diagnostic-firing-census.test.ts#2e64d89781 :: ir-differs": {"n": 2, "why": "the page body's two walker builder calls (`Stack`, `Button`): a builder call lowers to a record, the pass types it a slot"},
   "test/system/diagnostic-firing-census.test.ts#4fe86feb2b :: ir-differs": {"n": 2, "why": "the page body's two walker builder calls (`Stack`, `Button`): a builder call lowers to a record, the pass types it a slot"},
   "test/system/diagnostic-firing-census.test.ts#f6073f0480 :: ir-differs": {"n": 2, "why": "the page body's two walker builder calls (`Stack`, `Button`): a builder call lowers to a record, the pass types it a slot"},

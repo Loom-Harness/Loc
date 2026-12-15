@@ -117,6 +117,8 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   // Macro arguments of int kind. The stdlib macros in use take bools, refs and
   // one string (`crudish(updateOnly: true)`, `scaffoldGet(of: X, key: "k")`), so
   // the int arm of `MacroArgValue` has never been parsed from a fixture.
+  UseProp:
+    "no corpus fixture hand-authors a page `use` handle; its positive form is compared byte for byte against the inline read in test/generator/react/page-api-read.test.ts",
   MacroArgInt: "no fixture passes an INT macro argument (`with m(n: 2)`)",
   // A storage `connection:` clause parses but no backend reads it, so every
   // authored form is refused (`loom.reserved-not-emitted`, an error).
