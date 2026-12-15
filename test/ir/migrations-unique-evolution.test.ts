@@ -39,7 +39,7 @@ system Bank {
       repository Accounts for Account { }
     }
   }
-  deployable api { platform: node, contexts: [Accounts], port: 3000 }
+  deployable api { platform: node, contexts: [Accounts], port: 3000  serves: none }
 }
 ${migration}
 `;

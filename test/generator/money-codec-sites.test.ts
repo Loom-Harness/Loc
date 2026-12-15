@@ -81,7 +81,8 @@ describe("ui e2e money literals (#3434)", () => {
   ui WebApp with scaffold(subdomains: [Sales]) { }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000   serves: none
+}
   deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   test e2e "money round trip" against webApp {
     let r = ui.rates.create({ label: "x", hourly: money("98.7654") })

@@ -42,7 +42,8 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
 
-  deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000   serves: none
+}
   deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 
   test e2e "negative path" against webApp {
@@ -87,7 +88,8 @@ system Shop {
 
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000   serves: none
+}
 
   test e2e "reading a missing order is 404" against api {
     let o = api.orders.create({ customerId: "c1", status: "Draft" })

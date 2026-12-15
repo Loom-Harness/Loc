@@ -41,7 +41,8 @@ system TaskTracker {
   ui Board with scaffold(subdomains: [Work]) {}
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
-  deployable api { platform: node contexts: [Work] dataSources: [workState] port: 3000 }
+  deployable api { platform: node contexts: [Work] dataSources: [workState] port: 3000   serves: none
+}
   deployable board { platform: web design: mantine targets: api ui: Board port: 3001 }
 }`;
 const multiFileTree = (): EvolutionTree => ({

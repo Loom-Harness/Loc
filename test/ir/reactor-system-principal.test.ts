@@ -65,7 +65,7 @@ system S {
   }
   storage primary { type: postgres }
   resource st { for: Ord, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Ord], dataSources: [st], port: 3000, auth: required }
+  deployable api { platform: node, contexts: [Ord], dataSources: [st], port: 3000, auth: required  serves: none }
 }`;
 
 const CLAIMS_GATE = "currentUser.permissions.contains(permissions.close)";
@@ -189,7 +189,7 @@ system Sweeper {
   storage pg { type: postgres }
   resource js { for: Jobs, kind: state, use: pg }
   resource acc { for: Accounts, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Jobs, Accounts], dataSources: [js, acc], port: 4000, auth: required }
+  deployable api { platform: node, contexts: [Jobs, Accounts], dataSources: [js, acc], port: 4000, auth: required  serves: none }
   timerSource nightly { for: SweepTick, cron: "0 3 * * *" }
 }`;
 

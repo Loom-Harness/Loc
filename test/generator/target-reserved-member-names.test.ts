@@ -151,7 +151,7 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
         }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: python contexts: [C] dataSources: [st] port: 3000 }
+        deployable d { platform: python contexts: [C] dataSources: [st] port: 3000  serves: none }
       }
     `;
     expect(pyCompileAll(await generateSystemFiles(src))).toEqual([]);
@@ -180,7 +180,8 @@ describe("python: a keyword-named repository read by a handler", () => {
         }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: python contexts: [C] dataSources: [st] port: 3000 }
+        deployable d { platform: python contexts: [C] dataSources: [st] port: 3000   serves: none
+}
       }
     `);
     const handler = [...files].find(([k]) => k.endsWith("app/application/list_by_n.py"))![1];
@@ -534,7 +535,8 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
         }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: node contexts: [C] dataSources: [st] port: 3000 }
+        deployable d { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+}
       }
     `);
     const find = (suffix: string) => [...files].find(([k]) => k.endsWith(suffix))![1];

@@ -57,7 +57,8 @@ const SYS = `
       contexts: [Orders]
       dataSources: [s]
       port: 4000
-    }
+      serves: none
+}
     test e2e "round trip" against api {
       let o = api.orders.create({ code: "c", qty: 1 })
       let r = api.orders.getById(o)

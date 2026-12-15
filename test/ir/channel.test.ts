@@ -150,7 +150,8 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
             }
           }
         }
-        deployable app { platform: node contexts: [Orders, Shipping] port: 3000 }
+        deployable app { platform: node contexts: [Orders, Shipping] port: 3000   serves: none
+}
       }
     `;
     expect(await channelCodes(together)).toEqual([]);
@@ -177,8 +178,10 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
         }
         storage bus { type: redis }
         channelSource lifecycleBus { for: Lifecycle, use: bus }
-        deployable ordersApi  { platform: node contexts: [Orders] channels: [lifecycleBus] port: 3000 }
-        deployable billingApi { platform: node contexts: [Billing] channels: [lifecycleBus] port: 3001 }
+        deployable ordersApi  { platform: node contexts: [Orders] channels: [lifecycleBus] port: 3000   serves: none
+}
+        deployable billingApi { platform: node contexts: [Billing] channels: [lifecycleBus] port: 3001   serves: none
+}
       }
     `;
     expect(await channelCodes(src)).toContain("loom.deployable-channel-unrelated");
@@ -216,8 +219,10 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
         }
         storage bus { type: redis }
         channelSource lifecycleBus { for: Lifecycle, use: bus }
-        deployable salesApi { platform: node contexts: [Orders] channels: [lifecycleBus] port: 3000 }
-        deployable shipApi  { platform: node contexts: [Shipping] channels: [lifecycleBus] port: 3001 }
+        deployable salesApi { platform: node contexts: [Orders] channels: [lifecycleBus] port: 3000   serves: none
+}
+        deployable shipApi  { platform: node contexts: [Shipping] channels: [lifecycleBus] port: 3001   serves: none
+}
       }
     `;
     const loom = await buildLoomModel(src); // throws on any validation error

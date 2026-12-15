@@ -14,7 +14,7 @@ async function payloadErrors(uiBody: string): Promise<string[]> {
     system Demo {
       subdomain S { context C { aggregate Customer { name: string } } }
       ui Web { ${uiBody} }
-      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable api { platform: node, contexts: [C], port: 3000  serves: none }
       deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
     }
   `;

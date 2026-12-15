@@ -37,7 +37,8 @@ system Sys {
   deployable api {
     platform: node, contexts: [Sales]
     dataSources: [salesState, salesFiles, salesJobs, salesApi], port: 3000
-  }
+    serves: none
+}
 }
 `;
 

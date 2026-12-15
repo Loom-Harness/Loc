@@ -128,8 +128,8 @@ describe("toolkit: diff (evolution)", () => {
   }
   resource salesState { for: Sales, kind: state, use: primary }
   resource stockState { for: Stock, kind: state, use: primary }
-  deployable sales { platform: node, contexts: [Sales], dataSources: [salesState], port: 3000 }
-  deployable stock { platform: node, contexts: [Stock], dataSources: [stockState], port: 3001 }
+  deployable sales { platform: node, contexts: [Sales], dataSources: [salesState], port: 3000  serves: none }
+  deployable stock { platform: node, contexts: [Stock], dataSources: [stockState], port: 3001  serves: none }
 }
 `;
     const r = await diff(twoModules(""), twoModules("note: string?"));

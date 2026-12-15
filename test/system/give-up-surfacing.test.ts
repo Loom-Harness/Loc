@@ -39,7 +39,8 @@ system X {
   storage p { type: postgres }
   resource ra { for: CA, kind: state, use: p }
   resource rb { for: CB, kind: state, use: p }
-  deployable api { platform: node, contexts: [CA], dataSources: [ra], port: 3000 }
+  deployable api { platform: node, contexts: [CA], dataSources: [ra], port: 3000   serves: none
+}
   deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
 }
 `;

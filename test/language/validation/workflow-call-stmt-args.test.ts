@@ -28,7 +28,8 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+}
 }`;
 
 // Variant with declared finds injected into the repository.
@@ -48,7 +49,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
 }`;
 
 async function codes(body: string): Promise<string[]> {

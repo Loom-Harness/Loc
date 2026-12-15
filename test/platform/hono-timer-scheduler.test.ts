@@ -154,8 +154,10 @@ system T {
   resource billState { for: Billing, kind: state, use: pg }
   timerSource t { for: Tick, every: 30s }
   channelSource tb { for: Ticks, use: bus }
-  deployable up { platform: node contexts: [Clock] dataSources: [clockState] channels: [tb] port: 3000 }
-  deployable down { platform: node contexts: [Billing] dataSources: [billState] channels: [tb] port: 3001 }
+  deployable up { platform: node contexts: [Clock] dataSources: [clockState] channels: [tb] port: 3000   serves: none
+}
+  deployable down { platform: node contexts: [Billing] dataSources: [billState] channels: [tb] port: 3001   serves: none
+}
 }`;
     const files = await generateSystemFiles(src);
     const boot = files.get("up/host/boot.ts") ?? "";

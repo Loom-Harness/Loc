@@ -35,7 +35,8 @@ system Ledger {
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
   resource st { for: Accounts, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Accounts]  dataSources: [accountsLog, st]  port: 4000 }
+  deployable d { platform: node  contexts: [Accounts]  dataSources: [accountsLog, st]  port: 4000   serves: none
+}
 }`;
 
 async function impure(source: string): Promise<string[]> {

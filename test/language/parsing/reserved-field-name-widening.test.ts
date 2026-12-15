@@ -142,7 +142,7 @@ system S {
       body: Text { "hi" }
     }
   }
-  deployable api { platform: node, contexts: [C], port: 3000 }
+  deployable api { platform: node, contexts: [C], port: 3000  serves: none }
   deployable web { platform: web, targets: api, ui: Web, port: 3001 }
 }`;
 
@@ -253,7 +253,8 @@ system S {
     platform: node {
       persistence: memory
     }
-  }
+    serves: none
+}
 }`,
   },
   // ---- Batch 2 (the freight-domain evaluation).  Same house rule, same two
@@ -515,7 +516,7 @@ describe("reserved-field-name widening (audit D4)", () => {
         word: "persistence",
         src: `context C { aggregate Claim { title: string  persistence: string } }
 system S {
-  deployable Api { platform: node { persistence: memory } }
+  deployable Api { platform: node { persistence: memory }  serves: none }
 }`,
         expect: [`{"$type":"Property","name":"persistence"`, `"persistence":"memory"`],
       },

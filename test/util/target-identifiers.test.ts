@@ -134,7 +134,7 @@ describe("the adversarial fixture covers the table (drift ratchet)", () => {
   async function admitted(pos: keyof typeof present, w: string): Promise<boolean> {
     const src2 =
       `system S { subdomain D { context C {\n ${shapes[pos](w)}\n } }\n storage p { type: postgres }\n` +
-      ` resource r { for: C, kind: state, use: p }\n deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 } }`;
+      ` resource r { for: C, kind: state, use: p }\n deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000  serves: none } }`;
     const { doc } = await parseString(src2);
     return (
       doc.parseResult.lexerErrors.length + doc.parseResult.parserErrors.length === 0 &&

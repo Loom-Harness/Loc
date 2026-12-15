@@ -1213,7 +1213,8 @@ describe(".NET generator", () => {
           contexts: [Orders]
           port: 8080
           auth: required
-        }
+          serves: none
+}
       }
     `;
 
@@ -1230,7 +1231,8 @@ describe(".NET generator", () => {
           platform: dotnet
           contexts: [Orders]
           port: 8080
-        }
+          serves: none
+}
       }
     `;
 
@@ -1273,7 +1275,8 @@ describe(".NET generator", () => {
             repository Orders for Order { }
           }
         }
-        deployable api { platform: dotnet contexts: [Orders] port: 8080 auth: required }
+        deployable api { platform: dotnet contexts: [Orders] port: 8080 auth: required   serves: none
+}
       }
     `;
 
@@ -1371,7 +1374,8 @@ describe(".NET generator", () => {
     }
           }
         }
-        deployable api { platform: dotnet, contexts: [Orders], port: 8080, auth: required }
+        deployable api { platform: dotnet, contexts: [Orders], port: 8080, auth: required   serves: none
+}
       }
     `;
 
@@ -1509,7 +1513,8 @@ describe(".NET generator", () => {
           contexts: [Orders]
           port: 8080
           auth: required
-        }
+          serves: none
+}
       }
     `;
 
@@ -1730,7 +1735,8 @@ describe(".NET generator", () => {
           }
           storage pg { type: postgres }
           resource st { for: Roster, kind: state, use: pg }
-          deployable api { platform: dotnet  contexts: [Roster]  dataSources: [st]  port: 8080 }
+          deployable api { platform: dotnet  contexts: [Roster]  dataSources: [st]  port: 8080   serves: none
+}
         }
       `);
       const read = [...files]

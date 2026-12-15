@@ -76,7 +76,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000   serves: none
+}
 }`;
 
 describe("table step — workflow and projection renames", () => {
@@ -133,7 +134,7 @@ system Shop {
   storage pg { type: postgres }
   resource sa { for: A, kind: state, use: pg }
   resource sb { for: B, kind: state, use: pg }
-  deployable api { platform: node, contexts: [A, B], dataSources: [sa, sb], port: 3000 }
+  deployable api { platform: node, contexts: [A, B], dataSources: [sa, sb], port: 3000  serves: none }
 }`;
 };
 
@@ -295,7 +296,7 @@ system Rent {
   storage pg { type: postgres }
   resource sl { for: Leases, kind: state, use: pg }
   resource sg { for: Ledgers, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Leases, Ledgers], dataSources: [sl, sg], port: 3000 }
+  deployable api { platform: node, contexts: [Leases, Ledgers], dataSources: [sl, sg], port: 3000  serves: none }
 }`;
 };
 
@@ -465,9 +466,9 @@ describe("table step — target resolution (phase ⑦)", () => {
   it("a move between contexts on deployables on different storages", async () => {
     const src = SPLIT("Archive")
       .replace(
-        `deployable api { platform: node, contexts: [A, B], dataSources: [sa, sb], port: 3000 }`,
-        `deployable api { platform: node, contexts: [A], dataSources: [sa], port: 3000 }
-  deployable archive { platform: node, contexts: [B], dataSources: [sb], port: 3001 }`,
+        `deployable api { platform: node, contexts: [A, B], dataSources: [sa, sb], port: 3000  serves: none }`,
+        `deployable api { platform: node, contexts: [A], dataSources: [sa], port: 3000  serves: none }
+  deployable archive { platform: node, contexts: [B], dataSources: [sb], port: 3001  serves: none }`,
       )
       .replace(
         "resource sb { for: B, kind: state, use: pg }",
@@ -482,9 +483,9 @@ describe("table step — target resolution (phase ⑦)", () => {
     // One storage names the server; each deployable still has a database of
     // its own, which never held the other's tables.
     const src = SPLIT("Archive").replace(
-      `deployable api { platform: node, contexts: [A, B], dataSources: [sa, sb], port: 3000 }`,
-      `deployable api { platform: node, contexts: [A], dataSources: [sa], port: 3000 }
-  deployable archive { platform: node, contexts: [B], dataSources: [sb], port: 3001 }`,
+      `deployable api { platform: node, contexts: [A, B], dataSources: [sa, sb], port: 3000  serves: none }`,
+      `deployable api { platform: node, contexts: [A], dataSources: [sa], port: 3000  serves: none }
+  deployable archive { platform: node, contexts: [B], dataSources: [sb], port: 3001  serves: none }`,
     );
     expect(await irCodes(`${src}\nmigration "m" { A.Note -> B.Note }`)).toEqual([
       "loom.migration-move-across-databases",

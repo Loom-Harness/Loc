@@ -23,7 +23,8 @@ describe("NumberField + Loader primitives", () => {
             body:  NumberField { "Quantity", bind: qty }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -53,7 +54,8 @@ describe("NumberField + Loader primitives", () => {
             body:  NumberField { "Price", bind: price }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -80,7 +82,8 @@ describe("NumberField + Loader primitives", () => {
             body:  NumberField { "Bare" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -108,7 +111,8 @@ describe("NumberField + Loader primitives", () => {
             body:  loading ? Loader {} : Heading { "Done" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -135,7 +139,8 @@ describe("NumberField + Loader primitives", () => {
             body:  Loader { size: "lg" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine

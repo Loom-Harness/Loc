@@ -32,7 +32,8 @@ const BUTTON_SOURCE = `
     }
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
-    deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 8080 }
+    deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 8080   serves: none
+}
     deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3004 }
   }
 `;
@@ -106,7 +107,8 @@ const INLINE_SOURCE = `
     }
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
-    deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 8080 }
+    deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 8080   serves: none
+}
     deployable web { platform: web design: angularMaterial, targets: api, ui: Web, port: 3004 }
   }
 `;

@@ -28,7 +28,8 @@ describe("match expression in body position", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web { platform: web design: mantine, targets: api, ui: W, port: 3001 }
       }
     `);

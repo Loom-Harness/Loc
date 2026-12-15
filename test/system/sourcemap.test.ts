@@ -168,7 +168,7 @@ const DEPLOYABLES: Record<Backend, string> = {
     "  deployable pythonApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }",
   java: "  deployable javaApi { platform: java contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8081 }",
   elixir:
-    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi port: 4000 }",
+    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi port: 4000  serves: none }",
 };
 
 const sourceOn = (platform: Backend): string => `${HEAD}\n${DEPLOYABLES[platform]}\n}\n`;

@@ -37,7 +37,8 @@ system Sys {
     contexts: [Orders]
     dataSources: [ordersState]
     port: 5000
-  }
+    serves: none
+}
 }
 `;
 
@@ -131,7 +132,8 @@ describe("efcore PersistenceAdapter (real)", () => {
         }
         storage primary { type: postgres }
         resource catState { for: Catalog, kind: state, use: primary }
-        deployable api { platform: dotnet contexts: [Catalog] dataSources: [catState] port: 5000 }
+        deployable api { platform: dotnet contexts: [Catalog] dataSources: [catState] port: 5000   serves: none
+}
       }`;
     const loom = enrichLoomModel(lowerModel(await parseValid(RICH)));
     const sys = loom.systems[0]!;

@@ -142,7 +142,7 @@ ${agg}
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000 }
+  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000  serves: none }
 }`;
 
 /** A frontend SPA deployable that declares no `ui:` — the four
@@ -157,7 +157,7 @@ system P {
   } }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000  serves: none }
   deployable web { platform: ${platform}${designClauseFor(platform)} targets: api port: 3001 }
 }`;
 
@@ -583,7 +583,7 @@ system S {
   resource os { for: Ordering, kind: state, use: pg }
   resource bs { for: Billing, kind: state, use: pg }
   deployable api { platform: node, contexts: [Ordering${remote ? "" : ", Billing"}], dataSources: [os${remote ? "" : ", bs"}], port: 3000 }
-  ${remote ? "deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001 }" : ""}
+  ${remote ? "deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001  serves: none }" : ""}
 }`;
 
 const FIRING_FIXTURES: Record<string, string> = {
@@ -975,7 +975,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 auth: required   serves: none
+}
 }`,
 
   // An `oidc { … }` block with no `audience:` — the verifier then validates
@@ -1081,7 +1082,8 @@ system S {
   resource cState { for: C, kind: state, use: primary }
   resource cCache { for: C, kind: cache, use: hot }
   deployable api { platform: node, contexts: [C], dataSources: [cState, cCache], serves: A, port: 3000 }
-  deployable worker { platform: python, contexts: [C], dataSources: [cState], port: 3001 }
+  deployable worker { platform: python, contexts: [C], dataSources: [cState], port: 3001   serves: none
+}
 }
 `,
   // `toBeCached()` needs a by-id api read of an aggregate the target caches;
@@ -1505,11 +1507,11 @@ system S {
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
   "loom.datasource-context-unlisted": topology(
-    "deployable api2 { platform: node contexts: [Orders] dataSources: [st, other] port: 3002 }",
+    "deployable api2 { platform: node contexts: [Orders] dataSources: [st, other] port: 3002  serves: none }",
     { secondContext: true },
   ),
   "loom.datasource-duplicate": topology(
-    "deployable api2 { platform: node contexts: [Orders] dataSources: [st, st2] port: 3002 }",
+    "deployable api2 { platform: node contexts: [Orders] dataSources: [st, st2] port: 3002  serves: none }",
     { duplicateResource: true },
   ),
   "loom.datasource-multiple-storages": `
@@ -1615,7 +1617,7 @@ system P {
     { ui: true },
   ),
   "loom.design-pack-ignored": topology(
-    "deployable api2 { platform: node contexts: [Orders] dataSources: [st] design: mantine port: 3002 }",
+    "deployable api2 { platform: node contexts: [Orders] dataSources: [st] design: mantine port: 3002  serves: none }",
   ),
   // Driven with the CLI's disk-backed pack reader (see FIXTURE_HOST_OPTIONS):
   // the path names no directory, so the pack has no `pack.json`.
@@ -1788,7 +1790,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4103 }
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4103   serves: none
+}
   test e2e "t" against d {
     let w = api.widgets.create({ code: "W-1", qty: "not-a-number" })
   }
@@ -1806,7 +1809,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100 }
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100   serves: none
+}
   test e2e "t" against d {
     let n = api.notes.create({ text: "a" })
     api.notes.update(n, { text: "b" }, { version: 1 })
@@ -1820,7 +1824,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4102 }
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4102   serves: none
+}
   test e2e "t" against d {
     let w = api.widgets.create({ code: "W-1" })
   }
@@ -1850,7 +1855,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104 }
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104   serves: none
+}
   test e2e "t" against d {
     let w = api.widgets.create({ code: "W-1" })
     let bs = api.board.list(w)
@@ -1907,7 +1913,8 @@ system S {
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+}
   deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 
   test e2e "a ui body cannot assert an absence" against webApp {
@@ -1935,7 +1942,8 @@ system S {
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+}
   deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 
   test e2e "a ui body cannot pin a status" against webApp {
@@ -1968,7 +1976,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4101 }
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4101   serves: none
+}
   test e2e "t" against d {
     let w = api.widgets.create({ kode: "W-1" })
   }
@@ -1981,7 +1990,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104 }
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104   serves: none
+}
   test e2e "t" against d {
     let ws = api.widgets.all({ pgae: 2 })
   }
@@ -1994,7 +2004,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104 }
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104   serves: none
+}
   test e2e "t" against d {
     let w = api.widgets.create({ code: "W-1" })
     let g = api.widgets.getById(w)
@@ -2018,7 +2029,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100 }
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100   serves: none
+}
   test e2e "t" against d {
     let p = api.products.create({ sku: "W-1" })
     expect(p.sku).toBe("W-1")
@@ -2086,7 +2098,8 @@ system P {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] port: 4000 }
+  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] port: 4000   serves: none
+}
 }`,
   // F-009: under the RECOMMENDED `denyByDefault`, the synthesised
   // `GET /api/secrets/{id}` carries no gate on any backend and nothing said
@@ -2112,7 +2125,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents contexts: [Shop] dataSources: [st] port: 4000 }
+  deployable api { platform: elixir design: coreComponents contexts: [Shop] dataSources: [st] port: 4000   serves: none
+}
 }`,
 
   // A guard inside a statement-`match` arm of an operation an elixir
@@ -2133,7 +2147,8 @@ system P {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] port: 4000 }
+  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] port: 4000   serves: none
+}
 }`,
   "loom.emit-field-missing": orderOps("operation p() { emit Bumped { by: 1 } }"),
   "loom.emit-field-type": orderOps('operation p() { emit Bumped { by: "no", note: "n" } }'),
@@ -2301,7 +2316,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
 }`,
   // A part `derived` reading a nested part's masked member: the part's own
   // projection knows only its own masks.
@@ -2321,7 +2337,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
 }`,
   // A payload field has no serializer of its own: masks come from the aggregate.
   "loom.field-mask-on-payload": `
@@ -2334,7 +2351,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
 }`,
   // A value object has no read boundary of its own, so its field cannot be masked.
   "loom.field-mask-on-value-object": `
@@ -2347,7 +2365,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
 }`,
   "loom.field-mask-principal-without-auth": deployed(`      aggregate Order {
         code: string
@@ -2368,7 +2387,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
 }`,
   // A FOURTH of the same shape, found by reading `validateFieldMask` for the
   // `anyBackend` arm rather than trusting `FIELD_MASK_BACKENDS` (which does
@@ -2609,7 +2629,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080   serves: none
+}
 }`,
   // A handler `return` nested in a branch would not stop the statements after
   // it; only a trailing single-row guard may hold one.
@@ -2760,7 +2781,8 @@ system P {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+}
   deployable app { platform: web design: mantine targets: api ui: WebApp port: 3001 }
 }`,
 
@@ -3059,8 +3081,10 @@ migration "fill-code" { Order.code = label.toUpper() }`,
 system S {
   subdomain D1 { context A { aggregate Keep with crudish { name: string }  repository Keeps for Keep } }
   subdomain D2 { context B { aggregate Note with crudish { name: string }  repository Notes for Note } }
-  deployable one { platform: node, contexts: [A], port: 3000 }
-  deployable two { platform: node, contexts: [B], port: 3001 }
+  deployable one { platform: node, contexts: [A], port: 3000   serves: none
+}
+  deployable two { platform: node, contexts: [B], port: 3001   serves: none
+}
 }
 migration "m" { A.Note -> B.Note }`,
   "loom.migration-step-ambiguous": `
@@ -3246,7 +3270,8 @@ system P {
   } }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node { persistence: mikroorm } contexts: [Orders] dataSources: [st] port: 3000 }
+  deployable d { platform: node { persistence: mikroorm } contexts: [Orders] dataSources: [st] port: 3000   serves: none
+}
 }`,
   // `OperationForm { of:, op: }` names no record, so every frontend targets the
   // page's route `:id` — on a route that declares none it submits an empty id.
@@ -3292,7 +3317,8 @@ system OrgCtx {
   }
   storage primary { type: postgres }
   resource b { for: Books, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Books], dataSources: [b], port: 3000 }
+  deployable api { platform: node, contexts: [Books], dataSources: [b], port: 3000   serves: none
+}
 }`,
   // M-T3.6 items 3+5 — `organizationContext` has exactly one member, `.orgPath`.
   // Any other shape is refused by name (the operating org's id is not
@@ -3316,7 +3342,8 @@ system OrgCtx {
   }
   storage primary { type: postgres }
   resource b { for: Books, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Books], dataSources: [b], auth: required, port: 3000 }
+  deployable api { platform: node, contexts: [Books], dataSources: [b], auth: required, port: 3000   serves: none
+}
 }`,
 
   // Two `CreateForm`s on ONE page, over DIFFERENT aggregates.  React/Svelte
@@ -3470,7 +3497,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080   serves: none
+}
 }`,
   // A `paged` queryHandler over a named RETRIEVAL — no backend emits it (item 7
   // of the 2026-09-28 eval-closure review: it used to crash `generate`).
@@ -3526,7 +3554,7 @@ system S {
   ui WebApp with scaffold(subdomains: [Sub]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000  serves: none }
   deployable web { platform: reactt, targets: api, ui: WebApp, port: 3001 }
 }`,
   // Only a command or query record may name a field `id`.
@@ -3539,7 +3567,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080   serves: none
+}
 }`,
   // A response record field must name a readable member of its aggregate.
   "loom.payload-response-field": `
@@ -3552,7 +3581,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
 }`,
   "loom.persisted-table-collision": repoOnly(`    aggregate Sweep with crudish { at: datetime }
     repository Sweeps for Sweep
@@ -3605,7 +3635,8 @@ system S {
   storage pg { type: postgres }
   resource st { for: A, kind: state, use: pg }
   resource st2 { for: B, kind: state, use: pg }
-  deployable api { platform: node contexts: [A, B] dataSources: [st, st2] port: 3000 auth: required }
+  deployable api { platform: node contexts: [A, B] dataSources: [st, st2] port: 3000 auth: required   serves: none
+}
 }`,
   // `own` on an aggregate without `auditable`.
   "loom.policy-own-no-creator": `
@@ -4189,7 +4220,8 @@ system S {
   } }
   storage pg { type: postgres, connection: env("DB_URL") }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+}
 }`,
 
   // Three rules, nine sites: the kind must suit the storage's type, a knob
@@ -4221,7 +4253,8 @@ system S {
   storage files { type: localDisk }
   resource st { for: C, kind: state, use: pg }
   resource Blobs { for: C, kind: objectStore, use: files }
-  deployable api { platform: node contexts: [C] dataSources: [st, Blobs] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st, Blobs] port: 3000   serves: none
+}
 }`,
 
   // A resource handle is ambient over the whole context, but only the
@@ -4518,14 +4551,21 @@ system S {
   resource caState { for: Ca, kind: state, use: pg }
   resource cbState { for: Cb, kind: state, use: pg }
   deployable be { platform: node contexts: [Cb] dataSources: [cbState] serves: AApi port: 3000 }
-  deployable ab { platform: node contexts: [Ca] dataSources: [caState] port: 3001 }
+  deployable ab { platform: node contexts: [Ca] dataSources: [caState] port: 3001   serves: none
+}
 }`,
   "loom.serves-duplicate-api": topology(
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st] serves: [OrdersApi, OrdersApi] port: 3002 }",
   ),
+  "loom.serves-none-with-apis": topology(
+    "deployable api2 { platform: node contexts: [Orders] dataSources: [st] serves: none serves: OrdersApi port: 3002 }",
+  ),
   "loom.serves-on-frontend": topology(
     "deployable web { platform: web design: mantine targets: api ui: WebApp serves: OrdersApi port: 3001 }",
     { ui: true },
+  ),
+  "loom.serves-required": topology(
+    "deployable api2 { platform: node contexts: [Orders] dataSources: [st] port: 3002  serves: none }",
   ),
   // Two apis scaffolding one subdomain, served by the deployable hosting it.
   "loom.serves-route-duplicate": `
@@ -4589,8 +4629,10 @@ system S {
   }
   storage pg { type: postgres }
   resource a { for: A, kind: state, use: pg }
-  deployable da { platform: node, contexts: [A], dataSources: [a], port: 3000, auth: required }
-  deployable db { platform: node, contexts: [B], port: 3001, auth: required }
+  deployable da { platform: node, contexts: [A], dataSources: [a], port: 3000, auth: required   serves: none
+}
+  deployable db { platform: node, contexts: [B], port: 3001, auth: required   serves: none
+}
 }`,
   "loom.shareable-no-tenancy": `
 context C {
@@ -4687,7 +4729,8 @@ system S {
   } }
   storage pg { type: postgress }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000   serves: none
+}
 }`,
   // A store field's default is evaluated when the store is created, so on the
   // JS-family store renderer it must be a constant: a call is refused.
@@ -4802,7 +4845,7 @@ system GridOnFlutter {
   deployable web { platform: flutter, targets: api, port: 3001, ui: WebApp { Sales: api } }
 }`,
   "loom.targets-misplaced": topology(
-    "deployable api2 { platform: node targets: api contexts: [Orders] dataSources: [st] port: 3002 }",
+    "deployable api2 { platform: node targets: api contexts: [Orders] dataSources: [st] port: 3002  serves: none }",
   ),
 
   // F-005: a one-word `ignoring tenantOwned` on an UNGATED query-time
@@ -5004,7 +5047,8 @@ system Billder {
   }
   storage primary { type: postgres }
   resource b { for: Accounts, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Accounts], dataSources: [b], auth: required, port: 3000 }
+  deployable api { platform: node, contexts: [Accounts], dataSources: [b], auth: required, port: 3000   serves: none
+}
 }`,
   // `as tenant` in a reaction to a tenant event.
   "loom.tenant-scope-outside-tenantless": `
@@ -5391,7 +5435,7 @@ system S {
   ),
   "loom.ui-binding-source-not-serving": topology(
     `
-  deployable plain { platform: node contexts: [Orders] dataSources: [st] port: 3002 }
+  deployable plain { platform: node contexts: [Orders] dataSources: [st] port: 3002  serves: none }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: plain } port: 3001 }`,
     { ui: true, uiApiParam: true },
   ),
@@ -5412,7 +5456,8 @@ system P {
   ui WebApp { }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node contexts: [Orders] dataSources: [st] ui: WebApp port: 3000 }
+  deployable api { platform: node contexts: [Orders] dataSources: [st] ui: WebApp port: 3000   serves: none
+}
 }`,
   "loom.ui-body-feature-unsupported": flutterUi(
     `    page Detail(id: Order id) {
@@ -5980,7 +6025,8 @@ system S {
   }
   storage pg { type: postgres }
   resource cs { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [cs], port: 3000 }
+  deployable d { platform: node, contexts: [C], dataSources: [cs], port: 3000   serves: none
+}
 }`,
   // An event-sourced workflow with only a command-triggered create and no
   // id-shaped state field: its event stream has no key, so it is refused even
@@ -6114,7 +6160,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000   serves: none
+}
 }`,
   "loom.workflow-inline-repository-call":
     repoOnly(`    aggregate Thing with crudish { name: string  otherId: Other id }

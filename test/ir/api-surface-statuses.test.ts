@@ -50,7 +50,7 @@ ${ctxBody}
   api SalesApi from D ${apiBody}
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000 }
+  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000  serves: none }
 }
 `;
 
@@ -231,7 +231,8 @@ system P {
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000 }
+  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000   serves: none
+}
 }
 `);
     const ops = deriveContextOperations(orders(model));

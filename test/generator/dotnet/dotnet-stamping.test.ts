@@ -125,7 +125,8 @@ system PS {
   storage primary { type: postgres }
   resource so { for: Orgs, kind: state, use: primary }
   resource st { for: Shop, kind: state, use: primary }
-  deployable api { platform: dotnet, contexts: [Orgs, Shop], dataSources: [so, st], auth: required, port: 8081 }
+  deployable api { platform: dotnet, contexts: [Orgs, Shop], dataSources: [so, st], auth: required, port: 8081   serves: none
+}
 }
 `;
     const files = await generateSystemFiles(twoCaps);

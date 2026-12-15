@@ -67,6 +67,7 @@ const sys = (orderDecl: string, body: string, opts: { extra?: string; repo?: str
       contexts: [Sales]
       dataSources: [st]
       port: 4000
+    serves: none
     }
     test e2e "t" against d {
       ${body}
@@ -198,7 +199,8 @@ const uiSys = (orderDecl: string, body: string) => `
       contexts: [Sales]
       dataSources: [st]
       port: 4300
-    }
+      serves: none
+}
     ui W with scaffold(subdomains: [D]) { }
     deployable web { platform: web design: mantine, targets: api, ui: W, port: 4301 }
     test e2e "t" against web {

@@ -73,8 +73,10 @@ system Shop {
   }
   storage pg { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: pg }
-  deployable honoApi { platform: node, contexts: [Ordering], dataSources: [ordersState], port: 3000 }
-  deployable dotnetApi { platform: dotnet, contexts: [Ordering], dataSources: [ordersState], port: 8080 }
+  deployable honoApi { platform: node, contexts: [Ordering], dataSources: [ordersState], port: 3000   serves: none
+}
+  deployable dotnetApi { platform: dotnet, contexts: [Ordering], dataSources: [ordersState], port: 8080   serves: none
+}
 }
 `;
     expect(await provErrors(src)).toEqual([]);

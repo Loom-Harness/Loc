@@ -152,7 +152,8 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Probes, kind: state, use: pg }
-  deployable api { platform: dotnet contexts: [Probes] dataSources: [st] port: 3000 }
+  deployable api { platform: dotnet contexts: [Probes] dataSources: [st] port: 3000   serves: none
+}
 }
 `);
     const key = dotnetPaths(files, "Domain/Probes/Probe.cs")[0];

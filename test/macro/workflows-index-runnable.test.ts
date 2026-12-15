@@ -21,7 +21,7 @@ const SYS = (opts: { withCommand: boolean; framework: string; design: string }) 
     ui W with scaffold(subdomains: [S]) { framework: ${opts.framework} }
     storage primary { type: postgres }
     resource a { for: A, kind: state, use: primary }
-    deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000 }
+    deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000  serves: none }
     deployable web { platform: web, targets: api, ui: W, port: 3001, design: ${opts.design} }
   }
 `;

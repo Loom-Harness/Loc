@@ -38,7 +38,8 @@ const ONE_ADVISORY = `system S {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000   serves: none
+}
 }
 `;
 

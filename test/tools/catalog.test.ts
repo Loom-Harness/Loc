@@ -79,7 +79,8 @@ describe("agent-tool catalog", () => {
   subdomain M { context Sales { aggregate Order { total: int  note: string internal } } }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable api { platform: node contexts: [Sales] dataSources: [st] port: 8080 }
+  deployable api { platform: node contexts: [Sales] dataSources: [st] port: 8080   serves: none
+}
 }`;
     const mv = (await callTool("loom_read_model", { source })) as ModelView;
     const order = mv.systems.flatMap((s) => s.aggregates).find((a) => a.name === "Order");
@@ -152,7 +153,8 @@ describe("agent-tool catalog", () => {
     const v1 = `system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Sales], dataSources: [st] }
+  deployable api { platform: node, contexts: [Sales], dataSources: [st]   serves: none
+}
   subdomain Selling { context Sales {
     aggregate Order with crudish { reference: string }
     repository Orders for Order { }
@@ -177,7 +179,8 @@ describe("agent-tool catalog", () => {
     const source = `system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Sales], dataSources: [st] }
+  deployable api { platform: node, contexts: [Sales], dataSources: [st]   serves: none
+}
   subdomain Selling { context Sales {
     aggregate Order with crudish { reference: string }
     repository Orders for Order { }
@@ -195,7 +198,8 @@ describe("agent-tool catalog", () => {
     const v1 = `system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Sales], dataSources: [st] }
+  deployable api { platform: node, contexts: [Sales], dataSources: [st]   serves: none
+}
   subdomain Selling { context Sales {
     aggregate Order with crudish { reference: string }
     repository Orders for Order { }
@@ -225,7 +229,7 @@ describe("agent-tool catalog", () => {
     const shop = (fields: string) => `system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Sales], dataSources: [st] }
+  deployable api { platform: node, contexts: [Sales], dataSources: [st]  serves: none }
   subdomain Selling { context Sales {
     aggregate Order with crudish { ${fields} }
     repository Orders for Order { }

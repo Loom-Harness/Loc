@@ -48,7 +48,8 @@ describe("playground project loader (VFS-backed)", () => {
         import "./orders.ddd"
         system Shop {
           subdomain M { }
-          deployable api { platform: node, contexts: [Orders] }
+          deployable api { platform: node, contexts: [Orders]   serves: none
+}
         }
       `,
       "/workspace/shared/money.ddd": `

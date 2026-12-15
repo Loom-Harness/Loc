@@ -516,7 +516,8 @@ describe("Model v2 — view-graph per level", () => {
   }
   ui Web {
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+}
   deployable webApp { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
 }`;
     const g = buildViewGraph(parse(SRC_D), [{ kind: "system", name: "S" }]);

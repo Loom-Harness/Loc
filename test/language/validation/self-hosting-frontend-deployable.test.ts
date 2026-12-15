@@ -27,7 +27,7 @@ describe("validator: self-hosting frontend deployables require `ui:`", () => {
     const { errors } = await parseString(`
       system S {
         ${BASE}
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
         deployable web { platform: feliz design: corporate, targets: api, port: 3005 }
       }
     `);
@@ -43,7 +43,7 @@ describe("validator: self-hosting frontend deployables require `ui:`", () => {
     const { errors } = await parseString(`
       system S {
         ${BASE}
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
         deployable web { platform: flutter, targets: api, port: 3006 }
       }
     `);
@@ -61,7 +61,7 @@ describe("validator: self-hosting frontend deployables require `ui:`", () => {
       system S {
         ${BASE}
         ui WebApp { }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
         deployable web { platform: feliz design: corporate, targets: api, ui: WebApp, port: 3005 }
       }
     `);
@@ -73,7 +73,7 @@ describe("validator: self-hosting frontend deployables require `ui:`", () => {
       system S {
         ${BASE}
         ui WebApp { }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
         deployable web { platform: flutter, targets: api, ui: WebApp, port: 3006 }
       }
     `);
@@ -87,7 +87,7 @@ describe("validator: Rule 3 ui-mount menu is derived from the descriptor table",
       system S {
         ${BASE}
         ui WebApp { }
-        deployable api { platform: node, contexts: [C], ui: WebApp, port: 3000 }
+        deployable api { platform: node, contexts: [C], ui: WebApp, port: 3000  serves: none }
       }
     `);
     const rule3 = errors.find((e) => /only valid on platforms that mount a UI/.test(e));

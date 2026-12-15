@@ -28,7 +28,8 @@ const SOURCE = `
     }
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
-    deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000 }
+    deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000   serves: none
+}
     deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3003 }
   }
 `;

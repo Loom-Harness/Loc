@@ -29,7 +29,8 @@ const MODEL = `system Shop {
   deployable api {
     platform: dotnet
     contexts: [Orders]
-  }
+    serves: none
+}
 }`;
 
 describe("NodeKindProvider — symbol kinds", () => {

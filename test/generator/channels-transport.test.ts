@@ -49,8 +49,10 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable salesApi { platform: node contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
-  deployable shipApi  { platform: node contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
+  deployable salesApi { platform: node contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000   serves: none
+}
+  deployable shipApi  { platform: node contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001   serves: none
+}
 }
 `;
 
@@ -155,7 +157,8 @@ system Bare {
   }
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000   serves: none
+}
 }
 `;
     const files = await generateSystemFiles(bare);

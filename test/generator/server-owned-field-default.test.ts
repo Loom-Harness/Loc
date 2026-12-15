@@ -48,7 +48,8 @@ system D2 {
   }
   storage primary { type: postgres }
   resource s { for: D, kind: state, use: primary }
-  deployable nodeApi { platform: node contexts: [D], dataSources: [s], port: 3000 }
+  deployable nodeApi { platform: node contexts: [D], dataSources: [s], port: 3000   serves: none
+}
 }
 `;
 

@@ -40,6 +40,7 @@ const SRC = `
       contexts: [Sales]
       dataSources: [salesState]
       port: 3000
+    serves: none
     }
   }
 `;

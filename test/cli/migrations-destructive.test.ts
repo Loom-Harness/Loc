@@ -40,7 +40,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000   serves: none
+}
 }
 `;
 
@@ -55,7 +56,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000   serves: none
+}
 }
 `;
 

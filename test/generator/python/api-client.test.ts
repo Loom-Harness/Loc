@@ -53,7 +53,8 @@ system Acme {
   }
   deployable shippingSvc {
     platform: python contexts: [Shipping] dataSources: [shippingState, orders] port: 3001
-  }
+    serves: none
+}
 }
 `;
 }
@@ -102,7 +103,8 @@ system Acme {
   }
   deployable shippingSvc {
     platform: python contexts: [Shipping] dataSources: [shippingState, orders] port: 3001
-  }
+    serves: none
+}
 }
 `;
 }

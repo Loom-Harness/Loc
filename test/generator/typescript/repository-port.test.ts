@@ -20,7 +20,8 @@ const SRC = `
     }}
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable web { platform: node  contexts: [C]  dataSources: [cState]  port: 3000 }
+    deployable web { platform: node  contexts: [C]  dataSources: [cState]  port: 3000   serves: none
+}
   }
 `;
 

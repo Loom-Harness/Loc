@@ -107,7 +107,8 @@ system S {
   }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Shop], dataSources: [st], port: 3000, auth: required }
+  deployable api { platform: node, contexts: [Shop], dataSources: [st], port: 3000, auth: required   serves: none
+}
 }`);
     const mw = files.get("api/platform/auth/middleware.ts") ?? "";
     const sp = mw.slice(mw.indexOf("export function systemPrincipal"));

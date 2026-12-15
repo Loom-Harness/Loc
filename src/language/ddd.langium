@@ -371,8 +371,9 @@ Deployable:
           | ('apps' '{' apps+=GatewayApp* '}' ','?)
           | ('targets' ':' targets=[Deployable:LooseName] ','?)
             // Explicit api composition. Backend deployables declare which
-            // contracts they serve via `serves:`.
-          | ('serves' ':' ('[' serves+=[Api:ID] (',' serves+=[Api:ID])* ','? ']' | serves+=[Api:ID]) ','?)
+            // contracts they serve via `serves:`; `serves: none` says the
+            // deployable serves no api (a consumer or listener).
+          | ('serves' ':' (servesNone?='none' | '[' serves+=[Api:ID] (',' serves+=[Api:ID])* ','? ']' | serves+=[Api:ID]) ','?)
             // UI binding — references a `ui { ... }` block at system scope:
             //   ui: WebApp                            // sugar — no params
             //   ui: WebApp { Sales: salesApi, ... }   // compose-block
@@ -2350,7 +2351,7 @@ SoftKeywordsExceptSort returns string:
       | 'internal' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyed'
       | 'keyPrefix' | 'kind' | 'label' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
       | 'mailer' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
-      | 'modules' | 'money' | 'node' | 'objectStore' | 'observe' | 'of' | 'ogImage' | 'oidc'
+      | 'modules' | 'money' | 'node' | 'none' | 'objectStore' | 'observe' | 'of' | 'ogImage' | 'oidc'
       | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent'
       | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'phoenixLiveView' | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'

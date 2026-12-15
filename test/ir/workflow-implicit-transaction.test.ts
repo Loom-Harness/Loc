@@ -36,7 +36,8 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000   serves: none
+}
 }`;
 
 /** The corpus fixture whose `touchNotes` re-checks a held row's write scope. */

@@ -17,7 +17,8 @@ const MODEL = `system Shop {
     event Placed { at: int }
     repository Orders for Order {}
   }
-  deployable api { platform: dotnet contexts: [Sales] }
+  deployable api { platform: dotnet contexts: [Sales]   serves: none
+}
 }`;
 
 /** A ui with a nested area — the shape the outline used to be blind to.  Pages
@@ -37,7 +38,8 @@ const UI_MODEL = `system Shop {
       }
     }
   }
-  deployable api { platform: dotnet contexts: [Sales] }
+  deployable api { platform: dotnet contexts: [Sales]   serves: none
+}
 }`;
 
 describe("buildOutline — comprehensive addressing", () => {

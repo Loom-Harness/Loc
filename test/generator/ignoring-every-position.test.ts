@@ -301,7 +301,8 @@ system S {
   }}
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000 }
+  deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000   serves: none
+}
 }`;
 
 describe("domainService — a widened list read runs its own retrieval, on every backend", () => {

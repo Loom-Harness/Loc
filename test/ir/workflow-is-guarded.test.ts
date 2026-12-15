@@ -24,7 +24,8 @@ const model = (body: string) => `
     }
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
-    deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required }
+    deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required   serves: none
+}
   }
 `;
 

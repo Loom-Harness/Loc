@@ -16,7 +16,8 @@ const shop = (v2: boolean) => `system Market {
   }}
   storage primary { type: postgres }
   resource storeState { for: Store, kind: state, use: primary${v2 ? ", index: [Order.status]" : ""} }
-  deployable api { platform: node, contexts: [Store], dataSources: [storeState], port: 3000 }
+  deployable api { platform: node, contexts: [Store], dataSources: [storeState], port: 3000   serves: none
+}
 }
 `;
 

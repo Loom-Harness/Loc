@@ -74,7 +74,8 @@ system X {
   } }
   storage p { type: postgres }
   resource s { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [s], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [s], port: 3000   serves: none
+}
 }`;
   async function errors(body: string) {
     const { model: m } = await parseString(model(body), { validate: false });
@@ -114,7 +115,8 @@ system X {
   } }
   storage p { type: postgres }
   resource s { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [s], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [s], port: 3000   serves: none
+}
 }`;
   async function errors(body: string) {
     const { model: m } = await parseString(model(body), { validate: false });

@@ -121,7 +121,8 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: eventLog, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  port: 8080   serves: none
+}
 }`;
 
   it("accepts persistedAs: eventLog and emits the MikroORM event store", async () => {
@@ -1306,7 +1307,8 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
   storage pg { type: postgres }
   resource sq { for: O, kind: eventLog, use: pg }
   resource pl { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [sq, pl]  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [sq, pl]  port: 8080   serves: none
+}
 }`;
 
   it("no longer rejects an Id[] reference collection on an event-sourced aggregate", async () => {
@@ -1355,7 +1357,8 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
   }
   storage pg { type: postgres }
   resource ol { for: O, kind: eventLog, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [ol]  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [ol]  port: 8080   serves: none
+}
 }`;
 
   it("no longer rejects nested contained parts on an event-sourced aggregate", async () => {

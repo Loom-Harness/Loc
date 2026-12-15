@@ -23,7 +23,8 @@ describe("docs/datasources.md", () => {
         resource cState { for: C, kind: state, use: pg }
         deployable api {
           platform: node, contexts: [C], dataSources: [cState], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const md = renderDataSourcesMd(sys);
@@ -39,7 +40,8 @@ describe("docs/datasources.md", () => {
         deployable api {
           platform: node, contexts: [Orders],
           dataSources: [ordersState], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const md = renderDataSourcesMd(sys);
@@ -58,7 +60,8 @@ describe("docs/datasources.md", () => {
         deployable api {
           platform: node, contexts: [CustomerOrders],
           dataSources: [s], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const md = renderDataSourcesMd(sys);
@@ -73,7 +76,8 @@ describe("docs/datasources.md", () => {
         resource s { for: C, kind: state, use: pg, schema: "legacy_app" }
         deployable api {
           platform: node, contexts: [C], dataSources: [s], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const md = renderDataSourcesMd(sys);
@@ -92,7 +96,8 @@ describe("docs/datasources.md", () => {
         deployable api {
           platform: node, contexts: [C],
           dataSources: [cState, cCache], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const md = renderDataSourcesMd(sys);
@@ -113,7 +118,8 @@ describe("docs/datasources.md", () => {
         deployable api {
           platform: node, contexts: [A, B],
           dataSources: [aState, bState], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const md = renderDataSourcesMd(sys);
@@ -130,7 +136,8 @@ describe("docs/datasources.md", () => {
         resource s { for: C, kind: state, use: pg }
         deployable api {
           platform: node, contexts: [C], dataSources: [s], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const md = renderDataSourcesMd(sys);
@@ -146,7 +153,8 @@ describe("docs/datasources.md", () => {
         resource extra { for: C, kind: cache, use: pg }
         deployable api {
           platform: node, contexts: [C], dataSources: [s], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const md = renderDataSourcesMd(sys);
@@ -162,7 +170,8 @@ describe("docs/datasources.md", () => {
         resource s { for: C, kind: state, use: pg }
         deployable api {
           platform: node, contexts: [C], dataSources: [s], port: 3000
-        }
+          serves: none
+}
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }
     `);

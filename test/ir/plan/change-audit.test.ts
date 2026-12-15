@@ -35,6 +35,7 @@ system S {
     dataSources: [ordersState]
     port: 4000
     auth: required
+  serves: none
   }
 }`;
 

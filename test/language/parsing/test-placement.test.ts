@@ -64,7 +64,8 @@ describe("parse: test placement (`for` head + hoisted positions)", () => {
     const { model, errors } = await parseString(`
       system S {
         subdomain M { context C { aggregate Order { code: string } } }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         test e2e "round trip" against api { expect(1).toBe(1) }
       }
       test "unit at root" for Order { expect(1).toBe(1) }

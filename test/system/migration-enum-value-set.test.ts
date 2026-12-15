@@ -47,7 +47,7 @@ const NODE = (decl: string, field: string) => `system M {
     repository Appts for Appt { }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000  serves: none }
 }`;
 
 const ENUM3 = "enum Skill { physio, gp, dentist }";
@@ -97,7 +97,7 @@ describe("an enum's value set reaches the schema", () => {
         repository Appts for Appt { }
       } }
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-      deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 }
+      deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000  serves: none }
     }`);
     expect(sql).toContain(`CHECK ("skill" IS NULL OR "skill" IN ('physio', 'gp', 'dentist'))`);
   });
@@ -117,7 +117,8 @@ describe("an enum's value set reaches the schema", () => {
         repository Appts for Appt { }
       } }
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-      deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 }
+      deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000   serves: none
+}
     }`);
     // The VO flattens into `ship_to_line1` / `ship_to_country`; the enum leaf
     // is constrained under its flattened column name.
@@ -323,7 +324,7 @@ describe("loom.migration-enum-narrowed on an unchecked column", () => {
     repository Appts for Appt { }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000  serves: none }
 }`;
   const PROJECTION = (decl: string) => `system M {
   subdomain S { context C {
@@ -338,7 +339,7 @@ describe("loom.migration-enum-narrowed on an unchecked column", () => {
     repository Appts for Appt { }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000  serves: none }
 }`;
 
   async function derive(v1: string, v2: string, opts: { allowDestructive?: boolean } = {}) {

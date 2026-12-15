@@ -34,8 +34,10 @@ system S {
   storage pg { type: postgres }
   resource cs { for: Customers, kind: state, use: pg }
   resource os { for: Orders, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Customers, Orders, Reports], dataSources: [cs, os], port: 4000 }
-  deployable e { platform: node, contexts: [Orders], dataSources: [os], port: 4001 }
+  deployable d { platform: node, contexts: [Customers, Orders, Reports], dataSources: [cs, os], port: 4000   serves: none
+}
+  deployable e { platform: node, contexts: [Orders], dataSources: [os], port: 4001   serves: none
+}
 }
 `;
 

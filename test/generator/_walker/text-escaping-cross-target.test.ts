@@ -255,7 +255,7 @@ const frontendSystem = (framework: string): string => `
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000  serves: none }
     deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
   }
 `;
@@ -384,7 +384,7 @@ describe("attribute-escaping — quotes in testid / label attributes (F3)", () =
       }
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
-      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000  serves: none }
       deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
     }
   `;
@@ -445,7 +445,7 @@ describe("style-attribute merging — pack base declarations + author style (F2)
       }
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
-      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000  serves: none }
       deployable web { platform: web, targets: api, ui: Web, port: 3001, design: ${design} }
     }
   `;

@@ -69,6 +69,7 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
     resource orderingState { for: Ordering, kind: state, use: primary }
     deployable api {
       platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000
+    serves: none
     }
     deployable web { platform: ${platform}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }

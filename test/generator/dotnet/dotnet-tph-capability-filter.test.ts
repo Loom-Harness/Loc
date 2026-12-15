@@ -140,7 +140,8 @@ describe(".NET TPH × capability filter", () => {
           contexts: [Fleet]
           dataSources: [fleetState]
           port: 8080
-        }
+          serves: none
+}
       }
     `);
     // The capability table refuses the pair (no behavioural fixture runs it);
@@ -176,7 +177,8 @@ describe(".NET TPH × capability filter", () => {
           contexts: [Fleet]
           dataSources: [fleetState]
           port: 8080
-        }
+          serves: none
+}
       }
     `);
     expect(errors(diags)).toEqual([]);
@@ -212,7 +214,8 @@ describe(".NET TPH × capability filter", () => {
           dataSources: [fleetState]
           port: 8080
           auth: required
-        }
+          serves: none
+}
       }
     `);
     expect(errors(diags)).toEqual([]);
@@ -258,7 +261,8 @@ describe(".NET TPH × capability filter", () => {
           dataSources: [fleetState, accountsState]
           port: 8080
           auth: required
-        }
+          serves: none
+}
       }
     `);
     const dbCtx = fileNamed(files, "AppDbContext.cs");

@@ -25,7 +25,8 @@ const V1 = `subdomain Sales {
 system Shop {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
-  deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000 }
+  deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000   serves: none
+}
 }`;
 
 // Two columns of one table renamed at once — a pair the rename heuristic

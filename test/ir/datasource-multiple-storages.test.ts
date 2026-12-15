@@ -88,7 +88,7 @@ describe("loom.datasource-multiple-storages", () => {
         `  resource st { for: Orders, kind: state, use: pg }
   resource st2 { for: Billing, kind: state, use: pg2 }`,
         `  deployable api { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
-  deployable billing { platform: node contexts: [Billing] dataSources: [st2] port: 3001 }`,
+  deployable billing { platform: node contexts: [Billing] dataSources: [st2] port: 3001  serves: none }`,
       ),
     );
     expect(out).toEqual([]);

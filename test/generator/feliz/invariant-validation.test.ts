@@ -37,7 +37,7 @@ ${aggBody}
       body: Stack { ${pageBody} }
     }
   }
-  deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000  serves: none }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }`;
 

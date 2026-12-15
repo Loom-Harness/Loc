@@ -29,7 +29,8 @@ const SRC = `
       contexts: [Ops]
       dataSources: [opsState]
       port: 3000
-    }
+      serves: none
+}
   }
 `;
 

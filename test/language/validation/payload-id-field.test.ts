@@ -15,7 +15,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable d { platform: node contexts: [Ordering] dataSources: [st] port: 4000 }
+  deployable d { platform: node contexts: [Ordering] dataSources: [st] port: 4000  serves: none }
 }`;
 
 async function errors(src: string): Promise<string[]> {

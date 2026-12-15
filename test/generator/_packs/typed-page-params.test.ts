@@ -27,7 +27,8 @@ describe("typed page parameters in walker-rendered pages", () => {
             body:  Heading { name }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -63,7 +64,8 @@ describe("typed page parameters in walker-rendered pages", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -93,7 +95,8 @@ describe("typed page parameters in walker-rendered pages", () => {
             body:  Heading { "static title" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -121,7 +124,8 @@ describe("typed page parameters in walker-rendered pages", () => {
             body:  Heading { "Welcome" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -147,7 +151,8 @@ describe("typed page parameters in walker-rendered pages", () => {
             body:  Text { name }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -175,7 +180,8 @@ describe("typed page parameters in walker-rendered pages", () => {
             body:  Heading { unknownThing }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -204,7 +210,8 @@ describe("typed page parameters in walker-rendered pages", () => {
             body:  Card { userName, Stack { Text { "hello" } } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine

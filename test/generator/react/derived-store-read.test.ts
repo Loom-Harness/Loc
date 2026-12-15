@@ -33,7 +33,7 @@ async function reactFiles(uiBody: string): Promise<Map<string, string>> {
     system Demo {
       subdomain S { context C { } }
       ui Web { ${uiBody} }
-      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable api { platform: node, contexts: [C], port: 3000  serves: none }
       deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
     }
   `);

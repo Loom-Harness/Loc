@@ -85,7 +85,7 @@ describe("a keyword where a name was legal", () => {
       repository As for A { }
     } }
     storage p { type: postgres }  resource r { for: C, kind: stat, use: p }
-    deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 } }`);
+    deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000  serves: none } }`);
     expect(e).toContain("Unexpected 'stat'.");
     expect(e).toContain("Did you mean 'state'?");
     expect(e).toContain("Expected one of:");
@@ -104,7 +104,7 @@ describe("a keyword where a name was legal", () => {
       repository As for A { }
     } }
     storage p { type: postgres }  resource r { for: C, kind: aggregate, use: p }
-    deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 } }`);
+    deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000  serves: none } }`);
     expect(e).toContain("Unexpected 'aggregate'.");
     expect(e).toContain("'state'");
     expect(e).not.toContain("is a Loom keyword");

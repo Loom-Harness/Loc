@@ -304,7 +304,8 @@ system AC {
   resource shippingState { for: Shipping, kind: state, use: pg }
   resource orders        { for: Shipping, kind: api,   use: OrdersApi }
   deployable ordersSvc { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
-  deployable shippingSvc { platform: elixir design: coreComponents contexts: [Shipping] dataSources: [shippingState, orders] port: 4001 }
+  deployable shippingSvc { platform: elixir design: coreComponents contexts: [Shipping] dataSources: [shippingState, orders] port: 4001   serves: none
+}
 }`;
 
   it("refuses `orders.get(...)` once, naming the bound api", async () => {

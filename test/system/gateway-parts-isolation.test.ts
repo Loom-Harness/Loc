@@ -28,7 +28,7 @@ system Gw {
   ui Mob with scaffold(subdomains: [Catalog]) { framework: flutter ${LAUNCHER} }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000 }
+  deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: none }
   deployable back { platform: web design: mantine targets: admin ui: Back port: 3001 }
   deployable shop { platform: web design: vuetify targets: admin ui: Shop port: 3002 }
   deployable kiosk { platform: web design: shadcnSvelte targets: admin ui: Kiosk port: 3003 }

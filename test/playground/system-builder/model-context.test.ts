@@ -16,7 +16,8 @@ describe("v1 buildSystemGraph — context nodes", () => {
   deployable Api {
     platform: node
     contexts: [Orders]
-  }
+    serves: none
+}
 }`;
 
   it("produces a node for each bounded context", () => {
@@ -46,7 +47,8 @@ describe("v1 buildSystemGraph — context nodes", () => {
   deployable Api {
     platform: node
     contexts: [Orders]
-  }
+    serves: none
+}
 }`;
     const { edges } = buildSystemGraph(parse(D));
     expect(edges).toEqual(

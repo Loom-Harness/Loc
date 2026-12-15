@@ -248,7 +248,8 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
             platform: node
             contexts: [Sales, Marketing]
             port: 3000
-          }
+            serves: none
+}
         }
       `);
       expect(errors).toEqual([]);

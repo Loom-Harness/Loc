@@ -42,7 +42,7 @@ describe("loom.serves-context-unhosted", () => {
   it("refuses a deployable serving an api whose `from` subdomain it hosts none of", async () => {
     const hits = await irDiags(
       sys(`deployable be { platform: node, contexts: [Cb], dataSources: [cbState], serves: AApi, port: 3000 }
-  deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001 }`),
+  deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001  serves: none }`),
     );
     // A deployable that hosts none of `A` keeps the derived surface (the
     // desugar to scaffolded routes needs every server to host all of `A`), so
@@ -58,7 +58,7 @@ describe("loom.serves-context-unhosted", () => {
     const hits = await irDiags(
       sys(
         `deployable be { platform: node, contexts: [Cb], dataSources: [cbState], serves: RApi, port: 3000 }
-  deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001 }`,
+  deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001  serves: none }`,
         `api RApi { route POST "/echo/{text}" -> Ca.Echo }`,
       ),
     );

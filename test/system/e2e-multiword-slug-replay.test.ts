@@ -39,8 +39,10 @@ system X {
   storage p { type: postgres }
   resource ra { for: A, kind: state, use: p }
   resource rb { for: B, kind: state, use: p }
-  deployable api   { platform: node, contexts: [A], dataSources: [ra], port: 3000 }
-  deployable other { platform: node, contexts: [B], dataSources: [rb], port: 3002 }
+  deployable api   { platform: node, contexts: [A], dataSources: [ra], port: 3000   serves: none
+}
+  deployable other { platform: node, contexts: [B], dataSources: [rb], port: 3002   serves: none
+}
 
   test e2e "create a work order" against api {
     let f = api.workOrders.create({ name: "x" })

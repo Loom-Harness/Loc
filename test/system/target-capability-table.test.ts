@@ -260,7 +260,7 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
     return ownedWitness("phoenixLiveView", { auth: true }).replace(
       /deployable app \{[^\n]*\n?/,
       `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000, auth: required }
-  deployable web { platform: elixir design: coreComponents, targets: api, ui: WebApp { Sales: api }, port: 3001, auth: ui }
+  deployable web { platform: elixir design: coreComponents, targets: api, ui: WebApp { Sales: api }, port: 3001, auth: ui  serves: none }
 `,
     );
   },

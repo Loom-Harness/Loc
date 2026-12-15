@@ -156,7 +156,7 @@ describe("resource { kind: api } declared at the file root", () => {
   resource policiesState { for: Policies, kind: state, use: primary }
   resource catalog { for: Policies, kind: api, use: CatalogApi }
   deployable catSvc { platform: node contexts: [Products] dataSources: [productsState] serves: CatalogApi port: 3000 }
-  deployable polSvc { platform: node contexts: [Policies] dataSources: [policiesState, catalog] port: 3001 }`;
+  deployable polSvc { platform: node contexts: [Policies] dataSources: [policiesState, catalog] port: 3001  serves: none }`;
     const domain = `
   subdomain Cat { context Products {
     aggregate Product with crudish { code: string  rate: decimal }

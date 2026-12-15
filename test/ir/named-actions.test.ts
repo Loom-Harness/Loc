@@ -28,7 +28,8 @@ const SYS = `
         body: Stack { Button { "Bump", onClick: bump } }
       }
     }
-    deployable api { platform: node, contexts: [C], port: 3000 }
+    deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
     deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
   }
 `;

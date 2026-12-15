@@ -27,7 +27,7 @@ system S {
   theme { ${themeProps} }
   subdomain M { context C { } }
   ui WebApp { page P { route: "/p" body: Heading { "x" } } }
-  deployable api { platform: node, contexts: [C], port: 3000 }
+  deployable api { platform: node, contexts: [C], port: 3000  serves: none }
   deployable web { platform: web, targets: api, ui: WebApp, port: 3001, design: "mantine" }
 }
 `;

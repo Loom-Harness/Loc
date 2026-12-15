@@ -23,7 +23,8 @@ describe("Slot + children prop", () => {
             body:  Heading { "home" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -59,7 +60,8 @@ describe("Slot + children prop", () => {
             body:  PageBox { "Welcome", Text { "hi" }, Text { "world" } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -90,7 +92,8 @@ describe("Slot + children prop", () => {
             body:  Plain { "hi" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -118,7 +121,8 @@ describe("Slot + children prop", () => {
             body:  Box { "Title", color: "red", Text { "body" } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -147,7 +151,8 @@ describe("Slot + children prop", () => {
             body:  Ghost()
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine

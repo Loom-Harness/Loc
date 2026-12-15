@@ -149,7 +149,8 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
     }
     contexts: [C]
     port: 8080
-  }
+    serves: none
+}
 }
 `);
   });

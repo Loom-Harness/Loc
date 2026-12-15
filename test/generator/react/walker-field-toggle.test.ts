@@ -39,7 +39,8 @@ describe("Field + Toggle with bind: state binding", () => {
             body:  Field { "Your name", bind: name }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -70,7 +71,8 @@ describe("Field + Toggle with bind: state binding", () => {
             body:  Toggle { "Active", bind: active }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -109,7 +111,7 @@ describe("Field + Toggle with bind: state binding", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
         deployable web {
           platform: web
           design: mantine
@@ -144,7 +146,8 @@ describe("Field + Toggle with bind: state binding", () => {
             body:  Field { "Bare" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -185,7 +188,8 @@ describe("Field + Toggle with bind: state binding", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -218,7 +222,7 @@ describe("Field + Toggle with bind: state binding", () => {
             body:  Field { \`{kind}:\`, bind: v }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000  serves: none }
         deployable web {
           platform: web
           design: mantine

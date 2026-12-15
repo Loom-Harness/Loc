@@ -26,7 +26,7 @@ async function project(framework: string, pack: string): Promise<Map<string, str
     system Demo {
       subdomain S { context C { } }
       ui Web { framework: ${framework} page P { route: "/p" body: Text { "hi" } } }
-      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable api { platform: node, contexts: [C], port: 3000  serves: none }
       deployable web { platform: web, design: "${pack}", targets: api, ui: Web, port: 3001 }
     }
   `);

@@ -17,7 +17,7 @@ const BASE = `
 const sys = (body: string): string => `
   system S {
     ${BASE}
-    deployable api { platform: node, contexts: [C], port: 3000 }
+    deployable api { platform: node, contexts: [C], port: 3000  serves: none }
     ${body}
   }
 `;
@@ -47,7 +47,8 @@ describe("validator: web deployable", () => {
           }
         }
         ui WebApp with scaffold(subdomains: [M]) { }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     `);

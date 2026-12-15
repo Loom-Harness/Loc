@@ -30,7 +30,8 @@ system Demo {
   }
   storage loomDb { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: loomDb }
-  deployable api { platform: node, contexts: [Accounts], dataSources: [accountsState], port: 3000 }
+  deployable api { platform: node, contexts: [Accounts], dataSources: [accountsState], port: 3000   serves: none
+}
   deployable web { platform: web design: mantine, contexts: [Accounts], targets: api, ui: Web, port: 3001 }
 }
 `;

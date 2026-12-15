@@ -205,7 +205,8 @@ system Shop {
   }
   storage primary { type: postgres }
   resource st { for: Store, kind: state, use: primary }
-  deployable api { platform: node contexts: [Store] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [Store] dataSources: [st] port: 3000   serves: none
+}
 }`);
     const product = enrichedContexts(loom)
       .find((c) => c.name === "Store")!

@@ -18,7 +18,8 @@ system S {
   subdomain M { context C { aggregate A with crudish { n: string } repository As for A { } } }
   storage db { type: ${type} }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000   serves: none
+}
 }`;
 
 const designSys = (design: string) => `
@@ -27,7 +28,8 @@ system S {
   ui Web with scaffold(subdomains: [Sales]) {}
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000   serves: none
+}
   deployable web { platform: web targets: api ui: Web design: ${design} port: 3001 }
 }`;
 

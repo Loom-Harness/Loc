@@ -23,7 +23,8 @@ system Billder {
       repository Organizations for Organization { }
     }
   }
-  deployable api { platform: node, contexts: [Invoicing], port: 3000 }
+  deployable api { platform: node, contexts: [Invoicing], port: 3000   serves: none
+}
 }
 `;
 

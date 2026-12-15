@@ -147,7 +147,8 @@ describe("enrichment — idempotency", () => {
           valueObject Cost { amount: int  currency: string }
         }
       }
-      deployable api { platform: node, contexts: [Orders], port: 3000 }
+      deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
+}
     }
   `;
 
