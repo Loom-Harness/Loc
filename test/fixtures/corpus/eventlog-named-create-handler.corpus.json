@@ -10,5 +10,10 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/accounts/{id}/events": "eventStream"
+    }
+  }
 }
