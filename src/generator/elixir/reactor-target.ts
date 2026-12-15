@@ -5,13 +5,8 @@ import { type ByIdCacheReads, renderEvictPipe } from "./vanilla/by-id-cache-emit
 // Shared by the saga-row handler (`dispatch-emit.ts`) and the event-sourced
 // handler (`vanilla/workflow-eventsourced-emit.ts`).
 
-import { bodyIsolation, type SaveEntry, sendPrincipal } from "../../ir/plan/index.js";
-import type {
-  EnrichedBoundedContextIR,
-  ExprIR,
-  WorkflowIR,
-  WorkflowStmtIR,
-} from "../../ir/types/loom-ir.js";
+import { type SaveEntry, sendPrincipal } from "../../ir/plan/index.js";
+import type { EnrichedBoundedContextIR, ExprIR, WorkflowStmtIR } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import { workflowBodyUsesOwnState } from "../../ir/util/workflow-own-state.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
@@ -36,10 +31,10 @@ import {
   tupleBind,
 } from "./vanilla/workflow-execution-emit.js";
 import {
-  bodySteps,
-  type ElixirStepRendering,
+  type ElixirSendRendering,
+  hasSend,
   type SentRecordResolver,
-} from "./vanilla/workflow-steps.js";
+} from "./vanilla/workflow-sends.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -82,26 +77,23 @@ export function renderReactorBody(
   };
 }
 
-/** The step rendering of a reaction body that holds a `send` or `step`; undefined
- *  for one that holds none.  A reaction runs in one transaction with its saga
- *  row, so every step joins it, and it sends as the system principal
- *  (`sendPrincipal`), which `bindsUser` says the body has bound. */
-export function reactorSteps(
+/** The send rendering of a reaction body that holds a `send`; undefined for one
+ *  that holds none.  A reaction runs in one transaction with its saga row, so
+ *  every send joins it, and it sends as the system principal (`sendPrincipal`),
+ *  which `bindsUser` says the body has bound. */
+export function reactorSends(
   appModule: string,
-  wf: WorkflowIR,
   statements: readonly WorkflowStmtIR[],
   records: SentRecordResolver | undefined,
   bindsUser: boolean,
-): ElixirStepRendering | undefined {
-  const plan = bodySteps(wf, statements, bodyIsolation({ kind: "reaction", wf }).holdsTransaction);
+): ElixirSendRendering | undefined {
   return (
-    plan && {
-      workflow: wf.name,
+    (hasSend(statements) && {
       appModule,
-      plan: plan.plan,
       records: records ?? (() => undefined),
       bindsUser: bindsUser && sendPrincipal({ reaction: true }) === "system",
-    }
+    }) ||
+    undefined
   );
 }
 
@@ -118,10 +110,10 @@ export function reactorTarget(
   channels?: ElixirChannelsCfg,
   plan: ElixirSavePlan = NO_SAVE_PLAN,
   cached: ByIdCacheReads = new Map(),
-  /** How the body's `send` and `step` render; absent on a body that holds none. */
-  steps?: ElixirStepRendering,
+  /** How the body's `send` renders; absent on a body that holds none. */
+  sends?: ElixirSendRendering,
 ): WorkflowPipelineTarget {
-  const base = elixirWorkflowTarget(contextModule, renderCtx, ctx, plan, steps);
+  const base = elixirWorkflowTarget(contextModule, renderCtx, ctx, plan, sends);
   const expr = (e: ExprIR): string => renderExpr(e, renderCtx);
   const fieldsOf = (fields: readonly { name: string; value: ExprIR }[]): string =>
     fields.map((f) => `${N.prop(f.name)}: ${expr(f.value)}`).join(", ");

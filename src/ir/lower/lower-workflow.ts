@@ -944,8 +944,9 @@ function lowerWorkflowStatementInner(
   }
   if (isSendStmt(stmt)) return loweredSend(stmt.rhs, undefined, env);
   if (isStepStmt(stmt)) {
-    // A step is not a scope: a name its sends bind is read after it and by its
-    // `undo` body.
+    // Refused by the AST validator (`loom.workflow-steps-later-version`); the
+    // body lowers inline so a tolerant consumer of a refused document still
+    // sees its statements.
     const body = lowerWorkflowStatements(
       stmt.body,
       env,
@@ -954,29 +955,7 @@ function lowerWorkflowStatementInner(
       repoForAgg,
       saveResolver,
     );
-    const undo = stmt.hasUndo
-      ? lowerWorkflowStatements(
-          stmt.undo,
-          body.envAfter,
-          aggsByName,
-          reposByName,
-          repoForAgg,
-          saveResolver,
-        ).statements
-      : undefined;
-    return {
-      stmt: {
-        kind: "step",
-        name: stmt.name,
-        body: body.statements,
-        compensation: undo
-          ? { kind: "undo", body: undo }
-          : stmt.final
-            ? { kind: "final" }
-            : { kind: "none" },
-      },
-      envAfter: body.envAfter,
-    };
+    return { stmt: null, pre: body.statements, envAfter: body.envAfter };
   }
   if (isAsTenantStmt(stmt)) {
     const row = lowerExpr(stmt.row, env);

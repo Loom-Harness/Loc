@@ -15,7 +15,6 @@ import {
 import { routeContext, routeHandler } from "../../ir/plan/route-handler.js";
 import { FROZEN_SYSTEM_TABLES } from "../../ir/plan/system-tables.js";
 import { testPrincipalShape } from "../../ir/plan/test-principal.js";
-import { STEP_PROBLEM_MEMBER } from "../../ir/plan/workflow-steps.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   DeployableIR,
@@ -199,7 +198,7 @@ import { buildPyRoutesFile } from "./routes-builder.js";
 import { anyPyTimerUsesCron, renderPyTimerScheduler } from "./scheduler-builder.js";
 import { renderPySecurityHeaders } from "./security-headers.js";
 import { pySentence } from "./wire-policy-py.js";
-import { contextsHoldSteps, renderPyWorkflowSteps, STEPS_MODULE } from "./workflow-steps-emit.js";
+import { contextsHoldSends, renderPySavepoint } from "./workflow-send-emit.js";
 import { buildPyWorkflowsFile, commandWorkflowsOf } from "./workflows-builder.js";
 // ---------------------------------------------------------------------------
 // Python / FastAPI generator orchestrator.
@@ -516,8 +515,8 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   out.set(PY_FILES.settings, renderSettings(slug));
   out.set(PY_FILES.dbEngine, ENGINE_PY);
   out.set(PY_FILES.dbTransaction, TRANSACTION_PY);
-  // The session frames of a workflow `send` / `step`.
-  if (contextsHoldSteps(args.contexts)) out.set(PY_FILES.dbSteps, renderPyWorkflowSteps());
+  // The savepoint a workflow `send`'s handler takes in its caller's transaction.
+  if (contextsHoldSends(args.contexts)) out.set(PY_FILES.dbSavepoint, renderPySavepoint());
   out.set(PY_FILES.obsLog, OBS_LOG_PY);
   out.set(PY_FILES.obsMiddleware, OBS_MIDDLEWARE_PY);
   // app/platform/obs/tracing.py — OTel tracer provider (conditional OTLP export); the
@@ -941,8 +940,6 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
       hasExternOperation(merged),
       aggregateRouteTypes(args.contexts),
       savePreconditionProblems(args.contexts),
-      // A failure inside a named workflow step answers with the step's name.
-      contextsHoldSteps(args.contexts, true),
       bodylessRoutes(
         args.contexts,
         args.deployable.serves.flatMap((n) => args.sys.apis.filter((a) => a.name === n)),
@@ -2235,9 +2232,6 @@ function renderProblemPy(
   /** The problem document each save-time precondition error answers — the
    *  module then carries the `SavePreconditionError` handler. */
   savePreconditionProblemDocs: readonly SavePreconditionProblem[] = [],
-  /** True when a workflow body holds a `step` block: a refusal answered after a
-   *  named step failed then carries the step's name. */
-  hasSteps = false,
   /** The routes that read no body (`bodylessRoutes`): the media-type contract
    *  lets a request to one through whatever its content type. */
   bodyless: readonly BodylessRoute[] = [],
@@ -2505,7 +2499,7 @@ ${versionedImport}    DisallowedError,
     DomainError,
 ${externImport}    ForbiddenError,
 ${voImport}${savePreconditionImport})
-${hasSteps ? `from ${STEPS_MODULE} import failed_step\n` : ""}from ${PYM.httpSecurityHeaders} import with_security_headers
+from ${PYM.httpSecurityHeaders} import with_security_headers
 from ${PYM.obsLog} import correlation_id, log, new_id
 from ${PYM.obsMetrics} import record_domain_fault
 
@@ -2571,14 +2565,7 @@ def problem(
         "code": code,
     }
     if params:
-        body["params"] = jsonable_encoder(params)${
-          hasSteps
-            ? `
-    step = failed_step.get()
-    if step is not None:
-        body["${STEP_PROBLEM_MEMBER}"] = step`
-            : ""
-        }
+        body["params"] = jsonable_encoder(params)
     if errors is not None:
         body["errors"] = jsonable_encoder(errors)
     return JSONResponse(

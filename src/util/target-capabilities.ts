@@ -131,8 +131,7 @@ export type UiConstruct = RefusableUiConstruct | OwnedUiConstruct;
 export type BackendConstruct =
   /** A `requires` gate inside an event-sourced aggregate's `create` body. */
   | "stmt:requires@event-sourced-create"
-  /** A `send <Record> { … }` or a `step <name> { … }` block in a workflow
-   *  body (D-WORKFLOW-STEPS). */
+  /** A `send <Record> { … }` in a workflow body (D-WORKFLOW-STEPS). */
   | "stmt:send@workflow-body"
   /** A save-time precondition (`precondition onUpdate|onDelete <expr>`) on an
    *  aggregate, hand-written, spliced from a capability or propagated from

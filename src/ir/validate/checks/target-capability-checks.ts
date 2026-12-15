@@ -301,14 +301,14 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
         ...wf.subscriptions.map((s) => ({ label: `on(${s.event})`, body: s.statements })),
       ];
       for (const { label, body } of bodies) {
-        const found: Extract<WorkflowStmtIR, { kind: "send" | "step" }>[] = [];
+        const found: Extract<WorkflowStmtIR, { kind: "send" }>[] = [];
         for (const st of body)
           walkWorkflowStmtsDeep(st, (n) => {
-            if (n.kind === "send" || n.kind === "step") found.push(n);
+            if (n.kind === "send") found.push(n);
           });
         const first = found[0];
         if (!first) continue;
-        const spelled = first.kind === "send" ? `send ${first.record}` : `step ${first.name}`;
+        const spelled = `send ${first.record}`;
         out.push({
           what: `workflow '${wf.name}' ${label}: \`${spelled}\``,
           source: `${ctx.name}/${wf.name}`,

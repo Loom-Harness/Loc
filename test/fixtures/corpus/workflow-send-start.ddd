@@ -4,7 +4,7 @@
 //   let r = send OpenTab     binds the started create's result
 //   let h = send StartHold   binds the started instance's id (its correlation
 //                            field): the create declares no result
-//   a failing start          rolls back with the step it is in
+//   a failing start          rolls back with the block it is in
 //   route … send OpenTab     starts the workflow and answers the create's result
 //   route … send StartHold   starts a positional create away from its own
 //                            command route, and answers 204
@@ -29,7 +29,7 @@ system WorkflowSendStart {
 
       // Caught by a workflow create that answers a result.
       command OpenTab { acct: Account id, n: int }
-      workflow Tab {
+      workflow Tab transactional {
         create(cmd: OpenTab): int {
           send Credit { acct: cmd.acct, n: cmd.n }
           return cmd.n * 10
@@ -38,21 +38,21 @@ system WorkflowSendStart {
 
       // A positional create catches the implicit `StartHold`; it answers no
       // result, so a start answers the instance's id.
-      workflow Hold {
+      workflow Hold transactional {
         acct: Account id
         create(acct: Account id, n: int) {
           send Credit { acct: acct, n: n }
         }
       }
 
-      workflow Opener {
+      workflow Opener transactional {
         create(acct: Account id) {
           let r = send OpenTab { acct: acct, n: 2 }
           send Credit { acct: acct, n: r }
         }
       }
 
-      workflow Holder {
+      workflow Holder transactional {
         create(acct: Account id) {
           let h = send StartHold { acct: acct, n: 3 }
           send Credit { acct: h, n: 1 }

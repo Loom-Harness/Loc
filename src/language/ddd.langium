@@ -1071,7 +1071,7 @@ type Targetable =
   | Property | Containment | DerivedProp | Invariant | PreconditionStmt | FunctionDecl
   | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
   | DomainService | DomainServiceOperation | Channel | ChannelSource | Storage | Resource
-  | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl | StepStmt
+  | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl
   | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction | Layout
   | LayoutNamedSlot | Capability | UserField;
 
@@ -2509,8 +2509,8 @@ Statement:
   // `let` all start other statements too (`step := 1` assigns a property
   // named `step`; `let x = …` binds an expression), and only these rules
   // continue with a record name (`send X {`) or a step name and a block
-  // (`step pay {`).  A workflow body sends; the validators refuse them
-  // anywhere else.
+  // (`step pay {`).  A workflow body sends; the validators refuse a send
+  // anywhere else and a `step` everywhere.
   | SendStmt
   | StepStmt
   | AsTenantStmt
@@ -2665,11 +2665,10 @@ SendRhs:
 SendTarget:
     (context=[BoundedContext:ID] '.')? record=ID;
 
-// `step <name> { send … } undo { send … }` / `step <name> { … } final` — a
-// named group of sends that commits as one transaction.  A step that anything
-// able to fail follows carries `undo { … }` (its compensation) or `final`
-// (it is never undone); the validators say when.  There is no one-line form:
-// every undoable step has a name the logs and the failure answer show.
+// `step <name> { … } undo { … }` / `step <name> { … } final` — a legacy
+// spelling.  Workflow steps come in a later language version, so the parser
+// keeps the form only to let the validator refuse it at the author's keyword
+// (`loom.workflow-steps-later-version`); nothing downstream renders it.
 StepStmt:
     'step' name=(ID | CommonSoftKeywords) '{'
         body+=Statement*

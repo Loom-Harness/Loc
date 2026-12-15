@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Workflow `send` and `step` (D-WORKFLOW-STEPS).
+// Workflow `send` (D-WORKFLOW-STEPS).
 //
 //   loom.workflow-send-placement   only a workflow body sends (a handler does
 //                                  not, ruling 135).
@@ -10,46 +10,20 @@
 //                                  `let r = send` needs a declared result.
 //   loom.workflow-send-result-unmatched
 //                                  a `T or E` result bound with `let` is matched.
-//   loom.workflow-step-undo-required
-//                                  a step that commits on its own and that
-//                                  anything able to fail follows carries
-//                                  `undo { … }` or `final`.
-//   loom.workflow-step-duplicate
-//                                  two `step` blocks of one workflow share a
-//                                  name: the logs and a failure answer name a
-//                                  step, so a name is unique in its workflow.
 //   loom.workflow-step-cross-storage
-//                                  a scope declared as one transaction (a step,
-//                                  a `transactional` workflow) reaches one
-//                                  storage, and every send in it is delivered
-//                                  now.
-//   loom.workflow-change-between-steps
-//                                  in a body that keeps a run, state and
-//                                  aggregates change only inside a step, or
-//                                  before the first one (row 668).
+//                                  a `transactional` workflow's body is one
+//                                  transaction: it reaches one storage, and
+//                                  every send in it is delivered now.
 //   loom.workflow-send-outbox-unsupported
 //                                  a send delivered through the command outbox
 //                                  (another deployable or storage) is refused
 //                                  until the outbox exists.
-//   loom.workflow-run-resume-unsupported
-//                                  a reaction that makes api calls keeps a run
-//                                  that resumes forward (`reactionRun`); a
-//                                  shape its first form records no path for
-//                                  is refused.
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
-import { changesBetweenSteps, reactionRun, reactionRunGaps } from "../../plan/workflow-run.js";
+import { type SendIR, sendDelivery, sendStores, sendsIn } from "../../plan/workflow-sends.js";
 import { startAnswer, workflowStartOf } from "../../plan/workflow-start.js";
-import {
-  type SendIR,
-  sendDelivery,
-  sendsIn,
-  stepStores,
-  stepsNeedingCompensation,
-  workflowSteps,
-} from "../../plan/workflow-steps.js";
 import { pagedReturn } from "../../stdlib/generics.js";
 import type {
   BoundedContextIR,
@@ -60,7 +34,6 @@ import type {
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
-import { commandWorkflowsOf } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 interface Body {
@@ -88,8 +61,7 @@ function workflowBodies(wf: WorkflowIR): Body[] {
 
 export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
   const ctxByName = new Map<string, BoundedContextIR>();
-  const contexts = allContexts(loom);
-  for (const c of contexts) ctxByName.set(c.name, c);
+  for (const c of allContexts(loom)) ctxByName.set(c.name, c);
   const sysOf = new Map<string, SystemIR>();
   for (const sys of loom.systems)
     for (const sd of sys.subdomains) for (const c of sd.contexts) sysOf.set(c.name, sys);
@@ -98,123 +70,15 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
     for (const h of [...ctx.commandHandlers, ...(ctx.queryHandlers ?? [])])
       refuseInHandler(`${ctx.name}/${h.name}`, h.name, h.statements, diags);
     for (const wf of ctx.workflows) {
-      checkStepNames(wf, `${ctx.name}/${wf.name}`, diags);
       for (const body of workflowBodies(wf)) {
         const where = `${ctx.name}/${wf.name}`;
         const owner = `workflow '${wf.name}' ${body.label}`;
         for (const send of sendsIn(body.statements))
           checkSend(send, owner, where, ctxByName, body.statements, diags);
-        for (const step of stepsNeedingCompensation(
-          body.statements,
-          body.oneTransaction,
-          wf.stateFields.length > 0,
-        ))
-          diags.push({
-            severity: "error",
-            code: "loom.workflow-step-undo-required",
-            message: diagMessage("loom.workflow-step-undo-required", { owner, step: step.name }),
-            source: where,
-            origin: step.origin ?? wf.origin,
-          });
         if (sys) checkDelivery(body, ctx, sys, owner, where, diags);
       }
     }
-    for (const wf of ctx.workflows) checkReactionRuns(wf, ctx, sys, diags);
-    for (const wf of commandWorkflowsOf(ctx))
-      for (const st of changesBetweenSteps(wf, ctx, contexts))
-        diags.push({
-          severity: "error",
-          code: "loom.workflow-change-between-steps",
-          message: diagMessage("loom.workflow-change-between-steps", { workflow: wf.name }),
-          source: `${ctx.name}/${wf.name}`,
-          origin: st.origin ?? wf.origin,
-        });
   }
-}
-
-/** A reaction that makes api calls keeps a run that resumes forward
- *  (`reactionRun`); the shapes its first form cannot record are refused, and
- *  so is a deployable whose persistence renders no run. */
-function checkReactionRuns(
-  wf: WorkflowIR,
-  ctx: BoundedContextIR,
-  sys: SystemIR | undefined,
-  diags: LoomDiagnostic[],
-): void {
-  const where = `${ctx.name}/${wf.name}`;
-  for (const on of wf.subscriptions) {
-    const owner = `workflow '${wf.name}' on(${on.event})`;
-    for (const g of reactionRunGaps(wf, on.event, on.param, ctx)) {
-      const refuse = (message: string): void => {
-        diags.push({
-          severity: "error",
-          code: "loom.workflow-run-resume-unsupported",
-          message,
-          source: where,
-          origin: g.stmt?.origin ?? wf.origin,
-        });
-      };
-      switch (g.gap) {
-        case "placement":
-          refuse(diagMessage("loom.workflow-run-resume-unsupported#placement", { owner }));
-          break;
-        case "stateful":
-          refuse(diagMessage("loom.workflow-run-resume-unsupported#stateful", { owner }));
-          break;
-        case "step-block":
-          refuse(diagMessage("loom.workflow-run-resume-unsupported#step-block", { owner }));
-          break;
-        case "aggregate-live":
-          refuse(
-            diagMessage("loom.workflow-run-resume-unsupported#aggregate-live", {
-              owner,
-              name: g.name ?? "",
-            }),
-          );
-          break;
-        default: {
-          const never: never = g.gap;
-          void never;
-        }
-      }
-    }
-    if (!sys || reactionRun(wf, on.event, on.param, ctx) === undefined) continue;
-    for (const d of sys.deployables) {
-      if (d.persistence !== "mikroorm" || !d.contextNames.includes(ctx.name)) continue;
-      diags.push({
-        severity: "error",
-        code: "loom.workflow-run-resume-unsupported",
-        message: diagMessage("loom.workflow-run-resume-unsupported#persistence", {
-          owner,
-          deployable: d.name,
-        }),
-        source: where,
-        origin: wf.origin,
-      });
-    }
-  }
-}
-
-/** A `step` block's name is unique across every body of its workflow: the
- *  logs and a failure answer ("failed at step `pay`") name the step. */
-function checkStepNames(wf: WorkflowIR, where: string, diags: LoomDiagnostic[]): void {
-  const seen = new Set<string>();
-  for (const body of workflowBodies(wf))
-    for (const step of workflowSteps(body.statements, body.oneTransaction)) {
-      if (step.kind !== "block") continue;
-      if (seen.has(step.name))
-        diags.push({
-          severity: "error",
-          code: "loom.workflow-step-duplicate",
-          message: diagMessage("loom.workflow-step-duplicate", {
-            workflow: wf.name,
-            step: step.name,
-          }),
-          source: where,
-          origin: step.stmt.origin ?? wf.origin,
-        });
-      seen.add(step.name);
-    }
 }
 
 /** Only a workflow sends (ruling 135): a handler changes aggregates itself. */
@@ -226,13 +90,13 @@ function refuseInHandler(
 ): void {
   for (const st of statements)
     walkWorkflowStmtsDeep(st, (n) => {
-      if (n.kind !== "send" && n.kind !== "step") return;
+      if (n.kind !== "send") return;
       diags.push({
         severity: "error",
         code: "loom.workflow-send-placement",
         message: diagMessage("loom.workflow-send-placement#handler", {
           handler,
-          what: n.kind === "send" ? `send ${n.record}` : `step ${n.name}`,
+          what: `send ${n.record}`,
         }),
         source: where,
         origin: n.origin,
@@ -398,17 +262,14 @@ function checkDelivery(
   where: string,
   diags: LoomDiagnostic[],
 ): void {
-  const steps = workflowSteps(body.statements, body.oneTransaction).filter(
-    (s) => s.kind === "block" && s.mode === "own-commit",
-  );
   for (const d of sys.deployables) {
     if (!d.contextNames.includes(sender.name)) continue;
     const scopes: { name: string; sends: SendIR[]; ownState: boolean }[] = body.oneTransaction
       ? [{ name: body.label, sends: sendsIn(body.statements), ownState: true }]
-      : steps.map((s) => ({ name: `step ${s.name}`, sends: [...s.sends], ownState: false }));
+      : [];
     const inScope = new Set(scopes.flatMap((s) => s.sends));
     for (const scope of scopes) {
-      const stores = stepStores(scope.sends, sender, d, sys, scope.ownState);
+      const stores = sendStores(scope.sends, sender, d, sys, scope.ownState);
       const outboxed = scope.sends.filter((s) => sendDelivery(s, sender, d, sys).kind === "outbox");
       if (stores.size <= 1 && outboxed.length === 0) continue;
       const reached = [...stores.entries()]
@@ -431,7 +292,7 @@ function checkDelivery(
           reached: reached.join(", "),
         }),
         source: where,
-        origin: (scope.sends[0] ?? steps[0]?.stmt)?.origin,
+        origin: scope.sends[0]?.origin,
       });
     }
     for (const send of sendsIn(body.statements)) {

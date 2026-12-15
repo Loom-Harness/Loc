@@ -1143,7 +1143,7 @@ The chains are the plan fact `migrationChains`
   `provenance_records` (see [companion tables](#where-output-lands-and-boot-time-application)).
 - **A deployable chain**, `deployables/<deployable>/`, for each needsDb
   deployable: every [system table](#system-tables) the migration chain creates
-  — the outbox, the inbox, the timer claim, workflow runs, idempotency keys. A
+  — the outbox, the inbox, the timer claim, idempotency keys. A
   deployable with none of them records no entry.
 
 ```text
@@ -1638,7 +1638,7 @@ ignore the stale row.
 
 A backend deployable keeps its own rows — the runtime's, not the model's — in
 **system tables**: the outbox, the consumer inbox, the `every:` timer claim and
-the `cron:` watermark, the migration ledger, the seed marker, workflow runs and
+the `cron:` watermark, the migration ledger, the seed marker and
 idempotency keys. Where they live is one decision per deployable,
 `systemTablesOf(deployable)` (`src/ir/plan/system-tables.ts`), read by the
 migration builder, the migration chains, the shared SQL builders and every
@@ -1646,8 +1646,8 @@ emitter:
 
 | Target | Schema | Names | Ledger |
 |---|---|---|---|
-| node | one named after the deployable (`snake(<deployable>)`) | `__outbox`, `__inbox`, `__timer`, `__timer_runs`, `__seed`, `__workflow_run`, `__idempotency_key` | `"<deployable>".__migrations` for the deployable chain, `"<context schema>".__migrations` for each context chain |
-| frozen backends | `public`, unqualified | `_outbox`, `_inbox`, `_timer`, `_timer_runs`, `_seed`, `_workflow_run`, `_idempotency_key` | the framework's own (table above) |
+| node | one named after the deployable (`snake(<deployable>)`) | `__outbox`, `__inbox`, `__timer`, `__timer_runs`, `__seed`, `__idempotency_key` | `"<deployable>".__migrations` for the deployable chain, `"<context schema>".__migrations` for each context chain |
+| frozen backends | `public`, unqualified | `_outbox`, `_inbox`, `_timer`, `_timer_runs`, `_seed`, `_idempotency_key` | the framework's own (table above) |
 
 So several node deployables share one database without sharing a table: each
 migrates, delivers and seeds in its own schema, and each applies all of its own

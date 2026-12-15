@@ -1119,7 +1119,7 @@ export async function settlementOnPaymentReceived(db, events, pr): Promise<void>
 
 A full multi-backend `eventSourced` workflow lives in [`test/fixtures/corpus/eventsourced-workflow.ddd`](../../test/fixtures/corpus/eventsourced-workflow.ddd); the appliers compile on every backend's build gate. See [`../workflow.md`](../workflow.md) and [`proposals/workflow-and-applier.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/workflow-and-applier.md).
 
-## `send` and `step`
+## `send`
 
 A workflow changes aggregates by **sending** a `command` record to the one handler that catches it, and reads through a `query` record the same way. `send Reserve { qty: n }` names a record of the workflow's own context; `send Billing.Charge { amount: n }` names one of another context. `let r = send Reserve { … }` binds the handler's declared result; a result that can be an error (`T or E`) is matched (`loom.workflow-send-result-unmatched`).
 
@@ -1149,12 +1149,12 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
     }
   }
   ```
-- A send runs now when the deployable hosts the record's context on the sending context's storage. A send never crosses deployables: another deployable is asked through its api (a `resource … kind: api` call inside a reaction, a durable listener) or told through an event it listens to. A send to another deployable is refused (`loom.workflow-send-outbox-unsupported`); a send to another storage of the same deployable is not part of the block's transaction and commits there on its own.
+- A send runs now when the deployable hosts the record's context on the sending context's storage. A send never crosses deployables: another deployable is asked through its api (a `resource … kind: api` call inside a reaction, a durable listener) or told through an event it listens to. A send to another deployable is refused (`loom.workflow-send-outbox-unsupported`); a send to another storage of the same deployable cannot join the block's transaction and is refused (`loom.workflow-step-cross-storage`).
 - A sent command's `requires` is checked against the workflow's caller, or the system principal in a reaction.
 
 ## `transactional` & isolation
 
-A workflow body writes once, at its end: its state row, every aggregate change and its durable emits' outbox rows commit together in one short transaction, and a failure anywhere before it keeps nothing of the body's own. `transactional` holds that transaction from the body's first read instead. A workflow whose `create` answers an expected failure (`T or E`) or that re-checks a held row's write scope needs that, and without the keyword is refused with `loom.workflow-implicit-transaction`. A bare `transactional` keyword wraps the body, all saves, and the workflow-event drain in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). It accepts an optional SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — emitted explicitly only when supplied; bare `transactional` keeps the connection default. A `transactional` workflow that mutates nothing is `loom.transactional-no-effect` (warning); an isolation level outside the keyword is `loom.isolation-requires-transactional`.
+A workflow body writes once, at its end: its state row, every aggregate change and its durable emits' outbox rows commit together in one short transaction, and a failure anywhere before it keeps nothing of the body's own. `transactional` holds that transaction from the body's first read instead. A workflow whose `create` answers an expected failure (`T or E`), re-checks a held row's write scope or sends a command (a `query` send commits nothing and needs none) needs that, and without the keyword is refused with `loom.workflow-implicit-transaction`. A bare `transactional` keyword wraps the body, all saves, and the workflow-event drain in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). It accepts an optional SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — emitted explicitly only when supplied; bare `transactional` keeps the connection default. A `transactional` workflow that mutates nothing is `loom.transactional-no-effect` (warning); an isolation level outside the keyword is `loom.isolation-requires-transactional`.
 
 ```ddd
 workflow transferCredit transactional(serializable) {

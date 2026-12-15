@@ -133,7 +133,7 @@ system S { subdomain D { context C {
   },
   "SendTarget.record": {
     resolves: "loom.workflow-send-record",
-    fixture: slotFx(sendSys(`step a { send Nope { } } final`), "Nope"),
+    fixture: slotFx(sendSys(`send Nope { }`), "Nope"),
   },
   "SensitivityCatalogue.tags": {
     declares:

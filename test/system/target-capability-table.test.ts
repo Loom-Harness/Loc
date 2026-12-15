@@ -728,15 +728,15 @@ system M {
         }
       }`,
     ),
-  // A workflow that sends a command in a named step (D-WORKFLOW-STEPS).
+  // A transactional workflow that sends a command (D-WORKFLOW-STEPS).
   "stmt:send@workflow-body": (platform) =>
     ledgerWitness(
       platform,
       `command Credit { amount: int }
       commandHandler CreditHandler(cmd: Credit) { }
-      workflow Topup {
+      workflow Topup transactional {
         create(amount: int) {
-          step credit { send Credit { amount: amount } } final
+          send Credit { amount: amount }
         }
       }`,
     ),

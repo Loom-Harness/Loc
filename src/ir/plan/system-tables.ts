@@ -30,11 +30,10 @@ export type SystemTableRole =
   | "timerRuns"
   | "migrations"
   | "seed"
-  | "workflowRun"
   | "idempotencyKey";
 
 /** The indexes the migration builder creates over the system tables. */
-export type SystemIndexRole = "outboxPending" | "outboxKey" | "workflowRunLease";
+export type SystemIndexRole = "outboxPending" | "outboxKey";
 
 /** Where one deployable keeps its system tables. */
 export interface SystemTables {
@@ -67,7 +66,6 @@ function systemTables(
     index: {
       outboxPending: `${name.outbox}_pending_idx`,
       outboxKey: `${name.outbox}_key_idx`,
-      workflowRunLease: `${name.workflowRun}_lease_idx`,
     },
     historySchema: schema ?? PUBLIC_SCHEMA,
     ref: (role) => (quoted === undefined ? name[role] : `${quoted}.${name[role]}`),
@@ -85,7 +83,6 @@ export const FROZEN_SYSTEM_TABLES: SystemTables = systemTables(undefined, {
   timerRuns: RUNTIME_TABLES.timerRuns,
   migrations: RUNTIME_TABLES.migrations,
   seed: RUNTIME_TABLES.seed,
-  workflowRun: RUNTIME_TABLES.workflowRun,
   idempotencyKey: RUNTIME_TABLES.idempotencyKey,
 });
 
@@ -104,7 +101,6 @@ export function systemTablesOf(
       timerRuns: "__timer_runs",
       migrations: "__migrations",
       seed: "__seed",
-      workflowRun: "__workflow_run",
       idempotencyKey: "__idempotency_key",
     });
   }

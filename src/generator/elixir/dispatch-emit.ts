@@ -47,7 +47,7 @@ import { lineCount, type SourceMapRecorder } from "../_trace/sourcemap.js";
 import { buildPhoenixResourceModules } from "./adapters/resource-clients.js";
 import type { ElixirChannelsCfg } from "./channels-emit.js";
 import { areaNamespace, contextAreaFile, contextFile, platformModule } from "./layout.js";
-import { reactorSteps, reactorTarget, renderReactorBody } from "./reactor-target.js";
+import { reactorSends, reactorTarget, renderReactorBody } from "./reactor-target.js";
 import { type RenderCtx, renderExpr } from "./render-expr.js";
 import { type StateDefaultDecls, stateDefault, stateDefaultDecls } from "./state-default.js";
 import type { ByIdCacheReads } from "./vanilla/by-id-cache-emit.js";
@@ -58,7 +58,7 @@ import { elixirSavePlan } from "./vanilla/save-plan.js";
 import { mapTypeToEcto, renderValueColumnsFn, valueObjectColumns } from "./vanilla/schema-emit.js";
 import { elixirClaimWrap, renderEsWorkflowHandler } from "./vanilla/workflow-eventsourced-emit.js";
 import { type ReactionPin, reactionPin } from "./vanilla/workflow-execution-emit.js";
-import { type SentRecordResolver, sendsNeedUser } from "./vanilla/workflow-steps.js";
+import { type SentRecordResolver, sendsNeedUser } from "./vanilla/workflow-sends.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -624,7 +624,7 @@ function renderHandler(
       channels,
       plan,
       cached,
-      reactorSteps(appModule, wf, sub.statements, records, bindsPrincipal),
+      reactorSends(appModule, sub.statements, records, bindsPrincipal),
     ),
     { saves: sub.saves, plan, contextModule },
   );

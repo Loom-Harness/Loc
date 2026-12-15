@@ -1271,11 +1271,11 @@ workflow-save-once-returning.ddd d/store-api/routes.ts repository store/receipt.
 workflow-send-start.ddd d/bank-api/account.routes.ts repository ledger/account.repository
 workflow-send-start.ddd d/bank-api/routes.ts host-schema host/schema
 workflow-send-start.ddd d/bank-api/routes.ts repository ledger/account.repository
-workflow-send-steps.ddd d/bank-api/account.routes.ts repository ledger/account.repository
-workflow-send-steps.ddd d/bank-api/entry.routes.ts repository ledger/entry.repository
-workflow-send-steps.ddd d/bank-api/routes.ts host-schema host/schema
-workflow-send-steps.ddd d/bank-api/routes.ts repository ledger/account.repository
-workflow-send-steps.ddd d/bank-api/routes.ts repository ledger/entry.repository
+workflow-send.ddd d/bank-api/account.routes.ts repository ledger/account.repository
+workflow-send.ddd d/bank-api/entry.routes.ts repository ledger/entry.repository
+workflow-send.ddd d/bank-api/routes.ts host-schema host/schema
+workflow-send.ddd d/bank-api/routes.ts repository ledger/account.repository
+workflow-send.ddd d/bank-api/routes.ts repository ledger/entry.repository
 workflow-two-handles-containment.ddd d/carts-api/cart.routes.ts repository carts/cart.repository
 workflow-two-handles-containment.ddd d/carts-api/routes.ts host-schema host/schema
 workflow-two-handles-containment.ddd d/carts-api/routes.ts repository carts/cart.repository

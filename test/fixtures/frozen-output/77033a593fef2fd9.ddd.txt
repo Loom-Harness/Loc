@@ -29,7 +29,7 @@ system ReferencedDeleteScaffolded {
 
       // A workflow that sends the scaffolded destroy record: its route answers
       // the handler's still-referenced refusal as the handler's own route does.
-      workflow Clearing {
+      workflow Clearing transactional {
         create(rack: Rack id) {
           send DestroyRackCommand { id: rack }
         }

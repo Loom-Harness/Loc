@@ -76,7 +76,6 @@ export type CodeRefKind =
   | "timerSource"
   | "workflow"
   | "workflowCreate"
-  | "step"
   | "deployable"
   | "api"
   | "ui"

@@ -128,17 +128,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "  Elixir is frozen, so the limit stands with no owning work while it is.",
   },
   {
-    code: "loom.workflow-run-resume-unsupported",
-    kind: "scope",
-    site: "src/ir/validate/checks/workflow-send-checks.ts#checkReactionRuns",
-    what:
-      "a reactor that makes api calls keeps a run that resumes forward (`reactionRun`); its " +
-      "first form records no path, so a call under a branch or a loop, a `step` block, a " +
-      "stateful workflow, an aggregate read before a call and used after it, and a " +
-      "`persistence: mikroorm` deployable are refused",
-    mission: "#7033",
-  },
-  {
     code: "loom.observe-persistence-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/observe-checks.ts#validateObservers",

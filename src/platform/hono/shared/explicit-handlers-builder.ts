@@ -225,7 +225,7 @@ import {
   readPortResolver,
   renderExprWithParams,
 } from "./workflow-builder.js";
-import type { SentRecord } from "./workflow-steps-builder.js";
+import type { SentRecord } from "./workflow-send-builder.js";
 
 // Response-boundary read masking (`mask unless`) for explicit handler routes —
 // the `httpCtx` twin of routes-builder's `maskUserBind`/`wireResp`.

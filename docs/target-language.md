@@ -162,7 +162,7 @@ aggregate Stock is timestamped, attributed {
 - Formatting methods are `padStart`, `padEnd`, `date.format(pattern)` and `decimal.format(places)`. A translation format code (a backtick string) in domain code is refused.
 - `money` travels as a decimal string, and a `long` beyond ±2^53 is refused where a JSON number would lose it.
 - Time zones come after `version 1`; a pre-filled `date` is the browser's local date.
-- The `bytes(max: N)` limit applies wherever the value persists: stored fields, outbox rows and run payloads.
+- The `bytes(max: N)` limit applies wherever the value persists: stored fields and outbox rows.
 - The reserved-names list holds only names the generated code binds: one curated table, refused by one `loom.*` code identically on every target. Names of the ambient platform (`Entity`, `Table`, `Query`, `Sort`, .NET's `File`, `Timer`, `Action`) stay legal; the generators import only what they use and qualify the rest. `aggregate User` is legal.
 - A slot that can point at only one declaration kind is a real reference, resolved and checked by the linker (`channelSource { for: OrderFeed }`), not a free name.
 

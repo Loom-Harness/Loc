@@ -6,7 +6,7 @@
 // it.  Two callers reach a start:
 //
 //   * a workflow `send` of the record: the start is one step of the sending
-//     body, which joins or commits per `workflowSteps`, like any other send;
+//     body, which joins the sender's transaction like any other send;
 //   * a `route … send <Ctx>.<Record>` whose record a create catches, at any
 //     path but the workflow's own command route (`startedWorkflow` answers
 //     that one with the wire it always had).

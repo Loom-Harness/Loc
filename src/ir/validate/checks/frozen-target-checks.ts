@@ -42,8 +42,8 @@ import {
 } from "../../plan/query-projection-reads.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
+import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
-import { sendsIn } from "../../plan/workflow-steps.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";

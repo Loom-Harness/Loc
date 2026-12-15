@@ -1,0 +1,36 @@
+{
+  "title": "a workflow `send` dispatches a record to its handler inside the block's one transaction, and follow-up work is a reaction to the block's event",
+  "doc": "workflow",
+  "backends": [
+    "node",
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "a `transactional` create joins every send in its one transaction (a failing send or statement rolls all of it back, a joined handler's error arm rolls back only its own part), `let r = send` binds the result, an emitted event's reaction is a transaction of its own that runs once the block has committed, and a refusal the block matches is an event its reaction records.",
+  "apiCaller": {
+    "//": "The workflow routes the fixture runs; same not-lifted workflow-route class.",
+    "unattributed": [
+      "api.collect.run (no such aggregate)",
+      "api.doubled.run (no such aggregate)",
+      "api.sendFails.run (no such aggregate)",
+      "api.tolerant.run (no such aggregate)",
+      "api.txFails.run (no such aggregate)",
+      "api.txOk.run (no such aggregate)",
+      "api.withdraw.run (no such aggregate)"
+    ]
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "`let r = send \u2026`: the typing pass has no rule for a send expression",
+      "issue": "#6742"
+    },
+    "nobody-knows": {
+      "n": 2,
+      "why": "the reference to the name bound by `let r = send \u2026`, which the pass leaves unknown",
+      "issue": "#6742"
+    }
+  }
+}

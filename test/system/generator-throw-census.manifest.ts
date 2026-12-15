@@ -730,15 +730,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.workflow-correlation-required", "loom.correlation-field-ambiguous"],
     note: "Every `eventSourced` workflow must declare exactly one id-shaped state field (its event-stream key), with or without event consumers, so correlationField is always set and id-typed here.",
   },
-  "src/generator/dotnet/workflow-steps-emit.ts#sendOf": {
+  "src/generator/dotnet/workflow-send-emit.ts#requestOf": {
     guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
     note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
-  "src/generator/dotnet/workflow-steps-emit.ts#step": {
-    invariant:
-      "The plan (`workflowSteps`) lists every `step` statement of the body the target renders, and the handler derives the target's plan from that same body.",
-  },
-
   "src/generator/elixir/domain-service-emit.ts#renderOperation": {
     invariant:
       "A read-port can only name a repository of the service's own context because lowerDomainService builds serviceRepos from its own context, so readingIsSingleContext is always true (cross-context reads lower to an unresolved ref refused by loom.domain-service-cross-context-read). (src/ir/lower/lower-domain-service.ts:29-33 (serviceRepos built from env.ctx.members only))",
@@ -1031,13 +1026,9 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
     note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
-  "src/generator/elixir/vanilla/workflow-execution-emit.ts#step": {
+  "src/generator/elixir/vanilla/workflow-execution-emit.ts#sendRendering": {
     invariant:
-      "The plan (`workflowSteps`) lists every `step` statement of the body the target renders, and the caller derives the target's plan from that same body.",
-  },
-  "src/generator/elixir/vanilla/workflow-execution-emit.ts#stepRendering": {
-    invariant:
-      "Every body that holds a `send` or `step` is given its step plan by the command, reactor and event-sourced emitters, which compute it from `hasSendOrStep` of that body.",
+      "Every body that holds a `send` is given its send rendering by the command, reactor and event-sourced emitters, which compute it from `hasSend` of that body.",
   },
   "src/generator/feliz/auth-gate.ts#renderFelizGate": {
     guardedBy: ["loom.ui-gate-expr-unsupported", "loom.page-gate-not-client-evaluable"],
@@ -1298,6 +1289,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "The id-source instance wire row exists only when correlationField is set, and lowering sets correlationField only to the single state field whose type kind is 'id'. (src/ir/enrich/enrichments.ts:1229-1231,1316-1327; src/ir/lower/lower-workflow.ts:151-152)",
   },
+  "src/generator/java/emit/workflow-send.ts#sentOf": {
+    guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
+    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
+  },
 
   "src/generator/java/emit/workflow-state.ts#corrIdClass": {
     invariant:
@@ -1306,15 +1301,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/java/emit/workflow-state.ts#correlationField": {
     invariant:
       "Only correlationWorkflows (correlationField set) reach this, and lowering derives correlationField from a member of stateFields. (src/generator/java/emit/workflow-state.ts:37-39; src/ir/lower/lower-workflow.ts:151-152)",
-  },
-
-  "src/generator/java/emit/workflow-steps.ts#sentOf": {
-    guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
-    note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
-  },
-  "src/generator/java/emit/workflow-steps.ts#step": {
-    invariant:
-      "The plan (`workflowSteps`) lists every `step` statement of the body the target renders, and the handler derives the target's plan from that same body.",
   },
   "src/generator/java/emit/workflow.ts#factoryLet": {
     guardedBy: ["loom.workflow-create-unknown-aggregate"],
@@ -1479,15 +1465,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.target-frozen-unsupported"],
     note: "An `append` statement is lowered only in an `observe` body, and an `observe` member is refused on every frozen target (`member:observe@aggregate`, src/util/post-freeze-constructs.ts); the live tables render it through `LiveStmtLeaves`.",
   },
-  "src/generator/python/workflow-steps-emit.ts#sentOf": {
+  "src/generator/python/workflow-send-emit.ts#sentOf": {
     guardedBy: ["loom.target-frozen-unsupported", "loom.workflow-send-handler"],
     note: "A send record's one catcher is a commandHandler or a non-paged queryHandler, each with a dispatch entry: a workflow-create catcher (a workflow start) is refused on a frozen backend as loom.target-frozen-unsupported, a paged handler is loom.workflow-send-handler (ruling 583).",
   },
-  "src/generator/python/workflow-steps-emit.ts#step": {
-    invariant:
-      "The plan (`workflowSteps`) lists every `step` statement of the body the target renders, and the handler derives the target's plan from that same body.",
-  },
-
   "src/generator/react/from-contract.ts#generateReactFromContract": {
     guardedBy: ["loom.web-deployable-missing-ui"],
     note: "A react deployable without ui:/hosts: is rejected (verified: parse reports the error).",
@@ -1791,14 +1772,9 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     ],
     note: "The renderer covers APPLIER_STMT_KINDS (+ `expression`); validateApplierBodies refuses every other kind in a workflow applier.",
   },
-
-  "src/platform/hono/shared/workflow-steps-builder.ts#send": {
+  "src/platform/hono/shared/workflow-send-builder.ts#send": {
     guardedBy: ["loom.workflow-send-handler"],
     note: "A send record's one catcher has a dispatch entry: a commandHandler or non-paged queryHandler in its context's dispatch module, a workflow create in the start entries `reachedWorkflowStarts` registers for every send; a paged handler is loom.workflow-send-handler (ruling 583).",
-  },
-  "src/platform/hono/shared/workflow-steps-builder.ts#step": {
-    invariant:
-      "The plan (`workflowSteps`) lists every `step` statement of the body the target renders, and the builder derives the target's plan from that same body.",
   },
   "src/platform/metadata.ts#descriptorFor": {
     guardedBy: ["loom.platform-unknown"],

@@ -42,11 +42,11 @@ import {
 
 type ByKind<K extends WorkflowStmtIR["kind"]> = Extract<WorkflowStmtIR, { kind: K }>;
 
-/** The statement kinds outside the required leaf tables: a workflow `send` and
- *  a `step` block.  The `sequence` target carries them as optional leaves,
- *  which a backend attaches to the targets of the bodies it renders steps in,
- *  and the `pipeline` target as required ones. */
-type UnrenderedKind = "send" | "step";
+/** The statement kinds outside the required leaf tables: a workflow `send`.
+ *  The `sequence` target carries it as an optional leaf, which a backend
+ *  attaches to the targets of the bodies it renders sends in, and the
+ *  `pipeline` target as a required one. */
+type UnrenderedKind = "send";
 
 /** The statement kinds added after the target freeze
  *  (`src/util/post-freeze-constructs.ts`).  They are left out of the
@@ -142,18 +142,8 @@ export interface WorkflowStmtTarget extends LeafPerKind<string[]> {
   notFound(st: ByKind<"not-found">, indent: string): string[];
 
   /** `send <Record> { … }` — dispatch the record to its one handler.  Absent
-   *  on a backend that does not render workflow steps. */
+   *  on a backend that does not render workflow sends. */
   send?(st: ByKind<"send">, indent: string): string[];
-  /** `step <name> { … } undo { … } | final` — `render` renders a nested
-   *  statement list through this same target (the spine owns the dispatch),
-   *  so the target frames the block's transaction around the body it renders
-   *  with its own scope state set.  Absent on a backend that does not render
-   *  workflow steps. */
-  step?(
-    st: ByKind<"step">,
-    indent: string,
-    render: (stmts: readonly WorkflowStmtIR[], indent: string) => string[],
-  ): string[];
 
   /** The body's write-scope requirement (`ir/util/write-scope-guards.ts`).
    *  When set, the spine renders `guard` for every row a statement mutates or
@@ -425,10 +415,6 @@ function renderWorkflowStmtOwn(
       return target.notFound(st, indent);
     case "send":
       return target.send ? target.send(st, indent) : unrendered(st);
-    case "step":
-      return target.step
-        ? target.step(st, indent, (stmts, at) => renderWorkflowStmts(stmts, target, at))
-        : unrendered(st);
     case "as-tenant": {
       const live = liveLeaf(target, "asTenant", st);
       return live(st, indent, renderWorkflowStmts(st.body, target, indent + target.indentUnit));
@@ -572,16 +558,6 @@ export interface WorkflowPipelineTarget extends LeafPerKind<PipelineStep[]> {
   ): PipelineStep[];
   /** `send <Record> { … }` — dispatch the record to its one handler. */
   send(st: ByKind<"send">, scope: PipelineScope): PipelineStep[];
-  /** `step <name> { … } undo { … } | final`.  A step is not a scope: a name its
-   *  body binds is read by the statements after it and by its `undo` body, so
-   *  `body` is lowered with those as its tail.  `undo` is the compensation body
-   *  when the step has one. */
-  step(
-    st: ByKind<"step">,
-    scope: PipelineScope,
-    body: PipelineBody,
-    undo: PipelineBody | undefined,
-  ): PipelineStep[];
 }
 
 /** How the caller closes a top-level body. */
@@ -623,7 +599,6 @@ function bindsResult(st: WorkflowStmtIR): boolean {
     case "if":
     case "variant-match":
     case "send":
-    case "step":
     case "as-tenant":
       return false;
     default: {
@@ -663,28 +638,18 @@ export function lowerWorkflowPipeline(
 
 const NONE_CARRIED: ReadonlySet<string> = new Set();
 
-/** What follows a nested body in the body around it: a body that is not a
- *  scope (a `step`) shares its bindings with what comes after. */
-interface PipelineTail {
-  readonly rest: readonly WorkflowStmtIR[];
-  readonly trailing: readonly ExprIR[];
-}
-
-const NO_TAIL: PipelineTail = { rest: [], trailing: [] };
-
 function lowerPipelineBody(
   stmts: readonly WorkflowStmtIR[],
   target: WorkflowPipelineTarget,
   carried: ReadonlySet<string> = NONE_CARRIED,
-  tail: PipelineTail = NO_TAIL,
 ): PipelineBody {
   return {
     stmts,
     carried,
     steps: stmts.flatMap((st, i) =>
       lowerPipelineStmt(st, target, {
-        rest: [...stmts.slice(i + 1), ...tail.rest],
-        trailing: tail.trailing,
+        rest: stmts.slice(i + 1),
+        trailing: [],
         discardableBind: true,
         carried,
       }),
@@ -768,18 +733,6 @@ function lowerPipelineStmtOwn(
       return target.notFound(st, scope);
     case "send":
       return target.send(st, scope);
-    case "step": {
-      const undo = st.compensation.kind === "undo" ? st.compensation.body : undefined;
-      return target.step(
-        st,
-        scope,
-        lowerPipelineBody(st.body, target, branchCarried(st.body, scope), {
-          rest: [...(undo ?? []), ...scope.rest],
-          trailing: scope.trailing,
-        }),
-        undo ? lowerPipelineBody(undo, target, branchCarried(undo, scope)) : undefined,
-      );
-    }
     case "for-each":
       return target.forEach(st, scope, lowerPipelineBody(st.body, target, loopCarried(st)));
     case "if-let":

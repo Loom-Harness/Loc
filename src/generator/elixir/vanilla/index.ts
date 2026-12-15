@@ -144,7 +144,7 @@ import {
   type WorkflowControllerGroup,
 } from "./workflow-execution-emit.js";
 import { emitVanillaWorkflowInstances } from "./workflow-instances-emit.js";
-import { contextsHoldSteps, renderWorkflowStepsModule } from "./workflow-steps.js";
+import { contextsHoldSends, renderWorkflowSendsModule } from "./workflow-sends.js";
 
 /** `items` grouped by the api unit `apiOf` assigns each, in first-seen order. */
 function groupByApi<T>(items: readonly T[], apiOf: (item: T) => string): Map<string, T[]> {
@@ -447,8 +447,8 @@ export function generateVanillaElixirProject(args: GenerateVanillaElixirArgs): M
   // transaction, and the request each send constructs.
   const sentHandlers = sentHandlerNames(contexts);
   const sentRecords = sentRecordResolver(appModule, contexts, { deployable, sys });
-  if (contextsHoldSteps(contexts)) {
-    out.set(hostFile(appName, "workflow_steps.ex"), renderWorkflowStepsModule(appModule));
+  if (contextsHoldSends(contexts)) {
+    out.set(hostFile(appName, "workflow_sends.ex"), renderWorkflowSendsModule(appModule));
   }
   // The principal id field name a `currentUser` lifecycle stamp resolves to
   // (`current_user.<idKey>`), defaulting to `id` when no `user {}` block —

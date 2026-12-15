@@ -552,7 +552,7 @@ ${opts.e2e ?? ""}
 
 /** Two contexts: `Ordering`'s workflow `Place` sends `body` from its create;
  *  `Billing` is hosted by the same deployable, or by its own when `remote`. */
-const sendModel = (body: string, remote = false): string => `
+const sendModel = (body: string, remote = false, header = ""): string => `
 system S {
   subdomain M {
     context Ordering {
@@ -567,7 +567,7 @@ system S {
       commandHandler ReleaseHandler(cmd: Release) { }
       commandHandler AuditOne(cmd: Audit) { }
       commandHandler AuditTwo(cmd: Audit) { }
-      workflow Place {
+      workflow Place${header} {
         n: int
         create(qty: int) {
           ${body}
@@ -5963,35 +5963,6 @@ system VanillaActor {
       operation addLine(qty: int) when qty > 0 { total := total + qty }
     }
     repository Orders for Order`),
-  // A body that keeps a run (a lone send commits on its own) changes the
-  // workflow's state after it, outside any step (row 668).
-  "loom.workflow-change-between-steps": `
-system S {
-  subdomain M {
-    context C {
-      aggregate Account with crudish {
-        bal: int
-        operation credit(n: int) { bal := bal + n }
-      }
-      repository Accounts for Account { }
-      command Credit { acct: Account id, n: int }
-      commandHandler CreditHandler(cmd: Credit) {
-        let a = Accounts.get(cmd.acct)
-        a.credit(cmd.n)
-      }
-      workflow W {
-        create(acct: Account id) {
-          send Credit { acct: acct, n: 1 }
-          let a = Accounts.get(acct)
-          a.credit(2)
-        }
-      }
-    }
-  }
-  storage pg { type: postgres }
-  resource cs { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [cs], port: 3000 }
-}`,
   // An event-sourced workflow with only a command-triggered create and no
   // id-shaped state field: its event stream has no key, so it is refused even
   // though nothing consumes an event (the .NET / Java / Elixir ES emitters
@@ -6236,26 +6207,6 @@ system S {
   // repository name never lowers to a `repo-run` at all — so only this half
   // gets a fixture.  Control: the same source with `ActiveOrders()` raises
   // nothing, which is what makes the fixture's single diagnostic meaningful.
-  "loom.workflow-run-resume-unsupported": `
-system S {
-  subdomain Orders { context Orders { aggregate Order with crudish { code: string }  repository Orders for Order } }
-  subdomain Shipping { context Shipping {
-    aggregate Shipment with crudish { orderCode: string }
-    repository Shipments for Shipment { }
-    event ShipmentRequested { code: string }
-    channel Requests { carries: ShipmentRequested  delivery: queue  retention: work }
-    workflow fulfil { on(e: ShipmentRequested) {
-      if e.code != "" { let first = orders.createOrder({ code: e.code }) }
-    } } } }
-  api OrdersApi from Orders
-  api ShippingApi from Shipping
-  storage pg { type: postgres }
-  resource ordersState { for: Orders, kind: state, use: pg }
-  resource shippingState { for: Shipping, kind: state, use: pg }
-  resource orders { for: Shipping, kind: api, use: OrdersApi }
-  deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
-  deployable shippingSvc { platform: node contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 4001 }
-}`,
   "loom.workflow-run-unknown-retrieval":
     repoOnly(`    aggregate Order with crudish { code: string  archived: bool }
     criterion Active of Order = !this.archived
@@ -6264,26 +6215,47 @@ system S {
     workflow W {
       create(n: string) { let batch = Orders.all(Nope()) }
     }`),
-  // A workflow `send` / `step` (D-WORKFLOW-STEPS).  Each fixture is the
-  // `sendModel` system with one defect in the create body or the topology.
-  "loom.workflow-send-handler": sendModel(`step a { send Audit { qty: 1 } } final`),
+  // A workflow `send` (D-WORKFLOW-STEPS).  Each fixture is the `sendModel`
+  // system with one defect in the create body or the topology.
+  "loom.workflow-send-handler": sendModel(`send Audit { qty: 1 }`, false, " transactional"),
   "loom.workflow-send-outbox-unsupported": sendModel(`send Billing.Charge { amount: 1 }`, true),
-  "loom.workflow-send-placement": sendModel(`send Release { qty: 1 }`).replace(
+  "loom.workflow-send-placement": sendModel(
+    `send Release { qty: 1 }`,
+    false,
+    " transactional",
+  ).replace(
     "commandHandler ReleaseHandler(cmd: Release) { }",
     "commandHandler ReleaseHandler(cmd: Release) { send Audit { qty: 1 } }",
   ),
-  "loom.workflow-send-record": sendModel(`step a { send Nope { } } final`),
+  "loom.workflow-send-record": sendModel(`send Nope { }`, false, " transactional"),
   "loom.workflow-send-result-unmatched": sendModel(
-    `step a { let r = send Reserve { qty: 1 } } final`,
+    `let r = send Reserve { qty: 1 }`,
+    false,
+    " transactional",
   ),
   "loom.workflow-step-cross-storage": sendModel(
-    `step bill { send Billing.Charge { amount: 1 } } final`,
+    `send Billing.Charge { amount: 1 }`,
     true,
+    " transactional",
   ),
-  "loom.workflow-step-duplicate": sendModel(
-    `step a { send Release { qty: 1 } } final\n          step a { send Release { qty: 2 } } final`,
-  ),
-  "loom.workflow-step-undo-required": sendModel(`step a { send Release { qty: 1 } }`),
+  // `step`, `undo` and `final` come in a later language version.
+  "loom.workflow-steps-later-version": `
+system S {
+  subdomain M {
+    context Ordering {
+      command Release { qty: int }
+      commandHandler ReleaseHandler(cmd: Release) { }
+      workflow Place transactional {
+        create(qty: int) {
+          step release { send Release { qty: qty } } final
+        }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource os { for: Ordering, kind: state, use: pg }
+  deployable api { platform: node, contexts: [Ordering], dataSources: [os], port: 3000 }
+}`,
   // The read twin: the create reads state the workflow keeps no row for.
   "loom.workflow-uncorrelated-state-read":
     repoOnly(`    aggregate Order with crudish { name: string }

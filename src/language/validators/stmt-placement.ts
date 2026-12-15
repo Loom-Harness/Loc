@@ -246,10 +246,19 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
       });
       continue;
     }
-    // `send` / `step` — a workflow body only.  Outside a workflow or handler
-    // body no lowerer has a form for them; a handler body is refused at phase
-    // ⑦ with its own reason (`workflow-send-checks.ts`).
-    if (isSendStmt(node) || isStepStmt(node)) {
+    // `step` / `undo` / `final` — a later language version, refused wherever
+    // they appear.
+    if (isStepStmt(node)) {
+      accept("error", diagMessage("loom.workflow-steps-later-version"), {
+        node,
+        code: "loom.workflow-steps-later-version",
+      });
+      continue;
+    }
+    // `send` — a workflow body only.  Outside a workflow or handler body no
+    // lowerer has a form for it; a handler body is refused at phase ⑦ with
+    // its own reason (`workflow-send-checks.ts`).
+    if (isSendStmt(node)) {
       if (zoneOf(node) === "workflow") continue;
       accept(
         "error",

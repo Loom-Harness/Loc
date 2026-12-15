@@ -731,7 +731,7 @@ commit calls `orders` again with the same effect key, and `orders` replays the
 first `201`: one order. The keys and the store render on `platform: node`; the
 frozen backends send no key and keep no answers.
 
-#### A reactor that asks resumes forward after a crash
+#### A reaction that dies after a call
 
 A reaction that dies between a call and its own commit is delivered again: the
 inbox claim is in the same transaction as the state write, so the redelivery

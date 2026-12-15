@@ -83,7 +83,7 @@ preserved verbatim (leading zeros included). Plain identifiers
 `entitles` and `covers` take **qualified cross-references** to any named
 declaration of the model — a subdomain, a context, an aggregate, a field,
 a named invariant or precondition, a policy, a handler, a projection, a
-workflow step, a deployable, a page (the full list is the `Targetable`
+workflow, a deployable, a page (the full list is the `Targetable`
 union in the [language reference](language-reference/19-requirements-traceability.md#code-references-entitles--covers)).
 They resolve through Loom's qualified-name index, so they get full IDE
 support: go-to-definition, find-references, rename (which rewrites the

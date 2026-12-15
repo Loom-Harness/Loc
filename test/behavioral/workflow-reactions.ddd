@@ -1,0 +1,57 @@
+// D-WORKFLOW-STEPS — the workflow-reaction checks (workflow-reactions.mjs): a
+// workflow's command `create` is one transaction, and the work that follows it
+// is a reaction to its event, one transaction of its own.  `Pay` credits `acct`
+// and announces `Paid`; `Settle` reacts by crediting `other` and then debiting
+// `acct`, so a reaction that fails at the debit leaves its credit unwritten.
+system WorkflowReactions {
+  subdomain Bank {
+    context Ledger {
+      event Paid { acct: Account id, other: Account id }
+
+      aggregate Account with crudish {
+        name: string
+        bal: int
+        operation credit(n: int) {
+          bal := bal + n
+        }
+        operation debit(n: int) {
+          precondition bal >= n
+          bal := bal - n
+        }
+      }
+      repository Accounts for Account { }
+
+      command Credit { acct: Account id, n: int }
+      commandHandler CreditHandler(cmd: Credit) {
+        let a = Accounts.get(cmd.acct)
+        a.credit(cmd.n)
+      }
+
+      workflow Pay transactional {
+        create(acct: Account id, other: Account id) {
+          send Credit { acct: acct, n: 1 }
+          emit Paid { acct: acct, other: other }
+        }
+      }
+
+      workflow Settle {
+        on(e: Paid) {
+          send Credit { acct: e.other, n: 100 }
+          let a = Accounts.get(e.acct)
+          a.debit(10)
+        }
+      }
+    }
+  }
+
+  api BankApi from Bank
+  storage pg { type: postgres }
+  resource ledgerState { for: Ledger, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Ledger]
+    dataSources: [ledgerState]
+    serves: BankApi
+    port: 4000
+  }
+}

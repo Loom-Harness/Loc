@@ -165,7 +165,7 @@ import {
   lowerStatements,
   tagsNotFoundMiss,
 } from "./workflow-execution-emit.js";
-import { type SentRecordResolver, workflowBodies } from "./workflow-steps.js";
+import { type SentRecordResolver, workflowBodies } from "./workflow-sends.js";
 
 const N = DOMAIN_NAMES.elixir;
 

@@ -44,7 +44,7 @@ import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
-import { runWorkflowRunChecks } from "./workflow-runs.mjs";
+import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
 // this leg relied on it being on by default, so it now opts in explicitly.
@@ -588,12 +588,12 @@ if (only.length === 0 || only.includes("history-actors")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
-// The workflow-run checks (workflow-runs.mjs): a crash is a request that
-// never returns and a sweep that takes the run over, which no `test e2e`
-// block can drive.
-if (only.length === 0 || only.includes("workflow-runs")) {
-  process.stdout.write("\n▶ workflow-runs\n");
-  const checks = await runWorkflowRunChecks();
+// The workflow-reaction checks (workflow-reactions.mjs): a crash is a request
+// that never returns and a redelivery of the event, which no `test e2e` block
+// can drive.
+if (only.length === 0 || only.includes("workflow-reactions")) {
+  process.stdout.write("\n▶ workflow-reactions\n");
+  const checks = await runWorkflowReactionChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

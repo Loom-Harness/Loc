@@ -180,7 +180,6 @@ const CODE_REF_KIND: Record<Targetable["$type"], CodeRefKind> = {
   TimerSource: "timerSource",
   Workflow: "workflow",
   WorkflowCreateDecl: "workflowCreate",
-  StepStmt: "step",
   Deployable: "deployable",
   Api: "api",
   Ui: "ui",

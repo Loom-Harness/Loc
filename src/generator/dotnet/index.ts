@@ -294,7 +294,6 @@ import { hasAnyWireValidator, renderValidationBehavior } from "./validator-emit.
 import { emitDispatchHandlers, emitWorkflowInstanceReads, emitWorkflows } from "./workflow-emit.js";
 import { emitEventSourcedWorkflowFiles, type OwnerOf } from "./workflow-eventsourced-emit.js";
 import { emitWorkflowStatePersistence } from "./workflow-state-emit.js";
-import { STEPS_HELPER_PATH } from "./workflow-steps-emit.js";
 
 // ---------------------------------------------------------------------------
 // .NET backend entry point.
@@ -1191,8 +1190,6 @@ function emitProjectFromContexts(
       // app-wide in enrichment), so any context carries the same map.
       structuralStatuses: contexts[0]?.structuralErrorStatuses,
       aggregateRouteTypes: aggregateRouteTypes(contexts),
-      // A failure inside a named workflow step answers with the step's name.
-      hasSteps: out.has(STEPS_HELPER_PATH),
     }),
   );
   // Shared RFC 6901 pointer helper + the replacement for MVC's built-in

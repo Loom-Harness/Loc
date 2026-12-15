@@ -17,5 +17,41 @@
     "files": {
       "src/generator/elixir/vanilla/operation-returns-emit.ts": "f0a4dba3112a1e81db3ecd48b1079d84d181cfaf23d74d87788b347bc8b689e4"
     }
+  },
+  {
+    "kind": "refusal",
+    "why": "workflow steps (step, undo, final) are refused as loom.workflow-steps-later-version and a command create that sends a command must be transactional, so the frozen emitters drop the step runner, undo stack and per-send commit and render a send only inside the body's transaction",
+    "reviewUntil": "2027-01-14",
+    "files": {
+      "src/generator/dotnet/emit/api.ts": "f51285a089ca01c1fd3ba0a4fc394e702e93018de904d9fc1fe3b740393769c2",
+      "src/generator/dotnet/explicit-handlers-emit.ts": "f7b17bcb87041003e370c7bd14019e551ace4d5c077ccb6a8c70e24680f0af73",
+      "src/generator/dotnet/index.ts": "b72fd381676adc28735f2f9a19c5239a531a34f8fdf1323745c0326ccb1b8368",
+      "src/generator/dotnet/layout.ts": "c267962c4a062699b8c646106b0d06b71a986c5aad178d2e895eae2ae5e1c71e",
+      "src/generator/dotnet/workflow-emit.ts": "2ba514dbbb87dffdc85f9f9d32b8583ddbfdcdebfaf15ab74ab2690c8b2cacb7",
+      "src/generator/dotnet/workflow-send-emit.ts": "69b6951987bbc89c6055446312f684e15ac316564db28ec44a395498c387a9ee",
+      "src/generator/dotnet/workflow-steps-emit.ts": null,
+      "src/generator/elixir/dispatch-emit.ts": "cbb6e5ff97847b3430c320d1e80bfd341bc42eb800f98f848102ef9be81e4d5a",
+      "src/generator/elixir/reactor-target.ts": "1b9331c0319367e9a0c47818ec5665ce78a952539d8e71a3792df8dd18cc9a1f",
+      "src/generator/elixir/vanilla/explicit-handlers-emit.ts": "e8f96067089d8cca5f5765221d6588b250f766927a1667277aa85ebcf0d7f28a",
+      "src/generator/elixir/vanilla/index.ts": "73c7641cd21b4f8bdab7a8f430c1ce7f34017ceb7a775de5fef426715af91f62",
+      "src/generator/elixir/vanilla/workflow-eventsourced-emit.ts": "9d2587d08e582682d83f1f6abb24179879813917ef5e9de2d4641426391a07f7",
+      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "5ffaf7fde573100f0083b8f9992b475e73edfbe1c8fc9ec694052643f8a4c7cf",
+      "src/generator/elixir/vanilla/workflow-sends.ts": "c44c3198e89bcee4eeed96943df8d768db35247884c1182d1229b22942af5e22",
+      "src/generator/elixir/vanilla/workflow-steps.ts": null,
+      "src/generator/java/emit/api.ts": "89ee94f76f4ecf5eeaf7dbe093dab8e268eed86b4218a0be619619297c84c601",
+      "src/generator/java/emit/dispatch.ts": "7bdddd5bb9d224ffacf10ab3c678f9323c9946ad78f9495dd047ed07fe9f5017",
+      "src/generator/java/emit/workflow-send.ts": "412d95aa6877a74dce81ec64d984741e69f5d66351d323058eedd1759ab58115",
+      "src/generator/java/emit/workflow-steps.ts": null,
+      "src/generator/java/emit/workflow.ts": "5d639cfbd5428c2122b5651806fdc74551253717c20c941d3e1fd158ec41b4f4",
+      "src/generator/java/explicit-handlers-emit.ts": "df08501f5289d4dda725c7787653ed198500c1328b79ba143ab79938c85ebc41",
+      "src/generator/java/index.ts": "3d9544efc1ea862b24fb6ec155d70f0b26ce255a670ca0087e533dd0d957bff7",
+      "src/generator/python/dispatch-builder.ts": "7d7dfb12c798f2acf7efa6c90e19483b37ebaaff153c6e1d4f36605208ed3296",
+      "src/generator/python/explicit-handlers-emit.ts": "7a23c4dab9a78d7eb7e1aefddd589a40741ea1bdee9031385e4175eeb13389f5",
+      "src/generator/python/index.ts": "920df875fbfdfb831185680a77e3ba241c8ec8a8ae8dcf5a8fd6aa6257233931",
+      "src/generator/python/layout.ts": "de4e8b6a56d6a2aba5dd0444ff1cda3558a861184e7285b4c8da274c772ae636",
+      "src/generator/python/workflow-send-emit.ts": "b6c531209ebffb45d131c806441a1d1dad3a56ed5d07454c1c0cfe44612ccfad",
+      "src/generator/python/workflow-steps-emit.ts": null,
+      "src/generator/python/workflows-builder.ts": "fe957d80b823f014cf84d4876d277bc18f37af393263aa4f4468b4b8fecf6957"
+    }
   }
 ]

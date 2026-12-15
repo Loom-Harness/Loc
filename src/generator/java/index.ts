@@ -274,16 +274,12 @@ import { referencedValueObjects } from "./emit/wire.js";
 import { renderJavaWorkflows } from "./emit/workflow.js";
 import { esWorkflowStateClass, renderEsWorkflowFoldClass } from "./emit/workflow-eventsourced.js";
 import { renderJavaWorkflowInstanceReads } from "./emit/workflow-instances.js";
+import { renderJavaTxSavepoint } from "./emit/workflow-send.js";
 import {
   renderWorkflowStateEntity,
   renderWorkflowStateRepository,
   workflowStateClass,
 } from "./emit/workflow-state.js";
-import {
-  contextsHoldSteps,
-  renderJavaTxSavepoint,
-  renderJavaWorkflowSteps,
-} from "./emit/workflow-steps.js";
 import {
   emitExplicitHandlers,
   emitExplicitRouteController,
@@ -616,14 +612,8 @@ function emitProjectFromContexts(
       contexts.some((c) => anyRouteReadsIfMatch(c.aggregates)),
       aggregateRouteTypes(contexts),
       savePreconditionProblems(contexts),
-      // A failure inside a named workflow step answers with the step's name.
-      contextsHoldSteps(contexts, true),
     ),
   );
-  // The transaction frames of a workflow `send` / `step`.
-  if (contextsHoldSteps(contexts)) {
-    place("WorkflowSteps.java", "config", renderJavaWorkflowSteps(basePkg));
-  }
   // F18 — a wrong verb on a static sub-path (`DELETE /api/customers/by_email`)
   // is swallowed by the sibling `{id}` route and answered 422 by its converter.
   // The guard runs before handler mapping and answers the honest 405 + `Allow`.

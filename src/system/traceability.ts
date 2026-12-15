@@ -413,7 +413,6 @@ const KIND_SHAPE: Record<CodeRefKind, [string, string]> = {
   timerSource: SIGNAL,
   workflow: HEXAGON,
   workflowCreate: BEHAVIOUR,
-  step: BEHAVIOUR,
   deployable: SURFACE,
   api: HEXAGON,
   ui: SURFACE,

@@ -649,11 +649,13 @@ the body keeps nothing of the body's own, and a client may simply retry.
 
 <!-- gate: `test/fixtures/corpus/workflow-end-commit.ddd`, `test/fixtures/corpus/workflow-end-commit-state-row.ddd` -->
 
-A body's `send`s into the workflow's own database join that transaction, so a
-failure anywhere in the block keeps none of them.  A `send` into another
-database of the same deployable is not part of it: it commits there on its
-own and stays committed when the block later fails.  Undoing it is an explicit
-reaction (see Sequences and compensation).
+A command `create` that sends a command is `transactional`
+(`loom.workflow-implicit-transaction`): its `send`s join the body's
+transaction, so a failure anywhere in the block keeps none of them.  A `query`
+send commits nothing and needs none.  A `send` into another database of the
+same deployable cannot join and is refused (`loom.workflow-step-cross-storage`);
+the other database is reached through an event its reaction handles (see
+Sequences and compensation).
 
 The two forms differ in how the body reaches its one write:
 
@@ -673,9 +675,11 @@ reads must hold until its writes commit (check-then-act across rows).
 `transactional` is the only way a workflow holds a transaction from its first
 read, so that boundary is always visible in the source.  Each `on(...)` handler
 is always its own transaction, so a `transactional` workflow may have `on`
-handlers.  Two shapes need one: a `create` that answers an expected failure
-(`T or E`: an error answer rolls the whole command back), and a body that
-re-checks a held row's write scope.  Either without the keyword is refused with
+handlers.  Three shapes need one: a `create` that answers an expected failure
+(`T or E`: an error answer rolls the whole command back), a body that
+re-checks a held row's write scope, and a `create` that sends a command (its
+sends join the body's transaction and roll back with it; a `query` send commits
+nothing and needs none).  Any of them without the keyword is refused with
 `loom.workflow-implicit-transaction`, which asks for `transactional`.
 
 A plain body still reads the rows it has already changed.  The first read of a
