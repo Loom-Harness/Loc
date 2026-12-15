@@ -763,7 +763,7 @@ Primitives other than `bytes`, `X id`, enums, value objects and same-aggregate p
 
 - An **inline union** `A or B` and a **carrier** `T paged` are transport shapes: the tagged union wire and the page envelope are emitted at the top of a return, and no backend stores either one or nests one inside a record.
 - An **event or payload record** names a wire record, so it stands only at a transport boundary — a workflow `create`, a handler's contract, a union variant. A stored value or a domain signature takes a value object, an enum, a primitive or an `X id`.
-- A **named union** `payload U = A | B` is a variant set: a value of it is always one of its variants, so a return declared as the union itself cannot be answered. Write the inline union in a return instead.
+- A **named union** `payload U = A or B` is a variant set: a value of it is always one of its variants, so a return declared as the union itself cannot be answered. Write the inline union in a return instead.
 - `slot` and `action` are UI markers: values that flow as markup or a callback into a `component`.
 - `bytes(max: N)` crosses only a request door, so it stands only on a `command` or `query` record ([byte strings](#byte-strings--bytesmax-n)).
 

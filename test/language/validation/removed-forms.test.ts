@@ -70,4 +70,21 @@ describe("removed forms", () => {
     const next = await parseString(src(":="));
     expect(codes(next.diagnostics)).not.toContain("loom.removed-backfill-equals");
   });
+
+  it("a named union's `|` is refused with `or` named", async () => {
+    const src = (sep: string): string => `
+      system S { subdomain M { context C {
+        payload A { x: int }
+        payload B { y: int }
+        payload U = A ${sep} B
+      } } }
+    `;
+    const old = await parseString(src("|"));
+    expect(codes(old.diagnostics)).toContain("loom.removed-union-bar");
+    expect(old.diagnostics.find((d) => d.code === "loom.removed-union-bar")?.message).toContain(
+      "`or`",
+    );
+    const next = await parseString(src("or"));
+    expect(codes(next.diagnostics)).not.toContain("loom.removed-union-bar");
+  });
 });

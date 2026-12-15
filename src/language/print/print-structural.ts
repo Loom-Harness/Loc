@@ -902,10 +902,10 @@ function printEventDecl(node: EventDecl): string {
 /** Payload family (`command`/`query`/`response`/`error` <Name> { … }) —
  *  same record shape as an event; the `kind` keyword carries the intent. */
 function printPayloadDecl(node: import("../generated/ast.js").PayloadDecl): string {
-  // Named union (P4): `payload Foo = A | B | C`.  Variant atoms only — the
+  // Named union (P4): `payload Foo = A or B or C`.  Variant atoms only — the
   // record form falls through to the brace block below.
   if (node.variants.length > 0) {
-    return `${publishedPrefix(node)}${node.kind} ${node.name} = ${node.variants.map(printTypeAtom).join(" | ")}`;
+    return `${publishedPrefix(node)}${node.kind} ${node.name} = ${node.variants.map(printTypeAtom).join(" or ")}`;
   }
   return commaBlock(`${publishedPrefix(node)}${node.kind} ${node.name}`, () =>
     node.fields.map(printProperty),

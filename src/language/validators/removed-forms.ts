@@ -4,7 +4,7 @@
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
-import { isColumnStep, isRetrieval, isValueObject, isWorkflow, type Model } from "../generated/ast.js";
+import { isColumnStep, isPayloadDecl, isRetrieval, isValueObject, isWorkflow, type Model } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
 export function checkRemovedForms(model: Model, accept: ValidationAcceptor): void {
@@ -28,6 +28,13 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         node,
         property: "legacyEquals",
         code: "loom.removed-backfill-equals",
+      });
+    }
+    if (isPayloadDecl(node) && node.legacyBar) {
+      accept("error", diagMessage("loom.removed-union-bar", {}), {
+        node,
+        property: "legacyBar",
+        code: "loom.removed-union-bar",
       });
     }
     if (isRetrieval(node) && node.legacyColon) {

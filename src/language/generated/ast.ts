@@ -2836,6 +2836,7 @@ export interface PayloadDecl extends langium.AstNode {
     readonly $type: 'PayloadDecl';
     fields: Array<Property>;
     kind: PayloadKind;
+    legacyBar: boolean;
     name: string;
     published: boolean;
     variants: Array<TypeAtom>;
@@ -2845,6 +2846,7 @@ export const PayloadDecl = {
     $type: 'PayloadDecl',
     fields: 'fields',
     kind: 'kind',
+    legacyBar: 'legacyBar',
     name: 'name',
     published: 'published',
     variants: 'variants'
@@ -7229,6 +7231,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 kind: {
                     name: PayloadDecl.kind
+                },
+                legacyBar: {
+                    name: PayloadDecl.legacyBar,
+                    defaultValue: false,
+                    optional: true
                 },
                 name: {
                     name: PayloadDecl.name

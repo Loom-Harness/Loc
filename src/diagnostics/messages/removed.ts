@@ -10,6 +10,8 @@ import type { MessageEntry } from "./_shared.js";
 export const segments = ["removed"] as const;
 
 export const messages = {
+  "loom.removed-union-bar": () =>
+    "A union of payloads is spelled with `or`: write `payload Result = Ok or Failed`, not `Ok | Failed`.",
   "loom.removed-valueobject": () => "`valueobject` is spelled `valueObject` (capital O).",
   "loom.removed-backfill-equals": () =>
     "A migration backfill is assigned with `:=`: write `Order.status := <expr>`, not `Order.status = <expr>`.",

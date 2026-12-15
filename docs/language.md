@@ -999,7 +999,7 @@ ActionType    = 'action' ('(' TypeRef ')')?    // callback-shaped param marker �
 The postfix carriers fold left (`string option paged` is
 `paged(string?)`) and bind tighter than `or`, as do `[]` / `?`:
 `string or int option` is `string or (int option)`.  `A or B` and the named
-`payload U = A | B` form are the discriminated-union surface (tagged `type`
+`payload U = A or B` form are the discriminated-union surface (tagged `type`
 on the wire) — see [`payloads.md`](payloads.md).  `File` is the uploaded-file
 type backing `FileUpload` / `FileLink` (needs an `objectStore` resource —
 `loom.file-field-needs-object-storage`; see [`resources.md`](resources.md)).

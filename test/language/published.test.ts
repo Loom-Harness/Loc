@@ -38,7 +38,7 @@ ${body}
     ["a record field", "published command C { n: Note }"],
     ["a list element", "published event E { ps: Priority[] }"],
     ["an optional element", "published event E { n: Note? }"],
-    ["a union arm", "published payload U = Note | Line"],
+    ["a union arm", "published payload U = Note or Line"],
   ])("fires on %s", async (_, decl) => {
     expect(await codes(src(decl))).toEqual([`9 ${CARRIES}`]);
   });
@@ -145,7 +145,7 @@ system S {
     published enum Priority { Low, High }
     published valueObject Line { qty: int }
     published command PlaceOrder { qty: int }
-    published payload Either = Line | PlaceOrder
+    published payload Either = Line or PlaceOrder
     published event OrderPlaced crossTenant { qty: int }
     event Internal { qty: int }
   }
@@ -156,7 +156,7 @@ system S {
       "published enum Priority",
       "published valueObject Line",
       "published command PlaceOrder",
-      "published payload Either = Line | PlaceOrder",
+      "published payload Either = Line or PlaceOrder",
       "published event OrderPlaced crossTenant",
     ]) {
       expect(printed).toContain(line);

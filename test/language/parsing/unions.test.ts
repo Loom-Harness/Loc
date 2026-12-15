@@ -2,7 +2,7 @@
 // Discriminated-union surface (payload-transport-layer.md, P4) — parsing.
 //
 // Covers the two union surfaces (anonymous `A or B` in a type position; named
-// `payload Foo = A | B`), the postfix-binds-tighter-than-`or` precedence pin,
+// `payload Foo = A or B`), the postfix-binds-tighter-than-`or` precedence pin,
 // and the soft-keyword admission that keeps fields named `or` parsing.
 
 import { describe, expect, it } from "vitest";
@@ -75,11 +75,11 @@ describe("unions — postfix precedence (P4)", () => {
   });
 });
 
-describe("unions — named `payload Foo = A | B` (P4)", () => {
+describe("unions — named `payload Foo = A or B` (P4)", () => {
   it("parses a named union into PayloadDecl.variants (not fields)", () => {
     const model = parseRaw(`
       context C {
-        payload OrderEvent = OrderPlaced | OrderCancelled | OrderShipped
+        payload OrderEvent = OrderPlaced or OrderCancelled or OrderShipped
       }
     `);
     const ctx = model.members.find((m) => m.$type === "BoundedContext") as {
@@ -133,7 +133,7 @@ describe("unions — variant validation (P4)", () => {
     const { diagnostics } = await parseString(`
       context C {
         aggregate A { x: int }
-        payload F = A | A
+        payload F = A or A
       }
     `);
     expect(errorCodes(diagnostics)).toContain("loom.union-duplicate-variant");

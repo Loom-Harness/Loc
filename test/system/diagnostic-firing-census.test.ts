@@ -4107,6 +4107,12 @@ system S {
     "  aggregate Order { code: string }\n" +
     '  retrieval ByCode of Order { where: code == "a" }\n} } }',
 
+  // The `|` union spelling is the point of this fixture, so keep it as written.
+  "loom.removed-union-bar":
+    "system S { subdomain M { context C {\n" +
+    "  payload A { x: int }\n  payload B { y: int }\n" +
+    "  payload U = A | B\n} } }",
+
   // Likewise `valueobject` stays as written.
   "loom.removed-valueobject":
     "system S { subdomain M { context C {\n" +

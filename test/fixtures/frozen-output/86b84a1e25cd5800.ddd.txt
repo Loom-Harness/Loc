@@ -140,7 +140,7 @@ system DevPlatform {
 
             // Named-union payload (PayloadDecl union form + TypeAtom arms) —
             // the reusable twin of an inline `A or B`.
-            payload ProjectOutcome = ProjectCard | ProjectNotFound
+            payload ProjectOutcome = ProjectCard or ProjectNotFound
 
             // Query cluster — reusable predicate + named retrieval bundle.
             // (Explicit `loads:` is intentionally omitted: it's gated at IR
