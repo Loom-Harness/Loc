@@ -40,7 +40,7 @@
       "src/generator/elixir/vanilla/workflow-steps.ts": null,
       "src/generator/java/emit/api.ts": "89ee94f76f4ecf5eeaf7dbe093dab8e268eed86b4218a0be619619297c84c601",
       "src/generator/java/emit/dispatch.ts": "7bdddd5bb9d224ffacf10ab3c678f9323c9946ad78f9495dd047ed07fe9f5017",
-      "src/generator/java/emit/workflow-send.ts": "412d95aa6877a74dce81ec64d984741e69f5d66351d323058eedd1759ab58115",
+      "src/generator/java/emit/workflow-send.ts": "49675cda9764cd09e55f82882ded66a102fd0e91d633aff9ecae9b26fa199fd2",
       "src/generator/java/emit/workflow-steps.ts": null,
       "src/generator/java/emit/workflow.ts": "5d639cfbd5428c2122b5651806fdc74551253717c20c941d3e1fd158ec41b4f4",
       "src/generator/java/explicit-handlers-emit.ts": "df08501f5289d4dda725c7787653ed198500c1328b79ba143ab79938c85ebc41",
@@ -49,7 +49,7 @@
       "src/generator/python/explicit-handlers-emit.ts": "7a23c4dab9a78d7eb7e1aefddd589a40741ea1bdee9031385e4175eeb13389f5",
       "src/generator/python/index.ts": "920df875fbfdfb831185680a77e3ba241c8ec8a8ae8dcf5a8fd6aa6257233931",
       "src/generator/python/layout.ts": "de4e8b6a56d6a2aba5dd0444ff1cda3558a861184e7285b4c8da274c772ae636",
-      "src/generator/python/workflow-send-emit.ts": "b6c531209ebffb45d131c806441a1d1dad3a56ed5d07454c1c0cfe44612ccfad",
+      "src/generator/python/workflow-send-emit.ts": "40c9a55822d535b4ae07b2c37c91ab37207a827c0e0c5e64cb3d5a43d89d1be3",
       "src/generator/python/workflow-steps-emit.ts": null,
       "src/generator/python/workflows-builder.ts": "fe957d80b823f014cf84d4876d277bc18f37af393263aa4f4468b4b8fecf6957"
     }

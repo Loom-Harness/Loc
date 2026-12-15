@@ -18,7 +18,7 @@ import { PYM } from "./layout.js";
 // ---------------------------------------------------------------------------
 
 /** The generated module the handler savepoint lives in. */
-export const SAVEPOINT_MODULE = PYM.dbSavepoint;
+const SAVEPOINT_MODULE = PYM.dbSavepoint;
 
 const S = {
   open_savepoint: pyRef(SAVEPOINT_MODULE, "open_savepoint"),

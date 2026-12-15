@@ -84,13 +84,13 @@ export function sendDependencies(
   sends: readonly BodySends[],
   records: SentRecordResolver,
 ): { field: string; type: string }[] {
-  const out = new Map<string, string>();
+  const beans = new Map<string, string>();
   for (const s of sends)
     for (const { context, record } of s.sent) {
       const sent = records(context, record);
-      if (sent) out.set(sent.busField, sent.bus);
+      if (sent) beans.set(sent.busField, sent.bus);
     }
-  return [...out].map(([field, type]) => ({ field, type }));
+  return [...beans].map(([field, type]) => ({ field, type }));
 }
 
 /** `config/TxSavepoint.java`: how a handler that answers an expected failure

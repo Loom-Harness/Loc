@@ -211,8 +211,6 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
     "benign-boundary: buildMigrations passes contextReceivesDurable(ctx, sys); the system-less default serves schema-only unit tests",
   "src/system/migrations-builder.ts::schemaFromModule::hasOutbox":
     "benign-boundary: buildMigrations passes contextHasOutbox(ctx, sys); the system-less default serves schema-only unit tests",
-  "src/system/migrations-builder.ts::schemaFromModule::keepsRuns":
-    "benign-boundary: buildMigrations resolves sent records over every context of the system; the module-only default serves schema-only unit tests",
 
   // --- BENIGN: an opt-in traversal channel, not output context -------------
   // `nestedStmt` lets a visitor descend into `variant-match` arm bodies.

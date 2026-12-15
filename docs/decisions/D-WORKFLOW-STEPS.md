@@ -29,4 +29,4 @@ The facts live once in `src/ir/plan/` and the validators are
 `src/ir/validate/checks/workflow-send-checks.ts` and the `send` arm of
 `src/language/validators/stmt-placement.ts`.
 
-**Enforced by:** `test/ir/workflow-send.test.ts` (the send checks and the refusal of `step`, `undo` and `final` as `loom.workflow-steps-later-version`), `test/system/workflow-plan-census.test.ts`, and the corpus fixture `test/fixtures/corpus/workflow-send.ddd` with its wire golden
+**Enforced by:** `test/ir/workflow-send.test.ts`

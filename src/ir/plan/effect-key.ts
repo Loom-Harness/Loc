@@ -80,7 +80,7 @@ export function apiCallStepName(resource: string, operationId: string): string {
 
 /** The api-call step a call expression is, or `undefined` for any other
  *  expression. */
-export function apiCallStepOf(e: ExprIR): ApiCallStep | undefined {
+function apiCallStepOf(e: ExprIR): ApiCallStep | undefined {
   if (e.kind !== "call" || (e as { callKind?: string }).callKind !== "remote-api-op")
     return undefined;
   const call = e as RemoteCall;
