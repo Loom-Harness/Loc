@@ -26,6 +26,9 @@ export interface PageApiCall {
   readonly resolved?: PageApiCallExpr;
   /** The unresolved call, when `resolved` is absent. */
   readonly unresolved?: MethodCallExpr;
+  /** The operation is named as the operand of an `OperationForm` (`OperationForm { Api.op }`),
+   *  not called: it takes no arguments of its own. */
+  readonly formOperand?: boolean;
 }
 
 /** Every call `ui`'s pages and components make on an api of `sys`. */
@@ -36,6 +39,12 @@ export function pageCallsOf(ui: UiIR, sys: Pick<SystemIR, "apis">): readonly Pag
     site: string,
     host: Pick<UiIR["pages"][number], "state" | "derived" | "actions" | "body" | "title">,
   ): void => {
+    const formOperands = new Set<ExprIR>();
+    const markOperands = (e: ExprIR): void => {
+      if (e.kind !== "call" || e.name !== "OperationForm") return;
+      const first = e.args.find((_, i) => !e.argNames?.[i]);
+      if (first) formOperands.add(first);
+    };
     const visit = (e: ExprIR): void => {
       if (e.kind === "call" && e.callKind === "page-api-op") {
         out.push({
@@ -43,6 +52,7 @@ export function pageCallsOf(ui: UiIR, sys: Pick<SystemIR, "apis">): readonly Pag
           api: e.pageApiOp.apiName,
           operation: e.pageApiOp.operationId,
           resolved: e,
+          ...(e.pageApiOp.bare ? { formOperand: formOperands.has(e) } : {}),
         });
       } else if (
         e.kind === "method-call" &&
@@ -53,6 +63,7 @@ export function pageCallsOf(ui: UiIR, sys: Pick<SystemIR, "apis">): readonly Pag
         out.push({ site, api: e.receiver.name, operation: e.member, unresolved: e });
       }
     };
+    if (host.body) walkExprDeep(host.body, markOperands);
     if (host.title) walkExprDeep(host.title, visit);
     for (const f of host.state) if (f.init) walkExprDeep(f.init, visit);
     for (const d of host.derived) walkExprDeep(d.expr, visit);

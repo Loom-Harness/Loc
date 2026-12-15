@@ -178,6 +178,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       kind: keep,
       aggregate: keep,
       verb: keep,
+      bare: keep,
     }),
     serviceRef: deny("a domain-service call never ships to a frontend"),
     repoRead: deny(DOMAIN_READ),
