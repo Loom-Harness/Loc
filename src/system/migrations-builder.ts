@@ -4637,7 +4637,7 @@ function nullConsistentSql(columns: readonly string[], optional: readonly string
  *    `NOT NULL`, so the constraint would be a tautology — pure DDL noise.  The
  *    node's own optionality (`nodeOptional`) is therefore the gate.
  *  - **A subfield that is itself optional joins only the absent arm** —
- *    `valueobject Addr { line1: string  line2: string?  city: string }` may
+ *    `valueObject Addr { line1: string  line2: string?  city: string }` may
  *    store a present address with a null `line2`, so `line2` is not required
  *    when `{line1, city}` are set, and must be NULL when they are not.
  *  - **Nested VOs are covered WHOLE-TREE, one constraint per optional node.**
