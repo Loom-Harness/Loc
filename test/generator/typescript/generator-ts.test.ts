@@ -1189,7 +1189,8 @@ describe("typescript generator", () => {
   it("Drizzle schema emits the migration's FK indexes, not find-filter ones", async () => {
     // sales.ddd's `customerId` is an `X id` column, so the migration creates
     // its FK covering index; `status` is only find-filtered
-    // (`activeForCustomer`) and no migration indexes it (D-INDEX-SUGGEST).
+    // (`activeForCustomer`), so only the binding's manual `index:` entry
+    // creates `orders_status_idx` (D-INDEX-SUGGEST).
     // The OrderLine part gets a parentId index so findById's eager-load
     // join doesn't sequential-scan.
     const files = await generateBackendFromFile("examples/sales.ddd", "node");
@@ -1198,7 +1199,7 @@ describe("typescript generator", () => {
     expect(schema).toMatch(
       /orderCustomerIdIdx: index\("orders_customer_id_idx"\)\.on\(table\.customerId\)/,
     );
-    expect(schema).not.toMatch(/orders_status_idx/);
+    expect(schema).toMatch(/index\("orders_status_idx"\)\.on\(table\.status\)/);
     // Part FK index keys off the real column (`order_id`), matching the migration.
     expect(schema).toMatch(
       /orderLineOrderIdIdx: index\("order_lines_order_id_idx"\)\.on\(table\.parentId\)/,
