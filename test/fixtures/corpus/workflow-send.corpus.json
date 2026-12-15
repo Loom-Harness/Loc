@@ -24,13 +24,25 @@
   "typing": {
     "unknown{no-rule}": {
       "n": 3,
-      "why": "`let r = send \u2026`: the typing pass has no rule for a send expression",
+      "why": "`let r = send …`: the typing pass has no rule for a send expression",
       "issue": "#6742"
     },
     "nobody-knows": {
       "n": 3,
-      "why": "the reference to the name bound by `let r = send \u2026`, which the pass leaves unknown",
+      "why": "the reference to the name bound by `let r = send …`, which the pass leaves unknown",
       "issue": "#6742"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "elixir": {
+        "issue": "#7481",
+        "expect": "fail",
+        "tests": {
+          "sends join the body's transaction, and follow-up work is a reaction": "→ 500 Internal Server Error"
+        },
+        "reason": "frozen target: a workflow that sends joins its body's transaction on node; the elixir emitter answers 500 on the start route"
+      }
     }
   }
 }
