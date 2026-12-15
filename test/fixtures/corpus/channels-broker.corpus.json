@@ -1,11 +1,5 @@
 {
   "title": "broker-bound channel — channelSource binds `queue/work` to rabbitmq, real driver code emitted",
   "doc": "channels",
-  "backends": "ALL",
-  "apiCaller": {
-    "uncalled": {
-      "allOrder": "autoFindAll",
-      "getOrderById": "getById"
-    }
-  }
+  "backends": "ALL"
 }

@@ -103,8 +103,10 @@ describe("multi-file regression — byte-identical with the single-file baseline
     // resolves through the linker.
     const vos = files.get("api/kernel/value-objects.ts") ?? "";
     expect(vos, "expected value-objects.ts to contain Cost").toContain("Cost");
-    const productRoutes = files.get("api/m-api/product.routes.ts") ?? "";
-    expect(productRoutes, "expected product routes to import Cost").toContain(
+    // The scaffolded api routes construct the value object from the request
+    // body, so they import it from the deployable's own value-object module.
+    const apiRoutes = files.get("api/m-api/routes.ts") ?? "";
+    expect(apiRoutes, "expected the api routes to import Cost").toContain(
       'import { Cost } from "../host/value-objects"',
     );
   });

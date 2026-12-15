@@ -160,7 +160,7 @@ describe("`{id}` path param — one accepted shape across all five backends", ()
       );
     }
     // And the by-id route reaches the shared schema rather than inlining one.
-    expect(sourceFor(files, ".routes.ts")).toContain("params: z.object({ id: UuidString })");
+    expect(sourceFor(files, "routes.ts")).toContain("params: z.object({ id: UuidString })");
   });
 
   it.each([

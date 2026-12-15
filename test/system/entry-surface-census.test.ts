@@ -400,8 +400,19 @@ describe("entry-surface census", () => {
       (k) => k !== "uiHost" && !GATEWAY_KINDS.includes(k),
     );
     // `info` is served by a live backend only; a frozen one has no such entry.
+    // A live host serves a workflow's instance reads and a materialised
+    // projection's reads as explicit `route:` operations (scaffolded query
+    // handlers), so those four derived entries exist only on a frozen host.
+    const DERIVED_ON_FROZEN: readonly EntryKind[] = [
+      "workflowInstances",
+      "workflowInstance",
+      "projectionList",
+      "projectionGet",
+    ];
     const servedOn = (b: MountedBackend, k: EntryKind) =>
-      k !== "info" || factsFor(b)?.frozen === false;
+      k === "info"
+        ? factsFor(b)?.frozen === false
+        : !(DERIVED_ON_FROZEN.includes(k) && factsFor(b)?.frozen === false);
     const missing = BACKENDS.flatMap((b) =>
       kinds.filter((k) => servedOn(b, k) && !s.kindsSeen.get(b)?.has(k)).map((k) => `${b} ${k}`),
     );

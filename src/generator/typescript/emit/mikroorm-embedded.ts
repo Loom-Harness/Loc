@@ -394,6 +394,17 @@ export function renderMikroEmbeddedRepository(
     `    });`,
     `  }`,
     "",
+    // The unbounded list read an explicit list handler calls: every row, under
+    // the entity's read filters.
+    `  async findAll(): Promise<${agg.name}[]> {`,
+    `    const em = this.em.fork({ keepTransactionContext: true });`,
+    `    const rows = await em.find(${row}, {}, { orderBy: { id: "ASC" } });`,
+    `    return rows.map((row) => {`,
+    ...embeddedHydrateLocals(agg, "row", "      ", ctx),
+    `      return ${hydrateRootExpr(agg, "row", ctx)};`,
+    `    });`,
+    `  }`,
+    "",
     guarded
       ? `  async save(aggregate: ${agg.name}${expectedParam(agg)}): Promise<void> {`
       : versioned

@@ -68,15 +68,23 @@ describe("explicit api handlers — lowering", () => {
       validate: false,
     });
     const ctx = allContexts(lowerModel(model)).find((c) => c.name === "Ordering")!;
-    expect(ctx.commandHandlers?.map((h) => h.name)).toEqual(["CancelOrder"]);
-    expect(ctx.queryHandlers?.map((h) => h.name)).toEqual(["GetOrder"]);
+    // The api's `from Sales` desugar adds its scaffolded handlers beside the
+    // authored ones; this test is about the authored ones.
+    const authored = <T extends { origin?: unknown }>(hs: T[] | undefined) =>
+      (hs ?? []).filter((h) => h.origin === undefined);
+    expect(authored(ctx.commandHandlers).map((h) => (h as { name: string }).name)).toEqual([
+      "CancelOrder",
+    ]);
+    expect(authored(ctx.queryHandlers).map((h) => (h as { name: string }).name)).toEqual([
+      "GetOrder",
+    ]);
     // commandHandler binds its param and derives its exit-save (the touched Order).
-    const cmd = ctx.commandHandlers![0]!;
+    const cmd = ctx.commandHandlers!.find((h) => h.name === "CancelOrder")!;
     expect(cmd.params.map((p) => p.name)).toEqual(["orderId"]);
     expect(cmd.returnType).toBeUndefined();
     expect(cmd.savesAtExit.map((s) => s.aggName)).toEqual(["Order"]);
     // queryHandler carries its required return type and saves nothing.
-    const qry = ctx.queryHandlers![0]!;
+    const qry = ctx.queryHandlers!.find((h) => h.name === "GetOrder")!;
     expect(qry.returnType).toBeDefined();
     expect(qry.savesAtExit).toEqual([]);
   });
@@ -172,7 +180,8 @@ describe("explicit api handlers — lowering", () => {
       validate: false,
     });
     const api = lowerModel(model).systems[0]!.apis.find((a) => a.name === "SalesApi")!;
-    expect(api.routes).toEqual([
+    // The authored routes lead; the desugar's scaffolded routes follow.
+    expect(api.routes.slice(0, 2)).toEqual([
       {
         method: "POST",
         path: "/orders/{id}/cancellations",
@@ -241,7 +250,11 @@ describe("explicit api handlers — layering gates", () => {
     expect(await codesFor(handlers, routes)).toEqual([]);
     const { model } = await parseString(SYS(handlers, routes), { validate: false });
     const ordering = allContexts(lowerModel(model)).find((c) => c.name === "Ordering")!;
-    for (const h of [...ordering.commandHandlers, ...ordering.queryHandlers]) {
+    const authored = [...ordering.commandHandlers, ...ordering.queryHandlers].filter(
+      (h) => h.origin === undefined,
+    );
+    expect(authored.map((h) => h.name).sort()).toEqual(["CancelIt", "LookIt"]);
+    for (const h of authored) {
       const body = JSON.stringify(h.statements);
       expect(body, h.name).not.toContain('{"kind":"id"}');
       expect(body, h.name).toMatch(/"name":"id","refKind":"param"|"refKind":"param","name":"id"/);

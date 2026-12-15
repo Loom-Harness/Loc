@@ -42,7 +42,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
   it("createApp tees its default dispatcher and mounts /realtime", async () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     const idx = files.get("host/app.ts") ?? "";
-    expect(idx).toContain('import { realtimeRoutes, realtimeTee } from "./realtime";');
+    expect(idx).toContain('import {\n  realtimeRoutes,\n  realtimeTee,\n} from "./realtime";');
     // The fixture's reactors are listeners, durable on node: the outbox wraps
     // the tee, and the relay re-enters through it.
     expect(idx).toContain(

@@ -94,7 +94,7 @@ describe("node/Hono handler → reading domain service", () => {
 
   it("the service namespace is imported — it was TS2304 before", async () => {
     const src = await routes();
-    expect(src).toContain('import { Fees, Registration } from "../host/services";');
+    expect(src).toContain('import {\n  Fees,\n  Registration,\n} from "../host/services";');
   });
 
   it("a PURE service call stays byte-identical: no handle, no await", async () => {

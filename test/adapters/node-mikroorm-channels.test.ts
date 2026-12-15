@@ -139,7 +139,7 @@ describe("MikroORM broker channels", () => {
     const index = files.get("api/host/index.ts") as string;
     const boot = files.get("api/host/boot.ts") as string;
     expect(boot).toContain(
-      'import { type ChannelBinding, channelPublishTee, type ChannelTransport, createChannelTransports, createInProcessTransport, startChannelConsumers } from "./channels";',
+      'import {\n  type ChannelBinding,\n  channelPublishTee,\n  type ChannelTransport,\n  createChannelTransports,\n  createInProcessTransport,\n  startChannelConsumers,\n} from "./channels";',
     );
     expect(boot).toContain("const channelTransports = createChannelTransports(");
     // `db` here is the EntityManager (mikro connection) index.ts hands to
@@ -219,7 +219,7 @@ describe("MikroORM broker channels", () => {
     const files = await emit(sys("mikroorm"));
     expect(files.get("api/host/realtime.ts")).toBeDefined();
     const app = files.get("api/host/app.ts") as string;
-    expect(app).toContain('import { realtimeRoutes, realtimeTee } from "./realtime";');
+    expect(app).toContain('import {\n  realtimeRoutes,\n  realtimeTee,\n} from "./realtime";');
     expect(app).toContain('app.route("/api/realtime", realtimeRoutes());');
     const services = createDddServices(NodeFileSystem);
     const doc = await parseHelper(services.Ddd)(sys("mikroorm"), { validation: true });

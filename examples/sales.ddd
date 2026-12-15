@@ -92,6 +92,7 @@ context Sales {
   }
 
   repository Customers for Customer { }
+  repository Products for Product { }
 
   // Reusable predicate (Specification pattern) over Customer.
   criterion NamedLike(needle: string) of Customer = this.name == needle

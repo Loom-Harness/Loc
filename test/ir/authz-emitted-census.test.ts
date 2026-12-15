@@ -283,7 +283,9 @@ async function loadCases(): Promise<Case[]> {
 
 const CASES = await loadCases();
 
-type Cell = { files: Map<string, string> } | { refused: string[] };
+type Cell =
+  | { files: Map<string, string>; gates: ReturnType<typeof gateFacts> }
+  | { refused: string[] };
 const CELLS = new Map<string, Promise<Cell>>();
 
 /** Generate one (source, variant) cell — or record why the variant REFUSES it
@@ -303,7 +305,10 @@ function cell(c: Case, v: Variant): Promise<Cell> {
     if (refused.length > 0) return { refused };
     // Through the gated helper (phases ①/④/⑦ asserted), not the orchestrator.
     const files = await generateSystemFiles(source);
-    return { files: v.backend === "python" ? splitPyRepositories(files) : files };
+    // The gates are this variant's own: a live host serves the scaffolded
+    // handler surface, a frozen one the derived routes.
+    const gates = gateFacts(await buildLoomModel(source));
+    return { files: v.backend === "python" ? splitPyRepositories(files) : files, gates };
   })();
   CELLS.set(key, made);
   return made;
@@ -351,7 +356,7 @@ const scopeResult = (c: Case, v: Variant): Promise<SweepResult | null> =>
 const gateResult = (c: Case, v: Variant): Promise<string[] | null> =>
   memo(GATES, `${c.key} ${v.id}`, async () => {
     const got = await cell(c, v);
-    return "refused" in got ? null : unappliedGates(c.gates, gateSites(v.id, got.files));
+    return "refused" in got ? null : unappliedGates(got.gates, gateSites(v.id, got.files));
   });
 const maskResult = (c: Case, v: Variant): Promise<MaskSweep | null> =>
   memo(MASKS, `${c.key} ${v.id}`, async () => {
@@ -766,8 +771,8 @@ const CLOSE_GUARD = 'Forbidden: currentUser.role == \\"agent\\"';
 const NOOP_GATE: Record<VariantId, Edit[]> = {
   node: [
     {
-      file: /ticket\.routes\.ts$/,
-      after: 'operationId: "closeTicket"',
+      file: /support\/dispatch\.ts$/,
+      after: "export async function dispatchCloseTicketCommand",
       from: CLOSE_GUARD,
       to: "",
       deleteLine: true,
@@ -775,8 +780,8 @@ const NOOP_GATE: Record<VariantId, Edit[]> = {
   ],
   mikroorm: [
     {
-      file: /ticket\.routes\.ts$/,
-      after: 'operationId: "closeTicket"',
+      file: /support\/dispatch\.ts$/,
+      after: "export async function dispatchCloseTicketCommand",
       from: CLOSE_GUARD,
       to: "",
       deleteLine: true,
@@ -825,16 +830,16 @@ const NOOP_GATE: Record<VariantId, Edit[]> = {
 const MASK_LEAK: Record<VariantId, Edit[]> = {
   node: [
     {
-      file: /employee\.routes\.ts$/,
-      from: "repo.toWireMasked(found, __maskUser)",
-      to: "repo.toWire(found)",
+      file: /staff-api\/routes\.ts$/,
+      from: "employees.toWireMasked(__e, __maskUser)",
+      to: "employees.toWire(__e)",
     },
   ],
   mikroorm: [
     {
-      file: /employee\.routes\.ts$/,
-      from: "repo.toWireMasked(found, __maskUser)",
-      to: "repo.toWire(found)",
+      file: /staff-api\/routes\.ts$/,
+      from: "employees.toWireMasked(__e, __maskUser)",
+      to: "employees.toWire(__e)",
     },
   ],
   dotnet: [{ file: /GetEmployeeByIdHandler\.cs$/, from: '"people.unmask"', to: '"people.view"' }],
@@ -983,8 +988,10 @@ describe("M-T9.41 mutation proofs — the historical leaks re-seeded on EMITTED 
       async () => {
         const c = caseOf("census/gate-shapes");
         const files = await filesOf(c.key, v);
+        const got = await cell(c, v);
+        const gates = "refused" in got ? [] : got.gates;
         const unapplied = (f: Map<string, string>): string[] =>
-          unappliedGates(c.gates, gateSites(v.id, f));
+          unappliedGates(gates, gateSites(v.id, f));
         expect(unapplied(files)).toEqual([]);
         expect(unapplied(seed(files, NOOP_GATE[v.id]))).toEqual(["operation Ticket.close"]);
       },

@@ -76,20 +76,19 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
   });
 
   it("update route reads If-Match and threads it as the expected version", async () => {
-    const routes = fileEndingWith(
-      await generateSystemFiles(nodeSystem("with versioned")),
-      "customer.routes.ts",
-    );
-    expect(routes).toContain('const ifMatch = c.req.header("if-match");');
+    const files = await generateSystemFiles(nodeSystem("with versioned"));
+    const routes = fileEndingWith(files, "-api/routes.ts");
+    const dispatch = fileEndingWith(files, "/dispatch.ts");
+    expect(routes).toContain('ifMatch: httpCtx.req.header("if-match")');
     // Parsed through the shared `parseIfMatch` (problem-details.ts), not a bare
     // `Number(ifMatch)`: an entity-tag is a QUOTED string, so a client sending
     // back the ETag this API now gives it (`If-Match: "3"`) produced
     // `Number('"3"') === NaN`, matched no row, and answered a spurious 409.
-    expect(routes).toContain(
-      "const expectedVersion = parseIfMatch(ifMatch, aggregate.rowVersion);",
+    expect(dispatch).toContain("const __expected = parseIfMatch(__cc.ifMatch, o.rowVersion);");
+    expect(dispatch).toContain(
+      'if (__expected !== o.rowVersion) throw new ConcurrencyError("Customer", cmd.id);',
     );
-    expect(routes).not.toContain("Number(ifMatch)");
-    expect(routes).toContain("await repo.save(aggregate, expectedVersion);");
+    expect(routes + dispatch).not.toContain("Number(ifMatch)");
   });
 
   it("onError maps ConcurrencyError to 409 Conflict with a distinct `conflict` event", async () => {
@@ -127,13 +126,14 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
     const files = await generateSystemFiles(nodeSystem(""));
     const repo = fileEndingWith(files, "/customer.repository.ts");
     const routes = fileEndingWith(files, "customer.routes.ts");
+    const api = fileEndingWith(files, "-api/routes.ts");
     // Versioning is default-on: the guarded write + 409 arm appear without the
     // capability spelled out in source.
     expect(repo).toContain("ConcurrencyError");
     expect(repo).toContain("expectedVersion");
     expect(repo).toContain("rowVersion");
     expect(routes).toContain("ConcurrencyError");
-    expect(routes).toContain("if-match");
+    expect(api).toContain("if-match");
     expect(routes).toContain('event: "conflict"');
   });
 });

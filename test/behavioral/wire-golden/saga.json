@@ -55,19 +55,31 @@
     {
       "seq": 5,
       "method": "GET",
+      "path": "/api/workflows/order_fulfillment/instances",
+      "status": 200,
+      "body": [
+        {
+          "attempts": 3,
+          "orderId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 6,
+      "method": "GET",
       "path": "/api/orders/{id}/fulfillment-attempts",
       "status": 200,
       "body": 31
     },
     {
-      "seq": 6,
+      "seq": 7,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 7,
+      "seq": 8,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -79,7 +91,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -99,7 +111,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "GET",
       "path": "/api/shipments",
       "status": 200,
@@ -119,14 +131,14 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "POST",
       "path": "/api/shipments/{id}/mark_tracked",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "GET",
       "path": "/api/shipments/{id}",
       "status": 200,
@@ -138,7 +150,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -147,7 +159,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 14,
       "method": "GET",
       "path": "/api/orders/{id}/fulfillment-attempts",
       "status": 404,
@@ -164,14 +176,14 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 15,
       "method": "DELETE",
       "path": "/api/orders/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 16,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 404,
@@ -188,7 +200,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 17,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -208,7 +220,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 18,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -222,7 +234,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 19,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -236,7 +248,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 20,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -250,7 +262,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 21,
       "method": "GET",
       "path": "/api/workflows/order_fulfillment/instances/{id}",
       "status": 404,
@@ -258,23 +270,6 @@
         "code": "problem.not-found",
         "detail": "OrderFulfillment {id} not found",
         "instance": "/api/workflows/order_fulfillment/instances/{id}",
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 21,
-      "method": "POST",
-      "path": "/api/orders/{id}/place",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/place",
-        "params": {
-          "type": "Fulfillment.Order"
-        },
         "status": 404,
         "title": "Not Found",
         "type": "about:blank"
@@ -299,6 +294,23 @@
     },
     {
       "seq": 23,
+      "method": "POST",
+      "path": "/api/orders/{id}/place",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/place",
+        "params": {
+          "type": "Fulfillment.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
       "method": "POST",
       "path": "/api/orders/{id}/place",
       "status": 404,

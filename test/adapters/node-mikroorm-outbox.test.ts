@@ -140,7 +140,7 @@ describe("MikroORM transactional outbox", () => {
     const files = await emit(sys("mikroorm"));
     const app = files.get("api/host/app.ts")!;
     expect(app).toContain(
-      'import { createInProcessDispatcher, createOutboxDispatcher, workflowsRoutes } from "./workflows";',
+      'import {\n  createInProcessDispatcher,\n  createOutboxDispatcher,\n  workflowsRoutes,\n} from "./workflows";',
     );
     expect(app).toContain(
       "createOutboxDispatcher(db, createInProcessDispatcher(db, { isolateReactorFailures: true }))",
@@ -148,7 +148,7 @@ describe("MikroORM transactional outbox", () => {
     const index = files.get("api/host/index.ts")!;
     const boot = files.get("api/host/boot.ts")!;
     expect(boot).toContain(
-      'import { createInProcessDispatcher, createOutboxDispatcher, startOutboxRelay } from "./workflows";',
+      'import {\n  createInProcessDispatcher,\n  createOutboxDispatcher,\n  startOutboxRelay,\n} from "./workflows";',
     );
     expect(boot).toContain("const app = createApp(db, createOutboxDispatcher(db, requestEvents));");
     expect(boot).toContain("const stopOutboxRelay = startOutboxRelay(db, inProcessEvents);");

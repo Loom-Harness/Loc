@@ -1,3 +1,4 @@
+import { macroNameOf } from "../../types/origin.js";
 // ---------------------------------------------------------------------------
 // Update-gate bypass lint (audit D3,
 // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/2026-09-10-claimshub-dev-experience.md; helpdesk eval H-01 for the `when` / `precondition` gates).
@@ -96,9 +97,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
  *  `operation update(...)` — which the author gates themselves — is not
  *  mistaken for the generic mass-assigning one. */
 function crudishUpdate(agg: EnrichedAggregateIR): OperationIR | undefined {
-  return agg.operations.find(
-    (op) => op.name === "update" && op.origin?.kind === "macro" && op.origin.macro === "crudish",
-  );
+  return agg.operations.find((op) => op.name === "update" && macroNameOf(op.origin) === "crudish");
 }
 
 /** Aggregate-field names this body writes with a bare `field := …`.  Rides

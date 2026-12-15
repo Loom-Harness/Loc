@@ -134,6 +134,7 @@ system FoldStatementsSys {
     let opened = api.accountBoard.byKey(a.id)
     expect(opened.status).toBe("Opened")
     expect(opened.entries).toBe(20)
+    expect(api.accountBoard.list().count()).toBe(1)
     expect(opened.visits).toBe(1)
     expect(opened.tags.length).toBe(2)
     expect(opened.tags.first()).toBe("opened")

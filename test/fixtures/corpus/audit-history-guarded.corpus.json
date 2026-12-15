@@ -5,8 +5,6 @@
   "note": "split from `audit-history` (auth-less, so it can pose none of these) rather than widening it, so that golden stays the reviewed answer key it is; the refused side of every gate is AUTHZ_LADDERS[\"audit-history-guarded\"]",
   "apiCaller": {
     "unattributed": [
-      "api.employees.history (no derived operation)",
-      "api.payslips.history (no derived operation)",
       "api.promoteIfPresent.run (no such aggregate)"
     ]
   },
@@ -14,8 +12,7 @@
     "//": "The history read behind its guards.  Employee's reads are UNGATED, so the mask is their only authz surface; the ladder reads Employee's history with both principals and the golden pins the two bodies (salary's entries kept for `ops.manage`, dropped for `ops.none`) — the mask's witness, as a body and not a status.  Payslip's gated reads are refused by the ladder; only its by-id read (ungated, masked) is pinned.",
     "find GET /api/employees": "maskIsNotAStatus",
     "getById GET /api/employees/{id}": "maskIsNotAStatus",
-    "history GET /api/employees/{id}/history": "maskIsNotAStatus",
-    "getById GET /api/payslips/{id}": "maskIsNotAStatus"
+    "history GET /api/employees/{id}/history": "maskIsNotAStatus"
   },
   "authzLadder": {
     "//": [
@@ -88,6 +85,18 @@
         },
         "method": "GET",
         "path": "/api/payslips/{id}/history"
+      },
+      {
+        "label": "inherited gate — the by-id read",
+        "seed": {
+          "path": "/api/payslips",
+          "body": {
+            "period": "ladder-by-id",
+            "amount": 1
+          }
+        },
+        "method": "GET",
+        "path": "/api/payslips/{id}"
       },
       {
         "label": "inherited gate — an ABSENT row's history: the gate runs first",

@@ -167,12 +167,14 @@ import {
 } from "../../../ir/util/aggregate-flags.js";
 import { durableEventTypes } from "../../../ir/util/channels.js";
 import { commandBodyOptional } from "../../../ir/util/command-body.js";
+import { disallowedDetail } from "../../../ir/util/denial-detail.js";
 import {
   answersPerArm,
   type EntryResult,
   type EntryResultLeaf,
   entryErrorTags,
 } from "../../../ir/util/entry-result.js";
+import { readsRepository } from "../../../ir/util/in-app-exists.js";
 import {
   bodyCreatesNeedCurrentUser,
   createBodyUsesCurrentUser,
@@ -2143,10 +2145,10 @@ function workflowResultTsType(t: TypeIR): string {
  *  workflow (workflow-instance-visibility.md).  Walks `instanceWireShape` the
  *  same way `routes-builder.emitResponseDtoSchema` walks an aggregate's
  *  `wireShape` — id-source rows are `z.string()`, the rest go through the
- *  shared `zodForResponse`.  File-local (`const`): nothing imports these. */
+ *  shared `zodForResponse`.  Exported: the scaffolded instance-read routes name the response schema. */
 export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
   const out: string[] = [];
-  out.push(`const ${SCHEMA_NAMES.instanceResponse(wf.name)} = z.object({`);
+  out.push(`export const ${SCHEMA_NAMES.instanceResponse(wf.name)} = z.object({`);
   for (const f of wf.instanceWireShape ?? []) {
     if (f.source === "id") {
       out.push(`  ${f.name}: z.string(),`);
@@ -2156,7 +2158,7 @@ export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
   }
   out.push(`}).openapi("${SCHEMA_NAMES.instanceResponse(wf.name)}");`);
   out.push(
-    `const ${SCHEMA_NAMES.instanceListResponse(wf.name)} = z.array(${SCHEMA_NAMES.instanceResponse(wf.name)}).openapi("${SCHEMA_NAMES.instanceListResponse(wf.name)}");`,
+    `export const ${SCHEMA_NAMES.instanceListResponse(wf.name)} = z.array(${SCHEMA_NAMES.instanceResponse(wf.name)}).openapi("${SCHEMA_NAMES.instanceListResponse(wf.name)}");`,
   );
   return out;
 }
@@ -4259,6 +4261,10 @@ export function honoWorkflowStmtTarget(
   /** The handle a gate's in-app `exists` read constructs its repository over,
    *  for a body that runs its gates inside an open transaction. */
   existsHandle?: string,
+  /** False in a deployable that resolves no caller (`requiresSignIn`): the
+   *  principal module is not emitted there, so a query-time projection reader
+   *  is handed no principal. */
+  principal = true,
 ): LiveWorkflowStmtTarget {
   // Read-port wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
@@ -4488,6 +4494,18 @@ export function honoWorkflowStmtTarget(
         const i = op ? op.params.findIndex((q) => q.name === name) : -1;
         return i >= 0 ? renderedArgs[i] : undefined;
       });
+      // An operation `when` holding an in-app `exists` read cannot run inside
+      // the entity (it has no repository): the call owes the 409 here, after
+      // the request's own gates, as the derived operation route does.
+      if (op?.when && readsRepository(op.when)) {
+        const pred = renderTsExpr(op.when, {
+          thisName: st.target,
+          ...(existsHandle ? { existsHandle } : {}),
+        });
+        gateLines.push(
+          `${indent}if (!(${pred})) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, st.aggName))});`,
+        );
+      }
       // `let r = a.op(…)` binds the call's value; the bare statement discards it.
       const bind = st.result ? `const ${DOMAIN_NAMES.ts.binding(st.result.name)} = ` : "";
       const callLine = `${indent}${bind}${st.target}.${DOMAIN_NAMES.ts.op(st.op)}(${callArgs});`;
@@ -4824,7 +4842,7 @@ export function honoWorkflowStmtTarget(
         );
         const args = entries.length > 0 ? [`{ ${entries.join(", ")} }`] : [];
         return [
-          `${indent}const ${name} = await ${reader}(${["db", "events", ...args, "currentUser"].join(", ")});`,
+          `${indent}const ${name} = await ${reader}(${["db", "events", ...args, principal ? "currentUser" : "undefined"].join(", ")});`,
         ];
       }
       if (st.read.op === "all") {

@@ -472,6 +472,7 @@ system DevPlatform {
             }
 
             repository Engineers for Engineer { }
+            repository Squads for Squad { }
             criterion ByHandle(handle: string) of Engineer = this.handle == handle
             // ExistsExpr — an engineer on call whose handle names a live squad:
             // a correlated EXISTS that carries Squad's own softDeletable scope.

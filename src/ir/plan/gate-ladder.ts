@@ -46,7 +46,7 @@ import {
   type RequiresStmtIR,
   splitLeadingGates,
 } from "../util/op-gates.js";
-import { byIdRouteFind } from "../util/read-gates.js";
+import { BY_ID_FIND_NAME, byIdRouteFind } from "../util/read-gates.js";
 import { mapExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { lookupOp } from "./operation-lookup.js";
 import type { RoutedHandler } from "./route-handler.js";
@@ -439,7 +439,7 @@ export function byIdReadGates(
   if (door !== "request" || entry !== "query" || !isByIdRead(stmt)) return [];
   const find = byIdRouteFind(ctx.repositories.find((r) => r.name === stmt.repoName));
   if (!find?.defaultDenied || !find.requires) return [];
-  return [{ kind: "requires", expr: find.requires, source: `read ${stmt.aggName}` }];
+  return [{ kind: "requires", expr: find.requires, source: `find ${BY_ID_FIND_NAME}` }];
 }
 
 /** The aggregate-changing call statements of a body. */

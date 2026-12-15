@@ -98,6 +98,9 @@ system TransactionalWorkflowEventRollback {
     expect(twice.balance).toBe(90)
     let afterTwice = api.audits.all()
     expect(afterTwice.total).toBe(1)
+    // Only the committed run started a reactor instance.
+    expect(api.onDebit.instances().count()).toBe(1)
+    api.onDebit.instance(a)
     let audit = api.audits.getById(afterTwice.items.first().id)
     expect(audit.note).toBe("debited")
 

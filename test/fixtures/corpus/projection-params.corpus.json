@@ -5,9 +5,7 @@
   "backends": "ALL",
   "apiCaller": {
     "unattributed": [
-      "api.qualifying.list (no such aggregate)",
-      "api.runOutcome.list (no such aggregate)",
-      "api.topRanked.list (no such aggregate)"
+      "api.qualifying.list (no such aggregate)"
     ]
   }
 }

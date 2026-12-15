@@ -176,7 +176,7 @@ describe("Hono (node) generator — lifecycle stamps", () => {
   it("the save() guarded write stamps via stampInsert (values) + stampUpdate (set) — default-on (M-T3.4)", async () => {
     const repo = find(await build(SRC), /\/order\.repository\.ts$/);
     expect(repo).toContain(
-      'import { stampInsertOrder, stampUpdateOrder } from "../platform/audit-stamp";',
+      'import {\n  stampInsertOrder,\n  stampUpdateOrder,\n} from "../platform/audit-stamp";',
     );
     // Insert branch: the seeded row (version: 1) is wrapped by stampInsert.
     expect(repo).toMatch(
@@ -191,12 +191,16 @@ describe("Hono (node) generator — lifecycle stamps", () => {
   });
 
   it("neither the create route nor the update route stamps", async () => {
-    const routes = find(await build(SRC), /order\.routes\.ts$/);
-    expect(routes).not.toContain("_stampOnCreate");
-    expect(routes).not.toContain("_stampOnUpdate");
+    const files = await build(SRC);
+    const routes = find(files, /order\.routes\.ts$/);
+    const dispatch = find(files, /\/dispatch\.ts$/);
+    for (const src of [routes, dispatch]) {
+      expect(src).not.toContain("_stampOnCreate");
+      expect(src).not.toContain("_stampOnUpdate");
+    }
     // The handler is just create → save.
-    expect(routes).toMatch(
-      /const created = Order\.create\(\{[^}]*\}\);\s*\n\s*await repo\.save\(created\);/,
+    expect(dispatch).toMatch(
+      /const o = Order\.create\(\{[^}]*\}\);\s*\n\s*await orders\.save\(o\);/,
     );
   });
 
@@ -233,7 +237,7 @@ describe("Hono (node) generator — lifecycle stamps", () => {
     expect(fn("stampUpdateTicket")).not.toContain("updatedAt");
     // Each repository binds its own pair.
     expect(find(files, /\/note\.repository\.ts$/)).toContain(
-      'import { stampInsertNote, stampUpdateNote } from "../platform/audit-stamp";',
+      'import {\n  stampInsertNote,\n  stampUpdateNote,\n} from "../platform/audit-stamp";',
     );
   });
 

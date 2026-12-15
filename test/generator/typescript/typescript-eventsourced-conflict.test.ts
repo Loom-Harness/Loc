@@ -109,7 +109,7 @@ describe("hono/drizzle generator — event-sourced concurrency rider", () => {
     expect(repo).toContain('throw new ConcurrencyError("Account", aggregate.id as string);');
     // ConcurrencyError is imported from the domain errors module.
     expect(repo).toContain(
-      'import { AggregateNotFoundError, ConcurrencyError } from "../kernel/errors";',
+      'import {\n  AggregateNotFoundError,\n  ConcurrencyError,\n} from "../kernel/errors";',
     );
   });
 

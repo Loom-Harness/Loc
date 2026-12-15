@@ -96,7 +96,9 @@ describe("hono whole-table aggregation", () => {
   });
 
   it("imports the drizzle aggregate helpers it calls", async () => {
-    expect(await routes()).toContain('import { avg, count, eq, max, sum } from "drizzle-orm";');
+    expect(await routes()).toContain(
+      'import {\n  avg,\n  count,\n  eq,\n  max,\n  sum,\n} from "drizzle-orm";',
+    );
   });
 
   it("imports `schema` as a VALUE, since the query names a table", async () => {

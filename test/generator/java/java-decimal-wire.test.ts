@@ -136,11 +136,13 @@ system Broker {
 // param `BigDecimal`, and it goes straight into the outbound body.
 const API_SRC = `
 system Cross {
-  subdomain Core {
+  subdomain Sales {
     context Orders {
       aggregate Order with crudish { code: string  factor: decimal }
       repository Orders for Order { }
     }
+  }
+  subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string }
       repository Shipments for Shipment { }
@@ -152,7 +154,7 @@ system Cross {
       }
     }
   }
-  api OrdersApi from Core
+  api OrdersApi from Sales
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }

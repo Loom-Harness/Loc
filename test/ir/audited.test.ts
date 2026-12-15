@@ -248,22 +248,23 @@ describe("audited — TypeScript emission", () => {
     expect(schema).toContain("export const auditRecordsOf = {\n  C: {\n    Cart: cAuditRecords,");
     expect(schema).toContain('jsonb("before")');
 
-    const routes = files.get("api/m-api/cart.routes.ts")!;
-    // The save and the audit insert share one transaction (atomic).
+    // The scaffolded `cancel` command handler dispatches through the context's
+    // dispatch module: the save and the audit insert share one transaction.
+    const routes = files.get("api/c/dispatch.ts")!;
     expect(routes).toContain("await db.transaction(async (tx) => {");
-    // The repo built on the route's `tx` takes the DEFERRING dispatcher, not
+    // The repo built on the dispatch's `tx` takes the DEFERRING dispatcher, not
     // the root one: dispatching inside the caller's open transaction
     // deadlocks an in-process subscriber on a single-connection driver
     // (see audited-route-dispatch.test.ts).
-    expect(routes).toContain("const repoTx = new CartRepository(tx, __deferred);");
-    expect(routes).toContain("await repoTx.save(aggregate, expectedVersion);");
+    expect(routes).toContain("const carts = new CartRepository(tx, __deferred);");
+    expect(routes).toContain("await carts.save(o);");
     expect(routes).toContain("await tx.insert(schema.auditRecordsOf.C.Cart).values({");
     expect(routes).toContain('operationId: "cancelCart",');
     expect(routes).toContain('action: "cancel",');
     expect(routes).toContain('targetType: "Cart",');
-    expect(routes).toContain("targetId: id,");
-    expect(routes).toContain("const before = repoTx.toWire(aggregate);");
-    expect(routes).toContain("const after = repoTx.toWire(aggregate);");
+    expect(routes).toContain("targetId: o.id as string,");
+    expect(routes).toContain("const __auditBefore0 = carts.toWire(o);");
+    expect(routes).toContain("after: carts.toWire(o),");
   });
 
   it("stamps the request correlation id + scope id onto the audit row from the carrier", async () => {
@@ -273,16 +274,18 @@ describe("audited — TypeScript emission", () => {
     expect(schema).toContain('correlationId: text("correlation_id")');
     expect(schema).toContain('scopeId: text("scope_id")');
     expect(schema).toContain('index("audit_records_correlation_idx").on(t.correlationId)');
-    // The route reads the ambient RequestContext and stamps both onto the row.
-    const routes = files.get("api/m-api/cart.routes.ts")!;
-    expect(routes).toContain('import { requestContext } from "../platform/obs/als";');
-    expect(routes).toContain("const reqCtx = requestContext();");
-    expect(routes).toContain("correlationId: reqCtx?.correlationId ?? null,");
-    expect(routes).toContain("scopeId: reqCtx?.scopeId ?? null,");
+    // The dispatch reads the ambient RequestContext and stamps both onto the row.
+    const routes = files.get("api/c/dispatch.ts")!;
+    expect(routes).toContain(
+      'import {\n  requestContext,\n  requestLog,\n} from "../platform/obs/als";',
+    );
+    expect(routes).toContain("const __auditCtx0 = requestContext();");
+    expect(routes).toContain("correlationId: __auditCtx0?.correlationId ?? null,");
+    expect(routes).toContain("scopeId: __auditCtx0?.scopeId ?? null,");
   });
 
   it("instruments only the audited operation, not the plain one", async () => {
-    const routes = (await generateSystemFiles(SYSTEM())).get("api/m-api/cart.routes.ts")!;
+    const routes = (await generateSystemFiles(SYSTEM())).get("api/c/dispatch.ts")!;
     // Exactly one audit insert site (cancel); touch is uninstrumented.
     expect(routes.match(/tx\.insert\(schema\.auditRecordsOf\.C\.Cart\)/g)).toHaveLength(1);
   });
@@ -294,9 +297,7 @@ describe("audited — TypeScript emission", () => {
     );
     const files = await generateSystemFiles(src);
     expect(nodeFile(files, "api/db/schema.ts")).not.toContain("auditRecords");
-    expect(files.get("api/m-api/cart.routes.ts")).not.toContain(
-      "tx.insert(schema.auditRecordsOf.C.Cart)",
-    );
+    expect(files.get("api/c/dispatch.ts")).not.toContain("tx.insert(schema.auditRecordsOf.C.Cart)");
   });
 });
 
@@ -364,7 +365,7 @@ describe("audited — workflow capture", () => {
     expect(wf).toContain("targetId: (__auditAfter0 as { id: string }).id,");
     expect(wf).toContain("actor: auditActor(),");
     expect(wf).toContain(
-      'import { auditActor, auditOperatingOrg } from "../platform/audit/actor";',
+      'import {\n  auditActor,\n  auditOperatingOrg,\n} from "../platform/audit/actor";',
     );
     expect(wf).toContain("parentId: __auditCtx0?.parentId ?? null,");
     // Only the audited op is instrumented — the plain `touch` stays a bare call.

@@ -129,6 +129,7 @@ system ReadGates {
     // (2) the gated FOLDED projection — `place()` folded exactly one row
     let folded = api.orderBook.byKey(b)
     expect(folded.code).toBe("O-2")
+    expect(api.orderBook.list().count()).toBe(1)
 
     // (3) the gated QUERY-TIME projection — `place()` closed O-2, so only the
     // untouched O-1 is still open

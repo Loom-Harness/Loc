@@ -64,7 +64,7 @@ describe("finalizeTsModule", () => {
     );
     expect(out).toBe(
       mod(
-        'import { AggregateNotFoundError, ConcurrencyError } from "../domain/errors";',
+        'import {\n  AggregateNotFoundError,\n  ConcurrencyError,\n} from "../domain/errors";',
         'import { z } from "zod";',
         "",
         "throw new ConcurrencyError(); throw new AggregateNotFoundError();",
@@ -79,7 +79,9 @@ describe("finalizeTsModule", () => {
       mod(tsImportSlot("~/domain/value-objects"), "", `${refType(A)} ${ref(A)} ${refType(B)}`),
       { path: "domain/order.ts" },
     );
-    expect(out.split("\n")[0]).toBe('import { Money, type Status } from "./value-objects";');
+    expect(out.split("\n").slice(0, 4).join("\n")).toBe(
+      'import {\n  Money,\n  type Status,\n} from "./value-objects";',
+    );
   });
 
   it("inlineType keeps `{ type X }` for an all-type import", () => {
@@ -193,7 +195,7 @@ describe("finalizeTsModule: a model type that shares a library symbol's name", (
     );
     expect(out).toBe(
       mod(
-        'import { OpenAPIHono as _OpenAPIHono, createRoute, z } from "@hono/zod-openapi";',
+        'import {\n  OpenAPIHono as _OpenAPIHono,\n  createRoute,\n  z,\n} from "@hono/zod-openapi";',
         'import { OpenAPIHono } from "../domain/value-objects";',
         "export const app = new _OpenAPIHono();",
         "",

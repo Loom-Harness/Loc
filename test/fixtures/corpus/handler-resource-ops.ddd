@@ -113,5 +113,12 @@ system HandlerResourceOps {
     // retire starts the ArchiveTrail instance the touch reactor then runs on.
     api.orders.retire(o)
     api.orders.touch(o)
+    expect(api.archiveTrail.instances().count()).toBe(1)
+    api.archiveTrail.instance(o)
+    expect(api.orders.getById(o).name).toBe("ada@hro.test")
+    api.orders.update(o, { name: "ada2@hro.test" })
+    expect(api.orders.getById(o).name).toBe("ada2@hro.test")
+    api.orders.destroy(o)
+    expect(api.orders.getById(o)).toThrow(404)
   }
 }

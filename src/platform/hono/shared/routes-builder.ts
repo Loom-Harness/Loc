@@ -212,7 +212,7 @@ import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { escapeTargetFieldMember, escapeTargetMember } from "../../../util/target-identifiers.js";
-import { blankTsLiterals } from "../../../util/ts-scan.js";
+import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines } from "./command-entry.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { referencedDeleteTest } from "./referenced-delete.js";
@@ -927,9 +927,7 @@ export function buildRoutesFile(
   // schema rather than `z.unknown()` — the latter collapses zod-openapi's
   // response `_data` type to `never`.
   if (fileHasProvField) {
-    lines.push(
-      `const ProvenanceLineage = z.object({ snapshotId: z.string(), target: z.object({ type: z.string(), field: z.string() }), inputs: z.array(z.object({ path: z.string(), value: z.unknown() })), computedValue: z.unknown() }).openapi("ProvenanceLineage");`,
-    );
+    lines.push(PROVENANCE_LINEAGE_DECL);
     lines.push("");
   }
 
@@ -1599,9 +1597,20 @@ export function buildRoutesFile(
       const symbols = referenced.map((n) => (isValue(n) ? n : `type ${n}`));
       replacement = `import { ${symbols.join(", ")} } from "${barrel("value-objects")}";`;
     }
-    return assembled.replace(VO_IMPORT_PLACEHOLDER, replacement) + "\n";
+    return pruneUnusedRouterDecls(assembled.replace(VO_IMPORT_PLACEHOLDER, replacement) + "\n");
   }
-  return assembled + "\n";
+  return pruneUnusedRouterDecls(assembled + "\n");
+}
+
+/** A router whose routes the api's scaffolded handlers serve keeps only what it
+ *  still reads: the schemas and imports no route names are dropped, and the
+ *  repository parameter a route-less router never touches is underscored. */
+function pruneUnusedRouterDecls(src: string): string {
+  const pruned = dropUnusedModuleDecls(src);
+  const sig = /^export function \w+Routes\(repo: /m.exec(pruned);
+  if (!sig) return pruned;
+  const rest = blankTsLiterals(pruned.replace("(repo: ", "(_: "));
+  return /(?<![\w$.])repo\b/.test(rest) ? pruned : pruned.replace(/(Routes\()repo: /, "$1_repo: ");
 }
 
 /** The value an operation handler passes for parameter `p`: the wire value,
@@ -3208,6 +3217,10 @@ export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR
       throw new Error(PROVENANCED_REQUEST_ERROR);
   }
 }
+
+/** The shared lineage schema a provenanced field's `<field>_provenance` key
+ *  references, declared in every routes module whose schemas name it. */
+export const PROVENANCE_LINEAGE_DECL = `const ProvenanceLineage = z.object({ snapshotId: z.string(), target: z.object({ type: z.string(), field: z.string() }), inputs: z.array(z.object({ path: z.string(), value: z.unknown() })), computedValue: z.unknown() }).openapi("ProvenanceLineage");`;
 
 /** One `key: <encoded>` entry of a union variant's wire re-encode: a money
  *  leaf through the money codec, an instant leaf through the canonical instant

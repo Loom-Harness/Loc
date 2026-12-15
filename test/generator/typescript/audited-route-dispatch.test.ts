@@ -49,8 +49,8 @@ const SOURCE = `system Depot {
 describe("audited routes defer dispatch past their own transaction", () => {
   it("hands the repo a deferring dispatcher and flushes after the tx closes", async () => {
     const files = await generateSystemFiles(SOURCE);
-    const routes = [...files.entries()].find(([p]) => p.endsWith("/parcel.routes.ts"));
-    expect(routes, "no parcel.routes.ts emitted").toBeDefined();
+    const routes = [...files.entries()].find(([p]) => p.endsWith("yard/dispatch.ts"));
+    expect(routes, "no yard/dispatch.ts emitted").toBeDefined();
     const src = routes![1];
 
     // The transaction must exist at all — otherwise this test would pass

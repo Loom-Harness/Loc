@@ -68,6 +68,107 @@
     {
       "seq": 6,
       "method": "GET",
+      "path": "/api/workflows/remind/instances",
+      "status": 200,
+      "body": [
+        {
+          "plan": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/workflows/remind/instances/{id}",
+      "status": 200,
+      "body": {
+        "plan": "<uuid>"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "amountDue": 5,
+        "id": "<volatile:key>",
+        "number": "A-1",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/invoices/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 200,
+      "body": {
+        "amountDue": 5,
+        "id": "<volatile:key>",
+        "number": "A-1b",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/invoices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "amountDue": 5,
+            "id": "<volatile:key>",
+            "number": "A-1b",
+            "rowVersion": 2
+          },
+          {
+            "amountDue": 0,
+            "id": "<volatile:key>",
+            "number": "A-2",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 12,
+      "method": "DELETE",
+      "path": "/api/invoices/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/invoices/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Invoice {id} not found",
+        "instance": "/api/invoices/{id}",
+        "params": {
+          "type": "Billing.Invoice"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
       "path": "/api/reminders",
       "status": 200,
       "body": {
@@ -86,7 +187,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 15,
       "method": "PATCH",
       "path": "/api/invoices",
       "status": 405,
@@ -100,7 +201,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 16,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -114,7 +215,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 17,
       "method": "POST",
       "path": "/api/invoices",
       "status": 400,
@@ -128,7 +229,21 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/workflows/remind/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Remind {id} not found",
+        "instance": "/api/workflows/remind/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -139,7 +254,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 20,
       "method": "POST",
       "path": "/api/plans/{id}/reprice",
       "status": 404,
@@ -156,7 +271,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 21,
       "method": "POST",
       "path": "/api/plans/{id}/reprice",
       "status": 404,
@@ -173,7 +288,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 22,
       "method": "POST",
       "path": "/api/plans/{id}/reprice",
       "status": 404,

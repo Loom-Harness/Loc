@@ -45,11 +45,6 @@ async function generate(): Promise<Map<string, string>> {
   return generateBackendFromSource(SRC, "node");
 }
 
-function routesFile(files: Map<string, string>): string {
-  const key = [...files.keys()].find((k) => k.includes("account") && k.includes("route"))!;
-  return files.get(key)!;
-}
-
 describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)", () => {
   it("renders create(...) as a shell + emit-body factory, not a state writer", async () => {
     const domain = (await generate()).get("accounts/account.ts")!;
@@ -84,15 +79,17 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
   });
 
   it("wires the POST route to the create action's params (not the field set)", async () => {
-    const routes = routesFile(await generate());
+    const files = await generate();
+    const routes = [...files].find(([k]) => k.endsWith("account.routes.ts"))![1];
+    const dispatch = [...files].find(([k]) => k.endsWith("/dispatch.ts"))![1];
     // Request schema is the command params: owner only, no balance.
     expect(routes).toContain("const CreateAccountRequest = z.object({");
     expect(routes).toMatch(
       /CreateAccountRequest = z\.object\(\{\s*owner: z\.string\(\)[^\n]*,\s*\}\)/,
     );
     // Handler calls the factory with the command params, then saves (append).
-    expect(routes).toContain("const created = Account.create({ owner: body.owner });");
-    expect(routes).toContain("await repo.save(created);");
+    expect(dispatch).toContain("const o = Account.create({ owner: cmd.owner });");
+    expect(dispatch).toContain("await accounts.save(o);");
   });
 
   it("flags an event-sourced aggregate with more than one create", async () => {
@@ -126,7 +123,10 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
     `,
       "node",
     );
-    const routes = routesFile(files);
+    const routes = [...files]
+      .filter(([k]) => k.endsWith("/dispatch.ts") || k.endsWith("routes.ts"))
+      .map(([, t]) => t)
+      .join("\n");
     // No POST create route / request schema when there's no creator.
     expect(routes).not.toContain("CreateAccountRequest");
     expect(routes).not.toContain("Account.create(");

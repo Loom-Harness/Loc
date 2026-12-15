@@ -83,123 +83,39 @@ const SPECS: Record<Backend, BackendSpec> = {
   node: {
     create: {
       region: {
-        file: "warehouse-api/shipment.routes.ts",
-        from: 'operationId: "createShipment"',
-        to: "\n  );",
+        file: "warehouse/dispatch.ts",
+        from: "export async function dispatchCreateShipmentCommand(",
+        to: "\n}\n",
       },
       gate: 'if (!((currentUser.permissions).includes("ops.manage"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: ["const created = Shipment.create(", "await repo.save(created);"],
+      before: ["const o = Shipment.create(", "await shipments.save(o);"],
     },
     destroy: {
       region: {
-        file: "warehouse-api/shipment.routes.ts",
-        from: 'operationId: "destroyShipment"',
-        to: "\n  );",
+        file: "warehouse/dispatch.ts",
+        from: "export async function dispatchDestroyShipmentCommand(",
+        to: "\n}\n",
       },
-      gate: 'if (!((currentUser.permissions).includes("ops.manage") && __loaded.quantity === 0)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
-      after: ["const __loaded = await repo.getById(Ids.ShipmentId(id));"],
-      before: ["await repo.delete(Ids.ShipmentId(id));"],
+      gate: 'if (!((currentUser.permissions).includes("ops.manage") && o.quantity === 0)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
+      after: ["const o = await shipments.getById(cmd.id);"],
+      before: ["await shipments.delete(o.id);"],
     },
     ungatedCreate: {
-      file: "warehouse-api/crate.routes.ts",
-      from: 'operationId: "createCrate"',
-      to: "\n  );",
+      file: "warehouse/dispatch.ts",
+      from: "export async function dispatchCreateCrateCommand(",
+      to: "\n}\n",
     },
     principalOnlyDestroy: {
       region: {
-        file: "warehouse-api/crate.routes.ts",
-        from: 'operationId: "destroyCrate"',
-        to: "\n  );",
+        file: "warehouse/dispatch.ts",
+        from: "export async function dispatchDestroyCrateCommand(",
+        to: "\n}\n",
       },
       gate: 'if (!((currentUser.permissions).includes("ops.manage"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
       before: [
-        "await repo.getById(Ids.CrateId(id));",
+        "await crates.getById(cmd.id);",
         "tx.insert(schema.auditRecordsOf.Warehouse.Crate)",
-        "await repoTx.delete(Ids.CrateId(id));",
-      ],
-    },
-  },
-  python: {
-    create: {
-      region: {
-        file: "app/http/shipment_routes.py",
-        from: "async def create_shipment(",
-        to: "\n@router",
-      },
-      gate:
-        'if "ops.manage" not in current_user.permissions:\n' +
-        '        raise ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)")',
-      before: ["created = Shipment.create("],
-    },
-    destroy: {
-      region: {
-        file: "app/http/shipment_routes.py",
-        from: "async def destroy_shipment(",
-        to: "\n@router",
-      },
-      gate:
-        'if not ("ops.manage" in current_user.permissions and __loaded.quantity == 0):\n' +
-        '        raise ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0")',
-      after: ["__loaded = await repo.get_by_id(ShipmentId(id))"],
-      before: ["await repo.delete(ShipmentId(id))"],
-    },
-    ungatedCreate: {
-      file: "app/http/crate_routes.py",
-      from: "async def create_crate(",
-      to: "\n@router",
-    },
-    principalOnlyDestroy: {
-      region: {
-        file: "app/http/crate_routes.py",
-        from: "async def destroy_crate(",
-        to: "\n@router",
-      },
-      gate:
-        'if "ops.manage" not in current_user.permissions:\n' +
-        '        raise ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)")',
-      before: [
-        "await repo.get_by_id(CrateId(id))",
-        "await repo.record_audit(",
-        "await repo.delete(CrateId(id))",
-      ],
-    },
-  },
-  java: {
-    create: {
-      region: {
-        file: "/ShipmentService.java",
-        from: "public ShipmentId createShipment(",
-        to: "\n    }",
-      },
-      gate: 'if (!(currentUser.permissions().contains("ops.manage"))) throw new ForbiddenException("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: ["var aggregate = Shipment.create(", "repository.save(aggregate);"],
-    },
-    destroy: {
-      region: {
-        file: "/ShipmentService.java",
-        from: "public void destroyShipment(",
-        to: "\n    }",
-      },
-      gate: 'if (!(currentUser.permissions().contains("ops.manage") && aggregate.quantity() == 0)) throw new ForbiddenException("Forbidden: currentUser.permissions.contains(permissions.manage) && quantity == 0");',
-      after: ["var aggregate = repository.getById(id);"],
-      before: ["repository.delete(aggregate);"],
-    },
-    ungatedCreate: {
-      file: "/CrateService.java",
-      from: "public CrateId createCrate(",
-      to: "\n    }",
-    },
-    principalOnlyDestroy: {
-      region: {
-        file: "/CrateService.java",
-        from: "public void destroyCrate(",
-        to: "\n    }",
-      },
-      gate: 'if (!(currentUser.permissions().contains("ops.manage"))) throw new ForbiddenException("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: [
-        "var aggregate = repository.getById(id);",
-        "auditRecords.save(new AuditRecord(",
-        "repository.delete(aggregate);",
+        "await crates.delete(o.id);",
       ],
     },
   },

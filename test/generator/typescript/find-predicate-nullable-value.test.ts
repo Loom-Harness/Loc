@@ -114,7 +114,7 @@ describe("drizzle criterion read — nullable value operand", () => {
 
   it("imports every drizzle operator the null-aware branches use", async () => {
     const r = await repo();
-    const imp = r.split("\n").find((l) => l.includes('from "drizzle-orm"') && l.includes("eq"));
+    const imp = /^import \{[^}]*\beq\b[^}]*\} from "drizzle-orm";$/m.exec(r)?.[0];
     expect(imp, "drizzle-orm operator import").toBeDefined();
     for (const op of ["isNull", "isNotNull", "ne", "gt", "and"]) {
       expect(imp).toMatch(new RegExp(`\\b${op}\\b`));

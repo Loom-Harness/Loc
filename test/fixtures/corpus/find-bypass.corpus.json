@@ -35,7 +35,15 @@
     "operation POST /api/notes/{id}/update": "sharedTenancyIdentity",
     "operation POST /api/orders/{id}/restore": "sharedTenancyIdentity",
     "operation POST /api/orders/{id}/soft_delete": "sharedTenancyIdentity",
-    "operation POST /api/orders/{id}/update": "sharedTenancyIdentity"
+    "operation POST /api/orders/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/restore": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notes/{id}/soft_delete": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/soft_delete": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notes/{id}/restore": "sharedTenancyIdentity"
   },
   "behavioural": {
     "xfail": {

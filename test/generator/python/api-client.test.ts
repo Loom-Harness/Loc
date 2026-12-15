@@ -25,11 +25,13 @@ async function emit(src: string) {
 function system(paramType: string): string {
   return `
 system Acme {
-  subdomain Core {
+  subdomain Sales {
     context Orders {
       aggregate Order with crudish { code: string  status: string }
       repository Orders for Order
     }
+  }
+  subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string  status: string }
       repository Shipments for Shipment
@@ -41,7 +43,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi from Core
+  api OrdersApi from Sales
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
@@ -70,11 +72,13 @@ async function client(paramType = "string"): Promise<string> {
 function fileSystem(): string {
   return `
 system Acme {
-  subdomain Core {
+  subdomain Sales {
     context Orders {
       aggregate Order with crudish { code: string  status: string  spec: File? }
       repository Orders for Order
     }
+  }
+  subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string  status: string }
       repository Shipments for Shipment
@@ -86,7 +90,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi from Core
+  api OrdersApi from Sales
   storage primary { type: postgres }
   storage blobs   { type: localDisk }
   resource ordersState   { for: Orders,   kind: state, use: primary }
@@ -178,9 +182,8 @@ describe("Python typed in-system api client", () => {
   });
 
   it("exposes ONLY the operations the SERVING deployable mounts", async () => {
-    // `api OrdersApi from Core` names a SUBDOMAIN, and Core holds both Orders
-    // and Shipping — but `ordersSvc` hosts only Orders, so it mounts only the
-    // Order routes.  Emitting client functions for the Shipping operations
+    // `api OrdersApi from Sales` names a SUBDOMAIN, and `ordersSvc` hosts its
+    // only context, Orders, so it mounts only the Order routes.  Emitting client functions for the Shipping operations
     // would compile clean and 404 at runtime, which is the precise failure this
     // feature exists to prevent.  Scoping is `servedContextsFor`, shared by all
     // five backends because each previously had its own wrong copy.

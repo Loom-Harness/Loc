@@ -122,10 +122,7 @@ type DecodeFn = (
  * regex), and what is left is the emitter's own output, running.
  */
 function loadDecoder(moduleSource: string): DecodeFn {
-  const withoutImports = moduleSource
-    .split("\n")
-    .filter((l) => !/^import\s/.test(l))
-    .join("\n");
+  const withoutImports = moduleSource.replace(/^import\s[^;]*;$/gm, "");
   const js = ts.transpileModule(withoutImports, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;

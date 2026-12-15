@@ -112,5 +112,6 @@ system ObserveWriteSys {
     expect(api.orders.all().total).toBe(1)
     expect(api.trail.byKey(p.id).changes).toBe(1)
     expect(api.trail.byKey(p.id).lastAfter).toBe(1)
+    expect(api.trail.list().count()).toBe(2)
   }
 }

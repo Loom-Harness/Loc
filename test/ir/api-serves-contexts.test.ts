@@ -44,6 +44,9 @@ describe("loom.serves-context-unhosted", () => {
       sys(`deployable be { platform: node, contexts: [Cb], dataSources: [cbState], serves: AApi, port: 3000 }
   deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001 }`),
     );
+    // A deployable that hosts none of `A` keeps the derived surface (the
+    // desugar to scaffolded routes needs every server to host all of `A`), so
+    // the refusal is the one subdomain-level diagnostic.
     expect(hits).toHaveLength(1);
     expect(hits[0]!.severity).toBe("error");
     expect(hits[0]!.source).toBe("S/be");
@@ -63,7 +66,9 @@ describe("loom.serves-context-unhosted", () => {
     expect(hits[0]!.message).toContain("route 'POST /echo/{text}' targets context 'Ca'");
   });
 
-  it("allows hosting part of the subdomain: one api split across deployables", async () => {
+  it("allows splitting a derived api across deployables that each host part of the subdomain", async () => {
+    // With no server hosting all of `A`, the api keeps its derived surface:
+    // each deployable serves its hosted contexts' share of it.
     expect(
       await irDiags(
         sys(`deployable a1 { platform: node, contexts: [Ca], dataSources: [caState], serves: AApi, port: 3000 }

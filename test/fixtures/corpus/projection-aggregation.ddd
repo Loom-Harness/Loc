@@ -118,6 +118,8 @@ system ProjectionAggregationSys {
     expect(empty.orders).toBe(0)
     let none = api.orderVolume.list()
     expect(none.total).toBe(0)
+    // The grouped read is empty with the table.
+    expect(api.liveOrders.list().count()).toBe(0)
 
     // Two Confirmed rows and one Draft: the criterion must be folded INTO the
     // aggregate query, so the Draft row moves `OrderVolume` (unfiltered) but

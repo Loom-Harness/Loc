@@ -171,7 +171,7 @@ const SITES_403: Record<Platform, Producer403> = {
  *  guard's (divergent) string, which is the whole point of asserting them apart. */
 const OP_DETAIL: Record<Platform, { file: string; at: RegExp }> = {
   node: {
-    file: "/item.routes.ts",
+    file: "/s/dispatch.ts",
     at: /ForbiddenError\("(Forbidden: currentUser\.level > 2)"\)/,
   },
   python: {
@@ -322,7 +322,7 @@ describe("M-T9.25 round 2, probe 2 — the 401 arm is a problem document on ALL 
  *  it cannot slide onto the OPERATION guard's string, mirroring OP_DETAIL. */
 const FIND_DETAIL: Record<Platform, { file: string; at: RegExp }> = {
   node: {
-    file: "/item.routes.ts",
+    file: "/s/dispatch.ts",
     at: /ForbiddenError\("(Forbidden: find byId)"\)/,
   },
   python: {

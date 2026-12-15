@@ -92,17 +92,16 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
 describe("conditional requests — ETag out, If-Match in", () => {
   it("a versioned aggregate's by-id read publishes the tag the write expects back", async () => {
     const files = await emit(SRC(", versioned"));
-    const routes = fileEndingWith(files, "/order.routes.ts");
+    const routes = fileEndingWith(files, "-api/routes.ts");
+    const dispatch = fileEndingWith(files, "/dispatch.ts");
     // The read hands the client a tag...
-    expect(routes).toContain('c.header("etag", versionETag(found.rowVersion));');
+    expect(routes).toContain('httpCtx.header("etag", versionETag(__cc.rowVersion!));');
     // ...and the write parses the header it gets back through the shared
     // helper, NOT `Number(...)` on a quoted string.
-    expect(routes).toContain(
-      "const expectedVersion = parseIfMatch(ifMatch, aggregate.rowVersion);",
-    );
-    expect(routes).not.toContain("Number(ifMatch)");
+    expect(dispatch).toContain("const __expected = parseIfMatch(__cc.ifMatch, o.rowVersion);");
+    expect(routes + dispatch).not.toContain("Number(ifMatch)");
     // Both helpers are imported (the import list is patched by usage).
-    expect(routes).toMatch(
+    expect(dispatch).toMatch(
       /import \{[^}]*\bparseIfMatch\b[^}]*\} from "\.\.\/platform\/problem-details";/,
     );
     expect(routes).toMatch(
@@ -175,8 +174,8 @@ describe("conditional requests — ETag out, If-Match in", () => {
     const problem = fileEndingWith(files, "platform/problem-details.ts");
     expect(problem).not.toContain("versionETag");
     expect(problem).not.toContain("parseIfMatch");
-    const routes = fileEndingWith(files, "/account.routes.ts");
-    expect(routes).not.toContain('c.header("etag"');
+    const routes = fileEndingWith(files, "-api/routes.ts");
+    expect(routes).not.toContain('header("etag"');
   });
 });
 

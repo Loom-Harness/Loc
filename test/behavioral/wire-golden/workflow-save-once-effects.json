@@ -444,27 +444,47 @@
     },
     {
       "seq": 7,
+      "method": "GET",
+      "path": "/api/workflows/record_bump/instances",
+      "status": 200,
+      "body": [
+        {
+          "counter": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/workflows/record_bump/instances/{id}",
+      "status": 200,
+      "body": {
+        "counter": "<uuid>"
+      }
+    },
+    {
+      "seq": 9,
       "method": "POST",
       "path": "/api/counters/{id}/bump",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 8,
+      "seq": 10,
       "method": "POST",
       "path": "/api/counters/{id}/add",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 9,
+      "seq": 11,
       "method": "POST",
       "path": "/api/counters/{id}/reprice",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 10,
+      "seq": 12,
       "method": "GET",
       "path": "/api/counters/{id}",
       "status": 200,
@@ -497,14 +517,14 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 13,
       "method": "POST",
       "path": "/api/counters/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 12,
+      "seq": 14,
       "method": "POST",
       "path": "/api/tallies",
       "status": 201,
@@ -513,7 +533,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 15,
       "method": "GET",
       "path": "/api/tallies/{id}",
       "status": 200,
@@ -525,21 +545,21 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 16,
       "method": "POST",
       "path": "/api/tallies/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 17,
       "method": "DELETE",
       "path": "/api/tallies/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 16,
+      "seq": 18,
       "method": "POST",
       "path": "/api/counters",
       "status": 201,
@@ -548,14 +568,14 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 19,
       "method": "DELETE",
       "path": "/api/counters/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 18,
+      "seq": 20,
       "method": "GET",
       "path": "/api/counters",
       "status": 200,
@@ -602,7 +622,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 21,
       "method": "PATCH",
       "path": "/api/counters",
       "status": 405,
@@ -616,7 +636,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 22,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -630,7 +650,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 23,
       "method": "POST",
       "path": "/api/counters",
       "status": 400,
@@ -644,51 +664,14 @@
       }
     },
     {
-      "seq": 22,
-      "method": "POST",
-      "path": "/api/counters/{id}/bump",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Counter {id} not found",
-        "instance": "/api/counters/{id}/bump",
-        "params": {
-          "type": "Shop.Counter"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 23,
-      "method": "POST",
-      "path": "/api/counters/{id}/bump",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Counter {id} not found",
-        "instance": "/api/counters/{id}/bump",
-        "params": {
-          "type": "Shop.Counter"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 24,
-      "method": "POST",
-      "path": "/api/counters/{id}/bump",
+      "method": "GET",
+      "path": "/api/workflows/record_bump/instances/{id}",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Counter {id} not found",
-        "instance": "/api/counters/{id}/bump",
-        "params": {
-          "type": "Shop.Counter"
-        },
+        "detail": "RecordBump {id} not found",
+        "instance": "/api/workflows/record_bump/instances/{id}",
         "status": 404,
         "title": "Not Found",
         "type": "about:blank"
@@ -696,6 +679,57 @@
     },
     {
       "seq": 25,
+      "method": "POST",
+      "path": "/api/counters/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Counter {id} not found",
+        "instance": "/api/counters/{id}/bump",
+        "params": {
+          "type": "Shop.Counter"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/counters/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Counter {id} not found",
+        "instance": "/api/counters/{id}/bump",
+        "params": {
+          "type": "Shop.Counter"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/counters/{id}/bump",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Counter {id} not found",
+        "instance": "/api/counters/{id}/bump",
+        "params": {
+          "type": "Shop.Counter"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
       "method": "POST",
       "path": "/api/counters/{id}/add",
       "status": 422,

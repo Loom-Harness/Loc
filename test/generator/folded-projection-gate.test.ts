@@ -65,22 +65,6 @@ async function fileEndingWith(platform: string, gate: string, suffix: string): P
  *  query text each reader carries, so the call is known to be the read. */
 const BACKENDS = [
   {
-    name: "node",
-    file: "host/projections.ts",
-    guard:
-      'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: projection OrderBook");',
-    list: { at: 'operationId: "listOrderBook"', read: "await readOrderBookRows(db)" },
-    byKey: {
-      at: 'const { key } = httpCtx.req.valid("param");',
-      read: "await readOrderBookRow(db, key)",
-    },
-    reader: {
-      file: "host/projections.ts",
-      list: "db.select().from(schema.orderBooks)",
-      byKey: "db.select().from(schema.orderBooks).where(",
-    },
-  },
-  {
     name: "dotnet",
     file: "OrdersProjectionsController.cs",
     guard:
@@ -144,7 +128,42 @@ const BACKENDS = [
   },
 ] as const;
 
+// Node routes the reads through the api unit: the list route carries its own
+// gate and calls the reader, the by-key read is a scaffolded query handler whose
+// dispatch function gates before the reader.
+const NODE_GUARD =
+  'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: projection OrderBook");';
+
 describe("folded projection `requires` gate", () => {
+  it("node: gates BOTH read-model routes, each before its read", async () => {
+    const routes = await fileEndingWith("node", GATE, "sales-api/routes.ts");
+    const dispatch = await fileEndingWith("node", GATE, "orders/dispatch.ts");
+    const list = routes.slice(routes.indexOf('operationId: "listOrderBook"'));
+    expect(list.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
+    expect(list.indexOf("await readOrderBookRows(db)")).toBeGreaterThan(list.indexOf(NODE_GUARD));
+    // On the by-key route a gate that ran after the lookup would let a denied
+    // caller distinguish "forbidden" from "no such key".
+    const byKey = dispatch.slice(
+      dispatch.indexOf("export async function dispatchGetOrderBookQuery("),
+    );
+    expect(byKey.indexOf(NODE_GUARD)).toBeGreaterThan(-1);
+    expect(byKey.indexOf("await readOrderBookRow(db, query.key)")).toBeGreaterThan(
+      byKey.indexOf(NODE_GUARD),
+    );
+    const reader = await fileEndingWith("node", GATE, "host/projections.ts");
+    expect(reader).toContain("db.select().from(schema.orderBooks)");
+    expect(reader).toContain("db.select().from(schema.orderBooks).where(");
+  });
+
+  it("node: an UNGATED folded projection emits no gate", async () => {
+    const routes = await fileEndingWith("node", "", "sales-api/routes.ts");
+    const dispatch = await fileEndingWith("node", "", "orders/dispatch.ts");
+    for (const out of [routes, dispatch]) {
+      expect(out).not.toContain("Forbidden: projection OrderBook");
+      expect(out).not.toContain('"admin"');
+    }
+  });
+
   for (const b of BACKENDS) {
     it(`${b.name}: gates BOTH read-model routes, each before its read`, async () => {
       const out = await fileEndingWith(b.name, GATE, b.file);
@@ -184,7 +203,7 @@ describe("folded projection `requires` gate", () => {
     // emitter declare the 403 alongside the guard, so a generated client does
     // not have to treat its own callee's authorization denial as an unexpected
     // throw.  (java/elixir publish their contract elsewhere.)
-    expect(await fileEndingWith("node", GATE, "host/projections.ts")).toContain(
+    expect(await fileEndingWith("node", GATE, "sales-api/routes.ts")).toContain(
       '403: { description: "Forbidden", content: { "application/problem+json": { schema: ProblemDetails } } },',
     );
     expect(await fileEndingWith("dotnet", GATE, "OrdersProjectionsController.cs")).toContain(

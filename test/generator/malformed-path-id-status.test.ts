@@ -157,7 +157,7 @@ describe("a malformed path {id} answers the DECLARED 422, not a framework defaul
   });
 
   it("node / .NET: the two that already answered 422 keep their mechanism", async () => {
-    const hono = fileEndingWith(await generateSystemFiles(src("node")), "/order.routes.ts");
+    const hono = fileEndingWith(await generateSystemFiles(src("node")), "d/a/routes.ts");
     expect(hono).toContain("params: z.object({ id: UuidString })");
 
     const dotnet = await generateSystemFiles(src("dotnet"));

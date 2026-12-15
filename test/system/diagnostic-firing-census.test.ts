@@ -708,6 +708,31 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
 }`,
+  // A page's call on an api operation: an argument that fills no parameter,
+  // an unknown operation, and an api the page's backend does not serve.
+  "loom.api-call-argument": `
+system S {
+  subdomain Notes { context NotesCtx {
+    aggregate Note with crudish { title: string }
+    repository Notes for Note { }
+  } }
+  subdomain Tasks { context TasksCtx {
+    aggregate Task with crudish { name: string }
+    repository Tasks for Task { }
+  } }
+  api NotesApi from Notes
+  api TasksApi from Tasks
+  storage db { type: postgres }
+  resource notesState { for: NotesCtx, kind: state, use: db }
+  resource tasksState { for: TasksCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
+  deployable tasksApi { platform: node, contexts: [TasksCtx], dataSources: [tasksState], serves: TasksApi, port: 3002 }
+  ui Web { page Board { route: "/board"
+    action go() { match await NotesApi.createNote(title: "x", colour: "r") { } }
+    body: Stack { Button { "Go", onClick: go } } } }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}
+`,
   "loom.api-call-principal-unsupported": `
 system S {
   user { id: string  tenantId: string }
@@ -727,6 +752,52 @@ system S {
   deployable shopSvc { platform: node contexts: [Sales] dataSources: [saleState, orgs] serves: ShopApi auth: required port: 3001 }
 }`,
   // An api with no `from`, no `with` macro and no `route` serves nothing.
+  "loom.api-call-unknown-operation": `
+system S {
+  subdomain Notes { context NotesCtx {
+    aggregate Note with crudish { title: string }
+    repository Notes for Note { }
+  } }
+  subdomain Tasks { context TasksCtx {
+    aggregate Task with crudish { name: string }
+    repository Tasks for Task { }
+  } }
+  api NotesApi from Notes
+  api TasksApi from Tasks
+  storage db { type: postgres }
+  resource notesState { for: NotesCtx, kind: state, use: db }
+  resource tasksState { for: TasksCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
+  deployable tasksApi { platform: node, contexts: [TasksCtx], dataSources: [tasksState], serves: TasksApi, port: 3002 }
+  ui Web { page Board { route: "/board"
+    action go() { match await NotesApi.createNot(title: "x") { } }
+    body: Stack { Button { "Go", onClick: go } } } }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}
+`,
+  "loom.api-call-unserved": `
+system S {
+  subdomain Notes { context NotesCtx {
+    aggregate Note with crudish { title: string }
+    repository Notes for Note { }
+  } }
+  subdomain Tasks { context TasksCtx {
+    aggregate Task with crudish { name: string }
+    repository Tasks for Task { }
+  } }
+  api NotesApi from Notes
+  api TasksApi from Tasks
+  storage db { type: postgres }
+  resource notesState { for: NotesCtx, kind: state, use: db }
+  resource tasksState { for: TasksCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
+  deployable tasksApi { platform: node, contexts: [TasksCtx], dataSources: [tasksState], serves: TasksApi, port: 3002 }
+  ui Web { page Board { route: "/board"
+    action go() { match await TasksApi.createTask(name: "x") { } }
+    body: Stack { Button { "Go", onClick: go } } } }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}
+`,
   "loom.api-no-surface": systemScope("  api Floating"),
   // A `httpStatus` line on a sent command record may only declare 201.
   "loom.api-status-command-code": `

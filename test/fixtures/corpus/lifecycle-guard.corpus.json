@@ -72,5 +72,34 @@
       "authorized": 204
     },
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7067",
+        "expect": "wire",
+        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem, causedBy and role are absent"
+      },
+      "dapper": {
+        "issue": "#7067",
+        "expect": "wire",
+        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem, causedBy and role are absent"
+      },
+      "java": {
+        "issue": "#7067",
+        "expect": "wire",
+        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem, causedBy and role are absent"
+      },
+      "python": {
+        "issue": "#7067",
+        "expect": "wire",
+        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem, causedBy and role are absent"
+      },
+      "elixir": {
+        "issue": "#7067",
+        "expect": "wire",
+        "reason": "a frozen backend writes the audit actor as its declared claims, not the fixed principalCopy (rulings 238/523): homeOrg, operatingOrg, isSystem, causedBy and role are absent"
+      }
+    }
   }
 }

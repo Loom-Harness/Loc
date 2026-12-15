@@ -12,8 +12,7 @@
       "allOrg": "tenantRegistryRow"
     },
     "unattributed": [
-      "api.orderCard.list (no such aggregate)",
-      "api.vaultCount.list (no such aggregate)"
+      "api.orderCard.list (no such aggregate)"
     ]
   },
   "authzGate": {
@@ -28,7 +27,13 @@
     "getById GET /api/customers/{id}": "sharedTenancyIdentity",
     "getById GET /api/orders/{id}": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
-    "getById GET /api/vaults/{id}": "sharedTenancyIdentity"
+    "getById GET /api/vaults/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/customers/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/vaults/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/customers": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders": "sharedTenancyIdentity",
+    "explicitHandler GET /api/vaults": "sharedTenancyIdentity"
   },
   "behavioural": {
     "xfail": {

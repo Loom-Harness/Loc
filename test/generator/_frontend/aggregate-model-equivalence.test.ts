@@ -56,6 +56,12 @@ function scopeProbes(m: FrontendAggregate): string[] {
   return [...names].sort();
 }
 
+/** `x` without the source spans and macro origins the IR carries; the contract
+ *  ships none. */
+function sourceFree<T>(x: T): T {
+  return JSON.parse(JSON.stringify(x, (k, v) => (k === "origin" ? undefined : v)));
+}
+
 function serialize(m: FrontendAggregate, probes: readonly string[]) {
   const errorNames = m.operations.flatMap((o) =>
     (o.union ?? []).flatMap((v) => (v.kind === "entity" ? [v.name] : [])),
@@ -63,7 +69,7 @@ function serialize(m: FrontendAggregate, probes: readonly string[]) {
   return {
     name: m.name,
     restCreate: m.restCreate,
-    createFields: m.createFields,
+    createFields: sourceFree(m.createFields),
     operations: m.operations,
     collections: m.collections,
     parts: m.parts,

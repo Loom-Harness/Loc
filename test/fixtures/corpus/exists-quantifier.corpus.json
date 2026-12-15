@@ -14,6 +14,10 @@
     "operation POST /api/racks/{id}/relabel": "rowDataGate",
     "create POST /api/seals": "principalFreeGate",
     "destroy DELETE /api/seals/{id}": "principalFreeGate",
-    "operation POST /api/seals/{id}/update": "principalFreeGate"
+    "operation POST /api/seals/{id}/update": "principalFreeGate",
+    "explicitHandler GET /api/products/{id}": "sharedPrincipalId",
+    "explicitHandler DELETE /api/products/{id}": "sharedPrincipalId",
+    "explicitHandler POST /api/products/{id}/update": "sharedPrincipalId",
+    "explicitHandler GET /api/products": "sharedPrincipalId"
   }
 }

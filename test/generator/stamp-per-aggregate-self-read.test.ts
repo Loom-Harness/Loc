@@ -104,7 +104,7 @@ describe("node — one stamp helper pair per aggregate", () => {
 
     const ticketRepo = find(files, /\/ticket\.repository\.ts$/);
     expect(ticketRepo).toContain(
-      'import { stampInsertTicket, stampUpdateTicket } from "../platform/audit-stamp";',
+      'import {\n  stampInsertTicket,\n  stampUpdateTicket,\n} from "../platform/audit-stamp";',
     );
     expect(ticketRepo).toMatch(
       /\.values\(stampInsertTicket\(\{[\s\S]*?rowVersion: 1 \}, aggregate\)\)/,

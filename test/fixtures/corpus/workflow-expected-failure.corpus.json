@@ -5,7 +5,6 @@
   "backends": "ALL",
   "apiCaller": {
     "unattributed": [
-      "api.hold.instance (no such aggregate)",
       "api.hold.run (no such aggregate)",
       "api.pay.run (no such aggregate)"
     ]
