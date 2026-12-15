@@ -13,7 +13,7 @@
 // alias semantics here, so the row is ALL: nothing else may move.
 system Claims {
   subdomain Intake {
-    context Claims with scaffoldHandlers {
+    context Claims {
       enum ClaimStatus { Open, Closed }
 
       aggregate Clm with crudish {
@@ -43,7 +43,7 @@ system Claims {
     }
   }
 
-  api ClaimsApi with scaffoldApi(of: Intake)
+  api ClaimsApi from Intake
   storage pg { type: postgres }
   resource claimsState { for: Claims, kind: state, use: pg }
   resource claimsLog { for: Claims, kind: eventLog, use: pg }

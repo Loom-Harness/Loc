@@ -1,6 +1,6 @@
 system EsFold {
   subdomain Core {
-    context Orders with scaffoldHandlers {
+    context Orders {
       valueobject Cost { amount: int  currency: string }
       event Placed { order: Order id, customer: string }
       event Tagged { order: Order id, tag: string }
@@ -30,7 +30,7 @@ system EsFold {
       criterion OrdersByCustomer(customer: string) of Order = this.customer == customer
     }
   }
-  api OrdersApi with scaffoldApi(of: Core)
+  api OrdersApi from Core
   storage pg { type: postgres }
   resource orderLog { for: Orders, kind: eventLog, use: pg }
   deployable api { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [orderLog], serves: OrdersApi, port: 4000 }

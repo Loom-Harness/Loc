@@ -1,6 +1,6 @@
 system Bank {
   subdomain Ledger {
-    context Ledger with scaffoldHandlers {
+    context Ledger {
       event Opened { account: Account id, owner: string, balance: int }
       event Deposited { account: Account id, amount: int }
       aggregate Account persistedAs: eventLog {
@@ -23,7 +23,7 @@ system Bank {
       }
     }
   }
-  api LedgerApi with scaffoldApi(of: Ledger)
+  api LedgerApi from Ledger
   storage primary { type: postgres }
   resource ev { for: Ledger, kind: eventLog, use: primary }
   deployable d {

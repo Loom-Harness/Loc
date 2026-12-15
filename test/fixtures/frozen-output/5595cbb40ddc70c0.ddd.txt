@@ -12,7 +12,7 @@ system PyEvalFollowups {
   user { id: string  role: string }
 
   subdomain Ops {
-    context Ops with scaffoldHandlers {
+    context Ops {
       valueobject Geo { lat: decimal  lng: decimal }
       valueobject Addr { line1: string  line2: string?  geo: Geo }
 
@@ -88,7 +88,7 @@ system PyEvalFollowups {
     }
   }
 
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi from Ops
 
   storage pg { type: postgres }
   resource opsState { for: Ops, kind: state, use: pg }

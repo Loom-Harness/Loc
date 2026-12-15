@@ -4,7 +4,7 @@
 // reads back exactly what was appended.
 system EsDurableOutbox {
   subdomain Core {
-    context Accounts with scaffoldHandlers {
+    context Accounts {
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
       aggregate Account persistedAs: eventLog {
@@ -27,7 +27,7 @@ system EsDurableOutbox {
       }
     }
   }
-  api LedgerApi with scaffoldApi(of: Core)
+  api LedgerApi from Core
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
   deployable d {

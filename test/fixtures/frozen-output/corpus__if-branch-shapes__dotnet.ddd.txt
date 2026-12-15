@@ -17,7 +17,7 @@
 // renders the same tail-position `return`.
 system IfBranches {
   subdomain Shop {
-    context Orders with scaffoldHandlers {
+    context Orders {
       enum Status { Open, Shipped }
       event OrderShipped { order: Order id }
       event BigTally { tally: Tally id, qty: int }
@@ -108,7 +108,7 @@ system IfBranches {
       }
     }
 
-    context Ledger with scaffoldHandlers {
+    context Ledger {
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
       event BigDeposit { account: Account id, amount: int }
@@ -148,7 +148,7 @@ system IfBranches {
       repository Accounts for Account
     }
   }
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi from Shop {
     httpStatus AlreadyShipped -> 409
   }
   storage primary { type: postgres }

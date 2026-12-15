@@ -1,7 +1,7 @@
 
 system S {
   subdomain O {
-    context O with scaffoldHandlers {
+    context O {
       event Touched { who: string }
       aggregate Doc persistedAs: eventLog audited {
         name: string
@@ -12,7 +12,7 @@ system S {
       repository Docs for Doc { }
     }
   }
-  api A with scaffoldApi(of: O)
+  api A from O
   storage pg { type: postgres }
   resource st { for: O, kind: eventLog, use: pg }
   deployable d {

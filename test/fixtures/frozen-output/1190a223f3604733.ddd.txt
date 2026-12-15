@@ -1,7 +1,7 @@
 
 system Probe2 {
   subdomain Core {
-    context Catalog with scaffoldHandlers {
+    context Catalog {
       aggregate Product shape: document {
         name: string
         category: string
@@ -38,7 +38,7 @@ system Probe2 {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Core)
+  api CatalogApi from Core
   storage primary { type: postgres }
   resource productState { for: Catalog, kind: state, use: primary }
   resource accountEvents { for: Catalog, kind: eventLog, use: primary }

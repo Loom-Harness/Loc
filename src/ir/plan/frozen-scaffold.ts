@@ -7,9 +7,10 @@
 // before the macros printed it.  These two views are that rule, read by
 // `src/system/deployable-view.ts` for a frozen deployable only.
 
-import type { ApiIR, BoundedContextIR, ParamIR } from "../types/loom-ir.js";
+import type { ApiIR, BoundedContextIR, ParamIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
 import { macroNameOf } from "../types/origin.js";
+import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { sendsIn } from "./workflow-steps.js";
 
 const SCAFFOLD_API = "scaffoldApi";
@@ -62,8 +63,12 @@ export function withoutScaffoldedHandlers<C extends BoundedContextIR>(
     name: string;
     origin?: OriginRef;
     params: readonly ParamIR[];
+    statements: readonly WorkflowStmtIR[];
   }): boolean => {
     if (macroNameOf(h.origin) !== SCAFFOLD_HANDLERS || routed.has(h.name)) return false;
+    // The derived surface has no event-stream read: the handler stays, and the
+    // frozen backend refuses it (`read:eventStream@queryHandler`).
+    if (readsEventStream(h)) return false;
     const t = h.params.length === 1 ? h.params[0]?.type : undefined;
     return !(t?.kind === "entity" && sent.has(t.name));
   };
@@ -75,4 +80,14 @@ export function withoutScaffoldedHandlers<C extends BoundedContextIR>(
   )
     return ctx;
   return { ...ctx, commandHandlers: commands, queryHandlers: queries };
+}
+
+/** True when a handler body reads an event stream (`<Repo>.events(id)`). */
+export function readsEventStream(h: { statements: readonly WorkflowStmtIR[] }): boolean {
+  let reads = false;
+  for (const top of h.statements)
+    walkWorkflowStmtsDeep(top, (st) => {
+      if (st.kind === "event-stream-let") reads = true;
+    });
+  return reads;
 }

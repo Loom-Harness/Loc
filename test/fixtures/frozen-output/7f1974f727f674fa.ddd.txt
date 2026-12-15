@@ -1,6 +1,6 @@
 system Pg {
   subdomain Core {
-    context Main with scaffoldHandlers {
+    context Main {
       aggregate Rel with crudish {
         label: string
         amount: int = 0
@@ -35,7 +35,7 @@ system Pg {
       queryHandler EvtsByLabel(l: string): Evt paged { let r = Evts.all(EvtLabelled(l))  return r }
     }
   }
-  api MainApi with scaffoldApi(of: Core) {
+  api MainApi from Core {
     route GET "/rels/by_label/{l}" -> Main.RelsByLabel
     route GET "/docs/by_label/{l}" -> Main.DocsByLabel
     route GET "/embs/by_label/{l}" -> Main.EmbsByLabel
