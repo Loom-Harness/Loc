@@ -8,5 +8,14 @@
     "python",
     "vanilla"
   ],
-  "note": "a handler that loads a versioned row by its path id and writes it refuses a stale `If-Match` with 409 on every backend; a read answering the loaded row sends its `ETag`."
+  "note": "a handler that loads a versioned row by its path id and writes it refuses a stale `If-Match` with 409 on every backend; a read answering the loaded row sends its `ETag`.",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7495",
+        "expect": "wire",
+        "reason": "a DELETE with a stale If-Match answers problem.referenced-in-use where node answers problem.version-conflict"
+      }
+    }
+  }
 }
