@@ -1,0 +1,59 @@
+# Coming from X: what Loom says instead
+
+Each row came from a real miss in a porting spike. Every Loom spelling here was
+compiled against the CLI when written; re-check with `ddd parse` if one is refused.
+
+## Rules and behaviour
+
+| You bring | Loom |
+| --- | --- |
+| Validation attributes, FluentValidation, guard clauses | `invariant name: expr` (always true), `precondition name: expr` (argument check, in the body), `when expr` (state gate, header), `requires expr` (who may, header) |
+| An `if (status != X) throw` at the top of a method | `operation submit() when status == Draft { … }` — one `when` per transition |
+| Domain-service check against another aggregate | `operation commit(sprint: Sprint id) requires exists Sprint as s where s.id == sprint && s.product == this.product { … }` |
+| A method on a child entity | Parts declare no operations. Put the operation on the aggregate and take the part's key: `operation completeTask(name: string)`. Assigning through `let t = parts.where(…).first` is refused (#5179); rebuild the list or remove + add |
+| Appending to a child list | `tasks += Task { name: name, done: false, hours: hours }` (`lines + more` on lists is refused); replace a whole list with `lines := items.map(i => Line { … })` |
+| A loop in a method | No `for` in operation bodies (#3380). Use `map`/`where`/`sum`/`all`, or move the loop to a workflow |
+| A constructor that builds children | `create` cannot take a list or assign (#5809). Create the root, then an operation that sets the list; or a workflow that does both |
+| Calling a factory as a statement: `Tenant.create(…)` | `let t = Tenant.create(…)` |
+| Domain events published by hand | `emit OrderSubmitted { order: id, … }` inside the operation; `event OrderSubmitted { … }` in the context |
+| Hangfire / Quartz / `setInterval` | `timerSource name { for: TickEvent, cron: "*/5 * * * *" }` at system scope plus a workflow reacting to the tick (`examples/timers.ddd`). There is no `every:` |
+| Optimistic concurrency (`rowversion`, `@Version`) | Already on by default on node; `with versioned` adds nothing there (#7448) |
+
+## Reading data
+
+| You bring | Loom |
+| --- | --- |
+| `IOrderRepository.FindByBuyer(…)`, Spring Data finders | `repository Orders for Order { }` (empty body) + `criterion ForBuyer(b: string) of Order = this.buyer == b` + `Orders.all(ForBuyer(x))`. Reads: `get(id)`, `find(Criterion)` (optional), `all(Criterion)`. The `{ find … }` body in `docs/language.md` is stale |
+| "Only the caller's own rows" | `criterion Mine() of Order = this.buyer == currentUser.id` + `queryHandler MyOrders(): Order[] { return Orders.all(Mine()) }`. Row rules (`allow own`) need tenancy today (#7422) |
+| LINQ `First(pred)`, JS `find(pred)` | `xs.where(x => …).first` (or `.firstOrNull`). `first(pred)` is accepted and drops the predicate (#7426) |
+| `Any(pred)` over child rows in a query | Not queryable over parts yet (#7424); fine in an in-memory body |
+| An optional filter parameter (`p == null \|\| col == p`) | Not queryable yet (#4160); write two criteria |
+| `tags.Contains(x)` in a query | Not queryable on scalar arrays yet (#5246) |
+| A reporting view / GROUP BY | `projection … group by` |
+| Counts and sums on a home page | `scaffoldDashboard` |
+
+## Values and stdlib
+
+| You bring | Loom |
+| --- | --- |
+| `"Hello ${name}"`, `$"Hello {name}"` | `` `Hello {name}` `` (backticks). A `"${x}"` string is emitted literally (#7443) |
+| `DateTime.AddMonths`, `plusMonths` | `date.addMonths(n)` (on `date`; not on `datetime`). Do not approximate with `days(30)` |
+| `decimal` price | `money` |
+| A shared value type in a namespace | `valueobject` at file top level or in a context, never directly in `system { }` |
+| A pure helper | `function f(x: int): int = …` (aggregate, workflow, context or top level) |
+| A computed property | `derived total: money = lines.sum(l => l.units * l.unitPrice)` |
+
+## Storage and wiring
+
+| You bring | Loom |
+| --- | --- |
+| MongoDB / Redis / Cosmos document (a basket, a cart, a profile blob) | `aggregate Basket shape: document { … }`: one JSONB document per aggregate in Postgres, transactional with the outbox. A primary store on Redis is the wrong design, not a missing feature |
+| A unique index | `unique (sku)` on the aggregate (not yet on `shape: document`, #7451) |
+| An index for a filter | `index: [Order.buyer]` on the context's `resource … kind: state`; the parser suggests it |
+| `[Authorize(Roles = "Admin")]` | `permissions { ordersAdmin }` in the subdomain + `policy IsAdmin(): bool = currentUser.permissions.contains(permissions.ordersAdmin)` + `requires IsAdmin()` |
+| `crudish(requires: currentUser.role == "admin")` | Name it: `policy CatalogAdmin(): bool = …` then `with crudish(requires: CatalogAdmin)` |
+| Reading the `Authorization` header | The deployable's `auth: required` and the system's `auth { oidc { … } }`. Header bindings for auth are not the model's job (#7445) |
+| An internal-only command a job calls | No system-only operation yet (#3844, #4053); gate it with a permission the job's principal holds and say so |
+| A message broker between services | `channel` + `channelSource` (`docs/channels.md`) |
+| Calling an outside HTTP API, sending mail | `resource … kind: api` / `kind: email` (`docs/resources.md`) |
+| Code the language cannot say | `extern` operation or handler (`docs/extern.md`) — last resort; record which gap it stands in for |
