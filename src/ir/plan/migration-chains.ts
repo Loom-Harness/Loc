@@ -256,6 +256,8 @@ function schemasStepNeeds(step: MigrationStep): string[] {
       return step.table.foreignKeys.flatMap((fk) => (fk.refSchema ? [fk.refSchema] : []));
     case "addColumn":
       return step.fk?.refSchema ? [step.fk.refSchema] : [];
+    case "addForeignKey":
+      return step.fk.refSchema ? [step.fk.refSchema] : [];
     default:
       return [];
   }
