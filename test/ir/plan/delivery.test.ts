@@ -45,7 +45,8 @@ system Acme {
   }
   storage s { type: postgres }
   resource orders { for: Orders, kind: state, use: s }
-  deployable d { platform: node contexts: [Orders] dataSources: [orders] port: 3000 }
+  deployable d { platform: node contexts: [Orders] dataSources: [orders] port: 3000   serves: none
+}
 }
 `;
 

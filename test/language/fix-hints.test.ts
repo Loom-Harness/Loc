@@ -172,7 +172,8 @@ describe("fix-hints", () => {
   ui Web with scaffold(subdomains: [Sales]) {}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node contexts: [Sales] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [Sales] dataSources: [st] port: 3000   serves: none
+}
   deployable web {
     platform: web
     design: mantine
@@ -211,7 +212,8 @@ describe("fix-hints", () => {
   ui Admin with scaffold(subdomains: [Sales]) {}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node contexts: [Sales] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [Sales] dataSources: [st] port: 3000   serves: none
+}
   deployable web { platform: web design: mantine targets: api port: 3001 }
 }`;
     const { doc, model, diagnostics } = await parseString(SYS);

@@ -69,8 +69,8 @@ system Acme {
   resource accountsState { for: Accounts, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable salesApi { platform: ${platformSource(platform)} contexts: [Orders, Accounts] dataSources: [ordersState, accountsState] channels: [lifecycleBus] port: 3000${auth ? " auth: required" : ""} }
-  deployable shipApi  { platform: ${platformSource(platform)} contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001${auth ? " auth: required" : ""} }
+  deployable salesApi { platform: ${platformSource(platform)} contexts: [Orders, Accounts] dataSources: [ordersState, accountsState] channels: [lifecycleBus] port: 3000${auth ? " auth: required" : ""}  serves: none }
+  deployable shipApi  { platform: ${platformSource(platform)} contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001${auth ? " auth: required" : ""}  serves: none }
 }
 `;
 

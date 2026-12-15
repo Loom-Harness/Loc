@@ -347,7 +347,8 @@ system Clin {
   }
   storage primary { type: postgres }
   resource state { for: Clinic, kind: state, use: primary }
-  deployable d { platform: node  contexts: [Clinic]  dataSources: [state]  port: 4000  auth: required }
+  deployable d { platform: node  contexts: [Clinic]  dataSources: [state]  port: 4000  auth: required   serves: none
+}
 }`;
 
   it("drops sensitive and masked fields from every frame", async () => {

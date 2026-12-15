@@ -194,7 +194,8 @@ describe("Hono ERP-bundle generator regressions", () => {
           contexts: [Crm]
           dataSources: [crmState]
           port: 3000
-        }
+          serves: none
+}
       }
     `);
     const repo = nodeFile(files, "db/repositories/personContact-repository.ts") ?? "";
@@ -234,6 +235,7 @@ describe("Hono ERP-bundle generator regressions", () => {
           contexts: [Catalog]
           dataSources: [catalogState]
           port: 3000
+        serves: none
         }
       }
     `);

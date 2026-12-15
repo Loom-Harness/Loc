@@ -62,13 +62,13 @@ system R {
 // Both contexts on one deployable: python merges the hosted contexts, so the
 // sibling enum is declared in this service's `app/<context>/contracts.py`.
 const SRC = src(
-  "deployable api { platform: python, contexts: [A, B], dataSources: [a, b], port: 3000 }",
+  "deployable api { platform: python, contexts: [A, B], dataSources: [a, b], port: 3000, serves: none }",
 );
 // The sibling context on ANOTHER deployable: the merged context carries `Kind`
 // only through `siblingEnums`, so a `ctx.enums` lookup misses it.
 const SRC_SPLIT = src(
-  `deployable api { platform: python, contexts: [B], dataSources: [b], port: 3000 }
-  deployable api2 { platform: python, contexts: [A], dataSources: [a], port: 3002 }`,
+  `deployable api { platform: python, contexts: [B], dataSources: [b], port: 3000, serves: none }
+  deployable api2 { platform: python, contexts: [A], dataSources: [a], port: 3002, serves: none }`,
 );
 
 function bySuffix(files: Map<string, string>, suffix: string): string {

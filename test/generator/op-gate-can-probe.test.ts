@@ -44,7 +44,7 @@ system Library {
   }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000 }
+  deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: none }
   deployable web { platform: ${platformOf(target)}, targets: api, ui: WebApp, port: 3001${design ? `, design: ${design}` : designClauseFor(platformOf(target))} }
 }
 `;

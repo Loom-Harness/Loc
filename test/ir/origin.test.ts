@@ -28,7 +28,8 @@ const SOURCE = `
         repository Orders for Order { }
       }
     }
-    deployable Api { platform: node  contexts: [Orders] }
+    deployable Api { platform: node  contexts: [Orders]   serves: none
+}
   }
 `;
 
@@ -125,7 +126,8 @@ describe("statement origins", () => {
           repository Orders for Order { }
         }
       }
-      deployable Api { platform: node  contexts: [Orders] }
+      deployable Api { platform: node  contexts: [Orders]   serves: none
+}
     }
   `;
   // Distinctive token per statement, in source order — used to assert each
@@ -230,7 +232,8 @@ describe("expression origins", () => {
           repository Orders for Order { }
         }
       }
-      deployable Api { platform: node  contexts: [Orders] }
+      deployable Api { platform: node  contexts: [Orders]   serves: none
+}
     }
   `;
 
@@ -300,7 +303,8 @@ describe("origin spine — macro-synthesized pages", () => {
           repository Orders for Order { }
         }
       }
-      deployable Api { platform: node  contexts: [Orders] }
+      deployable Api { platform: node  contexts: [Orders]   serves: none
+}
       ui App with scaffold(subdomains: [Sales]) { }
     }
   `;

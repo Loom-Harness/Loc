@@ -30,7 +30,7 @@ const SYS = (type: string, extra = "") => `system T {
     repository Docs for Doc { }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
 }`;
 
 async function errorsFor(type: string, extra = ""): Promise<string> {
@@ -95,7 +95,8 @@ describe("an unknown type reports as a type, not as a dangling reference", () =>
         repository Docs for Nope { }
       } }
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-      deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 }
+      deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none
+}
     }`);
     const e = extractErrors(doc.diagnostics).join("\n");
     expect(e).toContain("Could not resolve reference to Aggregate named 'Nope'.");

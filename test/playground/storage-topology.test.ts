@@ -52,8 +52,10 @@ system Shop {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }
-  deployable sales { platform: node contexts: [Sales] dataSources: [salesState] port: 3000 }
-  deployable billing { platform: node contexts: [Billing] dataSources: [billingState] port: 3001 }
+  deployable sales { platform: node contexts: [Sales] dataSources: [salesState] port: 3000   serves: none
+}
+  deployable billing { platform: node contexts: [Billing] dataSources: [billingState] port: 3001   serves: none
+}
 }`;
 
 const TWO_STORAGES = `subdomain Sales {
@@ -67,8 +69,10 @@ system Shop {
   storage billingDb { type: postgres }
   resource salesState { for: Sales, kind: state, use: salesDb }
   resource billingState { for: Billing, kind: state, use: billingDb }
-  deployable sales { platform: node contexts: [Sales] dataSources: [salesState] port: 3000 }
-  deployable billing { platform: node contexts: [Billing] dataSources: [billingState] port: 3001 }
+  deployable sales { platform: node contexts: [Sales] dataSources: [salesState] port: 3000   serves: none
+}
+  deployable billing { platform: node contexts: [Billing] dataSources: [billingState] port: 3001   serves: none
+}
 }`;
 
 describe("migrationPlan storages", () => {

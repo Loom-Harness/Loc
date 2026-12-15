@@ -30,7 +30,8 @@ describe("+= / -= in onClick mutations", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -57,7 +58,8 @@ describe("+= / -= in onClick mutations", () => {
             body:  Button { "-", onClick: drop }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -86,7 +88,8 @@ describe("+= / -= in onClick mutations", () => {
             body:  Button { "Bump", onClick: bump }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -121,7 +124,8 @@ describe("+= / -= in onClick mutations", () => {
             body:  Button {"Mix", onClick: mix}
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -150,7 +154,8 @@ describe("+= / -= in onClick mutations", () => {
             body:  Button { "add", onClick: add }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     `);
@@ -172,7 +177,8 @@ describe("+= / -= in onClick mutations", () => {
             body:  Button { "drop", onClick: drop }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     `);
@@ -207,7 +213,8 @@ describe("+= / -= in onClick mutations", () => {
             body:  Button { "x", onClick: e => { e.note := 1 } }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine

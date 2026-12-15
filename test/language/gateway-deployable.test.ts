@@ -184,7 +184,7 @@ describe("gateway — the clause's shape (AST)", () => {
 
   it("loom.gateway-apps-misplaced: `apps` on a non-gateway", async () => {
     const src = sys(`${PARTS}
-  deployable api3 { platform: node contexts: [Orders] dataSources: [st] port: 3010 apps { app backoffice label "Back office" } }`);
+  deployable api3 { platform: node contexts: [Orders] dataSources: [st] port: 3010 apps { app backoffice label "Back office" }  serves: none }`);
     expect(await codes(src)).toContain("loom.gateway-apps-misplaced");
   });
 

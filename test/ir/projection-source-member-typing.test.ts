@@ -42,7 +42,7 @@ system S {
   }}
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
-  deployable api { platform: node  contexts: [C]  dataSources: [cState] }
+  deployable api { platform: node  contexts: [C]  dataSources: [cState]  serves: none }
 }`;
 
 async function lowerProjection(name: string, body: string): Promise<ProjectionIR> {

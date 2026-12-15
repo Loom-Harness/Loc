@@ -136,7 +136,7 @@ ${
   sameDeployable
     ? `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080 }`
     : `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales]  serves: A  dataSources: [s]  port: 8080 }
-  deployable e { platform: ${platformSource(depPlatform)}  contexts: [Billing]  dataSources: [b]  port: 8081 }`
+  deployable e { platform: ${platformSource(depPlatform)}  contexts: [Billing]  dataSources: [b]  port: 8081  serves: none }`
 }
 }`;
 

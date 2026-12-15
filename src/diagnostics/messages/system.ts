@@ -259,6 +259,10 @@ export const messages = {
     `Context '${p.ctxName}' is hosted by ${p.deployables}. A context belongs to exactly one deployable: its tables, migrations and rows live in that deployable's database. Host it on one; another deployable calls its api or receives its events.`,
   "loom.serves-on-frontend": (p: { backends: unknown; platform: unknown }) =>
     `'serves:' is only valid on a backend deployable (${p.backends}). Got platform '${p.platform}'.`,
+  "loom.serves-required": (p: { name: unknown }) =>
+    `Deployable '${p.name}' does not say which api it serves. Write 'serves: <Api>' (or 'serves: [A, B]'), or 'serves: none' when it serves no api (a consumer or listener).`,
+  "loom.serves-none-with-apis": (p: { name: unknown }) =>
+    `Deployable '${p.name}' writes 'serves: none' and also lists apis. Keep one: 'serves: none' or the list.`,
   "loom.serves-unknown-api": (p: { name: unknown; apiName: unknown }) =>
     `Deployable '${p.name}' serves undeclared api '${p.apiName}'. Declare 'api ${p.apiName} from <Module>' at system scope.`,
   "loom.serves-duplicate-api": (p: { name: unknown; apiName: unknown }) =>

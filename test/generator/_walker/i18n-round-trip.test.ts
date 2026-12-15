@@ -1132,7 +1132,7 @@ const provSystem = (framework: string): string => `
     }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000 }
+    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: none }
     deployable web { platform: ${SELF_HOSTED.has(framework) ? framework : "web"}${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
   }`;
 

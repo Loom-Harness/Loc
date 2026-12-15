@@ -557,8 +557,8 @@ A `channelSource` is inert until a deployable lists it: `channels: [lifecycleBus
 storage bus { type: rabbitmq }
 channelSource lifecycleBus { for: Lifecycle, use: bus }
 
-deployable ordersSvc { platform: node   contexts: [Orders]   channels: [lifecycleBus] … }
-deployable shipSvc   { platform: python contexts: [Shipping] channels: [lifecycleBus] … }
+deployable ordersSvc { platform: node   contexts: [Orders]   channels: [lifecycleBus] …  serves: none }
+deployable shipSvc   { platform: python contexts: [Shipping] channels: [lifecycleBus] …  serves: none }
 ```
 
 ```yaml

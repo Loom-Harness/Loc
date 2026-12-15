@@ -153,7 +153,8 @@ describe("channel + channelSource — parse / validation", () => {
         }}
         storage bus { type: redis }
         channelSource chBus { for: Ch, use: bus }
-        deployable api { platform: node contexts: [C] channels: [chBus] port: 3000 }
+        deployable api { platform: node contexts: [C] channels: [chBus] port: 3000   serves: none
+}
       }
     `;
     const { errors } = await parseString(src);

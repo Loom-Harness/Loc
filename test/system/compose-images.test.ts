@@ -57,7 +57,8 @@ system Sys {
     contexts: [Sales]
     dataSources: [salesState, salesFiles, salesJobs]
     port: 3000
-  }
+    serves: none
+}
 }
 `;
 

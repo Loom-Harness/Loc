@@ -116,5 +116,6 @@ system KwSys {
     contexts: [Caller]
     dataSources: [callerState, kws]
     port: 4001
+  serves: none
   }
 }

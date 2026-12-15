@@ -29,7 +29,7 @@ const MODEL = `
     subdomain Core { context Ops {
       aggregate WorkOrder { operation complete() {}  test "complete works" verifies TC-001 { expect(1 + 1).toBe(2) } }
     } }
-    deployable api { platform: node  contexts: [Ops] }
+    deployable api { platform: node  contexts: [Ops]  serves: none }
     test e2e "lifecycle round-trips" against api verifies TC-002 { expect(1 + 1).toBe(2) }
     test e2e "no technician" against api {}
   }
@@ -129,8 +129,8 @@ describe("a declared test with no `verifies` is not an unknown test", () => {
       requirement R-001 { type: UserStory  title: "a" }
       system P {
         subdomain Core { context Core { aggregate W { operation touch() {} } } }
-        deployable honoApi   { platform: node    contexts: [Core] }
-        deployable dotnetApi { platform: dotnet  contexts: [Core] }
+        deployable honoApi   { platform: node    contexts: [Core]  serves: none }
+        deployable dotnetApi { platform: dotnet  contexts: [Core]  serves: none }
         test e2e "creates" against honoApi verifies TC-001 { expect(1 + 1).toBe(2) }
       }
       testCase TC-001 verifies R-001 { covers [ Core.Core.W.touch ] }
@@ -198,7 +198,7 @@ describe("why a declared test has no result", () => {
           test "one" verifies TC-001 { expect(1 + 1).toBe(2) }
           test "two" verifies TC-001 { expect(1 + 1).toBe(2) }
         } } }
-        deployable api { platform: node  contexts: [C] }
+        deployable api { platform: node  contexts: [C]  serves: none }
       }
       testCase TC-001 verifies R-001 { covers [ M.C.A.go ] }
     `);
@@ -297,7 +297,7 @@ describe("--from-playwright adapter", () => {
       system VerifyProbe {
         subdomain Core { context Core { aggregate Widget { operation touch() {} } } }
         ui WebApp with scaffold(subdomains: [Core]) {}
-        deployable api    { platform: node   contexts: [Core] }
+        deployable api    { platform: node   contexts: [Core]  serves: none }
         deployable webApp { platform: web design: mantine  targets: api  ui: WebApp }
         test e2e "creates a widget in the UI" against webApp verifies TC-001 { expect(1 + 1).toBe(2) }
       }

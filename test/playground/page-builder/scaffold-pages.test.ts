@@ -30,7 +30,8 @@ const SCAFFOLDED = `system Shop {
   deployable api {
     platform: node
     contexts: [Orders]
-  }
+    serves: none
+}
 }
 `;
 

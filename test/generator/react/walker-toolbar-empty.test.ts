@@ -25,7 +25,8 @@ describe("Toolbar + Empty in walker stdlib", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -59,7 +60,8 @@ describe("Toolbar + Empty in walker stdlib", () => {
             body:  Toolbar {}
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -85,7 +87,8 @@ describe("Toolbar + Empty in walker stdlib", () => {
             body:  Empty { "No orders yet" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -112,7 +115,8 @@ describe("Toolbar + Empty in walker stdlib", () => {
             body:  Empty {}
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -137,7 +141,7 @@ describe("Toolbar + Empty in walker stdlib", () => {
             body:  Empty { \`No {kind} here\` }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
           design: mantine

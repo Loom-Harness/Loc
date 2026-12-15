@@ -27,7 +27,8 @@ function pageSrc(body: string): string {
           body: ${body}
         }
       }
-      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
       deployable web {
         platform: web
         design: mantine

@@ -55,7 +55,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents contexts: [Shop] dataSources: [st] port: 4000 }
+  deployable api { platform: elixir design: coreComponents contexts: [Shop] dataSources: [st] port: 4000  serves: none }
 }
 `;
 }
@@ -146,7 +146,8 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable api { platform: node contexts: [Shop] dataSources: [st] port: 4000 }
+  deployable api { platform: node contexts: [Shop] dataSources: [st] port: 4000   serves: none
+}
 }
 `);
     expect(w, w.join("\n")).toHaveLength(0);

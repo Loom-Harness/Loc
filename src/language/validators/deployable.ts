@@ -669,7 +669,25 @@ export function checkDeployableDataSources(d: Deployable, accept: ValidationAcce
  *    - Each api ref must resolve.
  *    - No duplicate api names within one deployable's serves list. */
 export function checkDeployableServes(d: Deployable, accept: ValidationAcceptor): void {
-  if (!d.serves || d.serves.length === 0) return;
+  const servesNone = d.servesNone === true;
+  const listed = d.serves?.length ?? 0;
+  if (listed === 0 && !servesNone) {
+    if (platformServesApi(d.platform)) {
+      accept("error", diagMessage("loom.serves-required", { name: d.name }), {
+        node: d,
+        property: "name",
+        code: "loom.serves-required",
+      });
+    }
+    return;
+  }
+  if (servesNone && listed > 0) {
+    accept("error", diagMessage("loom.serves-none-with-apis", { name: d.name }), {
+      node: d,
+      property: "serves",
+      code: "loom.serves-none-with-apis",
+    });
+  }
   if (!platformServesApi(d.platform)) {
     accept(
       "error",

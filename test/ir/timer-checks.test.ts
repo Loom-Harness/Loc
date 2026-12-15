@@ -191,8 +191,8 @@ describe("timerSource IR validation", () => {
       resource billState { for: Billing, kind: state, use: pg }
       timerSource t { for: Tick, every: 30s }
       ${channel ? "channelSource tb { for: Ticks, use: bus }" : ""}
-      deployable up { platform: node contexts: [Clock] dataSources: [clockState] ${channel ? "channels: [tb]" : ""} port: 3000 }
-      deployable down { platform: python contexts: [Billing] dataSources: [billState] ${channel ? "channels: [tb]" : ""} port: 3001 }
+      deployable up { platform: node contexts: [Clock] dataSources: [clockState] ${channel ? "channels: [tb]" : ""} port: 3000  serves: none }
+      deployable down { platform: python contexts: [Billing] dataSources: [billState] ${channel ? "channels: [tb]" : ""} port: 3001  serves: none }
     }
   `;
 

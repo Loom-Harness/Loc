@@ -33,7 +33,7 @@ const sys = (members: string, extra = "") => `system S {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
 }`;
 
 async function enriched(src: string) {
@@ -238,7 +238,7 @@ const sinkSys = (aggBody: string, ctxExtra = "") => `system S {
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
 }`;
 
 async function codes(src: string): Promise<string[]> {
@@ -329,7 +329,7 @@ const partSys = (partBody: string, aggBody = "", ctxExtra = "") => `system S {
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
 }`;
 
 async function partEnriched(src: string) {

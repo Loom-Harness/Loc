@@ -53,6 +53,7 @@ system FindAllShape {
   resource st { for: C, kind: state, use: primary }
   deployable api {
     platform: node contexts: [C] dataSources: [st] auth: required port: 3000
+  serves: none
   }
   deployable web {
     platform: ${platform} targets: api ui: Web auth: ui port: 3001${design ? ` design: ${design}` : designClauseFor(platform)}

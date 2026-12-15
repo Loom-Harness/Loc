@@ -103,7 +103,8 @@ const HOSTILE_INPUTS: Record<string, string> = {
         }
       }
       ui W with scaffold(subdomains: [M]) { }
-      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
       deployable web { platform: web, targets: api, ui: W, design: "no-such-pack", port: 3001 }
     }
   `,

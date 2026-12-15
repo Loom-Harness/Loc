@@ -31,7 +31,7 @@ system S {
   }}
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000 }
+  deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000  serves: none }
 }`;
 
 async function hits(source: string): Promise<string[]> {

@@ -30,5 +30,5 @@ system S {
   }
   storage primary { type: postgres }
   resource st { for: Core, kind: state, use: primary }
-  deployable api { platform: java contexts: [Core] dataSources: [st] port: 8080 }
+  deployable api { platform: java contexts: [Core] dataSources: [st] port: 8080  serves: none }
 }

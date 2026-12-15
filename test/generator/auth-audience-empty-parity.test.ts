@@ -50,6 +50,7 @@ const SRC = (platform: string, audience: string) => `system S {
     dataSources: [st]
     port: 4000
     auth: required
+  serves: none
   }
 }
 `;

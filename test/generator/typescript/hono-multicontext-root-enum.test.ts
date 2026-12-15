@@ -54,6 +54,7 @@ system Sys {
     contexts: [Orders, Invoices]
     dataSources: [ordersState, invoicesState]
     port: 3000
+  serves: none
   }
 }
 `;

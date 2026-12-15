@@ -45,7 +45,8 @@ describe("multi-file project loader", () => {
         import "./shared/money.ddd"
         system Shop {
           subdomain Sales { }
-          deployable api { platform: node, contexts: [Orders] }
+          deployable api { platform: node, contexts: [Orders], serves: none
+}
         }
       `,
       "orders.ddd": `
@@ -110,7 +111,8 @@ describe("multi-file project loader", () => {
               body: Hero("Welcome")
             }
           }
-          deployable api { platform: node, contexts: [C] }
+          deployable api { platform: node, contexts: [C], serves: none
+}
           deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
         }
       `,
@@ -136,7 +138,8 @@ describe("multi-file project loader", () => {
         import "./catalog.ddd"
         system X {
           subdomain M { }
-          deployable api { platform: node, contexts: [Catalog] }
+          deployable api { platform: node, contexts: [Catalog], serves: none
+}
         }
       `,
       "shared.ddd": `

@@ -684,7 +684,7 @@ system Mut {
   }
   storage primary { type: postgres }
   resource widgetState { for: Ops, kind: state, use: primary }
-  deployable d { platform: node contexts: [Ops] dataSources: [widgetState] port: 3000 }
+  deployable d { platform: node contexts: [Ops] dataSources: [widgetState] port: 3000  serves: none }
 `;
 
 /** Only `create` + `getById` are driven — `rename` is emitted and never called. */

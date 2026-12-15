@@ -41,7 +41,8 @@ system Sys {
     contexts: [Orders, Billing]
     dataSources: [ordersState, ordersEventLog, receiptsState]
     port: 5000
-  }
+    serves: none
+}
 }
 `;
 
@@ -136,7 +137,8 @@ describe("resolveDataSourceConfig (with implicit defaults)", () => {
 system Sys {
   subdomain Sales { context Orders { aggregate Order { name: string } } }
   storage primary { type: postgres }
-  deployable api { platform: dotnet, contexts: [Orders], port: 5000 }
+  deployable api { platform: dotnet, contexts: [Orders], port: 5000, serves: none
+}
 }`;
     const loom = enrichLoomModel(lowerModel(await parseValid(noDsSrc)));
     const sys = loom.systems[0]!;
@@ -152,8 +154,8 @@ system Sys {
   storage primary { type: postgres }
   resource oh { for: OrderHistory, kind: state, use: primary }
   deployable api {
-    platform: dotnet, contexts: [OrderHistory], dataSources: [oh], port: 5000
-  }
+    platform: dotnet, contexts: [OrderHistory], dataSources: [oh], port: 5000, serves: none
+}
 }`;
     const loom = enrichLoomModel(lowerModel(await parseValid(camelSrc)));
     const sys = loom.systems[0]!;
@@ -193,8 +195,8 @@ system Sys {
     for: C, kind: state, use: pg, isolationLevel: readCommitted
   }
   deployable api {
-    platform: dotnet, contexts: [C], dataSources: [cState], port: 5000
-  }
+    platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+}
 }`);
     const wf = ctx.workflows[0]!;
     expect(resolveWorkflowIsolation(wf, ctx, sys)).toBe("serializable");
@@ -214,8 +216,8 @@ system Sys {
     for: C, kind: state, use: pg, isolationLevel: repeatableRead
   }
   deployable api {
-    platform: dotnet, contexts: [C], dataSources: [cState], port: 5000
-  }
+    platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+}
 }`);
     const wf = ctx.workflows[0]!;
     expect(resolveWorkflowIsolation(wf, ctx, sys)).toBe("repeatableRead");
@@ -233,8 +235,8 @@ system Sys {
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   deployable api {
-    platform: dotnet, contexts: [C], dataSources: [cState], port: 5000
-  }
+    platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+}
 }`);
     const wf = ctx.workflows[0]!;
     expect(resolveWorkflowIsolation(wf, ctx, sys)).toBeUndefined();
@@ -258,8 +260,8 @@ system Sys {
     for: C, kind: eventLog, use: pg, isolationLevel: serializable
   }
   deployable api {
-    platform: dotnet, contexts: [C], dataSources: [cState, cLog], port: 5000
-  }
+    platform: dotnet, contexts: [C], dataSources: [cState, cLog], port: 5000, serves: none
+}
 }`);
     const wf = ctx.workflows[0]!;
     // The state binding has no level; eventLog binding is ignored.
@@ -289,7 +291,8 @@ system Sys {
   subdomain M { context C { aggregate A { x: int } } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000 }
+  deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+}
 }`);
     const a = agg(ctx, "A");
     expect(isDocumentShaped(a, resolveDataSourceConfig(a, ctx, sys))).toBe(false);
@@ -301,7 +304,8 @@ system Sys {
   subdomain M { context C { aggregate A shape: document { x: int } } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000 }
+  deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+}
 }`);
     const a = agg(ctx, "A");
     expect(isDocumentShaped(a, resolveDataSourceConfig(a, ctx, sys))).toBe(true);
@@ -312,7 +316,8 @@ system Sys {
 system Sys {
   subdomain M { context C { aggregate A shape: document { x: int } } }
   storage pg { type: postgres }
-  deployable api { platform: dotnet, contexts: [C], port: 5000 }
+  deployable api { platform: dotnet, contexts: [C], port: 5000, serves: none
+}
 }`);
     const a = agg(ctx, "A");
     // resolveDataSourceConfig returns undefined (no binding) — header decides.
@@ -325,7 +330,8 @@ system Sys {
   subdomain M { context C { aggregate A shape: relational { x: int } } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg, shape: document }
-  deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000 }
+  deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+}
 }`);
     const a = agg(ctx, "A");
     expect(isDocumentShaped(a, resolveDataSourceConfig(a, ctx, sys))).toBe(true);
@@ -337,7 +343,8 @@ system Sys {
   subdomain M { context C { aggregate A shape: document { x: int } } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg, shape: relational }
-  deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000 }
+  deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+}
 }`);
     const a = agg(ctx, "A");
     expect(isDocumentShaped(a, resolveDataSourceConfig(a, ctx, sys))).toBe(false);

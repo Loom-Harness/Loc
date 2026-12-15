@@ -41,7 +41,7 @@ const model = (testBody: string, where: "context" | "aggregate" = "context") => 
   }
   storage primary { type: postgres }
   resource appState { for: Claims, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Claims], dataSources: [appState], port: 8000 }
+  deployable api { platform: node, contexts: [Claims], dataSources: [appState], port: 8000, serves: none }
 }`;
 };
 

@@ -172,7 +172,8 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: eventLog, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  port: 8080   serves: none
+}
 }`;
 
   it("accepts persistedAs: eventLog and emits the Dapper event store", async () => {
@@ -219,7 +220,8 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: eventLog, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  port: 8080   serves: none
+}
 }`;
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]); // the event-sourced-containment gate is lifted

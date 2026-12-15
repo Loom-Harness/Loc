@@ -32,7 +32,8 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+}
 }`;
 
 async function domainCodes(name: string, ctor: string): Promise<string[]> {
@@ -58,7 +59,8 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+}
   deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 }`;
 

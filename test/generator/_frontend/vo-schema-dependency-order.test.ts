@@ -42,7 +42,7 @@ system ZO {
   ui US with scaffold(subdomains: [S]) { framework: svelte }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api  { platform: node,   contexts: [C], dataSources: [st], port: 3000 }
+  deployable api  { platform: node,   contexts: [C], dataSources: [st], port: 3000, serves: none }
   deployable web  { platform: web design: mantine,  targets: api, ui: U,  port: 3001 }
   deployable webV { platform: web design: vuetify,    targets: api, ui: UV, port: 3002 }
   deployable webS { platform: web design: shadcnSvelte, targets: api, ui: US, port: 3003 }
@@ -105,7 +105,8 @@ system FeEnum {
   storage primary { type: postgres }
   resource s1 { for: Owner, kind: state, use: primary }
   resource s2 { for: Consumer, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Owner, Consumer], dataSources: [s1, s2], port: 3000 }
+  deployable api { platform: node, contexts: [Owner, Consumer], dataSources: [s1, s2], port: 3000, serves: none
+}
   deployable web { platform: web design: mantine, targets: api, ui: U, port: 3001 }
 }
 `);

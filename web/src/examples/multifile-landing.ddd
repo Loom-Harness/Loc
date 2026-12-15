@@ -70,6 +70,7 @@ system MultiFileLanding {
     platform: node
     contexts: [Stub]
     port: 3000
+  serves: none
   }
 
   deployable site {

@@ -130,7 +130,7 @@ describe("a declaration in the wrong scope says where it belongs", () => {
 
   describe("system-level declarations inside a context", () => {
     for (const [word, decl] of [
-      ["deployable", "deployable api { platform: node }"],
+      ["deployable", "deployable api { platform: node  serves: none }"],
       ["storage", "storage db { type: postgres }"],
       ["resource", "resource st { for: Lib, kind: state, use: db }"],
       ["ui", "ui Web { }"],
@@ -150,7 +150,7 @@ describe("a declaration in the wrong scope says where it belongs", () => {
 
     it("`deployable` in a context nested in a system moves out to the system", async () => {
       const err = await onlyError(
-        `system S {\n  subdomain D {\n    context Lib {\n      aggregate Task { done: bool }\n      deployable api { platform: node }\n    }\n  }\n}`,
+        `system S {\n  subdomain D {\n    context Lib {\n      aggregate Task { done: bool }\n      deployable api { platform: node  serves: none }\n    }\n  }\n}`,
       );
       expect(err).toContain("5:7 'deployable' declarations belong");
       expect(err).toContain(
@@ -176,7 +176,7 @@ describe("a declaration in the wrong scope says where it belongs", () => {
 
     it("braces inside strings and comments are not structure", async () => {
       const err = await onlyError(
-        `// a { stray brace\ncontext Lib {\n  aggregate Task { title: string = "{" }\n  deployable api { platform: node }\n}`,
+        `// a { stray brace\ncontext Lib {\n  aggregate Task { title: string = "{" }\n  deployable api { platform: node  serves: none }\n}`,
       );
       expect(err).toContain("4:3 'deployable' declarations belong");
       expect(err).toContain("move it above `context Lib {`");

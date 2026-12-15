@@ -51,7 +51,8 @@ system Acme {
   }
   deployable shippingSvc {
     platform: java contexts: [Shipping] dataSources: [shippingState, orders] port: 3001
-  }
+    serves: none
+}
 }
 `;
 }

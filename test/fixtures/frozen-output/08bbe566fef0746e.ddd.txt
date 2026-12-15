@@ -23,6 +23,6 @@ system Library {
   resource appState { for: Projects, kind: state, use: primary }
   deployable app {
     platform: elixir, contexts: [Projects], dataSources: [appState],
-    ui: WebApp, port: 4000, design: coreComponents
+    ui: WebApp, port: 4000, design: coreComponents, serves: none
   }
 }

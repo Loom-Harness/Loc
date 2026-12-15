@@ -196,7 +196,8 @@ system Sweep {
     contexts: [Inventory]
     dataSources: [st]
     port: 3000
-  }
+    serves: none
+}
 }
 `;
 

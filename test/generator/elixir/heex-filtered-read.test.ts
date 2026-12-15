@@ -68,7 +68,8 @@ system HeexUnresolved {
     dataSources: [s]
     ui: WebApp
     port: 4000
-  }
+    serves: none
+}
 }
 `;
 

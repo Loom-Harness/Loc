@@ -55,7 +55,7 @@ system X {
   } }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], auth: required, port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], auth: required, port: 3000, serves: none }
 }
 `;
 

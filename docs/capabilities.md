@@ -44,7 +44,7 @@ system Shop {
     aggregate Widget with crudish, auditable { code: string }
     repository Widgets for Widget { }
   } }
-  deployable api { platform: node  contexts: [S]  …  auth: required }   // … and auth
+  deployable api { platform: node  contexts: [S]  …  auth: required  serves: none }   // … and auth
 }
 ```
 

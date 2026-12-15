@@ -27,7 +27,8 @@ const SAGA = `
       create(paid: PaymentReceived) by paid.order { let x = paid.amount }
     }
   }}
-    deployable api { platform: node, contexts: [C], port: 3000 }
+    deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
   }`;
 
 const COMMAND_ONLY = `
@@ -37,7 +38,8 @@ const COMMAND_ONLY = `
       create(total: int) { let o = Order.create(total: total) }
     }
   }}
-    deployable api { platform: node, contexts: [C], port: 3000 }
+    deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
   }`;
 
 async function apiModule(srcText: string): Promise<string> {

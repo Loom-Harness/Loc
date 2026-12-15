@@ -31,7 +31,7 @@ async function parse(source: string) {
 const sys = (platform: string) => `
   system S {
     subdomain M { context C { } }
-    deployable api { platform: ${platformSource(platform)}, contexts: [C], port: 3000 }
+    deployable api { platform: ${platformSource(platform)}, contexts: [C], port: 3000, serves: none }
   }
 `;
 
@@ -84,7 +84,8 @@ describe("platform pin grammar + validation", () => {
       system S {
         subdomain M { context C { } }
         ui W { page Home() { route: "/" body: Heading { "hi" } } }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web { platform: "web" design: mantine, targets: api, ui: W, port: 3001 }
       }
     `);
@@ -123,7 +124,8 @@ describe("lowering normalises platform + platformRef", () => {
       system S {
         subdomain M { context C { } }
         ui W { page Home() { route: "/" body: Heading { "hi" } } }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web { platform: web design: mantine, targets: api, ui: W, port: 3001 }
       }
     `,

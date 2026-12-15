@@ -35,7 +35,7 @@ system Ledger {
   }
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Accounts], dataSources: [accountsLog], port: 4000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Accounts], dataSources: [accountsLog], port: 4000, serves: none }
 }
 `;
 }

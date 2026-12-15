@@ -57,7 +57,8 @@ system Banking {
     contexts: [Accounts]
     dataSources: [accountsState]
     port: 8080
-  }
+    serves: none
+}
 }
 `;
 

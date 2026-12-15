@@ -21,6 +21,7 @@ const DDL = `
     resource cState { for: C, kind: state, use: pg }
     deployable api {
       platform: node  contexts: [C]  dataSources: [cState]
+    serves: none
     }
   }
   testCase TC-001 verifies AC-001 { covers [ M.C.A.go ] }
@@ -259,6 +260,7 @@ describe("ddd verify — missing evidence fails the gate", () => {
         resource coreState { for: Core, kind: state, use: pg }
         deployable api {
           platform: node  contexts: [Core]  dataSources: [coreState]
+        serves: none
         }
         test e2e "creates a widget" against api verifies TC-001 { expect(1 + 1).toBe(2) }
       }
@@ -448,7 +450,7 @@ describe("ddd verify — several runner reports (N6)", () => {
       } }
       storage pg { type: postgres }
       resource opsState { for: Ops, kind: state, use: pg }
-      deployable api { platform: node  contexts: [Ops]  dataSources: [opsState] }
+      deployable api { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: none }
       test e2e "lifecycle round-trips" against api verifies TC-002 { expect(1 + 1).toBe(2) }
       test e2e "no technician" against api {}
     }

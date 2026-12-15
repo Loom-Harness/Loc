@@ -60,7 +60,7 @@ const SOURCE = `
         }
       }
     }
-    deployable api { platform: node  contexts: [Auth] }
+    deployable api { platform: node  contexts: [Auth]  serves: none }
     test e2e "session can be started" against api verifies TC-002 { expect(1 + 1).toBe(2) }
   }
 

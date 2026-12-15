@@ -37,7 +37,7 @@ system S {
     aggregate Note with crudish { text: string }
     repository Notes for Note
   }
-  deployable api { platform: node contexts: [Orders, Products, Loose] port: 3000 }
+  deployable api { platform: node contexts: [Orders, Products, Loose] port: 3000  serves: none }
 }
 `;
 

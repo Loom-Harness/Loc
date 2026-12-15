@@ -47,6 +47,7 @@ export const TASK_TRACKER_DDD = `system TaskTracker {
     contexts: [Work]
     dataSources: [workState]
     port: 3000
+  serves: none
   }
 
   deployable board {

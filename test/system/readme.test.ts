@@ -32,8 +32,8 @@ const BACKEND_ONLY = `
     resource accountingState { for: Accounting, kind: state, use: pg }
     deployable api {
       platform: node, contexts: [Accounting],
-      dataSources: [accountingState], port: 3000
-    }
+      dataSources: [accountingState], port: 3000, serves: none
+}
   }
 `;
 
@@ -52,8 +52,8 @@ const BACKEND_AND_UI = `
     ui WebApp with scaffold(subdomains: [Core]) { }
     deployable api {
       platform: node, contexts: [Catalog],
-      dataSources: [catalogState], port: 3000
-    }
+      dataSources: [catalogState], port: 3000, serves: none
+}
     deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     test e2e "create a product" against api {
       let p = api.products.create({ sku: "WIDGET-1" })
@@ -75,11 +75,11 @@ const TWO_BACKENDS = `
     resource ordersState { for: Orders, kind: state, use: ordersDb }
     resource billingState { for: Billing, kind: state, use: billingDb }
     deployable ordersApi {
-      platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000
-    }
+      platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000, serves: none
+}
     deployable billingApi {
-      platform: node, contexts: [Billing], dataSources: [billingState], port: 3100
-    }
+      platform: node, contexts: [Billing], dataSources: [billingState], port: 3100, serves: none
+}
     test e2e "create an order" against ordersApi {
       let o = api.orders.create({ ref: "A-1" })
       let read = api.orders.getById(o)
@@ -98,8 +98,8 @@ const DOTNET_BACKEND = `
     resource accountingState { for: Accounting, kind: state, use: pg }
     deployable api {
       platform: dotnet, contexts: [Accounting],
-      dataSources: [accountingState], port: 8080
-    }
+      dataSources: [accountingState], port: 8080, serves: none
+}
   }
 `;
 

@@ -25,7 +25,8 @@ async function emit(body: string): Promise<string> {
       ui WebApp {
         page P { route: "/p"  body: ${body} }
       }
-      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
       deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     }
   `);
@@ -50,7 +51,8 @@ describe("KeyValueRow primitive", () => {
         ui WebApp {
           page P { route: "/p"  body: KeyValueRow { "Status", Text { "active" } } }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     `);

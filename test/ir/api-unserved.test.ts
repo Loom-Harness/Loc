@@ -46,7 +46,7 @@ describe("loom.api-unserved (#29)", () => {
       system(`
   storage pg { type: postgres }
   resource st { for: Catalog, kind: state, use: pg }
-  deployable api { platform: node contexts: [Catalog] dataSources: [st] port: 3000 }`),
+  deployable api { platform: node contexts: [Catalog] dataSources: [st] port: 3000  serves: none }`),
     );
     expect(diags.map((d) => d.message)).toEqual([
       expect.stringContaining("api 'CatalogApi' is declared"),

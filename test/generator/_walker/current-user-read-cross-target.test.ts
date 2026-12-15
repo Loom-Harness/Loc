@@ -45,7 +45,7 @@ system Cu {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required, serves: none }
   deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001, auth: ui }
 }
 `;

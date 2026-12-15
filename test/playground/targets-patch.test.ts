@@ -40,7 +40,8 @@ const SOURCE = `system Shop {
     platform: node
     contexts: [Sales]
     port: 8080
-  }
+    serves: none
+}
 
   deployable webApp {
     platform: web

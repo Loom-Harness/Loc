@@ -47,7 +47,8 @@ describe("unknown-type hint candidates are declared types, not every named node"
         ui U with scaffold(contexts: [C]) { }
         storage primary { type: postgres }
         resource st { for: C, kind: state, use: primary }
-        deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
+        deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
+}
       }
     `);
     const msg = hintFor(errors);

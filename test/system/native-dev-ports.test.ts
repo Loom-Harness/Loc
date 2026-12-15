@@ -39,7 +39,7 @@ function model(backend: string, frontend?: { framework: string; design?: string 
         : ""
     }
     deployable api {
-      platform: ${platformSource(backend)}, contexts: [Scheduling], dataSources: [state], port: ${API_PORT}
+      platform: ${platformSource(backend)}, contexts: [Scheduling], dataSources: [state], port: ${API_PORT}, serves: none
     }
     ${
       frontend

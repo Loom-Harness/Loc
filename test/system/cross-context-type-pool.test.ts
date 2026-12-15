@@ -60,7 +60,8 @@ system VoXCtx {
     contexts: [Owner, Consumer]
     dataSources: [s1, s2]
     port: 3000
-  }
+    serves: none
+}
 }
 `;
 
@@ -159,7 +160,8 @@ system EnumXCtx {
     contexts: [Owner, Consumer]
     dataSources: [s1, s2]
     port: 3000
-  }
+    serves: none
+}
 }
 `;
 

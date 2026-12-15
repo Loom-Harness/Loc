@@ -61,6 +61,7 @@ system Shop {
     contexts: [Billing, Ordering]
     dataSources: [billingState, orderingState]
     port: 4000
+  serves: none
   }
 }
 `;

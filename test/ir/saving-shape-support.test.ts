@@ -33,7 +33,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none }
 }
 `;
 }
@@ -60,7 +60,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     expect(await shapeErrors(src)).toEqual([]);
@@ -98,7 +99,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     expect(await docScopeErrors(src)).toEqual([]);
@@ -118,7 +120,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     expect(await docScopeErrors(src)).toEqual([]);
@@ -142,7 +145,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     expect(await docScopeErrors(src)).toEqual([]);
@@ -169,7 +173,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     expect(await docScopeErrors(src)).toEqual([]);
@@ -193,7 +198,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     expect(await docScopeErrors(src)).toEqual([]);
@@ -213,7 +219,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     expect(await docScopeErrors(src)).toEqual([]);
@@ -239,7 +246,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     expect(await docScopeErrors(src)).toEqual([]);
@@ -274,7 +282,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     expect(await docScopeErrors(src)).toEqual([]);
@@ -302,7 +311,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     const errs = await docScopeErrors(src);
@@ -331,7 +341,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     expect(await docScopeErrors(src)).toEqual([]);
@@ -351,7 +362,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     expect(await docScopeErrors(src)).toEqual([]);
@@ -372,7 +384,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     expect(await docScopeErrors(src)).toEqual([]);
@@ -389,7 +402,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     expect(await docScopeErrors(src)).toEqual([]);
@@ -416,7 +430,7 @@ ${body}
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none }
 }
 `;
 
@@ -461,7 +475,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
 }
 `;
     const errs = await docScopeErrors(src);

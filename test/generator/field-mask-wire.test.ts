@@ -29,7 +29,8 @@ const SRC = `system S {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required   serves: none
+}
 }`;
 
 let payloads: readonly PayloadIR[] = [];
@@ -79,8 +80,8 @@ describe("mask unless — node wire serializer", () => {
 describe("mask unless — node response schema", () => {
   it("admits the redacted null as `.nullish()`, so the field is not in the OpenAPI required set", async () => {
     const src = SRC.replace("  storage db", "  api A from M\n  storage db").replace(
-      "port: 8080",
-      "serves: A  port: 8080",
+      "serves: none",
+      "serves: A",
     );
     const files = await generateSystemFiles(src);
     const routes = [...files.entries()].find(([p]) => p.endsWith("/p.routes.ts"))?.[1];

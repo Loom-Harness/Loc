@@ -38,6 +38,7 @@ system Sys {
     contexts: [Orders]
     dataSources: [${dataSourceNames}]
     port: 3000
+  serves: none
   }
 }
 `;

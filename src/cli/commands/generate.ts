@@ -168,7 +168,7 @@ function noDeployableMessage(file: string, loom: EnrichedLoomModel): string {
     `  system ${ctx}System {`,
     "    storage db { type: postgres }",
     `    resource ${lc}State { for: ${ctx}, kind: state, use: db }`,
-    `    deployable ${lc} { platform: node, contexts: [${ctx}], dataSources: [${lc}State] }`,
+    `    deployable ${lc} { platform: node, contexts: [${ctx}], dataSources: [${lc}State], serves: none }`,
     "  }",
     "",
     "(`platform:` takes node | dotnet | elixir | python | java.)",

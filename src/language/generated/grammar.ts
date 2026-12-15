@@ -2769,6 +2769,15 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                     "$type": "Alternatives",
                     "elements": [
                       {
+                        "$type": "Assignment",
+                        "feature": "servesNone",
+                        "operator": "?=",
+                        "terminal": {
+                          "$type": "Keyword",
+                          "value": "none"
+                        }
+                      },
+                      {
                         "$type": "Group",
                         "elements": [
                           {
@@ -6768,7 +6777,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@302"
+                "$ref": "#/rules@200"
               },
               "arguments": []
             }
@@ -16930,6 +16939,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": "node"
+          },
+          {
+            "$type": "Keyword",
+            "value": "none"
           },
           {
             "$type": "Keyword",

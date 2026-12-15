@@ -90,6 +90,7 @@ const elixirSystem = (agg: string) => `
       platform: elixir
       design: coreComponents
       contexts: [Ordering] dataSources: [orderingState]
+    serves: none
     }
   }
 `;

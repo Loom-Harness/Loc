@@ -30,6 +30,7 @@ system Cover {
     contexts: [Policies]
     dataSources: [polState]
     port: 4000
+  serves: none
   }
   deployable desk {
     platform: elixir
@@ -37,5 +38,6 @@ system Cover {
     contexts: [Claims]
     dataSources: [clmState]
     port: 4001
+  serves: none
   }
 }

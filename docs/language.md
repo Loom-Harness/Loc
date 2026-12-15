@@ -137,7 +137,7 @@ context Sales {
 system Shop {
     storage db { type: postgres }
     resource salesState { for: Sales, kind: state, use: db }
-    deployable sales { platform: node, contexts: [Sales], dataSources: [salesState] }
+    deployable sales { platform: node, contexts: [Sales], dataSources: [salesState], serves: none }
 }
 
 // Another project: subdomains and several deployables.  `generate system`
@@ -150,11 +150,11 @@ system Acme {
     resource ordersState   { for: Orders,   kind: state, use: primary }
     deployable api {
         platform: dotnet, contexts: [Products, Orders],
-        dataSources: [productsState, ordersState], port: 8080
+        dataSources: [productsState, ordersState], port: 8080, serves: none
     }
     deployable web {
         platform: node, contexts: [Products],
-        dataSources: [productsState], port: 3000
+        dataSources: [productsState], port: 3000, serves: none
     }
 }
 ```
@@ -190,7 +190,7 @@ system Shop {
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api {
-        platform: node, contexts: [Orders], dataSources: [ordersState]
+        platform: node, contexts: [Orders], dataSources: [ordersState], serves: none
     }
 }
 ```
@@ -250,7 +250,7 @@ preserved at [`plans/multi-file-source.md`](https://github.com/Loom-Harness/Loc/
 | Form | Purpose |
 | --- | --- |
 | `subdomain Name { … }` | Groups one or more bounded contexts under a name.  A subdomain is a logical unit; it doesn't directly produce code.  Was named `module` before the D-STORAGE-SPLIT rename. |
-| `deployable name { platform: dotnet\|node\|elixir\|python\|java, contexts: [A, B], dataSources: [X, Y], port: N, … }` | A **backend** deployable: one project, one HTTP server, one DbContext, listening on `port`.  `contexts:` names which bounded contexts this deployable hosts; `dataSources:` lists the system-scope `resource` decls that route those contexts' persistence (every hosted aggregate must have a matching binding — see the `resource` row below; the clause keyword stays `dataSources:` for compatibility).  Further clauses, all order-independent: `serves: <Api>` (which api contracts it exposes), `channels: [<channelSource>, …]` (broker bindings — [`channels.md`](channels.md)), `ui: <Ui>` / `ui: <Ui> { Param: <deployable>, … }` (mount a UI on a fullstack host — `elixir` renders it as HEEx, `dotnet` / `java` embed a SPA), `hosts: [...]`, `auth: required` (JWT-decode middleware + verifier seam — [`auth.md`](auth.md)), `design: <pack>`, `favicon: "…"`.  `platform:` accepts a bareword or a quoted `"family@version"` pin (`"node@v5"`), optionally followed by a **realization block** `{ persistence: … }` — the one axis (see [Deployable platforms](#deployable-platforms)). |
+| `deployable name { platform: dotnet\|node\|elixir\|python\|java, contexts: [A, B], dataSources: [X, Y], port: N, …, serves: none }` | A **backend** deployable: one project, one HTTP server, one DbContext, listening on `port`.  `contexts:` names which bounded contexts this deployable hosts; `dataSources:` lists the system-scope `resource` decls that route those contexts' persistence (every hosted aggregate must have a matching binding — see the `resource` row below; the clause keyword stays `dataSources:` for compatibility).  Further clauses, all order-independent: `serves: <Api>` (which api contracts it exposes), `channels: [<channelSource>, …]` (broker bindings — [`channels.md`](channels.md)), `ui: <Ui>` / `ui: <Ui> { Param: <deployable>, … }` (mount a UI on a fullstack host — `elixir` renders it as HEEx, `dotnet` / `java` embed a SPA), `hosts: [...]`, `auth: required` (JWT-decode middleware + verifier seam — [`auth.md`](auth.md)), `design: <pack>`, `favicon: "…"`.  `platform:` accepts a bareword or a quoted `"family@version"` pin (`"node@v5"`), optionally followed by a **realization block** `{ persistence: … }` — the one axis (see [Deployable platforms](#deployable-platforms)). |
 | `deployable name { platform: web design: mantine\|vue\|svelte\|angular\|feliz\|flutter, targets: <backend>, ui: <Ui>, port: N }` | A **frontend** deployable.  `targets:` names the backend whose API base URL it is wired to and whose hosted contexts it inherits; a `ui:` binding is **required** (every page flows through the page metamodel — `ui Web with scaffold(subdomains: [...]) { }` is the bulk-CRUD shape).  The four static-bundle hosts (react / vue / svelte / angular) render a `ui` of any of those four `framework:`s; `feliz` (F#/Fable/Elmish) and `flutter` (Dart/Riverpod) host only their own.  Optional `auth: ui` mounts the login redirect + route guard under a system `auth { … }`. |
 | `context Name { … }` | Allowed directly inside a system; treated as if it were in an implicit `_default` subdomain. |
 | `test e2e "name" against <deployable> [verifies <TestCase>] { … }` | End-to-end test that runs against the named deployable — HTTP (vitest + fetch) for a backend, Playwright page objects for a frontend; lowers to `<system>/e2e/<System>.e2e.test.ts` / `<frontend>/e2e/<System>.ui.spec.ts`.  See [End-to-end tests](#end-to-end-tests-against-a-deployable). |
@@ -332,7 +332,7 @@ one directory layout; neither is selectable.
 ```ddd
 deployable api {
     platform: dotnet { persistence: dapper }
-    contexts: [Orders], dataSources: [ordersState], port: 8080
+    contexts: [Orders], dataSources: [ordersState], port: 8080, serves: none
 }
 ```
 

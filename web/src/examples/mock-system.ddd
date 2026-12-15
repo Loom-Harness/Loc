@@ -31,6 +31,7 @@ system MockedCatalog {
     platform: mock
     contexts: [Catalog]
     port: 3000
+  serves: none
   }
 
   deployable backoffice {

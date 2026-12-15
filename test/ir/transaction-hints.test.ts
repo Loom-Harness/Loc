@@ -175,7 +175,8 @@ system S {
   resource shippingState { for: Shipping, kind: state, use: pg }
   resource orders { for: Shipping, kind: api, use: OrdersApi }
   deployable ordersSvc { platform: node, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi, port: 4000 }
-  deployable shippingSvc { platform: node, contexts: [Shipping], dataSources: [shippingState, orders], port: 4001 }
+  deployable shippingSvc { platform: node, contexts: [Shipping], dataSources: [shippingState, orders], port: 4001, serves: none
+}
 }`,
       CODE,
     );
@@ -209,7 +210,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
 }`;
 
 const LOOP = `for x in Items.all(Any, page: { offset: 0, limit: 50 }) { x.take() }`;

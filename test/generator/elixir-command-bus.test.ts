@@ -38,7 +38,8 @@ const SOURCE = `system Shop {
     contexts: [Ordering]
     dataSources: [st]
     port: 4000
-  }
+    serves: none
+}
 }`;
 
 async function bus(): Promise<string> {

@@ -32,7 +32,7 @@ system Bank {
       repository Accounts for Account { }
     }
   }
-  deployable api { platform: node, contexts: [Accounts], port: 3000${opts.tenancy || opts.auth ? ", auth: required" : ""} }
+  deployable api { platform: node, contexts: [Accounts], port: 3000${opts.tenancy || opts.auth ? ", auth: required" : ""}, serves: none }
 }
 `;
 }

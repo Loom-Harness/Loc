@@ -53,7 +53,8 @@ const SYSTEM = `
     ui WF with scaffold(subdomains: [S]) { framework: feliz }
     storage primary { type: postgres }
     resource s { for: C, kind: state, use: primary }
-    deployable api { platform: node  contexts: [C]  dataSources: [s]  port: 3000 }
+    deployable api { platform: node  contexts: [C]  dataSources: [s]  port: 3000   serves: none
+}
     deployable webF { platform: feliz design: corporate  targets: api  ui: WF  port: 3005 }
   }
 `;

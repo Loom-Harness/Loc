@@ -30,7 +30,8 @@ system Cargo {
   }
   storage primary { type: postgres }
   resource st { for: Ships, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Ships], dataSources: [st], port: 8000 }
+  deployable api { platform: node, contexts: [Ships], dataSources: [st], port: 8000, serves: none
+}
 }
 `;
 
@@ -48,7 +49,8 @@ system Sys {
   storage files { type: s3, config: { bucket: "b" } }
   resource salesState { for: Sales, kind: state, use: pg }
   resource salesFiles { for: Sales, kind: objectStore, use: files }
-  deployable api { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles], port: 3000 }
+  deployable api { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles], port: 3000, serves: none
+}
 }
 `;
 

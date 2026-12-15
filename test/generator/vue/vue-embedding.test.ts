@@ -28,6 +28,7 @@ system Sys {
     dataSources: [ordersState]
     hosts: WebApp
     port: 8080${extra}
+  serves: none
   }
 }
 `;

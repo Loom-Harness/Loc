@@ -26,7 +26,8 @@ system Sys {
     contexts: [Orders, Ledger]
     dataSources: [ordersState, ledgerLog]
     port: 3000
-  }
+    serves: none
+}
 }
 `;
 

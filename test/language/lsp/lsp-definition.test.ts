@@ -123,6 +123,7 @@ describe("DefinitionProvider — built-in cross references", () => {
             platform: node
             contexts: [<|>S]
             port: 3000
+          serves: none
           }
         }`,
       index: 0,

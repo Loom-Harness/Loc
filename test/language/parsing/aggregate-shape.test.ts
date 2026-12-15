@@ -97,7 +97,8 @@ system Sys {
     contexts: [Shopping]
     dataSources: [cartEvents, cartSnapshot]
     port: 5000
-  }
+    serves: none
+}
 }
 `;
 

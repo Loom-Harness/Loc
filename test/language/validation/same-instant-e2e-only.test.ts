@@ -35,7 +35,8 @@ const E2E_OK = `
         repository Entries for Entry { }
       }
     }
-    deployable api { platform: node, contexts: [C], port: 3000 }
+    deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
 
     test e2e "instant round-trips" against api {
       let e = api.entries.create({ at: "2024-01-01T00:00:00Z" })

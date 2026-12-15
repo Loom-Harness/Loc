@@ -549,7 +549,8 @@ function printDeployable(node: Deployable): string {
   if (node.hosts.length > 0) {
     items.push(`hosts: [${node.hosts.map((h) => h.$refText).join(", ")}]`);
   }
-  if (node.serves.length > 0) {
+  if (node.servesNone) items.push("serves: none");
+  else if (node.serves.length > 0) {
     items.push(`serves: [${node.serves.map((s) => s.$refText).join(", ")}]`);
   }
   if (node.uiSugar) {

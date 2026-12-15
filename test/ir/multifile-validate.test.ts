@@ -98,11 +98,13 @@ describe("workspace-uniqueness validation (multi-file)", () => {
       `,
       "a.ddd": `system Shop {
         subdomain M { }
-        deployable api { platform: node, contexts: [Sales] }
+        deployable api { platform: node, contexts: [Sales], serves: none
+}
       }`,
       "b.ddd": `system Shop {
         subdomain M2 { }
-        deployable api2 { platform: node, contexts: [M2] }
+        deployable api2 { platform: node, contexts: [M2], serves: none
+}
       }`,
     });
     const diags = await validateProject(path.join(tmp, "main.ddd"));
@@ -143,7 +145,8 @@ describe("workspace-uniqueness validation (multi-file)", () => {
           subdomain M { }
           storage db { type: postgres }
           resource salesState { for: Sales, kind: state, use: db }
-          deployable api { platform: node, contexts: [Sales], dataSources: [salesState] }
+          deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: none
+}
         }
       `,
       "shared.ddd": `

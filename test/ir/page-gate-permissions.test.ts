@@ -51,7 +51,7 @@ ${subdomains}
   }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], auth: required, port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [r], auth: required, port: 3000, serves: none }
   deployable web { platform: web design: mantine, targets: api, ui: Web, auth: ui, port: 3001 }
 }
 `;
