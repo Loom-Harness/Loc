@@ -1,0 +1,65 @@
+// A reference into another context that shares the writer's database is a
+// foreign key `ON DELETE RESTRICT` (docs/migrations.md → "Cross-context
+// foreign keys"): the producer's context is hosted beside the writer, so the
+// database refuses to delete a row another context's row still names, and the
+// derived destroy route answers it as the still-referenced 409.  The
+// referencing context is declared FIRST, so the chain order has to apply the
+// target context's migrations before it.
+system CrossContextFk {
+  subdomain Shop {
+    context Ordering {
+      aggregate Order with crudish {
+        item: string
+        product: Catalog.Product id
+        spare: Catalog.Product id?
+      }
+      repository Orders for Order { }
+    }
+
+    context Catalog {
+      aggregate Product with crudish { name: string }
+      repository Products for Product { }
+    }
+  }
+
+  api ShopApi from Shop
+
+  storage pg { type: postgres }
+  resource orderingState { for: Ordering, kind: state, use: pg }
+  resource catalogState { for: Catalog, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Ordering, Catalog]
+    dataSources: [orderingState, catalogState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a product another context's row names cannot be deleted" against d {
+    let lamp = api.products.create({ name: "Lamp" })
+    let desk = api.products.create({ name: "Desk" })
+    let chair = api.products.create({ name: "Chair" })
+    let order = api.orders.create({ item: "lamp", product: lamp.id, spare: chair.id })
+
+    // Both columns carry the constraint: the required one and the optional one.
+    expect(api.products.destroy(lamp)).toThrow(409)
+    expect(api.products.destroy(chair)).toThrow(409)
+    // An unreferenced product deletes.
+    api.products.destroy(desk)
+    expect(api.products.all({ sort: "name", dir: "asc" }).total).toBe(2)
+
+    // The reads agree with what the constraint left standing.
+    expect(api.orders.getById(order).product).toBe(lamp.id)
+    expect(api.orders.all({ sort: "item", dir: "asc" }).total).toBe(1)
+    expect(api.products.getById(lamp).name).toBe("Lamp")
+    api.products.update(lamp, { name: "Lantern" })
+    expect(api.products.getById(lamp).name).toBe("Lantern")
+
+    // Once the referencing row stops naming it, the product deletes.
+    api.orders.update(order, { spare: null })
+    api.products.destroy(chair)
+    api.orders.destroy(order)
+    api.products.destroy(lamp)
+    expect(api.products.all({ sort: "name", dir: "asc" }).total).toBe(0)
+  }
+}
