@@ -231,7 +231,7 @@ system Shop {
 
 ```ddd
 // shared/quantity.ddd — declared at model root: ambient across the whole project
-valueobject Quantity { amount: decimal, unit: string }
+valueObject Quantity { amount: decimal, unit: string }
 enum Region { EU, US, UK }
 ```
 
