@@ -1,8 +1,8 @@
 
       system Shop {
-        api ShopApi from Catalog
+        api ShopApi with scaffoldApi(of: Catalog)
         subdomain Catalog {
-          context Cat {
+          context Cat with scaffoldHandlers {
             enum Status { active inactive archived }
             enum Tier { free pro }
             aggregate Product with crudish { name: string  status: Status  tier: Tier? }

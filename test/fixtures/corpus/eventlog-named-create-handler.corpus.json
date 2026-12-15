@@ -2,10 +2,7 @@
   "title": "a scaffolded handler of an event-sourced aggregate's named create calls that create",
   "doc": "workflow",
   "backends": [
-    "node"
-  ],
-  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`call:createAction@eventLog`)",
-  "frozenRefused": [
+    "node",
     "dotnet",
     "java",
     "python",

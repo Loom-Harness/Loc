@@ -7,7 +7,7 @@
 // to_doc / from_doc helpers the document repository uses.
 system EmbSys {
   subdomain Shop {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Tag { label: string }
       repository Tags for Tag {}
 
@@ -35,7 +35,7 @@ system EmbSys {
       }
     }
   }
-  api ShopApi from Shop
+  api ShopApi with scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api {

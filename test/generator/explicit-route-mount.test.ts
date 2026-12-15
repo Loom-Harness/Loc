@@ -85,7 +85,15 @@ system Shop {
       repository Orders for Order
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi from Sales {
+    httpStatus CreateOrderCommand -> 201
+    route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
+    route POST "/orders" send Ordering.CreateOrderCommand
+    route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
+    route DELETE "/orders/{id}" send Ordering.DestroyOrderCommand
+    route GET "/orders/{id}/can_cancel" send Ordering.CanCancelOrderQuery
+    route GET "/orders" -> Ordering.ListOrders
+  }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable api {

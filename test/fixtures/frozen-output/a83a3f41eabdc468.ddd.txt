@@ -36,7 +36,7 @@
 // is `null`.
 system DatetimeWire {
   subdomain Scheduling {
-    context Booking {
+    context Booking with scaffoldHandlers {
       aggregate Venue with softDeletable, softDelete, crudish {
         name: string
         openedAt: datetime
@@ -93,7 +93,7 @@ system DatetimeWire {
     }
   }
 
-  api BookingApi from Scheduling
+  api BookingApi with scaffoldApi(of: Scheduling)
 
   storage primary { type: postgres }
   resource bookingState { for: Booking, kind: state, use: primary }

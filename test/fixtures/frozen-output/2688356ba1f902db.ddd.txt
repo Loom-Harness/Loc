@@ -1,6 +1,6 @@
 
 system Ship {
-  subdomain F { context Fulfillment {
+  subdomain F { context Fulfillment with scaffoldHandlers {
     aggregate Order {
       customerId: string  status: string
       operation place() { precondition status == "Draft"  status := "Placed" }
@@ -13,7 +13,7 @@ system Ship {
       expect(found.status).toBe("Placed")
     }
   } }
-  api FApi from F
+  api FApi with scaffoldApi(of: F)
   storage pg { type: postgres }
   resource st { for: Fulfillment, kind: state, use: pg }
   deployable d { platform: java contexts: [Fulfillment] serves: FApi dataSources: [st] port: 4000 }

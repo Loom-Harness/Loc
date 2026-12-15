@@ -1,6 +1,6 @@
 // `Repo.events(id)`: the plan names the aggregates whose stream a context's
-// handlers read and the stream union's aggregate; the frozen backends refuse
-// the read; the reference contract renders each element as a flat union arm
+// handlers read and the stream union's aggregate; the frozen backends omit the
+// scaffolded read and refuse an authored one; the reference contract renders each element as a flat union arm
 // carrying `occurredAt` and `version`, paged by `page` / `pageSize` only.
 
 import { readFileSync } from "node:fs";
@@ -37,10 +37,30 @@ describe("read:eventStream@queryHandler", () => {
     return diags.map((d) => [d.code, d.source]);
   };
 
-  it.each(["dotnet", "java", "python"])("refuses both stream handlers on frozen %s", async (p) => {
-    expect(await refusals(p)).toEqual([
-      ["loom.target-frozen-unsupported", "Banking/handler/AccountEvents"],
-      ["loom.target-frozen-unsupported", "Banking/handler/CardEvents"],
+  // The scaffold's stream reads are omitted on a frozen backend (a listed
+  // known difference); a stream read the author writes is refused there.
+  it.each([
+    "dotnet",
+    "java",
+    "python",
+  ])("omits the scaffolded stream reads on frozen %s", async (p) => {
+    expect(await refusals(p)).toEqual([]);
+  });
+
+  it.each([
+    "dotnet",
+    "java",
+    "python",
+  ])("refuses an authored stream read on frozen %s", async (p) => {
+    const authored = fixture(p).replace(
+      "repository Accounts for Account",
+      "repository Accounts for Account\n      queryHandler ReadAccountEvents(id: Account id): AccountEvent paged {\n        let e = Accounts.events(id)\n        return e\n      }",
+    );
+    const diags: LoomDiagnostic[] = [];
+    for (const sys of (await buildLoomModel(authored)).systems)
+      validateFrozenTargets(sys, diags, ["read:eventStream@queryHandler"]);
+    expect(diags.map((d) => [d.code, d.source])).toEqual([
+      ["loom.target-frozen-unsupported", "Banking/handler/ReadAccountEvents"],
     ]);
   });
 

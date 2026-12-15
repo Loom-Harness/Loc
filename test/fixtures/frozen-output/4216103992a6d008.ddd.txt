@@ -1,6 +1,6 @@
 
 system Mobile {
-  subdomain S { context Shop {
+  subdomain S { context Shop with scaffoldHandlers {
     aggregate Order { code: string  total: money  placedAt: datetime }
     repository Orders for Order {}
   } }
@@ -15,7 +15,7 @@ system Mobile {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage db { type: postgres }
   resource st { for: Shop, kind: state, use: db }
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: A port: 8081 }

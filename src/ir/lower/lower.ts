@@ -861,7 +861,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
       const entries = (a.statuses ?? []).map((s) => [s.error, s.code] as const);
       return {
         name: a.name,
-        sourceModule: a.source?.$refText ?? "",
+        sourceModule: a.source?.$refText ?? scaffoldApiSubdomain(a),
         urlStyle: a.urlStyle === "resource" ? "resource" : "literal",
         errorStatuses: Object.fromEntries(entries.filter(([n]) => !sent.has(n))),
         routeStatuses: Object.fromEntries(entries.filter(([n]) => sent.has(n))),
@@ -1937,4 +1937,13 @@ function dedupePermissionsForUi(all: readonly PermissionDeclIR[]): PermissionDec
     if (distinct.size === 1) out.push(bucket[0]!);
   }
   return out;
+}
+
+/** The subdomain `with scaffoldApi(of: S)` covers whole — `S`, the scope an
+ *  api's per-subdomain facts read (`apiSubdomains`); empty when the api has no
+ *  such call. */
+function scaffoldApiSubdomain(a: Api): string {
+  const call = a.withClause?.calls?.find((c) => c.name === "scaffoldApi");
+  const of = call?.args?.find((arg) => arg.name === "of")?.value;
+  return of?.$type === "MacroArgRef" ? of.ref : "";
 }

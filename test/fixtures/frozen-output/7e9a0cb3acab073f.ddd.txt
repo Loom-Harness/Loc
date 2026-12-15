@@ -21,7 +21,7 @@
 system Sharing {
   user { id: guid  role: string }
   subdomain Catalog {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Category with crudish {
         name: string
       }
@@ -84,7 +84,7 @@ system Sharing {
       }
     }
   }
-  api ShopApi from Catalog {
+  api ShopApi with scaffoldApi(of: Catalog) {
     route GET "/products/shared_with/{g}" -> Shop.ListSharedWith
   }
   storage primary { type: postgres }

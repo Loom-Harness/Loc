@@ -1,7 +1,7 @@
 
 system Sales {
   subdomain Core {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum OrderStatus { Draft, Confirmed, Shipped }
       aggregate Customer with crudish {
         name: string
@@ -30,7 +30,7 @@ system Sales {
       }
     }
   }
-  api OrdersApi from Core
+  api OrdersApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {

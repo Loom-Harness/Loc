@@ -1,7 +1,7 @@
 
 system S {
   subdomain Orders {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         status: string
         operation ship() { status := "Shipped"  emit OrderShipped { orderRef: id, at: now() } }
@@ -18,7 +18,7 @@ system S {
       }
     }
   }
-  api OrdersApi from Orders
+  api OrdersApi with scaffoldApi(of: Orders)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d { platform: java contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }

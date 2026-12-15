@@ -14,7 +14,7 @@
 // boot it.
 system ResourceMailApi {
   subdomain D {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish {
         email: string
         operation touch() { emit OrderTouched { orderRef: id, email: email } }
@@ -47,7 +47,7 @@ system ResourceMailApi {
       }
     }
   }
-  api A from D {
+  api A with scaffoldApi(of: D) {
     route POST "/ping/{email}" -> Sales.Ping
   }
   storage pg { type: postgres }

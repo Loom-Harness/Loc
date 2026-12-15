@@ -25,7 +25,7 @@ system InheritanceReadGates {
   user { id: guid  role: string }
 
   subdomain Fleet {
-    context Fleet {
+    context Fleet with scaffoldHandlers {
       // ── TPH: one shared table ───────────────────────────────────────────
       abstract aggregate Vehicle inheritanceUsing: sharedTable {
         plate: string
@@ -60,7 +60,7 @@ system InheritanceReadGates {
     }
   }
 
-  api FleetApi from Fleet
+  api FleetApi with scaffoldApi(of: Fleet)
 
   storage pg { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: pg }

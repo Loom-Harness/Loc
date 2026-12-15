@@ -39,7 +39,7 @@ system ScaffoldHandlersOrE {
       repository OrderRepo for Order { }
     }
   }
-  api ShopApi from Shop {
+  api ShopApi with scaffoldApi(of: Shop) {
     httpStatus Unsettled -> 409
     route POST "/settle/{id}" send Sales.SettleOrderCommand
     route POST "/close/{id}" send Sales.CloseOrderCommand

@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Product shape: document {
         sku: string
         name: string
@@ -10,7 +10,7 @@ system Shop {
       repository Products for Product
     }
   }
-  api ShopApi from M
+  api ShopApi with scaffoldApi(of: M)
   ui ShopUi {
     // The of: read binds through this handle. Without it the read names
     // nothing, and loom.ui-read-unresolved refuses the model — before that

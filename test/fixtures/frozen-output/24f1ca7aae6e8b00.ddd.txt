@@ -40,7 +40,7 @@
 // mints this fixture's wire golden.
 system DecimalExact {
   subdomain Lab {
-    context Lab {
+    context Lab with scaffoldHandlers {
       aggregate Sample {
         a: decimal
         b: decimal
@@ -112,7 +112,7 @@ system DecimalExact {
     }
   }
 
-  api LabApi from Lab
+  api LabApi with scaffoldApi(of: Lab)
   storage primary { type: postgres }
   resource labState { for: Lab, kind: state, use: primary }
   deployable d {

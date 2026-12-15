@@ -5,7 +5,7 @@
 
 // Sales bounded context — exercises every grammar construct.
 subdomain Sales {
-context Sales {
+context Sales with scaffoldHandlers {
 
   enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
@@ -151,6 +151,6 @@ context Sales {
 system Sales {
   storage db { type: postgres }
   resource salesState { for: Sales, kind: state, use: db, index: [Customer.name, Order.status] }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   deployable sales { platform: dotnet, contexts: [Sales], dataSources: [salesState], serves: SalesApi }
 }

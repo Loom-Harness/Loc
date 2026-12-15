@@ -14,7 +14,7 @@
 //     the coercions Phoenix delivers as strings.
 system ProjectionParamsSys {
   subdomain Matching {
-    context Runs {
+    context Runs with scaffoldHandlers {
       aggregate Run with crudish {
         label: string
       }
@@ -61,7 +61,7 @@ system ProjectionParamsSys {
     }
   }
 
-  api RunsApi from Matching
+  api RunsApi with scaffoldApi(of: Matching)
 
   storage pg { type: postgres }
   resource runsState { for: Runs, kind: state, use: pg }

@@ -1,7 +1,7 @@
 
 system Grouping {
   subdomain S {
-    context Shop {
+    context Shop with scaffoldHandlers {
       enum WalletStatus { Open, Frozen }
       enum OrderStatus { Draft, Confirmed }
 
@@ -38,7 +38,7 @@ system Grouping {
       }
     }
   }
-  api ShopApi from S
+  api ShopApi with scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable app {
