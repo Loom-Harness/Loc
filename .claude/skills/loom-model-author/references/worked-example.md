@@ -16,7 +16,7 @@ What it shows:
 - Operations with header `requires` and `when`, a `precondition`, a whole-list
   replacement with `map`, an `emit` with backtick interpolation.
 - A repository, a criterion over the caller's rows, and a query handler.
-- A `shape: document` aggregate (no checked cross-aggregate reference inside it).
+- A `shape: document` aggregate (it holds a SKU, not a cross-context `Product id`, until #5565).
 - `policy { read … }` lines answering default-deny, and the storage/resource/api/deployable wiring
   with an `index:` the parser suggested.
 

@@ -84,8 +84,9 @@ generates and typechecks on node. Copy its shape rather than starting blank.
   the errors list each one — answer them, they are the authorization design.
 - Value objects and `function`s go at file top level or in a context, not directly in `system { }`.
 - String interpolation uses backticks: `` `{x}` ``. `"${x}"` is a literal string.
-- A `shape: document` aggregate stores parts in one JSONB document; it cannot hold a
-  checked `X id` reference to another aggregate (keep a plain key such as a SKU).
+- A `shape: document` (or event-sourced) aggregate cannot hold an `X id` into **another
+  context** yet: the save-time "may the caller read it" probe exists only on relational saves
+  (#5565). The refusal talks about tenants even without tenancy. A same-context `X id` is fine.
 
 ## When to stop
 

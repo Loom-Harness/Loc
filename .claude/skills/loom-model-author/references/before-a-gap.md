@@ -30,6 +30,7 @@ Re-check the state with `gh api repos/Loom-Harness/Loc/issues/<n> --jq .state` b
 | One consistent absence / nullability model | Be explicit with `?` and `firstOrNull` | #4120 |
 | An operation only the system may call | Gate on a permission the job holds | #3844, #4053 |
 | Gating the canonical create of an event-sourced aggregate | Gate the command workflow that creates it | #3484 |
+| An `X id` into another context on a `shape: document` / event-sourced aggregate (message mentions tenants even without tenancy) | Keep that aggregate relational, move it into the target's context, or store a plain key | #5565 |
 | `unique` on a `shape: document` aggregate | Relational shape for that aggregate, or check in a workflow | #7451 |
 | Compile errors for provably wrong models (undeliverable listener, weaker workflow gate) | Review by hand | #7425 |
 

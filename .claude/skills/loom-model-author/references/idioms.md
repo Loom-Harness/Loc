@@ -47,7 +47,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 
 | You bring | Loom |
 | --- | --- |
-| MongoDB / Redis / Cosmos document (a basket, a cart, a profile blob) | `aggregate Basket shape: document { … }`: one JSONB document per aggregate in Postgres, transactional with the outbox. A primary store on Redis is the wrong design, not a missing feature |
+| MongoDB / Redis / Cosmos document (a basket, a cart, a profile blob) | `aggregate Basket shape: document { … }`: one JSONB document per aggregate in Postgres, transactional with the outbox. A primary store on Redis is the wrong design, not a missing feature. An `X id` into another context inside it is refused until #5565; same-context ids are fine |
 | A unique index | `unique (sku)` on the aggregate (not yet on `shape: document`, #7451) |
 | An index for a filter | `index: [Order.buyer]` on the context's `resource … kind: state`; the parser suggests it |
 | `[Authorize(Roles = "Admin")]` | `permissions { ordersAdmin }` in the subdomain + `policy IsAdmin(): bool = currentUser.permissions.contains(permissions.ordersAdmin)` + `requires IsAdmin()` |
