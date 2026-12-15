@@ -130,6 +130,13 @@ describe("loom.serves-context-unhosted — one diagnostic per unhosted context",
     expect(hits[0]!.message).toContain("routes 'GET /");
     expect(hits[0]!.message).toContain("'DELETE /");
   });
+
+  it("lets a deployable hosting some of the subdomain's contexts serve their share", async () => {
+    // Ca is hosted, Ca2 is not: one api split across deployables is legal.
+    expect(await irDiags(scaffolded("api AApi with scaffoldApi(of: A)", "Ca", "caState"))).toEqual(
+      [],
+    );
+  });
 });
 
 describe("loom.serves-route-duplicate", () => {

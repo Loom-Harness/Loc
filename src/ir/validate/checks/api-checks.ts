@@ -533,10 +533,15 @@ export function validateServedApiContexts(sys: SystemIR, diags: LoomDiagnostic[]
       }
       // One diagnostic per unhosted context: hosting the context is the one
       // fix, however many of its routes the api declares.
+      // A deployable hosting some of `S`'s contexts serves their share of the
+      // routes `scaffoldApi(of: S)` wrote: one api split across deployables.
+      const ofContexts = contextsOf.get(api.sourceModule) ?? [];
+      const splits = ofContexts.some((c) => hosted.has(c));
       const unhosted = new Map<string, string[]>();
       for (const route of api.routes) {
         const context = routeContext(route);
         if (hosted.has(context)) continue;
+        if (splits && macroNameOf(route.origin) === "scaffoldApi") continue;
         const labels = unhosted.get(context) ?? [];
         labels.push(`'${route.method} ${route.path}'`);
         unhosted.set(context, labels);

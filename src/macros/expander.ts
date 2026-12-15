@@ -55,25 +55,20 @@ import {
   isUserBlock,
   isWorkflow,
   type MacroArg,
-  type MacroArgRef,
   type MacroCall,
   type Model,
   type PrimitiveType,
   type Property,
   type TypeRef,
   type Ui,
-  type WithClause,
 } from "../language/generated/ast.js";
-import { TARGET_FACTS } from "../platform/target-facts.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { snake } from "../util/naming.js";
 import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
-import { mkAst } from "./api/_mk.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
 import { _withOrigin } from "./api/factories.js";
-import { _setContainer } from "./api/factories-internals.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { autoPagePagedTables } from "./stdlib/auto-paged-table.js";
@@ -352,7 +347,6 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
  *  context already `with scaffoldHandlers` has its records; a hand-declared
  *  record of the same name wins by name in the splice. */
 function spliceImplicitApiContracts(ctx: BoundedContext, inv: Inventory): void {
-  const sub = ctx.$container;
   const exposed = inv.servedContexts.has(ctx.name);
   if (!exposed) return;
   if (ctx.withClause?.calls?.some((c) => c.name === "scaffoldHandlers")) return;
