@@ -85,3 +85,38 @@ describe("KeyValueRow primitive", () => {
     expect(tsx).toMatch(/<KeyValueRow label=\{t\("[^"]*", "Placed"\)\}>/);
   });
 });
+
+// A computed VALUE in the child slot (`a + b`, `string(n)`, `-n`, `(a + b)`)
+// renders as an interpolated expression, exactly as `Text` / `Stat` render the
+// same source; it used to degrade to a `loom:unrendered` comment, leaving the
+// row without children (TS2741 at build).  String tier by necessity: the
+// absence of the give-up sentinel is not observable once the page compiles.
+describe("KeyValueRow value slot — computed expressions", () => {
+  it("interpolates convert / binary / unary / paren values", async () => {
+    const files = await generateSystemFiles(`
+      system S {
+        subdomain M { context C { } }
+        ui WebApp {
+          page P {
+            route: "/p"
+            state { clicks: int = 0  a: int = 1  b: int = 2 }
+            body: Stack {
+              KeyValueRow { "Clicks", string(clicks) },
+              KeyValueRow { "Sum", a + b },
+              KeyValueRow { "Neg", -a },
+              KeyValueRow { "Grouped", (a + b) * 2 }
+            }
+          }
+        }
+        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
+      }
+    `);
+    const tsx = files.get("web/src/pages/p.tsx")!;
+    expect(tsx).not.toContain("loom:unrendered");
+    expect(tsx).toContain("{String(clicks)}</KeyValueRow>");
+    expect(tsx).toContain("{(a + b)}</KeyValueRow>");
+    expect(tsx).toContain("{(-a)}</KeyValueRow>");
+    expect(tsx).toContain("{(((a + b)) * 2)}</KeyValueRow>");
+  });
+});
