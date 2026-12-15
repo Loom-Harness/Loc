@@ -1265,7 +1265,18 @@ export class Elaborator {
     const of = entries.find((x) => x.name === "of")?.value;
     // `of:` is a read path, or a bare projection name (a ui with no `api`).
     if (!of || !(isPostfixChain(of) || isNameRef(of))) return undefined;
-    this.synth(of, scope);
+    const synthesised = this.synth(of, scope);
+    // `<Api>.<operationId>(…)`: the operation's own response, a paged list
+    // read as its rows with the page metadata kept.
+    if (
+      isPostfixChain(of) &&
+      isNameRef(of.head) &&
+      this.uiApiNamed(of.head.name, of) !== undefined
+    ) {
+      if (synthesised.kind === "generic" && synthesised.ctor === "paged")
+        return { kind: "array", element: synthesised.arg, pagedMeta: true };
+      return synthesised.kind === "unknown" ? undefined : synthesised;
+    }
     const t = this.apiReadType(of, scope);
     return t?.kind === "optional" ? t.inner : t;
   }

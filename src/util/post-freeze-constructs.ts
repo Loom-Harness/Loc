@@ -146,7 +146,12 @@ export type PostFreezeConstruct =
   /** An `observe` member on an aggregate: its body runs after the write of
    *  its join points, in the save's transaction (`observersOf`,
    *  `src/ir/plan/observers.ts`). */
-  | "member:observe@aggregate";
+  | "member:observe@aggregate"
+  /** A call on an api operation from a page or component
+   *  (`SalesApi.shipOrder(…)`, `src/ir/plan/page-calls.ts`): the call is
+   *  resolved against the api's routed operations and rendered through the
+   *  operation's hooks. */
+  | "call:apiOperation@page";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -180,6 +185,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "route:workflowStart@api",
   "expr:snapshot@body",
   "member:observe@aggregate",
+  "call:apiOperation@page",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
