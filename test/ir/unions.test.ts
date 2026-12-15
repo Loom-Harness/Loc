@@ -2,7 +2,7 @@
 // Discriminated unions (payload-transport-layer.md, P4a) — IR side.
 //
 // Covers lowering both union surfaces (anonymous `A or B`; named
-// `payload Foo = A | B`) to a `union` TypeIR and the canonicalization /
+// `payload Foo = A or B`) to a `union` TypeIR and the canonicalization /
 // structural-key helpers.
 // (Every backend emits unions, so there is no per-backend emission gate.)
 
@@ -75,11 +75,11 @@ describe("unions — lowering (P4a)", () => {
   });
 });
 
-describe("unions — named `payload Foo = A | B` (P4a)", () => {
+describe("unions — named `payload Foo = A or B` (P4a)", () => {
   it("lowers a named union into PayloadIR.variants with empty fields", async () => {
     const payloads = await payloadsOf(
       `system S { subdomain D { context C {
-         payload OrderEvent = OrderPlaced | OrderCancelled
+         payload OrderEvent = OrderPlaced or OrderCancelled
          event OrderPlaced { ts: datetime }
          event OrderCancelled { ts: datetime }
        } } }`,
@@ -98,7 +98,7 @@ describe("unions — monomorphization (P4b)", () => {
   it("does not re-synthesize a named union (`payload Foo = …` keeps its name)", async () => {
     const payloads = await payloadsOf(
       `system S { subdomain D { context C {
-         payload OrderEvent = OrderPlaced | OrderCancelled
+         payload OrderEvent = OrderPlaced or OrderCancelled
          event OrderPlaced { ts: datetime }
          event OrderCancelled { ts: datetime }
        } } }`,

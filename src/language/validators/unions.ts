@@ -2,11 +2,11 @@
 //
 // Both union surfaces produce a variant list:
 //   * anonymous `A or B or C` — a `TypeRef` head atom plus its `alternatives`;
-//   * named `payload Foo = A | B | C` — a `PayloadDecl`'s `variants`.
+//   * named `payload Foo = A or B or C` — a `PayloadDecl`'s `variants`.
 //
 // Two AST-level rules pin the variant set:
 //   * `loom.union-duplicate-variant` — each variant must be a distinct type.
-//     `string or string` / `payload F = A | A` is rejected so the wire
+//     `string or string` / `payload F = A or A` is rejected so the wire
 //     discriminator (the per-variant `type` tag) stays unambiguous.
 //   * `loom.union-variant-not-carrier` — a `slot` variant is rejected: `slot`
 //     is a UI-only param marker, never a boundary-crossing union variant.

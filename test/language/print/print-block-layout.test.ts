@@ -56,7 +56,7 @@ function firstPage(model: Model): Page {
 describe("printStmt — match statement arms", () => {
   const SRC = `system D {
   context C {
-    payload R = int | string
+    payload R = int or string
     aggregate A {
       n: int
       operation go() {
@@ -85,7 +85,7 @@ describe("printStmt — match statement arms", () => {
     const printed = printStructural(firstAggregate(parseOk(SRC)));
     expectReparses(printed, (s) =>
       inSystem(
-        `  context C {\n    payload R = int | string\n${s}\n    repository As for A { }\n  }`,
+        `  context C {\n    payload R = int or string\n${s}\n    repository As for A { }\n  }`,
       ),
     );
   });

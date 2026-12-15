@@ -72,14 +72,14 @@ export type { PayloadKind } from "./types.js";
 
 /** A structured-data carrier crossing a boundary (payload-transport-layer.md,
  *  P1).  Either a **record** (structurally typed field list — the P1+P2 shape)
- *  or a **named discriminated union** (`payload Foo = A | B`, P4) when
+ *  or a **named discriminated union** (`payload Foo = A or B`, P4) when
  *  `variants` is set.  The two forms are mutually exclusive: a union payload
  *  carries `variants` and an empty `fields`. */
 export interface PayloadIR {
   name: string;
   kind: PayloadKind;
   fields: FieldIR[];
-  /** Set for a named union (`payload Foo = A | B | C`, P4) — the source-order
+  /** Set for a named union (`payload Foo = A or B or C`, P4) — the source-order
    *  variant types.  Absent on record payloads.  Identity is by the payload's
    *  name; the variant set is canonicalized for duplicate detection via
    *  `unionVariantKey`.  The anonymous `A or B` form produces a `union` TypeIR

@@ -179,7 +179,7 @@ export type TypeIR =
    *  DTO; `provenanced` renders structurally. */
   | { kind: "genericInstance"; ctor: GenericCtorName; arg: TypeIR }
   /** Discriminated union (payload-transport-layer.md, P4) — both the named
-   *  form (`payload Foo = A | B`) and the anonymous `or` form (`A or B` in any
+   *  form (`payload Foo = A or B`) and the anonymous `or` form (`A or B` in any
    *  type position) lower to this.  `variants` is the source-order variant
    *  list, each a distinct carrier type; identity is structural on the
    *  variant *set* (associative-commutative — see `unionVariantKey`), so

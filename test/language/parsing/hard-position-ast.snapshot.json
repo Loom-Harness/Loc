@@ -793,6 +793,7 @@
                 "provenanced": false
               }
             ],
+            "legacyBar": false,
             "published": false,
             "variants": []
           },
@@ -4291,6 +4292,7 @@
                 "provenanced": false
               }
             ],
+            "legacyBar": false,
             "published": false,
             "variants": []
           },
@@ -4550,6 +4552,7 @@
                 "provenanced": false
               }
             ],
+            "legacyBar": false,
             "published": false,
             "variants": []
           },
@@ -4809,6 +4812,7 @@
                 "provenanced": false
               }
             ],
+            "legacyBar": false,
             "published": false,
             "variants": []
           },
@@ -5068,6 +5072,7 @@
                 "provenanced": false
               }
             ],
+            "legacyBar": false,
             "published": false,
             "variants": []
           },
@@ -5327,6 +5332,7 @@
                 "provenanced": false
               }
             ],
+            "legacyBar": false,
             "published": false,
             "variants": []
           },

@@ -1780,7 +1780,7 @@ function lowerEvent(e: EventDecl, env: Env): EventIR {
  *  unified `PayloadIR`.  Two forms (the grammar `kind` token doubles as the IR
  *  discriminator in both):
  *    - record:  `payload X { … }`  → `fields`, no `variants`.
- *    - named union (P4):  `payload Foo = A | B`  → `variants` (each arm lowered
+ *    - named union (P4):  `payload Foo = A or B`  → `variants` (each arm lowered
  *      as a type atom), empty `fields`.  The variant set is canonicalized only
  *      for identity/duplicate checks; the lowered list preserves source order. */
 function lowerPayload(p: PayloadDecl, env?: Env): PayloadIR {

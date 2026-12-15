@@ -373,7 +373,7 @@ export class DddValidator {
     // `Self id` (typed-capabilities.md) is only valid inside a `capability`.
     guard("self-type", model, () => checkSelfType(model, accept));
     // Discriminated unions (payload-transport-layer.md, P4): anonymous
-    // `A or B` and named `payload Foo = A | B` variant sets must be distinct
+    // `A or B` and named `payload Foo = A or B` variant sets must be distinct
     // (unambiguous wire discriminator) and carrier-typed (no `slot` variant).
     guard("unions", model, () => checkUnions(model, accept));
     // loom.transport-type-position / loom.union-position#named — an event or

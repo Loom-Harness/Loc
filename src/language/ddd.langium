@@ -1664,13 +1664,13 @@ TimerSource:
 //
 // Two forms:
 //   1. Record:  `payload X { a: int  b: string }` — the flat-field shape.
-//   2. Named union:  `payload Foo = A | B | C` — a discriminated union whose
+//   2. Named union:  `payload Foo = A or B or C` — a discriminated union whose
 //      variants are type references (each an atom, no inline `or` needed —
 //      `|` is the separator).  Identity is by name; the anonymous `A or B`
 //      form (in any type position) lowers to the same union IR shape.
 PayloadDecl:
     (published?='published')? kind=PayloadKind name=ID (
-        '=' variants+=TypeAtom ('|' variants+=TypeAtom)*
+        '=' variants+=TypeAtom ((legacyBar?='|' | 'or') variants+=TypeAtom)*
       | '{' (fields+=RecordField (','? fields+=RecordField)* ','?)? '}'
     );
 
@@ -2419,7 +2419,7 @@ TypeRef:
     ('or' alternatives+=TypeAtom)*;
 
 // One type-union variant — the same atom shape as a `TypeRef` head, used for
-// the `or`-alternative tail and for named-union `payload Foo = A | B` arms.
+// the `or`-alternative tail and for named-union `payload Foo = A or B` arms.
 TypeAtom:
     base=BaseType (ctors+=GenericCtor)* (array?='[]')? (optional?='?')?;
 

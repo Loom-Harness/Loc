@@ -92,7 +92,7 @@ function source(site: Site, type: string): string {
     response Ok { n: int }
     error Bad { resource: string }
     command Go { n: int }
-    payload Outcome = Ok | Bad
+    payload Outcome = Ok or Bad
     event Opened { account: Account id }
     aggregate Account persistedAs: eventLog {
       n: int
