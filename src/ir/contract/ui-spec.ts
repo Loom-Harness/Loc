@@ -91,6 +91,7 @@ const UI_CALL_KINDS = [
   "value-object-ctor",
   "action",
   "store-action",
+  "page-api-op",
   "resource-op",
   "free",
 ];
@@ -99,6 +100,7 @@ type ExprCase<K extends ExprIR["kind"]> = Extract<ExprIR, { kind: K }>;
 type MatchArm = ExprCase<"match">["arms"][number];
 type VariantArm = ExprCase<"match">["variantArms"][number];
 type ResourceOp = Extract<ExprCase<"call">, { callKind: "resource-op" }>["resourceOp"];
+type PageApiOp = Extract<ExprCase<"call">, { callKind: "page-api-op" }>["pageApiOp"];
 type StoreAction = Extract<ExprCase<"call">, { callKind: "store-action" }>["storeAction"];
 
 export const exprRule: Rule = union<ExprIR>("ExprIR", {
@@ -160,6 +162,23 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       boundApi: keep,
     }),
     remoteApiOp: deny("a service-to-service call never ships to a frontend"),
+    pageApiOp: record<PageApiOp>("PageApiOp", {
+      apiName: keep,
+      operationId: keep,
+      method: keep,
+      path: keep,
+      params: list(
+        record<PageApiOp["params"][number]>("PageApiOpParam", {
+          name: keep,
+          location: keep,
+          type: typeRule,
+        }),
+      ),
+      errorStatuses: keep,
+      kind: keep,
+      aggregate: keep,
+      verb: keep,
+    }),
     serviceRef: deny("a domain-service call never ships to a frontend"),
     repoRead: deny(DOMAIN_READ),
     storeAction: record<StoreAction>("StoreAction", { store: keep, action: keep }),

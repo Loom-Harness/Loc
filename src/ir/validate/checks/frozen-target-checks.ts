@@ -34,6 +34,7 @@ import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { membershipRole } from "../../plan/membership-role.js";
 import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
 import { hasObservers } from "../../plan/observers.js";
+import { pageCallsOf } from "../../plan/page-calls.js";
 import {
   authoredRoutesToScaffoldedQueryReads,
   isScaffoldedQueryRead,
@@ -150,6 +151,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         what: `aggregate '${a.name}'`,
         source: `${ctx.name}/${a.name}`,
         origin: a.origin,
+      })),
+  },
+  "call:apiOperation@page": {
+    label: "a page's call on an api operation (`SalesApi.shipOrder(…)`)",
+    ui: (ui, sys) =>
+      pageCallsOf(ui, sys).map((c) => ({
+        what: `${c.site} (\`${c.api}.${c.operation}(…)\`)`,
+        source: ui.name,
+        origin: undefined,
       })),
   },
   "effect:signOut@action": {

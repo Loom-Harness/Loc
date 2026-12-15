@@ -88,6 +88,7 @@ import { isIntrinsicMatcher, isThrowKind } from "../../util/intrinsic-matchers.j
 import { intrinsicFor } from "../../util/intrinsics.js";
 import { modelTextEntry } from "../../util/model-text-key.js";
 import { isMoneyZeroCall } from "../../util/money-algebra.js";
+import { upperFirst } from "../../util/naming.js";
 import {
   COMMAND_MEMBERS,
   COMMAND_NAME,
@@ -127,6 +128,7 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { lit, type UnresolvedTypeSite } from "../types/loom-ir.js";
+import type { ApiOperationIR } from "../util/api-surface.js";
 import { gateRungs, type RequiresStmtIR } from "../util/op-gates.js";
 import { snapshotIdFor } from "../util/prov-id.js";
 import { UNRESOLVED_LAMBDA_PARAM_SHAPE } from "../util/unresolved-lambda-param.js";
@@ -1130,6 +1132,35 @@ function applySuffixToRecv(
     // type rather than the untyped `json` the `get`/`post` verbs yield.
     // Checked BEFORE the verb registry: an api-bound resource has no verb
     // vocabulary, and falling through would silently produce an untyped call.
+    // `<Api>.<operation>(args)` in a page or component body: a call on an api
+    // declaration, resolved against the api's derived operation set.  An
+    // unknown operation falls through, and the IR validator names it.
+    if (env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
+      const apiOps = findApiOperations(recv.name);
+      const opDef = apiOps?.find((o) => o.id === ms.member);
+      if (opDef) {
+        const callIR: ExprIR = {
+          kind: "call",
+          callKind: "page-api-op",
+          name: ms.member,
+          args,
+          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+          pageApiOp: {
+            apiName: recv.name,
+            operationId: opDef.id,
+            method: opDef.method,
+            path: opDef.path,
+            params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+            errorStatuses: [...opDef.errorStatuses],
+            kind: opDef.kind,
+            aggregate: opDef.aggregate,
+            verb: pageApiVerb(opDef),
+          },
+        };
+        const resultType: TypeIR = opDef.responseType ?? { kind: "primitive", name: "string" };
+        return { recv: callIR, recvType: resultType };
+      }
+    }
     if (recv.kind === "ref" && recv.refKind === "resource" && recv.resourceApiName) {
       const ops = findApiOperations(recv.resourceApiName);
       const opDef = ops?.find((o) => o.id === ms.member);
@@ -3576,4 +3607,23 @@ export function provSiteFor(
     exprText,
     source: { path: docPath, span },
   };
+}
+
+/** What `op` is called on its aggregate (`ApiOperationIR.kind` plus the name of
+ *  the operation or find behind it): the verb the page's data hooks key on. */
+function pageApiVerb(op: ApiOperationIR): string {
+  switch (op.kind) {
+    case "create":
+      return "create";
+    case "getById":
+      return "byId";
+    case "destroy":
+      return "delete";
+    case "operation":
+      return op.operation?.name ?? op.id;
+    case "gateProbe":
+      return `can${upperFirst(op.operation?.name ?? "")}`;
+    case "find":
+      return op.find?.name ?? op.id;
+  }
 }

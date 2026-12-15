@@ -1,0 +1,106 @@
+// A page's read through an api operation (`SalesApi.allOrder()`,
+// `SalesApi.getOrderById(id: id)`) renders the page the aggregate-shaped read
+// of the same operation renders: the same hook, the same bindings.
+
+import { describe, expect, it } from "vitest";
+import { generateSystemFiles } from "../../_helpers/index.js";
+
+const system = (route: string, of: string) => `
+system Shop {
+  subdomain Sales {
+    context Sales {
+      aggregate Order with crudish { status: string }
+      repository Orders for Order { }
+    }
+  }
+  api SalesApi from Sales
+  storage primary { type: postgres }
+  resource orderState { for: Sales, kind: state, use: primary }
+  deployable svc { platform: node, contexts: [Sales], dataSources: [orderState], serves: [SalesApi], port: 3000 }
+  ui Web {
+    api Sales: SalesApi
+    page P {
+      route: "${route}"
+      body: QueryView { of: ${of}, data: rows => Text { "x" } }
+    }
+  }
+  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web { Sales: svc }, port: 3001 }
+}`;
+
+const page = async (route: string, of: string): Promise<string | undefined> =>
+  (await generateSystemFiles(system(route, of))).get("fe/src/pages/p.tsx");
+
+describe("a page read through an api operation", () => {
+  it("renders the list read as the aggregate-shaped read does", async () => {
+    const viaApi = await page("/p", "SalesApi.allOrder()");
+    expect(viaApi).toBeDefined();
+    expect(viaApi).toBe(await page("/p", "Sales.Order.all"));
+  });
+
+  it("renders the by-id read as the aggregate-shaped read does", async () => {
+    const viaApi = await page("/p/:id", "SalesApi.getOrderById(id: id)");
+    expect(viaApi).toBeDefined();
+    expect(viaApi).toBe(await page("/p/:id", "Sales.Order.byId(id)"));
+  });
+});
+
+// A write: the call names its instance, and the page renders what the
+// aggregate-shaped `match await` on the route id renders.
+const WRITE = (subject: string, route = "/orders/:id", state = "") => `
+  error Failed { reason: string }
+  system Shop {
+    api SalesApi from Sales { httpStatus Failed -> 422 }
+    subdomain Sales {
+      context Ordering {
+        aggregate Order {
+          code: string
+          operation placeOrder(): Order or Failed {
+            return Failed { reason: code }
+          }
+        }
+        repository Orders for Order { }
+      }
+    }
+    storage primarySql { type: postgres }
+    resource orderingState { for: Ordering, kind: state, use: primarySql }
+    ui Web {
+      api Sales: SalesApi
+      page OrderDetail {
+        route: "${route}"
+        state { message: string = ""${state} }
+        action submit() {
+          match await ${subject} {
+            Order o => { message := o.code }
+            Failed f => { message := f.reason }
+          }
+        }
+        body: Stack { Button { "Place", onClick: submit } }
+      }
+    }
+    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], serves: SalesApi, port: 3000 }
+    deployable web { platform: web, design: shadcn, targets: api, ui: Web { Sales: api }, port: 3001 }
+  }
+`;
+
+describe("a page write through an api operation", () => {
+  it("renders the awaited operation as the aggregate-shaped one does", async () => {
+    const viaApi = (await generateSystemFiles(WRITE("SalesApi.placeOrderOrder(id: id)"))).get(
+      "web/src/pages/order_detail.tsx",
+    );
+    expect(viaApi).toBeDefined();
+    const viaAggregate = (await generateSystemFiles(WRITE("Sales.Order.placeOrder()"))).get(
+      "web/src/pages/order_detail.tsx",
+    );
+    expect(viaApi).toBe(viaAggregate);
+  });
+
+  it("binds the instance the call names, not the page's route id", async () => {
+    const files = await generateSystemFiles(
+      WRITE("SalesApi.placeOrderOrder(id: chosen)", "/orders", "  chosen: Order id?"),
+    );
+    const page = files.get("web/src/pages/order_detail.tsx") ?? "";
+    // Absence: a page with no route id reads no `useParams`, and the hook is bound to the state field.
+    expect(page).not.toContain("useParams");
+    expect(page).toContain("usePlaceOrderOrder(chosen");
+  });
+});
