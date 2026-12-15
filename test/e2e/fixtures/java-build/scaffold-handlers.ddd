@@ -39,7 +39,19 @@ system HandlerScaffold {
       criterion OrdersByPriority(level: Priority) of Order = this.priority == level
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with scaffoldApi(of: Sales) {
+    // Written by hand, so a frozen backend renders these routes and the
+    // scaffolded handlers they reach (a route the scaffold writes is served
+    // there through the derived surface instead).
+    httpStatus CreateOrderCommand -> 201
+    route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
+    route POST "/orders" send Ordering.CreateOrderCommand
+    route POST "/orders/{id}/reprice" send Ordering.RepriceOrderCommand
+    route POST "/orders/{id}/escalate" send Ordering.EscalateOrderCommand
+    route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
+    route DELETE "/orders/{id}" send Ordering.DestroyOrderCommand
+    route GET "/orders" -> Ordering.ListOrders
+  }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable api { platform: java  contexts: [Ordering]  dataSources: [st]  serves: SalesApi  port: 5001 }

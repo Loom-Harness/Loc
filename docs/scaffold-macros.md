@@ -386,7 +386,9 @@ rendering, so it emits neither the routes `scaffoldApi(of: S)` writes nor the
 handlers `scaffoldHandlers` writes: it serves subdomain `S` through its derived
 surface (`src/ir/plan/frozen-scaffold.ts`, read by
 `src/system/deployable-view.ts`). Two things stay: a route the api's author
-wrote, and a scaffolded handler whose record an authored body `send`s. Phase ⑦
+wrote, and a scaffolded handler whose record an authored body `send`s. The
+derived surface has no event-stream read, so a frozen backend serves no
+scaffolded `GET /<coll>/{id}/events` (a listed known difference). Phase ⑦
 judges a frozen backend on the same view, so a handler it never emits is never
 refused there.
 

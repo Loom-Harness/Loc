@@ -84,10 +84,7 @@
         "issue": "#6925",
         "expect": "fail",
         "tests": {
-          "a write passes the read gate first, then the write gate": "expected the call to reject, but it resolved",
-          "gated create \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 201",
-          "gated destroy \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
-          "gated destroy \u2014 authorized \u2192 204": "expected 204, got 404"
+          "a write passes the read gate first, then the write gate": "expected the call to reject, but it resolved"
         },
         "reason": "frozen target: a scaffolded create/destroy handler drops the aggregate's write gate"
       },
@@ -95,10 +92,7 @@
         "issue": "#6925",
         "expect": "fail",
         "tests": {
-          "a write passes the read gate first, then the write gate": "expected the call to reject, but it resolved",
-          "gated create \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 201",
-          "gated destroy \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
-          "gated destroy \u2014 authorized \u2192 204": "expected 204, got 404"
+          "a write passes the read gate first, then the write gate": "expected the call to reject, but it resolved"
         },
         "reason": "frozen target: a scaffolded create/destroy handler drops the aggregate's write gate"
       },
@@ -106,10 +100,7 @@
         "issue": "#6925",
         "expect": "fail",
         "tests": {
-          "a write passes the read gate first, then the write gate": "expected the call to reject, but it resolved",
-          "gated create \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 201",
-          "gated destroy \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
-          "gated destroy \u2014 authorized \u2192 204": "expected 204, got 404"
+          "a write passes the read gate first, then the write gate": "expected the call to reject, but it resolved"
         },
         "reason": "frozen target: a scaffolded create/destroy handler drops the aggregate's write gate"
       },
@@ -117,18 +108,17 @@
         "issue": "#6925",
         "expect": "fail",
         "tests": {
-          "a write passes the read gate first, then the write gate": "expected the call to reject, but it resolved",
-          "gated create \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 201",
-          "gated destroy \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
-          "gated destroy \u2014 authorized \u2192 204": "expected 204, got 404"
+          "a write passes the read gate first, then the write gate": "expected the call to reject, but it resolved"
         },
         "reason": "frozen target: a scaffolded create/destroy handler drops the aggregate's write gate"
       },
       "elixir": {
-        "issue": "#7004",
-        "expect": "error",
-        "match": "variable \"current_user\" is unused",
-        "reason": "frozen target: a scaffolded create/destroy handler leaves current_user unused, which fails mix compile --warnings-as-errors"
+        "issue": "#6925",
+        "expect": "fail",
+        "tests": {
+          "a write passes the read gate first, then the write gate": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen target: a scaffolded create/destroy handler drops the aggregate's write gate"
       }
     }
   }

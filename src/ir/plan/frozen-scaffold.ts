@@ -6,11 +6,16 @@
 // it serves `S` through its derived surface, exactly as it served the api
 // before the macros printed it.  These two views are that rule, read by
 // `src/system/deployable-view.ts` for a frozen deployable only.
+//
+// The derived surface has no event-stream read, so a frozen backend serves no
+// `GET /<coll>/{id}/events` the scaffold printed — a listed known difference
+// (docs/target-language.md).  An `events(id)` the author writes is refused.
 
 import type { ApiIR, BoundedContextIR, ParamIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
 import { macroNameOf } from "../types/origin.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
+import { routeContext, routeHandlerName } from "./route-handler.js";
 import { sendsIn } from "./workflow-steps.js";
 
 const SCAFFOLD_API = "scaffoldApi";
@@ -42,9 +47,9 @@ export function withoutScaffoldedHandlers<C extends BoundedContextIR>(
   const routed = new Set<string>();
   for (const api of apis) {
     for (const r of api.routes) {
-      if (macroNameOf(r.origin) === SCAFFOLD_API || r.binding.context !== ctx.name) continue;
-      if (r.binding.kind === "send") sent.add(r.binding.record);
-      else routed.add(r.binding.handler);
+      if (macroNameOf(r.origin) === SCAFFOLD_API || routeContext(r) !== ctx.name) continue;
+      const name = routeHandlerName(r, ctx);
+      if (name !== undefined) routed.add(name);
     }
   }
   const bodies = [
@@ -63,12 +68,8 @@ export function withoutScaffoldedHandlers<C extends BoundedContextIR>(
     name: string;
     origin?: OriginRef;
     params: readonly ParamIR[];
-    statements: readonly WorkflowStmtIR[];
   }): boolean => {
     if (macroNameOf(h.origin) !== SCAFFOLD_HANDLERS || routed.has(h.name)) return false;
-    // The derived surface has no event-stream read: the handler stays, and the
-    // frozen backend refuses it (`read:eventStream@queryHandler`).
-    if (readsEventStream(h)) return false;
     const t = h.params.length === 1 ? h.params[0]?.type : undefined;
     return !(t?.kind === "entity" && sent.has(t.name));
   };

@@ -3,15 +3,13 @@
   "title": "an event-sourced row's event stream: a paged, gated read of its stored events, each a flat union arm with occurredAt and version",
   "doc": "language-reference/10-repositories-and-queries",
   "backends": [
-    "node"
-  ],
-  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`read:eventStream@queryHandler`)",
-  "frozenRefused": [
+    "node",
     "dotnet",
     "java",
     "python",
     "vanilla"
   ],
+  "note": "a frozen backend serves no scaffolded event-stream read (a listed known difference): its stream calls fail there",
   "authzLadder": {
     "//": [
       "The half of each guard the e2e cannot pose (one principal, passing every gate and mask).",
@@ -94,5 +92,84 @@
       "authorized": 200
     },
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "behavioural": {
+    "xfail": {
+      "python": {
+        "issue": "#7487",
+        "expect": "fail",
+        "tests": {
+          "the event stream pages a row's stored events oldest first": "The test threw before its assertion completed",
+          "the stream behind the read gate — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "the stream behind the read gate — authorized → 200": "expected 200, got 404",
+          "the stream's second page — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "the stream's second page — authorized → 200": "expected 200, got 404",
+          "an ABSENT row's stream: the gate runs first — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "masked event field: an ungated stream, both principals read it — authenticated-but-unauthorized → 200": "expected 200, got 404",
+          "masked event field: an ungated stream, both principals read it — authorized → 200": "expected 200, got 404"
+        },
+        "reason": "frozen target: no scaffolded event-stream read (a listed known difference); the stream route answers 404"
+      },
+      "java": {
+        "issue": "#7487",
+        "expect": "fail",
+        "tests": {
+          "the event stream pages a row's stored events oldest first": "The test threw before its assertion completed",
+          "the stream behind the read gate — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "the stream behind the read gate — authorized → 200": "expected 200, got 404",
+          "the stream's second page — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "the stream's second page — authorized → 200": "expected 200, got 404",
+          "an ABSENT row's stream: the gate runs first — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "masked event field: an ungated stream, both principals read it — authenticated-but-unauthorized → 200": "expected 200, got 404",
+          "masked event field: an ungated stream, both principals read it — authorized → 200": "expected 200, got 404"
+        },
+        "reason": "frozen target: no scaffolded event-stream read (a listed known difference); the stream route answers 404"
+      },
+      "elixir": {
+        "issue": "#7487",
+        "expect": "fail",
+        "tests": {
+          "the event stream pages a row's stored events oldest first": "The test threw before its assertion completed",
+          "the stream behind the read gate — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "the stream behind the read gate — authorized → 200": "expected 200, got 404",
+          "the stream's second page — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "the stream's second page — authorized → 200": "expected 200, got 404",
+          "an ABSENT row's stream: the gate runs first — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "masked event field: an ungated stream, both principals read it — authenticated-but-unauthorized → 200": "expected 200, got 404",
+          "masked event field: an ungated stream, both principals read it — authorized → 200": "expected 200, got 404"
+        },
+        "reason": "frozen target: no scaffolded event-stream read (a listed known difference); the stream route answers 404"
+      },
+      "dotnet": {
+        "issue": "#7487",
+        "expect": "fail",
+        "tests": {
+          "the event stream pages a row's stored events oldest first": "The test threw before its assertion completed",
+          "the stream behind the read gate — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "the stream behind the read gate — authorized → 200": "expected 200, got 404",
+          "the stream's second page — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "the stream's second page — authorized → 200": "expected 200, got 404",
+          "an ABSENT row's stream: the gate runs first — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "masked event field: an ungated stream, both principals read it — authenticated-but-unauthorized → 200": "expected 200, got 404",
+          "masked event field: an ungated stream, both principals read it — authorized → 200": "expected 200, got 404"
+        },
+        "reason": "frozen target: no scaffolded event-stream read (a listed known difference); the stream route answers 404"
+      },
+      "dapper": {
+        "issue": "#7487",
+        "expect": "fail",
+        "tests": {
+          "the event stream pages a row's stored events oldest first": "The test threw before its assertion completed",
+          "the stream behind the read gate — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "the stream behind the read gate — authorized → 200": "expected 200, got 404",
+          "the stream's second page — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "the stream's second page — authorized → 200": "expected 200, got 404",
+          "an ABSENT row's stream: the gate runs first — authenticated-but-unauthorized → 403": "expected 403, got 404",
+          "masked event field: an ungated stream, both principals read it — authenticated-but-unauthorized → 200": "expected 200, got 404",
+          "masked event field: an ungated stream, both principals read it — authorized → 200": "expected 200, got 404"
+        },
+        "reason": "frozen target: no scaffolded event-stream read (a listed known difference); the stream route answers 404"
+      }
+    }
   }
 }
