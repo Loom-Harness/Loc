@@ -802,6 +802,48 @@ Split the problem by where the rule lives:
 
 ---
 
+### Calling an api operation
+
+A page or component calls an operation of an `api` through the api's own name, by the operation's
+operationId, with named arguments:
+
+```ddd
+page Board {
+  route: "/board"
+  state { message: string = "" }
+  action ship() {
+    match await SalesApi.shipOrder(id: "o-1", carrier: "dhl") {
+      else => { message := "not shipped" }
+    }
+  }
+  body: Stack { Button { "Ship", onClick: ship } }
+}
+```
+
+A read can be named once as a handle and read through its parts. The handle is the read it names, so
+`order.data`, `order.isLoading` and `order.error` are the read's own:
+
+```ddd
+page OrderDetail {
+  route: "/orders/:id"
+  use order = SalesApi.getOrderById(id: id)
+  body: Text { order.data.status }
+}
+```
+
+The call resolves against the operations the api routes, so it carries the operation's method, path,
+parameters and response type. A path or query parameter is an argument of its own name; a body
+parameter is its request record's fields, one argument each.
+
+- `loom.api-call-unknown-operation`: the api routes no operation of that name.
+- `loom.api-call-argument`: an argument is positional, names no parameter, or a required parameter is
+  missing.
+- `loom.api-call-unmatched`: an action calls a write and drops its result; a write is called as the
+  subject of `match await`.
+- `loom.api-use-not-a-call`: a `use` handle names something other than a call on an api operation.
+- `loom.api-call-unserved`: the api is not served by the backend the page's frontend is generated
+  against, so the call has no route to reach.
+
 ## 9. Builtin component library — closed
 
 The set is **closed**: 56 top-level primitives (`WALKER_LAYOUT_PRIMITIVES`) plus

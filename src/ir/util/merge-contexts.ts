@@ -92,6 +92,8 @@ export function mergeContexts(contexts: EnrichedBoundedContextIR[]): EnrichedBou
     // per-context emitters gate each route on its own context); unmounted only
     // when every member is.
     derivedSurface: mergeDerivedSurface(contexts),
+    // The order is the deployable's: every member of one deployable's view carries it.
+    readsBeforeWrites: contexts.some((c) => c.readsBeforeWrites) ? true : undefined,
     // Sibling-context value objects (the cross-context lookup pool).  The merge
     // already unions every member's OWN `valueObjects` above, so a VO that was a
     // "sibling" to one member but is declared by another member is now local and

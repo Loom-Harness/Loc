@@ -5,6 +5,11 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.api-call-unmatched": "../page-metamodel.md#calling-an-api-operation",
+  "loom.api-use-not-a-call": "../page-metamodel.md#calling-an-api-operation",
+  "loom.api-call-unknown-operation": "../page-metamodel.md#calling-an-api-operation",
+  "loom.api-call-argument": "../page-metamodel.md#calling-an-api-operation",
+  "loom.api-call-unserved": "../page-metamodel.md#calling-an-api-operation",
   "loom.anonymous-route-tenant-data": "17-auth.md#anonymous-routes--requires-true",
   "loom.api-call-principal-unsupported": "../auth.md#calling-an-api-that-requires-auth",
   "loom.capability-shadowed-by-macro": "22-macros.md#macros-vs-capabilities",

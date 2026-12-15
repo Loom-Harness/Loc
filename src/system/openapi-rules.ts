@@ -50,10 +50,6 @@ export function operationRules(
   return out;
 }
 
-/** Where a gate runs: before the row is loaded, on the loaded row, or as
- *  the handler or workflow body runs. */
-const RUNG = { requires: "beforeLoad", "row-requires": "afterLoad", domain: "inBody" } as const;
-
 /** One entry's rules as the `x-rules` object; empty sections are left out. */
 function renderRules(entry: Entry, rules: EntryRules, tenancy: boolean): Json {
   const out: Json = {};
@@ -63,7 +59,7 @@ function renderRules(entry: Entry, rules: EntryRules, tenancy: boolean): Json {
   if (refusing.length > 0) {
     out.requires = refusing.map((g) => ({
       rule: g.source ?? "(derived)",
-      rung: RUNG[g.step],
+      rung: g.rung,
     }));
   }
   const folding = rules.gates.filter((g) => g.folds);

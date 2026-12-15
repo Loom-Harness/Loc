@@ -88,6 +88,7 @@ import { isIntrinsicMatcher, isThrowKind } from "../../util/intrinsic-matchers.j
 import { intrinsicFor } from "../../util/intrinsics.js";
 import { modelTextEntry } from "../../util/model-text-key.js";
 import { isMoneyZeroCall } from "../../util/money-algebra.js";
+import { upperFirst } from "../../util/naming.js";
 import {
   COMMAND_MEMBERS,
   COMMAND_NAME,
@@ -127,6 +128,7 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { lit, type UnresolvedTypeSite } from "../types/loom-ir.js";
+import type { ApiOperationIR } from "../util/api-surface.js";
 import { gateRungs, type RequiresStmtIR } from "../util/op-gates.js";
 import { snapshotIdFor } from "../util/prov-id.js";
 import { UNRESOLVED_LAMBDA_PARAM_SHAPE } from "../util/unresolved-lambda-param.js";
@@ -1036,6 +1038,38 @@ function applySuffixToRecv(
       recvType: fieldType,
     };
   }
+  // `<Api>.<read>(…).data` / `.isLoading` / `.error`: the handle properties
+  // of a page's read, which stay on the read as they do on an aggregate-shaped one.
+  if (!ms.call && recv.kind === "call" && recv.callKind === "page-api-op") {
+    const readType = findApiOperations(recv.pageApiOp.apiName)?.find(
+      (o) => o.id === recv.pageApiOp.operationId,
+    )?.responseType;
+    const rows: TypeIR | undefined =
+      readType?.kind === "genericInstance" && readType.ctor === "paged"
+        ? { kind: "array", element: readType.arg }
+        : readType;
+    const memberType: TypeIR | undefined =
+      ms.member === "data"
+        ? rows
+        : ms.member === "isLoading" || ms.member === "isError"
+          ? { kind: "primitive", name: "bool" }
+          : ms.member === "error"
+            ? { kind: "optional", inner: { kind: "primitive", name: "string" } }
+            : undefined;
+    if (memberType) {
+      const handle: TypeIR = { kind: "entity", name: "__QueryHandle__", declKind: "synthetic" };
+      return {
+        recv: {
+          kind: "member",
+          receiver: recv,
+          member: ms.member,
+          receiverType: handle,
+          memberType,
+        },
+        recvType: memberType,
+      };
+    }
+  }
   if (ms.call && ms.member === "sortBy" && ms.sorted)
     return lowerMultiKeySort(recv, recvType, ms, env);
   if (ms.call) {
@@ -1130,6 +1164,19 @@ function applySuffixToRecv(
     // type rather than the untyped `json` the `get`/`post` verbs yield.
     // Checked BEFORE the verb registry: an api-bound resource has no verb
     // vocabulary, and falling through would silently produce an untyped call.
+    // `<Api>.<operation>(args)` in a page or component body: a call on an api
+    // declaration, resolved against the api's derived operation set.  An
+    // unknown operation falls through, and the IR validator names it.
+    if (env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
+      const call = pageApiOpCall(recv.name, ms.member, args, argNames);
+      if (call) {
+        const op = findApiOperations(recv.name)?.find((o) => o.id === ms.member);
+        return {
+          recv: call,
+          recvType: op?.responseType ?? { kind: "primitive", name: "string" },
+        };
+      }
+    }
     if (recv.kind === "ref" && recv.refKind === "resource" && recv.resourceApiName) {
       const ops = findApiOperations(recv.resourceApiName);
       const opDef = ops?.find((o) => o.id === ms.member);
@@ -2900,6 +2947,9 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   if (env.criterionArgs?.has(name)) {
     return env.criterionArgs.get(name) as ExprIR;
   }
+  // A page's `use` handle is the read it names.
+  const use = env.uses?.get(name);
+  if (use) return use;
   // `currentUser` magic identifier — resolves to a synthetic entity
   // shape backed by the system's `user { ... }` block.  Always wins
   // over locals so a let-binding can't shadow it.  When no user block
@@ -3575,5 +3625,55 @@ export function provSiteFor(
     target: { type: hit.type, field: hit.prop.name },
     exprText,
     source: { path: docPath, span },
+  };
+}
+
+/** What `op` is called on its aggregate (`ApiOperationIR.kind` plus the name of
+ *  the operation or find behind it): the verb the page's data hooks key on. */
+function pageApiVerb(op: ApiOperationIR): string {
+  switch (op.kind) {
+    case "create":
+      return "create";
+    case "getById":
+      return "byId";
+    case "destroy":
+      return "delete";
+    case "operation":
+      return op.operation?.name ?? op.id;
+    case "gateProbe":
+      return `can${upperFirst(op.operation?.name ?? "")}`;
+    case "find":
+      return op.find?.name ?? op.id;
+  }
+}
+
+/** `<Api>.<operationId>(args)` from a page or component body, resolved against
+ *  the api's operation set; undefined when `api` is no indexed api or routes no
+ *  operation of that name. */
+export function pageApiOpCall(
+  api: string,
+  operationId: string,
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+): ExprIR | undefined {
+  const opDef = findApiOperations(api)?.find((o) => o.id === operationId);
+  if (!opDef) return undefined;
+  return {
+    kind: "call",
+    callKind: "page-api-op",
+    name: operationId,
+    args,
+    ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+    pageApiOp: {
+      apiName: api,
+      operationId: opDef.id,
+      method: opDef.method,
+      path: opDef.path,
+      params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+      errorStatuses: [...opDef.errorStatuses],
+      kind: opDef.kind,
+      aggregate: opDef.aggregate,
+      verb: pageApiVerb(opDef),
+    },
   };
 }

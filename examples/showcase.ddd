@@ -547,6 +547,7 @@ system DevPlatform {
         // Table / Column / IdLink / EnumBadge / DateDisplay.
         page ProjectList {
             route: "/projects"
+            use projects = ProjectsApi.allProject()
             title: "Projects"
             requires currentUser.role == "admin"
             body: Stack {

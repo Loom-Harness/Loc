@@ -26,7 +26,7 @@ import {
   type RuleKind,
 } from "../../src/conformance/probes.js";
 import { ENTRY_KINDS, entrySurface, httpEntries } from "../../src/ir/plan/entry-surface.js";
-import { GATE_ORDER } from "../../src/ir/plan/gate-ladder.js";
+import { GATE_STEPS } from "../../src/ir/plan/gate-ladder.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { loadFixture, probesOf } from "./_load.js";
 
@@ -88,7 +88,7 @@ const NOT_PROBED_CEILING = 135;
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
     expect(Object.keys(ENTRY_KIND_PROBES).sort()).toEqual(Object.keys(ENTRY_KINDS).sort());
-    expect(Object.keys(GATE_STEP_PROBES).sort()).toEqual([...GATE_ORDER].sort());
+    expect(Object.keys(GATE_STEP_PROBES).sort()).toEqual([...GATE_STEPS].sort());
     expect(Object.keys(MASK_POINT_PROBES).sort()).toEqual(
       [
         "eventFrame",

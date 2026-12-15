@@ -546,6 +546,43 @@ POST /api/tickets/<missing id>/reopen   (role: "agent")  → 404
 The canonical `DELETE /{id}` and the generic `update` follow the same order:
 their `requires` that read no row refuse before the load.
 
+**A write on an existing row reads first (node).**  An operation, the generic
+update, a destroy and a command handler's by-id load that a call then changes
+first pass the row's read gate, then the load, and only then their own gates.
+The read gate is the aggregate's `policy { read X requires … }` gate, or the
+deny gate when its reads are default-denied (`enforcement: denyByDefault` with
+no read policy), so a write on an aggregate with no read policy is 403 there
+too.  The order is:
+
+| # | Step | Status |
+|---|---|---|
+| 1 | authentication | 401 |
+| 2 | request shape (framework binding) | 422 |
+| 3 | the row's read gate (`Forbidden: find byId`, as `GET /{id}` refuses) | 403 |
+| 4 | load through the read scope and the write scope | 404 |
+| 5 | leading `requires` that reads no row | 403 |
+| 6 | leading `requires` that reads the row | 403 |
+| 7 | version (`If-Match`) | 409 |
+| 8 | `when` | 409 |
+| 9 | preconditions, invariants | 409 / 422 |
+
+```ddd
+policy { read Item requires currentUser.role == "manager" }
+aggregate Item { operation bump() requires currentUser.role == "clerk" || currentUser.role == "manager" { … } }
+```
+```
+POST /api/items/<id>/bump   (role: "clerk")    → 403   the read gate refuses; bump's gate never runs
+POST /api/items/<id>/bump   (role: "manager")  → 204   (404 for a row its read rules hide)
+```
+
+A caller the read gate refuses gets the same 403 for an existing id, a missing
+id and every write of the row, and the row is unchanged.  A body that already
+opens with the read gate (a handler that reads the aggregate more than once)
+does not run it twice.  An aggregate with no read gate has no step 3, and its
+ladder is the one above.  The frozen backends keep the order of the first
+table (their writes run the write gate before the read gate), a listed known
+difference (`target-language.md`).
+
 `GET /{id}/can_<op>`, the permission query of a `when`-gated operation, runs
 the same ladder without a body.  The by-id read's gate refuses it (403) and a
 row the caller cannot read is 404, exactly as `GET /{id}` answers.  The
@@ -793,9 +830,11 @@ await repo.delete(Ids.ShipmentId(id));
 - **A delete is a write.**  A destroy is admitted by its own `requires` or by
   the context's `policy { write X requires … }`, which leads every create,
   operation and destroy of X; under `enforcement: denyByDefault` it needs one
-  of them.  The read gate (`read X requires …`) never decides a delete.  Row
-  scope still decides which rows the delete reaches: a row the caller cannot
-  read is a 404.
+  of them.  Like every write on an existing row it first passes the row's read
+  gate (`read X requires …`, see "Gate order"), so a caller the read gate
+  refuses gets the by-id read's 403 before any write gate runs.  Row scope
+  still decides which rows the delete reaches: a row the caller cannot read is
+  a 404.
 
 **When the body comes from a macro**, that gate statement is not yours to write
 — and neither `create` nor `destroy` has a header `requires` clause to fall back

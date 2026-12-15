@@ -1318,12 +1318,31 @@ function preLowerBoundApiOperations(
   // Which apis are actually BOUND by a resource — not every api in the model.
   // An api nobody calls costs nothing.
   const boundApis = new Map<string, Api>();
+  const apiDecls = new Map<string, Api>();
+  const collectApis = (members: readonly AstNode[]): void => {
+    for (const m of members) {
+      if (isApi(m)) apiDecls.set(m.name, m);
+      if ("members" in m && Array.isArray((m as { members?: unknown }).members))
+        collectApis((m as { members: AstNode[] }).members);
+    }
+  };
+  collectApis(allMembers);
   const visit = (members: readonly AstNode[]): void => {
     for (const m of members) {
       if (isResource(m) && m.kind === "api") {
         const target = m.use?.ref;
         if (target && isApi(target) && !boundApis.has(target.name)) {
           boundApis.set(target.name, target);
+        }
+      }
+      // An api a ui page names as a call receiver (`SalesApi.shipOrder(…)`),
+      // in an expression or at the head of a statement.
+      if (isUi(m)) {
+        const text = m.$cstNode?.text ?? "";
+        for (const api of apiDecls.values()) {
+          if (!boundApis.has(api.name) && new RegExp(`\\b${api.name}\\s*\\.`).test(text)) {
+            boundApis.set(api.name, api);
+          }
         }
       }
       if ("members" in m && Array.isArray((m as { members?: unknown }).members)) {

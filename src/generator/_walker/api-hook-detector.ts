@@ -10,6 +10,7 @@
 //   Pattern F: `member(member(ref:<Workflow>, "instances"), "all")`        — `Fulfillment.instances.all`
 //   Pattern G: `method-call(member(ref:<Workflow>, "instances"), "byId", args)` — `Fulfillment.instances.byId(id)`
 //   Pattern H: `member(ref:apiParam, <Projection>)`                        — `Sales.SalesTotals`
+//   Pattern J: `call(page-api-op)`                                 — `SalesApi.getOrderById(id: x)`
 //   Pattern I: `ref:<Projection>`                                          — `SalesTotals`   (no api-param prefix)
 //
 // Pattern I is to H what D is to A: the same read with no api handle in front
@@ -65,6 +66,10 @@ export interface DetectedApiCall {
    *                            `operation` is `read` — a projection read takes
    *                            no operation, since the projection IS the row. */
   kind: "aggregate" | "workflow-instance" | "projection";
+  /** The instance an operation call acts on, when the call names it
+   *  (`SalesApi.shipOrder(id: o.id, …)`); absent when the page's route id
+   *  does.  `args` then holds the operation's own parameters only. */
+  instanceId?: ExprIR;
 }
 
 /** Detector context — the minimum subset of `WalkContext` the
@@ -102,6 +107,37 @@ export function tryDetectApiHook(
   expr: ExprIR,
   ctx: ApiHookDetectorContext,
 ): DetectedApiCall | null {
+  // Pattern J: `<Api>.<operationId>(named args)` — a page's call on an api
+  // read.  The named arguments go in the operation's parameter order, the
+  // positional order the aggregate-rooted read hooks take.
+  if (expr.kind === "call" && expr.callKind === "page-api-op") {
+    const op = expr.pageApiOp;
+    if (op.kind !== "getById" && op.kind !== "find" && op.kind !== "operation") return null;
+    const names = expr.argNames ?? [];
+    const argOf = (name: string): ExprIR | undefined => {
+      const i = names.indexOf(name);
+      return i >= 0 ? expr.args[i] : undefined;
+    };
+    if (op.kind === "operation") {
+      const instanceId = argOf("id");
+      const args = op.params.flatMap((p) => {
+        const a = p.name === "id" ? undefined : argOf(p.name);
+        return a ? [a] : [];
+      });
+      return {
+        aggregateName: op.aggregate,
+        operation: op.verb,
+        args,
+        kind: "aggregate",
+        ...(instanceId ? { instanceId } : {}),
+      };
+    }
+    const args = op.params.flatMap((p) => {
+      const a = argOf(p.name);
+      return a ? [a] : [];
+    });
+    return { aggregateName: op.aggregate, operation: op.verb, args, kind: "aggregate" };
+  }
   // Pattern A: member(member(ref:apiParam, agg), op)
   if (expr.kind === "member" && expr.receiver.kind === "member") {
     const inner = expr.receiver;

@@ -154,6 +154,9 @@ export interface ApiStatusContext {
   /** `BoundedContextIR.explicitRouteSlots` — the slots the derived surface
    *  yields to an explicit route. */
   readonly explicitRouteSlots?: ReadonlySet<string>;
+  /** `BoundedContextIR.readsBeforeWrites` — a write that addresses a row
+   *  passes the row's read gate first, so it declares that gate's 403. */
+  readonly readsBeforeWrites?: true;
 }
 
 /** The `httpStatus` map the DOMAIN FLOOR (`DomainError`) and `Forbidden` rungs
@@ -405,11 +408,12 @@ function operationErrorStatuses(
   agg: AggregateIR,
   op: OperationIR,
   statuses: ApiStatusContext | undefined,
+  readGated: boolean,
 ): number[] {
   const out = new Set(
     errorStatuses(
       "operation",
-      operationIsGuarded(op),
+      operationIsGuarded(op) || readGated,
       (name) => resolveErrorStatus(name, denialOverridesFor(statuses)),
       { readsBody: op.params.length > 0 },
     ),
@@ -555,6 +559,9 @@ export function deriveAggregateOperations(
   // denyByDefault an undeclared one carries the synthesised DENY gate instead
   // (`byIdRouteFind`), so the route fails closed with 403.
   const byId = byIdRouteFind(repo);
+  // A write that addresses a row passes the by-id read's gate first, on a
+  // backend that orders reads before writes.
+  const writesReadGated = statuses?.readsBeforeWrites === true && byId?.requires !== undefined;
   push(
     "getById",
     opGetById(agg.name),
@@ -589,7 +596,7 @@ export function deriveAggregateOperations(
         ...new Set([
           ...errorStatuses(
             "destroy",
-            lifecycleGates(canonicalDestroy(agg)).length > 0,
+            lifecycleGates(canonicalDestroy(agg)).length > 0 || writesReadGated,
             resolveStatus,
           ),
           // A `versioned` row's DELETE reads `If-Match` like a named operation, so
@@ -628,7 +635,7 @@ export function deriveAggregateOperations(
       // that compiles perfectly on both sides.  Caught by the success-body-shape
       // gate in `api-surface.test.ts`; `updateOrder` was live when it landed.
       op.returnType,
-      operationErrorStatuses(agg, op, statuses),
+      operationErrorStatuses(agg, op, statuses, writesReadGated),
       { operation: op },
     );
     // The `GET /{id}/can_<op>` companion exists exactly for an operation with
@@ -757,6 +764,7 @@ export function apiStatusContext(ctx: BoundedContextIR): ApiStatusContext {
     errorStatusOverrides: ctx.errorStatusOverrides,
     structuralErrorStatuses: ctx.structuralErrorStatuses,
     ...(ctx.explicitRouteSlots ? { explicitRouteSlots: new Set(ctx.explicitRouteSlots) } : {}),
+    ...(ctx.readsBeforeWrites ? { readsBeforeWrites: true as const } : {}),
   };
 }
 

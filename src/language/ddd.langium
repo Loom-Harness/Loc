@@ -778,7 +778,7 @@ Page:
     '}';
 
 PageProp:
-      RouteProp | TitleProp | RequiresProp | StateBlock | DerivedProp | ActionDecl | BodyProp | PageMenuMeta
+      RouteProp | TitleProp | RequiresProp | StateBlock | DerivedProp | UseProp | ActionDecl | BodyProp | PageMenuMeta
     | LayoutProp | DescriptionProp | OgImageProp | CanonicalProp;
 
 // Named, typed page/component event handler — `action next() { … }`.
@@ -796,6 +796,13 @@ ActionDecl:
     CallableLeadModifiers 'action' name=(ID | 'write') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         CallableSigModifiers CallableGates
         '{' stmts+=Statement* '}';
+
+// A handle on an api operation, named once and read through its parts:
+// `use order = SalesApi.getOrderById(id: key)` gives `order.data`,
+// `order.isLoading` and `order.error`; `use ship = SalesApi.shipOrderOrder`
+// gives a call with a pending flag.
+UseProp:
+    'use' name=ID '=' value=Expression;
 
 RouteProp:
     'route' ':' value=STRING;

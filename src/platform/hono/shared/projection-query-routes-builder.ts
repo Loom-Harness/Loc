@@ -3,7 +3,11 @@ import { numericKindOf } from "../../../generator/_numeric/codec.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { camelId, DOMAIN_NAMES, opProjection } from "../../../generator/_symbols/plan.js";
-import { FILE_REF_ZOD, tsIntegerRange } from "../../../generator/typescript/codec-spelling.js";
+import {
+  FILE_REF_ZOD,
+  nullishZod,
+  tsIntegerRange,
+} from "../../../generator/typescript/codec-spelling.js";
 import {
   mikroBypassedFilters,
   whereToMikroFilter,
@@ -1578,7 +1582,7 @@ export function zodForRow(t: TypeIR, enumValues: Map<string, string[]>): string 
     case "array":
       return `z.array(${zodForRow(t.element, enumValues)})`;
     case "optional":
-      return `${zodForRow(t.inner, enumValues)}.nullish()`;
+      return nullishZod(zodForRow(t.inner, enumValues));
     case "action":
     case "slot":
       throw new Error("zodForRow: 'slot' type is UI-only and should not reach a view-row schema.");

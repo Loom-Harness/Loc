@@ -247,6 +247,7 @@ export const ENTRY_KIND_PROBES = {
 export const GATE_STEP_PROBES = {
   authn: { families: ["authn"] },
   shape: { none: "the framework's binding: covered by the wire-contract tier" },
+  read: { families: ["requires"] },
   requires: { families: ["requires"] },
   load: { families: ["tenancy-floor"] },
   "row-requires": { families: ["requires"] },
@@ -532,6 +533,17 @@ class Generator {
     const claims: Record<string, unknown> = { ...base };
     for (const k of vary.keys()) claims[k] = found[k];
     return { claims };
+  }
+
+  /** The principal that passes `wants`; on a ladder that opens with the row's
+   *  read gate, none when no caller passes them all. */
+  private grantedPrincipal(wants: readonly Want[], optional: boolean): PrincipalSpec | undefined {
+    try {
+      return this.principal(wants, "A");
+    } catch (err) {
+      if (optional && err instanceof NotDerivable) return undefined;
+      throw err;
+    }
   }
 
   /** The gates a principal passes to set up and drive `entries`. */
@@ -1085,7 +1097,11 @@ class Generator {
       const setupGates = owner ? this.grantAll(this.createEntry(owner.agg.name)) : [];
       const refused = this.principal([...others, { expr: gate.expr, want: false }], "A");
       const grantedWants: Want[] = [...others, { expr: gate.expr, want: true }];
-      let granted = deny ? undefined : this.principal(grantedWants, "A");
+      // A write behind its row's read gate may have no caller that passes
+      // both gates (two roles); its refusals are still probed, without the
+      // granted control.
+      const readFirst = entry.ladder.some((r) => r.step === "read");
+      let granted = deny ? undefined : this.grantedPrincipal(grantedWants, readFirst);
       const seeder = this.principal(setupGates, "A");
       const steps: ProbeStep[] = [];
       let concrete = path;
@@ -1123,9 +1139,10 @@ class Generator {
       });
       steps.push(call("R", concrete, [{ kind: "status", in: [403] }]));
       if (readBack) steps.push(readBack);
-      if (gate.step === "requires" && needsRow) {
-        // Gate order: a gate that reads no row runs before the load, so an
-        // absent id is refused 403 too, never 404.
+      if (gate.rung === "beforeLoad" && needsRow) {
+        // Gate order: a gate that runs before the load (the row's read gate,
+        // or a gate that reads no row on a write-before-read ladder) refuses
+        // an absent id 403 too, never 404.
         steps.push(call("R", path.replace(/\{[^}]+\}/g, ABSENT), [{ kind: "status", in: [403] }]));
       }
       // The granted control needs a body whose rows resolve; one naming a
@@ -1149,7 +1166,11 @@ class Generator {
         steps,
       });
     }
-    if (entry.kind === "destroy" && owner) this.deleteIgnoresReadGate(entry, owner.agg.name, gates);
+    // A ladder that opens with the row's read gate has no write the read gate
+    // does not decide.
+    if (entry.kind === "destroy" && owner && !entry.ladder.some((r) => r.step === "read")) {
+      this.deleteIgnoresReadGate(entry, owner.agg.name, gates);
+    }
   }
 
   /** Row 718: a delete is admitted by the write gate and the row scope; the

@@ -85,6 +85,18 @@ function detectAwaitedInstanceOp(
   apiParamNames: ReadonlySet<string>,
   aggregateNames: ReadonlySet<string>,
 ): { aggregate: string; op: string; args: ExprIR[] } | null {
+  // `<Api>.<operationId>(id: …, args?)`: an operation the api routes.
+  if (subject.kind === "call" && subject.callKind === "page-api-op") {
+    const op = subject.pageApiOp;
+    if (op.kind !== "operation") return null;
+    const names = subject.argNames ?? [];
+    const args = op.params.flatMap((p) => {
+      const i = p.name === "id" ? -1 : names.indexOf(p.name);
+      const a = i >= 0 ? subject.args[i] : undefined;
+      return a ? [a] : [];
+    });
+    return { aggregate: op.aggregate, op: op.verb, args };
+  }
   if (subject.kind !== "method-call") return null;
   const recv = subject.receiver;
   // Pattern B: `<apiParam>.<Agg>.<op>(args?)`

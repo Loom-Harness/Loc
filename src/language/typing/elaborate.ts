@@ -95,6 +95,7 @@ import type {
   TypeRef,
   Ui,
   UiFunction,
+  UseProp,
   ValueObject,
   Workflow,
   WorkflowCreateDecl,
@@ -676,6 +677,32 @@ export class Elaborator {
       for (const d of decls) {
         if (isDerivedProp(d)) s.bind(d.name, this.resolveType(d.type, s), d, "derived");
       }
+      // A `use` handle is typed as the read it names: `data`, the loading and
+      // error flags.
+      for (const d of decls) {
+        if (d.$type !== "UseProp") continue;
+        const use = d as UseProp;
+        const read = this.synth(use.value, s);
+        const rows: Ty =
+          read.kind === "generic" && read.ctor === "paged"
+            ? { kind: "array", element: read.arg, pagedMeta: true }
+            : read;
+        s.bind(
+          use.name,
+          Ty.record({
+            of: "fields",
+            name: "__QueryHandle__",
+            fields: {
+              data: rows,
+              isLoading: Ty.prim("bool"),
+              isError: Ty.prim("bool"),
+              error: Ty.opt(Ty.prim("string")),
+            },
+          }),
+          d,
+          "derived",
+        );
+      }
       for (const d of decls) {
         if (isActionDecl(d)) {
           const p = d.params[0];
@@ -988,6 +1015,7 @@ export class Elaborator {
     if (kinds.some((k) => this.index.find(k, name, node))) return true;
     return (
       this.apiParamNamed(name, node) ||
+      this.uiApiNamed(name, node) !== undefined ||
       this.componentNamed(name, node) ||
       this.pageNamed(name, node) ||
       this.storeNamed(name, node) !== undefined
@@ -1264,9 +1292,27 @@ export class Elaborator {
     const of = entries.find((x) => x.name === "of")?.value;
     // `of:` is a read path, or a bare projection name (a ui with no `api`).
     if (!of || !(isPostfixChain(of) || isNameRef(of))) return undefined;
-    this.synth(of, scope);
+    const synthesised = this.synth(of, scope);
+    // `<Api>.<operationId>(…)`: the operation's own response, a paged list
+    // read as its rows with the page metadata kept.
+    if (
+      isPostfixChain(of) &&
+      isNameRef(of.head) &&
+      this.uiApiNamed(of.head.name, of) !== undefined
+    ) {
+      if (synthesised.kind === "generic" && synthesised.ctor === "paged")
+        return { kind: "array", element: synthesised.arg, pagedMeta: true };
+      return synthesised.kind === "unknown" ? undefined : synthesised;
+    }
     const t = this.apiReadType(of, scope);
     return t?.kind === "optional" ? t.inner : t;
+  }
+
+  /** The `api` declaration `name`, when the node sits in a `ui` page or
+   *  component: the receiver of an operation call (`SalesApi.shipOrder(…)`). */
+  private uiApiNamed(name: string, node: AstNode): Api | undefined {
+    if (!AstUtils.getContainerOfType(node, isUi)) return undefined;
+    return this.index.apis.find((a) => a.name === name);
   }
 
   private apiParamNamed(name: string, node: AstNode): boolean {
@@ -1837,6 +1883,37 @@ export class Elaborator {
               ? Ty.opt(Ty.prim("string"))
               : Ty.unknown("no-rule");
       return { t, consumed: hook + 1 };
+    }
+    // `SalesApi.shipOrder(…)` in a page: an operation of a bound api, answering
+    // its response.  An operation the api does not expose stays untyped, and
+    // the validator names it.
+    if (scope.frame.ui && ms.call) {
+      const api = this.uiApiNamed(name, node);
+      const op = api ? this.apiOperationType(api, String(ms.member), scope) : undefined;
+      if (op) {
+        this.types.set(node, Ty.unknown("not-a-value"));
+        this.synthArgs(ms.args, scope);
+        // A read's handle properties (`.data`, `.isLoading`, `.error`) stay on
+        // the read, as they do on an aggregate-shaped read.
+        const prop = e.suffixes[1];
+        if (isMemberSuffix(prop) && !prop.call && QUERY_HANDLE_PROPS.has(String(prop.member))) {
+          const rows =
+            op.kind === "generic" && op.ctor === "paged"
+              ? ({ kind: "array", element: op.arg, pagedMeta: true } as Ty)
+              : op;
+          const name = String(prop.member);
+          const t: Ty =
+            name === "data"
+              ? rows
+              : name.startsWith("is")
+                ? Ty.prim("bool")
+                : name === "error"
+                  ? Ty.opt(Ty.prim("string"))
+                  : Ty.unknown("no-rule");
+          return { t, consumed: 2 };
+        }
+        return { t: op, consumed: 1 };
+      }
     }
     // `Sales.permissions.x` — another subdomain's permission (row 373).
     if (!ms.call && ms.member === "permissions" && !scope.lookup(name)) {

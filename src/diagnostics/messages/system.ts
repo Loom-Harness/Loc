@@ -30,6 +30,59 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
+    `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's ` +
+    `result is matched, so the page says what happens on each outcome: ` +
+    `\`match await ${p.api}.${p.operation}(…) { … }\`.`,
+  "loom.api-use-not-a-call": (p: { name: unknown }) =>
+    `\`use ${p.name} = …\` names a call on an api operation, \`<Api>.<operation>(args)\`, ` +
+    `as in \`use order = SalesApi.getOrderById(id: id)\`; its parts read as ` +
+    `\`${p.name}.data\`, \`${p.name}.isLoading\` and \`${p.name}.error\`.`,
+  // ----------------------------------------------------------------------
+  // src/ir/validate/checks/page-call-checks.ts — a page's call on an api
+  // ----------------------------------------------------------------------
+  "loom.api-call-unknown-operation": (p: { site: unknown; api: unknown; operation: unknown }) =>
+    `${p.site} calls \`${p.api}.${p.operation}(…)\`, and api '${p.api}' routes no operation named ` +
+    `'${p.operation}'.  A page names an operation by its operationId (\`shipOrder\`, \`getOrderById\`, ` +
+    `\`canShipOrder\`); check the spelling, or route the operation in the api.`,
+  "loom.api-call-argument#positional": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    params: unknown;
+  }) =>
+    `${p.site} calls \`${p.api}.${p.operation}(…)\` with a positional argument.  An operation call ` +
+    `names each argument after the request field it fills: ${p.params}.`,
+  "loom.api-call-argument#unknown": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    arg: unknown;
+    params: unknown;
+  }) =>
+    `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that ` +
+    `operation.  Its parameters: ${p.params}.`,
+  "loom.api-call-argument#missing": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    arg: unknown;
+  }) =>
+    `${p.site} calls \`${p.api}.${p.operation}(…)\` without '${p.arg}', a required parameter of that ` +
+    `operation.`,
+  "loom.api-call-unserved": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    ui: unknown;
+    deployable: unknown;
+    backend: unknown;
+    served: unknown;
+  }) =>
+    `${p.site} of ui '${p.ui}' calls \`${p.api}.${p.operation}(…)\`, but frontend deployable ` +
+    `'${p.deployable}' is generated against '${p.backend}', which serves only [${p.served}].  A page ` +
+    `calls only operations of the apis its backend serves.  Add '${p.api}' to the \`serves:\` of ` +
+    `'${p.backend}', or call an operation of a served api.`,
   "loom.anonymous-route-tenant-data": (p: { route: unknown; names: unknown }) =>
     `${p.route} is answered without sign-in (its only gate is \`requires true\`), but it reaches the tenant-owned rows of ${p.names}.  An anonymous caller has no tenant, so there is no tenant its reads could be scoped to or its writes stamped with.  Gate the route on the signed-in caller (\`requires currentUser.…\`), or serve data that is not tenant-owned.`,
   "loom.cache-read-uncached#event-sourced": (p: { aggregate: unknown; resource: unknown }) =>

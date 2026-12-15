@@ -27,6 +27,7 @@ import type {
   DataSourceKind,
   EnrichedAggregateIR,
   IsolationLevel,
+  ManualIndexIR,
   SavingShape,
   SystemIR,
   WorkflowIR,
@@ -99,6 +100,9 @@ export interface ResolvedDataSource {
    *  {@link effectiveSavingShape}, not folded in, so callers can tell
    *  "binding said X" from "binding silent". */
   shape?: SavingShape;
+  /** The binding's manual `index: [...]` entries — the migration creates each,
+   *  so an ORM schema that declares indexes declares them too. */
+  manualIndexes?: readonly ManualIndexIR[];
 }
 
 /** Resolve the aggregate's dataSource and fold in implicit defaults.
@@ -120,6 +124,7 @@ export function resolveDataSourceConfig(
     schema: ds.schema ?? snake(ctx.name),
     tablePrefix: ds.tablePrefix,
     shape: ds.shape,
+    manualIndexes: ds.manualIndexes,
   };
 }
 
