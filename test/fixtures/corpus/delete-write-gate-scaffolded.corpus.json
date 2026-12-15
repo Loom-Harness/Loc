@@ -1,12 +1,12 @@
 {
-  "title": "a scaffolded delete is admitted by the write gate, not the read policy (ruling 718)",
+  "title": "a scaffolded delete passes the row's read gate first, then the write gate",
   "doc": "auth",
   "backends": [
     "node"
   ],
-  "note": "A handler whose body is one destroy is that write behind a route: `policy { write X requires \u2026 }` and the destroy's own `requires` decide it, and the read policy is not put ahead of it, as the aggregate's own destroy route does not run it.",
+  "note": "A handler whose body is one destroy is that write behind a route: the row's read gate runs first (the by-id read's 403), then `policy { write X requires \u2026 }` and the destroy's own `requires`, as the aggregate's own destroy route runs them.  A frozen backend keeps the write gate first, a known difference.",
   "authzLadder": {
-    "//": "Both policy rules on every route of Order: the ladder's `agent` may read and write, its `visitor` neither.  The split the ruling turns on (write without read, read without write) is the fixture's own `test e2e`, which needs principals this ladder does not have.",
+    "//": "Both policy rules on every route of Order: the ladder's `agent` may read and write, its `visitor` neither.  The split the fixture turns on (write without read, read without write) is its own `test e2e`, which needs principals this ladder does not have.",
     "seed": {
       "path": "/api/orders",
       "body": {
@@ -84,7 +84,7 @@
         "issue": "#6925",
         "expect": "fail",
         "tests": {
-          "a delete is admitted by the write gate, not the read policy": "expected the call to reject, but it resolved",
+          "a write passes the read gate first, then the write gate": "expected the call to reject, but it resolved",
           "gated create \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 201",
           "gated destroy \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
           "gated destroy \u2014 authorized \u2192 204": "expected 204, got 404"
@@ -95,7 +95,7 @@
         "issue": "#6925",
         "expect": "fail",
         "tests": {
-          "a delete is admitted by the write gate, not the read policy": "expected the call to reject, but it resolved",
+          "a write passes the read gate first, then the write gate": "expected the call to reject, but it resolved",
           "gated create \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 201",
           "gated destroy \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
           "gated destroy \u2014 authorized \u2192 204": "expected 204, got 404"
@@ -106,7 +106,7 @@
         "issue": "#6925",
         "expect": "fail",
         "tests": {
-          "a delete is admitted by the write gate, not the read policy": "expected the call to reject, but it resolved",
+          "a write passes the read gate first, then the write gate": "expected the call to reject, but it resolved",
           "gated create \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 201",
           "gated destroy \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
           "gated destroy \u2014 authorized \u2192 204": "expected 204, got 404"
@@ -117,7 +117,7 @@
         "issue": "#6925",
         "expect": "fail",
         "tests": {
-          "a delete is admitted by the write gate, not the read policy": "expected the call to reject, but it resolved",
+          "a write passes the read gate first, then the write gate": "expected the call to reject, but it resolved",
           "gated create \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 201",
           "gated destroy \u2014 authenticated-but-unauthorized \u2192 403": "expected 403, got 204",
           "gated destroy \u2014 authorized \u2192 204": "expected 204, got 404"

@@ -202,25 +202,37 @@ describe("probes on the gate's proof model", async () => {
     }
   });
 
-  it("probes a delete by its own gate and not by the read gate", () => {
+  it("probes a delete by the row's read gate first, then by its own gate", () => {
+    // The caller the destroy gate refuses passes the read gate (a clerk) and
+    // is refused on the loaded row, so an absent id is not probed 403.
+    const own = has(
+      set,
+      'requires: Ticket destroy requires currentUser.role == "agent"',
+      "DELETE /api/tickets/{id}",
+    )!;
+    expect(own.principals.R!.claims.role).toBe("clerk");
+    // The caller the read gate refuses passes the destroy gate (an agent) and
+    // is refused 403 for an existing and a missing id alike.
+    const read = has(
+      set,
+      "requires: Ticket destroy requires find byId",
+      "DELETE /api/tickets/{id}",
+    )!;
+    expect(read.principals.R!.claims.role).toBe("agent");
+    expect(read.steps.filter((s) => s.role === "attack")).toMatchObject([
+      { method: "DELETE", expect: [{ kind: "status", in: [403] }] },
+      { method: "DELETE", expect: [{ kind: "status", in: [403] }] },
+    ]);
+    // No caller passes both gates, so neither probe carries a granted control, and
+    // no probe says the read gate does not decide a delete.
+    expect(read.principals.G).toBeUndefined();
     expect(
       has(
         set,
-        'requires: Ticket destroy requires currentUser.role == "agent"',
+        "requires: a delete of Ticket is admitted by its write gate, not its read gate",
         "DELETE /api/tickets/{id}",
       ),
-    ).toBeDefined();
-    const p = has(
-      set,
-      "requires: a delete of Ticket is admitted by its write gate, not its read gate",
-      "DELETE /api/tickets/{id}",
-    )!;
-    // An agent passes the destroy gate and fails the read gate (clerk).
-    expect(p.principals.W!.claims.role).toBe("agent");
-    expect(p.steps.at(-1)).toMatchObject({
-      method: "DELETE",
-      expect: [{ kind: "status", in: [204] }],
-    });
+    ).toBeUndefined();
   });
 
   it("names the mask's hoisted write gate on the merge-patch update", () => {

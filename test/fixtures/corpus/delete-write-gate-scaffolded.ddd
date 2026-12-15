@@ -1,10 +1,11 @@
-// shape: a delete is a write (owner ruling 718).  `policy { write Order … }`
-// admits it; the read policy does not decide it.  The route `scaffoldApi`
-// writes into the `scaffoldHandlers` destroy body answers as the aggregate's
-// own destroy route: a caller who may write but not read deletes (204), a
-// caller who may read but not write is refused (403) and the row stays.  An
-// `agent` may do both, so the authorization ladder's principal reaches every
-// route and its `visitor` reaches none.
+// shape: a delete is a write on an existing row, so it first passes the row's
+// read gate (docs/auth.md -> "Gate order") and then `policy { write Order … }`.
+// The route `scaffoldApi` writes into the `scaffoldHandlers` destroy body
+// answers as the aggregate's own destroy route: a caller who may write but not
+// read is refused (403) with the by-id read's sentence, and so is a caller who
+// may read but not write; the row stays.  An `agent` may do both, so the
+// authorization ladder's principal reaches every route and its `visitor`
+// reaches none.
 system DeleteWriteGateScaffolded {
   user { id: string  role: string }
 
@@ -33,20 +34,26 @@ system DeleteWriteGateScaffolded {
     auth: required
   }
 
-  test e2e "a delete is admitted by the write gate, not the read policy" against d {
+  test e2e "a write passes the read gate first, then the write gate" against d {
+    // May write, may not read: the by-id read's 403 answers every write of a
+    // row the caller may not read, the update and the delete alike.
     as { id: "mia", role: "manager" }
     let kept = api.orders.create({ code: "O-1" })
     let gone = api.orders.create({ code: "O-2" })
-    api.orders.updateOrder({ id: kept.id, code: "O-1" })
-    // May write, may not read: the read is refused with the by-id read's
-    // sentence, and the delete goes through.
     expect(api.orders.getById(kept)).toThrow(403)
-    api.orders.destroy(gone)
+    expect(api.orders.updateOrder({ id: kept.id, code: "O-1b" })).toThrow(403)
+    expect(api.orders.destroy(gone)).toThrow(403)
 
-    // May read, may not write: refused, and the row stays.
+    // May read, may not write: refused by the write gate, and the row stays.
     as { id: "ann", role: "auditor" }
     expect(api.orders.destroy(kept)).toThrow(403)
     expect(api.orders.getById(kept).code).toBe("O-1")
+    expect(api.orders.getById(gone).code).toBe("O-2")
+    expect(api.orders.all().total).toBe(2)
+
+    // May do both: the delete goes through.
+    as { id: "eve", role: "agent" }
+    api.orders.destroy(gone)
     expect(api.orders.getById(gone)).toThrow(404)
     expect(api.orders.all().total).toBe(1)
   }

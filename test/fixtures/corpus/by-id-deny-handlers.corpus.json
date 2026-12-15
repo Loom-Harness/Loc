@@ -9,7 +9,7 @@
     "//": [
       "Every surface here is gated on `currentUser.role == \"agent\"`; the `visitor` principal is authenticated but not the agent, so its arm is the refusal.",
       "The ungated by-id read of `Secret` — derived (`GET /api/secrets/{id}`), its list, and through the query handler (`GET /api/store/secrets/{id}`) — refuses BOTH principals: `denyByDefault` denies every caller, so the authorized arm is 403 too.  A handler that owes no deny answers the agent 200 there.",
-      "The controls answer the agent: `Note`'s read policy opens its by-id reads, and the command handler's by-id load is the write route's, not a read."
+      "The control answers the agent: `Note`'s read policy opens its by-id reads."
     ],
     "seed": {
       "path": "/api/secrets",
@@ -69,32 +69,6 @@
           "anonymous": 401,
           "unauthorized": 403,
           "authorized": 403
-        }
-      },
-      {
-        "label": "derived operation on Secret",
-        "method": "POST",
-        "path": "/api/secrets/{id}/reword",
-        "body": {
-          "body": "ladder reword"
-        },
-        "arms": {
-          "anonymous": 401,
-          "unauthorized": 403,
-          "authorized": 204
-        }
-      },
-      {
-        "label": "command handler loading the ungated Secret — the write route's load, not denied",
-        "method": "POST",
-        "path": "/api/store/secrets/{id}/reword",
-        "body": {
-          "wording": "ladder reword"
-        },
-        "arms": {
-          "anonymous": 401,
-          "unauthorized": 403,
-          "authorized": 204
         }
       },
       {

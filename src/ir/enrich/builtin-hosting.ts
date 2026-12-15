@@ -74,5 +74,11 @@ export function contextForDeployable<C extends BoundedContextIR>(
   ctx: C,
   d: { platform: string },
 ): C {
-  return withBuiltinsWhereLive(ctx, factsFor(d.platform)?.frozen !== true);
+  const live = factsFor(d.platform)?.frozen !== true;
+  return withReadsBeforeWrites(withBuiltinsWhereLive(ctx, live), live);
+}
+
+/** `ctx` carrying the read-before-write order when `live` (idempotent). */
+export function withReadsBeforeWrites<C extends BoundedContextIR>(ctx: C, live: boolean): C {
+  return live && !ctx.readsBeforeWrites ? { ...ctx, readsBeforeWrites: true } : ctx;
 }

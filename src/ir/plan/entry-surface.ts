@@ -26,7 +26,7 @@ import {
 } from "../../util/api-base.js";
 import { snake } from "../../util/naming.js";
 import { RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
-import { isLivePlatform } from "../enrich/builtin-hosting.js";
+import { isLivePlatform, withReadsBeforeWrites } from "../enrich/builtin-hosting.js";
 import {
   destroyVersionCheck,
   operationVersionCheck,
@@ -52,7 +52,7 @@ import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.j
 import { realtimeEventTypes } from "../util/channels.js";
 import { aggregateHasFileField } from "../util/file-field.js";
 import { type HandlerAction, handlerAction } from "../util/handler-action.js";
-import { lifecycleGates, operationGates } from "../util/op-gates.js";
+import { lifecycleGates, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
@@ -62,6 +62,7 @@ import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
 import { mountedSurfaceView } from "./derived-surface.js";
 import {
+  addressedReadGate,
   bodyLadder,
   canOpLadder,
   createLadder,
@@ -607,15 +608,18 @@ function commandName({ kind, owner, trigger }: Pick<Entry, "kind" | "owner" | "t
 /** Every entry `args.deployable` mounts or starts. */
 export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   const { deployable: d, sys } = args;
-  // The derived surface a deployable mounts is the one its served apis cover.
-  const contexts = mountedSurfaceView(d, sys, args.contexts);
+  const live = isLivePlatform(d.platform);
+  // The derived surface a deployable mounts is the one its served apis cover,
+  // in the order its backend runs a write that addresses a row.
+  const contexts = mountedSurfaceView(d, sys, args.contexts).map((c) =>
+    withReadsBeforeWrites(c, live),
+  );
   if (d.gathers !== undefined) return gatewaySurface(d);
   const signIn = requiresSignIn(d, sys);
   const caller: EntryPrincipal = signIn ? "caller" : "anonymous";
   // A frozen backend still signs the caller in on a `requires true` route (a
   // known difference that fails closed) and leaves its operations surfaces
   // open, so only a live one opens the one and gates the other.
-  const live = isLivePlatform(d.platform);
   const tenancyOn = !!sys.tenancy;
   const callerTenant: EntryTenancy = tenancyOn ? "callerTenant" : "none";
   const entries: Entry[] = [];
@@ -698,14 +702,14 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
       http(op.kind, op.method, op.path, {
         tenancy: agg && tenancyOn ? classifyTenantStance(agg, sys) : "none",
-        gates: operationEntryGates(op, agg),
+        gates: operationEntryGates(op, agg, ctx),
         owner: {
           context,
           aggregate: op.aggregate,
           ...(op.operation ? { operation: op.operation.name } : {}),
         },
         rowScopes: aggregateRouteTargets(context, op.aggregate, routeShape(op.kind)),
-        checks: agg ? operationEntryLadder(op, agg) : [],
+        checks: agg ? operationEntryLadder(op, agg, ctx) : [],
         // A create answers `201 { id }`, whatever type it declares.
         maskPoints: op.kind === "create" ? [] : responsePoints(op.responseType, ctx, contexts),
       });
@@ -818,7 +822,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         const ref = actionRef(action, ctx);
         http(action.kind, method, path, {
           tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
-          gates: operationEntryGates(ref, agg),
+          gates: operationEntryGates(ref, agg, ctx),
           owner: {
             context: ctx.name,
             aggregate: agg.name,
@@ -827,7 +831,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
             handler: handler.name,
           },
           rowScopes: aggregateRouteTargets(ctx.name, agg.name, routeShape(action.kind)),
-          checks: operationEntryLadder(ref, agg),
+          checks: operationEntryLadder(ref, agg, ctx),
           maskPoints:
             action.kind === "create" ? [] : responsePoints(actionAnswer(action), ctx, contexts),
         });
@@ -992,10 +996,18 @@ function ownedTimers(d: DeployableIR, sys: SystemIR) {
 /** The gates a derived aggregate operation evaluates: the operation's own
  *  `requires`, the canonical lifecycle action's on create / destroy, the read
  *  gate on a read. */
-function operationEntryGates(op: ActionRef, agg: AggregateIR | undefined): ExprIR[] {
-  if (op.operation) return operationGates(op.operation).map((g) => g.expr);
+function operationEntryGates(
+  op: ActionRef,
+  agg: AggregateIR | undefined,
+  ctx: BoundedContextIR,
+): ExprIR[] {
+  const read = addressedWriteReadGate(op, agg, ctx);
+  const readGates = read ? [read.expr] : [];
+  if (op.operation) return [...readGates, ...operationGates(op.operation).map((g) => g.expr)];
   if (op.kind === "create" && agg) return lifecycleGates(canonicalCreate(agg)).map((g) => g.expr);
-  if (op.kind === "destroy" && agg) return lifecycleGates(canonicalDestroy(agg)).map((g) => g.expr);
+  if (op.kind === "destroy" && agg) {
+    return [...readGates, ...lifecycleGates(canonicalDestroy(agg)).map((g) => g.expr)];
+  }
   if (op.find?.requires) return [op.find.requires];
   return [];
 }
@@ -1050,19 +1062,38 @@ function actionAnswer(action: HandlerAction): TypeIR | undefined {
   }
 }
 
+/** The read gate a write that addresses a row of `agg` passes first on a
+ *  backend that orders reads before writes: an operation (the generic update
+ *  included) or a destroy. */
+function addressedWriteReadGate(
+  op: ActionRef,
+  agg: AggregateIR | undefined,
+  ctx: BoundedContextIR,
+): RequiresStmtIR | undefined {
+  if (!agg || (op.kind !== "operation" && op.kind !== "destroy")) return undefined;
+  return addressedReadGate(ctx, agg.name);
+}
+
 /** The ladder a derived aggregate route renders, by its kind. */
-function operationEntryLadder(op: ActionRef, agg: AggregateIR): LadderCheck[] {
+function operationEntryLadder(
+  op: ActionRef,
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+): LadderCheck[] {
+  const readGate = addressedWriteReadGate(op, agg, ctx);
   switch (op.kind) {
     case "create":
       return createLadder(canonicalCreate(agg));
     case "destroy":
       return destroyLadder(canonicalDestroy(agg), {
         readsIfMatch: readsIfMatch(destroyVersionCheck(agg)),
+        readGate,
       });
     case "operation":
       return op.operation
         ? operationLadder(op.operation, {
             readsIfMatch: readsIfMatch(operationVersionCheck(agg, op.operation)),
+            readGate,
           })
         : [];
     case "gateProbe":

@@ -14,6 +14,28 @@
 // refuses gets 403 for an existing id, a missing id, a stale `If-Match` and a
 // wrong-state row alike; a row outside the read scope answers 404, never 403.
 //
+// A live backend runs a write that addresses an existing row (an operation,
+// the generic update, a destroy, a command handler's by-id load that a call
+// then changes) in the read-first order instead, `READ_FIRST_GATE_ORDER`:
+//
+//   1. authn                                       401
+//   2. request shape (framework binding)           422
+//   3. the row's read gate (`find byId`)           403
+//   4. load through the read and write scope       404
+//   5. `requires` that reads no row                403
+//   6. `requires` that reads the row               403
+//   7. version (`If-Match`)                        409
+//   8. `when`                                      409
+//   9. preconditions / invariants (the body)       409 / 422
+//
+// A caller the row's read gate refuses is refused exactly as `GET /{id}`
+// refuses it, before any write gate runs; a caller that passes it and cannot
+// read the row gets the read's 404.  A frozen backend keeps the order above:
+// its ladders carry no `read` rung (a known difference,
+// `docs/target-language.md`).  Which order a ladder has is the caller's
+// choice, made once from the context's `readsBeforeWrites` view
+// (`addressedReadGate`).
+//
 // `GET /{id}/can_<op>` runs the same ladder (steps 1, 3–5, 7; no body, no
 // `If-Match`) and answers `{ allowed }`: the operation's own `requires` gates
 // and its `when` fold into `allowed`, before and after the load alike.  A row
@@ -58,6 +80,7 @@ import { type PolymorphicReadGate, polymorphicReadGates } from "./repo-polymorph
 /** One rung of the ladder. */
 export type GateStep =
   | "authn"
+  | "read"
   | "requires"
   | "shape"
   | "load"
@@ -78,14 +101,64 @@ export const GATE_ORDER: readonly GateStep[] = [
   "domain",
 ];
 
+/** The rungs of a write that addresses an existing row on a live backend: the
+ *  row's read gate and the load come before every write gate. */
+export const READ_FIRST_GATE_ORDER: readonly GateStep[] = [
+  "authn",
+  "shape",
+  "read",
+  "load",
+  "requires",
+  "row-requires",
+  "version",
+  "when",
+  "domain",
+];
+
+/** Every rung either order names. */
+export const GATE_STEPS: readonly GateStep[] = [
+  ...new Set([...GATE_ORDER, ...READ_FIRST_GATE_ORDER]),
+];
+
 /** The position of `step` in {@link GATE_ORDER}. */
 export function gateRank(step: GateStep): number {
   return GATE_ORDER.indexOf(step);
 }
 
+/** The read gate a write that addresses a row of `aggName` passes first, as a
+ *  `requires` statement spelling the by-id read's refusal (`Forbidden: find
+ *  byId`): the aggregate's `policy { read X requires … }` gate, or the deny gate
+ *  when its reads are default-denied.  Absent on a context whose backend keeps
+ *  the write-before-read order, and for an aggregate with no read gate. */
+export function addressedReadGate(
+  ctx:
+    | (Pick<BoundedContextIR, "repositories"> &
+        Partial<Pick<BoundedContextIR, "readsBeforeWrites">>)
+    | undefined,
+  aggName: string,
+): RequiresStmtIR | undefined {
+  if (!ctx?.readsBeforeWrites) return undefined;
+  const find = byIdRouteFind(ctx.repositories.find((r) => r.aggregateName === aggName));
+  // A read gate of `true` refuses no caller, so the write has nothing to pass first.
+  const gate = find?.requires;
+  if (!gate || (gate.kind === "literal" && gate.lit === "bool" && gate.value === "true")) {
+    return undefined;
+  }
+  return { kind: "requires", expr: gate, source: `find ${BY_ID_FIND_NAME}` };
+}
+
+/** What an addressed-write ladder is built for: whether the route reads
+ *  `If-Match`, and, on a live backend, the read gate that opens the ladder. */
+export interface AddressedWriteOpts {
+  readonly readsIfMatch: boolean;
+  /** The row's read gate (`addressedReadGate`); the ladder is read-first when
+   *  given. */
+  readonly readGate?: RequiresStmtIR | undefined;
+}
+
 /** One check a backend renders, at its rung. */
 export type GateCheck =
-  | { step: "requires" | "row-requires"; gate: RequiresStmtIR }
+  | { step: "read" | "requires" | "row-requires"; gate: RequiresStmtIR }
   | { step: "load" }
   | { step: "version" }
   | { step: "when" };
@@ -108,12 +181,29 @@ function rungsOf(
  *  merge-patch `update` (RS-47) partitions its gates by
  *  {@link mergePatchUpdateLadder}: a gate that reads a parameter reads the
  *  merged value, so it runs after the load like a row-reading one. */
-export function operationLadder(op: OperationIR, opts: { readsIfMatch: boolean }): GateCheck[] {
+export function operationLadder(op: OperationIR, opts: AddressedWriteOpts): GateCheck[] {
   const gates = operationGates(op);
   return [
-    ...(isMergePatchUpdate(op) ? mergePatchUpdateLadder(gates) : [...rungsOf(gates)]),
+    ...(isMergePatchUpdate(op)
+      ? mergePatchUpdateLadder(gates, opts.readGate)
+      : readFirstOrder(rungsOf(gates), opts.readGate)),
     ...(opts.readsIfMatch ? [{ step: "version" as const }] : []),
     ...(op.when ? [{ step: "when" as const }] : []),
+  ];
+}
+
+/** `rungs` (gates around one load) as the read-first order when `readGate` is
+ *  given: the read gate, the load, then every write gate. */
+function readFirstOrder(
+  rungs: readonly GateCheck[],
+  readGate: RequiresStmtIR | undefined,
+): GateCheck[] {
+  if (!readGate) return [...rungs];
+  return [
+    { step: "read", gate: readGate },
+    { step: "load" },
+    ...rungs.filter((r) => r.step === "requires"),
+    ...rungs.filter((r) => r.step === "row-requires"),
   ];
 }
 
@@ -145,7 +235,7 @@ export function canOpLadder(op: OperationIR): CanCheck[] {
 /** The `requires` gates a ladder renders at one rung, in order. */
 export function ladderGates(
   ladder: readonly (GateCheck | CanCheck)[],
-  step: "requires" | "row-requires",
+  step: "read" | "requires" | "row-requires",
 ): RequiresStmtIR[] {
   return ladder.flatMap((c) => (c.step === step ? [c.gate] : []));
 }
@@ -161,10 +251,13 @@ export function probeUndecided(ladder: readonly CanCheck[]): boolean {
  *  version check (when the route reads `If-Match`).  A destroy has no `when`. */
 export function destroyLadder(
   destroy: OperationIR | null | undefined,
-  opts: { readsIfMatch: boolean },
+  opts: AddressedWriteOpts,
 ): GateCheck[] {
   const gates = lifecycleGates(destroy);
-  return [...rungsOf(gates), ...(opts.readsIfMatch ? [{ step: "version" as const }] : [])];
+  return [
+    ...readFirstOrder(rungsOf(gates), opts.readGate),
+    ...(opts.readsIfMatch ? [{ step: "version" as const }] : []),
+  ];
 }
 
 /** The ordered checks the generic merge-patch `update` seam renders around
@@ -173,14 +266,20 @@ export function destroyLadder(
  *  parameter gate reads the MERGED value (the stored one when the body omits
  *  the key) and a mask write gate runs only when the body carries its key, so
  *  both run after the load, on the merged row. */
-export function mergePatchUpdateLadder(gates: readonly RequiresStmtIR[]): GateCheck[] {
+export function mergePatchUpdateLadder(
+  gates: readonly RequiresStmtIR[],
+  readGate?: RequiresStmtIR,
+): GateCheck[] {
   const preLoad = (g: RequiresStmtIR): boolean =>
     g.maskWriteOf === undefined && !gateReadsRow(g) && !gateReadsParam(g);
-  return [
-    ...gates.filter(preLoad).map((gate) => ({ step: "requires" as const, gate })),
-    { step: "load" },
-    ...gates.filter((g) => !preLoad(g)).map((gate) => ({ step: "row-requires" as const, gate })),
-  ];
+  return readFirstOrder(
+    [
+      ...gates.filter(preLoad).map((gate) => ({ step: "requires" as const, gate })),
+      { step: "load" as const },
+      ...gates.filter((g) => !preLoad(g)).map((gate) => ({ step: "row-requires" as const, gate })),
+    ],
+    readGate,
+  );
 }
 
 /** One check the polymorphic base read (`GET /api/<bases>`, TPH `/{id}`)
@@ -365,6 +464,9 @@ export type LadderCheck = GateCheck | CanCheck | PredicateCheck | BodyCheck;
 export interface EntryRung {
   readonly step: GateStep;
   readonly gate?: ExprIR;
+  /** The gate's source text, where the plan (not the model) spells it: the
+   *  `read` rung's `find byId`. */
+  readonly source?: string;
 }
 
 /** A ladder as the rungs an entry carries: authentication first when the
@@ -373,16 +475,25 @@ export function entryRungs(ladder: readonly LadderCheck[], opts: { authn: boolea
   const rungs: EntryRung[] = opts.authn ? [{ step: "authn" }] : [];
   for (const c of ladder) {
     if (c.step === "undecided") rungs.push({ step: "row-requires" });
-    else if ("gate" in c) rungs.push({ step: c.step, gate: c.gate.expr });
-    else if ("pred" in c) rungs.push({ step: c.step, gate: c.pred });
+    else if ("gate" in c) {
+      rungs.push({
+        step: c.step,
+        gate: c.gate.expr,
+        ...(c.step === "read" ? { source: c.gate.source } : {}),
+      });
+    } else if ("pred" in c) rungs.push({ step: c.step, gate: c.pred });
     else rungs.push({ step: c.step });
   }
   return rungs;
 }
 
-/** True when `rungs` climb `GATE_ORDER` without stepping back. */
+/** True when `rungs` climb their order without stepping back: the read-first
+ *  order when a `read` rung opens the ladder, else `GATE_ORDER`. */
 export function rungsOrdered(rungs: readonly EntryRung[]): boolean {
-  return rungs.every((r, i) => i === 0 || gateRank(rungs[i - 1].step) <= gateRank(r.step));
+  const order = rungs.some((r) => r.step === "read") ? READ_FIRST_GATE_ORDER : GATE_ORDER;
+  return rungs.every(
+    (r, i) => i === 0 || order.indexOf(rungs[i - 1]!.step) <= order.indexOf(r.step),
+  );
 }
 
 /** Where a call in a body runs from, which decides the gates it owes.
@@ -521,16 +632,83 @@ export function callGatesUseCurrentUser(
  *  that reads `currentUser`. */
 export function bodyCallGatesUseCurrentUser(
   statements: readonly WorkflowStmtIR[],
-  ctx: Pick<BoundedContextIR, "aggregates">,
+  ctx: Pick<BoundedContextIR, "aggregates"> & Partial<BodyGateCtx>,
   door: CallDoor,
 ): boolean {
   let uses = false;
+  const addressed = ctx.repositories
+    ? addressedLoads(statements, { ...ctx, repositories: ctx.repositories }, door, "command")
+    : new Map<WorkflowStmtIR, RequiresStmtIR>();
   for (const top of statements) {
     walkWorkflowStmtsDeep(top, (s) => {
-      if (!uses && callGatesUseCurrentUser(s, ctx, door)) uses = true;
+      if (uses) return;
+      const read = addressed.get(s);
+      if ((read && stmtUsesCurrentUser(read)) || callGatesUseCurrentUser(s, ctx, door)) uses = true;
     });
   }
   return uses;
+}
+
+/** What a body's gates are read from: the aggregates and repositories, and the
+ *  deployable's order (`readsBeforeWrites`). */
+export type BodyGateCtx = Pick<BoundedContextIR, "aggregates" | "repositories"> &
+  Partial<Pick<BoundedContextIR, "readsBeforeWrites">>;
+
+/** The top-level by-id loads of a request-door command body whose row a later
+ *  call changes, with the read gate each owes on a read-first backend.  The
+ *  load a handler's own leading read gate already covers (enrichment puts one
+ *  ahead of a body that reads the aggregate) owes none. */
+function addressedLoads(
+  statements: readonly WorkflowStmtIR[],
+  ctx: BodyGateCtx,
+  door: CallDoor,
+  entry: BodyEntry,
+): Map<WorkflowStmtIR, RequiresStmtIR> {
+  const out = new Map<WorkflowStmtIR, RequiresStmtIR>();
+  if (door !== "request" || entry !== "command" || !ctx.readsBeforeWrites) return out;
+  statements.forEach((call, c) => {
+    if (call.kind !== "op-call" && call.kind !== "repo-delete") return;
+    const load = loadOf(statements, c);
+    if (!load || out.has(load)) return;
+    const gate = addressedReadGate(ctx, call.aggName);
+    if (!gate) return;
+    const covered = leadingGates(statements).some(
+      (g) => g.readGateOf === call.aggName || sameGate(g.expr, gate.expr),
+    );
+    if (!covered) out.set(load, gate);
+  });
+  return out;
+}
+
+/** The leading `requires` statements of a body. */
+function leadingGates(
+  statements: readonly WorkflowStmtIR[],
+): Extract<WorkflowStmtIR, { kind: "requires" }>[] {
+  const out: Extract<WorkflowStmtIR, { kind: "requires" }>[] = [];
+  for (const s of statements) {
+    if (s.kind !== "requires") break;
+    out.push(s);
+  }
+  return out;
+}
+
+const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);
+function sameGate(a: ExprIR, b: ExprIR): boolean {
+  return JSON.stringify(a, withoutOrigin) === JSON.stringify(b, withoutOrigin);
+}
+
+/** The by-id load, among the top-level statements before `call`, that binds
+ *  the row `call` changes. */
+function loadOf(
+  statements: readonly WorkflowStmtIR[],
+  call: number,
+): Extract<WorkflowStmtIR, { kind: "repo-let" }> | undefined {
+  const receiver = callReceiver(statements[call]!);
+  for (let l = call - 1; l >= 0; l--) {
+    const s = statements[l]!;
+    if (s.kind === "repo-let" && s.name === receiver) return s.op === "load" ? s : undefined;
+  }
+  return undefined;
 }
 
 /** A `requires` a body evaluates, with the predicate as written. */
@@ -544,16 +722,19 @@ export interface BodyGate {
  *  the gates each of its calls owes at `door` ({@link callGates}). */
 export function bodyRequires(
   statements: readonly WorkflowStmtIR[],
-  ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
+  ctx: BodyGateCtx,
   door: CallDoor,
   entry: BodyEntry,
 ): BodyGate[] {
   const out: BodyGate[] = [];
   const add = (g: { expr: ExprIR; source: string }) => out.push({ expr: g.expr, source: g.source });
+  const addressed = addressedLoads(statements, ctx, door, entry);
   for (const top of statements) {
     walkWorkflowStmtsDeep(top, (s) => {
       if (s.kind === "requires") add(s);
       for (const g of byIdReadGates(s, ctx, door, entry)) add(g);
+      const read = addressed.get(s);
+      if (read) add(read);
       for (const g of callGates(s, ctx, door)) add(g);
     });
   }
@@ -567,10 +748,7 @@ export function bodyRequires(
  *  (`routedErrorStatuses`) and its declared rules (`entrySurface`) both read
  *  this list, so a route that refuses a caller declares the 403 on every
  *  backend's document and the reference alike. */
-export function routedGates(
-  routed: RoutedHandler,
-  ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
-): BodyGate[] {
+export function routedGates(routed: RoutedHandler, ctx: BodyGateCtx): BodyGate[] {
   return bodyRequires(routed.handler.statements, ctx, "request", routed.kind);
 }
 
@@ -605,6 +783,12 @@ export interface HoistedGate {
  *      read the request and the loaded row only, and nothing between the load
  *      and the call can change the row (only `requires` / `precondition`
  *      statements sit between them).
+ *
+ *  On a read-first backend (`readsBeforeWrites`) the order is the one at the
+ *  top of the file: a load the body's calls then change first passes the row's
+ *  read gate (`beforeRead`, absent when the body's own leading read gate covers
+ *  it), and every hoistable gate of the calls runs right after the load, the
+ *  row-independent ones first.
  *
  *  Every other gate runs at its call, in `callGates` order.  An in-process
  *  body (a workflow or reactor) moves nothing: it has no request ladder.
@@ -703,10 +887,11 @@ const NO_HOISTS: readonly HoistedGate[] = [];
  *  serves no read of its own. */
 export function bodyGatePlan(
   statements: readonly WorkflowStmtIR[],
-  ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
+  ctx: BodyGateCtx,
   door: CallDoor,
   entry: BodyEntry = "command",
 ): BodyGatePlan {
+  const addressed = addressedLoads(statements, ctx, door, entry);
   const before = new Map<WorkflowStmtIR, HoistedGate[]>();
   const after = new Map<WorkflowStmtIR, HoistedGate[]>();
   // Keyed by call: one operation's gate objects are shared by all its calls.
@@ -740,7 +925,9 @@ export function bodyGatePlan(
         .every((s) => s.kind === "requires" || s.kind === "precondition");
       for (const gate of ladderGates(shaped.ladder, "requires")) {
         if (!argsRead(gate)) continue;
-        before.set(load, [...(before.get(load) ?? []), { gate, call }]);
+        // A call behind its row's read gate runs every write gate after the load.
+        const into = addressedReadGate(ctx, call.aggName) ? after : before;
+        into.set(load, [...(into.get(load) ?? []), { gate, call }]);
         move(call, gate);
       }
       if (!settled) return;
@@ -753,7 +940,11 @@ export function bodyGatePlan(
   }
   return {
     door,
-    beforeRead: (stmt) => byIdReadGates(stmt, ctx, door, entry),
+    beforeRead: (stmt) => {
+      const read = addressed.get(stmt);
+      const own = byIdReadGates(stmt, ctx, door, entry);
+      return read ? [...own, read] : own;
+    },
     beforeLoad: (stmt) => before.get(stmt) ?? NO_HOISTS,
     afterLoad: (stmt) => after.get(stmt) ?? NO_HOISTS,
     atCall: (stmt) => callGates(stmt, ctx, door).filter((g) => !moved.get(stmt)?.has(g)),
