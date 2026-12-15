@@ -59,7 +59,7 @@ system ShopEvo {
 
 migration "evolve-catalog" {
   Product.price -> unitPrice
-  Product.sku = "SEED"
-  Product.label = name
+  Product.sku := "SEED"
+  Product.label := name
   Stage.draft -> drafted
 }

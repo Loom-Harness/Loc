@@ -27,7 +27,7 @@ const MAKE_INTERVAL_ARG: Record<DurationUnit, string> = {
 // ---------------------------------------------------------------------------
 // ExprIR → Postgres scalar-SQL renderer (M-T2.3 data-migration surface).
 //
-// Renders a `migration`-block backfill expression (`Order.status = <expr>`)
+// Renders a `migration`-block backfill expression (`Order.status := <expr>`)
 // to the SQL text carried on a `backfillColumn` step's `valueSql`.  This is
 // deliberately NOT an `ExprTarget` implementation: that contract exists for
 // full-language backends; this is a small validated subset where most of the

@@ -1311,7 +1311,7 @@ function printMigration(node: import("../generated/ast.js").Migration): string {
       // ColumnStep — a rename (`renamedTo`; the owner an aggregate, or an enum for
       // a value rename) or a backfill (`value`).
       return s.value !== undefined
-        ? `${s.owner.$refText}.${s.field} = ${printExpr(s.value)}`
+        ? `${s.owner.$refText}.${s.field} := ${printExpr(s.value)}`
         : `${s.owner.$refText}.${s.field} -> ${s.renamedTo}`;
     }),
   );

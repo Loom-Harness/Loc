@@ -68,7 +68,7 @@ export interface LoomModel {
    *  schema on the qualified form) for the target's tables plus the
    *  owned-child cascade.  Empty when no table step is declared. */
   tableRenameIntents: TableRenameIntentIR[];
-  /** Backfill intents (M-T2.3) — lowered from `Agg.field = <expr>` steps in
+  /** Backfill intents (M-T2.3) — lowered from `Agg.field := <expr>` steps in
    *  a `migration` block.  Consumed only by the migration builder: a NOT-NULL
    *  `addColumn` (or NULL→NOT-NULL flip) with a matching backfill rewrites to
    *  the safe add-nullable → UPDATE → SET NOT NULL sequence WITHOUT the
@@ -176,7 +176,7 @@ export interface TableRenameIntentIR extends Sourced {
   toContext?: string;
 }
 
-/** One `Agg.field = <expr>` backfill step (M-T2.3) lowered from a `migration`
+/** One `Agg.field := <expr>` backfill step (M-T2.3) lowered from a `migration`
  *  block.  Unlike a rename's dead-side names, `field` names a LIVE field of
  *  `aggregate` (the newly-added / newly-required column); `value` is lowered
  *  in the aggregate's scope, so sibling fields appear as `this-prop` refs the

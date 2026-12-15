@@ -32,7 +32,7 @@ describe("a declaration in the wrong scope says where it belongs", () => {
       invocation: "ddd",
     });
     // Insert the migration block as the system's first member.
-    const src = starter.replace(/^(system \w+ \{\n)/m, `$1  migration "x" { Task.done = false }\n`);
+    const src = starter.replace(/^(system \w+ \{\n)/m, `$1  migration "x" { Task.done := false }\n`);
     const line = src.split("\n").findIndex((l) => l.includes("migration")) + 1;
     expect(await onlyError(src)).toBe(
       `${line}:3 'migration' declarations belong at the top level of the file, ` +
@@ -44,7 +44,7 @@ describe("a declaration in the wrong scope says where it belongs", () => {
     it("`migration` inside a context", async () => {
       expect(
         await onlyError(
-          `context Lib {\n  aggregate Task { done: bool }\n  migration "x" { Task.done = false }\n}`,
+          `context Lib {\n  aggregate Task { done: bool }\n  migration "x" { Task.done := false }\n}`,
         ),
       ).toBe(
         "3:3 'migration' declarations belong at the top level of the file, not inside " +
@@ -54,7 +54,7 @@ describe("a declaration in the wrong scope says where it belongs", () => {
 
     it("`migration` inside a subdomain points above the outermost block", async () => {
       const err = await onlyError(
-        `system S {\n  subdomain D {\n    context Lib { aggregate Task { done: bool } }\n    migration "x" { Task.done = false }\n  }\n}`,
+        `system S {\n  subdomain D {\n    context Lib { aggregate Task { done: bool } }\n    migration "x" { Task.done := false }\n  }\n}`,
       );
       expect(err).toContain("4:5 'migration' declarations belong at the top level of the file");
       expect(err).toContain("move it above `system S {`");

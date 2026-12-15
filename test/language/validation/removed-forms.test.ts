@@ -56,4 +56,18 @@ describe("removed forms", () => {
     const next = await parseString(src("persistedAs: eventLog"));
     expect(codes(next.diagnostics)).not.toContain("loom.removed-event-sourced");
   });
+
+  it("a migration backfill's `=` is refused with `:=` named", async () => {
+    const src = (op: string): string => `
+      system S { subdomain M { context C { aggregate Order { code: string  label: string } } } }
+      migration "fill" { Order.code ${op} label }
+    `;
+    const old = await parseString(src("="));
+    expect(codes(old.diagnostics)).toContain("loom.removed-backfill-equals");
+    expect(old.diagnostics.find((d) => d.code === "loom.removed-backfill-equals")?.message).toContain(
+      ":=",
+    );
+    const next = await parseString(src(":="));
+    expect(codes(next.diagnostics)).not.toContain("loom.removed-backfill-equals");
+  });
 });

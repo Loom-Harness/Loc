@@ -48,7 +48,7 @@ describe("backfill on a TPC base fans out to every concrete table", () => {
   it("moving a field up to the base backfills the concrete that lacked it", async () => {
     const sql = await lastGenerationSql([
       sys(tpc("label: string", "owner: string")),
-      sys(tpc("label: string  owner: string", ""), `migration "m" { Asset.owner = "it" }`),
+      sys(tpc("label: string  owner: string", ""), `migration "m" { Asset.owner := "it" }`),
     ]);
     // A constant: laid down as the add's column default, then dropped.
     expect(sql).toEqual([
@@ -60,7 +60,7 @@ describe("backfill on a TPC base fans out to every concrete table", () => {
   it("a new base field is backfilled on every concrete, reading each one's own columns", async () => {
     const sql = await lastGenerationSql([
       sys(tpc("label: string", "")),
-      sys(tpc("label: string  tag: string", ""), `migration "m" { Asset.tag = label + "-1" }`),
+      sys(tpc("label: string  tag: string", ""), `migration "m" { Asset.tag := label + "-1" }`),
     ]);
     for (const table of ["laptops", "phones"]) {
       // The fill and its NOT NULL proof are one lock-safe chunk per table.
@@ -79,7 +79,7 @@ describe("the concrete spelling of an inherited field names the base", () => {
 
   it("TPC: `Phone.owner` points at `Asset.owner`", async () => {
     const found = await diagnostics(
-      sys(tpc("label: string  owner: string", ""), `migration "m" { Phone.owner = "it" }`),
+      sys(tpc("label: string  owner: string", ""), `migration "m" { Phone.owner := "it" }`),
     );
     expect(found.map((d) => d.message)).toEqual([
       "'owner' is inherited by 'Phone' from 'Asset' — backfill it where it is declared: `Asset.owner = …` fills it in every table that stores it.",
@@ -88,7 +88,7 @@ describe("the concrete spelling of an inherited field names the base", () => {
 
   it("a field nobody in the chain declares keeps the plain unknown-field message", async () => {
     const found = await diagnostics(
-      sys(tpc("label: string", ""), `migration "m" { Phone.missing = "it" }`),
+      sys(tpc("label: string", ""), `migration "m" { Phone.missing := "it" }`),
     );
     expect(found.map((d) => d.message)).toEqual([
       "'missing' is not a field of aggregate 'Phone' — a backfill targets a live field (it names the newly-added column).",
@@ -117,7 +117,7 @@ ${migration}
       contracts("label: string?"),
       contracts(
         "label: string?  title: string",
-        `migration "m" { Contract.title = label ?? "untitled" }`,
+        `migration "m" { Contract.title := label ?? "untitled" }`,
       ),
     ]);
     expect(sql).toEqual([
@@ -138,7 +138,7 @@ ${migration}
     await expect(
       lastGenerationSql([
         contracts("label: string?"),
-        contracts("label: string?  title: string", `migration "m" { Contract.title = label }`),
+        contracts("label: string?  title: string", `migration "m" { Contract.title := label }`),
       ]),
     ).rejects.toThrow(/loom\.backfill-type-mismatch .*the value can be null/);
   });

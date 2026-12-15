@@ -9,7 +9,7 @@ EF class, an Ecto `.exs`, a Flyway file, a Python `.sql`) for one logical
 change, and breaks the "generated tree is disposable" invariant.
 
 **Decision.** Data migrations are **steps in the `migration` block** —
-backfill (`Agg.field = <expr>`) and raw `sql "…"` — validated, printed, and
+backfill (`Agg.field := <expr>`) and raw `sql "…"` — validated, printed, and
 ledgered like every other step, rendered once through the two shared
 renderers (`sql-pg.ts`, Ecto `execute/1`). No generated file is ever
 user-edited. The raw step's exactly-once semantics live in the snapshot
