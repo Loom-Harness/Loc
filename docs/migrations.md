@@ -1491,7 +1491,7 @@ parts FK to the shared base table. See [`inheritance.md`](inheritance.md).
 
 **Other persistence shapes.** `shape: document` → a `(id, data jsonb, version int)`
 triple; `shape: embedded` → a queryable root row with one JSONB column per
-containment; `persistedAs: eventLog` and `eventSourced` workflows → an append-only
+containment; `persistedAs: eventLog` and `persistedAs: eventLog` workflows → an append-only
 `<name>_events` stream keyed by `(stream_id, version)`. Correlation-bearing
 workflows get a state table; a durable channel adds the deployable's outbox
 (`__outbox` on node). A deployable hosting a context whose folds or workflow handlers can receive a durably

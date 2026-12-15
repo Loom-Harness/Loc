@@ -40,4 +40,20 @@ describe("removed forms", () => {
     const next = await parseString(src("where"));
     expect(codes(next.diagnostics)).not.toContain("loom.removed-retrieval-where-colon");
   });
+
+  it("a workflow's `eventSourced` is refused with `persistedAs: eventLog` named", async () => {
+    const src = (mark: string): string => `
+      system S { subdomain M { context C {
+        aggregate Order { code: string }
+        workflow Tally ${mark} { count: int }
+      } } }
+    `;
+    const old = await parseString(src("eventSourced"));
+    expect(codes(old.diagnostics)).toContain("loom.removed-event-sourced");
+    expect(old.diagnostics.find((d) => d.code === "loom.removed-event-sourced")?.message).toContain(
+      "persistedAs: eventLog",
+    );
+    const next = await parseString(src("persistedAs: eventLog"));
+    expect(codes(next.diagnostics)).not.toContain("loom.removed-event-sourced");
+  });
 });

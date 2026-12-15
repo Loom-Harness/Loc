@@ -323,7 +323,7 @@ system DevPlatform {
             }
 
             // Event-sourced saga — OnDecl + Apply + create-by-correlation.
-            workflow ArchivalTracker eventSourced {
+            workflow ArchivalTracker persistedAs: eventLog {
                 project: Project id      // correlation field → stream key
                 archivedCount: int       // folded state
 

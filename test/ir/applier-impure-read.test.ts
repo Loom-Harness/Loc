@@ -26,7 +26,7 @@ system Ledger {
     repository Accounts for Account { }
     event Opened { account: Account id, ref: Owner id }
     event Paid { ref: Owner id, amount: int }
-    workflow Tally eventSourced {
+    workflow Tally persistedAs: eventLog {
       ownerId: Owner id
       count: int
       apply(paid: Paid) { ${wfApplier} }

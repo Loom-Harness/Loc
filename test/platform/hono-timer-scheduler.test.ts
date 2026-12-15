@@ -19,7 +19,7 @@ system Reaping {
       event SweepRan  { sweep: Sweep id, at: datetime }
       event HealthTick { at: datetime }
       channel Ticks { carries: SweepTick }
-      workflow SweepRun eventSourced {
+      workflow SweepRun persistedAs: eventLog {
         sweep: Sweep id
         firedAt: datetime
         create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }

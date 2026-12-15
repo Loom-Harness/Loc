@@ -43,7 +43,7 @@ system R {
       }
       event Opened { clm: Clm id, kind: A.Kind }
       channel L { carries: Opened  delivery: broadcast  retention: ephemeral }
-      workflow Track eventSourced {
+      workflow Track persistedAs: eventLog {
         clm: Clm id
         kind: A.Kind
         n: int

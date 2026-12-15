@@ -526,7 +526,7 @@ describe("fix-hints", () => {
     expect(d?.fixHint).toBeUndefined();
   });
 
-  it("workflow-applier-on-non-event-sourced: inserts `eventSourced` (round-trip clean)", async () => {
+  it("workflow-applier-on-non-event-sourced: inserts `persistedAs: eventLog` (round-trip clean)", async () => {
     const fixed = await closesTheLoop(
       `context Core {
   aggregate Job persistedAs: eventLog {
@@ -546,6 +546,6 @@ describe("fix-hints", () => {
       "loom.workflow-applier-on-non-event-sourced",
       { kind: "insert-decl", op: "insert" },
     );
-    expect(fixed).toContain("workflow Counter eventSourced {");
+    expect(fixed).toContain("workflow Counter persistedAs: eventLog {");
   });
 });

@@ -37,7 +37,7 @@ system EsWorkflowBody {
       // folds the billed amount from its own event, and records a note only
       // when the order carries one.  An order over the
       // limit is refused AFTER it was marked.
-      workflow Billing eventSourced {
+      workflow Billing persistedAs: eventLog {
         orderId: Order id
         billed: int
         noted: bool

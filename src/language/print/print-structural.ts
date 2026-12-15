@@ -1018,7 +1018,7 @@ function printLoadPath(node: import("../generated/ast.js").LoadPath): string {
 
 function printWorkflow(node: Workflow): string {
   // A2-S5f: members-only body, no header params.
-  const es = node.eventSourced ? " eventSourced" : "";
+  const es = node.eventSourced ? " persistedAs: eventLog" : "";
   let head = `workflow ${node.name}${es}`;
   if (node.transactional) {
     head += node.isolation ? ` transactional(${node.isolation})` : " transactional";

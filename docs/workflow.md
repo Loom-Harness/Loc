@@ -433,7 +433,7 @@ Rules (all compile-time errors):
 | `: T` needs a terminal `return`; a `return` needs `: T` | `loom.workflow-return-missing` / `loom.workflow-return-untyped` |
 | `return` is the last top-level statement — or, for `T or E`, the last statement of every arm of a terminal `match`, reading no arm-local `let` | `loom.workflow-return-not-last` |
 | Only the create the `POST` serves — not `create(e: E) by …`, not a named create beside the unnamed one | `loom.workflow-return-no-caller` |
-| Not on an `eventSourced` workflow (its create may only `emit`) | `loom.workflow-return-event-sourced` |
+| Not on an `persistedAs: eventLog` workflow (its create may only `emit`) | `loom.workflow-return-event-sourced` |
 
 ### `return this` — the instance state
 
@@ -829,7 +829,7 @@ supplied:
 
 ## Stateless reactions
 
-A workflow that declares no state field keeps no instance, so its `on(e: Event)` handlers run directly: one body run per event, each in its own transaction, with no `by`, no starter, no state table, no instance routes and no command route. `by`, a header `requires`, `eventSourced` and `apply` on such a workflow are refused, each naming the state field that would make it stateful. Events carry no key here, so two events run concurrently; make the body safe to repeat. Full description and generated output: [`language-reference/13-workflows.md`](language-reference/13-workflows.md#stateless-reactions).
+A workflow that declares no state field keeps no instance, so its `on(e: Event)` handlers run directly: one body run per event, each in its own transaction, with no `by`, no starter, no state table, no instance routes and no command route. `by`, a header `requires`, `persistedAs: eventLog` and `apply` on such a workflow are refused, each naming the state field that would make it stateful. Events carry no key here, so two events run concurrently; make the body safe to repeat. Full description and generated output: [`language-reference/13-workflows.md`](language-reference/13-workflows.md#stateless-reactions).
 
 ```ddd
 workflow ShipOnPlacement {
@@ -1043,7 +1043,7 @@ commandHandler close(orderId: Order id) {
 
 A continuation
 that a `commandHandler` cannot express — one that reads the workflow's own
-state or helpers, belongs to an `eventSourced` workflow, or needs a `requires`
+state or helpers, belongs to an `persistedAs: eventLog` workflow, or needs a `requires`
 gate (a `commandHandler` takes none; gate the aggregate operation it calls) —
 is modelled as an aggregate `operation` (the aggregate owns the
 state transition, and the operation gets a route on every backend), or as a

@@ -38,7 +38,7 @@ system FulfillmentSys {
       // Event-sourced saga: started by OrderPlaced, accrues paid amounts and a
       // cancellation flag through its OWN emitted events (every emit is folded
       // by an apply(...)).  The reactor reads folded state in a precondition.
-      workflow OrderFulfillment eventSourced {
+      workflow OrderFulfillment persistedAs: eventLog {
         orderId: Order id          // correlation field → stream key
         paid: int                  // folded state
         cancelled: bool

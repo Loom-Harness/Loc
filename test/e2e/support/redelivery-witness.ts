@@ -6,7 +6,7 @@
 //
 // Fixture contract (the same in every leg): the consumer deployable hosts
 // `workflow Fulfil { create(p: OrderPlaced) by p.order { Shipment.create
-// … } }` and the event-sourced `workflow Track eventSourced { create(p:
+// … } }` and the event-sourced `workflow Track persistedAs: eventLog { create(p:
 // OrderPlaced) by p.order { emit Tracked … } }` — two consumers of one event,
 // claiming under two keys — wired to the producer's durable channel at
 // `address`, and serves `/api/shipments`.  Each case counts both effects: the

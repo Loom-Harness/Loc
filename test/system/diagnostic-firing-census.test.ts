@@ -1412,7 +1412,7 @@ system WFN {
     repository Orders for Order
     event Started { order: Order id }
     event Added { order: Order id, sku: string }
-    workflow Track eventSourced {
+    workflow Track persistedAs: eventLog {
       orderId: Order id
       last: string
       create(p: Started) by p.order { emit Added { order: p.order, sku: "x" } }
@@ -4056,6 +4056,12 @@ system S {
     }
   } }
 }`,
+  // Written with `eventSourced` on purpose: this fixture proves the old spelling is refused.
+  "loom.removed-event-sourced":
+    "system S { subdomain M { context C {\n" +
+    "  aggregate Order { code: string }\n" +
+    "  workflow Tally eventSourced {\n    count: int\n  }\n} } }",
+
   // The dropped spelling still parses so the error lands on the keyword; the old
   // spelling (`where:`) is the point of this fixture, so keep it as written.
   "loom.removed-retrieval-where-colon":
@@ -6012,7 +6018,7 @@ system S {
 system EsNoKey {
   subdomain S { context C {
     event Recorded { code: string, count: int }
-    workflow Tracker eventSourced {
+    workflow Tracker persistedAs: eventLog {
       code: string
       archivedCount: int
       create(c: string) { emit Recorded { code: c, count: 1 } }
@@ -6193,7 +6199,7 @@ system S {
         emit Opened { account: n }
         return n
       }`,
-    " eventSourced",
+    " persistedAs: eventLog",
   ),
   // A `: T` with no `return` — nothing to answer the declared 200 with.
   "loom.workflow-return-missing": workflowResult(`

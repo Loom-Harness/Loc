@@ -77,7 +77,7 @@ function replaceNode(node: AstNode, source: string, summary: string): JsonFixHin
 
 /** A `header-end` insert: put `source` just before the declaration's opening
  *  `{` — the slot every header clause lives in (`persistedAs: eventLog`,
- *  `inheritanceUsing: ownTable`, `eventSourced`). */
+ *  `inheritanceUsing: ownTable`, `persistedAs: eventLog`). */
 function headerInsert(node: AstNode, source: string, summary: string): JsonFixHint | undefined {
   const target = addressOf(node);
   if (!target) return undefined;
@@ -260,12 +260,12 @@ const PROVIDERS: Record<string, FixHintProvider> = {
     return headerInsert(agg, "persistedAs: eventLog", "Make the aggregate event-sourced.");
   },
 
-  // The workflow twin: `apply(...)` in a workflow that isn't `eventSourced` →
+  // The workflow twin: `apply(...)` in a workflow that isn't event-sourced →
   // add the marker to the workflow header.
   "loom.workflow-applier-on-non-event-sourced": (_d, _doc, node) => {
     const wf = AstUtils.getContainerOfType(node, isWorkflow);
     if (!wf || wf.eventSourced || !headerInsertSafe(wf)) return undefined;
-    return headerInsert(wf, "eventSourced", "Make the workflow event-sourced.");
+    return headerInsert(wf, "persistedAs: eventLog", "Make the workflow event-sourced.");
   },
 
   // `token status: Status?` → `token status: Status`.  A `token` field is

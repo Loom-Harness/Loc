@@ -484,7 +484,7 @@ system D {
           event OrderPlaced { order: Order id }
           event Paid { order: Order id }
           channel Lifecycle { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
-          workflow W eventSourced {
+          workflow W persistedAs: eventLog {
             orderId: Order id
             amount: int
             create(p: OrderPlaced) by p.order { emit Paid { order: p.order } }

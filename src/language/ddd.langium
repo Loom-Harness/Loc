@@ -1702,7 +1702,7 @@ fragment IgnoringClause:
 // call) but the validator restricts mutation forms (`:=`, `+=`, `-=`)
 // to operation bodies only.
 Workflow:
-    'workflow' name=ID (eventSourced?='eventSourced')?
+    'workflow' name=ID (legacyEventSourced?='eventSourced' | 'persistedAs' ':' eventSourced?='eventLog')?
         (transactional?='transactional' ('(' isolation=IsolationLevel ')')?)?
     // The instance-READ gate, on the declaration header like every other gate
     // in the language (`operation … requires`, `projection … requires`).  It guards `GET /workflows/<wf>/instances` and

@@ -1070,7 +1070,7 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
   repository Orders for Order { }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
-  workflow Tally eventSourced {
+  workflow Tally persistedAs: eventLog {
     orderId: Order id
     total: int
     create(p: OrderPlaced) by p.order { emit PaymentRegistered { order: p.order, amount: 0 } }

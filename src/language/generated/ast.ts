@@ -4761,6 +4761,7 @@ export interface Workflow extends langium.AstNode {
     eventSourced: boolean;
     gate?: Expression;
     isolation?: IsolationLevel;
+    legacyEventSourced: boolean;
     members: Array<WorkflowMember>;
     name: string;
     transactional: boolean;
@@ -4771,6 +4772,7 @@ export const Workflow = {
     eventSourced: 'eventSourced',
     gate: 'gate',
     isolation: 'isolation',
+    legacyEventSourced: 'legacyEventSourced',
     members: 'members',
     name: 'name',
     transactional: 'transactional'
@@ -8849,6 +8851,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 isolation: {
                     name: Workflow.isolation,
+                    optional: true
+                },
+                legacyEventSourced: {
+                    name: Workflow.legacyEventSourced,
+                    defaultValue: false,
                     optional: true
                 },
                 members: {

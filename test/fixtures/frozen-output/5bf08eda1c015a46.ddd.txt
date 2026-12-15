@@ -20,7 +20,7 @@ system Collide {
       event Done { order: Order id, amount: int }
       channel L { carries: [OrderBumped, Ping, Pong, Done]  delivery: broadcast  retention: ephemeral }
 
-      workflow Tally eventSourced {
+      workflow Tally persistedAs: eventLog {
         orderId: Order id
         total: int
         create(state: Ping) by state.order { emit Pong { order: state.order, amount: state.amount } }
@@ -31,7 +31,7 @@ system Collide {
         apply(p: Pong) { total := total + p.amount }
       }
 
-      workflow Echo eventSourced {
+      workflow Echo persistedAs: eventLog {
         orderId: Order id
         total: int
         create(events: Pong) by events.order {

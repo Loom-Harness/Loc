@@ -204,7 +204,7 @@ describe("workflow own-state assignment — validation", () => {
             repository Orders for Order {}
             event OrderPlaced { order: Order id, at: datetime }
             channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
-            workflow OrderFulfillment eventSourced {
+            workflow OrderFulfillment persistedAs: eventLog {
               orderId: Order id
               attempts: int
               create(p: OrderPlaced) by p.order { attempts := 1 }

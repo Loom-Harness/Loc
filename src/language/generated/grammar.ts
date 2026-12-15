@@ -12807,13 +12807,40 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             }
           },
           {
-            "$type": "Assignment",
-            "feature": "eventSourced",
-            "operator": "?=",
-            "terminal": {
-              "$type": "Keyword",
-              "value": "eventSourced"
-            },
+            "$type": "Alternatives",
+            "elements": [
+              {
+                "$type": "Assignment",
+                "feature": "legacyEventSourced",
+                "operator": "?=",
+                "terminal": {
+                  "$type": "Keyword",
+                  "value": "eventSourced"
+                }
+              },
+              {
+                "$type": "Group",
+                "elements": [
+                  {
+                    "$type": "Keyword",
+                    "value": "persistedAs"
+                  },
+                  {
+                    "$type": "Keyword",
+                    "value": ":"
+                  },
+                  {
+                    "$type": "Assignment",
+                    "feature": "eventSourced",
+                    "operator": "?=",
+                    "terminal": {
+                      "$type": "Keyword",
+                      "value": "eventLog"
+                    }
+                  }
+                ]
+              }
+            ],
             "cardinality": "?"
           },
           {

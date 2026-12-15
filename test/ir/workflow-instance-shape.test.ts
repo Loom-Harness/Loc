@@ -64,7 +64,7 @@ describe("workflow instanceWireShape enrichment", () => {
         aggregate Order { total: int }
         enum FulfillmentStatus { Pending, Shipped }
         event PaymentReceived { order: Order id, amount: int }
-        workflow Fulfillment eventSourced {
+        workflow Fulfillment persistedAs: eventLog {
           orderId: Order id
           status: FulfillmentStatus
           amountPaid: int

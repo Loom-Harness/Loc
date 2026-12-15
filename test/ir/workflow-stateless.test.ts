@@ -65,11 +65,11 @@ describe("stateless reactions — field-less workflow with only `on` handlers", 
 
   it("`eventSourced` is refused, naming what would make it stateful", async () => {
     const { diags } = await check(
-      `workflow Ship eventSourced { on(e: OrderPaid) { let o = Order.create(ref: "x") } }`,
+      `workflow Ship persistedAs: eventLog { on(e: OrderPaid) { let o = Order.create(ref: "x") } }`,
     );
     const d = errs(diags).find((x) => x.code === "loom.workflow-correlation-required");
     expect(d?.message).toContain("declares no state field");
-    expect(d?.message).toContain("drop 'eventSourced'");
+    expect(d?.message).toContain("drop 'persistedAs: eventLog'");
   });
 
   it("a header `requires` is refused", async () => {
