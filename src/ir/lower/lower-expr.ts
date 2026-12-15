@@ -1168,29 +1168,13 @@ function applySuffixToRecv(
     // declaration, resolved against the api's derived operation set.  An
     // unknown operation falls through, and the IR validator names it.
     if (env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
-      const apiOps = findApiOperations(recv.name);
-      const opDef = apiOps?.find((o) => o.id === ms.member);
-      if (opDef) {
-        const callIR: ExprIR = {
-          kind: "call",
-          callKind: "page-api-op",
-          name: ms.member,
-          args,
-          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
-          pageApiOp: {
-            apiName: recv.name,
-            operationId: opDef.id,
-            method: opDef.method,
-            path: opDef.path,
-            params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
-            errorStatuses: [...opDef.errorStatuses],
-            kind: opDef.kind,
-            aggregate: opDef.aggregate,
-            verb: pageApiVerb(opDef),
-          },
+      const call = pageApiOpCall(recv.name, ms.member, args, argNames);
+      if (call) {
+        const op = findApiOperations(recv.name)?.find((o) => o.id === ms.member);
+        return {
+          recv: call,
+          recvType: op?.responseType ?? { kind: "primitive", name: "string" },
         };
-        const resultType: TypeIR = opDef.responseType ?? { kind: "primitive", name: "string" };
-        return { recv: callIR, recvType: resultType };
       }
     }
     if (recv.kind === "ref" && recv.refKind === "resource" && recv.resourceApiName) {
@@ -3661,4 +3645,35 @@ function pageApiVerb(op: ApiOperationIR): string {
     case "find":
       return op.find?.name ?? op.id;
   }
+}
+
+/** `<Api>.<operationId>(args)` from a page or component body, resolved against
+ *  the api's operation set; undefined when `api` is no indexed api or routes no
+ *  operation of that name. */
+export function pageApiOpCall(
+  api: string,
+  operationId: string,
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+): ExprIR | undefined {
+  const opDef = findApiOperations(api)?.find((o) => o.id === operationId);
+  if (!opDef) return undefined;
+  return {
+    kind: "call",
+    callKind: "page-api-op",
+    name: operationId,
+    args,
+    ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+    pageApiOp: {
+      apiName: api,
+      operationId: opDef.id,
+      method: opDef.method,
+      path: opDef.path,
+      params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+      errorStatuses: [...opDef.errorStatuses],
+      kind: opDef.kind,
+      aggregate: opDef.aggregate,
+      verb: pageApiVerb(opDef),
+    },
+  };
 }

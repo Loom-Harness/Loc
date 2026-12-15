@@ -98,6 +98,17 @@ describe("a page's call on an api operation", () => {
     expect(await codes("NotesApi.createNote()")).toEqual(["loom.api-call-argument"]);
   });
 
+  it("refuses a write whose result the action drops", async () => {
+    const src = system('NotesApi.createNote(title: "x")').replace(
+      'action go() { match await NotesApi.createNote(title: "x") { } }',
+      'action go() { NotesApi.createNote(title: "x") }',
+    );
+    const found = validateLoomModel(await lowered(src)).map((d) => d.code);
+    expect(found).toContain("loom.api-call-unmatched");
+    // The same call as the subject of a `match await` is matched.
+    expect(await codes('NotesApi.createNote(title: "x")')).not.toContain("loom.api-call-unmatched");
+  });
+
   it("refuses an api the page's backend does not serve (the planted leak)", async () => {
     expect(await codes('TasksApi.createTask(name: "x")')).toEqual(["loom.api-call-unserved"]);
   });
