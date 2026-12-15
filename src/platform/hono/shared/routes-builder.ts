@@ -31,6 +31,8 @@ import {
 } from "../../../generator/_symbols/plan.js";
 import {
   FILE_REF_ZOD,
+  isNullishZod,
+  nullishZod,
   tsInstantWire,
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
@@ -2648,8 +2650,8 @@ export function emitResponseDtoSchema(
       // takes, so the OpenAPI required set agrees with the other backends
       // (a nullable property is not required on any of them).
       const z = zodForResponse(wf.type, wf.optional);
-      const masked = wf.maskUnless !== undefined && !z.endsWith(".nullish()") ? ".nullish()" : "";
-      lines.push(`  ${wf.name}: ${z}${masked},`);
+      const masked = wf.maskUnless !== undefined && !isNullishZod(z) ? nullishZod(z) : z;
+      lines.push(`  ${wf.name}: ${masked},`);
     }
   }
   // (M-T6.12) No trailing `<field>_provenance` sibling any more: the lineage
@@ -2883,7 +2885,7 @@ export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "b
     const inner = peelNullable(t);
     const innerContext =
       context === "create-body" && wireTypeInfo(inner, "request").isCollection ? "body" : context;
-    return `${zodFor(inner, innerContext)}.nullish()`;
+    return nullishZod(zodFor(inner, innerContext));
   }
   if (info.isCollection) {
     const arr = `z.array(${zodFor(peelCollection(t), context)})`;
@@ -2985,12 +2987,12 @@ export function zodForResponse(t: TypeIR, optional: boolean): string {
   // only add it for an `optional` field whose type isn't already nullable,
   // so an optional `T?` field doesn't emit `.nullish().nullish()`.
   const alreadyNullable = wireTypeInfo(t, "response").isNullable;
-  return optional && !alreadyNullable ? `${z}.nullish()` : z;
+  return optional && !alreadyNullable ? nullishZod(z) : z;
 }
 
 export function zodForResponseInner(t: TypeIR): string {
   const info = wireTypeInfo(t, "response");
-  if (info.isNullable) return `${zodForResponseInner(peelNullable(t))}.nullish()`;
+  if (info.isNullable) return nullishZod(zodForResponseInner(peelNullable(t)));
   if (info.isCollection) return `z.array(${zodForResponseInner(peelCollection(t))})`;
   switch (info.refKind) {
     case "primitive":

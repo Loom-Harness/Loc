@@ -20,7 +20,7 @@ export type OpenApiDoc = {
 const PROBE = `import { writeFileSync } from "node:fs";
 const { createApp } = await import("./host/app.ts");
 const app = createApp({} as never);
-const res = await app.request("/openapi.json");
+const res = await app.request("/openapi.json", { headers: { authorization: "Bearer probe-scrape-token" } });
 writeFileSync("openapi-out.json", await res.text());
 `;
 
@@ -55,7 +55,7 @@ export async function withHonoProject<T>(
 function cleanEnv(env: Record<string, string>): NodeJS.ProcessEnv {
   const base = { ...process.env };
   for (const k of Object.keys(base)) if (k.startsWith("OIDC_")) delete base[k];
-  return { ...base, ...env };
+  return { ...base, SCRAPE_TOKEN: "probe-scrape-token", ...env };
 }
 
 /** Read the document a project's `createApp({})` serves, with no env but `env`. */
