@@ -77,6 +77,7 @@ const SHIPPED: Record<string, string[] | null> = {
     "awaited",
     "callKind",
     "name",
+    "pageApiOp",
     "resourceOp",
     "resultType",
     "storeAction",
@@ -134,6 +135,7 @@ const SHIPPED: Record<string, string[] | null> = {
   MenuSectionIR: ["label", "links"],
   MessageIR: ["key", "text"],
   NamedExpr: ["name", "value"],
+  PageApiOp: ["apiName", "errorStatuses", "kind", "method", "operationId", "params", "path"],
   PageIR: [
     "actions",
     "area",

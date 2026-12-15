@@ -1130,6 +1130,33 @@ function applySuffixToRecv(
     // type rather than the untyped `json` the `get`/`post` verbs yield.
     // Checked BEFORE the verb registry: an api-bound resource has no verb
     // vocabulary, and falling through would silently produce an untyped call.
+    // `<Api>.<operation>(args)` in a page or component body: a call on an api
+    // declaration, resolved against the api's derived operation set.  An
+    // unknown operation falls through, and the IR validator names it.
+    if (env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
+      const apiOps = findApiOperations(recv.name);
+      const opDef = apiOps?.find((o) => o.id === ms.member);
+      if (opDef) {
+        const callIR: ExprIR = {
+          kind: "call",
+          callKind: "page-api-op",
+          name: ms.member,
+          args,
+          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+          pageApiOp: {
+            apiName: recv.name,
+            operationId: opDef.id,
+            method: opDef.method,
+            path: opDef.path,
+            params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+            errorStatuses: [...opDef.errorStatuses],
+            kind: opDef.kind,
+          },
+        };
+        const resultType: TypeIR = opDef.responseType ?? { kind: "primitive", name: "string" };
+        return { recv: callIR, recvType: resultType };
+      }
+    }
     if (recv.kind === "ref" && recv.refKind === "resource" && recv.resourceApiName) {
       const ops = findApiOperations(recv.resourceApiName);
       const opDef = ops?.find((o) => o.id === ms.member);

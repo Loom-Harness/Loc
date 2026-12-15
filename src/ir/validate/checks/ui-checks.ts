@@ -203,6 +203,9 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         ...(ui.channelParams ?? []).map((p) => p.name),
         ...aggNames,
         ...workflowNames,
+        // An api declaration heads a page's operation call; `loom.api-call-*`
+        // judges the operation.
+        ...sys.apis.map((a) => a.name),
         "Views",
       ]);
       // UI extern-function names (`function f(…) extern from "…"`) — a bare
