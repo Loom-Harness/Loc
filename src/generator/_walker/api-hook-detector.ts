@@ -66,6 +66,10 @@ export interface DetectedApiCall {
    *                            `operation` is `read` — a projection read takes
    *                            no operation, since the projection IS the row. */
   kind: "aggregate" | "workflow-instance" | "projection";
+  /** The instance an operation call acts on, when the call names it
+   *  (`SalesApi.shipOrder(id: o.id, …)`); absent when the page's route id
+   *  does.  `args` then holds the operation's own parameters only. */
+  instanceId?: ExprIR;
 }
 
 /** Detector context — the minimum subset of `WalkContext` the
@@ -108,11 +112,28 @@ export function tryDetectApiHook(
   // positional order the aggregate-rooted read hooks take.
   if (expr.kind === "call" && expr.callKind === "page-api-op") {
     const op = expr.pageApiOp;
-    if (op.kind !== "getById" && op.kind !== "find") return null;
+    if (op.kind !== "getById" && op.kind !== "find" && op.kind !== "operation") return null;
     const names = expr.argNames ?? [];
+    const argOf = (name: string): ExprIR | undefined => {
+      const i = names.indexOf(name);
+      return i >= 0 ? expr.args[i] : undefined;
+    };
+    if (op.kind === "operation") {
+      const instanceId = argOf("id");
+      const args = op.params.flatMap((p) => {
+        const a = p.name === "id" ? undefined : argOf(p.name);
+        return a ? [a] : [];
+      });
+      return {
+        aggregateName: op.aggregate,
+        operation: op.verb,
+        args,
+        kind: "aggregate",
+        ...(instanceId ? { instanceId } : {}),
+      };
+    }
     const args = op.params.flatMap((p) => {
-      const i = names.indexOf(p.name);
-      const a = i >= 0 ? expr.args[i] : undefined;
+      const a = argOf(p.name);
       return a ? [a] : [];
     });
     return { aggregateName: op.aggregate, operation: op.verb, args, kind: "aggregate" };

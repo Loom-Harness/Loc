@@ -43,3 +43,64 @@ describe("a page read through an api operation", () => {
     expect(viaApi).toBe(await page("/p/:id", "Sales.Order.byId(id)"));
   });
 });
+
+// A write: the call names its instance, and the page renders what the
+// aggregate-shaped `match await` on the route id renders.
+const WRITE = (subject: string, route = "/orders/:id", state = "") => `
+  error Failed { reason: string }
+  system Shop {
+    api SalesApi from Sales { httpStatus Failed -> 422 }
+    subdomain Sales {
+      context Ordering {
+        aggregate Order {
+          code: string
+          operation placeOrder(): Order or Failed {
+            return Failed { reason: code }
+          }
+        }
+        repository Orders for Order { }
+      }
+    }
+    storage primarySql { type: postgres }
+    resource orderingState { for: Ordering, kind: state, use: primarySql }
+    ui Web {
+      api Sales: SalesApi
+      page OrderDetail {
+        route: "${route}"
+        state { message: string = ""${state} }
+        action submit() {
+          match await ${subject} {
+            Order o => { message := o.code }
+            Failed f => { message := f.reason }
+          }
+        }
+        body: Stack { Button { "Place", onClick: submit } }
+      }
+    }
+    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], serves: SalesApi, port: 3000 }
+    deployable web { platform: web, design: shadcn, targets: api, ui: Web { Sales: api }, port: 3001 }
+  }
+`;
+
+describe("a page write through an api operation", () => {
+  it("renders the awaited operation as the aggregate-shaped one does", async () => {
+    const viaApi = (await generateSystemFiles(WRITE("SalesApi.placeOrderOrder(id: id)"))).get(
+      "web/src/pages/order_detail.tsx",
+    );
+    expect(viaApi).toBeDefined();
+    const viaAggregate = (await generateSystemFiles(WRITE("Sales.Order.placeOrder()"))).get(
+      "web/src/pages/order_detail.tsx",
+    );
+    expect(viaApi).toBe(viaAggregate);
+  });
+
+  it("binds the instance the call names, not the page's route id", async () => {
+    const files = await generateSystemFiles(
+      WRITE("SalesApi.placeOrderOrder(id: chosen)", "/orders", "  chosen: Order id?"),
+    );
+    const page = files.get("web/src/pages/order_detail.tsx") ?? "";
+    // Absence: a page with no route id reads no `useParams`, and the hook is bound to the state field.
+    expect(page).not.toContain("useParams");
+    expect(page).toContain("usePlaceOrderOrder(chosen");
+  });
+});
