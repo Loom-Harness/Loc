@@ -92,6 +92,13 @@ const ALLOWLIST = new Set<string>([
   // which showcase.ddd does not declare (see the tenancy entry below); the
   // corpus fixture tenant-scope.ddd and its wire golden exercise it on node.
   "AsTenantStmt",
+  // A deployable's `tenant:` source and a test's `in { org }` line name an org
+  // of a tenant registry, which showcase.ddd does not declare; the corpus
+  // fixtures tenant-source.ddd and tenant-source-path.ddd and their wire
+  // goldens exercise them on node.
+  "TenantSource",
+  "TestOrgContext",
+  "TestInEntry",
   // No stdlib macro declares an `int` parameter, and macros cannot be defined
   // in `.ddd` source — so this macro-argument kind is unreachable from ANY
   // `.ddd` fixture.  Unreachable by construction, not a coverage gap.
