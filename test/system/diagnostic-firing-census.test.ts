@@ -3073,6 +3073,27 @@ system S {
   } }
 }
 migration "fill-code" { Order.code = label.toUpper() }`,
+  // Two contexts on one database whose references hold a foreign key into each
+  // other: neither chain can create its tables first.
+  "loom.migration-fk-cycle": `
+system S {
+  subdomain Sub {
+    context A with scaffoldHandlers {
+      aggregate Left with crudish { right: B.Right id? }
+      repository Lefts for Left
+    }
+    context B with scaffoldHandlers {
+      aggregate Right with crudish { left: A.Left id? }
+      repository Rights for Right
+    }
+  }
+  api Api with scaffoldApi(of: Sub)
+  storage pg { type: postgres }
+  resource aState { for: A, kind: state, use: pg }
+  resource bState { for: B, kind: state, use: pg }
+  deployable d { platform: node contexts: [A, B] dataSources: [aState, bState] serves: Api port: 3000 }
+}`,
+
   "loom.migration-move-across-databases": `
 system S {
   subdomain D1 { context A { aggregate Keep with crudish { name: string }  repository Keeps for Keep } }
