@@ -755,7 +755,7 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
   subdomain S {
     context O with scaffoldHandlers {
       enum CardNetwork { Visa, Mastercard, Amex }
-      abstract aggregate PaymentMethod inheritanceUsing: ${layout} {
+      abstract aggregate PaymentMethod {
         holderName: string
         last4: string
       }
@@ -775,7 +775,7 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, inheritanceUsing: { PaymentMethod: ${layout} } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -1462,7 +1462,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
     context O with scaffoldHandlers {
       enum CardNetwork { Visa, Mastercard, Amex }
       valueObject Cost { amount: int  currency: string }
-      abstract aggregate PaymentMethod inheritanceUsing: ${layout} {
+      abstract aggregate PaymentMethod {
         holderName: string
         last4: string
       }
@@ -1483,7 +1483,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, inheritanceUsing: { PaymentMethod: ${layout} } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -1700,7 +1700,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
 // asserting only the relational shape would have missed three of the four.
 // ---------------------------------------------------------------------------
 describe("mikroorm — a `mask unless` repository imports the User its signature names", () => {
-  const masked = (header: string) => `system M {
+  const masked = (header: string, layout = "") => `system M {
   user { id: guid  role: string  permissions: string[] }
   api A with scaffoldApi(of: S)
   subdomain S {
@@ -1716,7 +1716,7 @@ describe("mikroorm — a `mask unless` repository imports the User its signature
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg${layout} }
   deployable api {
     platform: node { persistence: mikroorm }
     contexts: [O]
@@ -1759,8 +1759,8 @@ describe("mikroorm — a `mask unless` repository imports the User its signature
 
   const CASES: [string, string][] = [
     ["relational", masked("with crudish")],
-    ["shape: document", masked("shape: document, with crudish")],
-    ["shape: embedded", masked("shape: embedded, with crudish")],
+    ["shape: document", masked("with crudish", ", shape: { Doc: document }")],
+    ["shape: embedded", masked("with crudish", ", shape: { Doc: embedded }")],
     ["persistedAs: eventLog", MASKED_ES],
   ];
 

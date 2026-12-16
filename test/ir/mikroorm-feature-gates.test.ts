@@ -30,7 +30,13 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 /** A one-context system whose `platform:` clause and context body are the
  *  variables — so the mikroorm and drizzle legs of each case are the SAME
  *  model modulo the realization block. */
-const SYS = (platformClause: string, body: string, systemTail = "", depTail = ""): string => `
+const SYS = (
+  platformClause: string,
+  body: string,
+  systemTail = "",
+  depTail = "",
+  layout = "",
+): string => `
 system Shop {
   subdomain Orders {
     context Orders with scaffoldHandlers {
@@ -48,7 +54,7 @@ ${body}
   }
   api A with scaffoldApi(of: Orders)
   storage pg { type: postgres }
-  resource s { for: Orders, kind: state, use: pg }
+  resource s { for: Orders, kind: state, use: pg${layout} }
 ${systemTail}
   deployable d {
     platform: ${platformSource(platformClause)}
@@ -65,8 +71,9 @@ async function mikroDiags(
   systemTail = "",
   depTail = "",
   severity: "error" | "warning" = "error",
+  layout = "",
 ): Promise<string[]> {
-  const src = SYS("node { persistence: mikroorm }", body, systemTail, depTail);
+  const src = SYS("node { persistence: mikroorm }", body, systemTail, depTail, layout);
   const { model } = await parseString(src, { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.severity === severity && d.code === "loom.mikroorm-unsupported")
@@ -245,9 +252,9 @@ describe("persistence: mikroorm — the gates key on the ADAPTER, not the featur
 describe("persistence: mikroorm — root scalar-collection fields (the gap that was drained)", () => {
   /** A second aggregate carrying the field under test, appended to the shared
    *  context so the rest of the model is the suite's usual one. */
-  const withField = (decl: string, shape = "") => `
+  const withField = (decl: string) => `
       enum Kind { A, B }
-      aggregate Bag ${shape} with crudish {
+      aggregate Bag with crudish {
         label: string
         ${decl}
       }
@@ -274,11 +281,15 @@ describe("persistence: mikroorm — root scalar-collection fields (the gap that 
   });
 
   it("no longer rejects it under `shape: embedded` — same root columns", async () => {
-    expect(await mikroDiags(withField("tags: string[]", "shape: embedded"))).toEqual([]);
+    expect(
+      await mikroDiags(withField("tags: string[]"), "", "", "error", ", shape: { Bag: embedded }"),
+    ).toEqual([]);
   });
 
   it("does NOT fire under `shape: document` — the whole aggregate is one jsonb blob", async () => {
-    expect(await mikroDiags(withField("tags: string[]", "shape: document"))).toEqual([]);
+    expect(
+      await mikroDiags(withField("tags: string[]"), "", "", "error", ", shape: { Bag: document }"),
+    ).toEqual([]);
   });
 
   it("does NOT fire for a value-object collection (`<VO>[]` → an inline jsonb column)", async () => {

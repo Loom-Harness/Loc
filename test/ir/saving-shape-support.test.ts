@@ -23,16 +23,16 @@ async function shapeErrors(source: string): Promise<string[]> {
 }
 
 function sys(platform: string, shape: string): string {
-  const shapeMod = shape ? ` shape(${shape})` : "";
+  const layout = shape ? `, shape: { Cart: ${shape} }` : "";
   return `
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart${shapeMod} { total: int }
+      aggregate Cart { total: int }
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg${layout} }
   deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none }
 }
 `;

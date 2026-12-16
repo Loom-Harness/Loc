@@ -39,16 +39,16 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 
 // --- fixtures --------------------------------------------------------------
 
-/** `mask unless` on a non-relational saving shape.  `__SHAPE__` is the
- *  aggregate's shape clause; everything else is held constant so the three
- *  cases differ ONLY in the axis under test. */
-const maskSource = (shapeClause: string, extra = ""): string => `
+/** `mask unless` on a non-relational saving shape.  `header` is the aggregate's
+ *  header and `layout` the binding's layout clause; everything else is held
+ *  constant so the three cases differ ONLY in the axis under test. */
+const maskSource = (header: string, extra = "", layout = ""): string => `
 system MaskShape {
   user { id: string  role: string  permissions: string[] }
   subdomain Cms {
     permissions { unmask }
     context Cms with scaffoldHandlers {
-      aggregate Article ${shapeClause} {
+      aggregate Article ${header} {
         title: string
         secretNote: string mask unless currentUser.permissions.contains(permissions.unmask)
         viewCount: int = 0
@@ -59,7 +59,7 @@ system MaskShape {
   }
   api CmsApi with scaffoldApi(of: Cms)
   storage primary { type: postgres }
-  resource cmsState { for: Cms, kind: __KIND__, use: primary }
+  resource cmsState { for: Cms, kind: __KIND__, use: primary${layout} }
   deployable d {
     platform: node
     contexts: [Cms]
@@ -71,10 +71,14 @@ system MaskShape {
 }
 `;
 
-const DOCUMENT_SRC = maskSource("shape: document, with crudish", "").replace("__KIND__", "state");
+const DOCUMENT_SRC = maskSource("with crudish", "", ", shape: { Article: document }").replace(
+  "__KIND__",
+  "state",
+);
 const EMBEDDED_SRC = maskSource(
-  "shape: embedded, with crudish",
+  "with crudish",
   "contains sections: Section[]\n        entity Section { heading: string }",
+  ", shape: { Article: embedded }",
 ).replace("__KIND__", "state");
 const EVENTLOG_SRC = maskSource(
   "persistedAs: eventLog",

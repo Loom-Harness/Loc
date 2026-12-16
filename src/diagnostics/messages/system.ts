@@ -29,6 +29,9 @@ export const segments = [
   "gateway",
 ] as const;
 
+/** The parameters of a diagnostic about one entry of a binding's layout map. */
+type LayoutEntryParams = { name: unknown; clause: unknown; aggregate: unknown };
+
 export const messages = {
   "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's ` +
@@ -172,30 +175,22 @@ export const messages = {
     `resource '${p.name}': 'keyPrefix' is only meaningful on a key-value storage (redis / inMemory). Got '${p.storageType}'.`,
   "loom.resource-knob-storage-mismatch#isolation": (p: { name: unknown; storageType: unknown }) =>
     `resource '${p.name}': 'isolationLevel' is only meaningful on a relational storage (postgres / mysql / sqlite / inMemory). Got '${p.storageType}'.`,
-  // --- a binding's `shape:` / `inheritanceUsing:` per-aggregate maps ---------
-  "loom.resource-layout-on-event-sourced": (p: {
-    name: unknown;
-    clause: unknown;
-    aggregate: unknown;
-  }) =>
+  // A binding's `shape:` / `inheritanceUsing:` per-aggregate maps.
+  "loom.resource-layout-on-event-sourced": (p: LayoutEntryParams) =>
     `resource '${p.name}': \`${p.clause}: { ${p.aggregate}: … }\` names '${p.aggregate}', which is ` +
     `event-sourced (\`persistedAs: eventLog\`).  An event log is stored as a stream with no ` +
     `table layout to choose, so \`shape:\` and \`inheritanceUsing:\` apply to state-stored ` +
     `aggregates only.  Drop the entry, or drop \`persistedAs: eventLog\` if you meant state storage.`,
-  "loom.resource-layout-unknown-aggregate": (p: {
-    name: unknown;
-    clause: unknown;
-    aggregate: unknown;
-    context: unknown;
-    suggestion?: unknown;
-  }) =>
+  "loom.resource-layout-unknown-aggregate": (
+    p: LayoutEntryParams & { context: unknown; suggestion?: unknown },
+  ) =>
     `resource '${p.name}': \`${p.clause}: { ${p.aggregate}: … }\` names '${p.aggregate}', which is ` +
     `not an aggregate of context '${p.context}'.` +
     didYouMean(p.suggestion),
   "loom.resource-layout-not-state": (p: { name: unknown; clause: unknown; kind: unknown }) =>
     `resource '${p.name}': \`${p.clause}:\` is the layout of a state-stored aggregate, so it is ` +
     `written on the context's \`kind: state\` binding.  This binding is \`kind: ${p.kind}\`.`,
-  "loom.resource-layout-duplicate": (p: { name: unknown; clause: unknown; aggregate: unknown }) =>
+  "loom.resource-layout-duplicate": (p: LayoutEntryParams) =>
     `resource '${p.name}': \`${p.clause}:\` names '${p.aggregate}' more than once.  An aggregate ` +
     `has one ${p.clause}.`,
   "loom.resource-api-target-kind": (p: { name: unknown; apiName: unknown; kind: unknown }) =>

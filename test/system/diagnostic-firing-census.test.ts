@@ -4149,6 +4149,11 @@ system S {
     }
   } }
 }`,
+  // The dropped header spelling still parses so the error lands on the keyword;
+  // it is the point of this fixture, so keep it as written.
+  "loom.removed-aggregate-layout-header": layoutSystem(
+    "aggregate Cart shape: document { name: string }",
+  ),
   // Written with `=` on purpose: this fixture proves the old backfill spelling is refused.
   "loom.removed-backfill-equals":
     "system S { subdomain M { context C {\n" +
@@ -4156,22 +4161,16 @@ system S {
     "} } }\n" +
     'migration "fill-code" { Order.code = label }',
 
-  // Written with `eventSourced` on purpose: this fixture proves the old spelling is refused.
-  "loom.removed-event-sourced":
-    "system S { subdomain M { context C {\n" +
-    "  aggregate Order { code: string }\n" +
-    "  workflow Tally eventSourced {\n    count: int\n  }\n} } }",
-
-  // The dropped header spelling still parses so the error lands on the keyword;
-  // it is the point of this fixture, so keep it as written.
-  "loom.removed-aggregate-layout-header": layoutSystem(
-    "aggregate Cart shape: document { name: string }",
-  ),
   // Likewise the bare binding shape.
   "loom.removed-binding-shape-scalar": layoutSystem(
     "aggregate Cart { name: string }",
     "shape: document",
   ),
+  // Written with `eventSourced` on purpose: this fixture proves the old spelling is refused.
+  "loom.removed-event-sourced":
+    "system S { subdomain M { context C {\n" +
+    "  aggregate Order { code: string }\n" +
+    "  workflow Tally eventSourced {\n    count: int\n  }\n} } }",
 
   // The dropped spelling still parses so the error lands on the keyword; the old
   // spelling (`where:`) is the point of this fixture, so keep it as written.
@@ -4342,24 +4341,6 @@ system S {
   // must suit the kind, and a knob must suit the storage.  One fixture per
   // CODE; the `#slug`s are the individual knobs.
   "loom.reserved-type-name": repoOnly(`    valueObject Promise { v: string }`),
-  // A binding's layout map naming an event-sourced aggregate.
-  "loom.resource-layout-on-event-sourced": layoutSystem(ES_ACCOUNT, "shape: { Account: document }"),
-  // A binding's layout map naming an aggregate the context lacks.
-  "loom.resource-layout-unknown-aggregate": layoutSystem(
-    "aggregate Cart { name: string }",
-    "shape: { Cartt: document }",
-  ),
-  // A layout map on a binding that is not `kind: state`.
-  "loom.resource-layout-not-state": layoutSystem(
-    "aggregate Cart { name: string }",
-    "shape: { Cart: embedded }",
-    "snapshot",
-  ),
-  // One aggregate named twice in a layout map.
-  "loom.resource-layout-duplicate": layoutSystem(
-    "aggregate Cart { name: string }",
-    "shape: { Cart: document, Cart: embedded }",
-  ),
   "loom.resource-kind-storage-mismatch": resourced("resource bad { for: C, kind: state, use: kv }"),
   "loom.resource-knob-kind-mismatch": resourced(
     "resource ttlBad { for: C, kind: state, use: pg, ttl: 60 }",
@@ -4372,6 +4353,24 @@ system S {
   // `localDisk` offers objectStore{blob,list}; `signedUrl` is s3-only — so the
   // SAME source on `type: s3` does not raise this code, which is what makes
   // the fixture discriminating rather than incidental.
+  // One aggregate named twice in a layout map.
+  "loom.resource-layout-duplicate": layoutSystem(
+    "aggregate Cart { name: string }",
+    "shape: { Cart: document, Cart: embedded }",
+  ),
+  // A layout map on a binding that is not `kind: state`.
+  "loom.resource-layout-not-state": layoutSystem(
+    "aggregate Cart { name: string }",
+    "shape: { Cart: embedded }",
+    "snapshot",
+  ),
+  // A binding's layout map naming an event-sourced aggregate.
+  "loom.resource-layout-on-event-sourced": layoutSystem(ES_ACCOUNT, "shape: { Account: document }"),
+  // A binding's layout map naming an aggregate the context lacks.
+  "loom.resource-layout-unknown-aggregate": layoutSystem(
+    "aggregate Cart { name: string }",
+    "shape: { Cartt: document }",
+  ),
   "loom.resource-missing-capability": `
 system S {
   subdomain Sub { context C with scaffoldHandlers {

@@ -126,7 +126,7 @@ describe("Hono/Drizzle document — optional single containment is null-safe", (
   const SRC = `
     system ShopSystem {
       subdomain ShopDomain {
-        context Shop {
+        context Shop with scaffoldHandlers {
           aggregate Cart {
             note: string
             contains coupon: Coupon?
@@ -140,7 +140,7 @@ describe("Hono/Drizzle document — optional single containment is null-safe", (
       }
       storage db { type: postgres }
       resource shopState { for: Shop, kind: state, use: db, shape: { Cart: document } }
-      api ShopApi with scaffoldApi(of: Shop)
+      api ShopApi with scaffoldApi(of: ShopDomain)
       deployable shop {
         platform: node
         contexts: [Shop]

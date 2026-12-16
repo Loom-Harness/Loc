@@ -234,7 +234,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
   system Fleet {
     subdomain D {
       context Yard with scaffoldHandlers {
-        abstract aggregate Vehicle inheritanceUsing: ${using} {
+        abstract aggregate Vehicle {
           name: string
         }
         aggregate Car extends Vehicle {
@@ -246,7 +246,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
     }
     api A with scaffoldApi(of: D)
     storage primarySql { type: postgres }
-    resource st { for: Yard, kind: state, use: primarySql }
+    resource st { for: Yard, kind: state, use: primarySql, inheritanceUsing: { Vehicle: ${using} } }
     deployable api {
       platform: java
       contexts: [Yard]

@@ -152,7 +152,7 @@
   "test/generator/angular/projection-read.test.ts#eb88004ff7 :: ir-differs": 7,
   "test/generator/angular/x-id-select.test.ts#eb6ffd5ea2 :: ir-differs": 1,
   "test/generator/dotnet/dotnet-showcase-compile-regressions.test.ts#dadbed1453 :: unknown{no-rule}": 1,
-  "test/generator/elixir/document-scaffold-liveview.test.ts#6ecfe40e9e :: ir-differs": 1,
+  "test/generator/elixir/document-scaffold-liveview.test.ts#bd822327c1 :: ir-differs": 1,
   "test/generator/elixir/domain-service-cross-context-floor.test.ts#ef1d779284 :: ir-differs": 1,
   "test/generator/elixir/elixir-string-escaping.test.ts#0606dcb000 :: ir-differs": 2,
   "test/generator/elixir/elixir-string-escaping.test.ts#18f7f2b30c :: ir-differs": 2,

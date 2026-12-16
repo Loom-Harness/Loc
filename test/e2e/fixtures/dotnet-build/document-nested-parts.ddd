@@ -10,7 +10,7 @@
 // A one-deployable dotnet system; the build gate retargets its platform.
 system CartsSystem {
   subdomain CartsDomain {
-    context Carts {
+    context Carts with scaffoldHandlers {
 
       aggregate Cart with crudish {
         customer: string

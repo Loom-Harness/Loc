@@ -22,6 +22,7 @@ import {
   schemaFromModule,
 } from "../../src/system/migrations-builder.js";
 import { canonicalSnapshot, memorySnapshotStore } from "../../src/system/snapshot.js";
+import { snake } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -64,6 +65,12 @@ async function loadShop() {
   const module = sys.subdomains[0]!;
   return { loom, sys, module };
 }
+
+/** `schemaFromModule` with the schema a state binding without `schema:` gives its
+ *  context (`snake(<context>)`) — what `buildMigrations` stamps on a bound
+ *  context's tables, so a baseline built here matches the next generation. */
+const schemaOfBound = (module: Parameters<typeof schemaFromModule>[0]): SchemaSnapshot =>
+  schemaFromModule(module, undefined, (_agg, ctx) => snake(ctx.name));
 
 describe("schemaFromModule", () => {
   it("emits one table per aggregate plus one per part, sorted by name", async () => {
@@ -2150,13 +2157,16 @@ migration "vendor-to-sponsor" { Vendor -> Sponsor }
     const loom = await buildLoomModel(TPH_SRC);
     const sys = loom.systems[0]!;
     const baseline: SchemaSnapshot = {
-      ...schemaFromModule(sys.subdomains[0]!),
+      ...schemaOfBound(sys.subdomains[0]!),
     };
     const gen1 = contextDeltas(sys, chainStore(sys, { Registry: baseline }), {
       tableRenameIntents: loom.tableRenameIntents,
     })[0]!;
     expect(gen1.steps).toEqual([
-      { op: "sqlExec", sql: `UPDATE "parties" SET "kind" = 'Sponsor' WHERE "kind" = 'Vendor'` },
+      {
+        op: "sqlExec",
+        sql: `UPDATE "reg"."parties" SET "kind" = 'Sponsor' WHERE "kind" = 'Vendor'`,
+      },
     ]);
     expect(gen1.next.appliedDataMigrations).toEqual(["vendor-to-sponsor#tph:Vendor->Sponsor"]);
     // Exactly once: the next generation is a no-op.
@@ -2174,7 +2184,7 @@ describe("buildMigrations — shape-coverage rename cascade (M-T2.1 c)", () => {
   const buildRename = async (src: (name: string) => string, from: string, to: string) => {
     const oldLoom = await buildLoomModel(src(from));
     const baseline: SchemaSnapshot = {
-      ...schemaFromModule(oldLoom.systems[0]!.subdomains[0]!),
+      ...schemaOfBound(oldLoom.systems[0]!.subdomains[0]!),
     };
     const newLoom = await buildLoomModel(`${src(to)}\nmigration "reshape" { ${from} -> ${to} }`);
     const module = newLoom.systems[0]!.subdomains[0]!.name;
@@ -2304,7 +2314,7 @@ system Tally {
 }`;
     const oldLoom = await buildLoomModel(ES("Counter"));
     const baseline: SchemaSnapshot = {
-      ...schemaFromModule(oldLoom.systems[0]!.subdomains[0]!),
+      ...schemaOfBound(oldLoom.systems[0]!.subdomains[0]!),
     };
     const newLoom = await buildLoomModel(
       `${ES("Tally")}\nmigration "rename-tally" { Counter -> Tally }`,
@@ -2359,7 +2369,7 @@ system Shop {
 
   const baselineFor = async (shape: string): Promise<SchemaSnapshot> => {
     const loom = await buildLoomModel(SHAPED(shape));
-    return schemaFromModule(loom.systems[0]!.subdomains[0]!);
+    return schemaOfBound(loom.systems[0]!.subdomains[0]!);
   };
   const docSys = async () => (await buildLoomModel(SHAPED("document"))).systems[0]!;
 
@@ -2453,7 +2463,7 @@ system Fleet {
 }`;
     const tph = await buildLoomModel(HIER("sharedTable"));
     const baseline: SchemaSnapshot = {
-      ...schemaFromModule(tph.systems[0]!.subdomains[0]!),
+      ...schemaOfBound(tph.systems[0]!.subdomains[0]!),
     };
     const tpc = (await buildLoomModel(HIER("ownTable"))).systems[0]!;
     expect(() => contextDeltas(tpc, chainStore(tpc, { Registry: baseline }))).toThrow(
@@ -2502,7 +2512,7 @@ system Shop {
   const ORDER = "aggregate Order { cart: Cart id }\n      repository Orders for Order { }";
 
   it("backs up the owned child tables too (parts + value collections) — none is dropped", async () => {
-    const baseline = schemaFromModule(
+    const baseline = schemaOfBound(
       (await buildLoomModel(WITH_CHILDREN("relational"))).systems[0]!.subdomains[0]!,
     );
     const sys = (await buildLoomModel(WITH_CHILDREN("document"))).systems[0]!;
@@ -2523,7 +2533,8 @@ system Shop {
     for (const t of ["carts", "cart_lines", "items"]) {
       expect(
         out.steps.some(
-          (s) => s.op === "sqlComment" && s.comment.includes(`copy data from ${t}__pre_reshape`),
+          (s) =>
+            s.op === "sqlComment" && s.comment.includes(`copy data from orders.${t}__pre_reshape`),
         ),
       ).toBe(true);
     }
@@ -2534,7 +2545,7 @@ system Shop {
   });
 
   it("the gate's listing names every owned child table it moves aside", async () => {
-    const baseline = schemaFromModule(
+    const baseline = schemaOfBound(
       (await buildLoomModel(WITH_CHILDREN("relational"))).systems[0]!.subdomains[0]!,
     );
     const sys = (await buildLoomModel(WITH_CHILDREN("document"))).systems[0]!;
@@ -2546,13 +2557,13 @@ system Shop {
     }
     expect(err).toBeInstanceOf(MigrationShapeChangeError);
     expect(err!.reshapes).toEqual([
-      "carts: saving shape relational → document (owned child table(s) cart_lines, items backed up too)",
+      "orders.carts: saving shape relational → document (owned child table(s) orders.cart_lines, orders.items backed up too)",
     ]);
     expect(err!.message).toContain("every owned child table the new shape drops");
   });
 
   it("the next generation's cleanup drops the child backups before the root backup", async () => {
-    const baseline = schemaFromModule(
+    const baseline = schemaOfBound(
       (await buildLoomModel(WITH_CHILDREN("relational"))).systems[0]!.subdomains[0]!,
     );
     const sys = (await buildLoomModel(WITH_CHILDREN("document"))).systems[0]!;
@@ -2577,7 +2588,7 @@ system Shop {
   it("another aggregate dropped in the same generation is not swept into the backup", async () => {
     // `Order.cart: Cart id` is a `restrict` FK — a reference, not ownership —
     // so removing Order while Cart reshapes stays an ordinary dropTable.
-    const baseline = schemaFromModule(
+    const baseline = schemaOfBound(
       (await buildLoomModel(WITH_CHILDREN("relational", ORDER))).systems[0]!.subdomains[0]!,
     );
     const sys = (await buildLoomModel(WITH_CHILDREN("document"))).systems[0]!;

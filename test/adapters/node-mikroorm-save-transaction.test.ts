@@ -21,7 +21,7 @@ function sys(shape: string): string {
   return `
   system S {
     subdomain D { context C {
-      aggregate Order ${shape} with crudish {
+      aggregate Order with crudish {
         total: int
         tags: Tag id[]
         contains lines: Line[]
@@ -30,7 +30,7 @@ function sys(shape: string): string {
       aggregate Tag with crudish { label: string }
     }}
     storage primary { type: postgres }
-    resource cState { for: C, kind: state, use: primary }
+    resource cState { for: C, kind: state, use: primary${shape ? `, shape: { Order: ${shape} }` : ""} }
     deployable api {
       platform: node { persistence: mikroorm }
       contexts: [C]
@@ -86,8 +86,8 @@ async function saveMethod(shape: string): Promise<string> {
 
 describe.each([
   ["", "relational"],
-  ["shape: embedded,", "embedded"],
-  ["shape: document,", "document"],
+  ["embedded", "embedded"],
+  ["document", "document"],
 ])("mikroorm save runs in one transaction (%s → %s)", (shape) => {
   it("opens a real transaction around the write statements", async () => {
     const body = await saveMethod(shape);
