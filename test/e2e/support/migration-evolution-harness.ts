@@ -59,6 +59,8 @@ export function readFixture(
     | "single-child-evolved"
     | "reshape-fk-base"
     | "reshape-fk-evolved"
+    | "fk-toggle-checked"
+    | "fk-toggle-unchecked"
     | "journal-order-base"
     | "journal-order-evolved"
     | "unique-evo-base"
@@ -1269,6 +1271,107 @@ export async function runReshapeFkGate(): Promise<void> {
         `SELECT confrelid::regclass::text FROM pg_constraint WHERE conname = 'orders_cart_fkey'`,
       ),
     ).toBe("ord.carts");
+  } finally {
+    server?.stop();
+    try {
+      fs.rmSync(tree, { recursive: true, force: true });
+    } catch {
+      /* best-effort */
+    }
+  }
+}
+
+/** A cross-context reference toggles between checked and `unchecked`: the
+ *  recorded chain drops the foreign key (rows stay, a dangling id is then
+ *  accepted) and adds it back (refused over a dangling row, applied once the
+ *  row is gone), and each end state matches a fresh create. */
+export async function runFkToggleGate(): Promise<void> {
+  const checked = readFixture("fk-toggle-checked");
+  const unchecked = readFixture("fk-toggle-unchecked");
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-mev-fk-toggle-"));
+  let server: PgServer | undefined;
+  const fkCount = (pg: PgServer): string =>
+    psql(
+      pg,
+      "fktoggle",
+      `SELECT count(*) FROM pg_constraint WHERE conname = 'orders_product_fkey'`,
+    );
+  const record = (name: string, src: string, flags = ""): string => {
+    const dddPath = path.join(tree, "app.ddd");
+    fs.writeFileSync(
+      dddPath,
+      src.replaceAll("__PLATFORM__", platformSource(platformClause("node"))),
+    );
+    execSync(`node ${cli} migrate add ${name} ${dddPath} ${flags}`, {
+      stdio: "pipe",
+      cwd: repoRoot,
+    });
+    return dddPath;
+  };
+  const apply = (pg: PgServer, files: string[], migDir: string): void => {
+    for (const f of files) {
+      const sql = fs.readFileSync(path.join(migDir, f), "utf8");
+      if (!sql.startsWith("-- migrate:no-transaction")) {
+        psql(pg, "fktoggle", sql);
+        continue;
+      }
+      for (const stmt of sql.split("--> statement-breakpoint")) {
+        const body = stmt.replace("-- migrate:no-transaction", "").trim();
+        if (body) psql(pg, "fktoggle", body);
+      }
+    }
+  };
+  try {
+    generate(checked, "node", tree);
+    const migDir = path.join(tree, "d", "migrations");
+    const sqlFiles = (): string[] =>
+      migrationEntries(migDir)
+        .filter((f) => f.endsWith(".sql"))
+        .sort();
+    const pg = await startPgServer();
+    server = pg;
+    resetDatabase(pg, "fktoggle");
+    let applied = sqlFiles();
+    apply(pg, applied, migDir);
+    expect(fkCount(pg)).toBe("1");
+    const lamp = "11111111-1111-4111-8111-111111111111";
+    psql(
+      pg,
+      "fktoggle",
+      `INSERT INTO "catalog"."products" ("id", "name", "row_version") VALUES ('${lamp}', 'Lamp', 1); ` +
+        `INSERT INTO "ordering"."orders" ("id", "item", "product", "row_version") ` +
+        `VALUES ('22222222-2222-4222-8222-222222222222', 'o1', '${lamp}', 1)`,
+    );
+
+    // checked -> unchecked: the key goes, the row stays.
+    let ddd = record("unchecked", unchecked);
+    execSync(`node ${cli} generate system ${ddd} -o ${tree}`, { stdio: "pipe", cwd: repoRoot });
+    let next = sqlFiles().filter((f) => !applied.includes(f));
+    if (next.length === 0) throw new Error("expected a dropForeignKey migration");
+    apply(pg, next, migDir);
+    applied = sqlFiles();
+    expect(fkCount(pg)).toBe("0");
+    expect(psql(pg, "fktoggle", `SELECT count(*) FROM "ordering"."orders"`)).toBe("1");
+    // Unchecked: a dangling id is stored as given.
+    psql(
+      pg,
+      "fktoggle",
+      `INSERT INTO "ordering"."orders" ("id", "item", "product", "row_version") ` +
+        `VALUES ('33333333-3333-4333-8333-333333333333', 'o2', '99999999-9999-4999-8999-999999999999', 1)`,
+    );
+
+    // unchecked -> checked: adding the key is destructive over data, so the
+    // gate refuses it, and applies once the dangling row is gone.
+    expect(() => record("checked", checked)).toThrow();
+    ddd = record("checked", checked, "--allow-destructive");
+    execSync(`node ${cli} generate system ${ddd} -o ${tree}`, { stdio: "pipe", cwd: repoRoot });
+    next = sqlFiles().filter((f) => !applied.includes(f));
+    if (next.length === 0) throw new Error("expected an addForeignKey migration");
+    expect(() => apply(pg, next, migDir)).toThrow();
+    psql(pg, "fktoggle", `DELETE FROM "ordering"."orders" WHERE "item" = 'o2'`);
+    apply(pg, next, migDir);
+    expect(fkCount(pg)).toBe("1");
+    expect(psql(pg, "fktoggle", `SELECT count(*) FROM "ordering"."orders"`)).toBe("1");
   } finally {
     server?.stop();
     try {

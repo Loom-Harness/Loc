@@ -146,6 +146,14 @@ export const messages = {
     `Context '${p.context}' of deployable '${p.deployable}' was recorded in database '${p.from}', and the model now puts it in '${p.to}'.  Its migration chain would start over in an empty database and leave its rows behind.  Move it in three steps: add a new context whose state is in '${p.to}', copy the rows across, and drop the old context in a later release.`,
   "loom.migration-move-cycle": (p: { first: unknown; second: unknown }) =>
     `the migration chains of contexts '${p.first}' and '${p.second}' each move a table in from the other, so neither chain can be applied before the other: a fresh database cannot replay them. Each chain applies whole, one after another — record the move back as a new table with a raw \`sql\` step instead.`,
+  // src/ir/validate/checks/ref-scope-checks.ts — `validateForeignKeyCycles`.
+  "loom.migration-fk-cycle": (p: {
+    first: unknown;
+    second: unknown;
+    field: unknown;
+    back: unknown;
+  }) =>
+    `contexts '${p.first}' and '${p.second}' hold a foreign key into each other ('${p.field}' and '${p.back}'), so neither context's tables can be created before the other's. Mark one of the two references \`unchecked\` (no key, no save-time probe), or move the aggregates into one context.`,
   "loom.migration-expr-invalid": (p: { aggregate: unknown; field: unknown; reason: unknown }) =>
     `backfill '${p.aggregate}.${p.field}': ${p.reason}.`,
   "loom.backfill-type-mismatch": (p: {

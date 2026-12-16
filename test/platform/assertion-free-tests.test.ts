@@ -94,7 +94,7 @@ const PINNED: Record<string, number> = {
   // gate delegates to `runSharedDatabaseGate`, which `expect`s each system
   // table's schema, the ledger rows per chain, and the rows served after a
   // second boot.
-  "test/e2e/migration-evolution.test.ts": 13,
+  "test/e2e/migration-evolution.test.ts": 14,
   // dotnet: the EF evolution gate and its unique-index gate, then the Dapper
   // leg's evolution gate — each delegates to a harness function that
   // `expect`s the rows and the history.
