@@ -127,12 +127,12 @@ export interface CsRenderContext {
    *  in the caller's own expressions.  Unset everywhere the parameters really
    *  are in scope. */
   paramExpr?: (name: string) => string | undefined;
-  /** Read-port handle resolver for a `reading`-tier domain-service body
+  /** Read-repo handle resolver for a `reading`-tier domain-service body
    *  (domain-services.md rev. 4).  A `repo-read` Call
    *  (`Accounts.byHolder(holder)`, lowered to `callKind: "repo-read"`) renders
    *  against the repository the service has INJECTED — on .NET / EF a `reading`
    *  service is a DI'd `sealed class` whose ctor takes one `I<Aggregate>Repository`
-   *  per read-port, stored as `_<repo>`.  Given the `repoRead.repo` name
+   *  per read-repo, stored as `_<repo>`.  Given the `repoRead.repo` name
    *  (`Accounts`), this returns the field expression to read through
    *  (`_accounts`).  Only the service-body render context sets it; unset
    *  everywhere else (a `repo-read` reaching a non-service context is a

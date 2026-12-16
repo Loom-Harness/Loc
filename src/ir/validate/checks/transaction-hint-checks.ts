@@ -1,6 +1,5 @@
-// Advisories that make a transaction boundary visible where the author cannot
-// see it from the source.  All are informational: the model is legal, and they
-// print under the `Suggestions:` channel (`ADVISORY_CODES`).
+// Diagnostics that make a transaction boundary visible where the author cannot
+// see it from the source.
 //
 //   loom.effect-in-transaction — a call that causes an outside effect (a
 //     stored object, a queued job, a sent mail, a POST or any other non-GET
@@ -10,8 +9,12 @@
 //     one.  The effect is not undone if the transaction rolls back.  A read
 //     is never flagged.
 //
-//   loom.effect-in-query — a query handler makes such a call.  A query is a
-//     read: every caller that reads it repeats the effect.
+//   loom.effect-in-transaction is an advisory: the model is legal, and it
+//   prints under the `Suggestions:` channel (`ADVISORY_CODES`).
+//
+//   loom.effect-in-query — a query handler makes such a call.  It is an
+//     error: a query is a read, so every caller that reads it would repeat
+//     the effect.
 //
 // Two codes, not one, because the fix differs: an effect in a transaction
 // moves to a reactor that runs after the commit; an effect in a query moves to
@@ -57,7 +60,7 @@ export function validateTransactionHints(ctx: BoundedContextIR, diags: LoomDiagn
   for (const h of ctx.queryHandlers) {
     for (const call of effectCalls(h.statements)) {
       diags.push({
-        severity: "warning",
+        severity: "error",
         code: "loom.effect-in-query",
         message: diagMessage("loom.effect-in-query", { name: h.name, call }),
         source: `${ctx.name}/${h.name}`,

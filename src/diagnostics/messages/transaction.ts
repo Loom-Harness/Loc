@@ -12,7 +12,7 @@ export const segments = ["effect", "transactional", "isolation"] as const;
 
 export const messages = {
   "loom.effect-in-query": (p: { name: unknown; call: unknown }) =>
-    `queryHandler '${p.name}': '${p.call}' causes an outside effect, and a query is a read — every caller that reads it repeats the effect.  That is your choice to make; if the effect belongs to a change, make the call in a commandHandler.`,
+    `queryHandler '${p.name}': '${p.call}' causes an outside effect, and a query is a read, so every caller that reads it would repeat the effect.  Make the call in a commandHandler or a reaction.`,
   "loom.effect-in-transaction#command": (p: { where: unknown; call: unknown }) =>
     `'${p.call}' in ${p.where} causes an outside effect inside a database transaction — it is not undone if the transaction rolls back.  That is your choice to make; if the effect must happen only once the change commits, emit an event and make the call in a reactor, which runs after the change commits.`,
   "loom.effect-in-transaction#reaction": (p: { where: unknown; call: unknown }) =>

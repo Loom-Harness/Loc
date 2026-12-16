@@ -283,13 +283,13 @@ export {
   savePreconditionTokenFields,
 } from "./save-preconditions.js";
 export {
-  domainServiceReadPorts,
-  type ReadPort,
-  serviceOpReadPorts,
-  serviceReadPorts,
+  domainServiceReadRepos,
+  type ReadRepo,
+  serviceOpReadRepos,
+  serviceReadRepos,
   servicesCalled,
-  withReadPortRepos,
-} from "./service-read-ports.js";
+  withReadRepoRepos,
+} from "./service-read-repos.js";
 export {
   type SnapshotMember,
   type SnapshotMemberForm,

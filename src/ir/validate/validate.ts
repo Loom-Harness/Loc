@@ -401,8 +401,9 @@ export function validateLoomModel(
     for (const mod of sys.subdomains) {
       for (const ctx of mod.contexts) validateLoopGateImplication(ctx, diags);
     }
-    // Advisories `loom.effect-in-transaction` / `loom.effect-in-query` (an
-    // outside effect inside a database transaction or a query handler).
+    // Advisory `loom.effect-in-transaction` (an outside effect inside a
+    // database transaction) and error `loom.effect-in-query` (one in a query
+    // handler).
     for (const mod of sys.subdomains) {
       for (const ctx of mod.contexts) validateTransactionHints(ctx, diags);
     }
