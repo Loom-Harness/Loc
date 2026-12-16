@@ -135,7 +135,6 @@ import {
 } from "../../../ir/plan/referenced-delete.js";
 import { mergePatchArgs, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
-import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
 import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
 import {
   type ReactionRun,
@@ -4798,25 +4797,6 @@ export function honoWorkflowStmtTarget(
         out.push(`${indent}}`);
       }
       return out;
-    },
-    asTenant: (st, indent, bodyLines) => {
-      // `as tenant o { … }` → the body, and the saves it owes, run in a fresh
-      // frame whose principal is the system principal of `o`'s tenant.
-      const scope = scopeTenant(ctx.aggregates.find((a) => a.name === st.rowAggregate));
-      const row = renderArg(st.row);
-      const tenant = scope?.kind === "column" ? `${row}.${scope.field}` : `${row}.id`;
-      // A create in the block that reads `currentUser` is handed the block's
-      // principal, not the enclosing body's: rebind it for the block.
-      const rebind = bodyCreatesNeedCurrentUser(st.body, ctx)
-        ? [`${indent}  const currentUser = systemPrincipal();`]
-        : [];
-      return [
-        `${indent}await runAsEventOrigin({ tenant: String(${tenant}), causedBy: currentEventOrigin()?.causedBy ?? null }, async () => {`,
-        ...rebind,
-        ...bodyLines,
-        ...blockSaves(`${indent}  `, st.savesInScope),
-        `${indent}});`,
-      ];
     },
     withOrg: (st, indent, bodyLines) => {
       // `with organizationContext.org = x { … }` → the body, and the saves it

@@ -563,12 +563,14 @@ export interface AsTenantStmt extends langium.AstNode {
     readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'AsTenantStmt';
     body: Array<Statement>;
+    legacyAsTenant: boolean;
     row: Expression;
 }
 
 export const AsTenantStmt = {
     $type: 'AsTenantStmt',
     body: 'body',
+    legacyAsTenant: 'legacyAsTenant',
     row: 'row'
 } as const;
 
@@ -5324,6 +5326,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: AsTenantStmt.body,
                     defaultValue: [],
                     optional: true
+                },
+                legacyAsTenant: {
+                    name: AsTenantStmt.legacyAsTenant,
+                    defaultValue: false
                 },
                 row: {
                     name: AsTenantStmt.row

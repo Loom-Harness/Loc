@@ -375,7 +375,7 @@ export function validateLoomModel(
     // Reactors run as the tenant-scoped system principal (ruling D1): a timer
     // tick has no tenant, so its tenant-owned reads must opt out explicitly.
     validateTimerTenantReads(sys, diags);
-    // Tenant-less bodies do tenant work only inside `as tenant o { … }`, and
+    // Tenant-less bodies do tenant work only inside `with organizationContext.org = o.tenantId { … }`, and
     // `crossTenant` events stay in platform places.
     validateTenantScopes(sys, diags);
     validateWithOrg(sys, diags);

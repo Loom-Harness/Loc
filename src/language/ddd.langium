@@ -2521,14 +2521,12 @@ Statement:
   | WithStmt
   | AssignOrCallStmt;
 
-// `as tenant o { … }` — the tenant scope block of a tenant-less body (a
-// reaction to a `crossTenant` event or a timer tick): inside it, reads,
-// sends, creates and raised events run as the system principal of row `o`'s
-// tenant.  `o` is a registry row or a tenant-owned row read under `ignoring
-// tenantOwned` (tenancy.md).  No other statement starts with `as`; `tenant`
-// is soft (a field may still be named `tenant`).
+// `as tenant o { … }` — the removed spelling of `with organizationContext.org
+// = o.tenantId { … }`.  It still parses so the error lands on the keyword the
+// author wrote (`validators/removed-forms.ts`).  No other statement starts with
+// `as`; `tenant` is soft (a field may still be named `tenant`).
 AsTenantStmt:
-    'as' 'tenant' row=ForIterable '{'
+    legacyAsTenant?='as' 'tenant' row=ForIterable '{'
         body+=Statement*
     '}';
 

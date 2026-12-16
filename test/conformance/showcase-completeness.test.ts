@@ -88,9 +88,9 @@ const ALLOWLIST = new Set<string>([
   "SendStmt",
   "SendTarget",
   "StepStmt",
-  // `as tenant o { … }` lives only in a tenant-less body under `tenancy by`,
-  // which showcase.ddd does not declare (see the tenancy entry below); the
-  // corpus fixture tenant-scope.ddd and its wire golden exercise it on node.
+  // `as tenant o { … }` is the removed spelling of the `with` block: it parses
+  // only so the error lands on the keyword, and a model that writes it is
+  // refused (`loom.removed-as-tenant`), so showcase.ddd cannot.
   "AsTenantStmt",
   // `with organizationContext.org = x { … }` needs `tenancy by` too; the corpus
   // fixture tenant-with.ddd and its wire golden exercise it on node.

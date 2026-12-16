@@ -856,20 +856,17 @@ workflow remind {
   create(e: PlanRepriced) by e.plan {
     let owing = Invoices.all(Owing) ignoring tenantOwned
     for o in owing {
-      as tenant o { let reminder = Reminder.create(invoice: o.id, note: "repriced") }
+      with organizationContext.org = o.tenantId { let reminder = Reminder.create(invoice: o.number, note: "repriced") }
     }
   }
 }
 ```
 
-Inside `as tenant o { … }` the body runs as the system principal of `o`'s
-tenant — a registry row is its own tenant, a tenant-owned row carries its
-`tenantId` (`loom.tenant-scope-row` otherwise) — and what it creates or changes
-is saved at the block's end, in that tenant. A body that has a tenant takes no
-scope block (`loom.tenant-scope-outside-tenantless`). On node:
+Inside `with organizationContext.org = o.tenantId { … }` the body runs in `o`'s org — `o.id` for a registry row, `o.tenantId` for a tenant-owned row — and what it creates or changes is saved at the block's end, in that org. A tenant-less body already runs as the system principal, so the block gives it an org and audits the entry. On node:
 
 ```ts
-await runAsEventOrigin({ tenant: String(o.tenantId), causedBy: currentEventOrigin()?.causedBy ?? null }, async () => {
+await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
+  void currentUser;
   const reminder = Reminder.create(…);
   await reminders.save(reminder);
 });

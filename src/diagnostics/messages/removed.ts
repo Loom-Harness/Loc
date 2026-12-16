@@ -10,6 +10,9 @@ import type { MessageEntry } from "./_shared.js";
 export const segments = ["removed"] as const;
 
 export const messages = {
+  "loom.removed-as-tenant": () =>
+    "`as tenant o { … }` is spelled `with organizationContext.org = o.tenantId { … }` " +
+    "(`o.id` for a registry row).",
   "loom.removed-union-bar": () =>
     "A union of payloads is spelled with `or`: write `payload Result = Ok or Failed`, not `Ok | Failed`.",
   "loom.removed-valueobject": () => "`valueobject` is spelled `valueObject` (capital O).",

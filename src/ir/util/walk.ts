@@ -206,7 +206,7 @@ export function walkStmtChildren(
  * Exhaustive over every `WorkflowStmtIR.kind`.  Unlike the operation-body
  * `StmtIR`, six kinds nest further workflow statements (`for-each.body`,
  * `if-let` / `if` `thenBody`/`elseBody`, `variant-match` arm / else bodies,
- * `step` body / `undo` body, `as-tenant` body), delivered
+ * `step` body / `undo` body, `with-org` body), delivered
  * through the `workflowStmt` channel;
  * expression children go through `expr`.  The trailing `never` makes a new
  * workflow-statement kind a compile error until wired.
@@ -281,10 +281,6 @@ export function walkWorkflowStmtChildren(s: WorkflowStmtIR, v: WorkflowStmtChild
     case "step":
       for (const st of s.body) wf?.(st);
       if (s.compensation.kind === "undo") for (const st of s.compensation.body) wf?.(st);
-      break;
-    case "as-tenant":
-      expr?.(s.row);
-      for (const st of s.body) wf?.(st);
       break;
     case "with-org":
       expr?.(s.org);

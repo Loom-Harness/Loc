@@ -226,43 +226,6 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
-  "stmt:asTenant@workflow": {
-    label: "`as tenant` blocks",
-    backend: (ctx) => {
-      const uses: ConstructUse[] = [];
-      const bodies = [
-        ...(ctx.workflows ?? []).flatMap((wf) => [
-          ...wf.creates.map((c) => ({
-            what: `workflow '${wf.name}'`,
-            source: `${ctx.name}/${wf.name}`,
-            origin: wf.origin,
-            s: c.statements,
-          })),
-          ...(wf.subscriptions ?? []).map((on) => ({
-            what: `workflow '${wf.name}'`,
-            source: `${ctx.name}/${wf.name}`,
-            origin: wf.origin,
-            s: on.statements,
-          })),
-        ]),
-        ...(ctx.commandHandlers ?? []).map((h) => ({
-          what: `commandHandler '${h.name}'`,
-          source: `${ctx.name}/${h.name}`,
-          origin: undefined,
-          s: h.statements,
-        })),
-      ];
-      for (const b of bodies) {
-        for (const top of b.s) {
-          walkWorkflowStmtsDeep(top, (st) => {
-            if (st.kind === "as-tenant")
-              uses.push({ what: b.what, source: b.source, origin: b.origin });
-          });
-        }
-      }
-      return uses;
-    },
-  },
   "stmt:withOrg@workflow": {
     label: "`with` blocks",
     backend: (ctx) => {

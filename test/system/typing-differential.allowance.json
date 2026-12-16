@@ -232,7 +232,7 @@
   "test/generator/react/walker-user-components.test.ts#dd23928e87 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge"},
   "test/generator/react/walker-user-components.test.ts#eafba96f73 :: ir-differs": {"n": 3, "why": "re-keyed after the window-1A merge"},
   "test/generator/target-reserved-member-names.test.ts#4b512078fd :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge"},
-  "test/generator/typescript/create-body-principal.test.ts#f18e992cf2 :: unknown{no-rule}": {"n": 1, "why": "the model's one domain `seed { … }` row (the seed's factory call is part of the subject): the pass has no rule for a seed row", "issue": "#6425"},
+  "test/generator/typescript/create-body-principal.test.ts#6b41f1893b :: unknown{no-rule}": {"n": 1, "why": "the model's one domain `seed { … }` row (the seed's factory call is part of the subject): the pass has no rule for a seed row", "issue": "#6425"},
   "test/generator/typescript/filter-bypass.test.ts#03618902d0 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge"},
   "test/generator/typescript/filter-bypass.test.ts#03618902d0 :: unknown{unresolved-name}": {"n": 2, "why": "a page calling a file-level component (`TaskActions`): the pass does not resolve file-level components", "issue": "#6138"},
   "test/generator/typescript/filter-bypass.test.ts#8e020ef3a7 :: unknown{unresolved-name}": {"n": 2, "why": "a page calling a file-level component (`TaskActions`): the pass does not resolve file-level components", "issue": "#6138"},

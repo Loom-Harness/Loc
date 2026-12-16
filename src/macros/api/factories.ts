@@ -18,7 +18,6 @@ import type {
   AggregateMember,
   ApiStatus,
   AssignOrCallStmt,
-  AsTenantStmt,
   BuilderCall,
   CallArg,
   CanExpr,
@@ -82,6 +81,7 @@ import type {
   TypeRef,
   UnaryExpr,
   WithClause,
+  WithStmt,
   Workflow,
   WorkflowCreateDecl,
 } from "../../language/generated/ast.js";
@@ -2187,11 +2187,11 @@ export function forStmt(variable: string, iterable: Expression, body: Statement[
   return node;
 }
 
-/** `as tenant <row> { <body> }` — the tenant scope block of a tenant-less body. */
-export function asTenantStmt(row: Expression, body: Statement[]): AsTenantStmt {
+/** `with <provider> = <value> { <body> }` — reconfigures a provider for the block. */
+export function withStmt(provider: string, value: Expression, body: Statement[]): WithStmt {
   const origin = currentOrigin();
-  const node: AsTenantStmt = tag(mkAst<AsTenantStmt>({ $type: "AsTenantStmt", row, body }), origin);
-  setContainer(row, node, "row");
+  const node: WithStmt = tag(mkAst<WithStmt>({ $type: "WithStmt", provider, value, body }), origin);
+  setContainer(value, node, "value");
   body.forEach((s, i) => {
     setContainer(s, node, "body", i);
   });

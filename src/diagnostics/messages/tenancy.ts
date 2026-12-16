@@ -28,21 +28,18 @@ export const messages = {
   "loom.tenantless-tenant-work#create": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and creates a '${p.what}' ` +
     `outside a tenant scope: the row has no tenant to belong to.  Wrap the work in ` +
-    `\`as tenant o { … }\` over the registry row or tenant-owned row whose tenant it is for.`,
+    `\`with organizationContext.org = o.tenantId { … }\` over the row whose org it is for.`,
   "loom.tenantless-tenant-work#emit": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and raises the tenant event ` +
     `'${p.what}' outside a tenant scope, where it would carry no tenant.  Raise it inside ` +
-    `\`as tenant o { … }\`, or declare it \`event ${p.what} crossTenant\`.`,
+    `\`with organizationContext.org = o.tenantId { … }\`, or declare it \`event ${p.what} crossTenant\`.`,
   "loom.tenantless-tenant-work#send": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and sends '${p.what}' outside ` +
-    `a tenant scope.  Send it inside \`as tenant o { … }\`.`,
+    `a tenant scope.  Send it inside \`with organizationContext.org = o.tenantId { … }\`.`,
   "loom.tenantless-tenant-work#read": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to the \`crossTenant\` event '${p.event}' and reads '${p.what}' outside a ` +
     `tenant scope: with no tenant the read matches nothing.  Read it under \`ignoring tenantOwned\` ` +
-    `(every tenant's rows), or inside \`as tenant o { … }\`.`,
-  "loom.tenant-scope-outside-tenantless": (p: { body: unknown }) =>
-    `\`as tenant\` in ${p.body}: the body already runs in its caller's tenant.  A tenant scope ` +
-    `belongs to a tenant-less body — a reaction to a timer tick or a \`crossTenant\` event.`,
+    `(every tenant's rows), or inside \`with organizationContext.org = o.tenantId { … }\`.`,
   "loom.with-provider#current-user": (_p: Record<string, never>) =>
     "`with currentUser = …` is not available yet: the service-principal form (`user X`) it takes " +
     "has no declaration.  Use `with organizationContext.org = <org id> { … }`.",
@@ -61,12 +58,6 @@ export const messages = {
     `\`with organizationContext.org = …\` in ${p.body}: the frame already has an org, and the block ` +
     "replaces it.  An explicit, audited escape hatch (every entry writes an `org-override` line " +
     "naming provider, value, site and `causedBy`).",
-  "loom.tenant-scope-row": (p: { aggregate: unknown }) =>
-    `\`as tenant\` over a '${p.aggregate}' row: it names no tenant.  Scope over a registry row ` +
-    `(its own tenant) or a tenant-owned row read under \`ignoring tenantOwned\`.`,
-  "loom.tenant-scope-without-tenancy": (p: { system: unknown }) =>
-    `\`as tenant\` in system '${p.system}', which declares no \`tenancy by …\`: there is no tenant ` +
-    `to run as.`,
   "loom.cross-tenant-event-raised": (p: { event: unknown; place: unknown }) =>
     `'${p.place}' raises the \`crossTenant\` event '${p.event}'.  A cross-tenant event is raised ` +
     `only by its timer, a \`crossTenant\` aggregate, or a reaction to another \`crossTenant\` event — ` +

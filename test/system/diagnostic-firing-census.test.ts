@@ -4130,6 +4130,28 @@ system S {
     }
   } }
 }`,
+  // `as tenant` is the removed spelling of the `with` block.
+  "loom.removed-as-tenant": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C with scaffoldHandlers {
+      aggregate Org with crudish { name: string }
+      aggregate Note with tenantOwned, crudish { text: string }
+      event Noted { at: string }
+      repository Orgs for Org { }
+      criterion AllOrgs of Org = true
+      workflow w {
+        at: string
+        create(e: Noted) by e.at {
+          let os = Orgs.all(AllOrgs)
+          for o in os { as tenant o { let n = Note.create(text: "x") } }
+        }
+      }
+    }
+  }
+}`,
   // Written with `=` on purpose: this fixture proves the old backfill spelling is refused.
   "loom.removed-backfill-equals":
     "system S { subdomain M { context C {\n" +
@@ -5134,88 +5156,6 @@ system Billder {
   resource b { for: Accounts, kind: state, use: primary }
   deployable api { platform: node, contexts: [Accounts], dataSources: [b], auth: required, port: 3000, serves: none
 }
-}`,
-  // `as tenant` in a reaction to a tenant event.
-  "loom.tenant-scope-outside-tenantless": `
-system S {
-  user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
-  subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Invoice with tenantOwned, crudish { amountDue: int }
-      aggregate Note with tenantOwned, crudish { text: string }
-      aggregate Plan crossTenant with crudish {
-        code: string
-        operation reprice() { emit Repriced { plan: this.id } }
-      }
-      event Repriced crossTenant { plan: Plan id }
-      event Noted { at: string }
-      repository Invoices for Invoice { }
-      criterion Owing of Invoice = this.amountDue > 0
-      workflow w {
-        at: string
-        create(e: Noted) by e.at {
-          let owing = Invoices.all(Owing) ignoring tenantOwned
-          for o in owing { as tenant o { let n = Note.create(text: "x") } }
-        }
-      }
-      policy { write Org requires currentUser.role == "admin" }
-    }
-  }
-}`,
-  // `as tenant` over a `crossTenant` row, which names no tenant.
-  "loom.tenant-scope-row": `
-system S {
-  user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
-  subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Invoice with tenantOwned, crudish { amountDue: int }
-      aggregate Note with tenantOwned, crudish { text: string }
-      aggregate Plan crossTenant with crudish {
-        code: string
-        operation reprice() { emit Repriced { plan: this.id } }
-      }
-      event Repriced crossTenant { plan: Plan id }
-      event Noted { at: string }
-      repository Invoices for Invoice { }
-      criterion Owing of Invoice = this.amountDue > 0
-      repository Plans for Plan { }
-      criterion AllPlans of Plan = true
-      workflow w {
-        plan: Plan id
-        create(e: Repriced) by e.plan {
-          let ps = Plans.all(AllPlans)
-          for p in ps { as tenant p { let n = Note.create(text: "x") } }
-        }
-      }
-      policy { write Org requires currentUser.role == "admin" }
-    }
-  }
-}`,
-  // `as tenant` in a system with no `tenancy by`.
-  "loom.tenant-scope-without-tenancy": `
-system S {
-  subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Plan with crudish {
-        code: string
-        operation reprice() { emit Repriced { plan: this.id } }
-      }
-      event Repriced crossTenant { plan: Plan id }
-      repository Plans for Plan { }
-      criterion AllPlans of Plan = true
-      workflow w {
-        plan: Plan id
-        create(e: Repriced) by e.plan {
-          let ps = Plans.all(AllPlans)
-          for p in ps { as tenant p { } }
-        }
-      }
-    }
-  }
 }`,
   // A reaction to a `crossTenant` event creates a tenant-owned row outside a tenant scope.
   "loom.tenantless-tenant-work": `

@@ -110,7 +110,7 @@ const REGISTERED: Ratchet[] = [
     // five; the language half is covered by test/ir/workflow-send.test.ts.
     // 24 -> 25: +AsTenantStmt — `as tenant o { … }` lives only in a
     // tenant-less body under `tenancy by`, which showcase.ddd does not declare;
-    // the corpus fixture tenant-scope.ddd and its wire golden exercise it.
+    // it is now the removed spelling of `with`, refused wherever it is written.
     // 25 -> 26: +FrameClause — a `frame:` renders on React with the shadcn
     // pack only and every other frontend refuses it as frozen, while
     // showcase.ddd renders through all of them; covered by the frame-ui

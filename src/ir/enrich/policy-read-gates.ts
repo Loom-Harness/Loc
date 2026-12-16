@@ -108,7 +108,6 @@ export function handlerReadAggregates(statements: WorkflowStmtIR[]): string[] {
         case "variant-match":
         case "send":
         case "step":
-        case "as-tenant":
         case "with-org":
           break;
         default: {
