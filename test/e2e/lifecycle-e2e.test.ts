@@ -132,7 +132,7 @@ system Lifecycle {
     }
     context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish {
-        orderRef: Orders.Order id
+        orderRef: Orders.Order id${cell.backend === "node" ? " unchecked" : ""}
         status: string
       }
       repository Shipments for Shipment {}
