@@ -9086,6 +9086,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             {
               "$type": "Keyword",
               "value": "bytes"
+            },
+            {
+              "$type": "Keyword",
+              "value": "unchecked"
             }
           ]
         }
@@ -14897,6 +14901,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 {
                   "$type": "Keyword",
                   "value": "bytes"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "unchecked"
                 }
               ]
             }
@@ -15173,6 +15181,15 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 "terminal": {
                   "$type": "Keyword",
                   "value": "provenanced"
+                }
+              },
+              {
+                "$type": "Assignment",
+                "feature": "unchecked",
+                "operator": "?=",
+                "terminal": {
+                  "$type": "Keyword",
+                  "value": "unchecked"
                 }
               },
               {
@@ -15972,6 +15989,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 {
                   "$type": "Keyword",
                   "value": "bytes"
+                },
+                {
+                  "$type": "Keyword",
+                  "value": "unchecked"
                 }
               ]
             }
@@ -17378,6 +17399,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": "ui"
+          },
+          {
+            "$type": "Keyword",
+            "value": "unchecked"
           },
           {
             "$type": "Keyword",

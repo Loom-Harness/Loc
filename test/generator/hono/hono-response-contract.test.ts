@@ -82,7 +82,7 @@ const SCAFFOLD = `
 const BASELINE = `
   system Shop {
     subdomain Sales {
-      context Ordering {
+      context Ordering with scaffoldHandlers {
         valueObject Cost { amount: decimal  currency: string }
         aggregate Order {
           code: string
@@ -103,14 +103,14 @@ const BASELINE = `
         repository Orders for Order { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
   }
 `;
 
-// A hand-written api (no `from`, so no scaffold) over a context HAND-DECLARING a divergent `response OrderResponse` (fewer
+// A hand-written api (no scaffold) over a context HAND-DECLARING a divergent `response OrderResponse` (fewer
 // fields), plus the `LineResponse` sibling it references.
 const DIVERGENT = `
   system Shop {

@@ -20,7 +20,7 @@ const SRC = `system S {
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
-    context C {
+    context C with scaffoldHandlers {
       aggregate P with crudish {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
@@ -29,8 +29,7 @@ const SRC = `system S {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required   serves: none
-}
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
 }`;
 
 let payloads: readonly PayloadIR[] = [];
@@ -79,10 +78,10 @@ describe("mask unless — node wire serializer", () => {
 
 describe("mask unless — node response schema", () => {
   it("admits the redacted null as `.nullish()`, so the field is not in the OpenAPI required set", async () => {
-    const src = SRC.replace("  storage db", "  api A from M\n  storage db").replace(
-      "serves: none",
-      "serves: A",
-    );
+    const src = SRC.replace(
+      "  storage db",
+      "  api A with scaffoldApi(of: M)\n  storage db",
+    ).replace("port: 8080", "serves: A  port: 8080");
     const files = await generateSystemFiles(src);
     const routes = [...files.entries()].find(([p]) => p.endsWith("/p.routes.ts"))?.[1];
     expect(routes).toBeDefined();

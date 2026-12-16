@@ -9,8 +9,7 @@
 //
 //   - a tenant-scoped target: an error under `enforcement: denyByDefault`, a
 //     warning under `opt`;
-//   - any other target: an error under `denyByDefault` (`#unreachable`, naming
-//     the fixes).
+//   - any other target: the same severity (`#unreachable`, naming the fixes).
 //
 // A frozen backend does not render the foreign check, so for a context it
 // hosts — and for a context no backend hosts — only the context's own tables
@@ -18,6 +17,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { factsFor } from "../../../platform/metadata.js";
+import { crossContextForeignKeys } from "../../plan/cross-context-fk.js";
 import { foreignReferences, scopedReferences } from "../../plan/ref-scope.js";
 import type { AggregateIR, BoundedContextIR, SystemIR } from "../../types/loom-ir.js";
 import { hasTenantOwned } from "../../util/tenant-stance.js";
@@ -75,6 +75,29 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
     });
   };
   for (const ctx of contexts) {
+    for (const agg of ctx.aggregates) {
+      for (const ref of scopedReferences(agg, ctx.aggregates)) {
+        // A part's `X id` of its own aggregate is local too.
+        if (
+          !ref.unchecked ||
+          !(home.get(ref.target) === ctx.name || agg.parts.some((p) => p.name === ref.target))
+        )
+          continue;
+        diags.push({
+          severity: "warning",
+          code: "loom.unchecked-same-context",
+          message: diagMessage("loom.unchecked-same-context", {
+            owner: ref.part ?? agg.name,
+            field: ref.field,
+            target: ref.target,
+          }),
+          source: `${ctx.name}/aggregate ${agg.name}.${ref.part ? `${ref.part}.` : ""}${ref.field}`,
+          ...(agg.origin ? { origin: agg.origin } : {}),
+        });
+      }
+    }
+  }
+  for (const ctx of contexts) {
     const hosts = sys.deployables.filter(
       (d) => d.targetName === undefined && d.contextNames.includes(ctx.name),
     );
@@ -88,10 +111,59 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
       }
       for (const dep of live) {
         for (const ref of foreignReferences(agg, ctx, contexts, { sys, dep })) {
-          if (ref.reach === "checked") continue;
-          const tenantScoped = sys.tenancy !== undefined && hasTenantOwned(all.get(ref.target)!);
-          if (tenantScoped || strict) report(ctx, agg, ref, dep.name);
+          if (ref.reach !== "unreachable") continue;
+          // A reference no live deployable can check is never silent: an error
+          // under `denyByDefault`, a warning under `opt`.
+          report(ctx, agg, ref, dep.name);
         }
+      }
+    }
+  }
+  validateForeignKeyCycles(sys, contexts, diags);
+}
+
+/** Two contexts whose references hold a foreign key into each other: each
+ *  context's chain applies whole, so neither can create its tables first.  One
+ *  side has to say `unchecked` (no key, no probe). */
+function validateForeignKeyCycles(
+  sys: SystemIR,
+  contexts: readonly BoundedContextIR[],
+  diags: LoomDiagnostic[],
+): void {
+  const reported = new Set<string>();
+  for (const dep of sys.deployables) {
+    if (dep.targetName !== undefined || factsFor(dep.platform)?.frozen !== false) continue;
+    // holder context -> producer context -> the first field that holds the key
+    const edges = new Map<string, Map<string, string>>();
+    for (const ctx of contexts) {
+      if (!dep.contextNames.includes(ctx.name)) continue;
+      for (const agg of ctx.aggregates) {
+        for (const ref of crossContextForeignKeys(agg, ctx, contexts, {
+          sys,
+          dep,
+          frozen: false,
+        })) {
+          const out = edges.get(ctx.name) ?? new Map<string, string>();
+          if (!out.has(ref.context)) {
+            out.set(ref.context, `${agg.name}.${ref.part ? `${ref.part}.` : ""}${ref.field}`);
+          }
+          edges.set(ctx.name, out);
+        }
+      }
+    }
+    for (const [from, tos] of edges) {
+      for (const [to, field] of tos) {
+        const back = edges.get(to)?.get(from);
+        if (back === undefined || from >= to) continue;
+        const key = `${from}|${to}`;
+        if (reported.has(key)) continue;
+        reported.add(key);
+        diags.push({
+          severity: "error",
+          code: "loom.migration-fk-cycle",
+          message: diagMessage("loom.migration-fk-cycle", { first: from, second: to, field, back }),
+          source: `${from}/${field}`,
+        });
       }
     }
   }

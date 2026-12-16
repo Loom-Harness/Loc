@@ -19,7 +19,7 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 // Non-principal stamps (now()), on a vanilla elixir deployable.
 const NON_PRINCIPAL = `system ST {
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       stamp onCreate { createdAt := now() }
       stamp onUpdate { updatedAt := now() }
       aggregate Order with crudish {
@@ -30,7 +30,7 @@ const NON_PRINCIPAL = `system ST {
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: A, port: 8081 }
@@ -41,12 +41,12 @@ const NON_PRINCIPAL = `system ST {
 const PRINCIPAL = `system PS {
   user { id: guid  name: string }
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Order with auditable, crudish { code: string }
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
@@ -113,7 +113,7 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
     // caller that didn't thread an actor stamps nil instead of raising.
     const claim = `system TS {
       user { id: guid  tenantId: string }
-      subdomain D { context Ledger {
+      subdomain D { context Ledger with scaffoldHandlers {
         stamp onCreate { tenantId := currentUser.tenantId }
         aggregate Account {
           tenantId: string internal
@@ -122,7 +122,7 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
         }
         repository Accounts for Account { }
       }}
-      api A from D
+      api A with scaffoldApi(of: D)
       storage primary { type: postgres }
       resource st { for: Ledger, kind: state, use: primary }
       deployable api1 { platform: elixir design: coreComponents, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }
@@ -151,7 +151,7 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
   it("gates a stamp on an event-sourced vanilla aggregate fail-fast", async () => {
     const eventSourced = `system ES {
       subdomain D {
-        context Shop {
+        context Shop with scaffoldHandlers {
           stamp onCreate { createdAt := now() }
           event OrderPlaced { order: Order id, code: string }
           aggregate Order persistedAs: eventLog {
@@ -163,7 +163,7 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
           repository Orders for Order { }
         }
       }
-      api A from D
+      api A with scaffoldApi(of: D)
       storage primary { type: postgres }
       resource el { for: Shop, kind: eventLog, use: primary }
       deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [el], serves: A, port: 8081 }

@@ -18,7 +18,7 @@
 //   - `touch` declares no result and must still answer 204 beside them.
 system WorkflowCreateResult {
   subdomain Banking {
-    context Banking {
+    context Banking with scaffoldHandlers {
       aggregate Customer with crudish {
         name: string
       }
@@ -66,7 +66,7 @@ system WorkflowCreateResult {
     }
   }
 
-  api BankApi from Banking
+  api BankApi with scaffoldApi(of: Banking)
   storage primary { type: postgres }
   resource bankState { for: Banking, kind: state, use: primary }
   deployable d {

@@ -176,12 +176,12 @@ describe("embedSpaInto", () => {
 
 const DOMAIN = `
     subdomain S {
-      context C {
+      context C with scaffoldHandlers {
         aggregate Doc with crudish { name: string }
         repository Docs for Doc { }
       }
     }
-    api DemoApi from S`;
+    api DemoApi with scaffoldApi(of: S)`;
 
 const fullstack = (platform: string, framework: string, port: number): string => `
   system Demo {${DOMAIN}

@@ -1,7 +1,7 @@
 
 system L {
   subdomain Core {
-    context Stock {
+    context Stock with scaffoldHandlers {
       error NotFound { resource: string }
       event Adjusted { sku: string, delta: int }
       aggregate Item with crudish {
@@ -17,7 +17,7 @@ system L {
       repository Items for Item { }
     }
   }
-  api A from Core
+  api A with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Stock, kind: state, use: pg }
   deployable api {

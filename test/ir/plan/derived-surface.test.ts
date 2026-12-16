@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { derivedSurfaceOf, mountedSurfaceView } from "../../../src/ir/plan/derived-surface.js";
+import { withScaffoldedApiDerived } from "../../../src/ir/plan/frozen-scaffold.js";
 import { contextOperations } from "../../../src/ir/plan/repo-polymorphic.js";
 import type { SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { derivedRouteTag, servedOperations } from "../../../src/ir/util/api-surface.js";
@@ -13,19 +14,19 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       aggregate Order with crudish { code: string }
       repository Orders for Order { }
     }
   }
   subdomain Fulfilment {
-    context Shipping {
+    context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish { carrier: string }
       repository Shipments for Shipment { }
     }
   }
-  api SalesApi from Sales
-  api ShippingApi from Fulfilment
+  api SalesApi with scaffoldApi(of: Sales)
+  api ShippingApi with scaffoldApi(of: Fulfilment)
   storage pg { type: postgres }
   resource orderState { for: Ordering, kind: state, use: pg }
   resource shipState { for: Shipping, kind: state, use: pg }
@@ -35,8 +36,11 @@ system Shop {
 }
 `;
 
+// Both deployables are frozen dotnet backends: they serve a `scaffoldApi` api
+// through its derived surface, so the system is read as they see it.
 async function system(): Promise<SystemIR> {
-  return (await buildLoomModel(SRC)).systems[0]! as unknown as SystemIR;
+  const sys = (await buildLoomModel(SRC)).systems[0]! as unknown as SystemIR;
+  return { ...sys, apis: sys.apis.map(withScaffoldedApiDerived) };
 }
 
 describe("derived surface of a hosted context", () => {

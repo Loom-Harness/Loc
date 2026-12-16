@@ -26,7 +26,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
   system S {
     subdomain Core {
-      context Catalog {
+      context Catalog with scaffoldHandlers {
         error ProjectNotFound { resource: string }
 
         criterion ActiveNamed(needle: string) of Project = this.active == true && this.name == needle
@@ -59,7 +59,7 @@ const SRC = `
         }
       }
     }
-    api A from Core
+    api A with scaffoldApi(of: Core)
     storage pg { type: postgres }
     resource catalogState { for: Catalog, kind: state, use: pg }
     deployable svc { platform: dotnet  contexts: [Catalog]  dataSources: [catalogState]  serves: A  port: 8080 }

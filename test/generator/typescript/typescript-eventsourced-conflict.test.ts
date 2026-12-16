@@ -25,7 +25,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const esSystem = (platform: string) => `
   system Bank {
     subdomain Ledger {
-      context Accounts {
+      context Accounts with scaffoldHandlers {
         event Opened { account: Account id, owner: string }
         event Deposited { account: Account id, amount: int }
 
@@ -45,7 +45,7 @@ const esSystem = (platform: string) => `
         repository Accounts for Account { }
       }
     }
-    api LedgerApi from Ledger
+    api LedgerApi with scaffoldApi(of: Ledger)
     storage primarySql { type: postgres }
     resource accountsLog { for: Accounts, kind: eventLog, use: primarySql }
     deployable api {
@@ -63,7 +63,7 @@ const esSystem = (platform: string) => `
 const relationalSystem = `
   system Shop {
     subdomain Sales {
-      context Ordering {
+      context Ordering with scaffoldHandlers {
         aggregate Customer {
           email: string
           name: string
@@ -71,7 +71,7 @@ const relationalSystem = `
         repository Customers for Customer { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {

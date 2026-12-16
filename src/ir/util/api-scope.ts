@@ -1,9 +1,8 @@
-// The subdomains an `api` serves.  `api X from S` names one; an api without
-// `from` (`with scaffoldApi(of: S)`, or hand-written `route`s) is scoped by its
-// own routes: the subdomain of each route's target context, in declaration
-// order.  Every per-api fact keyed by subdomain — `urlStyle`, `httpStatus`
-// overrides, the contexts a service client sees, the exposed surface — reads
-// it here, so the two spellings of one api cannot scope differently.
+// The subdomains an `api` serves.  `api X with scaffoldApi(of: S)` names one; an
+// api of hand-written `route`s only is scoped by its own routes: the subdomain
+// of each route's target context, in declaration order.  Every per-api fact
+// keyed by subdomain — `urlStyle`, `httpStatus` overrides, the contexts a
+// service client sees, the exposed surface — reads it here.
 
 import type { ApiIR } from "../types/loom-ir.js";
 

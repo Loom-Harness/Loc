@@ -32,7 +32,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 // otherwise NPE at exactly the point the guard exists to make safe.
 const SRC = `
   system JoinSys {
-    subdomain Sales { context Orders {
+    subdomain Sales { context Orders with scaffoldHandlers {
       aggregate Customer with crudish, softDeletable {
         name: string
         signedUpAt: datetime
@@ -59,7 +59,7 @@ const SRC = `
                customerDiscount = c.discount
       }
     }}
-    api OrdersApi from Sales
+    api OrdersApi with scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource ordersState { for: Orders, kind: state, use: pg }
     deployable d {

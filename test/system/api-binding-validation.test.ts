@@ -31,10 +31,10 @@ describe("api binding validator", () => {
     it("flags duplicate api names", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context C { } }
-          api Foo from Sales
-          api Foo from Sales
-          deployable api { platform: node, contexts: [C], port: 3000, serves: none
+          subdomain Sales { context C with scaffoldHandlers { } }
+          api Foo with scaffoldApi(of: Sales)
+          api Foo with scaffoldApi(of: Sales)
+          deployable api { platform: node, contexts: [C], port: 3000   serves: none
 }
         }
       `);
@@ -44,22 +44,22 @@ describe("api binding validator", () => {
     it("flags api referencing an undeclared subdomain", async () => {
       const { errors } = await parse(`
         system S {
-          api Foo from MissingSubdomain
-          deployable api { platform: node, port: 3000, serves: none
+          api Foo with scaffoldApi(of: MissingSubdomain)
+          deployable api { platform: node, port: 3000   serves: none
 }
         }
       `);
-      expect(
-        errors.some((e) => /api 'Foo' references undeclared subdomain 'MissingSubdomain'/.test(e)),
-      ).toBe(true);
+      expect(errors.some((e) => /references unknown Subdomain 'MissingSubdomain'/.test(e))).toBe(
+        true,
+      );
     });
 
     it("accepts a valid api declaration", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context Orders { aggregate Customer { name: string } } }
-          api SalesApi from Sales
-          deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+          subdomain Sales { context Orders with scaffoldHandlers { aggregate Customer { name: string } } }
+          api SalesApi with scaffoldApi(of: Sales)
+          deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
 }
         }
       `);
@@ -71,14 +71,14 @@ describe("api binding validator", () => {
     it("flags duplicate api parameter names within a UI", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context C { } }
-          api SalesApi from Sales
+          subdomain Sales { context C with scaffoldHandlers { } }
+          api SalesApi with scaffoldApi(of: Sales)
           ui WebApp {
             api Sales: SalesApi
             api Sales: SalesApi
             page X { route: "/x" body: Heading { "hi" } }
           }
-          deployable api { platform: node, contexts: [C], port: 3000, serves: none
+          deployable api { platform: node, contexts: [C], port: 3000   serves: none
 }
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
@@ -91,12 +91,12 @@ describe("api binding validator", () => {
     it("flags ui parameter referencing an undeclared api", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context C { } }
+          subdomain Sales { context C with scaffoldHandlers { } }
           ui WebApp {
             api Sales: NoSuchApi
             page X { route: "/x" body: Heading { "hi" } }
           }
-          deployable api { platform: node, contexts: [C], port: 3000, serves: none
+          deployable api { platform: node, contexts: [C], port: 3000   serves: none
 }
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
@@ -110,17 +110,17 @@ describe("api binding validator", () => {
       const { errors } = await parse(`
         system S {
           subdomain Sales {
-            context Orders {
+            context Orders with scaffoldHandlers {
               aggregate Customer { name: string }
               repository Customers for Customer { }
             }
           }
-          api SalesApi from Sales
+          api SalesApi with scaffoldApi(of: Sales)
           ui WebApp {
             api Sales: SalesApi
             page X { route: "/x" body: Text { Sales.NoSuchAggregate.all.isLoading } }
           }
-          deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+          deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
 }
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
@@ -134,17 +134,17 @@ describe("api binding validator", () => {
       const { errors } = await parse(`
         system S {
           subdomain Sales {
-            context Orders {
+            context Orders with scaffoldHandlers {
               aggregate Customer { name: string }
               repository Customers for Customer { }
             }
           }
-          api SalesApi from Sales
+          api SalesApi with scaffoldApi(of: Sales)
           ui WebApp {
             api Sales: SalesApi
             page X { route: "/x" body: Text { Sales.Customer.allll.isLoading } }
           }
-          deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+          deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
 }
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
@@ -160,12 +160,12 @@ describe("api binding validator", () => {
       const { errors } = await parse(`
         system S {
           subdomain Sales {
-            context Orders {
+            context Orders with scaffoldHandlers {
               aggregate Customer { name: string }
               repository Customers for Customer { }
             }
           }
-          api SalesApi from Sales
+          api SalesApi with scaffoldApi(of: Sales)
           ui WebApp {
             api Sales: SalesApi
             page X {
@@ -177,7 +177,7 @@ describe("api binding validator", () => {
               }
             }
           }
-          deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+          deployable api { platform: node, contexts: [Orders], port: 3000   serves: none
 }
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
@@ -189,8 +189,8 @@ describe("api binding validator", () => {
       // `lodash.compact(items)` should not be validated as an api ref.
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context C { } }
-          api SalesApi from Sales
+          subdomain Sales { context C with scaffoldHandlers { } }
+          api SalesApi with scaffoldApi(of: Sales)
           ui WebApp {
             api Sales: SalesApi
             page X {
@@ -199,7 +199,7 @@ describe("api binding validator", () => {
               body: Button { "Foo", onClick: e => { lodash.compact.foo(items) } }
             }
           }
-          deployable api { platform: node, contexts: [C], port: 3000, serves: none
+          deployable api { platform: node, contexts: [C], port: 3000   serves: none
 }
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }

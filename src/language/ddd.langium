@@ -618,12 +618,12 @@ AreaMember:
 
 // ---- api declaration (system-level) ----------------------------
 //
-// First-class API contract.  Its surface comes from `from <Subdomain>` (the
-// subdomain's aggregates, repositories, workflows and views), a `with` macro
-// such as `scaffoldApi(of: <Subdomain>)`, or explicit `route` lines; an api
-// with none of the three is refused (`loom.api-no-surface`).
+// First-class API contract.  Its surface comes from a `with` macro such as
+// `scaffoldApi(of: <Subdomain>)`, or from explicit `route` lines; an api with
+// neither is refused (`loom.api-no-surface`).  `from <Subdomain>` still parses
+// so the validator can refuse it with the rewrite (`loom.api-from-removed`).
 //
-//   api SalesApi from Sales
+//   api SalesApi with scaffoldApi(of: Sales)
 //
 // Peer to subdomain / ui / deployable.  Consumers (ui, deployable) reference
 // it by name; a deployable that `serves:` it must host the contexts it serves
@@ -1147,7 +1147,7 @@ EnumDecl:
 // and Dart), so they stay admissible as value names; so is `published`, the
 // declaration prefix, which is a common status value.
 EnumValue:
-    name=(ID | 'step' | 'undo' | 'final' | 'published' | 'bytes');
+    name=(ID | 'step' | 'undo' | 'final' | 'published' | 'bytes' | 'unchecked');
 
 ValueObject:
     (published?='published')? (legacySpelling?='valueobject' | 'valueObject') name=ID '{'
@@ -2034,7 +2034,7 @@ DomainService:
 // NOT carry `private` / `extern` / `audited` / `when` — those are
 // aggregate-operation-only.
 DomainServiceOperation:
-    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'bytes') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'bytes' | 'unchecked') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
     (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         stmts+=Statement*
     '}';
@@ -2115,7 +2115,10 @@ fragment PropertyTail:
     // so order falls out for free. Repeating the same modifier twice is a
     // nonsensical (last-write-wins) input the grammar doesn't need to
     // forbid.)
+    // `unchecked` (on an `X id` / `X id?` / `X id[]` field) opts the reference
+    // out of the save-time existence check and the database foreign key.
     ( provenanced?='provenanced'
+      | unchecked?='unchecked'
       | sensitivity=SensitivityClause
       | access=FieldAccess
     )*
@@ -2239,7 +2242,7 @@ FunctionDecl:
 // `{ allowed }`.  Distinct from `requires` (auth, 403) and `precondition`
 // (argument validation inside the body, 400).
 Operation:
-    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final' | 'bytes') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final' | 'bytes' | 'unchecked') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         body+=Statement*
     '}';
@@ -2370,7 +2373,7 @@ SoftKeywordsExceptSort returns string:
       | 'shape' | 'sharedTable' | 'sidebar' | 'slot' | 'snapshot'
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
-      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'urlStyle' | 'use' | 'user'
+      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user'
       | 'valueobject' | 'valueObject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'
       | 'step' | 'undo' | 'final';

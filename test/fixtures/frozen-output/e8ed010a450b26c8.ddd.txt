@@ -1,7 +1,7 @@
 
 system Catalog {
   subdomain Core {
-    context Shop {
+    context Shop with scaffoldHandlers {
       event Resolved { label: string }
       aggregate Order with crudish {
         customerId: string
@@ -54,7 +54,7 @@ system Catalog {
       }
     }
   }
-  api CatalogApi from Core {
+  api CatalogApi with scaffoldApi(of: Core) {
     route GET "/orders/describe" -> Shop.DescribeOrder
   }
   storage pg { type: postgres }

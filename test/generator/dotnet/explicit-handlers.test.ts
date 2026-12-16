@@ -35,14 +35,14 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
 const EXTERN_SRC = `
 system Shop {
   subdomain Sales {
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       aggregate Order { code: string }
       repository Orders for Order { }
       commandHandler PlaceOrder(code: string): Order id extern;
       queryHandler GetQuote(orderId: Order id): string extern;
     }
   }
-  api SalesApi from Sales {
+  api SalesApi with scaffoldApi(of: Sales) {
     route POST "/orders" -> Ordering.PlaceOrder
     route GET  "/orders/{orderId}/quote" -> Ordering.GetQuote
   }
@@ -102,7 +102,13 @@ system Shop {
       criterion OrdersByStatus(status: string) of Order = this.status == status
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with scaffoldApi(of: Sales) {
+    httpStatus CreateOrderCommand -> 201
+    route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
+    route POST "/orders" send Ordering.CreateOrderCommand
+    route POST "/orders/{id}/set_note" send Ordering.SetNoteOrderCommand
+    route GET "/orders" -> Ordering.ListOrders
+  }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -148,7 +154,7 @@ describe("dotnet — scaffolded handlers consume command/query record params", (
 const PAGED_SRC = `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order { code: string  region: string }
       repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
@@ -158,7 +164,7 @@ system S {
       }
     }
   }
-  api A from Sales { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
+  api A with scaffoldApi(of: Sales) { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: dotnet, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
@@ -192,13 +198,13 @@ const routedReadSrc = (field: string, auth = false) => `
 system S {
   ${auth ? "user { id: string  permissions: string[] }" : ""}
   subdomain Sales {
-    context Orders with scaffoldGet(of: ByCode) {
+    context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
       aggregate Order with crudish { code: string  ${field} }
       repository Orders for Order
       criterion ByCode(code: string) of Order = this.code == code
     }
   }
-  api A with scaffoldGetApi(of: ByCode) from Sales
+  api A with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d {

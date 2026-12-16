@@ -294,7 +294,7 @@ function source(fw: Frontend, indices: readonly number[]): string {
   return `
 system Census {
   subdomain S {
-    context C with scaffoldPaged(of: OrdersByCustomer), scaffoldPaged(of: OrdersByCustomers) {
+    context C with scaffoldHandlers, scaffoldPaged(of: OrdersByCustomer), scaffoldPaged(of: OrdersByCustomers) {
       error OrderMissing { missingRef: string }
       valueObject Addr { city: string  function caption(): string { return city } }
       aggregate Order with crudish {
@@ -308,7 +308,7 @@ system Census {
       criterion OrdersByCustomers(ids: string[]) of Order = this.customerId != ""
     }
   }
-  api A with scaffoldPagedApi(of: OrdersByCustomer), scaffoldPagedApi(of: OrdersByCustomers) from S {
+  api A with scaffoldApi(of: S), scaffoldPagedApi(of: OrdersByCustomer), scaffoldPagedApi(of: OrdersByCustomers) {
     httpStatus OrderMissing -> 404
   }
   ui Web {

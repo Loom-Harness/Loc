@@ -27,7 +27,7 @@ system TenancyShop {
   }
 
   subdomain Core {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       aggregate Account {
         tenantId: string
         balance: int
@@ -46,7 +46,7 @@ system TenancyShop {
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
 
-  api LedgerApi from Core
+  api LedgerApi with scaffoldApi(of: Core)
   deployable api {
     platform: elixir
     design: coreComponents

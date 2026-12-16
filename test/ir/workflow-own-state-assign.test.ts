@@ -36,7 +36,7 @@ function src(workflowBody: string): string {
           }
         }
       }
-      api A from C
+      api A with scaffoldApi(of: C)
       storage pg { type: postgres }
       resource sagaState { for: C, kind: state, use: pg }
       deployable d {
@@ -211,7 +211,7 @@ describe("workflow own-state assignment — validation", () => {
             }
           }
         }
-        api A from C
+        api A with scaffoldApi(of: C)
         storage pg { type: postgres }
         resource sagaState { for: C, kind: state, use: pg }
         deployable d {

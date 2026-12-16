@@ -3,7 +3,7 @@
 // answers 422 with the row untouched, instead of committing `qty = -3`.
 system ReturningOpInvariants {
   subdomain Stock {
-    context Counters {
+    context Counters with scaffoldHandlers {
       aggregate Counter with crudish {
         qty: int
         invariant qty >= 0
@@ -22,7 +22,7 @@ system ReturningOpInvariants {
     }
   }
 
-  api StockApi from Stock
+  api StockApi with scaffoldApi(of: Stock)
 
   storage primary { type: postgres }
   resource countersState { for: Counters, kind: state, use: primary }

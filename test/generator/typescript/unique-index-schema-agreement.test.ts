@@ -23,7 +23,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const model = (persistence: string): string => `
 system U {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Member with crudish {
         email: string
         name: string
@@ -51,7 +51,7 @@ system U {
       repository Cats for Cat { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

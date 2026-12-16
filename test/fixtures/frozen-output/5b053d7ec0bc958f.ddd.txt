@@ -16,7 +16,7 @@ system AbsentClaim {
     regions: string[]?
   }
   subdomain Sales {
-    context Quoting {
+    context Quoting with scaffoldHandlers {
       aggregate Quote with crudish {
         title: string
         customer: string
@@ -42,7 +42,7 @@ system AbsentClaim {
   }
   storage primary { type: postgres }
   resource quoteState { for: Quoting, kind: state, use: primary }
-  api QuotingApi from Sales
+  api QuotingApi with scaffoldApi(of: Sales)
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Quoting]

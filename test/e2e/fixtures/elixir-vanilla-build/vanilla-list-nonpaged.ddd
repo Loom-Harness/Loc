@@ -21,7 +21,7 @@
 //     fixture keeps the compile tier reaching the pairing.
 system Sales {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order shape: document {
         code: string
         total: money
@@ -33,7 +33,7 @@ system Sales {
     }
   }
 
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
 
   ui SalesAdmin with scaffold(subdomains: [Sales]) {
     api Sales: SalesApi

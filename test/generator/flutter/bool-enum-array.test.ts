@@ -21,8 +21,8 @@ import { dartBracketImbalance } from "./_dart-balance.js";
 
 const SRC = `
 system S {
-  api A from D
-  subdomain D { context C {
+  api A with scaffoldApi(of: D)
+  subdomain D { context C with scaffoldHandlers {
     enum Color { red  green }
     valueObject LineItem { sku: string  qty: int  active: bool  shade: Color  due: datetime }
     aggregate Order with crudish {

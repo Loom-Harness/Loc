@@ -45,7 +45,7 @@ const AGGREGATE_NAMES = ["Order", "Product"];
 const HEAD = `
 system SourceMapDemo {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       valueObject Cost {
         amount: int
         currency: string
@@ -148,7 +148,7 @@ system SourceMapDemo {
 
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   ui SalesUi with scaffold(subdomains: [Sales]) { }
 `;
 
@@ -168,7 +168,7 @@ const DEPLOYABLES: Record<Backend, string> = {
     "  deployable pythonApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }",
   java: "  deployable javaApi { platform: java contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8081 }",
   elixir:
-    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi port: 4000  serves: none }",
+    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi serves: SalesApi port: 4000 }",
 };
 
 const sourceOn = (platform: Backend): string => `${HEAD}\n${DEPLOYABLES[platform]}\n}\n`;

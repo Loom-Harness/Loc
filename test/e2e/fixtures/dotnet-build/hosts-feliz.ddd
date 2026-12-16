@@ -11,7 +11,7 @@
 // a daisyUI theme (omitted here → the `corporate` default), not a pack family.
 system HostsFeliz {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Customer with crudish {
         name: string
         derived display: string = name
@@ -19,7 +19,7 @@ system HostsFeliz {
       repository Customers for Customer { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp with scaffold(subdomains: [Sales]) {

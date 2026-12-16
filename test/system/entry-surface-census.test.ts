@@ -42,6 +42,7 @@ import {
 import type { EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
 import { routeSlot } from "../../src/ir/util/api-surface.js";
 import { factsFor } from "../../src/platform/metadata.js";
+import { contextForEmission, systemForEmission } from "../../src/system/deployable-view.js";
 import { kName } from "../../src/system/kubernetes.js";
 import { serviceSlug } from "../../src/util/service-slug.js";
 import { expectReach } from "../_helpers/census-reach.js";
@@ -252,8 +253,15 @@ function sweep(): Promise<Sweep> {
           deployables++;
           const backend = d.platform;
           const where = `${cell.ddd} → ${d.name}`;
-          const hosted = contexts.filter((c) => d.contextNames.includes(c.name));
-          const plan = entrySurface({ deployable: d, contexts: hosted, sys });
+          // The model as this deployable emits it: a frozen backend's view.
+          const hosted = contexts
+            .filter((c) => d.contextNames.includes(c.name))
+            .map((c) => contextForEmission(c, d, sys.apis));
+          const plan = entrySurface({
+            deployable: d,
+            contexts: hosted,
+            sys: systemForEmission(sys, d),
+          });
           const http = httpEntries(plan);
           const planned = new Map(
             http

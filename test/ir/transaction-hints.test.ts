@@ -22,7 +22,7 @@ async function lowered(src: string) {
 
 const handlerSys = (body: string) => `
 system S {
-  subdomain D { context Billing {
+  subdomain D { context Billing with scaffoldHandlers {
     aggregate Invoice with crudish { email: string }
     repository Invoices for Invoice { }
     commandHandler Run(email: string): int {
@@ -30,7 +30,7 @@ system S {
       return 1
     }
   } }
-  api A from D { route POST "/run/{email}" -> Billing.Run }
+  api A with scaffoldApi(of: D) { route POST "/run/{email}" -> Billing.Run }
   storage pg { type: postgres }
   storage box { type: smtp, config: { from: "billing@rm.test" } }
   storage blobs { type: s3, config: { bucket: "b" } }
@@ -70,7 +70,7 @@ describe("loom.effect-in-transaction / loom.effect-in-query", () => {
 
   const resourceSys = (members: string) => `
 system S {
-  subdomain D { context Billing {
+  subdomain D { context Billing with scaffoldHandlers {
     aggregate Invoice with crudish {
       email: string
       operation ping() { emit Pinged { invoice: id, email: email } }
@@ -79,7 +79,7 @@ system S {
     repository Invoices for Invoice { }
     ${members}
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   storage box { type: smtp, config: { from: "billing@rm.test" } }
   storage blobs { type: s3, config: { bucket: "b" } }
@@ -139,7 +139,10 @@ system S {
         let doc = files.get(email)
         mail.send(email, "Hi", "Body")
         return 1
-      }`).replace("api A from D", `api A from D { route GET "/peek/{email}" -> Billing.Peek }`);
+      }`).replace(
+      "api A with scaffoldApi(of: D)",
+      `api A with scaffoldApi(of: D) { route GET "/peek/{email}" -> Billing.Peek }`,
+    );
     const hits = await hints(src, "loom.effect-in-query");
     expect(hits.map((h) => h.message)).toEqual([
       expect.stringContaining("queryHandler 'Peek': 'mail.send(…)' causes an outside effect"),
@@ -153,11 +156,11 @@ system S {
       `
 system S {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string }
       repository Orders for Order
     }
-    context Shipping {
+    context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish { code: string }
       repository Shipments for Shipment { }
       workflow Place transactional {
@@ -169,7 +172,7 @@ system S {
       }
     }
   }
-  api OrdersApi from D
+  api OrdersApi with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }

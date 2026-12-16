@@ -1,6 +1,6 @@
 
     system S {
-      subdomain M { context C { aggregate Order { customerId: string } } }
+      subdomain M { context C with scaffoldHandlers { aggregate Order { customerId: string } } }
       ui WebApp {
         framework: vue
         component OrderChart(order: Order, caption: string, aside: slot?)
@@ -10,7 +10,7 @@
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
       deployable api { platform: node, contexts: [C], dataSources: [cState], serves: SApi, port: 3000 }
-      api SApi from M
+      api SApi with scaffoldApi(of: M)
       deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3001 }
     }
   

@@ -28,7 +28,7 @@ function file(files: Map<string, string>, suffix: string): string {
 
 const ES = `system Bank {
   subdomain Ledger {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       event Opened { account: Account id, owner: string, balance: int }
       event Deposited { account: Account id, amount: int }
       aggregate Account persistedAs: eventLog {
@@ -51,7 +51,7 @@ const ES = `system Bank {
       }
     }
   }
-  api LedgerApi from Ledger
+  api LedgerApi with scaffoldApi(of: Ledger)
   storage primary { type: postgres }
   resource ev { for: Ledger, kind: eventLog, use: primary }
   deployable d {

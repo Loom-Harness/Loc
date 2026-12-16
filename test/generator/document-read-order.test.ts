@@ -36,7 +36,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = `
 system DocReadOrder {
   subdomain C {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Thing shape: document, with crudish {
         title: string
       }
@@ -51,7 +51,7 @@ system DocReadOrder {
       }
     }
   }
-  api A from C
+  api A with scaffoldApi(of: C)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable d {

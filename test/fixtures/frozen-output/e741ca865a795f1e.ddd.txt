@@ -41,7 +41,7 @@ system InheritanceReadRestrictions {
   tenancy by user.tenantId of Organization
 
   subdomain Fleet {
-    context Fleet with scaffoldGet(of: ByPlate), scaffoldGet(of: ByName) {
+    context Fleet with scaffoldHandlers, scaffoldGet(of: ByPlate), scaffoldGet(of: ByName) {
       // ── TPH: one shared `vehicles` table, discriminated by `kind` ────────
       abstract aggregate Vehicle inheritanceUsing: sharedTable with tenantOwned {
         plate: string
@@ -116,14 +116,14 @@ system InheritanceReadRestrictions {
 
     // The tenant registry only has to exist for `tenancy … of Organization`;
     // it serves no route, so the fixture's surface stays the hierarchy's.
-    context Accounts {
+    context Accounts with scaffoldHandlers {
       aggregate Organization {
         name: string
       }
     }
   }
 
-  api FleetApi with scaffoldGetApi(of: ByPlate), scaffoldGetApi(of: ByName) from Fleet {
+  api FleetApi with scaffoldApi(of: Fleet), scaffoldGetApi(of: ByPlate), scaffoldGetApi(of: ByName) {
     route GET "/cars/by_plate_all" -> Fleet.GetCarByPlateAll
     route GET "/cars/by_plate_any_tenant" -> Fleet.GetCarByPlateAnyTenant
     route GET "/drivers/by_name_all" -> Fleet.GetDriverByNameAll

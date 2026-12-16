@@ -27,12 +27,12 @@ import { parseValid } from "../_helpers/index.js";
 const system = (body: string) => `
 system DefProbe {
   subdomain Ops {
-    context Ops {
+    context Ops with scaffoldHandlers {
       ${body}
       repository Metrics for Metric { }
     }
   }
-  api OpsApi from Ops
+  api OpsApi with scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable svc {

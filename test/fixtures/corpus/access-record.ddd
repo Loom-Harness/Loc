@@ -21,7 +21,7 @@ system AccessRecords {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Books {
+    context Books with scaffoldHandlers {
       aggregate Account with tenantOwned, crudish {
         label: string
       }
@@ -47,7 +47,7 @@ system AccessRecords {
     }
   }
 
-  api BooksApi from Core
+  api BooksApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {

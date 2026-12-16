@@ -31,7 +31,7 @@ function system(body: string, platform = "elixir", contextExtras = ""): string {
   return `
 system E {
   subdomain D {
-    context Ec {
+    context Ec with scaffoldHandlers {
       ${contextExtras}
       aggregate Thing with crudish {
         ${body}
@@ -40,7 +40,7 @@ system E {
       repository Things for Thing { }
     }
   }
-  api EcApi from D
+  api EcApi with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource ecState { for: Ec, kind: state, use: pg }
   deployable api {

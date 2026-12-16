@@ -23,7 +23,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system S {
   subdomain D {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Account with crudish { holder: string  balance: int }
       repository Accounts for Account { }
       criterion AccountsByHolder(holder: string) of Account = this.holder == holder
@@ -48,7 +48,7 @@ system S {
       }
     }
   }
-  api A from D {
+  api A with scaffoldApi(of: D) {
     route GET "/holder-free/{holder}" -> C.HolderFree
     route GET "/doubled/{n}" -> C.Doubled
   }

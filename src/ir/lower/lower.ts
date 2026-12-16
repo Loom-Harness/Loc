@@ -1,4 +1,5 @@
 import { type AstNode, AstUtils } from "langium";
+import { apiCoveredSubdomain } from "../../language/api-subdomain.js";
 import { builtinsFor, contextMembers } from "../../language/builtin-libraries.js";
 import type {
   Aggregate,
@@ -861,7 +862,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
       const entries = (a.statuses ?? []).map((s) => [s.error, s.code] as const);
       return {
         name: a.name,
-        sourceModule: a.source?.$refText ?? "",
+        sourceModule: scaffoldApiSubdomain(a),
         urlStyle: a.urlStyle === "resource" ? "resource" : "literal",
         errorStatuses: Object.fromEntries(entries.filter(([n]) => !sent.has(n))),
         routeStatuses: Object.fromEntries(entries.filter(([n]) => sent.has(n))),
@@ -1383,12 +1384,13 @@ function preLowerBoundApiOperations(
 }
 
 /** The contexts of the subdomain(s) a bound api serves — the AST twin of
- *  `apiSubdomains` (`src/ir/util/api-scope.ts`): `from S` names one; an api
- *  without `from` is scoped by its own routes' target contexts' subdomains.
+ *  `apiSubdomains` (`src/ir/util/api-scope.ts`): `scaffoldApi(of: S)` names
+ *  one; an api without it is scoped by its own routes' target contexts'
+ *  subdomains.
  *  A route a macro synthesised carries an unlinked context reference, so the
  *  context is found by name. */
 function boundApiContexts(api: Api, allMembers: readonly AstNode[]): BoundedContext[] {
-  const from = api.source?.ref;
+  const from = apiCoveredSubdomain(api);
   if (from) return [...from.contexts];
   const subdomains: Subdomain[] = [];
   const visit = (members: readonly AstNode[]): void => {
@@ -1935,4 +1937,13 @@ function dedupePermissionsForUi(all: readonly PermissionDeclIR[]): PermissionDec
     if (distinct.size === 1) out.push(bucket[0]!);
   }
   return out;
+}
+
+/** The subdomain `with scaffoldApi(of: S)` covers whole — `S`, the scope an
+ *  api's per-subdomain facts read (`apiSubdomains`); empty when the api has no
+ *  such call. */
+function scaffoldApiSubdomain(a: Api): string {
+  const call = a.withClause?.calls?.find((c) => c.name === "scaffoldApi");
+  const of = call?.args?.find((arg) => arg.name === "of")?.value;
+  return of?.$type === "MacroArgRef" ? of.ref : "";
 }

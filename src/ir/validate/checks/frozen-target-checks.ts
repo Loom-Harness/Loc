@@ -28,6 +28,11 @@ import {
 import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { accessRecord } from "../../plan/access-record.js";
+import {
+  readsEventStream,
+  withoutScaffoldedHandlers,
+  withScaffoldedApiDerived,
+} from "../../plan/frozen-scaffold.js";
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
@@ -40,6 +45,7 @@ import {
   isScaffoldedQueryRead,
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
+import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
@@ -90,6 +96,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       }
       return uses;
     },
+  },
+  "ref:unchecked@aggregate": {
+    label: "an `unchecked` reference",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        scopedReferences(a, ctx.aggregates)
+          .filter((r) => r.unchecked)
+          .map((r) => ({
+            what: `'${ctx.name}.${a.name}.${r.field}'`,
+            source: `${ctx.name}/${a.name}`,
+            origin: a.origin,
+          })),
+      ),
   },
   "type:bytes@record": {
     label: "a `bytes(max: N)` field",
@@ -401,12 +420,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     backend: (ctx) => {
       const uses: ConstructUse[] = [];
       for (const h of ctx.queryHandlers ?? []) {
-        let reads = false;
-        for (const top of h.statements)
-          walkWorkflowStmtsDeep(top, (st) => {
-            if (st.kind === "event-stream-let") reads = true;
-          });
-        if (reads)
+        if (readsEventStream(h))
           uses.push({
             what: `queryHandler '${ctx.name}.${h.name}'`,
             source: `${ctx.name}/handler/${h.name}`,
@@ -682,6 +696,9 @@ export function validateFrozenTargets(
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const sd of sys.subdomains) for (const c of sd.contexts) ctxByName.set(c.name, c);
   const backends = new Set(backendPlatformNames());
+  // A frozen backend emits neither the routes `scaffoldApi` wrote nor the
+  // handlers `scaffoldHandlers` wrote, so neither is judged on it.
+  const frozenSys: SystemIR = { ...sys, apis: sys.apis.map(withScaffoldedApiDerived) };
   for (const d of sys.deployables) {
     // A frontend inherits its target backend's `moduleNames` but renders no
     // handler body: its backend half is judged on the host that serves it.
@@ -694,7 +711,7 @@ export function validateFrozenTargets(
         for (const ctxName of d.contextNames) {
           const ctx = ctxByName.get(ctxName);
           if (!ctx) continue;
-          for (const use of row.backend(ctx, sys, d)) {
+          for (const use of row.backend(withoutScaffoldedHandlers(ctx, sys.apis), frozenSys, d)) {
             refuse(diags, row, use, d, `platform ${d.platform}`, liveBackends());
           }
         }

@@ -16,7 +16,7 @@
 
 system ControlFlow {
   subdomain Shop {
-    context Shop with scaffoldPaged(of: OrdersByCode) {
+    context Shop with scaffoldHandlers, scaffoldPaged(of: OrdersByCode) {
       enum Stage { Draft, Placed }
 
       aggregate Order with crudish {
@@ -38,7 +38,7 @@ system ControlFlow {
     }
   }
 
-  api ShopApi with scaffoldPagedApi(of: OrdersByCode) from Shop
+  api ShopApi with scaffoldApi(of: Shop), scaffoldPagedApi(of: OrdersByCode)
 
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary, index: [Order.code] }

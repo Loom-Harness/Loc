@@ -26,9 +26,9 @@ import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 /** `Gadget` is a value object — a name that resolves, but not to an aggregate. */
 const UNRESOLVED_OF = `
 system Shop {
-  api ShopApi from Catalog
+  api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat {
+    context Cat with scaffoldHandlers {
       valueObject Gadget { label: string }
       aggregate Product with crudish { name: string }
       repository Products for Product { }

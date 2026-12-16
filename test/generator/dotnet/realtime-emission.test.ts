@@ -17,7 +17,7 @@ function system(platform: string, channel: string): string {
   return `
 system RealtimeShop {
   subdomain Shipping {
-  context Fulfillment {
+  context Fulfillment with scaffoldHandlers {
     aggregate Order { customerId: string  status: string  total: int  derived display: string = customerId }
     repository Orders for Order { }
     aggregate Shipment {
@@ -43,7 +43,7 @@ ${channel}
     }
   }
   }
-  api FulfillmentApi from Shipping
+  api FulfillmentApi with scaffoldApi(of: Shipping)
   storage primary { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
   deployable backend {
@@ -136,7 +136,7 @@ system TenantShop {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Core {
-    context Fulfillment {
+    context Fulfillment with scaffoldHandlers {
       aggregate Order with tenantOwned, crudish { status: string }
       repository Orders for Order { }
       aggregate Plan crossTenant with crudish { title: string }
@@ -145,12 +145,12 @@ system TenantShop {
       event PlanPublished { plan: Plan id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, PlanPublished]  delivery: broadcast  retention: ephemeral }
     }
-    context Accounts {
+    context Accounts with scaffoldHandlers {
       aggregate Organization with crudish { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }
-  api FulfillmentApi from Core
+  api FulfillmentApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource coreSt { for: Fulfillment, kind: state, use: primary }
   resource acctSt { for: Accounts, kind: state, use: primary }

@@ -4,7 +4,7 @@
 // on Phoenix — its own column loads as `%Decimal{}`, the same field inside an
 // embedded VO's jsonb loads as a float — and `Decimal.mult/2` refuses the
 // float.  The project compiled, booted, and accepted writes; every READ of the
-// aggregate then answered 500.  No fixture in the corpus crossed `valueObject`
+// aggregate then answered 500.  No fixture in the corpus crossed `valueobject`
 // with decimal arithmetic, so the whole compile tier was blind to it by
 // construction — and a compile tier is blind to it BY NATURE: nothing is wrong
 // with the emitted Elixir until a row comes back out of the database.  Hence
@@ -24,7 +24,7 @@
 // coercion, and this fixture would not notice.
 system VoDecimalSys {
   subdomain Catalog {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       valueObject Dimensions {
         width: decimal
         height: decimal
@@ -39,7 +39,7 @@ system VoDecimalSys {
       repository Products for Product { }
     }
   }
-  api CatalogApi from Catalog
+  api CatalogApi with scaffoldApi(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

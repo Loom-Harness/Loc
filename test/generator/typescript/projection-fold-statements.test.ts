@@ -57,7 +57,7 @@ const FOLD_STATEMENT_DISPOSITION = {
 function sys(body: string, stateField = "total: int", resources = ""): string {
   return `
   system Shop {
-    subdomain Sales { context Orders {
+    subdomain Sales { context Orders with scaffoldHandlers {
       enum OrderStatus { Placed Shipped }
       event OrderPlaced { order: Order id, customer: Customer id, at: datetime, __AMOUNT__ }
       aggregate Customer { name: string }
@@ -71,7 +71,7 @@ function sys(body: string, stateField = "total: int", resources = ""): string {
         }
       }
     }}
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     storage primarySql { type: postgres }
     storage blobs { type: localDisk }
     resource ordersState { for: Orders, kind: state, use: primarySql }

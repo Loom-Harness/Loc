@@ -3,7 +3,7 @@
 system SimpleAuth {
   user { id: guid  role: string }
   subdomain Support {
-    context Tickets {
+    context Tickets with scaffoldHandlers {
       aggregate Ticket with crudish {
         subject: string
         open: bool
@@ -90,7 +90,7 @@ system SimpleAuth {
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi from Support
+  api SupportApi with scaffoldApi(of: Support)
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Tickets]

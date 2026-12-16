@@ -11,7 +11,7 @@
 // and 0.30000000000000004 in floating point.
 system MoneyTestLiterals {
   subdomain Billing {
-    context Billing {
+    context Billing with scaffoldHandlers {
       domainService Pricing {
         operation withFee(subtotal: money, fee: money): money {
           return subtotal + fee
@@ -45,7 +45,7 @@ system MoneyTestLiterals {
     }
   }
 
-  api BillingApi from Billing
+  api BillingApi with scaffoldApi(of: Billing)
   storage primary { type: postgres }
   resource billingState { for: Billing, kind: state, use: primary }
   deployable d {

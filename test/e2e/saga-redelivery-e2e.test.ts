@@ -33,7 +33,7 @@ const ENABLED = process.env.LOOM_SAGA_REDELIVERY_E2E === "1";
 const fixture = (platform: string, crossContext: boolean): string => `
 system SagaRedelivery {
   subdomain Catalog {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Product with crudish {
         sku: string
         operation record() {
@@ -48,13 +48,13 @@ ${crossContext ? "" : feedContext("      ")}    }
 ${
   crossContext
     ? `  subdomain Admin {
-    context AdminFeed {
+    context AdminFeed with scaffoldHandlers {
 ${feedContext("      ")}    }
   }
 `
     : ""
-}  api CatalogApi from Catalog
-${crossContext ? "  api AdminApi from Admin\n" : ""}  storage pg { type: postgres }
+}  api CatalogApi with scaffoldApi(of: Catalog)
+${crossContext ? "  api AdminApi with scaffoldApi(of: Admin)\n" : ""}  storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
 ${crossContext ? "  resource adminState { for: AdminFeed, kind: state, use: pg }\n" : ""}  deployable d {
     platform: ${platformSource(platform)}

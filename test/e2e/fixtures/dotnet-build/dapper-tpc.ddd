@@ -7,10 +7,10 @@
 // `dotnet build /warnaserror`.
 
 system DapperTpc {
-  api PartyApi from Registry
+  api PartyApi with scaffoldApi(of: Registry)
 
   subdomain Registry {
-    context Parties {
+    context Parties with scaffoldHandlers {
       // Abstract TPC base — owns no table; its fields merge into each concrete.
       abstract aggregate Party inheritanceUsing: ownTable {
         name:  string

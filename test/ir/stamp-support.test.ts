@@ -29,11 +29,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platformDecl: string, authLine = ", auth: required") => `
   system PS {
     user { id: guid  name: string }
-    subdomain D { context Shop {
+    subdomain D { context Shop with scaffoldHandlers {
       aggregate Order with auditable { code: string }
       repository Orders for Order { }
     }}
-    api A from D
+    api A with scaffoldApi(of: D)
     storage primary { type: postgres }
     resource st { for: Shop, kind: state, use: primary }
     deployable api { platform: ${platformSource(platformDecl)}, contexts: [Shop], dataSources: [st], serves: A, port: 8081${authLine} }
@@ -105,7 +105,7 @@ describe("lifecycle-stamp backend support gate", () => {
     system T {
       user { id: guid  tenantId: string }
       tenancy by user.tenantId of Org
-      subdomain S { context C {
+      subdomain S { context C with scaffoldHandlers {
         event Opened { ledger: Ledger id }
         aggregate Ledger persistedAs: eventLog with tenantOwned {
           opened: bool
@@ -118,7 +118,7 @@ describe("lifecycle-stamp backend support gate", () => {
         repository Orgs for Org { }
         policy { write Org requires currentUser.isSystem }
       }}
-      api A from S
+      api A with scaffoldApi(of: S)
       storage pg { type: postgres }
       resource st { for: C, kind: eventLog, use: pg }
       resource st2 { for: C, kind: state, use: pg }
@@ -157,11 +157,11 @@ describe("lifecycle-stamp backend support gate", () => {
   it("a stamp-free aggregate on node is clean", async () => {
     const loom = await buildLoomModel(`
       system PS {
-        subdomain D { context Shop {
+        subdomain D { context Shop with scaffoldHandlers {
           aggregate Order { code: string }
           repository Orders for Order { }
         }}
-        api A from D
+        api A with scaffoldApi(of: D)
         storage primary { type: postgres }
         resource st { for: Shop, kind: state, use: primary }
         deployable api { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 8081 }

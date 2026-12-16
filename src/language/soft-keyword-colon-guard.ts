@@ -100,6 +100,7 @@ export const GUARDED_SOFT_KEYWORDS: readonly string[] = [
   "mask",
   "provenanced",
   "sensitive",
+  "unchecked",
 ];
 
 /** `kw` followed (across any run of whitespace) by `:` is NOT this keyword.

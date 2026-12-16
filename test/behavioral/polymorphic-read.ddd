@@ -9,7 +9,7 @@
 
 system PolymorphicRead {
   subdomain Fleet {
-    context Fleet {
+    context Fleet with scaffoldHandlers {
       // TPH: one shared `vehicles` table, discriminated by `kind`.
       abstract aggregate Vehicle inheritanceUsing: sharedTable {
         name: string
@@ -47,7 +47,7 @@ system PolymorphicRead {
   storage primary { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: primary }
 
-  api FleetApi from Fleet
+  api FleetApi with scaffoldApi(of: Fleet)
   deployable api {
     platform: node
     contexts: [Fleet]

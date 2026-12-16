@@ -1,7 +1,7 @@
 
 system Crm {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Customer with crudish { name: string  creditLimit: money }
       repository Customers for Customer { }
       workflow OnboardCustomer {
@@ -10,7 +10,7 @@ system Crm {
       }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   ui Web with scaffold(subdomains: [Sales]) { framework: svelte }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }

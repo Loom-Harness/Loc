@@ -9,12 +9,12 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
   system Shop {
     subdomain S {
-      context Shop {
+      context Shop with scaffoldHandlers {
         aggregate Order shape: document, with crudish { code: string  total: int }
         repository Orders for Order
       }
     }
-    api ShopApi from S
+    api ShopApi with scaffoldApi(of: S)
     ui Web with scaffold(aggregates: [Order]) { api S: ShopApi }
     storage pg { type: postgres }
     resource st { for: Shop, kind: state, use: pg }

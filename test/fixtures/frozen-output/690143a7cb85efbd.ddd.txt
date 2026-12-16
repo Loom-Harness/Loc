@@ -33,7 +33,7 @@ system PolicyRowRules {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Org with crudish {
         name: string
       }
@@ -87,7 +87,7 @@ system PolicyRowRules {
       policy { write Org requires currentUser.role == "manager" }
     }
   }
-  api CatalogApi from Core
+  api CatalogApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

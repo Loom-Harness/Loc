@@ -20,7 +20,7 @@ describe("java generator — capability filters (@SQLRestriction)", () => {
 system CF {
   user { id: string  name: string }
   subdomain D {
-    context Docs {
+    context Docs with scaffoldHandlers {
       aggregate Doc {
         owner: string
         filter this.owner == currentUser.name
@@ -28,7 +28,7 @@ system CF {
       repository Docs for Doc { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Docs, kind: state, use: primary }
   deployable cfApi {

@@ -33,7 +33,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (platformClause: string, body: string, systemTail = "", depTail = ""): string => `
 system Shop {
   subdomain Orders {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         status: string
         operation place() {
@@ -46,7 +46,7 @@ system Shop {
 ${body}
     }
   }
-  api A from Orders
+  api A with scaffoldApi(of: Orders)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
 ${systemTail}

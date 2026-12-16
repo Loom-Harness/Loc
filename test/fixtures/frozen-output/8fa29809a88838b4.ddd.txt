@@ -2,7 +2,7 @@
 system Denials2 {
   user { id: string  level: int }
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       error Refused { message: string }
       aggregate Order with crudish {
         total: int
@@ -29,7 +29,7 @@ system Denials2 {
       repository Carts for Cart { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable d {

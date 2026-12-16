@@ -17,7 +17,7 @@
 system StoreShowcase {
 
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
       }
@@ -25,7 +25,7 @@ system StoreShowcase {
     }
   }
 
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
 
   ui WebApp {
     api Sales: SalesApi

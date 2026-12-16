@@ -1,7 +1,7 @@
 
 system Pokedex {
   subdomain Battles {
-    context Roster {
+    context Roster with scaffoldHandlers {
       aggregate Pokemon with crudish {
         species: string
         level: int
@@ -18,7 +18,7 @@ system Pokedex {
       }
     }
   }
-  api RosterApi from Battles
+  api RosterApi with scaffoldApi(of: Battles)
   storage pg { type: postgres }
   resource rosterState { for: Roster, kind: state, use: pg }
   deployable d { platform: java, contexts: [Roster], dataSources: [rosterState], serves: RosterApi, port: 4000 }

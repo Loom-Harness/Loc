@@ -23,7 +23,7 @@ system FileUpload {
   }
 
   subdomain Docs {
-    context Documents {
+    context Documents with scaffoldHandlers {
 
       // `crudish` gives the aggregate its create factory + repository +
       // `POST /attachments` endpoint (so the form's `useCreateAttachment`
@@ -69,7 +69,7 @@ system FileUpload {
   resource docsState { for: Documents, kind: state, use: primary }
   resource docsFiles { for: Documents, kind: objectStore, use: uploads }
 
-  api DocsApi from Docs
+  api DocsApi with scaffoldApi(of: Docs)
   deployable api {
     platform: node
     contexts: [Documents]

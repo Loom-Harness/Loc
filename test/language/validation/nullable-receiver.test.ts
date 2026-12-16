@@ -107,7 +107,7 @@ system Demo {
       repository Rs for R { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     api A: A
     page P(r: R) { route: "/p/:id" body: Stack { ${body} } }

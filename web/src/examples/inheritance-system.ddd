@@ -25,7 +25,7 @@ system InheritanceSystem {
   }
 
   subdomain Wallet {
-    context Wallet {
+    context Wallet with scaffoldHandlers {
 
       enum CardNetwork { Visa, Mastercard, Amex }
 
@@ -104,7 +104,7 @@ system InheritanceSystem {
   resource walletState  { for: Wallet, kind: state,    use: primary }
   resource walletEvents { for: Wallet, kind: eventLog, use: primary }
 
-  api WalletApi from Wallet
+  api WalletApi with scaffoldApi(of: Wallet)
   deployable api {
     platform: node contexts: [Wallet]
     dataSources: [walletState, walletEvents] port: 3000

@@ -13,6 +13,7 @@ import {
   type ValidationChecks,
 } from "langium";
 import { diagMessage } from "../diagnostics/messages.js";
+import { apiCoveredSubdomainName } from "./api-subdomain.js";
 import type { DddServices } from "./ddd-module.js";
 import type {
   Api,
@@ -123,6 +124,7 @@ import {
   checkTransportTypePositions,
   checkTypeReferences,
   checkUi,
+  checkUncheckedPlacement,
   checkUnhandledResults,
   checkUnions,
   checkUnknownMemberAccess,
@@ -350,6 +352,7 @@ export class DddValidator {
     // `X id` must name an identity — an aggregate or an entity part; a value
     // object / enum / event / payload / workflow has no id to reference.
     guard("id-targets", model, () => checkIdTargets(model, accept));
+    guard("unchecked-placement", model, () => checkUncheckedPlacement(model, accept));
     // Aggregate-inheritance surface (aggregate-inheritance.md, I1):
     // `extends` may only target an `abstract` base; abstract bases have no
     // repository and declare no lifecycle actions; `inheritanceUsing: …` is
@@ -622,22 +625,20 @@ export class DddValidator {
           } else {
             apiNamesSeen.set(api.name, api);
           }
-          // `from <Subdomain>` is optional — an api may instead derive its
-          // surface from a `with scaffoldApi(...)` macro or carry explicit
-          // `route` bindings, but it needs one of the three.  Flag a `from`
-          // that was written but doesn't resolve (source present, ref
-          // unresolved), and an api with no surface at all.
-          if (api.source && !api.source.ref) {
+          // `from <Subdomain>` is not part of the language: a whole-subdomain
+          // api is `with scaffoldApi(of: S)`.  The keyword still parses so the
+          // refusal can name the rewrite.
+          if (api.source) {
             accept(
               "error",
-              diagMessage("loom.api-unknown-subdomain", {
+              diagMessage("loom.api-from-removed", {
                 name: api.name,
                 sub: api.source.$refText,
               }),
-              { node: api, property: "source", code: "loom.api-unknown-subdomain" },
+              { node: api, property: "source", code: "loom.api-from-removed" },
             );
           }
-          // An api with none of the three surface sources serves nothing.
+          // An api with neither a `with` macro nor a route serves nothing.
           if (!api.source && !api.withClause && api.routes.length === 0) {
             accept("error", diagMessage("loom.api-no-surface", { name: api.name }), {
               node: api,
@@ -652,7 +653,7 @@ export class DddValidator {
         // the rest so the conflict is visible (D-URLSTYLE).
         const urlStyleBySubdomain = new Map<string, "literal" | "resource">();
         for (const api of apis) {
-          const sub = api.source?.$refText;
+          const sub = apiCoveredSubdomainName(api);
           if (!sub) continue;
           const style: "literal" | "resource" =
             api.urlStyle === "resource" ? "resource" : "literal";

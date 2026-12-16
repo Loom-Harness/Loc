@@ -2,7 +2,7 @@
 // left unset — the null jsonb cell must round-trip on every backend.
 system EmbOpt {
   subdomain Shop {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Order shape: embedded, with crudish {
         customer: string
         contains lines: LineItem[]
@@ -14,7 +14,7 @@ system EmbOpt {
       repository Orders for Order { }
     }
   }
-  api ShopApi from Shop
+  api ShopApi with scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable d {

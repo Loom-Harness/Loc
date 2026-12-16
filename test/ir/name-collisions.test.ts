@@ -30,7 +30,7 @@ async function irDiagnostics(source: string): Promise<{ code?: string; message: 
 }
 
 const TAIL = (platform: string, ctxs: string, ds: string) => `
-  api A from O
+  api A with scaffoldApi(of: O)
   storage pg { type: postgres }
 ${ds}
   deployable d { platform: ${platformSource(platform)}  contexts: [${ctxs}]  serves: A  dataSources: [${ds
@@ -41,7 +41,7 @@ ${ds}
 
 const oneContext = (aggregateBody: string, platform = "node"): string => `
 system S {
-  subdomain O { context C {
+  subdomain O { context C with scaffoldHandlers {
     aggregate Order with crudish {
 ${aggregateBody}
     }
@@ -63,7 +63,7 @@ describe("loom.member-name-collision — one member namespace per aggregate", ()
 
   it("refuses a value object function named like its field", async () => {
     const { errors } = await parseString(`
-      system S { subdomain O { context C {
+      system S { subdomain O { context C with scaffoldHandlers {
         valueObject Cost { amt: int  function amt(): int = 1 }
       } } }`);
     expect(errors.join("\n")).toMatch(
@@ -114,7 +114,7 @@ describe("loom.member-name-collision — one member namespace per aggregate", ()
 const twoContexts = (second: string, depPlatform = "node", sameDeployable = true): string => `
 system S {
   subdomain O {
-    context Sales {
+    context Sales with scaffoldHandlers {
       enum Status { open, closed }
       valueObject Cost2 { amt: int }
       event Done { n: int }
@@ -124,11 +124,11 @@ system S {
       commandHandler bumpIt(orderId: Order id) { let o = Orders.get(orderId) }
       payload Ping { a: int }
     }
-    context Billing {
+    context Billing with scaffoldHandlers {
 ${second}
     }
   }
-  api A from O
+  api A with scaffoldApi(of: O)
   storage pg { type: postgres }
   resource s { for: Sales, kind: state, use: pg }
   resource b { for: Billing, kind: state, use: pg }
@@ -136,7 +136,7 @@ ${
   sameDeployable
     ? `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080 }`
     : `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales]  serves: A  dataSources: [s]  port: 8080 }
-  deployable e { platform: ${platformSource(depPlatform)}  contexts: [Billing]  dataSources: [b]  port: 8081  serves: none }`
+  deployable e { platform: ${platformSource(depPlatform)}  contexts: [Billing]  dataSources: [b]  port: 8081 }`
 }
 }`;
 
@@ -224,13 +224,13 @@ ${twoContexts(
 const dotnetMail = (aggName: string, extra = "", platform = "dotnet"): string => `
 system P {
   subdomain O {
-    context C {
+    context C with scaffoldHandlers {
       aggregate ${aggName} with crudish { name: string${extra} }
       repository Rs for ${aggName} { }
       workflow remind { create(to: string) { mail.send(to, "Hi", "Hello") } }
     }
   }
-  api A from O
+  api A with scaffoldApi(of: O)
   storage pg { type: postgres }
   storage mailServer { type: smtp, config: { from: "no-reply@p.test" } }
   resource st { for: C, kind: state, use: pg }
@@ -276,7 +276,7 @@ describe("loom.dotnet-name-collision — package namespaces and case-only member
 describe("dotnet commandHandler type and file names", () => {
   const src = (handler: string) => `
 system S {
-  subdomain O { context O {
+  subdomain O { context O with scaffoldHandlers {
     aggregate Order with crudish {
       qty: int
       operation bump(n: int) { qty := qty + n }
@@ -287,7 +287,7 @@ system S {
       o.bump(n)
     }
   } }
-  api A from O { route POST "/orders/{orderId}/bump" -> O.${handler} }
+  api A with scaffoldApi(of: O) { route POST "/orders/{orderId}/bump" -> O.${handler} }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable d { platform: dotnet  contexts: [O]  serves: A  dataSources: [s]  port: 8080 }

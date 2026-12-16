@@ -46,7 +46,7 @@ const SYS = (
 ): string => `
 system Shop {
   subdomain Orders {
-    context Orders {
+    context Orders with scaffoldHandlers {
       ${aggHeader} {
         code: string
         total: money
@@ -55,7 +55,7 @@ system Shop {
 ${body}
     }
   }
-  api A from Orders
+  api A with scaffoldApi(of: Orders)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d {

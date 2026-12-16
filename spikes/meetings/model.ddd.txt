@@ -23,7 +23,7 @@ system MyMeetings {
   }
 
   subdomain Meetings {
-    context Meetings {
+    context Meetings with scaffoldHandlers {
       enum ProposalStatus { InVerification, Accepted }
       enum GroupMemberRole { Organizer, Member }
       published enum AttendeeRole { Host, Attendee }
@@ -707,7 +707,7 @@ system MyMeetings {
 
   subdomain Administration {
     permissions { proposalsVerify }
-    context Administration {
+    context Administration with scaffoldHandlers {
       enum AdminProposalStatus { ToVerify, Verified, Rejected }
       enum DecisionCode { NoDecision, Accept, Reject }
 
@@ -775,7 +775,7 @@ system MyMeetings {
 
   subdomain Payments {
     permissions { priceListManage }
-    context Payments {
+    context Payments with scaffoldHandlers {
       enum SubscriptionPeriod { Month, HalfYear }
       enum SubscriptionStatus { Active, Expired }
       enum PriceListItemCategory { New, Renewal }
@@ -1026,9 +1026,9 @@ system MyMeetings {
     }
   }
 
-  api MeetingsApi from Meetings
-  api AdministrationApi from Administration
-  api PaymentsApi from Payments
+  api MeetingsApi with scaffoldApi(of: Meetings)
+  api AdministrationApi with scaffoldApi(of: Administration)
+  api PaymentsApi with scaffoldApi(of: Payments)
 
   storage primary { type: postgres }
   resource meetingsState { for: Meetings, kind: state, use: primary }

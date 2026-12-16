@@ -10,10 +10,10 @@
 // wiring against the table-less concrete are the type-sensitive parts.
 
 system DapperTphParts {
-  api RegistryApi from Registry
+  api RegistryApi with scaffoldApi(of: Registry)
 
   subdomain Registry {
-    context Parties {
+    context Parties with scaffoldHandlers {
       enum NoteKind { Internal, Public }
 
       aggregate Tag with crudish {

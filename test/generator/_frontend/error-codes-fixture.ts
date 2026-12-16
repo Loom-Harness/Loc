@@ -20,7 +20,7 @@ const DEPLOYABLE: Record<ErrorCodePlatform, string> = {
 export const errorCodeSystem = (platform: ErrorCodePlatform, scaffold = true): string => `
   system Shop {
     subdomain Sales {
-      context Sales {
+      context Sales with scaffoldHandlers {
         aggregate Order with crudish {
           sku: string
           qty: int
@@ -30,7 +30,7 @@ export const errorCodeSystem = (platform: ErrorCodePlatform, scaffold = true): s
         repository Orders for Order { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     ui Web ${scaffold ? "with scaffold(subdomains: [Sales]) " : ""}{
       ${platform === "feliz" || platform === "flutter" ? "" : `framework: ${platform}`}
       api Sales: SalesApi

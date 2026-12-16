@@ -9,7 +9,7 @@
 // Beta's streams — or fails the model build.
 system MC {
   subdomain S {
-    context Alpha {
+    context Alpha with scaffoldHandlers {
       aggregate Note persistedAs: eventLog {
         text: string
         create make() { emit Wrote { note: id } }
@@ -18,7 +18,7 @@ system MC {
       repository Notes for Note { }
       event Wrote { note: Note id }
     }
-    context Beta {
+    context Beta with scaffoldHandlers {
       aggregate Job persistedAs: eventLog {
         label: string
         create start() { emit Started { job: id } }
@@ -37,7 +37,7 @@ system MC {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource alphaLog { for: Alpha, kind: eventLog, use: pg }
   resource betaLog { for: Beta, kind: eventLog, use: pg }

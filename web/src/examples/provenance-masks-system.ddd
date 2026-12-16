@@ -51,7 +51,7 @@ system Payroll {
   }
 
   subdomain People {
-    context Staff with scaffoldPaged(of: TopPerformers), scaffoldPaged(of: HighEarners) {
+    context Staff with scaffoldHandlers, scaffoldPaged(of: TopPerformers), scaffoldPaged(of: HighEarners) {
 
       enum Level { Junior, Mid, Senior }
 
@@ -140,7 +140,7 @@ system Payroll {
     }
   }
 
-  api PayrollApi with scaffoldPagedApi(of: TopPerformers), scaffoldPagedApi(of: HighEarners) from People
+  api PayrollApi with scaffoldApi(of: People), scaffoldPagedApi(of: TopPerformers), scaffoldPagedApi(of: HighEarners)
 
   ui PayrollWeb with scaffold(subdomains: [People]) {
     api People: PayrollApi

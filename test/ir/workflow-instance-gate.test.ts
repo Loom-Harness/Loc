@@ -27,7 +27,7 @@ system Shop {
   user { id: string  role: string }
   ${opts.enforcement ? `auth { enforcement: ${opts.enforcement} }` : ""}
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order { code: string }
       repository Orders for Order { }
       workflow Fulfilment${opts.gate ?? ""} {
@@ -41,7 +41,7 @@ system Shop {
       }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {

@@ -13,7 +13,7 @@
 // was.
 system WorkflowSaveOnceReturning {
   subdomain Store {
-    context Store {
+    context Store with scaffoldHandlers {
       error Closed { label: string }
 
       aggregate Bin with crudish {
@@ -77,7 +77,7 @@ system WorkflowSaveOnceReturning {
     }
   }
 
-  api StoreApi from Store {
+  api StoreApi with scaffoldApi(of: Store) {
     httpStatus Closed -> 409
   }
   storage pg { type: postgres }

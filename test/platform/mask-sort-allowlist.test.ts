@@ -36,7 +36,7 @@ const maskedSortDdd = (platform: Backend): string => `
 system MaskedSort {
   user { id: string  role: string }
   subdomain People {
-    context Staff {
+    context Staff with scaffoldHandlers {
       aggregate Employee with crudish {
         name: string
         grade: int = 1
@@ -46,7 +46,7 @@ system MaskedSort {
       repository Employees for Employee { }
     }
   }
-  api StaffApi from People
+  api StaffApi with scaffoldApi(of: People)
   storage pg { type: postgres }
   resource staffState { for: Staff, kind: state, use: pg }
   deployable d {

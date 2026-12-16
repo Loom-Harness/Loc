@@ -42,7 +42,7 @@ system PolicyDeny {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Vault {
+    context Vault with scaffoldHandlers {
       payload Settled { amt: int }
       payload Shortfall { need: int }
       // READ-denied — invisible to every caller, mutations 404.
@@ -107,7 +107,7 @@ system PolicyDeny {
     }
   }
 
-  api VaultApi from Core {
+  api VaultApi with scaffoldApi(of: Core) {
     route GET "/secrets/by_code/{c}" -> Vault.ListSecretsByCode
   }
   storage primary { type: postgres }

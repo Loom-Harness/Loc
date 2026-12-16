@@ -22,6 +22,12 @@ const ACME = readFileSync(resolve(__dirname, "../../../web/src/examples/acme.ddd
     "valueObject Cost { amount: decimal  currency: string }\n            aggregate Product",
   );
 
+// The previous workspace's copy keeps `Cost` (the clash under test) but not
+// `Product`: a `scaffoldHandlers` record that binds `Product id` stays linked
+// to the declaration it first resolved to, so a shared `Product` would leave the
+// survivor's synthesised code pointing at the closed copy.
+const STALE = ACME.replace(/\bProduct\b/g, "StaleProduct");
+
 type Shared = ReturnType<typeof createDddServices>["shared"];
 
 async function settle(shared: Shared): Promise<void> {
@@ -39,8 +45,8 @@ async function setup(withModule: boolean) {
   const factory = shared.workspace.LangiumDocumentFactory;
   const docs = shared.workspace.LangiumDocuments;
   // The previous workspace's file, still in the server, then the new one's —
-  // both declare `valueObject Cost` and a `with crudish` aggregate using it.
-  const stale = factory.fromString(ACME, URI.parse("inmemory:///old/main.ddd"));
+  // both declare `valueobject Cost` and a `with crudish` aggregate using it.
+  const stale = factory.fromString(STALE, URI.parse("inmemory:///old/main.ddd"));
   const current = factory.fromString(ACME, URI.parse("inmemory:///workspace/main.ddd"));
   docs.addDocument(stale);
   docs.addDocument(current);

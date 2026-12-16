@@ -92,6 +92,7 @@ export {
   checkIdTargets,
   checkSlotTypePosition,
   checkTypeReferences,
+  checkUncheckedPlacement,
   checkValueObject,
 } from "./structural.js";
 export { checkTemplateHoles } from "./template.js";

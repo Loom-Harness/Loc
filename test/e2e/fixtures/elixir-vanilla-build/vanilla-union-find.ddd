@@ -4,7 +4,7 @@
 // passes `mix compile --warnings-as-errors`.
 system Catalog {
   subdomain Core {
-    context Shop {
+    context Shop with scaffoldHandlers {
       error NotFound { resource: string }
       aggregate Order with crudish {
         customerId: string
@@ -13,7 +13,7 @@ system Catalog {
       criterion OrdersLocate(ref: string) of Order = this.customerId == ref
     }
   }
-  api CatalogApi from Core
+  api CatalogApi with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg }
   deployable api {

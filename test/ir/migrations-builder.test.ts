@@ -1075,7 +1075,7 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
 
   // A context body with an event-sourced (`_events`) and a correlation-state
   // (`tallies`) saga workflow; `BIND` sets the state resource (or nothing).
-  const src = (bind: string) => `system S { subdomain M { context Ord {
+  const src = (bind: string) => `system S { subdomain M { context Ord with scaffoldHandlers {
   aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   repository Orders for Order { }
   event OrderPlaced { order: Order id }
@@ -1091,7 +1091,7 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
     seen: int
     create(p: OrderPlaced) by p.order { }
   }
-} } api A from M storage pg { type: postgres }
+} } api A with scaffoldApi(of: M) storage pg { type: postgres }
   ${bind}
   deployable api { platform: node contexts: [Ord] serves: A ${bind ? "dataSources: [ordState] " : ""}port: 3000 } }`;
 
@@ -1135,7 +1135,7 @@ describe("migrationsOwner enrichment", () => {
   it("D-STORAGE-SPLIT: migrationsOwner picks the first needsDb deployable hosting the subdomain's contexts", async () => {
     const loom = await buildLoomModel(`
 system S {
-  subdomain M { context C { aggregate X { n: int } } }
+  subdomain M { context C with scaffoldHandlers { aggregate X { n: int } } }
   storage pg { type: postgres }
   deployable first { platform: node, contexts: [C], port: 3000, serves: none
 }

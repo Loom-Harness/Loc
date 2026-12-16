@@ -21,7 +21,7 @@ system AnonymousRoutes {
     claims: { role: "realm_access.roles" }
   }
   subdomain Board {
-    context Board {
+    context Board with scaffoldHandlers {
       aggregate Notice with crudish {
         text: string
       }
@@ -34,7 +34,7 @@ system AnonymousRoutes {
   }
   storage primary { type: postgres }
   resource boardState { for: Board, kind: state, use: primary }
-  api BoardApi from Board
+  api BoardApi with scaffoldApi(of: Board)
   deployable d {
     platform: __PLATFORM__
     contexts: [Board]

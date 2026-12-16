@@ -8,9 +8,10 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { descriptorFor } from "../../../platform/metadata.js";
+import { descriptorFor, factsFor } from "../../../platform/metadata.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
+import { withScaffoldedApiDerived } from "../../plan/frozen-scaffold.js";
 import {
   routeContext,
   routeHandler,
@@ -29,6 +30,7 @@ import type {
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { macroNameOf } from "../../types/origin.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { routePathTokens } from "../../util/route-path.js";
 import { routedParamSource } from "../../util/routed-handler.js";
@@ -494,7 +496,7 @@ export function validateUnservedApis(sys: SystemIR, diags: LoomDiagnostic[]): vo
 }
 
 /** `loom.serves-context-unhosted`: a backend deployable `serves:` an api whose
- *  surface it cannot serve.  The derived surface of `from <Subdomain>` is the
+ *  surface it cannot serve.  The derived surface of `scaffoldApi(of: <Subdomain>)` is the
  *  hosted contexts' share of it, so a deployable hosting none of the
  *  subdomain's contexts serves nothing of it; an explicit route to a context
  *  the deployable does not host is never mounted.  Hosting some of the
@@ -505,10 +507,17 @@ export function validateServedApiContexts(sys: SystemIR, diags: LoomDiagnostic[]
   for (const d of sys.deployables) {
     if (descriptorFor(d.platform).isFrontend) continue;
     const hosted = new Set(d.contextNames);
+    // A frozen backend serves a `scaffoldApi(of: S)` api through its derived
+    // surface (`frozen-scaffold.ts`), so it is judged as that surface.
+    const frozen = factsFor(d.platform)?.frozen === true;
     for (const apiName of d.serves) {
-      const api = sys.apis.find((a) => a.name === apiName);
-      if (!api) continue;
-      const fromContexts = api.sourceModule ? contextsOf.get(api.sourceModule) : undefined;
+      const declared = sys.apis.find((a) => a.name === apiName);
+      if (!declared) continue;
+      const api = frozen ? withScaffoldedApiDerived(declared) : declared;
+      // The derived surface of `S` is judged whole; routes, one context at a time.
+      const derived = !api.routes.some((r) => macroNameOf(r.origin) === "scaffoldApi");
+      const fromContexts =
+        derived && api.sourceModule ? contextsOf.get(api.sourceModule) : undefined;
       if (fromContexts && fromContexts.length > 0 && !fromContexts.some((c) => hosted.has(c))) {
         diags.push({
           severity: "error",
@@ -524,10 +533,15 @@ export function validateServedApiContexts(sys: SystemIR, diags: LoomDiagnostic[]
       }
       // One diagnostic per unhosted context: hosting the context is the one
       // fix, however many of its routes the api declares.
+      // A deployable hosting some of `S`'s contexts serves their share of the
+      // routes `scaffoldApi(of: S)` wrote: one api split across deployables.
+      const ofContexts = contextsOf.get(api.sourceModule) ?? [];
+      const splits = ofContexts.some((c) => hosted.has(c));
       const unhosted = new Map<string, string[]>();
       for (const route of api.routes) {
         const context = routeContext(route);
         if (hosted.has(context)) continue;
+        if (splits && macroNameOf(route.origin) === "scaffoldApi") continue;
         const labels = unhosted.get(context) ?? [];
         labels.push(`'${route.method} ${route.path}'`);
         unhosted.set(context, labels);

@@ -35,7 +35,7 @@ const InspectClaimResponse = z.object({
 }).openapi("InspectClaimResponse");
 ```
 
-A `response <Agg>Response` (or `<Part>Response`) record is that aggregate's (or part's) **read contract**: every backend's response DTO and response serializer renders its fields, in record order, after a leading `id`. `with scaffoldHandlers` and `api X from <Subdomain>` splice one per aggregate and part; one written by hand may leave fields out, but each field it names must be a readable member of the aggregate (a field that is not `internal`/`secret`, a containment typed `<Part>Response`, or a `derived`) with that member's type and optionality (`loom.payload-response-field`). A masked member keeps its aggregate's `mask unless` on the record; a payload field cannot declare one itself (`loom.field-mask-on-payload`).
+A `response <Agg>Response` (or `<Part>Response`) record is that aggregate's (or part's) **read contract**: every backend's response DTO and response serializer renders its fields, in record order, after a leading `id`. `with scaffoldHandlers` splices one per aggregate and part; one written by hand may leave fields out, but each field it names must be a readable member of the aggregate (a field that is not `internal`/`secret`, a containment typed `<Part>Response`, or a `derived`) with that member's type and optionality (`loom.payload-response-field`). A masked member keeps its aggregate's `mask unless` on the record; a payload field cannot declare one itself (`loom.field-mask-on-payload`).
 
 ```ddd
 aggregate Employee { name: string  salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)  notes: string internal }
@@ -72,7 +72,7 @@ commandHandler Place(cmd: PlaceOrder): Order id {
   let o = Order.create(code: cmd.code, region: cmd.region)
   return o.id
 }
-api A from D { route POST "/place" -> Orders.Place }
+api A with scaffoldApi(of: D) { route POST "/place" -> Orders.Place }
 ```
 
 ::: tabs backend
@@ -135,7 +135,7 @@ There is no `Orders.save(o)` statement — the exit save is derived (`computeSav
 
 An aggregate's or part's read wire is its declared `response <Agg>Response` record (see [Record forms](#record-forms--the-five-intents)): `id`, then the record's fields in order. Every backend's response DTO and serializer render those rows, so the JSON an aggregate takes on the network is identical across all five backends by construction. This is the shape a union variant or a carrier argument projects through when it names an aggregate — `OrderResponse` below is the `Order` aggregate's read record.
 
-## Anonymous union — `A or B`or`A or B`
+## Anonymous union — `A or B`
 
 A union is a value that is **one of several distinct variants**. The inline form needs no declaration — write `A or B`or`A or B` directly in a transport position: an `operation` or `domainService` operation return, or — with at least one `error` variant — the result of a workflow `create`, a `commandHandler` or a `queryHandler`. `A or B`or B or C` flattens to one variant set; `or` is associative-commutative, so an anonymous union is **structural on its variants** (`A or B`or`A or B` ≡ `B or A`). An inline `or` anywhere else (an aggregate field, say) is rejected with `loom.union-position` — a payload field too, because no backend renders a tagged union nested inside a record (return the union from the operation, or give the payload one optional field per variant); a repeated variant (`A or B`or A`) with `loom.union-duplicate-variant`; a non-carrier variant (a `slot`) with `loom.union-variant-not-carrier`.
 
@@ -233,7 +233,7 @@ operation decide(kind: string): Repaired or Rejected {
 }
 ```
 
-## Named union — `payload Foo = A or`A or B`
+## Named union — `payload Foo = A or B`
 
 The named form declares the variant set up front with identity **by name** (nominal — unlike the structural anonymous form). Use `=` and `|` (the `PayloadDecl` `'=' variants+=TypeAtom ('|' variants+=TypeAtom)*` arm):
 
@@ -263,7 +263,7 @@ The four 409 names are the **structural-conflict built-ins** the framework raise
 The RFC-7807 fields are derived from the name: `title` is the prettified name (`OutOfStock` → `"Out Of Stock"`), `type` is `/errors/<kebab-name>` (`/errors/out-of-stock`), and the error record's own fields become problem extensions. A `httpStatus <Error> -> <Code>` clause on the `api` overrides the default; a user-declared error with no stdlib match and no override falls through to 500 and warns.
 
 ```ddd
-api A from D {
+api A with scaffoldApi(of: D) {
   httpStatus OutOfStock -> 409
   route POST "/place" -> Orders.Place
 }

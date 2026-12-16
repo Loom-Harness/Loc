@@ -165,7 +165,7 @@ describe("C7 — hosts:-mounted uis get api-binding validation", () => {
   const withHostedUiApiParam = (mount: string) => `
     system S {
       subdomain M { context Sales { aggregate A { x: int } repository As for A { } } }
-      api SalesApi from Sales
+      api SalesApi with scaffoldApi(of: Sales)
       ui WebApp { framework: react  api Sales: SalesApi }
       storage pg { type: postgres }
       resource s { for: Sales, kind: state, use: pg }

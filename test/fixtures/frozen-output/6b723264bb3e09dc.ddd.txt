@@ -1,7 +1,7 @@
 
 system P {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Pokemon with crudish { name: string }
       aggregate Trainer with crudish { name: string  party: Pokemon id[] }
       repository Trainers for Trainer { }
@@ -13,7 +13,7 @@ system P {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

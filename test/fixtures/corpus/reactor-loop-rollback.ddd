@@ -6,7 +6,7 @@
 // through the consumer inbox.  The triggering command keeps its 2xx.
 system ReactorLoopRollback {
   subdomain Stock {
-    context Stock {
+    context Stock with scaffoldHandlers {
       event BinCleared { bin: Bin id }
       event BinDrained { bin: Bin id }
 
@@ -64,7 +64,7 @@ system ReactorLoopRollback {
     }
   }
 
-  api StockApi from Stock
+  api StockApi with scaffoldApi(of: Stock)
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg, index: [Item.bin] }
   deployable d {

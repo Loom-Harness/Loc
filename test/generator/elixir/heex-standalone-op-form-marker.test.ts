@@ -26,7 +26,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SYSTEM = `
 system HeexOpForm {
   subdomain S {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Item with crudish {
         name: string
         operation rename(newName: string) { name := newName }
@@ -34,7 +34,7 @@ system HeexOpForm {
       repository Items for Item { }
     }
   }
-  api ShopApi from S
+  api ShopApi with scaffoldApi(of: S)
   ui Web {
     framework: phoenixLiveView
     api S: ShopApi

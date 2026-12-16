@@ -22,7 +22,7 @@ async function hits(source: string): Promise<LoomDiagnostic[]> {
 const sys = (header: string, body: string, extra = "") => `
   system S {
     subdomain Core {
-      context People {
+      context People with scaffoldHandlers {
         valueObject Note { text: string?  tag: string? }
         valueObject Addr { line1: string  line2: string? }
         aggregate Person ${header} {
@@ -33,7 +33,7 @@ const sys = (header: string, body: string, extra = "") => `
         ${extra}
       }
     }
-    api A from Core
+    api A with scaffoldApi(of: Core)
     storage pg { type: postgres }
     resource st { for: People, kind: state, use: pg }
     deployable api { platform: node  contexts: [People]  dataSources: [st]  serves: A  port: 3000 }

@@ -60,7 +60,7 @@ import { walkWorkflowStmtChildren } from "../util/walk.js";
 import { lowerCallableParams } from "./callable-params.js";
 import { lowerExpr, lowerExprInContext, retargetEnumValue } from "./lower-expr.js";
 import { lowerStatement, returnVariantOf } from "./lower-stmt.js";
-import { cstText, type Env, inPart, lowerType, withLocal } from "./lower-types.js";
+import { cstText, type Env, inPart, lowerType, markUnchecked, withLocal } from "./lower-types.js";
 import { originFor } from "./origin.js";
 import { lowerRuleMessage } from "./rule-message.js";
 
@@ -118,7 +118,7 @@ export function lowerField(p: Property, env?: Env): FieldIR {
   // Pass `env` so an unresolved id ref (a capability `Self id` rewritten to
   // `<Host> id`, whose plain ref the Linker skips) recovers the target's
   // idKind by name — otherwise it would default to `guid`.
-  const baseType = lowerType(p.type, env);
+  const baseType = p.unchecked ? markUnchecked(lowerType(p.type, env)) : lowerType(p.type, env);
   const declared = p.access as FieldIR["access"];
   // Default value — lowered in the declaring scope so enum values / money
   // literals resolve in the field's type context.  Only the constructible

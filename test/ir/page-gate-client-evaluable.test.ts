@@ -56,7 +56,7 @@ system Shop {
   user { id: string role: string permissions: string[] }
   subdomain Warehouse {
     permissions { manage }
-    context Stock {
+    context Stock with scaffoldHandlers {
       ${opts.policies ?? ""}
       event ItemActivated { item: Item id }
       aggregate Item with crudish {
@@ -72,7 +72,7 @@ system Shop {
       }
     }
   }
-  api StockApi from Warehouse
+  api StockApi with scaffoldApi(of: Warehouse)
   storage primarySql { type: postgres }
   resource stockState { for: Stock, kind: state, use: primarySql }
   deployable api {

@@ -39,7 +39,7 @@ import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/index.js";
 
 const wrap = (body: string, extra = "") => `system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     ${body}
     ${extra}
   } }
@@ -182,11 +182,11 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
   // Measured on `main` before this split was drawn.
   const uiSystem = (memberRead: string) => `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate A with crudish { attachment: File }
     repository As for A { }
   } }
-  api Api from M
+  api Api with scaffoldApi(of: M)
   ui Web {
     component Brochure(doc: File) { body: Text { ${memberRead} } }
   }

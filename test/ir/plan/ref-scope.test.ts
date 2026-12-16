@@ -15,7 +15,7 @@ system R {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Main {
+    context Main with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Invoice with tenantOwned, crudish { number: string }
       aggregate Plan crossTenant with crudish { code: string }
@@ -34,12 +34,12 @@ system R {
       repository Payments for Payment { }
       policy { write Org requires currentUser.isSystem }
     }
-    context Other {
+    context Other with scaffoldHandlers {
       aggregate Claim with tenantOwned, crudish { invoice: Main.Invoice id }
       repository Claims for Claim { }
     }
   }
-  api MainApi from Core
+  api MainApi with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource ot { for: Other, kind: state, use: pg }

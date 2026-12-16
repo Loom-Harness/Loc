@@ -4,7 +4,7 @@
 // a miss.
 system WorkflowMatchAbsence {
   subdomain Bank {
-    context Bank {
+    context Bank with scaffoldHandlers {
       aggregate Acct with crudish {
         label: string
         bal: int
@@ -32,7 +32,7 @@ system WorkflowMatchAbsence {
     }
   }
 
-  api BankApi from Bank
+  api BankApi with scaffoldApi(of: Bank)
   storage pg { type: postgres }
   resource bankState { for: Bank, kind: state, use: pg }
   deployable d {

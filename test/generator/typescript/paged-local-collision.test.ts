@@ -41,7 +41,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = (persistence: string) => `
 system PagedLocals {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Order with crudish {
         code: string  region: string  offset: int  total: int  totalPages: int  items: int
       }
@@ -99,7 +99,7 @@ system PagedLocals {
       queryHandler RunAccount(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int, all: int): Account[] { let r = Accounts.all(AccountRun(query, result, rootRows, rootIds, page, rows, all))  return r }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   resource lg { for: C, kind: eventLog, use: pg }

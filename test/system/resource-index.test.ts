@@ -16,7 +16,7 @@ import { parseString } from "../_helpers/parse.js";
 const system = (resource: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering {
+      context Ordering with scaffoldHandlers {
         aggregate Customer with crudish {
           email: string  status: string  lastName: string
           contains lines: Line[]
@@ -25,7 +25,7 @@ const system = (resource: string) => `
         repository Customers for Customer { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     storage primarySql { type: postgres }
     ${resource}
     deployable api { platform: node  contexts: [Ordering]  dataSources: [ordState]  serves: SalesApi  port: 3001 }

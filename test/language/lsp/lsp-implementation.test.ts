@@ -20,12 +20,12 @@ import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
 
 // Small fixture (copied from test/cli/generate-sourcemap.test.ts): single
 // node deployable, `Order.confirm()` with 2 statements. A `Cost`
-// valueObject is added so there's a construct-free node to click on for
+// valueobject is added so there's a construct-free node to click on for
 // the negative case below.
 const SOURCE = `
 system SmokeMap {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       valueObject Cost {
         amount: int
         currency: string
@@ -43,7 +43,7 @@ system SmokeMap {
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   ui WebApp {
     area Back {
       page OrderBoard {

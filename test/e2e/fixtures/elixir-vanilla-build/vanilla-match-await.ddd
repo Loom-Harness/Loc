@@ -12,7 +12,7 @@
 // tagged `{:ok, %{type: "Held"}}` result, not an error tuple.
 system MatchAwait {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       error Rejected { reason: string }
       error Blocked { code: int }
       payload Held { code: string }
@@ -24,7 +24,7 @@ system MatchAwait {
       repository OrderRepo for Order { }
     }
   }
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
   ui Console {
     api Orders: OrdersApi
     page OrderDetail {

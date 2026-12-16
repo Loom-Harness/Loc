@@ -41,7 +41,7 @@ system SalesSystem {
   // design cannot honour is refused (`loom.theme-token-unsupported`).
 
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
@@ -169,7 +169,7 @@ system SalesSystem {
   storage blobs { type: localDisk }
   resource salesFiles { for: Sales, kind: objectStore, use: blobs }
 
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   deployable api {
     platform: node
     contexts: [Sales]

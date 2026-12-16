@@ -70,7 +70,7 @@ const sys = (uiBody: string, frontend: string) => {
   const framework = isPlatform ? "" : `\n    framework: ${frontend}`;
   return `
 system S {
-  subdomain M { context Sales {
+  subdomain M { context Sales with scaffoldHandlers {
     aggregate Order with crudish {
       customerId: string
       total: int
@@ -79,7 +79,7 @@ system S {
     }
     repository Orders for Order { }
   } }
-  api SalesApi from M
+  api SalesApi with scaffoldApi(of: M)
   ui WebApp {${framework}
     api Sales: SalesApi
 ${uiBody}
@@ -430,11 +430,11 @@ const authSys = (uiBody: string) => `
 system Helpdesk {
   user { id: string  role: string }
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
-  subdomain Support { context Tickets {
+  subdomain Support { context Tickets with scaffoldHandlers {
     aggregate Ticket { subject: string }
     repository Tickets for Ticket { }
   } }
-  api SupportApi from Support
+  api SupportApi with scaffoldApi(of: Support)
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }

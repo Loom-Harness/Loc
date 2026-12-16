@@ -8,7 +8,7 @@
 // fails `mix compile --warnings-as-errors` on the unused binding.
 system UnionMatchArms {
   subdomain Repairs {
-    context Desk {
+    context Desk with scaffoldHandlers {
       payload Repaired { notes: string }
       payload Replaced { part: string }
       error Rejected { reason: string }
@@ -44,7 +44,7 @@ system UnionMatchArms {
       repository Tickets for Ticket { }
     }
   }
-  api DeskApi from Repairs {
+  api DeskApi with scaffoldApi(of: Repairs) {
     httpStatus Rejected -> 422
   }
   storage primary { type: postgres }

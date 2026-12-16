@@ -21,7 +21,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (platformClause: string) => `
 system Shop {
   subdomain Orders {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum BoardStatus { Placed Shipped }
       aggregate Order with crudish {
         status: string
@@ -41,7 +41,7 @@ system Shop {
       }
     }
   }
-  api A from Orders
+  api A with scaffoldApi(of: Orders)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platformClause)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }

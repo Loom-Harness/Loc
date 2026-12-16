@@ -13,7 +13,7 @@
 // the other four backends hold money and decimal in one type family each.
 system PyMoneyScaling {
   subdomain Pricing {
-    context Pricing {
+    context Pricing with scaffoldHandlers {
       aggregate Ticket {
         label: string
         basePrice: money
@@ -88,7 +88,7 @@ system PyMoneyScaling {
     }
   }
 
-  api PricingApi from Pricing
+  api PricingApi with scaffoldApi(of: Pricing)
 
   storage pg { type: postgres }
   resource pricingState { for: Pricing, kind: state, use: pg }

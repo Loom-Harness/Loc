@@ -33,7 +33,7 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 const SOURCE = `
 system P {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         status: string
@@ -47,7 +47,7 @@ system P {
   user { id: string  role: string }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  api DApi from D
+  api DApi with scaffoldApi(of: D)
   deployable d {
     platform: dotnet
     contexts: [Orders]

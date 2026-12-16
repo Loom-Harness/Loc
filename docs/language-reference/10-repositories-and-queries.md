@@ -123,7 +123,7 @@ queryHandler OrderTrail(orderId: Order id): AuditEntry[] {
   let h = Orders.history(orderId)
   return h
 }
-api OrderingApi from Ordering { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
+api OrderingApi with scaffoldApi(of: Ordering) { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
 ```
 
 ::: tabs backend
@@ -640,7 +640,7 @@ queryHandler ListOrders(): Order paged {
   let r = Orders.all()
   return r
 }
-api SalesApi from Sales { route GET "/reports/orders" -> Ordering.ListOrders }
+api SalesApi with scaffoldApi(of: Sales) { route GET "/reports/orders" -> Ordering.ListOrders }
 ```
 
 ::: tabs backend
@@ -672,7 +672,7 @@ queryHandler ListBig(min: money): Order paged {
   let r = Orders.all(HighValue(min))
   return r
 }
-api CatalogApi from Sales { route GET "/big" -> Catalog.ListBig }
+api CatalogApi with scaffoldApi(of: Sales) { route GET "/big" -> Catalog.ListBig }
 ```
 
 ::: tabs backend
@@ -1155,7 +1155,7 @@ Enum.map(rows, fn record -> %{orderId: record.order_id, attempts: record.attempt
 A projection reads only its own subdomain. A `from` or `join` naming a context of **another** subdomain is refused (`loom.projection-foreign-source`): other subdomains never join in the database, so the reader folds a local copy from the producer's published events, sends one of its queries, or reads its API. A sibling the projection's deployable does not host is refused too, with the same code: a read across deployables would go through the producer's API, which no target generates. The fix is to host both contexts in one deployable.
 
 ```ddd
-subdomain Sales { context Customers { aggregate Customer with crudish { name: string } } }
+subdomain Sales { context Customers with scaffoldHandlers { aggregate Customer with crudish { name: string } } }
 subdomain Ops {
   context Reports {
     projection Names { n: int  from Customers.Customer as c  select n = count() }

@@ -47,7 +47,7 @@ const ENABLED = process.env.LOOM_SIZE_BOOT === "1" || SHARD !== undefined;
 
 const DOMAIN = `
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum Status { Open, Closed }
       aggregate Customer with crudish { name: string  email: string  derived display: string = name }
       aggregate Order with crudish {
@@ -61,7 +61,7 @@ const DOMAIN = `
       repository OrderRepo for Order { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }`;
 

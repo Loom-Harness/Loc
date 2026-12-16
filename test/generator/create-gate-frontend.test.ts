@@ -26,9 +26,9 @@ const DOMAIN = `
 
 const reactSys = `
 system Demo {
-  subdomain Shop { context Catalog {${DOMAIN}
+  subdomain Shop { context Catalog with scaffoldHandlers {${DOMAIN}
   } }
-  api ShopApi from Shop
+  api ShopApi with scaffoldApi(of: Shop)
   ui Admin with scaffold(subdomains: [Shop]) { }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
@@ -38,9 +38,9 @@ system Demo {
 
 const phoenixSys = `
 system Demo {
-  subdomain Shop { context Catalog {${DOMAIN}
+  subdomain Shop { context Catalog with scaffoldHandlers {${DOMAIN}
   } }
-  api ShopApi from Shop
+  api ShopApi with scaffoldApi(of: Shop)
   ui Admin with scaffold(subdomains: [Shop]) { }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }

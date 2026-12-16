@@ -205,7 +205,7 @@ export const messages = {
   "loom.ui-api-param-duplicate": (p: { name: unknown; param: unknown }) =>
     `ui '${p.name}' declares api parameter '${p.param}' more than once.`,
   "loom.ui-api-unknown": (p: { name: unknown; apiName: unknown }) =>
-    `ui '${p.name}' references undeclared api '${p.apiName}'. Declare it at system scope as 'api ${p.apiName} from <Module>'.`,
+    `ui '${p.name}' references undeclared api '${p.apiName}'. Declare it at system scope as 'api ${p.apiName} with scaffoldApi(of: <Subdomain>)'.`,
   // The ui's api and channel parameters share ONE namespace, so this fires for
   // a channel param colliding with either kind — hence "parameter", not
   // "channel parameter".

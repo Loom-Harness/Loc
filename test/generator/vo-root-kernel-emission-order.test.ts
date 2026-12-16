@@ -28,7 +28,7 @@ valueObject UnLocode {
 }
 system Kernel {
   subdomain Freight {
-    context Routing {
+    context Routing with scaffoldHandlers {
       valueObject Outer {
         origin: UnLocode
       }
@@ -65,7 +65,7 @@ system Kernel {
       }
     }
   }
-  api FreightApi from Freight {
+  api FreightApi with scaffoldApi(of: Freight) {
     route POST "/plans" -> Routing.Plan
   }
   storage primary { type: postgres }

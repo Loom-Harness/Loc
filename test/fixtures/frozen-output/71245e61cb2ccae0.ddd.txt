@@ -1,7 +1,7 @@
 system Fixture {
   subdomain Fixture {
 
-  context Catalog {
+  context Catalog with scaffoldHandlers {
     aggregate Product {
       name: string
       derived slug: string = name.trim().toLower()
@@ -15,7 +15,7 @@ system Fixture {
   }
 
   }
-  api FixtureApi from Fixture
+  api FixtureApi with scaffoldApi(of: Fixture)
   storage pg { type: postgres }
   resource CatalogState { for: Catalog, kind: state, use: pg }
   deployable app {

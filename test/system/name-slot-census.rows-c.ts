@@ -25,13 +25,13 @@ system S {
 /** An api whose one route line is the defect. */
 const routeSys = (route: string, command = "command Rename { id: P id  name: string }"): string => `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish { name: string }
     repository Ps for P
     ${command}
     commandHandler RenameHandler(cmd: Rename) { let p = Ps.get(cmd.id) }
   } }
-  api A from M {
+  api A with scaffoldApi(of: M) {
     ${route}
   }
   storage pg { type: postgres }
@@ -42,8 +42,8 @@ system S {
 /** A ui whose members are the defect, hosted on a web deployable. */
 const uiSys = (member: string, binding = "Sales: api"): string => `
 system S {
-  subdomain M { context Sales { aggregate Order with crudish { customerId: string } repository Orders for Order } }
-  api SalesApi from M
+  subdomain M { context Sales with scaffoldHandlers { aggregate Order with crudish { customerId: string } repository Orders for Order } }
+  api SalesApi with scaffoldApi(of: M)
   ui WebApp {
     api Sales: SalesApi
     ${member}
@@ -58,7 +58,7 @@ system S {
 /** A system whose only workflow sends `body` from its create. */
 const sendSys = (body: string): string => `
 system S {
-  subdomain M { context Ordering {
+  subdomain M { context Ordering with scaffoldHandlers {
     command Reserve { qty: int }
     commandHandler ReserveHandler(cmd: Reserve) { }
     workflow Place { n: int create(qty: int) { ${body} } }
@@ -66,19 +66,20 @@ system S {
   storage pg { type: postgres }
   resource os { for: Ordering, kind: state, use: pg }
   deployable api { platform: node, contexts: [Ordering], dataSources: [os], port: 3000, serves: none
+  serves: none
 }
 }`;
 
 /** A timerSource whose cadence clause is the defect. */
 const timerSys = (clause: string): string => `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate A { n: string }
     event Tick { at: datetime }
   }}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api Api from M
+  api Api with scaffoldApi(of: M)
   deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
   timerSource t { for: Tick, ${clause} }
 }`;
@@ -147,7 +148,7 @@ system S { subdomain D { context C {
 system S {
   subdomain M {
     sensitivity { phi }
-    context C { aggregate Person with crudish { ssn: string sensitive(pii) internal } }
+    context C with scaffoldHandlers { aggregate Person with crudish { ssn: string sensitive(pii) internal } }
   }
 }`,
       "pii",
@@ -257,8 +258,8 @@ system S {
     fixture: slotFx(
       `
 system S {
-  subdomain M { context Sales { aggregate Order with crudish { customerId: string } repository Orders for Order } }
-  api SalesApi from M
+  subdomain M { context Sales with scaffoldHandlers { aggregate Order with crudish { customerId: string } repository Orders for Order } }
+  api SalesApi with scaffoldApi(of: M)
   ui WebApp { page Home { route: "/" body: Heading { "hi" } } }
   storage loomDb { type: postgres }
   resource salesState { for: Sales, kind: state, use: loomDb }

@@ -16,7 +16,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (platformClause: string, migrationBlock: string): string => `
 system Shop {
   subdomain Orders {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         quantity: int
@@ -24,7 +24,7 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  api A from Orders
+  api A with scaffoldApi(of: Orders)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d {

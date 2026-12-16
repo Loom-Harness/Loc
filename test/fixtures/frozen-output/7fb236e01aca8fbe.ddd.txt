@@ -1,8 +1,8 @@
 
 system Greeter {
-  api GreetApi from Sub
+  api GreetApi with scaffoldApi(of: Sub)
   subdomain Sub {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Note with crudish { text: string }
       repository Notes for Note { }
     }

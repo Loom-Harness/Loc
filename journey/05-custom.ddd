@@ -23,7 +23,7 @@ component TaskActions(task: Task) {
 system Todo {
 
   subdomain Core {
-    context Work {
+    context Work with scaffoldHandlers {
 
       enum Status { Open, InProgress, Done }
       enum Priority { Low, Normal, High, Urgent }
@@ -66,7 +66,7 @@ system Todo {
     }
   }
 
-  api WorkApi from Core
+  api WorkApi with scaffoldApi(of: Core)
 
   // Fully hand-written console — no `with scaffold`. Every region is explicit.
   ui Board {

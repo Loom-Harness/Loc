@@ -30,7 +30,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const softDeleteSystem = (platform: string) => `
   system ProjSys {
     subdomain Sales {
-      context Orders {
+      context Orders with scaffoldHandlers {
         aggregate Order with crudish, softDeletable {
           code: string
           total: money
@@ -50,7 +50,7 @@ const softDeleteSystem = (platform: string) => `
         }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource ordersState { for: Orders, kind: state, use: pg }
     deployable api {
@@ -69,7 +69,7 @@ const tenancySystem = (platform: string) => `
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain Sales {
-      context Orders {
+      context Orders with scaffoldHandlers {
         aggregate Order with crudish, tenantOwned {
           code: string
           total: money
@@ -93,7 +93,7 @@ const tenancySystem = (platform: string) => `
         policy { write Org requires currentUser.isSystem }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource ordersState { for: Orders, kind: state, use: pg }
     deployable api {

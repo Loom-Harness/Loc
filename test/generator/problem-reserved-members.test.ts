@@ -12,7 +12,7 @@ import { buildLoomModel } from "../_helpers/index.js";
 const SOURCE = `
 system RM {
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       error Rejected { code: string, params: string, reason: string }
       aggregate Order {
         sku: string
@@ -21,7 +21,7 @@ system RM {
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d {

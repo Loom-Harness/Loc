@@ -15,7 +15,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system FileSys {
   subdomain Docs {
-    context Docs {
+    context Docs with scaffoldHandlers {
       aggregate Doc {
         title: string
         blob: File
@@ -23,7 +23,7 @@ system FileSys {
       repository Docs for Doc { }
     }
   }
-  api DocsApi from Docs
+  api DocsApi with scaffoldApi(of: Docs)
 
   storage pg   { type: postgres }
   storage disk { type: localDisk }

@@ -1,7 +1,7 @@
 
 system Brk {
   subdomain A {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         qty: int
         operation place() { emit Placed { order: id, qty: qty } }
@@ -11,7 +11,7 @@ system Brk {
       channel Lifecycle { carries: Placed  delivery: queue  retention: work }
     }
   }
-  api OrdersApi from A
+  api OrdersApi with scaffoldApi(of: A)
   storage pg { type: postgres }
   storage mq { type: rabbitmq }
   resource sa { for: Orders, kind: state, use: pg }

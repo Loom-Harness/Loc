@@ -236,6 +236,11 @@ criterion-filter.ddd d/orders-api/routes.ts repository orders/order.repository
 criterion-match-all.ddd d/catalog-api/item.routes.ts repository catalog/item.repository
 criterion-match-all.ddd d/catalog-api/routes.ts host-schema host/schema
 criterion-match-all.ddd d/catalog-api/routes.ts repository catalog/item.repository
+cross-context-fk.ddd d/shop-api/order.routes.ts repository ordering/order.repository
+cross-context-fk.ddd d/shop-api/product.routes.ts repository catalog/product.repository
+cross-context-fk.ddd d/shop-api/routes.ts host-schema host/schema
+cross-context-fk.ddd d/shop-api/routes.ts repository catalog/product.repository
+cross-context-fk.ddd d/shop-api/routes.ts repository ordering/order.repository
 cross-tenant-rung.ddd d/sales-api/account.routes.ts aggregate sales/account
 cross-tenant-rung.ddd d/sales-api/account.routes.ts repository sales/account.repository
 cross-tenant-rung.ddd d/sales-api/customer.routes.ts aggregate sales/customer
@@ -1093,6 +1098,11 @@ transactional-workflow-post-commit-dispatch.ddd d/ledger-api/audit.routes.ts rep
 transactional-workflow-post-commit-dispatch.ddd d/ledger-api/routes.ts host-schema host/schema
 transactional-workflow-post-commit-dispatch.ddd d/ledger-api/routes.ts repository ledger/acct.repository
 transactional-workflow-post-commit-dispatch.ddd d/ledger-api/routes.ts repository ledger/audit.repository
+unchecked-reference.ddd d/shop-api/order.routes.ts repository ordering/order.repository
+unchecked-reference.ddd d/shop-api/product.routes.ts repository catalog/product.repository
+unchecked-reference.ddd d/shop-api/routes.ts host-schema host/schema
+unchecked-reference.ddd d/shop-api/routes.ts repository catalog/product.repository
+unchecked-reference.ddd d/shop-api/routes.ts repository ordering/order.repository
 union-match-arms.ddd d/desk-api/routes.ts host-schema host/schema
 union-match-arms.ddd d/desk-api/routes.ts repository desk/ticket.repository
 union-match-arms.ddd d/desk-api/ticket.routes.ts repository desk/ticket.repository

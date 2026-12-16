@@ -40,11 +40,11 @@ async function codesFor(src: string): Promise<string[]> {
 }
 
 // VO-typed saga instance-view field — the correlation-bearing workflow carries a
-// valueObject state field, which lands on `instanceWireShape`.
+// valueobject state field, which lands on `instanceWireShape`.
 const workflowVoDdd = (platform: string): string => `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       valueObject Cost {
         amount: int
         currency: string
@@ -61,7 +61,7 @@ system S {
       }
     }
   }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
@@ -72,7 +72,7 @@ system S {
 const projectionVoDdd = (platform: string): string => `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       valueObject Cost {
         amount: int
         currency: string
@@ -94,7 +94,7 @@ system S {
       }
     }
   }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
@@ -147,7 +147,7 @@ describe("java read-model VO fields (M-T6.4 implementation)", () => {
 const entityFieldDdd = (member: string): string => `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order {
         entity Line { sku: string }
         code: string
@@ -163,7 +163,7 @@ system S {
 ${member}
     }
   }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: java, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }

@@ -9,7 +9,7 @@
 
 system CanUiSystem {
   subdomain Desk {
-    context Support {
+    context Support with scaffoldHandlers {
       aggregate Ticket with crudish {
         title: string
         owner: string immutable
@@ -25,7 +25,7 @@ system CanUiSystem {
     }
   }
 
-  api DeskApi from Desk
+  api DeskApi with scaffoldApi(of: Desk)
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
 

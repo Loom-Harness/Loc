@@ -26,7 +26,7 @@ const isWeb = (framework: string): boolean => framework !== "feliz" && framework
 const source = (framework: string) => `
 system MatchExpr {
   subdomain Ops {
-    context Ops {
+    context Ops with scaffoldHandlers {
       aggregate Task with crudish {
         title: string
         score: int
@@ -34,7 +34,7 @@ system MatchExpr {
       repository Tasks for Task { }
     }
   }
-  api OpsApi from Ops
+  api OpsApi with scaffoldApi(of: Ops)
   ui Web {
     ${isWeb(framework) ? `framework: ${framework}` : ""}
     api ops: OpsApi

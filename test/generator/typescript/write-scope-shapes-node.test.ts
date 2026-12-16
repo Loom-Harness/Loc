@@ -24,7 +24,7 @@ const denySystem = (platform: string) => `
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain S {
-      context C {
+      context C with scaffoldHandlers {
         aggregate Rel with tenantOwned, crudish { balance: int }
         aggregate Doc shape: document, with tenantOwned, crudish { balance: int }
         aggregate Emb shape: embedded, with tenantOwned, crudish { balance: int }
@@ -50,7 +50,7 @@ const denySystem = (platform: string) => `
         policy { write Org requires currentUser.isSystem }
       }
     }
-    api ShapesApi from S
+    api ShapesApi with scaffoldApi(of: S)
     storage primarySql { type: postgres }
     resource shapesState { for: C, kind: state, use: primarySql }
     resource shapesLog { for: C, kind: eventLog, use: primarySql }

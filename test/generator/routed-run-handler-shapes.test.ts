@@ -14,7 +14,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system Shop {
   subdomain S {
-    context Sales {
+    context Sales with scaffoldHandlers {
       enum Status { Open Closed }
       aggregate Order with crudish {
         status: Status
@@ -39,7 +39,7 @@ system Shop {
       }
     }
   }
-  api ShopApi from S {
+  api ShopApi with scaffoldApi(of: S) {
     route GET "/orders/by_status/{s}" -> Sales.ListOrdersByStatus
     route GET "/orders/placed_before/{t}" -> Sales.ListOrdersPlacedBefore
     route GET "/orders/over/{m}" -> Sales.ListOrdersOver

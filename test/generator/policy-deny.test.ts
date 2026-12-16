@@ -19,7 +19,7 @@ const system = (platform: string) => `
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain S {
-      context C {
+      context C with scaffoldHandlers {
         aggregate Account with tenantOwned, crudish { balance: int }
         aggregate Secret with tenantOwned, crudish { code: string }
         aggregate Org {
@@ -35,7 +35,7 @@ const system = (platform: string) => `
         }
       }
     }
-    api ShopApi from S
+    api ShopApi with scaffoldApi(of: S)
     storage primarySql { type: postgres }
     resource shopState { for: C, kind: state, use: primarySql }
     deployable api {
@@ -87,7 +87,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
       user { id: guid  tenantId: string }
       tenancy by user.tenantId of Org
       subdomain S {
-        context C {
+        context C with scaffoldHandlers {
           event Opened { ledger: Ledger id, owner: string }
           aggregate Emb shape: embedded, with crudish, tenantOwned {
             code: string
@@ -110,13 +110,13 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
             deny write on Ledger
           }
         }
-        context Registry {
+        context Registry with scaffoldHandlers {
           aggregate Org with crudish { name: string  implements tenantRegistry }
           repository Orgs for Org { }
           policy { write Org requires currentUser.isSystem }
         }
       }
-      api ShopApi from S
+      api ShopApi with scaffoldApi(of: S)
       storage primarySql { type: postgres }
       resource shopState { for: C, kind: state, use: primarySql }
       resource shopLog { for: C, kind: eventLog, use: primarySql }
@@ -221,7 +221,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
       user { id: guid  tenantId: string }
       tenancy by user.tenantId of Org
       subdomain S {
-        context C {
+        context C with scaffoldHandlers {
           event Opened { ledger: Ledger id, owner: string }
           aggregate Doc shape: document, with crudish, tenantOwned { code: string }
           aggregate Ledger crossTenant persistedAs: eventLog {
@@ -237,13 +237,13 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
             deny write on Ledger
           }
         }
-        context Registry {
+        context Registry with scaffoldHandlers {
           aggregate Org with crudish { name: string  implements tenantRegistry }
           repository Orgs for Org { }
           policy { write Org requires currentUser.isSystem }
         }
       }
-      api ShopApi from S
+      api ShopApi with scaffoldApi(of: S)
       storage primarySql { type: postgres }
       resource shopState { for: C, kind: state, use: primarySql }
       resource shopLog { for: C, kind: eventLog, use: primarySql }

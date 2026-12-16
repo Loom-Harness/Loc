@@ -487,8 +487,8 @@ function printConnectionSource(node: import("../generated/ast.js").ConnectionSou
 }
 
 function printApi(node: Api): string {
-  // `from <Subdomain>` is optional (an api may derive its surface from a
-  // `with scaffoldApi(...)` macro instead); `withClause` prints when present.
+  // `from <Subdomain>` still parses (the validator refuses it with
+  // `loom.api-from-removed`), so a source that carries it prints back unchanged.
   const from = node.source ? ` from ${node.source.$refText}` : "";
   const head = `api ${node.name}${printWithClause(node.withClause)}${from}`;
   const items: string[] = [];
@@ -1106,7 +1106,7 @@ function printProjectionOn(node: import("../generated/ast.js").ProjectionOn): st
 }
 
 function printProperty(node: Property): string {
-  const provenanced = node.provenanced ? " provenanced" : "";
+  const provenanced = `${node.provenanced ? " provenanced" : ""}${node.unchecked ? " unchecked" : ""}`;
   const sensitivity =
     node.sensitivity && node.sensitivity.tags.length > 0
       ? ` sensitive(${node.sensitivity.tags.join(", ")})`
