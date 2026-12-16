@@ -42,9 +42,9 @@ const GAP_EXERCISER = `
 system Par {
   api A with scaffoldApi(of: D)
   subdomain D { context C with scaffoldHandlers {
-    valueobject Geo { lat: decimal  lng: decimal }
-    valueobject Addr { line: string  geo: Geo }
-    valueobject LineItem { sku: string  active: bool }
+    valueObject Geo { lat: decimal  lng: decimal }
+    valueObject Addr { line: string  geo: Geo }
+    valueObject LineItem { sku: string  active: bool }
     enum Color { red  green }
     aggregate Item with crudish {
       name: string

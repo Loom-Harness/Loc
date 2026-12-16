@@ -93,7 +93,7 @@ system BindNe {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
 }
 `;
 
@@ -114,7 +114,8 @@ system BindMoney {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+}
 }
 `;
 
@@ -144,7 +145,7 @@ system BindBoth {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
 }
 `;
 
@@ -180,7 +181,7 @@ system BindNeEmbedded {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
 }
 `;
 

@@ -20,7 +20,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Customers, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Customers], dataSources: [st], port: 4000, auth: required }
+  deployable d { platform: node, contexts: [Customers], dataSources: [st], port: 4000, auth: required, serves: none }
 }`;
 
 const body = (perm: string) => `

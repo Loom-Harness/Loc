@@ -40,7 +40,7 @@ ${body}
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [state], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [state], port: 3000, serves: none }
 }`;
 
 const IF_BODY = `        if n > 0 {
@@ -68,7 +68,7 @@ const returningSys = (platform: string): string => `system S {
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [state], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [state], port: 3000, serves: none }
 }`;
 const GUARD_IN_BRANCH = `        if n > 0 {
           precondition count > 0
@@ -111,7 +111,7 @@ const uiSys = (framework: string, webPlatform: string, action: string): string =
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable api { platform: node, contexts: [C], dataSources: [state], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [state], port: 3000, serves: none }
   ui Web {
     framework: ${framework}
     page Home {
@@ -169,7 +169,8 @@ describe("loom.if-stmt-page-body-unsupported", () => {
     dataSources: [state]
     ui: Web
     port: 4000
-  }
+    serves: none
+}
 }`;
     expect(await codes(src)).toContain("loom.if-stmt-page-body-unsupported");
   });
@@ -188,7 +189,8 @@ describe("loom.if-stmt-page-body-unsupported", () => {
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable api { platform: node, contexts: [C], dataSources: [state], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [state], port: 3000, serves: none
+}
   ui Web {
     framework: react
     store Cart {

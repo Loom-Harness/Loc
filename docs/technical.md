@@ -418,7 +418,7 @@ expression / statement construction:
 | --- | --- |
 | `lowerExpr` | AST `Expression` → `ExprIR`, recursive over every node kind. |
 | `lowerStatement` | AST `Statement` → `StmtIR` (precondition / let / assign / add / remove / emit / call / expression). |
-| `lowerType` / `lowerBase` | AST `TypeRef` → `TypeIR` (primitive / id / enum / valueobject / entity / array / optional). |
+| `lowerType` / `lowerBase` | AST `TypeRef` → `TypeIR` (primitive / id / enum / valueObject / entity / array / optional). |
 | `resolveNameRef` | Bare identifier → `RefIR` with the right `refKind` (param / let / lambda / this-prop / this-vo-prop / this-derived / helper-fn / enum-value / unknown). |
 | `resolveCallKind` | Free call name → `CallKind` (function / value-object-ctor / private-operation / free). |
 | `passType` | The typing pass's type for an AST node, copied into `TypeIR` (`receiverType`, let-binding type, etc.). Lowering infers nothing itself; a node the pass left unresolved is recorded on the model, which then fails validation with `loom.unresolved-type`. |

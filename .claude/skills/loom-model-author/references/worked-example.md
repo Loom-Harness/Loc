@@ -57,7 +57,7 @@ system Shop {
     context Ordering with scaffoldHandlers {
       enum OrderStatus { Draft, Submitted, Cancelled }
 
-      valueobject LineInput { product: Catalog.Product id, units: int, unitPrice: money }
+      valueObject LineInput { product: Catalog.Product id, units: int, unitPrice: money }
 
       policy IsAdmin(): bool = currentUser.permissions.contains(permissions.ordersAdmin)
 

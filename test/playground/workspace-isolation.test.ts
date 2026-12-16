@@ -32,7 +32,7 @@ describe("workspace store isolation", () => {
   it("a workspace doesn't see another's companion files", async () => {
     const a = await open("ws-c");
     const b = await open("ws-d");
-    await a.writeFile("/workspace/shared/money.ddd", "valueobject Cost {}");
+    await a.writeFile("/workspace/shared/money.ddd", "valueObject Cost {}");
 
     expect(await a.list("/workspace/")).toContain("/workspace/shared/money.ddd");
     expect(await b.list("/workspace/")).not.toContain("/workspace/shared/money.ddd");

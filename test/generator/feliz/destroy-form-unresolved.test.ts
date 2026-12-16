@@ -29,7 +29,7 @@ system Shop {
   api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
     context Cat with scaffoldHandlers {
-      valueobject Gadget { label: string }
+      valueObject Gadget { label: string }
       aggregate Product with crudish { name: string }
       repository Products for Product { }
     }

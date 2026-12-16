@@ -31,7 +31,7 @@ system ShopEvo {
       enum Status { draft, live }
       enum Stage { drafted, done }
       enum Aisle { front, back }
-      valueobject Shelf { row: int  aisle: Aisle }
+      valueObject Shelf { row: int  aisle: Aisle }
       aggregate Product with crudish {
         name: string
         unitPrice: money
@@ -59,7 +59,7 @@ system ShopEvo {
 
 migration "evolve-catalog" {
   Product.price -> unitPrice
-  Product.sku = "SEED"
-  Product.label = name
+  Product.sku := "SEED"
+  Product.label := name
   Stage.draft -> drafted
 }

@@ -24,7 +24,8 @@ const SRC = `system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
+}
 }
 `;
 

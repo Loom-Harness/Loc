@@ -88,7 +88,7 @@ describe("a reference into another context the deployable reaches is checked on 
 
   it("refuses every unreachable reference under denyByDefault, naming the fixes", async () => {
     const d = `deployable api { platform: node  contexts: [B]  dataSources: [bState]  serves: MApi  port: 3000  auth: required }
-  deployable other { platform: node  contexts: [A]  dataSources: [aState]  port: 3001 }`;
+  deployable other { platform: node  contexts: [A]  dataSources: [aState]  port: 3001  serves: none }`;
     const diags = await hostedDiags("", d);
     expect(diags.map((x) => [x.severity, x.source])).toEqual([
       ["error", "B/aggregate Claim.invoice"],

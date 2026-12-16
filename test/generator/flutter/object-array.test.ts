@@ -16,7 +16,7 @@ const SRC = `
 system S {
   api A with scaffoldApi(of: D)
   subdomain D { context C with scaffoldHandlers {
-    valueobject LineItem { sku: string  qty: int }
+    valueObject LineItem { sku: string  qty: int }
     aggregate Order with crudish {
       ref: string
       lines: LineItem[]

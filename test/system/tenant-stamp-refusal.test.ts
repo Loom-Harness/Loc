@@ -37,7 +37,8 @@ system Multi {
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 
-  deployable apiNode { platform: node   contexts: [C] dataSources: [cState] auth: required port: 3001 }
+  deployable apiNode { platform: node   contexts: [C] dataSources: [cState] auth: required port: 3001   serves: none
+}
 }`;
 
 let cached: Map<string, string> | undefined;

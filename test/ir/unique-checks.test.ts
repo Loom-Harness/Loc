@@ -25,7 +25,7 @@ describe("loom.unique-valueobject-field", () => {
       system Shop {
         subdomain Sales {
           context Ordering {
-            valueobject Cost { amount: decimal  currency: string }
+            valueObject Cost { amount: decimal  currency: string }
             aggregate Product {
               sku: string
               price: Cost

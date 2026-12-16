@@ -9,7 +9,7 @@ system Catalog {
       repository Orders for Order
       criterion Locate(ref: string) of Order = this.customerId == ref
       retrieval ByCustomer(ref: string) of Order {
-        where: this.customerId == ref
+        where this.customerId == ref
       }
 
       // The label binding is NEVER read after it is bound → must underscore.

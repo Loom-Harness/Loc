@@ -35,7 +35,7 @@ const API = `
     subdomain Core { context Core {
       aggregate Widget { operation touch() {} }
     } }
-    deployable api { platform: node  contexts: [Core] }
+    deployable api { platform: node  contexts: [Core]  serves: none }
     test e2e "creates a widget" against api verifies TC-001 { expect(1 + 1).toBe(2) }
   }
 
@@ -145,8 +145,8 @@ describe("api-e2e replay-suffix normalization", () => {
         subdomain Core { context Core {
           aggregate Widget { operation touch() {} }
         } }
-        deployable honoApi   { platform: node    contexts: [Core] }
-        deployable dotnetApi { platform: dotnet  contexts: [Core] }
+        deployable honoApi   { platform: node    contexts: [Core]  serves: none }
+        deployable dotnetApi { platform: dotnet  contexts: [Core]  serves: none }
         test e2e "creates a widget" against honoApi verifies TC-001 { expect(1 + 1).toBe(2) }
       }
       testCase TC-001 verifies R-001 { covers [ Core.Core.Widget.touch ] }
@@ -241,7 +241,7 @@ describe("api-e2e replay-suffix normalization — what it must NOT match", () =>
         subdomain Core { context Core {
           aggregate Widget { operation touch() {} }
         } }
-        deployable api { platform: node  contexts: [Core] }
+        deployable api { platform: node  contexts: [Core]  serves: none }
         test e2e "creates a widget" against api verifies T1 { expect(1 + 1).toBe(2) }
         test e2e "creates a widget against api" against api verifies T2 { expect(1 + 1).toBe(2) }
       }
@@ -271,7 +271,7 @@ describe("api-e2e replay-suffix normalization — what it must NOT match", () =>
             test "compares against api" verifies TC-001 { expect(1 + 1).toBe(2) }
           }
         } }
-        deployable api { platform: node  contexts: [Core] }
+        deployable api { platform: node  contexts: [Core]  serves: none }
       }
       testCase TC-001 verifies R-001 { covers [ Core.Core.Widget.touch ] }
     `);
@@ -294,7 +294,7 @@ describe("ui-e2e spec-file suite normalization", () => {
         aggregate Widget { operation touch() {} }
       } }
       ui WebApp with scaffold(subdomains: [Core]) {}
-      deployable api    { platform: node   contexts: [Core] }
+      deployable api    { platform: node   contexts: [Core]  serves: none }
       deployable webApp { platform: web design: mantine  targets: api  ui: WebApp }
       test e2e "creates a widget in the UI" against webApp verifies TC-001 { expect(1 + 1).toBe(2) }
     }

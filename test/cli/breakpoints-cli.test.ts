@@ -31,7 +31,8 @@ const DDL = `
     resource ordersState { for: Orders, kind: state, use: pg }
     deployable honoApi {
       platform: node  contexts: [Orders]  dataSources: [ordersState]
-    }
+      serves: none
+}
   }
 `;
 

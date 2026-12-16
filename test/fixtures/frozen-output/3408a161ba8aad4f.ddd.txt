@@ -3,7 +3,7 @@
         api ShopApi with scaffoldApi(of: Sales)
         subdomain Sales {
           context Cat with scaffoldHandlers {
-            valueobject Address { street: string  city: string  zip: string? }
+            valueObject Address { street: string  city: string  zip: string? }
             aggregate Order with crudish { ref: string  address: Address }
             repository Orders for Order { }
           }

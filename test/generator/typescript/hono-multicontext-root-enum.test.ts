@@ -22,7 +22,7 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SRC = `
 enum CurrencyCode { USD, EUR, GBP }
 
-valueobject Cost {
+valueObject Cost {
   amount: decimal
   currency: string
 }
@@ -54,6 +54,7 @@ system Sys {
     contexts: [Orders, Invoices]
     dataSources: [ordersState, invoicesState]
     port: 3000
+  serves: none
   }
 }
 `;

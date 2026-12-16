@@ -176,7 +176,7 @@ system Sweep {
         operation markCounted() { counted := true }
       }
       retrieval ItemsToRecount(w: string) of StockItem {
-        where: this.warehouseId == w
+        where this.warehouseId == w
       }
       repository StockItems for StockItem { }
       workflow recountWarehouse {
@@ -196,7 +196,8 @@ system Sweep {
     contexts: [Inventory]
     dataSources: [st]
     port: 3000
-  }
+    serves: none
+}
 }
 `;
 

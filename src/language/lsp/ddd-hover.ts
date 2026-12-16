@@ -115,7 +115,7 @@ function renderEntityPart(p: EntityPart): string {
 
 function renderValueObject(v: ValueObject): string {
   const counts = memberCounts(v);
-  return `${code(`valueobject ${v.name}`)}\n\n${counts}`;
+  return `${code(`valueObject ${v.name}`)}\n\n${counts}`;
 }
 
 function renderEnum(e: EnumDecl): string {

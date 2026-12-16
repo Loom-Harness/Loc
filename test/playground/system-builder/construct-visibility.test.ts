@@ -64,7 +64,7 @@ const SRC = `system Shop {
       command PlaceOrder {
         sku: string
       }
-      payload OrderResult = OrderOk | OrderFailed
+      payload OrderResult = OrderOk or OrderFailed
       event Placed {
       }
       aggregate Tenant {
@@ -122,7 +122,7 @@ const SRC = `system Shop {
       }
       criterion ActiveOrder of Order as a = a.status
       retrieval OpenOrders of Order {
-        where: this.status
+        where this.status
         sort: [this.sku asc]
         loads: [this.status]
       }
@@ -166,7 +166,8 @@ const SRC = `system Shop {
       }
     }
   }
-  deployable api { platform: node, contexts: [Sales], port: 3000 }
+  deployable api { platform: node, contexts: [Sales], port: 3000, serves: none
+}
   test e2e "smoke" against api {
   }
 }

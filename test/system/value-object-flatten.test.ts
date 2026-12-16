@@ -12,7 +12,7 @@ const FIXTURE = `
 system TV {
   subdomain S {
     context C with scaffoldHandlers {
-      valueobject Cost { amount: decimal currency: string }
+      valueObject Cost { amount: decimal currency: string }
       aggregate Order with crudish {
         name: string
         price: Cost

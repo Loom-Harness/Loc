@@ -15,8 +15,10 @@ const SRC = `system S {
   }
   ui Mobile {
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
-  deployable other { platform: node, contexts: [Orders], port: 3100 }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+}
+  deployable other { platform: node, contexts: [Orders], port: 3100, serves: none
+}
   deployable webApp { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
 }`;
 

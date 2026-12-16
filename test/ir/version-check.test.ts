@@ -60,7 +60,8 @@ system V {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   resource log { for: C, kind: eventLog, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st, log], port: 4000 }
+  deployable d { platform: node, contexts: [C], dataSources: [st, log], port: 4000, serves: none
+}
 }
 `;
 

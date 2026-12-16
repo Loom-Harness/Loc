@@ -28,7 +28,7 @@ system FormsDemo {
   subdomain S {
     context Shop with scaffoldHandlers {
       enum Status { draft active archived }
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Product with crudish {
         name: string
         price: int

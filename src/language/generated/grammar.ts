@@ -545,8 +545,22 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 "$type": "Group",
                 "elements": [
                   {
-                    "$type": "Keyword",
-                    "value": "="
+                    "$type": "Alternatives",
+                    "elements": [
+                      {
+                        "$type": "Assignment",
+                        "feature": "legacyEquals",
+                        "operator": "?=",
+                        "terminal": {
+                          "$type": "Keyword",
+                          "value": "="
+                        }
+                      },
+                      {
+                        "$type": "Keyword",
+                        "value": ":="
+                      }
+                    ]
                   },
                   {
                     "$type": "Assignment",
@@ -2768,6 +2782,15 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                   {
                     "$type": "Alternatives",
                     "elements": [
+                      {
+                        "$type": "Assignment",
+                        "feature": "servesNone",
+                        "operator": "?=",
+                        "terminal": {
+                          "$type": "Keyword",
+                          "value": "none"
+                        }
+                      },
                       {
                         "$type": "Group",
                         "elements": [
@@ -6768,7 +6791,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "terminal": {
               "$type": "RuleCall",
               "rule": {
-                "$ref": "#/rules@302"
+                "$ref": "#/rules@200"
               },
               "arguments": []
             }
@@ -9045,8 +9068,22 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "cardinality": "?"
           },
           {
-            "$type": "Keyword",
-            "value": "valueobject"
+            "$type": "Alternatives",
+            "elements": [
+              {
+                "$type": "Assignment",
+                "feature": "legacySpelling",
+                "operator": "?=",
+                "terminal": {
+                  "$type": "Keyword",
+                  "value": "valueobject"
+                }
+              },
+              {
+                "$type": "Keyword",
+                "value": "valueObject"
+              }
+            ]
           },
           {
             "$type": "Assignment",
@@ -12519,8 +12556,22 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                     "$type": "Group",
                     "elements": [
                       {
-                        "$type": "Keyword",
-                        "value": "|"
+                        "$type": "Alternatives",
+                        "elements": [
+                          {
+                            "$type": "Assignment",
+                            "feature": "legacyBar",
+                            "operator": "?=",
+                            "terminal": {
+                              "$type": "Keyword",
+                              "value": "|"
+                            }
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": "or"
+                          }
+                        ]
                       },
                       {
                         "$type": "Assignment",
@@ -12797,13 +12848,40 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             }
           },
           {
-            "$type": "Assignment",
-            "feature": "eventSourced",
-            "operator": "?=",
-            "terminal": {
-              "$type": "Keyword",
-              "value": "eventSourced"
-            },
+            "$type": "Alternatives",
+            "elements": [
+              {
+                "$type": "Assignment",
+                "feature": "legacyEventSourced",
+                "operator": "?=",
+                "terminal": {
+                  "$type": "Keyword",
+                  "value": "eventSourced"
+                }
+              },
+              {
+                "$type": "Group",
+                "elements": [
+                  {
+                    "$type": "Keyword",
+                    "value": "persistedAs"
+                  },
+                  {
+                    "$type": "Keyword",
+                    "value": ":"
+                  },
+                  {
+                    "$type": "Assignment",
+                    "feature": "eventSourced",
+                    "operator": "?=",
+                    "terminal": {
+                      "$type": "Keyword",
+                      "value": "eventLog"
+                    }
+                  }
+                ]
+              }
+            ],
             "cardinality": "?"
           },
           {
@@ -14329,8 +14407,14 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                             "value": "where"
                           },
                           {
-                            "$type": "Keyword",
-                            "value": ":"
+                            "$type": "Assignment",
+                            "feature": "legacyColon",
+                            "operator": "?=",
+                            "terminal": {
+                              "$type": "Keyword",
+                              "value": ":"
+                            },
+                            "cardinality": "?"
                           },
                           {
                             "$type": "Assignment",
@@ -16907,6 +16991,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           },
           {
             "$type": "Keyword",
+            "value": "none"
+          },
+          {
+            "$type": "Keyword",
             "value": "objectStore"
           },
           {
@@ -17284,6 +17372,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": "valueobject"
+          },
+          {
+            "$type": "Keyword",
+            "value": "valueObject"
           },
           {
             "$type": "Keyword",

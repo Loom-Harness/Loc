@@ -167,7 +167,7 @@ export type WorkflowStmtIR = (
        *  referenced criterion. */
       synthCriterion?: { name: string };
       /** `sort:` / `loads:` shaping carried from an anonymous retrieval
-       *  (`Repo.run(retrieval { where: <Criterion> sort: […] loads: […] })`,
+       *  (`Repo.run(retrieval { where <Criterion> sort: […] loads: […] })`,
        *  criterion.md use site 3).  Only set alongside `synthCriterion`; the
        *  enrich pass attaches them to the synthesised retrieval so the existing
        *  retrieval emitters apply `.orderBy(...)` + the load shape on every

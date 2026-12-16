@@ -27,7 +27,7 @@ system FulfillmentSys {
         delivery: broadcast
         retention: ephemeral
       }
-      workflow OrderFulfillment eventSourced {
+      workflow OrderFulfillment persistedAs: eventLog {
         orderId: Order id
         paid: int
         cancelled: bool
@@ -48,7 +48,7 @@ system FulfillmentSys {
       // ArchiveRecorded.  An unguarded starter double-appends (2 after the
       // first archive), and a starter that runs after the reactor on a fresh
       // stream appends twice as well.
-      workflow ArchiveTracker eventSourced {
+      workflow ArchiveTracker persistedAs: eventLog {
         orderId: Order id
         archivedCount: int
         create(e: OrderArchived) by e.order {

@@ -179,7 +179,7 @@ export function isRequiredUpdateInput(f: RequirableInput): boolean {
  *  language already behaves that way for the other spelling of the same
  *  modelling intent: an entity CONTAINMENT (`contains legs: Leg[]`) is not a
  *  create-input field at all, so a parent is constructible without its
- *  children.  Re-spelling `entity Leg` as `valueobject Leg` — which changes
+ *  children.  Re-spelling `entity Leg` as `valueObject Leg` — which changes
  *  where the rows live, not what the model means — used to flip `legs` to a
  *  REQUIRED create input, so the same domain demanded `legs: []` from every
  *  caller (audit #2864 G4).  This closes that asymmetry from the side that

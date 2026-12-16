@@ -158,7 +158,7 @@ such flag.
   works, but the field form is the one to write.
 
   ```ddd
-  valueobject Address { road: string  city: string }
+  valueObject Address { road: string  city: string }
   aggregate Person { name: string  residence: Address }   // was `home: Address`
 
   migration "res" { Person.home -> residence }
@@ -271,7 +271,7 @@ such flag.
   `--allow-destructive`:
 
   ```ddd
-  migration "add-supplier-ref" { Part.supplierRef = "NO-SUPPLIER" }
+  migration "add-supplier-ref" { Part.supplierRef := "NO-SUPPLIER" }
   aggregate Part { sku: string  supplierRef: string }   // binCode deleted
   ```
   ```sql
@@ -373,7 +373,7 @@ such flag.
   | `auditable` | `created_at`/`updated_at`/`created_by`/`updated_by` | unknown: the real creation time and author are lost | **refused**, same |
 
   The nullable one (`deleted_at`) needs nothing. A declared
-  `migration "…" { Agg.field = <value> }` block still wins over the automatic
+  `migration "…" { Agg.field := <value> }` block still wins over the automatic
   `softDeletable` fill, and is the remedy for the two refused ones:
 
   ```text
@@ -429,7 +429,7 @@ to:
 - `migration "…" { Agg.old -> new }` — yes, a rename. The explicit intent feeds
   `diffSchema`, so no drop+add pair ever reaches the heuristic and there is
   nothing left to guess.
-- `migration "…" { Agg.new = <value> }` — no, a new column. The declared
+- `migration "…" { Agg.new := <value> }` — no, a new column. The declared
   backfill is contrary signal 2, so the pair stays drop+add and falls under
   `--allow-destructive` (§ Rename detection, *Expressing a genuine drop +
   unrelated add in one change*).
@@ -541,7 +541,7 @@ Structural DDL moves the *schema*; the `migration` block's **data steps** move
 the *data* — through the same migration chain, versioned and history-tracked
 like every DDL step. Two steps exist, both deliberately minimal:
 
-**Backfill — `Agg.field = <expr>`** (keyword-free, like the `->` rename). The
+**Backfill — `Agg.field := <expr>`** (keyword-free, like the `->` rename). The
 expression is validated against a SQL-renderable subset (literals, enum
 values, sibling *scalar* fields as column refs, arithmetic/comparison/boolean
 operators, `?:`, `??`, `now()`, and `datetime ± days/hours/minutes(n)` — the
@@ -552,7 +552,7 @@ whenever the diff adds that column or flips it NOT NULL:
 
 ```ddd
 aggregate Order { placedAt: datetime  qty: int  status: string  rank: int }   // status, rank added this generation
-migration "order-status" { Order.status = "pending"  Order.rank = qty + 1 }
+migration "order-status" { Order.status := "pending"  Order.rank := qty + 1 }
 ```
 ```sql
 ALTER TABLE "sales"."orders" ADD COLUMN "status" TEXT NOT NULL DEFAULT 'pending';
@@ -581,7 +581,7 @@ stays refused (there is no duration column to write it to):
 <!-- gate: `test/fixtures/corpus/temporal.ddd` -->
 
 ```ddd
-migration "sla-deadline" { Ticket.dueAt = createdAt + hours(24) }
+migration "sla-deadline" { Ticket.dueAt := createdAt + hours(24) }
 ```
 ```sql
 UPDATE "ticketing"."tickets" SET "due_at" = ("created_at" + make_interval(hours => 24)) WHERE "due_at" IS NULL;
@@ -597,7 +597,7 @@ ternary (`label == null ? "untitled" : label`) works the same way:
 
 ```ddd
 aggregate Contract { label: string?  title: string }   // title added this generation
-migration "titles" { Contract.title = label ?? "untitled" }
+migration "titles" { Contract.title := label ?? "untitled" }
 ```
 ```sql
 UPDATE "legal"."contracts" SET "title" = (CASE WHEN ("label" IS NULL) THEN 'untitled' ELSE "label" END) WHERE "title" IS NULL;
@@ -611,7 +611,7 @@ table, and each UPDATE reads that table's sibling columns. Moving `owner` up
 from `Laptop` to the TPC base `Asset`:
 
 ```ddd
-migration "owner-moves-up" { Asset.owner = "it" }
+migration "owner-moves-up" { Asset.owner := "it" }
 ```
 ```sql
 ALTER TABLE "hr"."phones" ADD COLUMN "owner" TEXT NOT NULL DEFAULT 'it';
@@ -846,7 +846,7 @@ enum Status { Pending, Placed }          // was { Draft, Placed }
 aggregate Order {
   status: Status
   tags: Status[]
-  spot: Spot?                            // valueobject Spot { status: Status? }
+  spot: Spot?                            // valueObject Spot { status: Status? }
   contains lines: Line[]                 // entity Line { status: Status }
 }
 migration "rename-draft" { Status.Draft -> Pending }
@@ -1016,7 +1016,7 @@ no long lock:
 ```ddd
 aggregate Order { ref: string  status: OrderStatus  priority: int }   // priority + the index added this generation
 resource storeState { for: Store, kind: state, use: primary, index: [Order.status] }
-migration "priority" { Order.priority = 1 }
+migration "priority" { Order.priority := 1 }
 ```
 ```sql
 -- <version>_<module>_priority.sql: applied in one transaction
@@ -1244,8 +1244,10 @@ service, and `db-init` creates one database per backend deployable.
 storage primary { type: postgres }
 resource catalogState { for: Catalog, kind: state, use: primary }
 resource ordersState  { for: Orders,  kind: state, use: primary }
-deployable writer { platform: node   contexts: [Catalog] dataSources: [catalogState] port: 3000 }
-deployable reader { platform: python contexts: [Orders]  dataSources: [ordersState]  port: 3002 }
+deployable writer { platform: node   contexts: [Catalog] dataSources: [catalogState] port: 3000   serves: none
+}
+deployable reader { platform: python contexts: [Orders]  dataSources: [ordersState]  port: 3002   serves: none
+}
 ```
 
 ```yaml
@@ -1365,8 +1367,8 @@ forbids one (a hand-written `UPDATE`, a bad backfill, a future partial-update
 path). The builder emits one `CheckShape` per optional VO *node*:
 
 ```ddd
-valueobject Geo  { lat: decimal  lng: decimal }
-valueobject Addr { line1: string  line2: string?  city: string  geo: Geo? }
+valueObject Geo  { lat: decimal  lng: decimal }
+valueObject Addr { line1: string  line2: string?  city: string  geo: Geo? }
 aggregate Order { shipTo: Addr? }
 ```
 
@@ -1513,7 +1515,7 @@ parts FK to the shared base table. See [`inheritance.md`](inheritance.md).
 
 **Other persistence shapes.** `shape: document` → a `(id, data jsonb, version int)`
 triple; `shape: embedded` → a queryable root row with one JSONB column per
-containment; `persistedAs: eventLog` and `eventSourced` workflows → an append-only
+containment; `persistedAs: eventLog` and `persistedAs: eventLog` workflows → an append-only
 `<name>_events` stream keyed by `(stream_id, version)`. Correlation-bearing
 workflows get a state table; a durable channel adds the deployable's outbox
 (`__outbox` on node). A deployable hosting a context whose folds or workflow handlers can receive a durably

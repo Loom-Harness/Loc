@@ -44,7 +44,7 @@ async function diagsFor(platformClause: string, migrationBlock: string) {
 
 const RENAME_COLUMN = `migration "rename-qty" { Order.qty -> quantity }`;
 const RENAME_TABLE = `migration "rename-order" { PurchaseOrder -> Order }`;
-const BACKFILL = `migration "fill-qty" { Order.quantity = 0 }`;
+const BACKFILL = `migration "fill-qty" { Order.quantity := 0 }`;
 const RAW_SQL = `migration "touch" { sql "UPDATE orders SET quantity = 1" }`;
 
 const CASES = [

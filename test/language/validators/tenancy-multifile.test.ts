@@ -63,6 +63,7 @@ ${tenancyLine}
     dataSources: [st]
     port: 3000
     auth: required
+  serves: none
   }
 }
 `;

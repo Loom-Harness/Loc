@@ -237,7 +237,7 @@ describe("Agg.create({…}) nested in a workflow branch (claims eval D5)", () =>
 
   it("refuses it inside a `for` body, one level further down", async () => {
     const diags = await diagsFor(`${CLAIM}
-      retrieval Active of Rep { where: active }
+      retrieval Active of Rep { where active }
       workflow fileAll {
         create(lossDate: datetime, description: string) {
           let rs = Reps.all(Active)

@@ -179,7 +179,7 @@ describe("CLI", () => {
     expect(result.stderr).toContain("No deployable declared");
     expect(result.stderr).toContain("resource ordersState { for: Orders, kind: state, use: db }");
     expect(result.stderr).toContain(
-      "deployable orders { platform: node, contexts: [Orders], dataSources: [ordersState] }",
+      "deployable orders { platform: node, contexts: [Orders], dataSources: [ordersState], serves: none }",
     );
     expect(fs.existsSync(path.join(tmp, "out"))).toBe(false);
     fs.rmSync(tmp, { recursive: true });

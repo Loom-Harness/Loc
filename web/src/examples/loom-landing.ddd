@@ -509,7 +509,8 @@ system LoomLanding {
     platform: node
     contexts: [Empty]
     port: 3000
-  }
+    serves: none
+}
 
   // React frontend — Mantine pack by default.  Swap `design:` for
   // `shadcn` / `mui` / `chakra` to route the same DSL through a

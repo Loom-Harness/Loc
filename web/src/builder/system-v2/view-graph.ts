@@ -484,7 +484,7 @@ function withRoot(
     : shifted.filter((n) => n.y === Math.min(...shifted.map((s) => s.y)));
   // Two routing styles for the `contains` backdrop, plus a skip list for the
   // ones that would just add noise:
-  //   - PIVOT children (workflow + aggregate + valueobject in the context view;
+  //   - PIVOT children (workflow + aggregate + valueObject in the context view;
   //     fields / containments in the aggregate view; modules / contexts in the
   //     system view) get a straight-down edge
   //     from the root's BOTTOM handle. This keeps the primary structural link

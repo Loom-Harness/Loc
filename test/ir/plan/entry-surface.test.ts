@@ -98,7 +98,7 @@ system Gw {
   ui Back with scaffold(subdomains: [Catalog]) { }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000 }
+  deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: none }
   deployable back { platform: web design: mantine targets: admin ui: Back port: 3001 }
   deployable site {
     platform: gateway

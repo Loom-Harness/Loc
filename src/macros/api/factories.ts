@@ -937,7 +937,15 @@ function payloadDecl(
 ): PayloadDecl & ContextMember {
   const origin = currentOrigin();
   const node: PayloadDecl = tag(
-    mkPayloadDecl({ $type: "PayloadDecl", published: false, kind, name, fields, variants: [] }),
+    mkPayloadDecl({
+      $type: "PayloadDecl",
+      published: false,
+      kind,
+      name,
+      fields,
+      variants: [],
+      legacyBar: false,
+    }),
     origin,
   );
   fields.forEach((f, i) => {
@@ -962,6 +970,7 @@ export function namedUnionPayload(
       name,
       fields: [],
       variants: atoms,
+      legacyBar: false,
     }),
     origin,
   );
@@ -2110,6 +2119,7 @@ export function workflowDecl(
     mkAst<Workflow>({
       $type: "Workflow",
       name,
+      legacyEventSourced: false,
       eventSourced: false,
       transactional: false,
       members,

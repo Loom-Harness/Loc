@@ -5,7 +5,7 @@
  * `union` TypeIR is canonicalized, keyed, and tagged on the wire.  Both union
  * surfaces lower to the same `union` TypeIR —
  *   - anonymous `A or B` in any type position, and
- *   - named `payload Foo = A | B` (whose arms are these variants)
+ *   - named `payload Foo = A or B` (whose arms are these variants)
  * — so every consumer (the
  * duplicate-variant check, the `match`-exhaustiveness check, and every
  * backend's tagged-wire emitter) reads one shape.
@@ -126,7 +126,7 @@ function absenceOf(flat: readonly TypeIR[]): TypeIR | undefined {
  *  the monomorphized union payload (the union analogue of
  *  `genericInstanceName`).  `Order or Cancel` → `OrderOrCancel`; `string
  *  or none` (= `union[string, none]`) → `StringOrNone`.  Named unions
- *  (`payload Foo = A | B`) keep their author name instead. */
+ *  (`payload Foo = A or B`) keep their author name instead. */
 export function unionInstanceName(variants: TypeIR[]): string {
   return variants.map(variantTag).join("Or");
 }

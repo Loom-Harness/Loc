@@ -63,7 +63,8 @@ system Shop {
     contexts: [Orders]
     dataSources: [st]
     port: 3000
-  }
+    serves: none
+}
 }
 `;
 

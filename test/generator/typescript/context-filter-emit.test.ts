@@ -116,7 +116,7 @@ system T {
         filter !this.isDeleted
       }
       retrieval ByCategory(c: string) of Doc {
-        where: InCategory(c)
+        where InCategory(c)
         sort: [subject asc]
       }
     }
@@ -147,7 +147,7 @@ system T {
         category: string
       }
       retrieval ByCategory(c: string) of Doc {
-        where: InCategory(c)
+        where InCategory(c)
         sort: [subject asc]
       }
     }

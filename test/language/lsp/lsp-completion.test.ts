@@ -64,7 +64,7 @@ describe("DddCompletionProvider — member access", () => {
     await expectComp({
       text: `
         context Sales {
-          valueobject Cost {
+          valueObject Cost {
             amount: decimal
             currency: string
           }
@@ -141,11 +141,11 @@ describe("DddCompletionProvider — cross-reference enrichment", () => {
     });
   });
 
-  it("value-object cross-ref completions carry detail='valueobject'", async () => {
+  it("value-object cross-ref completions carry detail='valueObject'", async () => {
     await expectComp({
       text: `
         context Sales {
-          valueobject Cost {
+          valueObject Cost {
             amount: decimal
             currency: string
           }
@@ -157,7 +157,7 @@ describe("DddCompletionProvider — cross-reference enrichment", () => {
       assert: (list) => {
         const money = list.items.find((i) => i.label === "Cost");
         expect(money).toBeDefined();
-        expect(money!.detail).toBe("valueobject");
+        expect(money!.detail).toBe("valueObject");
       },
     });
   });

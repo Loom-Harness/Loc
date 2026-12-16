@@ -69,7 +69,7 @@ const system = (framework: string | null, ownedByAggregate: boolean) => `system 
   }
   storage pg { type: postgres }
   resource claimsState { for: Claims, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Claims], dataSources: [claimsState], port: 3000 }
+  deployable api { platform: node, contexts: [Claims], dataSources: [claimsState], port: 3000, serves: none }
 ${framework ? `  deployable web${framework} { platform: web${designClauseFor(framework)}, targets: api, ui: WebApp, port: 3001 }` : ""}
 }`;
 

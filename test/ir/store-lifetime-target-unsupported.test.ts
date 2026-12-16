@@ -52,7 +52,7 @@ const wrap = (framework: string, platform: string, lifetime: string, cells = "co
 system Demo {
   subdomain S {
     context C with scaffoldHandlers {
-      valueobject Cost { amount: int  currency: string }
+      valueObject Cost { amount: int  currency: string }
       aggregate Customer { name: string }
       repository Customers for Customer { }
     }

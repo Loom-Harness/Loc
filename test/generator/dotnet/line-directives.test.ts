@@ -15,7 +15,7 @@ const SOURCE = `
 system SourceMapDemo {
   subdomain Sales {
     context Orders with scaffoldHandlers {
-      valueobject Cost {
+      valueObject Cost {
         amount: int
         currency: string
       }

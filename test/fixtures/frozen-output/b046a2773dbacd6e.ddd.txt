@@ -38,7 +38,7 @@ system Probe {
           return do + z
         }
       }
-      retrieval ByReg(case: string) of Order { where: region == case }
+      retrieval ByReg(case: string) of Order { where region == case }
       criterion InRegion(case: string) of Order = region == case
 
       commandHandler BumpR(case: Order id, final: int): Order id {

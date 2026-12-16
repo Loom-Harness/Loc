@@ -152,7 +152,7 @@ system S {
   api OrdersApi with scaffoldApi(of: M)
   subdomain M {
     context C with scaffoldHandlers {
-      valueobject Flags { active: bool  label: string }
+      valueObject Flags { active: bool  label: string }
 ${bodyFor(position, shapes)}
     }
   }

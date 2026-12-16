@@ -22,7 +22,7 @@
 system MemberNamedLikeVo {
   subdomain Claims {
     context Claiming with scaffoldHandlers {
-      valueobject Amount { scale: int }
+      valueObject Amount { scale: int }
 
       aggregate Claim with crudish {
         amount: decimal
