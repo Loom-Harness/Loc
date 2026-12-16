@@ -2396,7 +2396,14 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
     const probe = findApiOperations(receiver.name)?.find(
       (o) => o.id === probeId && o.kind === "gateProbe",
     );
-    if (!probe) return { kind: "ref", name: `can ${receiver.name}.${expr.op}`, refKind: "unknown" };
+    if (!probe) {
+      return {
+        kind: "ref",
+        name: `can ${receiver.name}.${expr.op}`,
+        refKind: "unknown",
+        type: { kind: "primitive", name: "bool" },
+      };
+    }
     const args = expr.args.map((a) => lowerExpr(a, env));
     const bool: TypeIR = { kind: "primitive", name: "bool" };
     const call: ExprIR = {

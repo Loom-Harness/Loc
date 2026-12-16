@@ -793,17 +793,18 @@ system S {
 `,
   "loom.api-call-unrouted-probe": `
 system S {
-  subdomain Sales { context SalesCtx with scaffoldHandlers {
-    aggregate Order with crudish { status: string
-      operation note(text: string) { status := text } }
-    repository Orders for Order { }
+  subdomain Notes { context NotesCtx with scaffoldHandlers {
+    aggregate Note with crudish { title: string }
+    repository Notes for Note { }
   } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api NotesApi with scaffoldApi(of: Notes)
   storage db { type: postgres }
-  resource st { for: SalesCtx, kind: state, use: db }
-  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
-  ui Web { page Board { route: "/board/:id"
-    body: Button { "Note", disabled: !(can SalesApi.noteOrder("o-1")) } } }
+  resource notesState { for: NotesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
+  ui Web { page Board { route: "/board"
+    state { blocked: bool = true }
+    action go() { blocked := !(can NotesApi.createNote("x")) }
+    body: Stack { Button { "Go", onClick: go } } } }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
 `,
