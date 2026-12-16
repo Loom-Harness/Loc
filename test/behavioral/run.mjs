@@ -46,6 +46,7 @@ import {
 import { optInTestReset } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
+import { runRealtimeOrgChecks } from "./realtime-org.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
@@ -661,6 +662,18 @@ if (only.length === 0 || only.includes("cross-database-sends")) {
 if (only.length === 0 || only.includes("browser-backplane")) {
   process.stdout.write("\n▶ browser-backplane\n");
   const checks = await runBrowserBackplaneChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The realtime-org checks (realtime-org.mjs): the stream room is keyed on the
+// org the request operates in, which a single-app \`test e2e\` block cannot read.
+if (only.length === 0 || only.includes("realtime-org")) {
+  process.stdout.write("\n▶ realtime-org\n");
+  const checks = await runRealtimeOrgChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
