@@ -47,6 +47,7 @@ import type {
   SystemIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { contextDatabase } from "../util/databases.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { sharesStorage, stateBinding } from "./gathered-read.js";
 import { nestedSaveScopes } from "./workflow-saves.js";
@@ -187,14 +188,23 @@ export interface StoreReason {
   readonly resource: string;
 }
 
-/** Where a send is delivered from a deployable: `now`, or through the
- *  command outbox, with the reason. */
+/** Where a send is delivered from a deployable: `now`, on its own on another
+ *  database of the deployable, or through the command outbox.
+ *
+ *  `own-database`: the target context keeps its state in another database of
+ *  the same deployable.  The send runs as its own transaction there and
+ *  commits by itself; it carries an effect key (`sendEffectStep`), and the
+ *  handler's result is stored under that key in the target database's
+ *  `sendResult` table, so a re-run of the body returns the stored result
+ *  instead of running the handler again.  It cannot join a transaction of the
+ *  sender (`loom.workflow-step-cross-storage`). */
 export type SendDelivery =
   | { readonly kind: "now"; readonly storage?: string }
   | { readonly kind: "outbox"; readonly reason: "other-deployable" }
   | {
-      readonly kind: "outbox";
-      readonly reason: "other-storage";
+      readonly kind: "own-database";
+      /** The database the target context's code runs on. */
+      readonly database: string;
       readonly storage: string;
       readonly senderStorage: string;
     };
@@ -213,12 +223,42 @@ export function sendDelivery(
   const theirs = stateBinding(deployable, sys, send.context);
   if (own && theirs && sharesStorage(deployable, sys, sender.name, send.context) === false)
     return {
-      kind: "outbox",
-      reason: "other-storage",
+      kind: "own-database",
+      database: contextDatabase(sys, deployable, send.context)?.name ?? theirs.storageName,
       storage: theirs.storageName,
       senderStorage: own.storageName,
     };
   return theirs ? { kind: "now", storage: theirs.storageName } : { kind: "now" };
+}
+
+/** The step part of the effect key of a send to another database:
+ *  `<Context>.<Record>` (`effectKeyOf`). */
+export function sendEffectStep(send: Pick<SendIR, "context" | "record">): string {
+  return `${send.context}.${send.record}`;
+}
+
+/** The workflow bodies of `ctx`: every `create` and every `on(…)`. */
+function bodiesOf(ctx: BoundedContextIR): (readonly WorkflowStmtIR[])[] {
+  return ctx.workflows.flatMap((wf) => [
+    ...wf.creates.map((c) => c.statements),
+    ...wf.subscriptions.map((s) => s.statements),
+  ]);
+}
+
+/** True when a workflow body `deployable` hosts sends to another of its
+ *  databases: every database of the deployable then keeps the `sendResult`
+ *  table (the deployable chain goes in each). */
+export function keepsSendResults(deployable: DeployableIR, sys: SystemIR): boolean {
+  for (const sd of sys.subdomains)
+    for (const ctx of sd.contexts) {
+      if (!deployable.contextNames.includes(ctx.name)) continue;
+      for (const body of bodiesOf(ctx))
+        if (
+          sendsIn(body).some((s) => sendDelivery(s, ctx, deployable, sys).kind === "own-database")
+        )
+          return true;
+    }
+  return false;
 }
 
 /** The storages one transaction scope reaches in `deployable`, each with the

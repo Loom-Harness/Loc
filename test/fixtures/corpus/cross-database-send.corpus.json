@@ -1,0 +1,46 @@
+{
+  "title": "a workflow `send` to a context in another database of the deployable commits there by itself, keyed so a re-run returns the stored result",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "deployables": [
+    "shop"
+  ],
+  "apiCaller": {
+    "//": "The workflow routes the fixture runs; same not-lifted workflow-route class.",
+    "unattributed": [
+      "api.checkout.run (no such aggregate)",
+      "api.openOnly.run (no such aggregate)"
+    ]
+  },
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "The mikroorm adapter opens one connection; a deployable keeping state in several databases refuses it at generate time with loom.datasource-several-databases-unsupported (registered under #7514).",
+        "issue": "#7514",
+        "expect": "error",
+        "match": "loom\\.datasource-several-databases-unsupported",
+        "reason": "`persistence: mikroorm` opens one connection; a deployable keeping state in several databases refuses it honestly at generate time"
+      }
+    }
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "`let b = send \u2026`: the typing pass has no rule for a send expression",
+      "issue": "#6742"
+    },
+    "nobody-knows": {
+      "n": 2,
+      "why": "the reference to the name bound by `let b = send \u2026`, which the pass leaves unknown",
+      "issue": "#6742"
+    }
+  }
+}

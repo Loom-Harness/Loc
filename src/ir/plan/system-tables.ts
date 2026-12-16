@@ -1,6 +1,7 @@
 // The system tables of a backend deployable — where the generated runtime keeps
 // its own rows (the outbox, the consumer inbox, the timer claim and watermark,
-// the migration ledger, the seed marker, workflow runs, idempotency keys).
+// the migration ledger, the seed marker, workflow runs, idempotency keys, the
+// results of sends to another database).
 //
 // One answer per deployable, read by the migration builder (which creates the
 // tables), the migration chains (where a chain keeps its ledger), the shared
@@ -31,7 +32,8 @@ export type SystemTableRole =
   | "migrations"
   | "seed"
   | "workflowRun"
-  | "idempotencyKey";
+  | "idempotencyKey"
+  | "sendResult";
 
 /** The indexes the migration builder creates over the system tables. */
 export type SystemIndexRole = "outboxPending" | "outboxKey" | "workflowRunLease";
@@ -87,6 +89,7 @@ export const FROZEN_SYSTEM_TABLES: SystemTables = systemTables(undefined, {
   seed: RUNTIME_TABLES.seed,
   workflowRun: RUNTIME_TABLES.workflowRun,
   idempotencyKey: RUNTIME_TABLES.idempotencyKey,
+  sendResult: RUNTIME_TABLES.sendResult,
 });
 
 /** The system tables of `deployable`.  Without a deployable (a schema-only
@@ -106,6 +109,7 @@ export function systemTablesOf(
       seed: "__seed",
       workflowRun: "__workflow_run",
       idempotencyKey: "__idempotency_key",
+      sendResult: "__send_result",
     });
   }
   return FROZEN_SYSTEM_TABLES;

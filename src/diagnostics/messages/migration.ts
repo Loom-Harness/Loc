@@ -137,6 +137,13 @@ export const messages = {
     `migration step '${p.step}' moves tables from context '${p.from}' to context '${p.to}', but deployable ${p.deployables} applies '${p.to}' migrations to its own database, which never held '${p.from}' tables, so there is nothing there to move. Host both contexts on one deployable, or migrate the data with a raw \`sql\` step.`,
   // src/ir/plan/migration-chains.ts — `chainHistories`, where the chains are
   // put in apply order.
+  "loom.migration-context-changes-database": (p: {
+    context: unknown;
+    deployable: unknown;
+    from: unknown;
+    to: unknown;
+  }) =>
+    `Context '${p.context}' of deployable '${p.deployable}' was recorded in database '${p.from}', and the model now puts it in '${p.to}'.  Its migration chain would start over in an empty database and leave its rows behind.  Move it in three steps: add a new context whose state is in '${p.to}', copy the rows across, and drop the old context in a later release.`,
   "loom.migration-move-cycle": (p: { first: unknown; second: unknown }) =>
     `the migration chains of contexts '${p.first}' and '${p.second}' each move a table in from the other, so neither chain can be applied before the other: a fresh database cannot replay them. Each chain applies whole, one after another — record the move back as a new table with a raw \`sql\` step instead.`,
   // src/ir/validate/checks/ref-scope-checks.ts — `validateForeignKeyCycles`.

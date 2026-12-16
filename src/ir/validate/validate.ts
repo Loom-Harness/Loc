@@ -148,6 +148,7 @@ import {
   validateRelayTargetNotSubscribed,
   validateResourceConfig,
   validateSavingShapeSupport,
+  validateSeveralDatabases,
   validateSingleStoragePerType,
   validateStampSupport,
   validateSystem,
@@ -292,6 +293,7 @@ export function validateLoomModel(
     validateDuplicateTables(sys, diags);
     validateDataSourceCoverage(sys, diags);
     validateSingleStoragePerType(sys, diags);
+    validateSeveralDatabases(sys, diags);
     validateContextSingleHost(sys, diags);
     validateCacheReads(sys, diags);
     validateCacheTopology(sys, diags);

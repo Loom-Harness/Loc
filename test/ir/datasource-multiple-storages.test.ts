@@ -1,5 +1,6 @@
-// A deployable connects to one database of each storage type, so the state,
-// snapshot and eventLog resources it lists bind one storage per type.
+// A deployable keeps state in one database per Postgres storage it binds, and
+// a context lives in one of them; any other storage type is reached through
+// one connection, so the resources it lists bind one storage of that type.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -37,7 +38,7 @@ async function multipleStorages(source: string): Promise<string[]> {
 }
 
 describe("loom.datasource-multiple-storages", () => {
-  it("refuses two postgres storages for state resources of one deployable", async () => {
+  it("keeps two contexts on two postgres storages as two databases", async () => {
     const out = await multipleStorages(
       system(
         `  resource st { for: Orders, kind: state, use: pg }
@@ -45,11 +46,10 @@ describe("loom.datasource-multiple-storages", () => {
         "  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }",
       ),
     );
-    expect(out).toHaveLength(1);
-    expect(out[0]).toContain("'st' and 'st2' to 'pg' and 'pg2'");
+    expect(out).toEqual([]);
   });
 
-  it("refuses an eventLog resource bound to a second postgres storage", async () => {
+  it("refuses one context's eventLog on another postgres storage than its state", async () => {
     const out = await multipleStorages(
       system(
         `  resource st { for: Orders, kind: state, use: pg }
@@ -58,6 +58,22 @@ describe("loom.datasource-multiple-storages", () => {
       ),
     );
     expect(out).toHaveLength(1);
+    expect(out[0]).toContain("context 'Orders' to 'pg' and 'pg2'");
+  });
+
+  it("refuses two kafka storages for eventLog resources of one deployable", async () => {
+    const out = await multipleStorages(
+      system(
+        `  storage ev2 { type: kafka }
+  resource st { for: Orders, kind: state, use: pg }
+  resource log { for: Orders, kind: eventLog, use: ev }
+  resource st2 { for: Billing, kind: state, use: pg }
+  resource log2 { for: Billing, kind: eventLog, use: ev2 }`,
+        "  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, log, st2, log2] serves: OrdersApi port: 3000 }",
+      ),
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0]).toContain("two 'kafka' storages");
   });
 
   it("accepts two resources of one storage", async () => {
