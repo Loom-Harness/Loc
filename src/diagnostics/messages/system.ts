@@ -262,6 +262,13 @@ export const messages = {
     resources: unknown;
   }) =>
     `Deployable '${p.name}' binds ${p.resources} of context '${p.context}' to ${p.storages}.  A context lives in one database: its state, snapshot and eventLog tables are in its one migration chain.  Bind every database resource of '${p.context}' to one storage.`,
+  "loom.datasource-several-databases-unsupported#send": (p: {
+    owner: unknown;
+    record: unknown;
+    database: unknown;
+    deployable: unknown;
+  }) =>
+    `${p.owner}: \`send ${p.record}\` commits in database '${p.database}' by itself, which deployable '${p.deployable}' renders on \`persistence: drizzle\` only.  Bind both contexts' state resources to one storage, or use the default persistence.`,
   "loom.datasource-several-databases-unsupported#projection": (p: {
     projection: unknown;
     source: unknown;
