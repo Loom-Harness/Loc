@@ -159,6 +159,11 @@ export async function generateSystemFilesPyRoles(
   return withLegacyPyPaths(await generateSystemFiles(source, options));
 }
 
+/** A token in a multi-backend fixture standing for ` unchecked` on the node
+ *  variant only: a cross-deployable `X id` must say `unchecked` where it is
+ *  checked-or-refused (node), and a frozen backend refuses the marker. */
+export const UNCHECKED_ON_NODE = "__UNCHECKED_ON_NODE__";
+
 /**
  * One model, shown on several backends.  A context belongs to exactly one
  * deployable, so a fixture that compares backends declares ONE backend
@@ -179,7 +184,14 @@ export async function generateSystemFilesOnBackends(
 ): Promise<Map<string, string>> {
   const merged = new Map<string, string>();
   for (const [platform, name] of Object.entries(names) as [AnyBackendPlatform, string][]) {
-    const variant = renameDeployable(onBackend(source, deployable, platform), deployable, name);
+    const variant = renameDeployable(
+      onBackend(source, deployable, platform).replaceAll(
+        UNCHECKED_ON_NODE,
+        platform === "node" ? " unchecked" : "",
+      ),
+      deployable,
+      name,
+    );
     for (const [k, v] of await generateSystemFiles(variant, options)) {
       if (!merged.has(k)) merged.set(k, v);
     }
