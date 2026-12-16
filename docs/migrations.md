@@ -1322,6 +1322,28 @@ a `<parent>_id` FK (`ON DELETE CASCADE`) back to the owner. The FK-dependency
 sort guarantees the parent is created first even though `pipelines` sorts before
 `projects` alphabetically.
 
+**Cross-context references → foreign keys.** A `Catalog.Product id` field in
+another context carries a real FK into the producer's table, schema-qualified
+(`REFERENCES "catalog"."products" ON DELETE RESTRICT`), exactly when the save
+probe reaches the producer's rows: both contexts are hosted by one deployable on
+one storage (`crossContextForeignKeys`, `src/ir/plan/cross-context-fk.ts`).
+Deleting the referenced row answers 409 `Referenced`. The key is a plain FK on
+the target's primary key, with no tenant column: ids are globally unique and
+admission confines a tenant-scoped reference to the caller's tenant. The chain
+orders a referenced table before its referrers; a reference that carries no key
+(different database, `unchecked`, a frozen target) is an id-only column.
+Toggling a field between checked and `unchecked`, or moving a context to another
+database, is recorded as `addForeignKey` / `dropForeignKey`:
+
+```sql
+ALTER TABLE "sales"."orders" ADD CONSTRAINT "orders_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "catalog"."products" ON DELETE RESTRICT NOT VALID;
+ALTER TABLE "sales"."orders" VALIDATE CONSTRAINT "orders_product_id_fkey";
+```
+
+`addForeignKey` renders `NOT VALID` then `VALIDATE` (no long ACCESS EXCLUSIVE
+scan) and is destructive: rows that dangle fail the validate, so it needs
+`--allow-destructive`. `dropForeignKey` is compatible for data. Ecto refuses both ops.
+
 **Value objects → flattened columns.** A `price: Money` field destructures into
 `price_amount`, `price_currency` (recursively for nested VOs), each tagged with a
 `voGroup`. Every other table, on every backend, has the
