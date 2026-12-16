@@ -12,7 +12,6 @@ system CrossDatabaseSend {
         ref: string
         bill: Billing.Bill id
       }
-      repository Orders for Order { }
 
       // One commit: the effect key's base is the request's
       // `Idempotency-Key`.  The bound id is the create's answer.
@@ -37,7 +36,6 @@ system CrossDatabaseSend {
         ref: string
         amt: int
       }
-      repository Bills for Bill { }
 
       published command OpenBill { ref: string, amt: int }
       commandHandler OpenBillHandler(cmd: OpenBill): Bill id {
