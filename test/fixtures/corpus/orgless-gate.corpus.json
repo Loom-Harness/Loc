@@ -1,0 +1,79 @@
+{
+  "title": "A gate on shared (`crossTenant`) data reads the token's permissions, never the caller's role in an org",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "the reference pair takes new tenancy behaviour; the frozen backends render the same permission gate and keep their own legs",
+  "apiCaller": {
+    "//": "The fixture's subject is the write gate on shared data; the registry (`Org`) serves no rows the harness principal can read.",
+    "uncalled": {
+      "createOrg": "tenantRegistryRow",
+      "getOrgById": "tenantRegistryRow",
+      "destroyOrg": "tenantRegistryRow",
+      "updateOrg": "tenantRegistryRow",
+      "allOrg": "tenantRegistryRow"
+    }
+  },
+  "authzGate": {
+    "//": "The registry's create gate is the root-org create of every tenancy fixture.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity"
+  },
+  "authzLadder": {
+    "//": "The write gate on shared data reads the `manage` permission: the visitor (no permission) is refused 403 whatever its role, the authorized principal admitted.",
+    "seed": {
+      "path": "/api/plans",
+      "body": {
+        "code": "LADDER-1"
+      }
+    },
+    "gated": [
+      {
+        "label": "shared create gated on a permission",
+        "method": "POST",
+        "path": "/api/plans",
+        "body": {
+          "code": "probe"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "shared update gated on a permission",
+        "method": "POST",
+        "path": "/api/plans/{id}/update",
+        "body": {
+          "code": "edited"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "shared destroy gated on a permission",
+        "method": "DELETE",
+        "path": "/api/plans/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 200,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

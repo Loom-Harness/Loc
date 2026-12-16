@@ -52,6 +52,7 @@ import {
 import { validateModelTextOwners } from "./checks/model-text-owner-checks.js";
 import { validateObservers } from "./checks/observe-checks.js";
 import { validateOptionalBindings } from "./checks/optional-binding-checks.js";
+import { validateOrglessGates } from "./checks/orgless-gate-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
@@ -367,6 +368,7 @@ export function validateLoomModel(
     // Tenancy (tenancy.md): registry existence, the explicit-
     // stance lint, marker-without-declaration, conflicting markers.
     validateTenancy(sys, diags);
+    validateOrglessGates(sys, diags);
     // Timer sources (scheduling.md, M-T4.1): cadence well-formedness, the
     // infra-emitted tick-event shape, single-fire state requirement, and the
     // dead-config unbound warning.

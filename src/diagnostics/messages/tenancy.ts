@@ -255,6 +255,12 @@ export const messages = {
     `keys and reads its rows by the event's tenant, and a crossTenant event carries no tenant, ` +
     `so the two cannot share one read model. Split it into two projections: one over the ` +
     `crossTenant events (exempt from tenant scoping) and one over the tenant events.`,
+  // A gate on shared data has no org to read the caller's role in.
+  "loom.tenancy-orgless-gate": (p: { name: unknown; site: unknown; read: unknown }) =>
+    `\`${p.site}\` gates the crossTenant aggregate '${p.name}' on '${p.read}', but '${p.name}' is ` +
+    `shared by every org: no org frames a request on it, so the caller's role in an org and the ` +
+    `operating org would admit or refuse them by whichever org the request arrived in. Gate it ` +
+    `on the token's permissions instead (\`currentUser.permissions.contains(…)\`).`,
   // Org-less (shared) data is read by every org, so an id it holds into tenant
   // data would show one org's row to every other org.
   "loom.tenancy-orgless-ref": (p: {
