@@ -9,8 +9,7 @@
 //
 //   - a tenant-scoped target: an error under `enforcement: denyByDefault`, a
 //     warning under `opt`;
-//   - any other target: an error under `denyByDefault` (`#unreachable`, naming
-//     the fixes).
+//   - any other target: an error (`#unreachable`, naming the fixes).
 //
 // A frozen backend does not render the foreign check, so for a context it
 // hosts — and for a context no backend hosts — only the context's own tables
@@ -44,6 +43,7 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
     agg: AggregateIR,
     ref: { part?: string; field: string; target: string },
     deployable?: string,
+    severityOverride?: "error" | "warning",
   ): void => {
     const where = `${ctx.name}/aggregate ${agg.name}.${ref.part ? `${ref.part}.` : ""}${ref.field}`;
     if (seen.has(where)) return;
@@ -52,7 +52,7 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
     const targetContext = home.get(ref.target) ?? "?";
     const tenantScoped = sys.tenancy !== undefined && hasTenantOwned(all.get(ref.target)!);
     diags.push({
-      severity,
+      severity: severityOverride ?? severity,
       code: "loom.tenancy-ref-unresolvable",
       message: tenantScoped
         ? diagMessage("loom.tenancy-ref-unresolvable", {
@@ -113,7 +113,10 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
         for (const ref of foreignReferences(agg, ctx, contexts, { sys, dep })) {
           if (ref.reach !== "unreachable") continue;
           const tenantScoped = sys.tenancy !== undefined && hasTenantOwned(all.get(ref.target)!);
-          if (tenantScoped || strict) report(ctx, agg, ref, dep.name);
+          // A reference no live deployable can check is an error for every
+          // target: `X id` is a guarantee only where the save can read the row.
+          if (tenantScoped) report(ctx, agg, ref, dep.name);
+          else report(ctx, agg, ref, dep.name, "error");
         }
       }
     }
