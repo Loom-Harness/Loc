@@ -3,7 +3,7 @@
 **Status:** PINNED.
 
 **Problem.** `money` is a precise amount with no currency.  Every model that
-needed one declared its own `valueobject Money { amount: decimal  currency:
+needed one declared its own `valueObject Money { amount: decimal  currency:
 string }`.  That record uses `decimal` (a JSON number), so it loses the
 precision `money` exists for, accepts any string as a currency, and lets EUR
 plus USD type-check.
@@ -14,7 +14,7 @@ plus USD type-check.
   4-decimal string on the wire.
 - `Money` and `Currency` are a built-in library (`src/language/builtin-money.ts`):
   `enum Currency { <ISO 4217 codes> }` and
-  `valueobject Money { amount: money  currency: Currency }`.  A context that
+  `valueObject Money { amount: money  currency: Currency }`.  A context that
   names either sees both; every backend renders them through its ordinary
   enum and value-object emission.  Both names are reserved: a declaration is
   refused (`loom.parse-error`).

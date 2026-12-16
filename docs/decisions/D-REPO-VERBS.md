@@ -7,7 +7,7 @@
 contract kept the spellings it grew up with: two by-id reads (`getById` /
 `findById`) beside two natural-key reads (`getBy` / `findBy`), three list reads
 (`findAll(C)`, `run(C | R)`, `all()` / `findAll()`), an anonymous
-`retrieval { where: … sort: … }` literal only `run` accepted, and two delete
+`retrieval { where … sort: … }` literal only `run` accepted, and two delete
 spellings (`delete` / `remove`).
 
 **Decision.**

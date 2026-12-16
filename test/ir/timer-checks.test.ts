@@ -37,7 +37,7 @@ system Reaping {
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       channel Ticks { carries: SweepTick }
-      workflow SweepRun eventSourced {
+      workflow SweepRun persistedAs: eventLog {
         sweep: Sweep id
         firedAt: datetime
         create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }
@@ -92,7 +92,7 @@ describe("timerSource IR validation", () => {
           aggregate A { n: string  create make() { emit Made { a: id } } }
           event Made { a: A id }
           channel Ch { carries: Made }
-          workflow W eventSourced {
+          workflow W persistedAs: eventLog {
             a: A id
             on(m: Made) by m.a { emit Made { a: m.a } }
             apply(m: Made) { a := m.a }
@@ -191,8 +191,8 @@ describe("timerSource IR validation", () => {
       resource billState { for: Billing, kind: state, use: pg }
       timerSource t { for: Tick, every: 30s }
       ${channel ? "channelSource tb { for: Ticks, use: bus }" : ""}
-      deployable up { platform: node contexts: [Clock] dataSources: [clockState] ${channel ? "channels: [tb]" : ""} port: 3000 }
-      deployable down { platform: python contexts: [Billing] dataSources: [billState] ${channel ? "channels: [tb]" : ""} port: 3001 }
+      deployable up { platform: node contexts: [Clock] dataSources: [clockState] ${channel ? "channels: [tb]" : ""} port: 3000  serves: none }
+      deployable down { platform: python contexts: [Billing] dataSources: [billState] ${channel ? "channels: [tb]" : ""} port: 3001  serves: none }
     }
   `;
 

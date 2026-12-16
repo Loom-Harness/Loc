@@ -20,7 +20,7 @@ system SubformShowcase {
 
   subdomain Sales {
     context Ordering with scaffoldHandlers {
-      valueobject LineItem {
+      valueObject LineItem {
         sku: string
         qty: int
         // A `money` SUB-FIELD (2026-09-10 e-shop audit, P8).  A money cell in a

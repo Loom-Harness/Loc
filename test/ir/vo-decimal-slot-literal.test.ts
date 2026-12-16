@@ -30,7 +30,7 @@ const SRC = `
 system P {
   subdomain D {
     context Sales {
-      valueobject Cost {
+      valueObject Cost {
         amount: decimal
         currency: string
       }
@@ -44,7 +44,8 @@ system P {
   }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable d { platform: node contexts: [Sales] dataSources: [st] port: 3000 }
+  deployable d { platform: node contexts: [Sales] dataSources: [st] port: 3000   serves: none
+}
 }
 `;
 

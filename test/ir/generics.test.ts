@@ -44,7 +44,7 @@ async function voFieldType(src: string, voName: string, field: string): Promise<
 describe("generics — lowering (P3a)", () => {
   it("lowers `string paged` to a genericInstance over a primitive", async () => {
     const t = await voFieldType(
-      `context C { valueobject V { items: string paged } }`,
+      `context C { valueObject V { items: string paged } }`,
       "V",
       "items",
     );
@@ -56,7 +56,7 @@ describe("generics — lowering (P3a)", () => {
   });
 
   it("keeps the array wrapper outside the carrier (`string paged[]`)", async () => {
-    const t = await voFieldType(`context C { valueobject V { ps: string paged[] } }`, "V", "ps");
+    const t = await voFieldType(`context C { valueObject V { ps: string paged[] } }`, "V", "ps");
     expect(t.kind).toBe("array");
     expect((t as { element: TypeIR }).element).toMatchObject({
       kind: "genericInstance",
@@ -65,7 +65,7 @@ describe("generics — lowering (P3a)", () => {
   });
 
   it("folds chained constructors left-associatively (`string paged paged`)", async () => {
-    const t = await voFieldType(`context C { valueobject V { x: string paged paged } }`, "V", "x");
+    const t = await voFieldType(`context C { valueObject V { x: string paged paged } }`, "V", "x");
     // paged(paged(string))
     expect(t).toMatchObject({
       kind: "genericInstance",
@@ -158,7 +158,7 @@ describe("generics — pagedReturn helper (P3b)", () => {
 describe("generics — monomorphization (P3b)", () => {
   it("synthesizes a named payload for `string paged` from a field type", async () => {
     const payloads = await payloadsOf(
-      `system S { subdomain D { context C { valueobject V { items: string paged } } } }`,
+      `system S { subdomain D { context C { valueObject V { items: string paged } } } }`,
       "C",
     );
     const sp = payloads.find((p) => p.name === "StringPaged");
@@ -201,7 +201,7 @@ describe("generics — monomorphization (P3b)", () => {
   it("dedupes repeated instantiations into one payload", async () => {
     const payloads = await payloadsOf(
       `system S { subdomain D { context C {
-         valueobject V { a: string paged b: string paged }
+         valueObject V { a: string paged b: string paged }
        } } }`,
       "C",
     );
@@ -210,7 +210,7 @@ describe("generics — monomorphization (P3b)", () => {
 
   it("is idempotent — enrich(enrich(m)) yields the same payload set", async () => {
     const { model } = await parseString(
-      `system S { subdomain D { context C { valueobject V { items: string paged } } } }`,
+      `system S { subdomain D { context C { valueObject V { items: string paged } } } }`,
       { validate: false },
     );
     const once = enrichLoomModel(lowerModel(model));

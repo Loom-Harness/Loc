@@ -2,7 +2,7 @@
 //
 // TWO shapes, one per describe below, and the difference is `subjectShape`:
 //
-//   1. the TAGGED union — a real discriminated union (a `payload F = A | B`, an
+//   1. the TAGGED union — a real discriminated union (a `payload F = A or B`, an
 //      operation's `or`-return, a domainService return).  Every variant has a
 //      wire tag and, on the nominally-typed backends, an emitted
 //      `<Union>_<Variant>` carrier record.  Each backend dispatches on that:

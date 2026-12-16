@@ -72,7 +72,7 @@ describe("System grouped layout — legacy top-level context", () => {
   const LEGACY = `context Sales {
   aggregate Order {
   }
-  valueobject Cost {
+  valueObject Cost {
     amount: decimal
   }
 }`;

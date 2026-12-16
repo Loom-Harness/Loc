@@ -4,7 +4,7 @@ system Shop {
     context Rules with scaffoldHandlers {
       enum Effect { Points, Require }
       enum Kind { case, plain }
-      valueobject Rule {
+      valueObject Rule {
         key: string
         effect: Effect
         maybe: Effect?

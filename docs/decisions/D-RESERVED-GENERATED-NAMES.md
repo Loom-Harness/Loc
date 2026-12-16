@@ -5,13 +5,13 @@
 **Question.** The generated code binds framework and runtime names in the
 same compilation units that hold the model's types. A domain type of the same
 name gives one simple name two bindings: `aggregate Page` beside Spring Data's
-`Page`, `aggregate Request` beside FastAPI's `Request`, `valueobject Promise`
+`Page`, `aggregate Request` beside FastAPI's `Request`, `valueObject Promise`
 beside the TypeScript global, `aggregate Errors` beside the generated module
 `app/kernel/errors.py`. Spell such names around per backend, or refuse them?
 
 **Decision.** **Refuse what no emitter can spell around, identically on
 every target; spell around everything else.** A declaration that becomes a
-generated type (`aggregate`, `entity`, `valueobject`, `enum`, `event`,
+generated type (`aggregate`, `entity`, `valueObject`, `enum`, `event`,
 `payload` / `command` / `query` / `response` / `error`, `domainService`) may
 not take a name in the table `src/util/reserved-type-names.ts`; the AST
 validator reports `loom.reserved-type-name` on every platform, so a model that

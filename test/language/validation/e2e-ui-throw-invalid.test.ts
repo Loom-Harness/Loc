@@ -46,7 +46,8 @@ const system = (target: string, body: string): string => `
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
 
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+}
     deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 
     test e2e "probe" against ${target} {
@@ -83,7 +84,8 @@ const fullstack = (body: string): string => `
       dataSources: [cState]
       ui: WebApp
       port: 4000
-    }
+      serves: none
+}
 
     test e2e "probe" against app {
 ${body}

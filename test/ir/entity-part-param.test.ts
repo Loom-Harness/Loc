@@ -52,7 +52,7 @@ const entityCollectionParam = wrap(`
 // The alternative the diagnostic recommends.  Verified on fresh main to emit
 // `z.array(LineSchema)` + `new Line(e.sku, e.qty)` — i.e. the advice works.
 const valueObjectParam = wrap(`
-    valueobject Line { sku: string  qty: int }
+    valueObject Line { sku: string  qty: int }
     aggregate Order {
       ref: string
       lines: Line[]
@@ -81,7 +81,7 @@ describe("loom.entity-part-param-unsupported", () => {
 
   it("points at the value-object alternative by name", async () => {
     const msg = await messageFor(entityCollectionParam);
-    expect(msg).toContain("valueobject");
+    expect(msg).toContain("valueObject");
     expect(msg).toContain("Line");
     expect(msg).toContain("newLines");
   });

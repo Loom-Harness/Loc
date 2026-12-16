@@ -23,7 +23,7 @@ system Acme {
     context Desk with scaffoldHandlers {
       enum Severity { Low, Normal, High }
 
-      valueobject Window {
+      valueObject Window {
         hours: int
         invariant hours > 0
         test "a non-positive window is refused" {

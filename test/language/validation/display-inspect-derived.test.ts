@@ -57,7 +57,7 @@ describe("derived display (user-facing label)", () => {
   it("rejects `derived display` on a value object", async () => {
     const { errors } = await parseString(`
       context X {
-        valueobject Cost {
+        valueObject Cost {
           amount: int
           currency: string
           derived display: string = currency
@@ -218,7 +218,7 @@ describe("auto-injected `derived inspect`", () => {
     // shapes.
     const loom = await buildLoomModel(`
       context X {
-        valueobject Cost {
+        valueObject Cost {
           amount: int
           currency: string
         }
@@ -266,7 +266,7 @@ describe("auto-injected `derived inspect`", () => {
     // before reaching `inlineVO`.
     const loom = await buildLoomModel(`
       context X {
-        valueobject Token {
+        valueObject Token {
           value: string
           algorithm: string
         }
@@ -305,7 +305,7 @@ describe("auto-injected `derived inspect`", () => {
     // sensitive one shows `<redacted>` in place of its value.
     const loom = await buildLoomModel(`
       context X {
-        valueobject CardInfo {
+        valueObject CardInfo {
           brand: string
           number: string sensitive(pii)
         }

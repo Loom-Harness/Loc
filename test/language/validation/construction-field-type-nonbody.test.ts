@@ -13,7 +13,7 @@ const sys = (members: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Coin { amount: decimal  currency: string }
+      valueObject Coin { amount: decimal  currency: string }
       aggregate Order with crudish {
         qty: int
         ${members}
@@ -22,7 +22,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
 }`;
 
 async function codes(members: string): Promise<string[]> {

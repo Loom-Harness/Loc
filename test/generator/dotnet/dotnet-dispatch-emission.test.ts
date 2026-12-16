@@ -41,6 +41,7 @@ async function generateHosted(contextSrc: string): Promise<Map<string, string>> 
         contexts: [Fulfillment]
         dataSources: [fulfillmentState]
         port: 5000
+      serves: none
       }
     }
   `);

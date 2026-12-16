@@ -36,7 +36,7 @@ ${members}
   }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
 }
 `;
 
@@ -63,7 +63,7 @@ describe("a criterion on `this.id` is usable, not just declarable", () => {
 
   it("USING it from a retrieval is accepted too", async () => {
     const src = sys(
-      `${CRITERION}\n      retrieval OneById(i: Part id) of Part { where: ById(i) }\n      repository Parts for Part { }`,
+      `${CRITERION}\n      retrieval OneById(i: Part id) of Part { where ById(i) }\n      repository Parts for Part { }`,
     );
     expect(await errors(src)).toEqual([]);
   });

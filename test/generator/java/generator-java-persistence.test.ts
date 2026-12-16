@@ -17,7 +17,7 @@ system Shop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       enum Status { pending, confirmed }
-      valueobject Address {
+      valueObject Address {
         city: string
         zip: string
       }

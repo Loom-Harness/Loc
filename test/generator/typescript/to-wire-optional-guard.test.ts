@@ -11,7 +11,7 @@ const SRC = `
 system OptVo {
   subdomain C {
     context C with scaffoldHandlers {
-      valueobject Addr {
+      valueObject Addr {
         street: string
         zip: string
       }

@@ -8,7 +8,7 @@ describe("validation", () => {
   it("flags non-bool invariants", async () => {
     const { errors } = await parse(`
       context T {
-        valueobject V {
+        valueObject V {
           n: int
           invariant n + 1
         }
@@ -81,7 +81,8 @@ describe("validation", () => {
             repository Accounts for Account { }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
         test e2e "negative balance is rejected" against api {
           expect(api.accounts.create({ balance: -1 })).toThrow("400")
         }
@@ -193,7 +194,8 @@ describe("validation", () => {
     const { errors } = await parse(`
       system S {
         subdomain M { context T with scaffoldHandlers { aggregate A { x: int } } }
-        deployable api { platform: node, contexts: [T], port: 3000 }
+        deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
         deployable web { platform: web design: mantine, port: 3001 }
       }
     `);
@@ -204,8 +206,10 @@ describe("validation", () => {
     const { errors } = await parse(`
       system S {
         subdomain M { context T with scaffoldHandlers { aggregate A { x: int } } }
-        deployable api { platform: node, contexts: [T], port: 3000 }
-        deployable other { platform: node, contexts: [T], targets: api, port: 3010 }
+        deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
+        deployable other { platform: node, contexts: [T], targets: api, port: 3010   serves: none
+}
       }
     `);
     expect(errors.some((e) => /targets/i.test(e))).toBe(true);
@@ -215,7 +219,8 @@ describe("validation", () => {
     const { errors } = await parse(`
       system S {
         subdomain M { context T with scaffoldHandlers { aggregate A { x: int } } }
-        deployable api { platform: node, contexts: [T], port: 3000 }
+        deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
         deployable webA { platform: web design: mantine, targets: api, port: 3001 }
         deployable webB { platform: web design: mantine, targets: webA, port: 3002 }
       }
@@ -231,7 +236,7 @@ describe("validation", () => {
     it('rejects a value-object call (Cost(10, "USD"))', async () => {
       const { errors } = await parse(`
         context Sales {
-          valueobject Cost { amount: decimal  currency: string }
+          valueObject Cost { amount: decimal  currency: string }
           aggregate Order {
             derived total: Cost = Cost(0.0, "USD")
           }
@@ -258,7 +263,7 @@ describe("validation", () => {
     it("accepts the BuilderCall form", async () => {
       const { errors } = await parse(`
         context Sales {
-          valueobject Cost { amount: decimal  currency: string }
+          valueObject Cost { amount: decimal  currency: string }
           aggregate Order {
             derived total: Cost = Cost { amount: 0.0, currency: "USD" }
           }
@@ -272,7 +277,7 @@ describe("validation", () => {
     it("rejects a typo on a VO name", async () => {
       const { errors } = await parse(`
         context Sales {
-          valueobject Cost { amount: decimal  currency: string }
+          valueObject Cost { amount: decimal  currency: string }
           aggregate Order {
             derived total: Cost = Mony { amount: 0.0, currency: "USD" }
           }
@@ -387,7 +392,7 @@ describe("validation", () => {
       // VOs were already accepted, this covers the file-level ones (gap
       // fix — previously rejected as an unknown builder type).
       const { errors } = await parse(`
-        valueobject Weight { grams: decimal  invariant grams >= 0 }
+        valueObject Weight { grams: decimal  invariant grams >= 0 }
         context C {
           aggregate Parcel {
             w: Weight
@@ -455,7 +460,8 @@ describe("validation", () => {
         system S {
           subdomain M { context T with scaffoldHandlers { } }
           ui WebApp { }
-          deployable api { platform: node, contexts: [T], ui: WebApp, port: 3000 }
+          deployable api { platform: node, contexts: [T], ui: WebApp, port: 3000   serves: none
+}
         }
       `);
       expect(errors.some((e) => /binding is only valid on platforms that mount a UI/.test(e))).toBe(
@@ -472,7 +478,8 @@ describe("validation", () => {
         system S {
           subdomain M { context T with scaffoldHandlers { } }
           ui WebApp { }
-          deployable api { platform: dotnet design: mantine, contexts: [T], ui: WebApp, port: 8080 }
+          deployable api { platform: dotnet design: mantine, contexts: [T], ui: WebApp, port: 8080   serves: none
+}
         }
       `);
       expect(errors).toEqual([]);
@@ -482,7 +489,8 @@ describe("validation", () => {
       const { errors } = await parse(`
         system S {
           subdomain M { context T with scaffoldHandlers { } }
-          deployable api { platform: node, contexts: [T], port: 3000 }
+          deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
           deployable web { platform: web design: mantine, targets: api, port: 3001 }
         }
       `);
@@ -494,7 +502,8 @@ describe("validation", () => {
         system S {
           subdomain M { context T with scaffoldHandlers { } }
           ui WebApp { }
-          deployable api { platform: node, contexts: [T], port: 3000 }
+          deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
       `);
@@ -506,7 +515,8 @@ describe("validation", () => {
         system S {
           subdomain M { context T with scaffoldHandlers { } }
           ui WebApp { }
-          deployable api { platform: node, contexts: [T], port: 3000 }
+          deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
       `);
@@ -521,7 +531,7 @@ describe("validation", () => {
         system S {
           subdomain M { context T with scaffoldHandlers { } }
           ui WebApp { framework: blazor-wasm }
-          deployable api { platform: node, contexts: [T], port: 3000 }
+          deployable api { platform: node, contexts: [T], serves: none port: 3000 }
           deployable web {
             platform: web
             design: mantine
@@ -898,7 +908,8 @@ describe("validation", () => {
         system S {
           subdomain M { context T with scaffoldHandlers { } }
           ui WebApp { }
-          deployable api { platform: node, contexts: [T], port: 3000 }
+          deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
           deployable web {
             platform: web
             targets: api
@@ -926,7 +937,8 @@ describe("validation", () => {
             ui: WebApp
             port: 4000
             design: shadcn
-          }
+            serves: none
+}
         }
       `);
       expect(
@@ -941,7 +953,8 @@ describe("validation", () => {
         system S {
           subdomain M { context T with scaffoldHandlers { } }
           ui WebApp { }
-          deployable api { platform: node, contexts: [T], port: 3000 }
+          deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
           deployable web {
             platform: web
             targets: api
@@ -959,7 +972,8 @@ describe("validation", () => {
         system S {
           subdomain M { context T with scaffoldHandlers { } }
           ui WebApp { }
-          deployable api { platform: node, contexts: [T], port: 3000 }
+          deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
           deployable web {
             platform: web
             targets: api
@@ -988,7 +1002,8 @@ describe("validation", () => {
         system S {
           subdomain M { context T with scaffoldHandlers { } }
           ui WebApp { }
-          deployable api { platform: node, contexts: [T], port: 3000 }
+          deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
           deployable web {
             platform: web
             targets: api
@@ -1010,7 +1025,8 @@ describe("validation", () => {
         system S {
           subdomain M { context T with scaffoldHandlers { } }
           ui WebApp { }
-          deployable api { platform: node, contexts: [T], port: 3000 }
+          deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
           deployable web {
             platform: web
             targets: api
@@ -1038,7 +1054,8 @@ describe("validation", () => {
             contexts: [T]
             port: 3000
             design: shadcn
-          }
+            serves: none
+}
         }
       `);
       expect(errors).toEqual([]);
@@ -1061,7 +1078,7 @@ describe("validation", () => {
         ui WebApp with scaffold(subdomains: [M]) { }
         storage primary { type: postgres }
         resource tState { for: T, kind: state, use: primary }
-        deployable api { platform: node, contexts: [T], dataSources: [tState], port: 3000 }
+        deployable api { platform: node, contexts: [T], dataSources: [tState], serves: none port: 3000 }
         deployable mobile {
           platform: flutter
           targets: api
@@ -1110,7 +1127,8 @@ describe("validation", () => {
         system S {
           subdomain M { context T with scaffoldHandlers { } }
           ui WebApp { }
-          deployable api { platform: node, contexts: [T], port: 3000 }
+          deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
           deployable web {
             platform: web
             targets: api
@@ -1127,7 +1145,8 @@ describe("validation", () => {
         system S {
           subdomain M { context T with scaffoldHandlers { } }
           ui WebApp { }
-          deployable api { platform: node, contexts: [T], port: 3000 }
+          deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
           deployable web {
             platform: web
             targets: api
@@ -1330,7 +1349,7 @@ describe("validation", () => {
     it("rejects `slot` on a value-object field", async () => {
       const { errors } = await parse(`
         context T {
-          valueobject V { x: slot }
+          valueObject V { x: slot }
         }
       `);
       expect(
@@ -1576,7 +1595,8 @@ describe("Loom IR validation (post-lowering)", async () => {
     const loom = await loomFrom(`
       system S {
         subdomain M { context T with scaffoldHandlers { aggregate Order { x: int } } }
-        deployable api { platform: node, contexts: [T], port: 3000 }
+        deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
         test e2e "missing aggregate" against api {
           let _ = api.unknown.create({})
         }
@@ -1594,7 +1614,8 @@ describe("Loom IR validation (post-lowering)", async () => {
     const loom = await loomFrom(`
       system S {
         subdomain M { context T with scaffoldHandlers { aggregate Order { x: int } } }
-        deployable api { platform: node, contexts: [T], port: 3000 }
+        deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
         test e2e "bad verb" against api {
           let _ = api.orders.frobnicate({})
         }
@@ -1645,7 +1666,8 @@ describe("Loom IR validation (post-lowering)", async () => {
     const loom = await loomFrom(`
       system S {
         subdomain M { context T with scaffoldHandlers { aggregate Order { x: int } } }
-        deployable api { platform: node, contexts: [T], port: 3000 }
+        deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
         test e2e "mutating body" against api {
           x := 1
         }
@@ -1750,7 +1772,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("accepts well-formed aggregate-level test blocks (let + expect only)", async () => {
     const loom = await loomFrom(`
       context T {
-        valueobject Cost { amount: decimal, currency: string }
+        valueObject Cost { amount: decimal, currency: string }
         aggregate Order {
           sku: string
           derived display: string = sku
@@ -1838,7 +1860,8 @@ describe("Loom IR validation (post-lowering)", async () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [T], port: 3000 }
+        deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }
     `);
@@ -1862,7 +1885,8 @@ describe("Loom IR validation (post-lowering)", async () => {
             aggregate Order { customerId: Customer id }
           }
         }
-        deployable api { platform: node, contexts: [T], port: 3000 }
+        deployable api { platform: node, contexts: [T], port: 3000   serves: none
+}
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }
     `);
@@ -1929,7 +1953,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         resource tState { for: T, kind: state, use: pg }
         deployable api {
           platform: node, contexts: [T], dataSources: [tState], port: 3000
-        }
+          serves: none
+}
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }
     `);
@@ -2340,7 +2365,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         deployable api {
           platform: dotnet, contexts: [T], dataSources: [tState],
           port: 8080, auth: required
-        }
+          serves: none
+}
       }
     `);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
@@ -2351,7 +2377,8 @@ describe("Loom IR validation (post-lowering)", async () => {
     const loom = await loomFrom(`
       system Acme {
         subdomain M { context T with scaffoldHandlers { aggregate Order { x: int } repository Orders for Order { } } }
-        deployable api { platform: dotnet, contexts: [T], port: 8080, auth: required }
+        deployable api { platform: dotnet, contexts: [T], port: 8080, auth: required   serves: none
+}
       }
     `);
     const diags = validateLoomModel(loom);
@@ -2622,7 +2649,8 @@ describe("Loom IR validation (post-lowering)", async () => {
       system S {
         subdomain M { context C with scaffoldHandlers { aggregate A { x: int } } }
         storage pg { type: postgres }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000   serves: none
+}
       }
     `);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
@@ -2646,7 +2674,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         resource cState { for: C, kind: state, use: pg }
         deployable api {
           platform: node, contexts: [C], dataSources: [cState], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
@@ -2669,7 +2698,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         resource cState { for: C, kind: state, use: pg }
         deployable api {
           platform: node, contexts: [C], dataSources: [cState], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
@@ -2684,7 +2714,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         resource cState { for: C, kind: state, use: pg }
         deployable api {
           platform: node, contexts: [C], dataSources: [cState], port: 3000
-        }
+          serves: none
+}
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }
     `);
@@ -2696,7 +2727,8 @@ describe("Loom IR validation (post-lowering)", async () => {
     const loom = await loomFrom(`
       system S {
         subdomain M { context Empty with scaffoldHandlers { } }
-        deployable api { platform: node, contexts: [Empty], port: 3000 }
+        deployable api { platform: node, contexts: [Empty], port: 3000   serves: none
+}
       }
     `);
     const errors = validateLoomModel(loom).filter((d) => d.severity === "error");
@@ -2720,7 +2752,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         deployable api {
           platform: node, contexts: [C],
           dataSources: [cState, cLog], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");
@@ -2746,7 +2779,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         deployable api {
           platform: node, contexts: [C],
           dataSources: [cState, cLog], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");
@@ -2770,7 +2804,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         deployable api {
           platform: node, contexts: [C],
           dataSources: [cState, cSnap], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");
@@ -2796,7 +2831,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         deployable api {
           platform: node, contexts: [C],
           dataSources: [cState, cCache, cReplica], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");
@@ -2819,7 +2855,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         deployable api {
           platform: node, contexts: [C],
           dataSources: [cState, cLog], port: 3000
-        }
+          serves: none
+}
       }
     `);
     // The advisory `Suggestions:` channel rides at warning severity but is not
@@ -2851,7 +2888,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         deployable api {
           platform: node, contexts: [C],
           dataSources: [cState, cCache], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const errors = validateLoomModel(loom).filter((d) => d.code === "loom.target-unsupported");
@@ -2869,7 +2907,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         deployable api {
           platform: node, contexts: [C],
           dataSources: [cLog], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const errors = validateLoomModel(loom).filter((d) => d.code === "loom.target-unsupported");
@@ -2895,7 +2934,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         deployable api {
           platform: node, contexts: [C],
           dataSources: [cState], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");
@@ -2916,7 +2956,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         deployable api {
           platform: python, contexts: [C],
           dataSources: [cState, cCache], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const errors = validateLoomModel(loom).filter((d) => d.code === "loom.target-unsupported");
@@ -2935,7 +2976,8 @@ describe("Loom IR validation (post-lowering)", async () => {
         deployable api {
           platform: node, contexts: [C],
           dataSources: [cState], port: 3000
-        }
+          serves: none
+}
       }
     `);
     const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");

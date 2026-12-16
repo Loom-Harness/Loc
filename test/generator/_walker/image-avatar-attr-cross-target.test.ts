@@ -68,7 +68,7 @@ const spaSystem = (target: string): string => {
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
     deployable web { platform: ${web ? "web" : target}${designClauseFor(target)}, targets: api, ui: Web, port: 3001 }
   }
 `;
@@ -263,7 +263,7 @@ function vueAngularSystem(t: PackTarget): string {
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
     deployable web { platform: web, design: "${t.pack}", targets: api, ui: Web, port: 3001 }
   }
 `;

@@ -28,7 +28,7 @@ import { generateSystemFiles, recordChain } from "../_helpers/generate.js";
 import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-const shop = (platform: string, v2: boolean, backfill = "Order.priority = 1") => `system Market {
+const shop = (platform: string, v2: boolean, backfill = "Order.priority := 1") => `system Market {
   subdomain Commerce { context Store {
     enum OrderStatus { Open, Paid }
     aggregate Order with crudish {
@@ -38,7 +38,7 @@ const shop = (platform: string, v2: boolean, backfill = "Order.priority = 1") =>
   }}
   storage primary { type: postgres }
   resource storeState { for: Store, kind: state, use: primary${v2 ? ", index: [Order.status]" : ""} }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Store], dataSources: [storeState], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Store], dataSources: [storeState], port: 3000, serves: none }
 }
 ${v2 ? `migration "priority" { ${backfill} }` : ""}
 `;
@@ -107,14 +107,14 @@ describe("constant backfill → ADD COLUMN … DEFAULT, then DROP DEFAULT", () =
   it("`now()` and constant arithmetic are constants too", async () => {
     const arith = await lastSteps([
       shop("node", false),
-      shop("node", true, "Order.priority = 2 * 3"),
+      shop("node", true, "Order.priority := 2 * 3"),
     ]);
     expect(arith.find((s) => s.op === "addColumn")).toMatchObject({
       column: { default: "(2 * 3)" },
     });
     const dated = (v2: boolean) =>
       shop("node", false).replace("qty: int ", `qty: int ${v2 ? "seenAt: datetime" : ""}`) +
-      (v2 ? `migration "seen" { Order.seenAt = now() }` : "");
+      (v2 ? `migration "seen" { Order.seenAt := now() }` : "");
     const steps = await lastSteps([dated(false), dated(true)]);
     expect(steps.map((s) => s.op)).toEqual(["addColumn", "alterColumnDefault"]);
     expect(steps[0]).toMatchObject({
@@ -125,7 +125,7 @@ describe("constant backfill → ADD COLUMN … DEFAULT, then DROP DEFAULT", () =
   it("an expression backfill adds the column nullable, then fills and proves it outside the transaction", async () => {
     const steps = await lastSteps([
       shop("node", false),
-      shop("node", true, "Order.priority = qty + 1"),
+      shop("node", true, "Order.priority := qty + 1"),
     ]);
     expect(steps.filter((s) => s.op !== "addIndex").map((s) => s.op)).toEqual([
       "addColumn",
@@ -170,7 +170,7 @@ describe("Ecto spells a SQL default it cannot hold bare as a fragment", () => {
   it("a boolean is lower-cased (TRUE is a module alias in Elixir); an expression is a fragment", async () => {
     const flagged = (v2: boolean, value: string) =>
       shop("elixir", false).replace("qty: int ", `qty: int ${v2 ? "flag: bool  rank: int" : ""}`) +
-      (v2 ? `migration "flag" { Order.flag = ${value}  Order.rank = 2 * 3 }` : "");
+      (v2 ? `migration "flag" { Order.flag := ${value}  Order.rank := 2 * 3 }` : "");
     const files = await generateSystemFiles(flagged(true, "true"), {
       migrationChain: await recordChain([flagged(false, ""), flagged(true, "true")]),
     });

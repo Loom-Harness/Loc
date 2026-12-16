@@ -1,8 +1,8 @@
 
 system P {
   subdomain S { context C {
-    valueobject Address { zip: string  city: string }
-    valueobject Shipping { address: Address  method: string }
+    valueObject Address { zip: string  city: string }
+    valueObject Shipping { address: Address  method: string }
   } }
   ui WebApp {
     page Edit {
@@ -13,6 +13,6 @@ system P {
       body: Stack { Heading { "H", level: 1 }, Button { "b", onClick: setMethod } }
     }
   }
-  deployable api { platform: node contexts: [C] port: 3000 }
+  deployable api { platform: node contexts: [C] port: 3000  serves: none }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }

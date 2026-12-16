@@ -34,11 +34,12 @@ const ONE_ADVISORY = `system S {
       status: St }
     repository Deps for Dep { }
     criterion Held of Dep = status == St.Held
-    retrieval HeldDeps of Dep { where: Held }
+    retrieval HeldDeps of Dep { where Held }
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
+}
 }
 `;
 

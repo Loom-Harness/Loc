@@ -123,7 +123,7 @@ system Tasks {
       // `from(record in Api.Tracker.Task, where: record.done == ^d) |> Repo.all()`
       // plus a context defdelegate `run_done_tasks_task(d, opts \\\\ [])`.
       retrieval DoneTasks(d: bool) of Task {
-        where: this.done == d
+        where this.done == d
         sort:  [title asc]
       }
 

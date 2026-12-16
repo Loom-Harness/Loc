@@ -54,6 +54,7 @@ system Shop {
     contexts: [Auth]
     dataSources: [authState]
     port: 3000
+  serves: none
   }
 }
 

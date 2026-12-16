@@ -210,13 +210,13 @@ describe("syncWorkspaceToLsp — delete disposes models", () => {
     const ctrl = new FakeController();
     const host = new FakeHost();
     ctrl.activePath = "/workspace/shared/money.ddd";
-    host.editorCreates("/workspace/shared/money.ddd", "valueobject Cost {}");
+    host.editorCreates("/workspace/shared/money.ddd", "valueObject Cost {}");
     ctrl.files.set("/workspace/main.ddd", "main");
-    ctrl.files.set("/workspace/shared/money.ddd", "valueobject Cost {}");
+    ctrl.files.set("/workspace/shared/money.ddd", "valueObject Cost {}");
     start(ctrl, host);
     ctrl.setActivePath("/workspace/main.ddd");
     ctrl.delete("/workspace/shared/money.ddd");
-    ctrl.write("/workspace/shared/cash.ddd", "valueobject Cost {}");
+    ctrl.write("/workspace/shared/cash.ddd", "valueObject Cost {}");
 
     // Only the renamed file is live — the old one no longer contributes a
     // duplicate `Cost` to Langium's global scope.

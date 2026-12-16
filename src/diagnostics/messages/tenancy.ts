@@ -91,11 +91,11 @@ export const messages = {
   }) =>
     `'${p.owner}.${p.field}' references '${p.targetContext}.${p.target}', which deployable ` +
     `'${p.deployable}' does not host on the storage of '${p.context}': the save cannot check ` +
-    `that the row exists and the caller may read it, and \`enforcement: denyByDefault\` ` +
-    `refuses an unchecked reference.  Host '${p.targetContext}' in '${p.deployable}' on the ` +
+    `that the row exists and the caller may read it.  ` +
+    `Host '${p.targetContext}' in '${p.deployable}' on the ` +
     `same storage as '${p.context}', move the reference into '${p.targetContext}' beside ` +
     `'${p.target}', carry a value the model owns instead of the id, or declare the field ` +
-    `\`unchecked\` (\`${p.field}: ${p.target} id unchecked\`) to store the id as given.`,
+    `\`unchecked\` (\`${p.field}: ${p.target} id unchecked\`) to store the id as given.  (An error under \`enforcement: denyByDefault\`; a warning under \`enforcement: opt\`.)`,
   // ----------------------------------------------------------------------
   // `shareable` (D-SHARING) — src/macros/expander.ts and
   // src/ir/validate/checks/policy-scope-checks.ts

@@ -13,7 +13,7 @@ system Shop {
   api ShopApi with scaffoldApi(of: S)
   subdomain S {
     context Ctx with scaffoldHandlers {
-      valueobject LineItem { sku: string  qty: int }
+      valueObject LineItem { sku: string  qty: int }
       aggregate Order with crudish {
         name: string
         doc: File

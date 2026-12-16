@@ -5,7 +5,7 @@ system PyShell {
     context Ops with scaffoldHandlers {
       enum WidgetStatus { Draft, Active, Retired }
 
-      valueobject Price {
+      valueObject Price {
         amount: decimal
         currency: string
         invariant amount >= 0

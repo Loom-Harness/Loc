@@ -9,8 +9,7 @@
 //
 //   - a tenant-scoped target: an error under `enforcement: denyByDefault`, a
 //     warning under `opt`;
-//   - any other target: an error under `denyByDefault` (`#unreachable`, naming
-//     the fixes).
+//   - any other target: the same severity (`#unreachable`, naming the fixes).
 //
 // A frozen backend does not render the foreign check, so for a context it
 // hosts — and for a context no backend hosts — only the context's own tables
@@ -113,8 +112,9 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
       for (const dep of live) {
         for (const ref of foreignReferences(agg, ctx, contexts, { sys, dep })) {
           if (ref.reach !== "unreachable") continue;
-          const tenantScoped = sys.tenancy !== undefined && hasTenantOwned(all.get(ref.target)!);
-          if (tenantScoped || strict) report(ctx, agg, ref, dep.name);
+          // A reference no live deployable can check is never silent: an error
+          // under `denyByDefault`, a warning under `opt`.
+          report(ctx, agg, ref, dep.name);
         }
       }
     }

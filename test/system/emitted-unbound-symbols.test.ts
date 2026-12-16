@@ -48,7 +48,7 @@ const VO_WITH_ID = `
 system ScopeVo {
   context V {
     aggregate Ship { name: string  derived display: string = name }
-    valueobject Berth {
+    valueObject Berth {
       ship: Ship id
       position: int
     }
@@ -58,7 +58,8 @@ system ScopeVo {
   }
   storage primary { type: postgres }
   resource s { for: V, kind: state, use: primary }
-  deployable api { platform: node, contexts: [V], dataSources: [s], port: 3000 }
+  deployable api { platform: node, contexts: [V], dataSources: [s], port: 3000, serves: none
+}
 }
 `;
 
@@ -72,7 +73,8 @@ system ScopeClaim {
   }
   storage primary { type: postgres }
   resource s { for: V, kind: state, use: primary }
-  deployable api { platform: node, contexts: [V], dataSources: [s], port: 3000, auth: required }
+  deployable api { platform: node, contexts: [V], dataSources: [s], port: 3000, auth: required, serves: none
+}
 }
 `;
 
@@ -96,7 +98,8 @@ system ScopeWf {
   }
   storage primary { type: postgres }
   resource s { for: V, kind: state, use: primary }
-  deployable api { platform: node, contexts: [V], dataSources: [s], port: 3000 }
+  deployable api { platform: node, contexts: [V], dataSources: [s], port: 3000, serves: none
+}
 }
 `;
 

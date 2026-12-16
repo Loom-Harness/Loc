@@ -157,7 +157,7 @@ describe("merge-patch update — .NET", () => {
     const files = await generateSystemFiles(
       SYSTEM("dotnet", "cost: Cost").replace(
         "aggregate Memo",
-        "valueobject Cost { amount: int  invariant costNonNegative: amount >= 0 }\n      aggregate Memo",
+        "valueObject Cost { amount: int  invariant costNonNegative: amount >= 0 }\n      aggregate Memo",
       ),
     );
     const validators = fileEndingWith(files, "Requests/MemoRequestValidators.cs");

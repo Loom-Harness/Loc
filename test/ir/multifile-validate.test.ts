@@ -46,8 +46,8 @@ describe("workspace-uniqueness validation (multi-file)", () => {
         import "./b.ddd"
         context Z { }
       `,
-      "a.ddd": `valueobject Cost { amount: decimal }`,
-      "b.ddd": `valueobject Cost { amount: decimal }`,
+      "a.ddd": `valueObject Cost { amount: decimal }`,
+      "b.ddd": `valueObject Cost { amount: decimal }`,
     });
     const diags = await validateProject(path.join(tmp, "main.ddd"));
     const errors = diags.filter((d) => d.severity === "error");
@@ -98,11 +98,13 @@ describe("workspace-uniqueness validation (multi-file)", () => {
       `,
       "a.ddd": `system Shop {
         subdomain M { }
-        deployable api { platform: node, contexts: [Sales] }
+        deployable api { platform: node, contexts: [Sales], serves: none
+}
       }`,
       "b.ddd": `system Shop {
         subdomain M2 { }
-        deployable api2 { platform: node, contexts: [M2] }
+        deployable api2 { platform: node, contexts: [M2], serves: none
+}
       }`,
     });
     const diags = await validateProject(path.join(tmp, "main.ddd"));
@@ -117,10 +119,10 @@ describe("workspace-uniqueness validation (multi-file)", () => {
         import "./shared.ddd"
         import "./sales.ddd"
       `,
-      "shared.ddd": `valueobject Cost { amount: decimal }`,
+      "shared.ddd": `valueObject Cost { amount: decimal }`,
       "sales.ddd": `
         context Sales {
-          valueobject Cost { amount: decimal, currency: string }
+          valueObject Cost { amount: decimal, currency: string }
         }
       `,
     });
@@ -143,11 +145,12 @@ describe("workspace-uniqueness validation (multi-file)", () => {
           subdomain M { }
           storage db { type: postgres }
           resource salesState { for: Sales, kind: state, use: db }
-          deployable api { platform: node, contexts: [Sales], dataSources: [salesState] }
+          deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: none
+}
         }
       `,
       "shared.ddd": `
-        valueobject Cost { amount: decimal, currency: string }
+        valueObject Cost { amount: decimal, currency: string }
         enum CurrencyCode { USD, EUR }
       `,
       "sales.ddd": `

@@ -47,7 +47,8 @@ describe("unknown-type hint candidates are declared types, not every named node"
         ui U with scaffold(contexts: [C]) { }
         storage primary { type: postgres }
         resource st { for: C, kind: state, use: primary }
-        deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
+        deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
+}
       }
     `);
     const msg = hintFor(errors);
@@ -58,7 +59,7 @@ describe("unknown-type hint candidates are declared types, not every named node"
   it("still suggests the user's own value object on a near miss", async () => {
     const { errors } = await parseString(`
       context C {
-        valueobject Cost { amount: decimal }
+        valueObject Cost { amount: decimal }
         aggregate A with crudish { m: Cosst  name: string }
         repository As for A { }
       }

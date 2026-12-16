@@ -228,11 +228,11 @@ layer finer regions on top of it. So:
 | a **property, `invariant`, or `derived` field** of an aggregate | `file:1` — the enclosing whole-file region, once per file the construct fanned out into (42 of them for one property, on `examples/acme.ddd`) |
 | a repository `find` declaration | `file:1`, likewise |
 | an `aggregate Order {` header | `file:1`, which for a whole-declaration line is the right answer |
-| **anything inside a `valueobject`** — the header, a member, an `invariant` | *nothing at all*: `No generated location maps to …`. The emitted file (e.g. `<Context>/Domain/ValueObjects/Money.cs`) is never recorded, so the valueobject has no map entry to fall back on |
+| **anything inside a `valueObject`** — the header, a member, an `invariant` | *nothing at all*: `No generated location maps to …`. The emitted file (e.g. `<Context>/Domain/ValueObjects/Money.cs`) is never recorded, so the valueObject has no map entry to fall back on |
 
 The `file:1` rows are not a resolver failure: those constructs record no region
 of their own, so the enclosing file region is the only true thing the map knows.
-The valueobject row is a plainer omission — no region is recorded at any
+The valueObject row is a plainer omission — no region is recorded at any
 granularity. Both are tracked as mission **M-T8.29** in
 [`docs/new-plan/T8-dx-tooling-ai.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/T8-dx-tooling-ai.md).
 
@@ -268,7 +268,7 @@ unaffected: their own regions are narrower in origin terms and still win,
 column and all.
 
 **This does not extend to declarative members.** A property, an `invariant`, a
-`derived` field, a repository `find` and a `valueobject` member record no region
+`derived` field, a repository `find` and a `valueObject` member record no region
 of their own — only operations and workflows do — so their declaration lines
 still answer `file:1`, per the granularity table above (finding F-6, mission
 M-T8.29). `ddd trace` reads the same map and degrades the same way in reverse: a

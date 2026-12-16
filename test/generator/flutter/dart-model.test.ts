@@ -27,7 +27,7 @@ import { parseString } from "../../_helpers/parse.js";
 // `decimal` rides it as a JSON NUMBER and stays a Dart `double`.  Pinning both
 // in one class is what makes the split a decision rather than an accident.
 const SRC = `
-  valueobject Cost {
+  valueObject Cost {
     amount: decimal
     currency: string
   }

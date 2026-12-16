@@ -41,7 +41,7 @@ system X {
   } }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], port: 3000, serves: none }
 }
 `;
 
@@ -66,7 +66,7 @@ describe("a whole value object as a criterion operand is refused", () => {
   const model = (body: string) => `
 system X {
   subdomain S { context C {
-    valueobject RefId { code: string }
+    valueObject RefId { code: string }
     aggregate Order with crudish { ref: RefId  alt: RefId? }
     repository Orders for Order
     criterion Q(r: RefId, c: string) of Order = ${body}
@@ -74,7 +74,8 @@ system X {
   } }
   storage p { type: postgres }
   resource s { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [s], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [s], port: 3000, serves: none
+}
 }`;
   async function errors(body: string) {
     const { model: m } = await parseString(model(body), { validate: false });
@@ -105,8 +106,8 @@ describe("a whole value object nested in a value object as a criterion operand i
   const model = (body: string) => `
 system X {
   subdomain S { context C {
-    valueobject Inner { code: string }
-    valueobject Meta { inner: Inner  alt: Inner?  label: string }
+    valueObject Inner { code: string }
+    valueObject Meta { inner: Inner  alt: Inner?  label: string }
     aggregate Req with crudish { meta: Meta }
     repository Reqs for Req
     criterion Q(i: Inner, c: string) of Req = ${body}
@@ -114,7 +115,8 @@ system X {
   } }
   storage p { type: postgres }
   resource s { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [s], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [s], port: 3000, serves: none
+}
 }`;
   async function errors(body: string) {
     const { model: m } = await parseString(model(body), { validate: false });

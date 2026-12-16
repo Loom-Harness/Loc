@@ -92,7 +92,8 @@ system S {
   }
   storage pg { type: postgres }
   resource cs { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [cs], port: 3000 }
+  deployable d { platform: node, contexts: [C], dataSources: [cs], port: 3000, serves: none
+}
 }`);
     const ctx = contexts[0]!;
     const w = commandWorkflowsOf(ctx).find((x) => x.name === "W")!;

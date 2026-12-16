@@ -46,9 +46,9 @@ system DocSys {
       // a document stores the whole tree as one jsonb blob, so the nested
       // array is just a JSON array inside it — on the list field, and below a
       // single value object.
-      valueobject Threshold { minValue: int }
-      valueobject Rule { ruleKey: string  thresholds: Threshold[] }
-      valueobject RuleBox { label: string  primary: Rule }
+      valueObject Threshold { minValue: int }
+      valueObject Rule { ruleKey: string  thresholds: Threshold[] }
+      valueObject RuleBox { label: string  primary: Rule }
       aggregate Policy shape: document, with crudish {
         name: string
         rules: Rule[]

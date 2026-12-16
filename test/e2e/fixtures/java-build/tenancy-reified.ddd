@@ -26,7 +26,7 @@ system JavaReifiedTenancy {
 
       // `where:` is exactly a criterion reference → reified (JpaSpecificationExecutor).
       retrieval RichAccounts(min: int) of Account {
-        where: HighBalance(min)
+        where HighBalance(min)
         sort:  [balance desc]
       }
     }

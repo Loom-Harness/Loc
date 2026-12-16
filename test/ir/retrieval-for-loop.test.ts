@@ -18,7 +18,7 @@ const SRC = `
     }
     repository Customers for Customer { }
     criterion InRegion(rgn: string) of Customer = region == rgn
-    retrieval ByRegion(rgn: string) of Customer { where: InRegion(rgn) sort: [name asc] }
+    retrieval ByRegion(rgn: string) of Customer { where InRegion(rgn) sort: [name asc] }
 
     workflow deactivateRegion {
       create(rgn: string) {

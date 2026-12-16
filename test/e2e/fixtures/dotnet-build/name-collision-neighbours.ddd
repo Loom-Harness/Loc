@@ -22,7 +22,7 @@
 //   * `contains comments: Comment[]` — the plural containment that emits
 //     `IReadOnlyList<Comment> Comments`, adjacent to but distinct from the
 //     singular collision the gate does refuse.
-//   * `amount: int` beside `valueobject Amount`, a function `issueFiled()`
+//   * `amount: int` beside `valueObject Amount`, a function `issueFiled()`
 //     beside `event IssueFiled`, and an operation `claimAmount` whose body
 //     builds an `Amount` and emits an `IssueFiled` (M-T6.69).  The emitter names
 //     a value object or an event only in TYPE position (`public Amount Price`,
@@ -36,7 +36,7 @@ context Tracking {
 
   enum Kind { Bug, Feature, Chore }
 
-  valueobject Amount {
+  valueObject Amount {
     scale: int
   }
 

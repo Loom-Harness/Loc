@@ -41,7 +41,7 @@ describe("loom.serves-context-unhosted", () => {
   it("refuses a node deployable serving a scaffoldApi api whose contexts it hosts none of", async () => {
     const hits = await irDiags(
       sys(`deployable be { platform: node, contexts: [Cb], dataSources: [cbState], serves: AApi, port: 3000 }
-  deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001 }`),
+  deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001, serves: none }`),
     );
     // Node mounts the scaffold-written routes, so each unhosted context is one
     // route-level refusal.
@@ -59,7 +59,7 @@ describe("loom.serves-context-unhosted", () => {
   it("refuses a frozen deployable serving a scaffoldApi api whose subdomain it hosts none of", async () => {
     const hits = await irDiags(
       sys(`deployable be { platform: dotnet, contexts: [Cb], dataSources: [cbState], serves: AApi, port: 3000 }
-  deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001 }`),
+  deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], serves: none port: 3001 }`),
     );
     // A frozen backend serves the api through its derived surface, judged as
     // the subdomain's whole.
@@ -74,7 +74,7 @@ describe("loom.serves-context-unhosted", () => {
     const hits = await irDiags(
       sys(
         `deployable be { platform: node, contexts: [Cb], dataSources: [cbState], serves: RApi, port: 3000 }
-  deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001 }`,
+  deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001, serves: none }`,
         `api RApi { route POST "/echo/{text}" -> Ca.Echo }`,
       ),
     );

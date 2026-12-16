@@ -19,7 +19,7 @@ const ACME = readFileSync(resolve(__dirname, "../../../web/src/examples/acme.ddd
   .replace(/\bMoney\b/g, "Cost")
   .replace(
     "aggregate Product",
-    "valueobject Cost { amount: decimal  currency: string }\n            aggregate Product",
+    "valueObject Cost { amount: decimal  currency: string }\n            aggregate Product",
   );
 
 // The previous workspace's copy keeps `Cost` (the clash under test) but not

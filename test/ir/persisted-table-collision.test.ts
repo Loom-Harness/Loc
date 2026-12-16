@@ -18,7 +18,7 @@ ${body}
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
 }`;
 
 async function collisions(body: string): Promise<string[]> {
@@ -57,7 +57,7 @@ describe("loom.persisted-table-collision", () => {
     // `Order.charges: Cost[]` → child table `order_charges`; aggregate
     // `OrderCharge` → `order_charges` too.
     const msgs = await collisions(`
-      valueobject Cost { amount: int }
+      valueObject Cost { amount: int }
       aggregate Order with crudish { charges: Cost[] }
       aggregate OrderCharge with crudish { n: int }
       repository Orders for Order { }
@@ -113,7 +113,7 @@ const INFRA = new Set(["_outbox", "audit_records", "provenance_records"]);
 const EVERY_KIND = `
 system K {
   subdomain S { context Ctx {
-    valueobject Cost { amount: int }
+    valueObject Cost { amount: int }
     aggregate Tag with crudish { name: string }
     aggregate Order with crudish {
       tags: Tag id[]
@@ -147,7 +147,8 @@ system K {
   } }
   storage pg { type: postgres }
   resource st { for: Ctx, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Ctx], dataSources: [st], port: 3000 }
+  deployable api { platform: node, contexts: [Ctx], dataSources: [st], port: 3000, serves: none
+}
 }`;
 
 function agreement(loom: Awaited<ReturnType<typeof buildLoomModel>>): void {

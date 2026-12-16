@@ -25,7 +25,7 @@
 system VoDecimalSys {
   subdomain Catalog {
     context Catalog with scaffoldHandlers {
-      valueobject Dimensions {
+      valueObject Dimensions {
         width: decimal
         height: decimal
       }

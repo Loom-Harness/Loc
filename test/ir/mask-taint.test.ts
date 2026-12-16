@@ -33,7 +33,7 @@ const sys = (members: string, extra = "") => `system S {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
 }`;
 
 async function enriched(src: string) {
@@ -238,7 +238,7 @@ const sinkSys = (aggBody: string, ctxExtra = "") => `system S {
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
 }`;
 
 async function codes(src: string): Promise<string[]> {
@@ -329,7 +329,7 @@ const partSys = (partBody: string, aggBody = "", ctxExtra = "") => `system S {
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
 }`;
 
 async function partEnriched(src: string) {
@@ -423,7 +423,7 @@ describe("visibility taint — contained part fields", () => {
     const src = partSys(
       "",
       "",
-      `valueobject Addr { city: string mask unless currentUser.role == "agent" }`,
+      `valueObject Addr { city: string mask unless currentUser.role == "agent" }`,
     );
     const { diagnostics } = await parseString(src);
     expect(diagnostics.map((d) => d.code)).toContain("loom.field-mask-on-value-object");

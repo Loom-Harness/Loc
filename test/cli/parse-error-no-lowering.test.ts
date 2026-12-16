@@ -43,7 +43,7 @@ const BROKEN_APPLY = `system Ledger {
   }
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
-  deployable api { platform: node, contexts: [Accounts], dataSources: [accountsLog], port: 4000 }
+  deployable api { platform: node, contexts: [Accounts], dataSources: [accountsLog], port: 4000, serves: none }
 }
 `;
 

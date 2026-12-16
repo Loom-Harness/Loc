@@ -48,7 +48,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource sr { for: Orders, kind: state, use: pg }
-  deployable api { platform: ${opts.persistence ? `node { persistence: ${opts.persistence} }` : platformSource(opts.platform ?? "node")}, contexts: [Orders], dataSources: [sr], port: 3000 }
+  deployable api { platform: ${opts.persistence ? `node { persistence: ${opts.persistence} }` : platformSource(opts.platform ?? "node")}, contexts: [Orders], dataSources: [sr], port: 3000, serves: none }
 }`;
 
 async function lowered(opts: Parameters<typeof model>[0] = {}) {

@@ -43,7 +43,7 @@ const sys = (body: string, opts: { extra?: string; agg?: string } = {}) => `
     subdomain D {
       context Sales {
         enum Status { Draft, Placed }
-        valueobject Money2 { amount: decimal currency: string }
+        valueObject Money2 { amount: decimal currency: string }
         aggregate ${opts.agg ?? "Widget with crudish"} {
           code: string
           qty: int
@@ -68,6 +68,7 @@ const sys = (body: string, opts: { extra?: string; agg?: string } = {}) => `
       contexts: [Sales]
       dataSources: [st]
       port: 4000
+    serves: none
     }
     test e2e "t" against d {
       ${body}
@@ -382,7 +383,8 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
         } }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000 }
+        deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000, serves: none
+}
         test e2e "t" against d {
           let c = api.customers.create({ name: "Acme", creditLimit: 1 })
           expect(c.name).toBe("Acme")
@@ -472,7 +474,8 @@ const readSys = (body: string) => `
     } }
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
-    deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000 }
+    deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000, serves: none
+}
     test e2e "t" against d {
       let w = api.widgets.create({ code: "W" })
       ${body}

@@ -1800,6 +1800,13 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.workflow-send-handler"],
     note: "A send record's one catcher has a dispatch entry: a commandHandler or non-paged queryHandler in its context's dispatch module, a workflow create in the start entries `reachedWorkflowStarts` registers for every send; a paged handler is loom.workflow-send-handler (ruling 583).",
   },
+  "src/platform/hono/shared/workflow-steps-builder.ts#send$2": {
+    guardedBy: [
+      "loom.workflow-step-cross-storage",
+      "loom.datasource-several-databases-unsupported",
+    ],
+    note: "A send to another database is a lone send on drizzle: inside a `step` block or a `transactional` body it is loom.workflow-step-cross-storage, and `persistence: mikroorm` keeping state in several databases is refused at generate time.",
+  },
   "src/platform/hono/shared/workflow-steps-builder.ts#step": {
     invariant:
       "The plan (`workflowSteps`) lists every `step` statement of the body the target renders, and the builder derives the target's plan from that same body.",

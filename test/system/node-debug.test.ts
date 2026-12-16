@@ -32,7 +32,7 @@ const SOURCE = `
 system NodeDebugDemo {
   subdomain Sales {
     context Orders with scaffoldHandlers {
-      valueobject Cost {
+      valueObject Cost {
         amount: int
         currency: string
       }

@@ -50,7 +50,7 @@ describe("SignatureHelpProvider", () => {
   it("shows a value-object constructor's properties as parameters", async () => {
     const help = await sigAt(`
       context Sales {
-        valueobject Cost { amount: decimal currency: string }
+        valueObject Cost { amount: decimal currency: string }
         aggregate Order {
           derived total: Cost = Cost { amount: 0.0, currency: <|>"USD" }
         }
