@@ -85,8 +85,11 @@ generates and typechecks on node. Copy its shape rather than starting blank.
 - Value objects and `function`s go at file top level or in a context, not directly in `system { }`.
 - String interpolation uses backticks: `` `{x}` ``. `"${x}"` is a literal string.
 - A `shape: document` (or event-sourced) aggregate cannot hold an `X id` into **another
-  context** yet: the save-time "may the caller read it" probe exists only on relational saves
-  (#5565). The refusal talks about tenants even without tenancy. A same-context `X id` is fine.
+  context** unless the field says `unchecked` (`product: Catalog.Product id unchecked`): the
+  save-time "may the caller read it" probe exists only on relational saves (#5565). The same
+  marker is the legal spelling for an `X id` into a context another deployable or storage hosts.
+  An `unchecked` id is stored as given (no probe, no FK, may dangle) and following it types as
+  `X?`. Don't use it on a same-context id (warning); there the default `X id` is the guarantee.
 
 ## When to stop
 

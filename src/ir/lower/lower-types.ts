@@ -772,3 +772,17 @@ export function cstText(node: AstNode | undefined): string {
     return "<expr>";
   }
 }
+
+/** The reference inside `t` (through `?` and `[]`) marked `unchecked`. */
+export function markUnchecked(t: TypeIR): TypeIR {
+  switch (t.kind) {
+    case "id":
+      return { ...t, unchecked: true };
+    case "optional":
+      return { ...t, inner: markUnchecked(t.inner) };
+    case "array":
+      return { ...t, element: markUnchecked(t.element) };
+    default:
+      return t;
+  }
+}

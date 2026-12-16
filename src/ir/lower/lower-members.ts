@@ -60,7 +60,7 @@ import { walkWorkflowStmtChildren } from "../util/walk.js";
 import { lowerCallableParams } from "./callable-params.js";
 import { lowerExpr, lowerExprInContext, retargetEnumValue } from "./lower-expr.js";
 import { lowerStatement, returnVariantOf } from "./lower-stmt.js";
-import { cstText, type Env, inPart, lowerType, withLocal } from "./lower-types.js";
+import { cstText, type Env, inPart, lowerType, markUnchecked, withLocal } from "./lower-types.js";
 import { originFor } from "./origin.js";
 import { lowerRuleMessage } from "./rule-message.js";
 
@@ -613,17 +613,3 @@ export function ifBranchSaves(
 // `lower-workflow` imports `plural` from here; keep the name on this leaf's
 // public surface while the single implementation lives in `util/naming`.
 export { plural };
-
-/** The reference inside `t` (through `?` and `[]`) marked `unchecked`. */
-function markUnchecked(t: TypeIR): TypeIR {
-  switch (t.kind) {
-    case "id":
-      return { ...t, unchecked: true };
-    case "optional":
-      return { ...t, inner: markUnchecked(t.inner) };
-    case "array":
-      return { ...t, element: markUnchecked(t.element) };
-    default:
-      return t;
-  }
-}
