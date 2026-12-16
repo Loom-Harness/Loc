@@ -699,7 +699,7 @@ export class DddValidator {
         //   - Names unique within the system.
         //   - kind ↔ storage.type compatibility (e.g. kind: cache
         //     requires redis or inMemory).
-        //   - per-kind config knobs (ttl, every/retain, isolation-
+        //   - per-kind config knobs (ttl, isolation-
         //     Level) match the declared kind.
         //   - storage-shaped knobs (schema, tablePrefix, keyPrefix)
         //     match the resolved storage's type.

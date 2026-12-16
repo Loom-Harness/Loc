@@ -87,6 +87,43 @@ describe("removed forms", () => {
     const next = await parseString(src("or"));
     expect(codes(next.diagnostics)).not.toContain("loom.removed-union-bar");
   });
+  describe("resources", () => {
+    const resourceModel = (resource: string): string => `
+      system S {
+        subdomain M { context C { aggregate Order { code: string } } }
+        storage pg { type: postgres }
+        storage kv { type: redis }
+        ${resource}
+      }
+    `;
+
+    it.each(["snapshot", "replica"])("`kind: %s` is refused", async (kind) => {
+      const { diagnostics } = await parseString(
+        resourceModel(`resource r { for: C, kind: ${kind}, use: pg }`),
+      );
+      const hit = diagnostics.find((d) => d.code === "loom.removed-resource-kind");
+      expect(hit?.message).toContain(`kind: ${kind}`);
+    });
+
+    it.each(["every: 100", "retain: 5"])("`%s` is refused", async (knob) => {
+      const { diagnostics } = await parseString(
+        resourceModel(`resource r { for: C, kind: eventLog, use: pg, ${knob} }`),
+      );
+      const hit = diagnostics.find((d) => d.code === "loom.removed-resource-knob");
+      expect(hit?.message).toContain(knob.split(":")[0]!);
+    });
+
+    it("a unitless `ttl` is refused and a duration `ttl` is accepted", async () => {
+      const bare = await parseString(
+        resourceModel("resource r { for: C, kind: cache, use: kv, ttl: 60 }"),
+      );
+      expect(codes(bare.diagnostics)).toContain("loom.removed-resource-knob");
+      const unit = await parseString(
+        resourceModel("resource r { for: C, kind: cache, use: kv, ttl: 60s }"),
+      );
+      expect(codes(unit.diagnostics)).not.toContain("loom.removed-resource-knob");
+    });
+  });
 });
 
 describe("removed `repository` declaration", () => {

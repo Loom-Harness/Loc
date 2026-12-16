@@ -155,10 +155,6 @@ export const messages = {
     `kind '${p.kind}' requires a storage of type ${p.requires}.`,
   "loom.resource-knob-kind-mismatch#ttl": (p: { name: unknown; kind: unknown }) =>
     `resource '${p.name}': 'ttl' is only meaningful on kind: cache. Got kind: ${p.kind}.`,
-  "loom.resource-knob-kind-mismatch#every": (p: { name: unknown; kind: unknown }) =>
-    `resource '${p.name}': 'every' is a snapshot-policy knob; valid on kind: eventLog or kind: snapshot. Got kind: ${p.kind}.`,
-  "loom.resource-knob-kind-mismatch#retain": (p: { name: unknown; kind: unknown }) =>
-    `resource '${p.name}': 'retain' is a snapshot-policy knob; valid on kind: eventLog or kind: snapshot. Got kind: ${p.kind}.`,
   "loom.resource-knob-kind-mismatch#isolation-on-cache": (p: { name: unknown }) =>
     `resource '${p.name}': 'isolationLevel' is not meaningful on kind: cache (no transactional semantics).`,
   "loom.resource-knob-storage-mismatch#schema": (p: { name: unknown; storageType: unknown }) =>

@@ -137,12 +137,13 @@ export function validateDataSourceCoverage(sys: SystemIR, diags: LoomDiagnostic[
 // in one database per Postgres storage it binds (`databasesOf`,
 // `src/ir/util/databases.ts`; a frozen target refuses a second one through
 // `storage:severalDatabases@deployable`).  Any other storage type is reached
-// through one connection, so a `state`, `snapshot` or `eventLog` resource
+// through one connection, so a `state` or `eventLog` resource
 // bound to a SECOND storage of that type would be generated against the first
 // one's and its own storage never used: the deployable is refused.  A context
-// lives in one database, so its own state, snapshot and eventLog resources
+// lives in one database, so its own state and eventLog resources
 // bind one Postgres storage.
 // ---------------------------------------------------------------------------
+
 
 export function validateSingleStoragePerType(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const dsByName = new Map<string, DataSourceIR>();
@@ -740,10 +741,10 @@ function coverageGapReason(kind: string, ctx: BoundedContextIR): string | undefi
   if (kind === "state" && !hasState) {
     return "every aggregate is persistedAs: eventLog (none need kind: state persistence)";
   }
-  if ((kind === "eventLog" || kind === "snapshot") && !hasES) {
+  if (kind === "eventLog" && !hasES) {
     return "no aggregate is persistedAs: eventLog (kind: " + kind + " has no event stream to back)";
   }
-  // cache / replica only require at least one aggregate, already
+  // cache only requires at least one aggregate, already
   // checked above.
   return undefined;
 }

@@ -8,15 +8,44 @@ import {
   isColumnStep,
   isPayloadDecl,
   isRepository,
+  isResource,
   isRetrieval,
   isValueObject,
   isWorkflow,
   type Model,
+  type Resource,
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
+/** The dropped knobs of a `resource`, as (AST property, keyword the author wrote). */
+const REMOVED_KNOBS = [
+  ["legacyEvery", "every"],
+  ["legacyRetain", "retain"],
+  ["legacyTtl", "ttl"],
+] as const;
+
+function checkRemovedResource(node: Resource, accept: ValidationAcceptor): void {
+  if (node.legacyKind) {
+    accept("error", diagMessage("loom.removed-resource-kind", { kind: node.legacyKind }), {
+      node,
+      property: "legacyKind",
+      code: "loom.removed-resource-kind",
+    });
+  }
+  for (const [property, knob] of REMOVED_KNOBS) {
+    if (node[property] != null) {
+      accept("error", diagMessage("loom.removed-resource-knob", { knob }), {
+        node,
+        property,
+        code: "loom.removed-resource-knob",
+      });
+    }
+  }
+}
+
 export function checkRemovedForms(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
+    if (isResource(node)) checkRemovedResource(node, accept);
     if (isValueObject(node) && node.legacySpelling) {
       accept("error", diagMessage("loom.removed-valueobject", {}), {
         node,
