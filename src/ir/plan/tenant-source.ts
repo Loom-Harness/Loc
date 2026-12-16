@@ -20,16 +20,9 @@ export function tenantSourceOf(
   return sys.tenancy ? { kind: "claim", claim: sys.tenancy.claimField } : undefined;
 }
 
-/** A source that only names the org (no home org). */
-export function isNamedSource(
-  s: TenantSourceIR | undefined,
-): s is Extract<TenantSourceIR, { kind: "header" | "path" }> {
-  return s?.kind === "header" || s?.kind === "path";
-}
-
 /** The registry seed rows of `sys` that carry a label and a literal `id`: the
  *  orgs a test may name in `in { org: <label> }`. */
-export function seededOrgs(sys: SystemIR): { name: string; id: string }[] {
+function seededOrgs(sys: SystemIR): { name: string; id: string }[] {
   const registry = sys.tenancy?.registryName;
   if (!registry) return [];
   const lit = (e: { kind: string } | undefined): string | undefined =>

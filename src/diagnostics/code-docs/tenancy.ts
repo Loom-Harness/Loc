@@ -15,6 +15,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
   "loom.tenancy-test-org-context-placement": "17-auth.md#tenant-less-bodies",
   "loom.tenancy-test-org-no-tenancy": "17-auth.md#tenant-less-bodies",
+  "loom.tenancy-test-org-key-unknown": "17-auth.md#tenant-less-bodies",
   "loom.tenancy-test-org-missing": "17-auth.md#tenant-less-bodies",
   "loom.tenancy-test-org-unknown": "17-auth.md#tenant-less-bodies",
   "loom.cross-tenant-rung-ungated": "17-auth.md#row-rules-when-and-own",

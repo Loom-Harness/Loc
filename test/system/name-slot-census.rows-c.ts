@@ -7,6 +7,26 @@ const slotFx = (source: string, name: string) => {
   return fx(source, source.slice(i, i + Math.max(name.length, 12)));
 };
 
+/** A tenant system with one backend deployable whose `tenant:` clause and whose `test e2e` body are the slot under test. */
+const tenantSys = (tenant: string, e2e = ""): string => `
+system S {
+  user { id: string  tenantId: string }
+  tenancy by user.tenantId of Org
+  subdomain D { context C with scaffoldHandlers {
+    aggregate Org with crudish { name: string }
+    aggregate Note with tenantOwned, crudish { text: string }
+    repository Orgs for Org
+    repository Notes for Note
+    seed default raw { Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" } }
+    policy { write Org requires currentUser.tenantId == "root" }
+  } }
+  api A with scaffoldApi(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required ${tenant} }
+  ${e2e}
+}`;
+
 /** One context with one aggregate; the base the migration rows append to. */
 const MODEL = `system S { subdomain D { context C { aggregate Thing with crudish { name: string } repository Ts for Thing } } }`;
 
@@ -212,6 +232,30 @@ system S {
   },
   "TestCase.title": {
     free: "human-readable title of a traceability test case; display text only",
+  },
+  "SeedRow.label": {
+    declares: "the label a `test e2e` names a seeded row by (`in { org: acme }`)",
+  },
+  "TenantSource.name": {
+    free: "the header name or path parameter a `tenant:` source reads; an opaque request-side name, not a reference",
+  },
+  "TenantSource.via": {
+    resolves: "loom.tenancy-source-unknown",
+    fixture: slotFx(tenantSys('tenant: foo "x"'), "foo"),
+  },
+  "TestInEntry.key": {
+    resolves: "loom.tenancy-test-org-key-unknown",
+    fixture: slotFx(
+      tenantSys("", 'test e2e "t" against d { in { org: acme, orgs: acme } }'),
+      "orgs",
+    ),
+  },
+  "TestInEntry.orgName": {
+    resolves: "loom.tenancy-test-org-unknown",
+    fixture: slotFx(tenantSys("", 'test e2e "t" against d { in { org: nope } }'), "nope"),
+  },
+  "TestInEntry.text": {
+    free: 'the access reason an `in { reason: "…" }` line sends; free text',
   },
   "TestPrincipalClaim.name": {
     resolves: "loom.test-principal-unknown-claim",

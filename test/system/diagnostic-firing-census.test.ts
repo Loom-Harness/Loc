@@ -5159,6 +5159,9 @@ system S {
   "loom.tenancy-test-org-context-placement": tenantSourceSys({
     ctxTest: '    test "t" { in { org: acme } let n = Note.create(text: "a") }',
   }),
+  "loom.tenancy-test-org-key-unknown": tenantSourceSys({
+    e2e: '  test e2e "t" against d { in { org: acme, orgs: acme } }',
+  }),
   "loom.tenancy-test-org-missing": tenantSourceSys({
     e2e: '  test e2e "t" against d { in { reason: "x" } }',
   }),

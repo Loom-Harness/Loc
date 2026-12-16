@@ -34,9 +34,11 @@ import {
   isStringLit,
   isTestBlock,
   isTestE2E,
+  isTestOrgContext,
   isTestPrincipal,
   isValueObject,
   type Model,
+  type TestOrgContext,
   type TestPrincipal,
 } from "../generated/ast.js";
 import { platformOwnsBackend } from "./data/platform-rules.js";
@@ -80,9 +82,26 @@ function checkPrincipalClaims(principal: TestPrincipal, accept: ValidationAccept
   }
 }
 
+/** The keys of an `in { … }` line: `org` and `reason`, each at most once. */
+function checkOrgContextKeys(line: TestOrgContext, accept: ValidationAcceptor): void {
+  const seen = new Set<string>();
+  for (const entry of line.entries) {
+    const known = entry.key === "org" || entry.key === "reason";
+    if (!known || seen.has(entry.key)) {
+      accept("error", diagMessage("loom.tenancy-test-org-key-unknown", { key: entry.key }), {
+        node: entry,
+        property: "key",
+        code: "loom.tenancy-test-org-key-unknown",
+      });
+    }
+    seen.add(entry.key);
+  }
+}
+
 export function checkTestPlacement(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (isTestE2E(node)) {
+      for (const line of node.body.filter(isTestOrgContext)) checkOrgContextKeys(line, accept);
       if (node.principal) checkPrincipalClaims(node.principal, accept);
       for (const line of node.body.filter(isTestPrincipal)) checkPrincipalClaims(line, accept);
     }

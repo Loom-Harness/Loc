@@ -21,6 +21,8 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.tenancy-test-org-key-unknown": (p: { key: unknown }) =>
+    `an \`in { … }\` line takes \`org: <seeded org label>\` and \`reason: "…"\`, each once; \`${p.key}\` is not one of them.`,
   "loom.tenancy-test-org-context-placement": (p: { test: unknown }) =>
     `test '${p.test}': an \`in { … }\` line sets the operating org of a \`test e2e\` against a backend; ` +
     `it has no meaning in any other test.`,

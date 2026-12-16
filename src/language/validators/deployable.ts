@@ -304,7 +304,7 @@ function knownPlatformMenu(): string {
 
 /** `tenant: <word> "…"` — the word is `header` or `path`; `user.<claim>` is the
  *  third spelling and has no word. */
-export function checkTenantSourceWord(d: Deployable, accept: ValidationAcceptor): void {
+function checkTenantSourceWord(d: Deployable, accept: ValidationAcceptor): void {
   const t = d.tenant;
   if (!t || t.claim || t.via === "header" || t.via === "path") return;
   accept("error", diagMessage("loom.tenancy-source-unknown", { deployable: d.name, word: t.via }), {
