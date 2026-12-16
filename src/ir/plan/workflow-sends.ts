@@ -1,0 +1,117 @@
+// The sends of a workflow body, and where each is delivered.
+//
+// A workflow body changes aggregates by SENDING commands to their handlers.
+// Every block is one transaction: in a `transactional` workflow's command
+// `create`, and in a reaction (`bodyIsolation`), every send JOINS the body's
+// transaction, which commits at the body's end.  A body that holds no
+// transaction sends only queries, which commit nothing.
+//
+// A send is delivered NOW (the handler runs in this request, on the
+// deployable's connection) when the deployable hosts the record's context and
+// that context keeps its state on the sending context's storage.  Anything
+// else goes through the command OUTBOX: another deployable, or another storage
+// of the same deployable.  The outbox is not built yet, so such a send is
+// refused (`loom.workflow-send-outbox-unsupported`); inside a `transactional`
+// workflow a send that cannot join is a compile error naming both storages
+// (`loom.workflow-step-cross-storage`).
+//
+// A sent command's `requires` gate is checked against the workflow's caller
+// for a body a command starts, and against the system principal for a
+// reaction (an `on` reactor or an event-started `create`), which no caller
+// started.
+//
+// Backends read these facts; none decides a send's delivery itself.
+
+import type { BoundedContextIR, DeployableIR, SystemIR, WorkflowStmtIR } from "../types/loom-ir.js";
+import { walkWorkflowStmtsDeep } from "../util/walk.js";
+import { sharesStorage, stateBinding } from "./gathered-read.js";
+
+export type SendIR = Extract<WorkflowStmtIR, { kind: "send" }>;
+
+/** The sends a statement holds, at any depth, in source order. */
+export function sendsIn(stmts: readonly WorkflowStmtIR[]): SendIR[] {
+  const out: SendIR[] = [];
+  for (const st of stmts)
+    walkWorkflowStmtsDeep(st, (n) => {
+      if (n.kind === "send") out.push(n);
+    });
+  return out;
+}
+
+/** Why a body reaches a storage. */
+export interface StoreReason {
+  readonly kind: "own-state" | "send";
+  /** The record sent, or the context whose state the body writes. */
+  readonly via: string;
+  /** The `resource` (dataSource) binding that puts it on that storage. */
+  readonly resource: string;
+}
+
+/** Where a send is delivered from a deployable: `now`, or through the
+ *  command outbox, with the reason. */
+export type SendDelivery =
+  | { readonly kind: "now"; readonly storage?: string }
+  | { readonly kind: "outbox"; readonly reason: "other-deployable" }
+  | {
+      readonly kind: "outbox";
+      readonly reason: "other-storage";
+      readonly storage: string;
+      readonly senderStorage: string;
+    };
+
+/** Where `send`, sent from a workflow of `sender` hosted by `deployable`, is
+ *  delivered. */
+export function sendDelivery(
+  send: SendIR,
+  sender: BoundedContextIR,
+  deployable: DeployableIR,
+  sys: SystemIR,
+): SendDelivery {
+  if (!deployable.contextNames.includes(send.context))
+    return { kind: "outbox", reason: "other-deployable" };
+  const own = stateBinding(deployable, sys, sender.name);
+  const theirs = stateBinding(deployable, sys, send.context);
+  if (own && theirs && sharesStorage(deployable, sys, sender.name, send.context) === false)
+    return {
+      kind: "outbox",
+      reason: "other-storage",
+      storage: theirs.storageName,
+      senderStorage: own.storageName,
+    };
+  return theirs ? { kind: "now", storage: theirs.storageName } : { kind: "now" };
+}
+
+/** The storages one transaction scope reaches in `deployable`, each with the
+ *  reasons: the sending context's own state when `ownState` (a `transactional`
+ *  workflow writes its state row in the same transaction), and every send's
+ *  target context's state.  More than one entry is a scope that cannot be one
+ *  transaction (`loom.workflow-step-cross-storage`). */
+export function sendStores(
+  sends: readonly SendIR[],
+  sender: BoundedContextIR,
+  deployable: DeployableIR,
+  sys: SystemIR,
+  ownState: boolean,
+): Map<string, StoreReason[]> {
+  const out = new Map<string, StoreReason[]>();
+  const add = (storage: string, reason: StoreReason) =>
+    out.set(storage, [...(out.get(storage) ?? []), reason]);
+  if (ownState) {
+    const own = stateBinding(deployable, sys, sender.name);
+    if (own) add(own.storageName, { kind: "own-state", via: sender.name, resource: own.name });
+  }
+  for (const s of sends) {
+    if (!deployable.contextNames.includes(s.context)) continue;
+    const ds = stateBinding(deployable, sys, s.context);
+    if (ds)
+      add(ds.storageName, { kind: "send", via: `${s.context}.${s.record}`, resource: ds.name });
+  }
+  return out;
+}
+
+/** Whose permissions a sent command's `requires` gate is checked against: the
+ *  workflow's caller for a body a command starts, the system principal for a
+ *  reaction. */
+export function sendPrincipal(body: { readonly reaction: boolean }): "caller" | "system" {
+  return body.reaction ? "system" : "caller";
+}

@@ -358,28 +358,21 @@ export {
   type SaveScope,
 } from "./workflow-saves.js";
 export {
+  type SendDelivery,
+  type SendIR,
+  type StoreReason,
+  sendDelivery,
+  sendPrincipal,
+  sendStores,
+  sendsIn,
+} from "./workflow-sends.js";
+export {
   eventSourcedWorkflows,
   hasStateRow,
   observableWorkflows,
   stateRowWorkflows,
 } from "./workflow-sets.js";
 export { isStatelessWorkflow } from "./workflow-stateless.js";
-export {
-  type SendDelivery,
-  type SendIR,
-  type StepBlockIR,
-  type StepMode,
-  type StepTransaction,
-  type StoreReason,
-  sendDelivery,
-  sendPrincipal,
-  sendsIn,
-  stepStores,
-  stepsNeedingCompensation,
-  stepTransaction,
-  type WorkflowStep,
-  workflowSteps,
-} from "./workflow-steps.js";
 export {
   esStarterSharesEvent,
   type SubscriptionHandler,
@@ -403,7 +396,5 @@ export {
   bodyWritesBeforeEnd,
   type WritePoint,
   type WritePointStep,
-  type WriteScope,
   workflowWritePoint,
-  workflowWriteScopes,
 } from "./workflow-write-point.js";

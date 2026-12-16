@@ -444,7 +444,7 @@ export const messages = {
   "loom.workflow-send-placement#handler": (p: { handler: unknown; what: unknown }) =>
     `handler '${p.handler}': \`${p.what}\` — only a workflow sends a command or groups sends in a step.  A handler changes its aggregates itself; to run another handler's work, start a workflow (emit an event, or route a command to a workflow \`create\`).`,
   "loom.workflow-send-placement#outside": (p: { owner: unknown }) =>
-    `a \`send\` or \`step\` sits in ${p.owner}, but only a workflow body sends commands.  Move it into a workflow's \`create\` or \`on\` body.`,
+    `a \`send\` sits in ${p.owner}, but only a workflow body sends commands.  Move it into a workflow's \`create\` or \`on\` body.`,
   "loom.workflow-send-record#unknown": (p: { owner: unknown; record: unknown; context: unknown }) =>
     `${p.owner}: \`send ${p.record}\` — context '${p.context}' declares no \`command\` or \`query\` record '${p.record}'.  Declare it (\`command ${p.record} { … }\`), or qualify the name with the context that declares it (\`send Billing.${p.record} { … }\`).`,
   "loom.workflow-send-record#unknown-field": (p: {
@@ -495,19 +495,14 @@ export const messages = {
     errors: unknown;
   }) =>
     `${p.owner}: \`let ${p.name} = send ${p.record}\` can answer ${p.errors}, and nothing matches '${p.name}'.  Match it (\`match ${p.name} { … }\`) so each error is answered or handled.`,
-  "loom.workflow-step-undo-required": (p: { owner: unknown; step: unknown }) =>
-    `${p.owner}: step '${p.step}' commits on its own, and what follows it can still fail — the body's later statements, or the workflow's own state write.  Say what undoes it (\`step ${p.step} { … } undo { send … }\`), or mark it \`final\` if it is never undone.`,
-  "loom.workflow-step-duplicate": (p: { workflow: unknown; step: unknown }) =>
-    `workflow '${p.workflow}': two steps are named '${p.step}'.  The logs and a failure answer name a step, so each step of a workflow has its own name — rename one.`,
-  "loom.workflow-change-between-steps": (p: { workflow: unknown }) =>
-    `workflow '${p.workflow}': this changes the workflow's state or an aggregate after a step has committed, outside any step.  A run that crashes between steps keeps only what its steps committed, so a change made between them would be lost.  Make the change inside a step, or before the first one.`,
+  "loom.workflow-steps-later-version": `Workflow steps ('step', 'undo', 'final') come in a later language version; a workflow is state plus entry blocks, and each block is one transaction.  To sequence work, emit an event from the block and react to it with \`on(e: E) by key { … }\` (a durable listener, one transaction per delivery); undo after a later failure is an explicit reaction to the failure event.`,
   "loom.workflow-step-cross-storage": (p: {
     owner: unknown;
     scope: unknown;
     deployable: unknown;
     reached: unknown;
   }) =>
-    `${p.owner}: ${p.scope} must commit in one transaction, and in deployable '${p.deployable}' it reaches more than one database: ${p.reached}.  Split it into steps that each send to one database, or host the contexts on one storage.`,
+    `${p.owner}: ${p.scope} must commit in one transaction, and in deployable '${p.deployable}' it reaches more than one database: ${p.reached}.  Send to one database only, or host the contexts on one storage.`,
   "loom.workflow-send-outbox-unsupported": (p: {
     owner: unknown;
     record: unknown;
@@ -521,20 +516,7 @@ export const messages = {
     deployable: unknown;
     context: unknown;
   }) =>
-    `${p.owner}: \`send ${p.record}\` from deployable '${p.deployable}': '${p.deployable}' does not host context '${p.context}', and a command never crosses deployables.  Ask the deployable that hosts '${p.context}' through its api (a \`resource … kind: api\` call, a durable step of the workflow), or tell it through an event it listens to.`,
-  "loom.workflow-run-resume-unsupported#placement": (p: { owner: unknown }) =>
-    `${p.owner}: this api call sits under a branch or a loop, or inside a larger expression.  The call is a durable step: a run that crashes resumes at the next call it has not made, and the run does not record which branch or iteration it was in yet.  Make the call a statement of its own at the top of the body (\`let r = api.op(…)\`, or the bare call), and branch on its answer after it.`,
-  "loom.workflow-run-resume-unsupported#stateful": (p: { owner: unknown }) =>
-    `${p.owner}: the workflow keeps state, and its reactor makes an api call.  The call is a durable step: the reactor resumes after a crash at the next call it has not made, and a run that also writes the workflow's state row at each step is not built yet.  Move the call into a stateless workflow that listens to the same event.`,
-  "loom.workflow-run-resume-unsupported#step-block": (p: { owner: unknown }) =>
-    `${p.owner}: this \`step\` block sits in a reactor that makes an api call.  Each call is a durable step and the statements between calls commit together after it; a \`step\` block with its own commit and undo inside that is not built yet.  Write its statements without the block.`,
-  "loom.workflow-run-resume-unsupported#aggregate-live": (p: { owner: unknown; name: unknown }) =>
-    `${p.owner}: '${p.name}' is an aggregate read before an api call and used after it.  The call is a durable step: what follows it commits in a later transaction, possibly after a crash and in another process, so it must not act on a row read before.  Read '${p.name}' again after the call.`,
-  "loom.workflow-run-resume-unsupported#persistence": (p: {
-    owner: unknown;
-    deployable: unknown;
-  }) =>
-    `${p.owner}: the reactor makes an api call, a durable step that resumes after a crash, and deployable '${p.deployable}' uses \`persistence: mikroorm\`, which keeps no workflow run.  Host the context on a deployable with the default persistence.`,
+    `${p.owner}: \`send ${p.record}\` from deployable '${p.deployable}': '${p.deployable}' does not host context '${p.context}', and a command never crosses deployables.  Ask the deployable that hosts '${p.context}' through its api (a \`resource … kind: api\` call inside a reaction), or tell it through an event it listens to.`,
   "loom.workflow-unrecognised-statement": (p: { name: unknown }) =>
     `workflow '${p.name}': statement isn't a recognised workflow form.  Allowed: precondition, let (factory / repo / scalar), name.op(args), emit, own-state assignment ('field := value').`,
   "loom.workflow-implicit-transaction": (p: { name: unknown; why: unknown }) =>

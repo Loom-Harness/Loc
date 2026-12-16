@@ -187,7 +187,6 @@ function stmtAnswersNotFound(s: WorkflowStmtIR): boolean {
     case "requires":
     case "resource-call":
     case "send":
-    case "step":
     case "variant-match":
       return false;
     default: {
