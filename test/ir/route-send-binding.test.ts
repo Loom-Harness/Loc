@@ -287,6 +287,63 @@ describe("route binding block", () => {
     }
   });
 
+  it("admits a redirect whose reply names its Location, and refuses one that does not", async () => {
+    const decls = `response Target { url: string }
+    query Go { code: string }
+    queryHandler OnGo(q: Go): Target extern { requires true }`;
+    expect(
+      await codes(
+        sys(
+          decls,
+          `httpStatus Go -> 302
+    route GET "/s/{code}" send C.Go reply { url: header "Location" }`,
+        ),
+      ),
+    ).toEqual([]);
+    const noLocation = await messages(
+      sys(
+        decls,
+        `httpStatus Go -> 302
+    route GET "/s/{code}" send C.Go`,
+      ),
+      "loom.api-status-command-code",
+    );
+    expect(noLocation.join("\n")).toContain('with no `header "Location"` in its reply');
+    const notModified = await messages(
+      sys(
+        decls,
+        `httpStatus Go -> 304
+    route GET "/s/{code}" send C.Go reply { url: header "Location" }`,
+      ),
+      "loom.api-status-command-code",
+    );
+    expect(notModified).toHaveLength(1);
+    const body = await messages(
+      sys(
+        `response Target { url: string  note: string }
+    query Go { code: string }
+    queryHandler OnGo(q: Go): Target extern { requires true }`,
+        `httpStatus Go -> 303
+    route GET "/s/{code}" send C.Go reply { url: header "Location" }`,
+      ),
+      "loom.route-reply",
+    );
+    expect(body.join("\n")).toContain("answers a redirect, which carries no body");
+  });
+
+  it("refuses a deployable origin that is not an origin", async () => {
+    const src = sys(
+      `query Go { code: string }
+    queryHandler OnGo(q: Go): string extern { requires true }`,
+      `route GET "/s/{code}" send C.Go`,
+    ).replace(
+      "serves: A port: 8080",
+      'serves: A origins: ["https://shop.example", "https://shop.example/path", "ftp://x"] port: 8080',
+    );
+    const msgs = await messages(src, "loom.deployable-origin");
+    expect(msgs).toHaveLength(2);
+  });
+
   it("refuses a reply block on a frozen backend", async () => {
     const msgs = await messages(
       sys(

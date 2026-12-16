@@ -223,7 +223,15 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
         }
         const routed = routeHandler(route, ctx);
         if (routed && route.binding.kind === "send" && route.binding.reply.length > 0)
-          validateRouteReply(ctx, route, routed.handler, label, `${sys.name}/${api.name}`, diags);
+          validateRouteReply(
+            ctx,
+            route,
+            routed.handler,
+            REDIRECT_STATUSES.has(api.routeStatuses[route.binding.record] ?? 0),
+            label,
+            `${sys.name}/${api.name}`,
+            diags,
+          );
         if (!routed) {
           diags.push({
             severity: "error",
@@ -299,6 +307,29 @@ export function validateApiHttpStatuses(loom: EnrichedLoomModel, diags: LoomDiag
       const source = `${sys.name}/${api.name}`;
       for (const [name, code] of Object.entries(api.routeStatuses)) {
         if (code === ROUTE_CREATED_STATUS) continue;
+        if (REDIRECT_STATUSES.has(code)) {
+          // A redirect names its target: every route sending the record
+          // answers a `Location` header from its reply block.
+          for (const route of api.routes) {
+            if (route.binding.kind !== "send" || route.binding.record !== name) continue;
+            const located = route.binding.reply.some(
+              (b) => b.target === "header" && b.header.toLowerCase() === "location",
+            );
+            if (!located)
+              diags.push({
+                severity: "error",
+                code: "loom.api-status-command-code",
+                message: diagMessage("loom.api-status-command-code#redirect-location", {
+                  name: api.name,
+                  record: name,
+                  code,
+                  label: `${route.method} ${route.path}`,
+                }),
+                source,
+              });
+          }
+          continue;
+        }
         diags.push({
           severity: "error",
           code: "loom.api-status-command-code",
@@ -322,6 +353,25 @@ export function validateApiHttpStatuses(loom: EnrichedLoomModel, diags: LoomDiag
       }
     }
   }
+}
+
+/** The redirect statuses a route may answer (no 304: caching is the runtime's
+ *  ETag). */
+const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
+
+/** A deployable's `origins:` entries: each an `http(s)://host[:port]` origin,
+ *  with no path, query or fragment. */
+export function validateDeployableOrigins(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
+  for (const sys of loom.systems)
+    for (const d of sys.deployables)
+      for (const origin of d.origins ?? [])
+        if (!/^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/.test(origin))
+          diags.push({
+            severity: "error",
+            code: "loom.deployable-origin",
+            message: diagMessage("loom.deployable-origin", { name: d.name, origin }),
+            source: `${sys.name}/${d.name}`,
+          });
 }
 
 /** The `send <Ctx>.<Record>` checks.  The record must be a `command` or
@@ -731,6 +781,8 @@ function validateRouteReply(
   ctx: BoundedContextIR,
   route: RouteIR,
   h: { name: string; returnType?: TypeIR },
+  /** The route answers a redirect: it has no body, so every field is a header. */
+  redirect: boolean,
   label: string,
   source: string,
   diags: LoomDiagnostic[],
@@ -825,7 +877,25 @@ function validateRouteReply(
   }
   if (rawBodies > 1) replyErr(diagMessage("loom.route-reply#raw-body-twice", { label }));
   if (attachments > 1) replyErr(diagMessage("loom.route-reply#attachment-twice", { label }));
-  if (rawBodies > 0) {
+  if (redirect) {
+    const unbound = record.fields
+      .filter((f) => {
+        const b =
+          route.binding.kind === "send"
+            ? route.binding.reply.find((x) => x.field === f.name)
+            : undefined;
+        return !b || b.target !== "header";
+      })
+      .map((f) => f.name);
+    if (unbound.length > 0)
+      replyErr(
+        diagMessage("loom.route-reply#redirect-body", {
+          label,
+          record: record.name,
+          fields: unbound.join("', '"),
+        }),
+      );
+  } else if (rawBodies > 0) {
     const unbound = record.fields.filter((f) => !seenFields.has(f.name)).map((f) => f.name);
     if (unbound.length > 0)
       replyErr(

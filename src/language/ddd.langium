@@ -362,6 +362,9 @@ Deployable:
             // channel's broker transport (producer and/or consumer side —
             // derived from hosted contexts, not declared).
           | ('channels' ':' '[' channelRefs+=[ChannelSource:LooseName] (',' channelRefs+=[ChannelSource:LooseName])* ','? ']' ','?)
+            // The origins a route's redirect may point at beyond the
+            // deployable's own, which is always allowed: `"https://host[:port]"`.
+          | ('origins' ':' '[' (origins+=STRING (',' origins+=STRING)* ','?)? ']' ','?)
             // The web deployables a `gateway` serves behind one front door, each
             // under its base path.
           | ('gathers' ':' '[' gathers+=GatheredPart (',' gathers+=GatheredPart)* ','? ']' ','?)
@@ -682,7 +685,7 @@ RouteBindSource returns string:
 // The words the route binding and reply blocks add: still an enum value, an
 // operation or a named create, where a domain often uses them.
 RouteWord returns string:
-    'path' | 'form' | 'part' | 'reply' | 'attachment';
+    'path' | 'form' | 'part' | 'reply' | 'attachment' | 'origins';
 
 // The wire form of a route's answer, mirroring the request block: a field of
 // the handler's result record is the whole body (`raw body "<media type>"`),
@@ -2376,7 +2379,7 @@ SoftKeywordsExceptSort returns string:
       | 'keyPrefix' | 'kind' | 'label' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
       | 'mailer' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
       | 'modules' | 'money' | 'node' | 'none' | 'objectStore' | 'observe' | 'of' | 'ogImage' | 'oidc'
-      | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent'
+      | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'origins' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent'
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'phoenixLiveView' | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'queue' | 'raw' | 'react' | 'readCommitted'

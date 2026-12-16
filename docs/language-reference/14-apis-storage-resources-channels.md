@@ -294,6 +294,33 @@ return replyWith(httpCtx, __result as unknown as Record<string, unknown>, 200, {
 
 The reply block renders on the reference backend only: a frozen backend refuses it (`loom.target-frozen-unsupported`).
 
+### Redirects and origins
+
+There is no redirect kind. A redirect is a success status the api keys by the record the route sends, `httpStatus <Record> -> 301 | 302 | 303 | 307 | 308`, and the route's reply names the target in a `header "Location"` binding. A redirect carries no body, so every field of the result record is a header. The deployable lists the origins a Location may point at beyond its own:
+
+```ddd
+response Target { url: string }
+queryHandler Go(q: Go): Target { return Target { url: "/landing/" + q.code } }
+
+api LinksApi {
+  httpStatus Go -> 302
+  route GET "/s/{code}" send Links.Go reply { url: header "Location" }
+}
+deployable web { … serves: LinksApi  origins: ["https://shop.example"] }
+```
+
+A Location is allowed when it is a same-origin path (`/landing/abc`, never `//host`), the server's own origin, or one of `origins:` (each `http(s)://host[:port]`, `loom.deployable-origin`). The route checks it when it answers: any other target answers **500** `problem.redirect-not-allowed`, so a stored link that points elsewhere is never an open redirect. The conformance suite checks every redirect it receives the same way, whatever stack answered it. A 3xx with no `Location` binding is `loom.api-status-command-code`; 304 is not a route status (caching is the runtime's ETag).
+
+::: tabs backend
+== node
+```ts
+// <api>/routes.ts
+responses: { 302: { description: "Found", headers: z.object({ "Location": z.string() }) } },
+// …
+return replyWith(httpCtx, __result as unknown as Record<string, unknown>, 302, { headers: [["url", "location"]], redirect: { origins: ["https://shop.example"] } }) as never;
+```
+::: end
+
 #### The dispatch entry
 
 A handler that is the one catcher of its record is reached through one generated dispatch entry per backend. The route builds the record and calls it, and any other in-process caller calls the same entry:

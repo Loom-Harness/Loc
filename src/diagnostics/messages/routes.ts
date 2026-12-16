@@ -137,4 +137,6 @@ export const messages = {
     `route '${p.label}' names more than one \`attachment\` field; a response has one file name.`,
   "loom.route-reply#unbound-field": (p: { label: unknown; record: unknown; fields: unknown }) =>
     `route '${p.label}' answers a raw body, so no JSON remains to carry '${p.record}' field '${p.fields}'. Bind it to a header or the attachment, or drop it from the record.`,
+  "loom.route-reply#redirect-body": (p: { label: unknown; record: unknown; fields: unknown }) =>
+    `route '${p.label}' answers a redirect, which carries no body, so '${p.record}' field '${p.fields}' must be a response header. Bind it with \`header "…"\` (the target with \`header "Location"\`), or drop it from the record.`,
 } satisfies Record<string, MessageEntry>;

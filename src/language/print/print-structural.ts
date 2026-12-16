@@ -547,6 +547,9 @@ function printDeployable(node: Deployable): string {
   if (node.channelRefs.length > 0) {
     items.push(`channels: [${node.channelRefs.map((r) => r.$refText).join(", ")}]`);
   }
+  if (node.origins.length > 0) {
+    items.push(`origins: [${node.origins.map((o) => JSON.stringify(o)).join(", ")}]`);
+  }
   if (node.gathers.length > 0) {
     const parts = node.gathers.map((g) => `${g.deployable.$refText} at ${quote(g.path)}`);
     items.push(`gathers: [${parts.join(", ")}]`);

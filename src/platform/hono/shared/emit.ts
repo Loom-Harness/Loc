@@ -240,6 +240,7 @@ import {
   apisServedBy,
   RAW_BODY_TOO_LARGE,
   RAW_BODY_TOO_LARGE_CODE,
+  REDIRECT_NOT_ALLOWED_CODE,
   routeTakesRawBody,
 } from "../../../ir/util/routed-handler.js";
 import { hasValueObjectInvariants } from "../../../ir/util/value-object-invariants.js";
@@ -991,12 +992,30 @@ ${rawBody ? RAW_BODY_TS : ""}${reply ? REPLY_TS : ""}`;
  *  quoted with the characters a quoted string cannot carry replaced, and also
  *  sent percent-encoded (RFC 6266). */
 const REPLY_TS = `
+/** A same-origin path, or an absolute URL on the request's origin or a
+ *  declared one.  A scheme-relative \`//host\` is another origin. */
+function redirectAllowed(c: Context, target: string, origins: string[]): boolean {
+  if (target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\\\")) return true;
+  let url: URL;
+  try {
+    url = new URL(target);
+  } catch {
+    return false;
+  }
+  return url.origin === new URL(c.req.url).origin || origins.includes(url.origin);
+}
 
 export function replyWith(
   c: Context,
   value: Record<string, unknown>,
   status: number,
-  spec: { raw?: { field: string; mediaType: string; bytes: boolean }; headers: [field: string, header: string][]; attachment?: string },
+  spec: {
+    raw?: { field: string; mediaType: string; bytes: boolean };
+    headers: [field: string, header: string][];
+    attachment?: string;
+    /** A redirect: the origins its Location may name beyond the request's own. */
+    redirect?: { origins: string[] };
+  },
 ): Response {
   const headers: Record<string, string> = {};
   const rest: Record<string, unknown> = { ...value };
@@ -1009,6 +1028,18 @@ export function replyWith(
     const name = String(value[spec.attachment] ?? "");
     headers["content-disposition"] = \`attachment; filename="\${name.replace(/["\\\\\\r\\n]/g, "_")}"; filename*=UTF-8''\${encodeURIComponent(name)}\`;
     delete rest[spec.attachment];
+  }
+  if (spec.redirect) {
+    // A Location outside the allowed origins is an open redirect: refused.
+    if (!redirectAllowed(c, headers["location"] ?? "", spec.redirect.origins)) {
+      c.get("log")?.error({ event: "redirect_not_allowed", status: ${wireStatus("internal")} });
+      return c.body(
+        JSON.stringify({ type: "about:blank", title: ${JSON.stringify(wireTitle("internal"))}, status: ${wireStatus("internal")}, detail: ${JSON.stringify(wireFixedDetail("internal"))}, instance: c.req.path, code: ${JSON.stringify(REDIRECT_NOT_ALLOWED_CODE)} }),
+        ${wireStatus("internal")},
+        { "content-type": "application/problem+json" },
+      );
+    }
+    return c.body(null, status as never, headers);
   }
   if (spec.raw) {
     const body = value[spec.raw.field];

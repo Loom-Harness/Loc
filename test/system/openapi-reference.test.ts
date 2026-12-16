@@ -95,7 +95,8 @@ describe("the reference OpenAPI document", () => {
         for (const { id, op } of operations(doc)) {
           const statuses = Object.keys(op.responses as Record<string, unknown>);
           expect(
-            statuses.some((s) => /^2/.test(s)),
+            // A redirect route answers its 3xx as its success.
+            statuses.some((s) => /^[23]/.test(s)),
             `${where}: ${id} has no success status`,
           ).toBe(true);
         }

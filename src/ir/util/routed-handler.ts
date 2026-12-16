@@ -180,6 +180,10 @@ function routeBindOf(route: RouteIR, name: string): RouteBindIR | undefined {
  *  over its maximum is a field rejection (422) instead. */
 export const RAW_BODY_TOO_LARGE = 413;
 
+/** The problem code a redirect answers with the internal 500 when its
+ *  Location is outside the request's origin and the deployable's `origins:`. */
+export const REDIRECT_NOT_ALLOWED_CODE = "problem.redirect-not-allowed";
+
 /** The refusal code that 413 carries. */
 export const RAW_BODY_TOO_LARGE_CODE = "problem.content-too-large";
 

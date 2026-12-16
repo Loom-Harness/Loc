@@ -3,6 +3,7 @@ import { groupedOperand, groupedOperands } from "../generator/_expr/grouping.js"
 import { isDescendingSort } from "../generator/typescript/render-expr.js";
 import { CACHE_STATUS_HEADER } from "../ir/plan/cache.js";
 import { polymorphicReadOperations } from "../ir/plan/repo-polymorphic.js";
+import { routeSuccess } from "../ir/plan/route-success.js";
 import type {
   AggregateIR,
   ApiIR,
@@ -1049,7 +1050,7 @@ function matchRoutedHandlerCall(
  */
 /** The reply plan as the e2e helper reads it back: the raw-body field, each
  *  header's field (with how its text reads back), and the attachment field. */
-function e2eReplySpec(plan: RouteReplyPlan): string {
+function e2eReplySpec(plan: RouteReplyPlan, redirect: readonly string[] | undefined): string {
   const kind = (t: TypeIR): string => {
     const inner = t.kind === "optional" ? t.inner : t;
     if (inner.kind !== "primitive") return "string";
@@ -1060,6 +1061,7 @@ function e2eReplySpec(plan: RouteReplyPlan): string {
     ...(plan.rawBody ? [`raw: ${JSON.stringify(plan.rawBody.field)}`] : []),
     `headers: [${plan.headers.map((h) => `[${JSON.stringify(h.field)}, ${JSON.stringify(h.header.toLowerCase())}, ${JSON.stringify(kind(h.type))}]`).join(", ")}]`,
     ...(plan.attachment ? [`attachment: ${JSON.stringify(plan.attachment)}`] : []),
+    ...(redirect ? [`redirect: ${JSON.stringify(redirect)}`] : []),
   ];
   return `{ ${parts.join(", ")} }`;
 }
@@ -1120,7 +1122,13 @@ function renderRoutedHandlerCall(
   // A route with a reply block answers the result record laid on the
   // response; the call reads it back into the record (`__replied`).
   const replyPlan = routeReplyPlan(t.route, t.handler, t.context);
-  const replySpec = replyPlan ? e2eReplySpec(replyPlan) : undefined;
+  const status = (() => {
+    const api = ctx.apis.find((a) => a.name === t.apiName);
+    return api ? routeSuccess(api, t.route, t.handler).status : 200;
+  })();
+  const replySpec = replyPlan
+    ? e2eReplySpec(replyPlan, status >= 300 && status < 400 ? ctx.deployable.origins : undefined)
+    : undefined;
   if (headerValues.length > 0 || raw || form || replySpec) {
     const headerObj = obj(
       headerValues.map((h) => ({ name: JSON.stringify(h.name), expr: h.expr })),
@@ -1613,7 +1621,7 @@ async function __boundRoute(
   const text = await r.text();
   if (!r.ok && !(reply && r.status >= 300 && r.status < 400))
     throw new Error(\`\${method} \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
-  if (reply) return __replied(r, text, reply);
+  if (reply) return __replied(r, text, reply, url);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
@@ -1621,12 +1629,31 @@ async function __boundRoute(
   }
 }
 
-type __ReplySpec = { raw?: string; headers: [string, string, string][]; attachment?: string };
+type __ReplySpec = {
+  raw?: string;
+  headers: [string, string, string][];
+  attachment?: string;
+  redirect?: string[];
+};
 
 // The result record a reply route laid on the response, read back: its JSON
 // fields, the raw body's text, each header (as its field's type reads), and
 // the attachment's file name.
-function __replied(r: Response, text: string, spec: __ReplySpec): __WireBody {
+function __replied(r: Response, text: string, spec: __ReplySpec, url: string): __WireBody {
+  // A redirect's Location is a same-origin path, the server's own origin or
+  // one the deployable declares: anything else is an open redirect, which
+  // fails the run whatever stack answered it.
+  if (spec.redirect && r.status >= 300 && r.status < 400) {
+    const target = r.headers.get("location") ?? "";
+    const own = new URL(url).origin;
+    const sameOrigin = target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\\\");
+    let origin = "";
+    try {
+      origin = new URL(target).origin;
+    } catch {}
+    if (!sameOrigin && origin !== own && !spec.redirect.includes(origin))
+      throw new Error(\`open redirect: \${url} → \${r.status} Location \${target}\`);
+  }
   const record: Record<string, unknown> =
     spec.raw === undefined && text && (r.headers.get("content-type") ?? "").includes("json") ? JSON.parse(text) : {};
   if (spec.raw !== undefined) record[spec.raw] = text;

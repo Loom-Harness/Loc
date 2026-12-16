@@ -869,6 +869,8 @@ resources.ddd d/a/routes.ts repository sales/order.repository
 returning-op-invariants.ddd d/stock-api/counter.routes.ts repository counters/counter.repository
 returning-op-invariants.ddd d/stock-api/routes.ts host-schema host/schema
 returning-op-invariants.ddd d/stock-api/routes.ts repository counters/counter.repository
+route-redirect.ddd d/links-api/link.routes.ts repository links/link.repository
+route-redirect.ddd d/links-api/routes.ts host-schema host/schema
 route-reply.ddd d/sales-api/order.routes.ts repository sales/order.repository
 route-reply.ddd d/sales-api/routes.ts host-schema host/schema
 route-sources.ddd d/legacy-api/note.routes.ts repository legacy/note.repository

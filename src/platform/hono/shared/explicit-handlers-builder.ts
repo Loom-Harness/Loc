@@ -602,7 +602,10 @@ function emitRouteHandler(
   const plan = routeReplyPlan(route, h, ctx);
   if (!plan) return out;
   const status = routeSuccess(api, route, h).status;
-  const spec = replySpecLiteral(plan);
+  // A redirect's Location is checked against the deployable's own origin and
+  // its `origins:` before it is sent.
+  const redirect = status >= 300 && status < 400 ? (args[6]?.deployable.origins ?? []) : undefined;
+  const spec = replySpecLiteral(plan, redirect);
   let declared = false;
   return out.map((line) => {
     if (!declared && line.startsWith(`      ${status}: { description: `)) {
@@ -619,7 +622,7 @@ function emitRouteHandler(
 }
 
 /** The `replyWith` spec of a reply plan, as a literal. */
-function replySpecLiteral(plan: RouteReplyPlan): string {
+function replySpecLiteral(plan: RouteReplyPlan, redirect: readonly string[] | undefined): string {
   const parts: string[] = [];
   if (plan.rawBody)
     parts.push(
@@ -629,6 +632,7 @@ function replySpecLiteral(plan: RouteReplyPlan): string {
     `headers: [${plan.headers.map((hd) => `[${JSON.stringify(hd.field)}, ${JSON.stringify(hd.header.toLowerCase())}]`).join(", ")}]`,
   );
   if (plan.attachment) parts.push(`attachment: ${JSON.stringify(plan.attachment)}`);
+  if (redirect) parts.push(`redirect: { origins: ${JSON.stringify(redirect)} }`);
   return `{ ${parts.join(", ")} }`;
 }
 

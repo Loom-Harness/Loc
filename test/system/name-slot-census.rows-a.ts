@@ -143,6 +143,9 @@ export const ROWS_A: Record<string, SlotRow> = {
     resolves: "loom.config-key-unknown",
     fixture: fx(deployed().replace("use: pg", `use: pg config: { ghost: "x" }`), "ghost"),
   },
+  "Deployable.origins": {
+    free: "an origin a redirect may name (`https://host[:port]`); an opaque wire string, nothing declared (checked by loom.deployable-origin)",
+  },
   "Deployable.design": {
     resolves: "loom.design-pack-unknown",
     fixture: fx(deployed().replace("platform: node", "platform: node design: ghost"), "ghost"),

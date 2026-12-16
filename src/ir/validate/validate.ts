@@ -7,6 +7,7 @@ import { validateAnonymousRoutes } from "./checks/anonymous-route-checks.js";
 import {
   validateApiHttpStatuses,
   validateApplicationHandlers,
+  validateDeployableOrigins,
   validateRoutes,
   validateServedApiContexts,
   validateServedRouteDuplicates,
@@ -557,6 +558,7 @@ export function validateLoomModel(
   // system-level, their targets cross-context).
   validateRoutes(loom, diags);
   validateApiHttpStatuses(loom, diags);
+  validateDeployableOrigins(loom, diags);
   validateWorkflowSends(loom, diags);
   validateVariantMatch(loom, diags);
   // A find's `X or NotFound` / `X option` (and an `or`-returning operation's
