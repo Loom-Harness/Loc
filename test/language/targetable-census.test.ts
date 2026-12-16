@@ -36,6 +36,7 @@ const NOT_TARGETS: Record<string, string> = {
   MenuLinkProp: "a menu link property key",
   MenuMetaEntry: "a page menu property key",
   TestPrincipalClaim: "a claim of a test's principal",
+  TenantSource: "the value of a deployable's `tenant:` clause, not a declaration",
   // The traceability artifacts themselves: referenced by their own TraceId.
   Requirement: "a traceability artifact, referenced by its id",
   Solution: "a traceability artifact, referenced by its id",
