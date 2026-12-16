@@ -6,7 +6,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 export const mockSystem = (platform = "mock"): string => `
 system Demo {
   subdomain Core {
-    context Projects with scaffoldPaged(of: TasksInProject) {
+    context Projects with scaffoldHandlers, scaffoldPaged(of: TasksInProject) {
       aggregate Project with crudish {
         name: string
         invariant name.length > 0
@@ -26,7 +26,7 @@ system Demo {
       repository Tasks for Task { }
     }
   }
-  api TasksApi with scaffoldPagedApi(of: TasksInProject) from Core { }
+  api TasksApi with scaffoldApi(of: Core), scaffoldPagedApi(of: TasksInProject) { }
   ui WebApp with scaffold(subdomains: [Core]) { }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }

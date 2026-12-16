@@ -215,7 +215,7 @@ describe("scaffoldHandlers handlers CONSUME the contract records (byte-identical
           repository Orders for Order { }
         }
       }
-      api SalesApi from Sales {
+      api SalesApi with scaffoldApi(of: Sales) {
         route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
         route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
         route GET  "/orders"             -> Ordering.ListOrders
@@ -254,7 +254,7 @@ describe("scaffoldHandlers handlers CONSUME the contract records (byte-identical
           }
         }
       }
-      api SalesApi from Sales {
+      api SalesApi {
         route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
         route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
         route GET  "/orders"             -> Ordering.ListOrders

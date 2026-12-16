@@ -17,7 +17,7 @@ const buildAndGenerate = generateSystemFiles;
 const SRC = `
   system S {
     subdomain Sales {
-      context Sales {
+      context Sales with scaffoldHandlers {
         aggregate Order {
           customerId: string
           derived display: string = customerId
@@ -28,7 +28,7 @@ const SRC = `
         repository Orders for Order { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     ui WebApp with scaffold(aggregates: [Order]) {
       api Sales: SalesApi
     }
@@ -102,7 +102,7 @@ describe("scaffold detail page — operation modals", () => {
 const COMPONENT_SRC = `
   system S {
     subdomain Sales {
-      context Sales {
+      context Sales with scaffoldHandlers {
         aggregate Order {
           customerId: string
           derived display: string = customerId
@@ -111,7 +111,7 @@ const COMPONENT_SRC = `
         repository Orders for Order { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     ui WebApp {
       api Sales: SalesApi
       component OrderPanel(order: Order) {
@@ -160,7 +160,7 @@ describe("instance-qualified op-form inside a component", () => {
 const BARE_OPFORM_SRC = `
   system S {
     subdomain Sales {
-      context Sales {
+      context Sales with scaffoldHandlers {
         aggregate Order {
           customerId: string
           derived display: string = customerId
@@ -169,7 +169,7 @@ const BARE_OPFORM_SRC = `
         repository Orders for Order { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     ui WebApp {
       api Sales: SalesApi
       page OrderConsole(id: Order id) {

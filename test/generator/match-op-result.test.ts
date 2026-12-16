@@ -13,7 +13,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system Bank {
   subdomain D {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       error Insufficient { needed: int }
       event Paid { accountId: Account id }
       aggregate Account with crudish {
@@ -72,7 +72,7 @@ system Bank {
       }
     }
   }
-  api A from D {
+  api A with scaffoldApi(of: D) {
     httpStatus Insufficient -> 409
     route POST "/accounts/{accountId}/charge" -> Ledger.Charge
   }

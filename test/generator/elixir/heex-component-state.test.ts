@@ -20,8 +20,8 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helper
 
 const SYSTEM = (uiBody: string): string => `
     system Demo {
-      subdomain S { context C { aggregate Customer { name: string } } }
-      api CApi from S
+      subdomain S { context C with scaffoldHandlers { aggregate Customer { name: string } } }
+      api CApi with scaffoldApi(of: S)
       ui Web {
         api C: CApi
         ${uiBody}

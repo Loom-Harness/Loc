@@ -22,7 +22,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SEEDED = `system SeedSys {
   subdomain D {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       enum Tier { Free, Pro }
       aggregate Part with crudish {
         name: string
@@ -41,7 +41,7 @@ const SEEDED = `system SeedSys {
       }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Catalog, kind: state, use: primary }
   deployable api1 { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [st], serves: A, port: 8081 }
@@ -87,7 +87,7 @@ describe("elixir/vanilla generator — first-boot seeding", () => {
     // committing the dataset's ship-once marker — so it could never be
     // applied on ANY later boot, with zero diagnostics.
     const ES = `system EsSeed {
-      subdomain Bank { context Bank {
+      subdomain Bank { context Bank with scaffoldHandlers {
         event Opened { account: Account id, owner: string }
         aggregate Account persistedAs: eventLog {
           owner: string
@@ -98,7 +98,7 @@ describe("elixir/vanilla generator — first-boot seeding", () => {
         repository Accounts for Account { }
         seed default { Account { owner: "seeded-alice" } }
       } }
-      api A from Bank
+      api A with scaffoldApi(of: Bank)
       storage primary { type: postgres }
       resource bankLog { for: Bank, kind: eventLog, use: primary }
       deployable api1 { platform: elixir design: coreComponents, contexts: [Bank], dataSources: [bankLog], serves: A, port: 8081 }

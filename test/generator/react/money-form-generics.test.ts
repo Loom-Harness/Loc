@@ -24,7 +24,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const system = (totalType: string, design?: string) => `
 system MoneyForm {
   subdomain Ops {
-    context Ops {
+    context Ops with scaffoldHandlers {
       aggregate Invoice with crudish {
         ref: string
         total: ${totalType}
@@ -37,7 +37,7 @@ system MoneyForm {
       }
     }
   }
-  api OpsApi from Ops
+  api OpsApi with scaffoldApi(of: Ops)
   ui Web with scaffold(subdomains: [Ops]) {
     api ops: OpsApi
     page Issue {

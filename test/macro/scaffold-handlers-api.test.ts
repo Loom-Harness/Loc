@@ -59,7 +59,7 @@ const MACRO = `
 const EXPLICIT = `
   system Shop {
     subdomain Sales {
-      context Ordering {
+      context Ordering with scaffoldHandlers {
         aggregate Order {
           status: string
           operation cancel() { status := "cancelled" }
@@ -84,7 +84,7 @@ const EXPLICIT = `
         }
       }
     }
-    api SalesApi from Sales {
+    api SalesApi with scaffoldApi(of: Sales) {
       route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
       route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
       route GET  "/orders"             -> Ordering.ListOrders

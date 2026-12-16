@@ -31,12 +31,12 @@ function runCli(args: string[], cwd: string): { out: string; status: number } {
 
 const model = (fields: string) => `system S {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish { ${fields} }
       repository Orders for Order {}
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
@@ -233,10 +233,10 @@ describe("ddd migrate rebase", () => {
     const twoContexts = (fields: string, invoice: boolean) =>
       model(fields)
         .replace(
-          "  api SalesApi from Sales",
+          "  api SalesApi with scaffoldApi(of: Sales)",
           invoice
-            ? "  subdomain Billing { context Billing { aggregate Invoice with crudish { total: int } repository Invoices for Invoice {} } }\n  api SalesApi from Sales"
-            : "  api SalesApi from Sales",
+            ? "  subdomain Billing { context Billing { aggregate Invoice with crudish { total: int } repository Invoices for Invoice {} } }\n  api SalesApi with scaffoldApi(of: Sales)"
+            : "  api SalesApi with scaffoldApi(of: Sales)",
         )
         .replace(
           "resource st { for: Sales, kind: state, use: pg }",

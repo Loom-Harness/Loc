@@ -6,7 +6,7 @@
 // Validated by the elixir-vanilla-build.yml mix-compile gate.
 system Tasks {
   subdomain Productivity {
-    context Tracker {
+    context Tracker with scaffoldHandlers {
       aggregate Task with crudish {
         title: string
         done: bool
@@ -182,7 +182,7 @@ system Tasks {
       }
     }
   }
-  api TrackerApi from Productivity {
+  api TrackerApi with scaffoldApi(of: Productivity) {
     httpStatus Rejected -> 409
   }
   storage primary { type: postgres }

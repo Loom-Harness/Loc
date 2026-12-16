@@ -18,7 +18,7 @@
 //   - a key freed by a destroy can be taken again.
 system UniqueConflictSystem {
   subdomain Directory {
-    context Directory {
+    context Directory with scaffoldHandlers {
       aggregate Member with crudish {
         email: string
         name: string
@@ -34,7 +34,7 @@ system UniqueConflictSystem {
       repository Listings for Listing {}
     }
   }
-  api DirectoryApi from Directory
+  api DirectoryApi with scaffoldApi(of: Directory)
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   deployable d {

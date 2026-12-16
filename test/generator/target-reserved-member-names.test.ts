@@ -151,7 +151,7 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
         }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: python contexts: [C] dataSources: [st] port: 3000  serves: none }
+        deployable d { platform: python contexts: [C] dataSources: [st] port: 3000 }
       }
     `;
     expect(pyCompileAll(await generateSystemFiles(src))).toEqual([]);
@@ -180,8 +180,7 @@ describe("python: a keyword-named repository read by a handler", () => {
         }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: python contexts: [C] dataSources: [st] port: 3000   serves: none
-}
+        deployable d { platform: python contexts: [C] dataSources: [st] port: 3000 }
       }
     `);
     const handler = [...files].find(([k]) => k.endsWith("app/application/list_by_n.py"))![1];
@@ -308,7 +307,7 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
       }
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
-      deployable d { platform: ${platformSource(p)} contexts: [C] dataSources: [st] port: 3000  serves: none }
+      deployable d { platform: ${platformSource(p)} contexts: [C] dataSources: [st] port: 3000 }
     }
   `;
   it("python / .NET / node", async () => {
@@ -349,7 +348,7 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
 const TS_RESERVED_SRC = `
   system TsReserved {
     subdomain Core {
-      context Things {
+      context Things with scaffoldHandlers {
         valueObject Span {
           yield: int
           label: string
@@ -407,7 +406,7 @@ const TS_RESERVED_SRC = `
       }
     }
 
-    api CoreApi from Core
+    api CoreApi with scaffoldApi(of: Core)
     ui Web with scaffold(subdomains: [Core]) { }
     storage pg { type: postgres }
     resource thingState { for: Things, kind: state, use: pg }
@@ -535,8 +534,7 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
         }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
-}
+        deployable d { platform: node contexts: [C] dataSources: [st] port: 3000 }
       }
     `);
     const find = (suffix: string) => [...files].find(([k]) => k.endsWith(suffix))![1];

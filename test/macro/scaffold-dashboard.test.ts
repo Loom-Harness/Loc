@@ -28,7 +28,7 @@ const system = (
       repository Orders for Order { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp ${uiWith} { api Sales: SalesApi }
@@ -36,8 +36,8 @@ const system = (
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3000 }
 }`;
 
-const WITH_DASHBOARD = system("with scaffoldDashboard");
-const WITHOUT = system("");
+const WITH_DASHBOARD = system("with scaffoldHandlers, scaffoldDashboard");
+const WITHOUT = system("with scaffoldHandlers");
 
 describe("scaffoldDashboard — the projection half", () => {
   it("aggregates in SQL, not by folding rows", async () => {
@@ -135,7 +135,7 @@ describe("scaffoldDashboard — agreement between the halves", () => {
     // tiles follow THEIR field list, not the scaffold's.
     const handWritten = `system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order { code: string  total: money  derived display: string = code }
       repository Orders for Order { }
       projection OrderTotals { placed: int
@@ -143,7 +143,7 @@ describe("scaffoldDashboard — agreement between the halves", () => {
         select placed = count() }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp with scaffold(subdomains: [Sales]) { api Sales: SalesApi }
@@ -161,7 +161,7 @@ describe("scaffoldDashboard — agreement between the halves", () => {
     // A hand-written one wins; re-emitting would be a duplicate declaration.
     const both = `system Shop {
   subdomain Sales {
-    context Orders with scaffoldDashboard {
+    context Orders with scaffoldHandlers, scaffoldDashboard {
       aggregate Order { code: string  derived display: string = code }
       repository Orders for Order { }
       projection OrderTotals { placed: int
@@ -169,7 +169,7 @@ describe("scaffoldDashboard — agreement between the halves", () => {
         select placed = count() }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }

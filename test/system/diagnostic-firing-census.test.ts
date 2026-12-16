@@ -65,7 +65,7 @@ import { COVERED_ELSEWHERE, UNCOVERED } from "./diagnostic-firing-census.data.js
  *  position an `or`-union value reaches a variant `match` in. */
 const unionMatch = (arms: string) => `
 system S {
-  subdomain D { context Shop {
+  subdomain D { context Shop with scaffoldHandlers {
     error NotFound { resource: string }
     error Other { resource: string }
     aggregate Order with crudish {
@@ -74,7 +74,7 @@ system S {
     }
     repository Orders for Order
   } }
-  api ShopApi from D
+  api ShopApi with scaffoldApi(of: D)
   ui WebApp {
     api Shop: ShopApi
     page OrderDetail {
@@ -94,7 +94,7 @@ system S {
 
 const uiWith = (clause: string) => `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
   } }
   ui WebApp with ${clause} { }
@@ -102,7 +102,7 @@ system S {
 
 const repoOnly = (body: string) => `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
 ${body}
   } }
 }`;
@@ -112,11 +112,11 @@ ${body}
  *  and an aggregate with a `money` field to read rows off. */
 const uiPage = (body: string) => `
 system S {
-  subdomain Catalog { context Stock {
+  subdomain Catalog { context Stock with scaffoldHandlers {
     aggregate Item with crudish { sku: string  price: money }
     repository Items for Item
   } }
-  api StockApi from Catalog
+  api StockApi with scaffoldApi(of: Catalog)
   storage pg { type: postgres }
   resource st { for: Stock, kind: state, use: pg }
   deployable api { platform: node contexts: [Stock] dataSources: [st] serves: StockApi port: 8080 }
@@ -135,14 +135,14 @@ system S {
 const deployed = (agg: string) => `
 system P {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
 ${agg}
       repository Orders for Order
     }
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000  serves: none }
+  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000 }
 }`;
 
 /** A frontend SPA deployable that declares no `ui:` — the four
@@ -151,13 +151,13 @@ ${agg}
  *  them per platform (`src/language/fix-hints.ts` → `missingUiFix`). */
 const spaMissingUi = (platform: string) => `
 system P {
-  subdomain D { context Orders {
+  subdomain D { context Orders with scaffoldHandlers {
     aggregate Order with crudish { name: string }
     repository Orders for Order
   } }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000  serves: none }
+  deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000 }
   deployable web { platform: ${platform}${designClauseFor(platform)} targets: api port: 3001 }
 }`;
 
@@ -166,7 +166,7 @@ system P {
  *  `ddd-validator.ts` owns (M-T9.56). */
 const systemScope = (members: string): string => `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
@@ -178,7 +178,7 @@ ${members}
  *  goes on the aggregate itself (`audited`). */
 const aggShape = (modifiers: string, members: string): string => `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing ${modifiers} {
 ${members}
     }
@@ -191,7 +191,7 @@ ${members}
  *  storage is the mismatch under test. */
 const resourced = (resources: string): string => `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
@@ -204,7 +204,7 @@ system S {
  *  members) over a minimal system, for the `traceability.ts` drain. */
 const requirements = (decls: string): string => `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
@@ -215,7 +215,7 @@ ${decls}`;
  *  for the matcher-vocabulary half of the `match.ts` drain (M-T9.56). */
 const matcherTest = (expectStmt: string): string => `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string  total: int }
     repository Things for Thing
     test "matcher" for Thing {
@@ -229,7 +229,7 @@ system S {
  *  fixture is the single member whose TYPE is wrong. */
 const orderTypes = (member: string): string => `
 system P {
-  subdomain D { context Orders {
+  subdomain D { context Orders with scaffoldHandlers {
     valueObject Tag { label: string }
     aggregate Order with crudish {
       name: string
@@ -250,7 +250,7 @@ system S {
   theme {
     ${props}
   }
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
@@ -261,11 +261,11 @@ system S {
  *  `layout` declarations for the slot rules. */
 const uiMembers = (members: string, opts: { layouts?: string } = {}): string => `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
-  api SubApi from Sub
+  api SubApi with scaffoldApi(of: Sub)
 ${opts.layouts ? `  ${opts.layouts}` : ""}
   ui WebApp {
     framework: react
@@ -279,7 +279,7 @@ ${opts.layouts ? `  ${opts.layouts}` : ""}
  *  the defect. */
 const orderOps = (members: string): string => `
 system P {
-  subdomain D { context Orders {
+  subdomain D { context Orders with scaffoldHandlers {
     valueObject Tag { label: string }
     event Bumped { by: int  note: string }
     aggregate Order with crudish {
@@ -321,20 +321,20 @@ function topology(
   return `
 system P {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { name: string }
       repository Orders for Order
     }${
       opts.secondContext
         ? `
-    context Billing {
+    context Billing with scaffoldHandlers {
       aggregate Invoice with crudish { total: int }
       repository Invoices for Invoice
     }`
         : ""
     }
   }
-  api OrdersApi from D
+  api OrdersApi with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }${
     opts.secondContext ? "\n  resource other { for: Billing, kind: state, use: pg }" : ""
@@ -366,14 +366,14 @@ ${extra}
  *  lands on a slot/path the SCAFFOLD also fills, so the fixture needs both. */
 const uiPages = (withClause: string, uiBody: string) => `
 system S {
-  subdomain Sales { context Orders {
+  subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order { code: string  derived display: string = code }
     repository Orders for Order
     workflow ship {
       create(code: string) { precondition code.length > 0 }
     }
   } }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp${withClause} {
@@ -389,11 +389,11 @@ ${uiBody}
  *  describe. */
 const heexUi = (uiBody: string) => `
 system S {
-  subdomain Sales { context Orders {
+  subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order { code: string  derived display: string = code }
     repository Orders for Order
   } }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {
@@ -407,8 +407,8 @@ ${uiBody}
  *  emitter the two `loom.flutter-action-body-unsupported` arms describe. */
 const flutterUi = (uiBody: string) => `
 system S {
-  api A from D
-  subdomain D { context C {
+  api A with scaffoldApi(of: D)
+  subdomain D { context C with scaffoldHandlers {
     error Rejected { reason: string }
     aggregate Order {
       code: string
@@ -439,7 +439,7 @@ function throwKindProbe(opts: {
   return `
 system Probe {
   subdomain Ops {
-    context Work {
+    context Work with scaffoldHandlers {
       enum WorkStatus { Draft, InProgress, Completed }
 
       aggregate WorkOrder {
@@ -489,7 +489,7 @@ ${opts.e2eTest}
     : ""
 }
 
-  api WorkApi from Ops
+  api WorkApi with scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
 
@@ -507,7 +507,7 @@ ${opts.e2eTest}
  *  `create(…): T { … return x }` pairing rules (`loom.workflow-return-*`). */
 const workflowResult = (members: string, header = "") => `
 system S {
-  subdomain D { context Bank {
+  subdomain D { context Bank with scaffoldHandlers {
     aggregate Account with crudish { number: string  balance: int }
     repository Accounts for Account
     event Opened { account: Account id }
@@ -538,12 +538,12 @@ const principalSys = (opts: {
 system P {
 ${opts.user ?? "  user { id: guid  role: string  level: int  nick: string? }"}
 ${opts.extra ?? ""}
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Note with crudish { text: string }
     repository Notes for Note
 ${opts.ctxTest ?? ""}
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
@@ -555,7 +555,7 @@ ${opts.e2e ?? ""}
 const sendModel = (body: string, remote = false): string => `
 system S {
   subdomain M {
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       command Reserve { qty: int }
       command Release { qty: int }
       command Audit { qty: int }
@@ -574,7 +574,7 @@ system S {
         }
       }
     }
-    context Billing {
+    context Billing with scaffoldHandlers {
       command Charge { amount: int }
       commandHandler ChargeHandler(cmd: Charge) { }
     }
@@ -582,8 +582,8 @@ system S {
   storage pg { type: postgres }
   resource os { for: Ordering, kind: state, use: pg }
   resource bs { for: Billing, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Ordering${remote ? "" : ", Billing"}], dataSources: [os${remote ? "" : ", bs"}], port: 3000, serves: none }
-  ${remote ? "deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001, serves: none }" : ""}
+  deployable api { platform: node, contexts: [Ordering${remote ? "" : ", Billing"}], dataSources: [os${remote ? "" : ", bs"}], port: 3000 }
+  ${remote ? "deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001 }" : ""}
 }`;
 
 const FIRING_FIXTURES: Record<string, string> = {
@@ -614,7 +614,7 @@ const FIRING_FIXTURES: Record<string, string> = {
 system S {
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate Org with crudish { name: string  implements tenantRegistry }
     aggregate Note with tenantOwned, crudish { text: string }
     policy { allow crossTenant on Org when currentUser.role == "support"  write Org requires true }
@@ -627,7 +627,7 @@ system S {
 system S {
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate Org with crudish { name: string  implements tenantRegistry }
     aggregate Note with tenantOwned, crudish { text: string }
     policy { allow crossTenant on Org when currentUser.role == "support"  write Org requires true }
@@ -639,7 +639,7 @@ system S {
 system S {
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate Org with crudish { name: string  implements tenantRegistry }
     aggregate Note with tenantOwned, crudish { text: string }
     policy { allow crossTenant on Org when currentUser.role == "support"  write Org requires true }
@@ -652,8 +652,8 @@ system S {
   // `signOut()` on a frontend whose deployable declares no `auth: ui`: no session to end.
   "loom.action-sign-out": `
 system S {
-  subdomain M { context C { aggregate Order with crudish { name: string } } }
-  api A from M
+  subdomain M { context C with scaffoldHandlers { aggregate Order with crudish { name: string } } }
+  api A with scaffoldApi(of: M)
   ui Web {
     framework: react
     api C: A
@@ -697,13 +697,13 @@ system EnumAmbiguity {
 system S {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate Org with crudish { name: string }
     aggregate Note with tenantOwned, crudish { text: string }
     policy { read Note requires true  read Org requires true }
     policy { write Org requires currentUser.isSystem }
   } }
-  api A from M
+  api A with scaffoldApi(of: M)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
@@ -712,16 +712,16 @@ system S {
   // an unknown operation, and an api the page's backend does not serve.
   "loom.api-call-argument": `
 system S {
-  subdomain Notes { context NotesCtx {
+  subdomain Notes { context NotesCtx with scaffoldHandlers {
     aggregate Note with crudish { title: string }
     repository Notes for Note { }
   } }
-  subdomain Tasks { context TasksCtx {
+  subdomain Tasks { context TasksCtx with scaffoldHandlers {
     aggregate Task with crudish { name: string }
     repository Tasks for Task { }
   } }
-  api NotesApi from Notes
-  api TasksApi from Tasks
+  api NotesApi with scaffoldApi(of: Notes)
+  api TasksApi with scaffoldApi(of: Tasks)
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   resource tasksState { for: TasksCtx, kind: state, use: db }
@@ -736,14 +736,14 @@ system S {
   "loom.api-call-principal-unsupported": `
 system S {
   user { id: string  tenantId: string }
-  subdomain Net { context Orgs { aggregate Org with crudish { name: string }  repository Orgs for Org { } } }
-  subdomain Shop { context Sales {
+  subdomain Net { context Orgs with scaffoldHandlers { aggregate Org with crudish { name: string }  repository Orgs for Org { } } }
+  subdomain Shop { context Sales with scaffoldHandlers {
     aggregate Sale with crudish { label: string }
     repository Sales for Sale { }
     event Poked { org: Org id, at: datetime }
     workflow onPoke { org: Org id  create(p: Poked) by p.org { let o = orgs.getOrgById(p.org) } } } }
-  api NetApi from Net
-  api ShopApi from Shop
+  api NetApi with scaffoldApi(of: Net)
+  api ShopApi with scaffoldApi(of: Shop)
   storage pg { type: postgres }
   resource orgState { for: Orgs, kind: state, use: pg }
   resource saleState { for: Sales, kind: state, use: pg }
@@ -754,16 +754,16 @@ system S {
   // An api with no `from`, no `with` macro and no `route` serves nothing.
   "loom.api-call-unknown-operation": `
 system S {
-  subdomain Notes { context NotesCtx {
+  subdomain Notes { context NotesCtx with scaffoldHandlers {
     aggregate Note with crudish { title: string }
     repository Notes for Note { }
   } }
-  subdomain Tasks { context TasksCtx {
+  subdomain Tasks { context TasksCtx with scaffoldHandlers {
     aggregate Task with crudish { name: string }
     repository Tasks for Task { }
   } }
-  api NotesApi from Notes
-  api TasksApi from Tasks
+  api NotesApi with scaffoldApi(of: Notes)
+  api TasksApi with scaffoldApi(of: Tasks)
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   resource tasksState { for: TasksCtx, kind: state, use: db }
@@ -777,11 +777,11 @@ system S {
 `,
   "loom.api-call-unmatched": `
 system S {
-  subdomain Notes { context NotesCtx {
+  subdomain Notes { context NotesCtx with scaffoldHandlers {
     aggregate Note with crudish { title: string }
     repository Notes for Note { }
   } }
-  api NotesApi from Notes
+  api NotesApi with scaffoldApi(of: Notes)
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
@@ -793,16 +793,16 @@ system S {
 `,
   "loom.api-call-unserved": `
 system S {
-  subdomain Notes { context NotesCtx {
+  subdomain Notes { context NotesCtx with scaffoldHandlers {
     aggregate Note with crudish { title: string }
     repository Notes for Note { }
   } }
-  subdomain Tasks { context TasksCtx {
+  subdomain Tasks { context TasksCtx with scaffoldHandlers {
     aggregate Task with crudish { name: string }
     repository Tasks for Task { }
   } }
-  api NotesApi from Notes
-  api TasksApi from Tasks
+  api NotesApi with scaffoldApi(of: Notes)
+  api TasksApi with scaffoldApi(of: Tasks)
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   resource tasksState { for: TasksCtx, kind: state, use: db }
@@ -814,17 +814,18 @@ system S {
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
 `,
+  "loom.api-from-removed": systemScope("  api Ghost from Nowhere"),
   "loom.api-no-surface": systemScope("  api Floating"),
   // A `httpStatus` line on a sent command record may only declare 201.
   "loom.api-status-command-code": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish { name: string }
     repository Ps for P
     command Rename { id: P id  name: string }
     commandHandler RenameHandler(cmd: Rename) { let p = Ps.get(cmd.id) }
   } }
-  api A from M {
+  api A with scaffoldApi(of: M) {
     httpStatus Rename -> 202
     route POST "/ps/{id}/rename" send C.Rename
   }
@@ -835,30 +836,29 @@ system S {
   // A `httpStatus` line naming neither an error nor a sent command record.
   "loom.api-status-unknown": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish { name: string }
     repository Ps for P
   } }
-  api A from M {
+  api A with scaffoldApi(of: M) {
     httpStatus Nothing -> 418
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
 }`,
-  "loom.api-unknown-subdomain": systemScope("  api Ghost from Nowhere"),
   // A second api the base's only backend never lists in `serves:` (#29).
-  "loom.api-unserved": topology("api OrphanApi from D"),
+  "loom.api-unserved": topology("api OrphanApi with scaffoldApi(of: D)"),
 
   // A Loom-authored write (an operation that changes the row, a destroy, a
   // `<Repo>.remove`) of an aggregate whose save precondition refuses it always.
   "loom.api-use-not-a-call": `
 system S {
-  subdomain Notes { context NotesCtx {
+  subdomain Notes { context NotesCtx with scaffoldHandlers {
     aggregate Note with crudish { title: string }
     repository Notes for Note { }
   } }
-  api NotesApi from Notes
+  api NotesApi with scaffoldApi(of: Notes)
   ui Web { page Board { route: "/board"
     use notes = NotesApi
     body: Stack { Text { "x" } } } }
@@ -887,7 +887,7 @@ system S {
   user { id: string  permissions: string[] }
   subdomain Sub {
     permissions { audit }
-    context C {
+    context C with scaffoldHandlers {
       event Deposited { account: Account id, amount: int }
       aggregate Account persistedAs: eventLog {
         balance: int mask unless currentUser.permissions.contains(permissions.audit)
@@ -897,7 +897,7 @@ system S {
       repository Accounts for Account
     }
   }
-  api A from Sub
+  api A with scaffoldApi(of: Sub)
   storage pg { type: postgres }
   resource log { for: C, kind: eventLog, use: pg }
   deployable d { platform: node, contexts: [C], dataSources: [log], serves: A, port: 4000 }
@@ -908,7 +908,7 @@ system S {
   // renderer has no arm for it (it crashed generate before the gate).
   "loom.applier-stmt-invalid": `
 system Ledger {
-  subdomain Core { context Accounts {
+  subdomain Core { context Accounts with scaffoldHandlers {
     event Opened { account: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
       owner: string
@@ -936,11 +936,11 @@ system Ledger {
   // the subject — no frontend can resolve it to an aggregate instance op.
   "loom.async-effect-subject-unsupported": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Order { code: string  operation place() { code := "x" } }
     repository Orders for Order
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     api C: Api
     page OrderDetail {
@@ -985,14 +985,13 @@ system S {
   "loom.auth-dev-login-only": `
 system S {
   user { id: string  role: string }
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 auth: required   serves: none
-}
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 auth: required }
 }`,
 
   // An `oidc { … }` block with no `audience:` — the verifier then validates
@@ -1004,7 +1003,7 @@ system S {
 system S {
   user { id: string }
   auth { oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
   } }
 }`,
@@ -1033,7 +1032,7 @@ system S {
   // A `bytes` with no maximum: the size is part of the type.
   "loom.bytes-max": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     command Upload { blob: bytes }
     commandHandler OnUpload(cmd: Upload) { requires true }
   } }
@@ -1043,17 +1042,17 @@ system S {
   // A `bytes` on a payload record that is not a command or query.
   "loom.bytes-record": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     response Got { blob: bytes(max: 8) }
   } }
 }`,
   // Two processes, two maps: a write in one evicts nothing in the other.
   "loom.cache-in-memory-shared": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { label: string }
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   storage hot { type: inMemory }
   resource cState { for: C, kind: state, use: primary }
@@ -1068,7 +1067,7 @@ system S {
 system S {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Org with crudish { name: string }
     aggregate Share with tenantOwned, crudish { grantee: string }
     aggregate Doc with tenantOwned, crudish { title: string }
@@ -1077,7 +1076,7 @@ system S {
     }
     policy { write Org requires currentUser.isSystem }
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   storage hot { type: inMemory }
   resource cState { for: C, kind: state, use: primary }
@@ -1089,28 +1088,27 @@ system S {
   // the cache: its writes would leave the api's cached answers stale.
   "loom.cache-writer-not-evicting": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { label: string }
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   storage hot { type: redis }
   resource cState { for: C, kind: state, use: primary }
   resource cCache { for: C, kind: cache, use: hot }
   deployable api { platform: node, contexts: [C], dataSources: [cState, cCache], serves: A, port: 3000 }
-  deployable worker { platform: python, contexts: [C], dataSources: [cState], port: 3001, serves: none
-}
+  deployable worker { platform: python, contexts: [C], dataSources: [cState], port: 3001 }
 }
 `,
   // `toBeCached()` needs a by-id api read of an aggregate the target caches;
   // this deployable wires no cache resource.
   "loom.cached-subject-invalid": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { label: string }
     repository Things for Thing
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   deployable api { platform: node, contexts: [C], dataSources: [cState], serves: A, port: 3000 }
@@ -1160,7 +1158,7 @@ system P {
   // A permission query that leaves out an argument a gate reads.
   "loom.can-args": `
 system S {
-  subdomain D { context Orders {
+  subdomain D { context Orders with scaffoldHandlers {
     aggregate Order with crudish { total: int  operation close(n: int) requires n > 0 { total := n } }
     repository Orders for Order
     queryHandler Q(id: Order id): bool { let o = Orders.get(id)  return can o.close() }
@@ -1169,7 +1167,7 @@ system S {
   // A permission query naming an operation the aggregate does not declare.
   "loom.can-operation": `
 system S {
-  subdomain D { context Orders {
+  subdomain D { context Orders with scaffoldHandlers {
     aggregate Order with crudish { total: int  operation close(n: int) { total := n } }
     repository Orders for Order
     queryHandler Q(id: Order id): bool { let o = Orders.get(id)  return can o.open(1) }
@@ -1178,7 +1176,7 @@ system S {
   // A permission query on a value that is not an aggregate.
   "loom.can-receiver": `
 system S {
-  subdomain D { context Orders {
+  subdomain D { context Orders with scaffoldHandlers {
     aggregate Order with crudish { total: int  operation close(n: int) { total := n } }
     repository Orders for Order
     queryHandler Q(id: Order id): bool { let o = Orders.get(id)  let k = 1  return can k.close(1) }
@@ -1187,7 +1185,7 @@ system S {
   "loom.capability-host-invalid": uiWith("auditable"),
   "loom.capability-shadowed-by-macro": `
 capability crudish { note: string }
-system S { subdomain M { context C {
+system S { subdomain M { context C with scaffoldHandlers {
   aggregate Order with crudish { code: string }
 } } }`,
   // An OPTIONAL reference collection: the schema has no optional form of a
@@ -1232,10 +1230,10 @@ system OptRefColl {
   // no longer raises this.
   "loom.component-children-unsupported": `
 system P {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order with crudish { customerId: string }
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   ui WebApp {
     framework: angular
     api C: Api
@@ -1346,11 +1344,11 @@ system P {
   // create route, hook or context function the form would call.
   "loom.create-form-no-create": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Note { text: string }
     repository Notes for Note
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     framework: react
     api C: Api
@@ -1398,7 +1396,7 @@ system P {
   "loom.criterion-retrieval-name-clash": repoOnly(`    aggregate Thing with crudish { name: string }
     repository Things for Thing
     criterion Named(n: string) of Thing = this.name == n
-    retrieval Named(n: string) of Thing { where this.name == n  sort: [name asc] }`),
+    retrieval Named(n: string) of Thing { where: this.name == n  sort: [name asc] }`),
   // A workflow fold constructing an entity part of an aggregate: nothing
   // outside the owning aggregate can hold one (the IR arm; the AST arm — a part
   // TYPE named outside its aggregate — never links, see `ddd-scope.ts`).
@@ -1431,7 +1429,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Invoice with tenantOwned, crudish { amountDue: int }
       aggregate Note with tenantOwned, crudish { text: string }
@@ -1456,7 +1454,7 @@ system S {
 system RtShop {
   user { email: string }
   subdomain Shipping {
-    context Fulfillment {
+    context Fulfillment with scaffoldHandlers {
       aggregate Order with crudish { customerId: string }
       repository Orders for Order { }
       event OrderPlaced crossTenant { order: Order id }
@@ -1465,7 +1463,7 @@ system RtShop {
   }
   storage primary { type: postgres }
   resource st { for: Fulfillment, kind: state, use: primary }
-  api FulfillmentApi from Shipping
+  api FulfillmentApi with scaffoldApi(of: Shipping)
   ui WebApp with scaffold(subdomains: [Shipping]) {
     api Fulfillment: FulfillmentApi
     channel Live: Fulfillment.Lifecycle
@@ -1486,7 +1484,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow crossTenant on Doc }
@@ -1496,11 +1494,11 @@ system S {
 }`,
   "loom.crudish-hard-delete": `
 system HardDelete {
-  subdomain Core { context Ledger {
+  subdomain Core { context Ledger with scaffoldHandlers {
     aggregate Account with softDeletable, crudish { number: string }
     repository Accounts for Account
   } }
-  api LedgerApi from Core
+  api LedgerApi with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Ledger, kind: state, use: pg }
   deployable d { platform: node, contexts: [Ledger], dataSources: [st], serves: LedgerApi, port: 3000 }
@@ -1509,10 +1507,10 @@ system HardDelete {
 system S {
   user { id: guid  role: string }
   auth { oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     api C: Api
     page Home { route: "/" body: Text { currentUser.role } }
@@ -1523,26 +1521,26 @@ system S {
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
   "loom.datasource-context-unlisted": topology(
-    "deployable api2 { platform: node contexts: [Orders] dataSources: [st, other] port: 3002  serves: none }",
+    "deployable api2 { platform: node contexts: [Orders] dataSources: [st, other] port: 3002 }",
     { secondContext: true },
   ),
   "loom.datasource-duplicate": topology(
-    "deployable api2 { platform: node contexts: [Orders] dataSources: [st, st2] port: 3002  serves: none }",
+    "deployable api2 { platform: node contexts: [Orders] dataSources: [st, st2] port: 3002 }",
     { duplicateResource: true },
   ),
   "loom.datasource-multiple-storages": `
 system P {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { name: string }
       repository Orders for Order
     }
-    context Billing {
+    context Billing with scaffoldHandlers {
       aggregate Invoice with crudish { total: int }
       repository Invoices for Invoice
     }
   }
-  api OrdersApi from D
+  api OrdersApi with scaffoldApi(of: D)
   storage pg { type: postgres }
   storage pg2 { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
@@ -1554,11 +1552,11 @@ system P {
 system S {
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain D { context Vault {
+  subdomain D { context Vault with scaffoldHandlers {
     aggregate Secret { body: string  create() { requires currentUser.role == "admin" } }
     repository Secrets for Secret
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Vault, kind: state, use: pg }
   deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required }
@@ -1576,7 +1574,7 @@ system S {
 system S {
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain D { context Ledger {
+  subdomain D { context Ledger with scaffoldHandlers {
     event Opened { account: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
       owner: string
@@ -1586,7 +1584,7 @@ system S {
     repository Accounts for Account
     policy { read Account requires currentUser.role == "admin" }
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Ledger, kind: state, use: pg }
   resource el { for: Ledger, kind: eventLog, use: pg }
@@ -1598,10 +1596,10 @@ system S {
 system S {
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain D { context Vault {
+  subdomain D { context Vault with scaffoldHandlers {
     aggregate Secret { body: string  create() { requires currentUser.role == "admin" } }
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Vault, kind: state, use: pg }
   deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required }
@@ -1609,12 +1607,12 @@ system S {
   "loom.deployable-shares-context": `
 system P {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { name: string }
       repository Orders for Order
     }
   }
-  api OrdersApi from D
+  api OrdersApi with scaffoldApi(of: D)
   storage pg { type: postgres }
   storage pg2 { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
@@ -1633,7 +1631,7 @@ system P {
     { ui: true },
   ),
   "loom.design-pack-ignored": topology(
-    "deployable api2 { platform: node contexts: [Orders] dataSources: [st] design: mantine port: 3002  serves: none }",
+    "deployable api2 { platform: node contexts: [Orders] dataSources: [st] design: mantine port: 3002 }",
   ),
   // Driven with the CLI's disk-backed pack reader (see FIXTURE_HOST_OPTIONS):
   // the path names no directory, so the pack has no `pack.json`.
@@ -1663,11 +1661,11 @@ system P {
   // dispatches a `Msg` case that does not exist.
   "loom.destroy-form-of-unresolved": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Note { text: string }
     repository Notes for Note
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     framework: react
     api C: Api
@@ -1684,12 +1682,12 @@ system S {
   "loom.domain-service-cross-context-read": `
 system S {
   subdomain Sub {
-    context Billing {
+    context Billing with scaffoldHandlers {
       aggregate Customer { name: string }
       repository Customers for Customer
       criterion CustomersByName(name: string) of Customer = this.name == name
     }
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       aggregate Order { ref: string }
       repository Orders for Order
       domainService Naming {
@@ -1731,7 +1729,7 @@ system R {
   // same class body constructs (`Comment._Create(...)` -> CS0119).
   "loom.dotnet-name-collision": `
 system P {
-  subdomain D { context Orders {
+  subdomain D { context Orders with scaffoldHandlers {
     aggregate Order with crudish {
       note: string
       contains lines: Line[]
@@ -1740,7 +1738,7 @@ system P {
     }
     repository Orders for Order
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: dotnet, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
@@ -1753,7 +1751,9 @@ system P {
   "loom.dropdown-no-items": uiPage(`Dropdown { trigger: Text { "Me" }, label: "Account" }`),
   "loom.dunder-field-name": repoOnly(`    aggregate Thing with crudish { __meta__: string }
     repository Things for Thing`),
-  "loom.duplicate-api": systemScope("  api Api from D\n  api Api from D"),
+  "loom.duplicate-api": systemScope(
+    "  api Api with scaffoldApi(of: D)\n  api Api with scaffoldApi(of: D)",
+  ),
   "loom.duplicate-derived": aggShape(
     "",
     "      name: string\n      derived display: string = name\n      derived display: string = name",
@@ -1801,13 +1801,12 @@ system P {
 
   "loom.e2e-body-type-mismatch": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Widget with crudish { code: string  qty: int }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4103, serves: none
-}
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4103 }
   test e2e "t" against d {
     let w = api.widgets.create({ code: "W-1", qty: "not-a-number" })
   }
@@ -1819,14 +1818,13 @@ system S {
   // natural misspelling of `{ ifMatch: 1 }`.
   "loom.e2e-call-options": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Note with versioned, crudish { text: string }
     repository Notes for Note
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100, serves: none
-}
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100 }
   test e2e "t" against d {
     let n = api.notes.create({ text: "a" })
     api.notes.update(n, { text: "b" }, { version: 1 })
@@ -1835,13 +1833,12 @@ system S {
 
   "loom.e2e-missing-required-field": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Widget with crudish { code: string  qty: int }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4102, serves: none
-}
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4102 }
   test e2e "t" against d {
     let w = api.widgets.create({ code: "W-1" })
   }
@@ -1860,7 +1857,7 @@ system S {
 
   "loom.e2e-projection-read-arity": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     event Placed { orderId: Widget id  qty: int }
     aggregate Widget with crudish { code: string }
     projection Board keyed by orderId {
@@ -1871,8 +1868,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104, serves: none
-}
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104 }
   test e2e "t" against d {
     let w = api.widgets.create({ code: "W-1" })
     let bs = api.board.list(w)
@@ -1886,12 +1882,12 @@ system S {
   // wrong slot and renders a literal `undefined` into a URL segment.
   "loom.e2e-routed-handler-arity": `
 system S {
-  subdomain D { context Sales {
+  subdomain D { context Sales with scaffoldHandlers {
     aggregate Order with crudish { code: string }
     repository Orders for Order
     queryHandler Sum(a: int, b: int): int { return a + b }
   } }
-  api A from D { route GET "/sum/{a}/{b}" -> Sales.Sum }
+  api A with scaffoldApi(of: D) { route GET "/sum/{a}/{b}" -> Sales.Sum }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d {
@@ -1917,7 +1913,7 @@ system S {
   // because the diagnostic reads the target deployable's platform.
   "loom.e2e-ui-absence-invalid": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Technician with crudish {
       name: string
       derived display: string = name
@@ -1929,8 +1925,7 @@ system S {
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
-}
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
   deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 
   test e2e "a ui body cannot assert an absence" against webApp {
@@ -1945,7 +1940,7 @@ system S {
   // platform), so it cannot use `repoOnly`.
   "loom.e2e-ui-throw-invalid": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Technician with crudish {
       name: string
       invariant name.length > 0
@@ -1958,8 +1953,7 @@ system S {
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
-}
+  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
   deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 
   test e2e "a ui body cannot pin a status" against webApp {
@@ -1969,10 +1963,10 @@ system S {
 
   "loom.e2e-unaddressable-call": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order with crudish { code: string }
   } }
-  api A from D { }
+  api A with scaffoldApi(of: D) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
@@ -1987,13 +1981,12 @@ system S {
   // test, and the diagnostic cannot be the routing one wearing a new code.
   "loom.e2e-unknown-body-key": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Widget with crudish { code: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4101, serves: none
-}
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4101 }
   test e2e "t" against d {
     let w = api.widgets.create({ kode: "W-1" })
   }
@@ -2001,13 +1994,12 @@ system S {
 
   "loom.e2e-unknown-query-key": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Widget with crudish { code: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104, serves: none
-}
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104 }
   test e2e "t" against d {
     let ws = api.widgets.all({ pgae: 2 })
   }
@@ -2015,13 +2007,12 @@ system S {
 
   "loom.e2e-unknown-response-field": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Widget with crudish { code: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104, serves: none
-}
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4104 }
   test e2e "t" against d {
     let w = api.widgets.create({ code: "W-1" })
     let g = api.widgets.getById(w)
@@ -2040,13 +2031,12 @@ system S {
   // `POST /api/products` — and the emitted suite would POST there anyway.
   "loom.e2e-unrouted-verb": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Product { sku: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100, serves: none
-}
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4100 }
   test e2e "t" against d {
     let p = api.products.create({ sku: "W-1" })
     expect(p.sku).toBe("W-1")
@@ -2058,7 +2048,7 @@ system S {
   // A query handler sending mail: every read repeats it.
   "loom.effect-in-query": `
 system S {
-  subdomain D { context Billing {
+  subdomain D { context Billing with scaffoldHandlers {
     aggregate Invoice with crudish { email: string }
     repository Invoices for Invoice { }
     queryHandler Remind(email: string): int {
@@ -2066,7 +2056,7 @@ system S {
       return 1
     }
   } }
-  api A from D { route GET "/invoices/remind/{email}" -> Billing.Remind }
+  api A with scaffoldApi(of: D) { route GET "/invoices/remind/{email}" -> Billing.Remind }
   storage pg { type: postgres }
   storage box { type: smtp, config: { from: "billing@rm.test" } }
   resource st { for: Billing, kind: state, use: pg }
@@ -2076,7 +2066,7 @@ system S {
   // A command handler sending mail inside its own transaction.
   "loom.effect-in-transaction": `
 system S {
-  subdomain D { context Billing {
+  subdomain D { context Billing with scaffoldHandlers {
     aggregate Invoice with crudish { email: string }
     repository Invoices for Invoice { }
     commandHandler Remind(email: string): int {
@@ -2084,7 +2074,7 @@ system S {
       return 1
     }
   } }
-  api A from D { route POST "/invoices/remind/{email}" -> Billing.Remind }
+  api A with scaffoldApi(of: D) { route POST "/invoices/remind/{email}" -> Billing.Remind }
   storage pg { type: postgres }
   storage box { type: smtp, config: { from: "billing@rm.test" } }
   resource st { for: Billing, kind: state, use: pg }
@@ -2093,7 +2083,7 @@ system S {
 }`,
   "loom.elixir-bound-mutating-call-unsupported": `
 system P {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order with crudish {
       code: string
       operation touch() { code := "t" }
@@ -2114,8 +2104,7 @@ system P {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] port: 4000   serves: none
-}
+  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] port: 4000 }
 }`,
   // F-009: under the RECOMMENDED `denyByDefault`, the synthesised
   // `GET /api/secrets/{id}` carries no gate on any backend and nothing said
@@ -2129,7 +2118,7 @@ system P {
   // cannot fail.
   "loom.elixir-invariant-unenforced": `
 system S {
-  subdomain Shop { context Shop {
+  subdomain Shop { context Shop with scaffoldHandlers {
     aggregate Order {
       label: string
       members: Member id[]
@@ -2141,8 +2130,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents contexts: [Shop] dataSources: [st] port: 4000   serves: none
-}
+  deployable api { platform: elixir design: coreComponents contexts: [Shop] dataSources: [st] port: 4000 }
 }`,
 
   // A guard inside a statement-`match` arm of an operation an elixir
@@ -2150,7 +2138,7 @@ system S {
   // could not be hoisted into the op's `with :ok <- ensure(…)` chain.
   "loom.elixir-match-stmt-unsupported": `
 system P {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order with crudish {
       code: string
       operation annotate(n: string?) {
@@ -2163,8 +2151,7 @@ system P {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] port: 4000   serves: none
-}
+  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] port: 4000 }
 }`,
   "loom.emit-field-missing": orderOps("operation p() { emit Bumped { by: 1 } }"),
   "loom.emit-field-type": orderOps('operation p() { emit Bumped { by: "no", note: "n" } }'),
@@ -2191,7 +2178,7 @@ system P {
   // test/ir/entity-part-param.test.ts.
   "loom.entity-part-param-unsupported": `
 system S {
-  subdomain D { context Ops {
+  subdomain D { context Ops with scaffoldHandlers {
     aggregate Order {
       ref: string
       lines: Line[]
@@ -2268,14 +2255,14 @@ system S {
   "loom.exists-cross-context": `
 system S {
   subdomain M {
-    context C { aggregate Doc with crudish { title: string  filter exists Tag as t where t.label == this.title } }
-    context D { aggregate Tag with crudish { label: string } }
+    context C with scaffoldHandlers { aggregate Doc with crudish { title: string  filter exists Tag as t where t.label == this.title } }
+    context D with scaffoldHandlers { aggregate Tag with crudish { label: string } }
   }
 }`,
   // An `exists` in an operation guard: not a position compiled into a query.
   "loom.exists-outside-query": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate Tag with crudish { label: string }
     aggregate Doc with crudish {
       title: string
@@ -2286,7 +2273,7 @@ system S {
   // An `exists` over the filtered row's own aggregate.
   "loom.exists-unsupported": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate Doc with crudish { title: string  filter exists Doc as d where d.title == this.title }
   } }
 }`,
@@ -2300,7 +2287,7 @@ system S {
   "loom.field-mask-event-broker": `
 system S {
   user { id: string  role: string }
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish {
       name: string
       operation ping(ssn: string) { emit Pinged { p: id, ssn: ssn } }
@@ -2309,7 +2296,7 @@ system S {
     event Pinged { p: P id  ssn: string mask unless currentUser.role == "hr" }
     channel Out { carries: Pinged  delivery: queue  retention: work }
   } }
-  api A from M
+  api A with scaffoldApi(of: M)
   storage pg { type: postgres }
   storage bus { type: kafka }
   resource st { for: C, kind: state, use: pg }
@@ -2321,7 +2308,7 @@ system S {
   "loom.field-mask-event-channel": `
 system S {
   user { id: string  role: string }
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish {
       ssn: string mask unless currentUser.role == "hr"
       operation ping() { emit Pinged { p: id, ssn: ssn } }
@@ -2332,15 +2319,14 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
-}
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
 }`,
   // A part `derived` reading a nested part's masked member: the part's own
   // projection knows only its own masks.
   "loom.field-mask-on-part": `
 system S {
   user { id: string  role: string }
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate T with crudish {
       contains lines: Line[]
       entity Note { text: string  secret: bool mask unless currentUser.role == "hr" }
@@ -2353,36 +2339,33 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
-}
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
 }`,
   // A payload field has no serializer of its own: masks come from the aggregate.
   "loom.field-mask-on-payload": `
 system S {
   user { id: string  role: string }
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish { name: string }
     repository Ps for P
     response PView { name: string mask unless currentUser.role == "hr" }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
-}
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
 }`,
   // A value object has no read boundary of its own, so its field cannot be masked.
   "loom.field-mask-on-value-object": `
 system S {
   user { id: string  role: string }
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     valueObject Addr { city: string mask unless currentUser.role == "hr" }
     aggregate P with crudish { home: Addr }
     repository Ps for P
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
-}
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
 }`,
   "loom.field-mask-principal-without-auth": deployed(`      aggregate Order {
         code: string
@@ -2394,7 +2377,7 @@ system S {
   "loom.field-mask-unique-oracle": `
 system S {
   user { id: string  role: string }
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish {
       ssn: string mask unless currentUser.role == "hr"
       unique (ssn)
@@ -2403,8 +2386,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
-}
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
 }`,
   // A FOURTH of the same shape, found by reading `validateFieldMask` for the
   // `anyBackend` arm rather than trusting `FIELD_MASK_BACKENDS` (which does
@@ -2415,7 +2397,7 @@ system S {
   "loom.field-mask-unsupported": `
 system S {
   user { id: string  role: string }
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Order with crudish {
       code: string
       total: int mask unless currentUser.role == "admin"
@@ -2452,12 +2434,12 @@ system S {
   // call site an empty `SizedBox.shrink()`), so the gate makes the drop honest.
   "loom.flutter-async-effect-unsupported": `
 system P {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order with crudish { customerId: string
       operation reserve(): Order { return this }
     }
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   ui WebApp {
     api C: Api
     component Confirmer(order: Order) {
@@ -2503,8 +2485,8 @@ system P {
   "loom.foreign-name-unqualified": `
 system P {
   subdomain D {
-    context Customers { aggregate Customer with crudish { name: string } }
-    context Orders { aggregate Order with crudish { customer: Customer id } }
+    context Customers with scaffoldHandlers { aggregate Customer with crudish { name: string } }
+    context Orders with scaffoldHandlers { aggregate Order with crudish { customer: Customer id } }
   }
 }`,
   "loom.frame-banner-field": uiMembers('frame: Frame { banner: { left: Text { "x" } } }'),
@@ -2636,7 +2618,7 @@ system P {
   // A second handler for one record, which no route sends.
   "loom.handler-duplicate": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish { name: string }
     repository Ps for P
     command Rename { id: P id  name: string }
@@ -2645,14 +2627,13 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080   serves: none
-}
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 }
 }`,
   // A handler `return` nested in a branch would not stop the statements after
   // it; only a trailing single-row guard may hold one.
   "loom.handler-return-not-last": `
 system S {
-  subdomain D { context Orders {
+  subdomain D { context Orders with scaffoldHandlers {
     aggregate Order with crudish { total: int }
     repository Orders for Order
     queryHandler Q(n: int): int { if n > 0 { return 1 } else { return 2 } }
@@ -2661,7 +2642,7 @@ system S {
   // A command handler that answers a value must declare its result type.
   "loom.handler-return-untyped": `
 system S {
-  subdomain D { context Orders {
+  subdomain D { context Orders with scaffoldHandlers {
     aggregate Order with crudish { total: int }
     repository Orders for Order
     commandHandler C(n: int) { return n }
@@ -2746,16 +2727,16 @@ system S {
   "loom.hosted-type-name-collision": `
 system S {
   subdomain D {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish { qty: int }
       repository Orders for Order
     }
-    context Billing {
+    context Billing with scaffoldHandlers {
       aggregate Order with crudish { amt: int }
       repository BillingOrders for Order
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource s { for: Sales, kind: state, use: pg }
   resource b { for: Billing, kind: state, use: pg }
@@ -2780,7 +2761,7 @@ system S {
   // statement-position conditional.
   "loom.if-stmt-page-body-unsupported": `
 system P {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order with crudish { customerId: string }
   } }
   ui WebApp {
@@ -2797,8 +2778,7 @@ system P {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
-}
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
   deployable app { platform: web design: mantine targets: api ui: WebApp port: 3001 }
 }`,
 
@@ -2847,14 +2827,14 @@ system P {
   // body — the position where it survived all the way into emitted source.
   "loom.integer-literal-imprecise": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish {
       name: string
       derived big: long = 9007199254740993
     }
     repository Things for Thing
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
@@ -2911,10 +2891,10 @@ system ParseName {
   // member would type as a guessed `string`.
   "loom.lambda-param-type-unknown": `
 system P {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order with crudish { customerId: string }
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   ui WebApp {
     api C: Api
     page Home {
@@ -3079,7 +3059,7 @@ system MemberBackstop {
   "loom.migration-enum-value-form": `
 enum Status { Open, Closed }
 ${systemScope("")}
-migration "m" { Status.Draft := Open }`,
+migration "m" { Status.Draft = Open }`,
   "loom.migration-enum-value-unknown": `
 enum Status { Open, Closed }
 ${systemScope("")}
@@ -3087,7 +3067,7 @@ migration "m" { Status.Draft -> Pending }`,
   // A backfill expression outside the SQL-renderable subset: a call.
   "loom.migration-expr-invalid": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate Order with crudish { label: string  code: string }
     repository Orders for Order { }
   } }
@@ -3097,17 +3077,15 @@ migration "fill-code" { Order.code := label.toUpper() }`,
 system S {
   subdomain D1 { context A { aggregate Keep with crudish { name: string }  repository Keeps for Keep } }
   subdomain D2 { context B { aggregate Note with crudish { name: string }  repository Notes for Note } }
-  deployable one { platform: node, contexts: [A], port: 3000, serves: none
-}
-  deployable two { platform: node, contexts: [B], port: 3001, serves: none
-}
+  deployable one { platform: node, contexts: [A], port: 3000 }
+  deployable two { platform: node, contexts: [B], port: 3001 }
 }
 migration "m" { A.Note -> B.Note }`,
   "loom.migration-step-ambiguous": `
 system S {
   subdomain D {
-    context A { aggregate Thing with crudish { name: string }  repository Things for Thing }
-    context B { aggregate Thing with crudish { name: string }  repository Things for Thing }
+    context A with scaffoldHandlers { aggregate Thing with crudish { name: string }  repository Things for Thing }
+    context B with scaffoldHandlers { aggregate Thing with crudish { name: string }  repository Things for Thing }
   }
 }
 migration "m" { Old -> Thing }`,
@@ -3124,13 +3102,13 @@ migration "m" { C.Thing -> Nowhere.Thing }`,
   // (F2-CFE-12).  Angular, Feliz and HEEx render it, so the gate is per-target.
   "loom.modal-controlled-op-form-unsupported": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish {
       name: string
       operation activate() { }
     }
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     framework: react
     api C: Api
@@ -3150,9 +3128,9 @@ system S {
   "loom.model-text-implicit-ambiguous": `
 system S {
   subdomain D {
-    context Alpha { aggregate Widget with crudish { n: int } enum Status { On, Off } }
-    context Beta { aggregate Gadget with crudish { n: int } enum Status { Up, Down } }
-    context Home { aggregate Hub with crudish { s: Status } }
+    context Alpha with scaffoldHandlers { aggregate Widget with crudish { n: int } enum Status { On, Off } }
+    context Beta with scaffoldHandlers { aggregate Gadget with crudish { n: int } enum Status { Up, Down } }
+    context Home with scaffoldHandlers { aggregate Hub with crudish { s: Status } }
   }
   ui WebApp with scaffold(subdomains: [D]) { }
 }`,
@@ -3276,7 +3254,7 @@ system Beta {
     repository Orders for Order`),
   "loom.observe-persistence-unsupported": `
 system P {
-  subdomain D { context Orders {
+  subdomain D { context Orders with scaffoldHandlers {
     event Bumped { by: int }
     aggregate Order with crudish {
       qty: int
@@ -3286,18 +3264,17 @@ system P {
   } }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node { persistence: mikroorm } contexts: [Orders] dataSources: [st] port: 3000   serves: none
-}
+  deployable d { platform: node { persistence: mikroorm } contexts: [Orders] dataSources: [st] port: 3000 }
 }`,
   // `OperationForm { of:, op: }` names no record, so every frontend targets the
   // page's route `:id` — on a route that declares none it submits an empty id.
   "loom.op-form-needs-route-id": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Item with crudish { name: string  operation activate() { } }
     repository Items for Item
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     framework: react
     api C: Api
@@ -3320,7 +3297,7 @@ system OrgCtx {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Books {
+    context Books with scaffoldHandlers {
       aggregate Note crossTenant {
         label: string
         scope: string?
@@ -3333,8 +3310,7 @@ system OrgCtx {
   }
   storage primary { type: postgres }
   resource b { for: Books, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Books], dataSources: [b], port: 3000, serves: none
-}
+  deployable api { platform: node, contexts: [Books], dataSources: [b], port: 3000 }
 }`,
   // M-T3.6 items 3+5 — `organizationContext` has exactly one member, `.orgPath`.
   // Any other shape is refused by name (the operating org's id is not
@@ -3344,7 +3320,7 @@ system OrgCtx {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Books {
+    context Books with scaffoldHandlers {
       aggregate Account with tenantOwned, crudish {
         label: string
         scope: string?
@@ -3358,8 +3334,7 @@ system OrgCtx {
   }
   storage primary { type: postgres }
   resource b { for: Books, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Books], dataSources: [b], auth: required, port: 3000, serves: none
-}
+  deployable api { platform: node, contexts: [Books], dataSources: [b], auth: required, port: 3000 }
 }`,
 
   // Two `CreateForm`s on ONE page, over DIFFERENT aggregates.  React/Svelte
@@ -3370,11 +3345,11 @@ system OrgCtx {
   // the SAME aggregate twice — the fixture uses react, where the shape fires.)
   "loom.page-form-locals-unsupported": `
 system P {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order with crudish { customerId: string }
     aggregate Note with crudish { text: string }
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   ui WebApp {
     api C: Api
     page Home {
@@ -3398,12 +3373,12 @@ system S {
   user { id: string  role: string  permissions: string[] }
   subdomain Warehouse {
     permissions { manage }
-    context Stock {
+    context Stock with scaffoldHandlers {
       aggregate Item with crudish { sku: string }
       repository Items for Item
     }
   }
-  api StockApi from Warehouse
+  api StockApi with scaffoldApi(of: Warehouse)
   storage pg { type: postgres }
   resource st { for: Stock, kind: state, use: pg }
   deployable api {
@@ -3441,10 +3416,10 @@ system S {
   // a third positional is rendered by no design pack (A7's arity half).
   "loom.page-primitive-extra-children": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     framework: react
     api C: Api
@@ -3461,10 +3436,10 @@ system S {
   // without even reaching the message catalog (the named-arg half of A7).
   "loom.page-primitive-unknown-arg": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     framework: react
     api C: Api
@@ -3481,10 +3456,10 @@ system S {
   // borderless text button where a primary action was written.
   "loom.page-primitive-unknown-arg-value": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     framework: react
     api C: Api
@@ -3506,15 +3481,14 @@ system S {
   // The whole-collection read in a paged handler over an event-log aggregate.
   "loom.paged-list-unsupported": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P persistedAs: eventLog with crudish { name: string }
     repository Ps for P
     queryHandler ListPs(): P paged { let r = Ps.all()  return r }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080   serves: none
-}
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 }
 }`,
   // A `paged` queryHandler over a named RETRIEVAL — no backend emits it (item 7
   // of the 2026-09-28 eval-closure review: it used to crash `generate`).
@@ -3536,7 +3510,7 @@ system PagedParam {
 
   "loom.paged-query-handler-shape": `
 system S {
-  subdomain Sales { context Orders {
+  subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order with crudish { code: string  region: string }
     repository Orders for Order
     criterion InRegion(rgn: string) of Order = region == rgn
@@ -3563,42 +3537,40 @@ system S {
   // replaced chevrotain's numbered token-sequence dump.
   "loom.parse-error": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
   ui WebApp with scaffold(subdomains: [Sub]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
   deployable web { platform: reactt, targets: api, ui: WebApp, port: 3001 }
 }`,
   // Only a command or query record may name a field `id`.
   "loom.payload-id-field": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish { name: string }
     repository Ps for P
     payload Note { id: P id  text: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080   serves: none
-}
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 }
 }`,
   // A response record field must name a readable member of its aggregate.
   "loom.payload-response-field": `
 system S {
   user { id: string  role: string }
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish { name: string }
     repository Ps for P
     response PResponse { name: string  nickname: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
-}
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
 }`,
   "loom.persisted-table-collision": repoOnly(`    aggregate Sweep with crudish { at: datetime }
     repository Sweeps for Sweep
@@ -3608,7 +3580,7 @@ system S {
   // reserved `_` namespace.
   "loom.persisted-table-reserved": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate _Ledger with crudish { label: string }
     repository Ledgers for _Ledger { }
   } }
@@ -3624,7 +3596,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       aggregate DocShare with tenantOwned, crudish { doc: Doc id  grantee: string }
@@ -3640,19 +3612,18 @@ system S {
 system S {
   user { id: guid  role: string }
   subdomain D {
-    context A {
+    context A with scaffoldHandlers {
       policy IsAdmin(): bool = currentUser.role == "admin"
       aggregate Foo { n: int  operation bump() requires IsAdmin() { n := n + 1 } }
     }
-    context B {
+    context B with scaffoldHandlers {
       aggregate Bar { n: int  operation bump() requires IsAdmin() { n := n + 1 } }
     }
   }
   storage pg { type: postgres }
   resource st { for: A, kind: state, use: pg }
   resource st2 { for: B, kind: state, use: pg }
-  deployable api { platform: node contexts: [A, B] dataSources: [st, st2] port: 3000 auth: required   serves: none
-}
+  deployable api { platform: node contexts: [A, B] dataSources: [st, st2] port: 3000 auth: required }
 }`,
   // `own` on an aggregate without `auditable`.
   "loom.policy-own-no-creator": `
@@ -3660,7 +3631,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow own on Doc }
@@ -3675,7 +3646,7 @@ system S {
   "loom.policy-read-gate-not-current-user": `
 system S {
   user { id: guid  role: string }
-  subdomain D { context Vault {
+  subdomain D { context Vault with scaffoldHandlers {
     aggregate Secret { body: string  open: bool }
     repository Secrets for Secret
     policy { read Secret requires open == true }
@@ -3687,7 +3658,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate A with tenantOwned, crudish { key: string }
       aggregate B with tenantOwned, crudish { key: string }
@@ -3705,7 +3676,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow on Doc as d where currentUser.role == "admin" }
@@ -3719,7 +3690,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       abstract aggregate Doc inheritanceUsing: sharedTable with tenantOwned { title: string }
       aggregate Memo extends Doc with tenantOwned, crudish { body: string }
@@ -3734,7 +3705,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow share on Doc }
@@ -3748,7 +3719,7 @@ system S {
   "loom.policy-unknown-rule": `
 system S {
   user { id: guid  role: string }
-  subdomain D { context Vault {
+  subdomain D { context Vault with scaffoldHandlers {
     aggregate Secret { body: string }
     repository Secrets for Secret
     policy { view Secret requires true }
@@ -3760,7 +3731,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow local on Doc when currentUser.role == "a" && 1 > 0 }
@@ -3801,7 +3772,7 @@ system AccumOptional {
   // `sum` mismatch fires the same arm.
   "loom.projection-aggregate-type-mismatch": `
 system S {
-  subdomain Sales { context Orders {
+  subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order with crudish { code: string  total: money }
     repository Orders for Order
     projection SalesTotals {
@@ -3810,7 +3781,7 @@ system S {
       select avgTotal = avg(o.total)
     }
   } }
-  api Api from Sales
+  api Api with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: node contexts: [Orders] dataSources: [st] serves: Api port: 3000 }
@@ -3822,7 +3793,7 @@ system S {
   // per-backend — every backend emitted the missing reference.
   "loom.projection-columnless-source": `
 system S {
-  subdomain Sales { context Orders {
+  subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order shape: document, with crudish { code: string  total: int }
     repository Orders for Order
     projection OrderVolume {
@@ -3831,7 +3802,7 @@ system S {
       select revenue = sum(o.total)
     }
   } }
-  api Api from Sales
+  api Api with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: node contexts: [Orders] dataSources: [st] serves: Api port: 3000 }
@@ -3842,11 +3813,11 @@ system S {
   "loom.projection-cross-context-source-unsupported": `
 system S {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  total: int }
       repository Orders for Order { }
     }
-    context Reports {
+    context Reports with scaffoldHandlers {
       projection Codes {
         code: string
         from Order as o
@@ -3854,7 +3825,7 @@ system S {
       }
     }
   }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable api { platform: node contexts: [Orders, Reports] dataSources: [st] serves: Api port: 3000 }
@@ -3870,7 +3841,7 @@ system S {
 system S {
   user { id: guid  org: string }
   tenancy by user.org of Tenant
-  subdomain Sales { context Orders {
+  subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Tenant with tenantRegistry, crudish { slug: string }
     aggregate Order shape: document, with tenantOwned, softDeletable, crudish { code: string }
     repository Tenants for Tenant
@@ -3882,7 +3853,7 @@ system S {
     }
     policy { write Tenant requires currentUser.isSystem }
   } }
-  api Api from Sales
+  api Api with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: node contexts: [Orders] dataSources: [st] serves: Api port: 3000 auth: required }
@@ -3903,7 +3874,7 @@ system NoStart {
   // A projection joining a context of another subdomain (row 504).
   "loom.projection-foreign-source": `
 system P {
-  subdomain A { context Customers { aggregate Customer with crudish { name: string } } }
+  subdomain A { context Customers with scaffoldHandlers { aggregate Customer with crudish { name: string } } }
   subdomain B {
     context Reports {
       projection Names { n: int  from Customers.Customer as c  select n = count() }
@@ -4004,7 +3975,7 @@ system P {
   // `provenanced` on an entity part's field: lineage lives on the root only.
   "loom.provenanced-part-field": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate Cart with crudish { label: string  contains lines: Line[]  entity Line { qty: int provenanced } }
     repository Carts for Cart { }
   } }
@@ -4027,7 +3998,7 @@ system P { context Orders { aggregate Order with crudish { c: CurrencyCode } } }
 system S {
   user { id: string  role: string }
   subdomain D {
-    context C {
+    context C with scaffoldHandlers {
       aggregate N with crudish { t: string }
       repository Ns for N
       payload QueueStats { depth: int }
@@ -4037,7 +4008,7 @@ system S {
       }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   storage mq { type: rabbitmq }
   resource st { for: C, kind: state, use: pg }
@@ -4049,7 +4020,7 @@ system ReactorGate {
   user { id: guid  permissions: string[] }
   subdomain D {
     permissions { close }
-    context Ord {
+    context Ord with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         done: bool
@@ -4075,7 +4046,7 @@ system ReactorGate {
   // stays quiet and this fixture isolates the missing-starter cause.
   "loom.reactor-without-starter": `
 system S {
-  subdomain D { context Ops {
+  subdomain D { context Ops with scaffoldHandlers {
     aggregate Order { ref: string }
     repository Orders for Order
     event OrderPaid { order: Order id }
@@ -4087,42 +4058,11 @@ system S {
     }
   } }
 }`,
-  // Written with `=` on purpose: this fixture proves the old backfill spelling is refused.
-  "loom.removed-backfill-equals":
-    "system S { subdomain M { context C {\n" +
-    "  aggregate Order { code: string  label: string }\n" +
-    "} } }\n" +
-    'migration "fill-code" { Order.code = label }',
-
-  // Written with `eventSourced` on purpose: this fixture proves the old spelling is refused.
-  "loom.removed-event-sourced":
-    "system S { subdomain M { context C {\n" +
-    "  aggregate Order { code: string }\n" +
-    "  workflow Tally eventSourced {\n    count: int\n  }\n} } }",
-
-  // The dropped spelling still parses so the error lands on the keyword; the old
-  // spelling (`where:`) is the point of this fixture, so keep it as written.
-  "loom.removed-retrieval-where-colon":
-    "system S { subdomain M { context C {\n" +
-    "  aggregate Order { code: string }\n" +
-    '  retrieval ByCode of Order { where: code == "a" }\n} } }',
-
-  // The `|` union spelling is the point of this fixture, so keep it as written.
-  "loom.removed-union-bar":
-    "system S { subdomain M { context C {\n" +
-    "  payload A { x: int }\n  payload B { y: int }\n" +
-    "  payload U = A | B\n} } }",
-
-  // Likewise `valueobject` stays as written.
-  "loom.removed-valueobject":
-    "system S { subdomain M { context C {\n" +
-    "  valueobject Cost { amount: decimal }\n  aggregate Order { code: string }\n} } }",
-
   // `all(…)` over an inline predicate rather than a criterion / retrieval
   // reference.
   "loom.repo-all-arg": `
 system S {
-  subdomain Sales { context Orders {
+  subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order with crudish { code: string  region: string }
     repository Orders for Order
     criterion ActiveOrder of Order = region != ""
@@ -4136,7 +4076,7 @@ system S {
   "loom.repo-find-retrieval": repoOnly(`    aggregate Order with crudish { code: string }
     repository Orders for Order
     criterion ByCode(c: string) of Order = this.code == c
-    retrieval Coded(c: string) of Order { where ByCode(c)  sort: [code desc] }
+    retrieval Coded(c: string) of Order { where: ByCode(c)  sort: [code desc] }
     workflow w { create(c: string) { if let o = Orders.find(Coded(c)) { } } }`),
   // `get` takes an id; a criterion read is `find`.
   "loom.repo-get-criterion": repoOnly(`    aggregate Order with crudish { code: string }
@@ -4156,7 +4096,7 @@ system S {
   "loom.repo-sort-placement": repoOnly(`    aggregate Order with crudish { code: string }
     repository Orders for Order
     criterion ByCode(c: string) of Order = this.code == c
-    retrieval Coded(c: string) of Order { where ByCode(c) }
+    retrieval Coded(c: string) of Order { where: ByCode(c) }
     workflow w { create(c: string) { let xs = Orders.all(Coded(c), sort: [code desc], page: { limit: 5 }) } }`),
   // A repository read by a name no contract verb spells.
   "loom.repo-unknown-read": repoOnly(`    aggregate Order with crudish { code: string }
@@ -4170,7 +4110,7 @@ system S {
   // backends render verbatim into a class that binds no repository.
   "loom.repository-access-outside-workflow": `
 system S {
-  subdomain Sub { context Ops {
+  subdomain Sub { context Ops with scaffoldHandlers {
     aggregate Technician { name: string }
     repository Technicians for Technician
     aggregate Job {
@@ -4213,7 +4153,7 @@ system S {
   // `ship` names both the create's precondition and the operation.
   "loom.requirement-target-ambiguous": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order {
       total: int
       create(total: int) { precondition ship: total > 0 }
@@ -4255,14 +4195,13 @@ testCase T12 verifies R12 { covers [ D.C.Order.ship ] }`,
   // heuristically from the compose host instead.
   "loom.reserved-not-emitted": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
   storage pg { type: postgres, connection: env("DB_URL") }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
-}
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
 }`,
 
   // Three rules, nine sites: the kind must suit the storage's type, a knob
@@ -4283,7 +4222,7 @@ system S {
   // the fixture discriminating rather than incidental.
   "loom.resource-missing-capability": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Doc with crudish { name: string }
     repository Docs for Doc
     workflow W {
@@ -4294,8 +4233,7 @@ system S {
   storage files { type: localDisk }
   resource st { for: C, kind: state, use: pg }
   resource Blobs { for: C, kind: objectStore, use: files }
-  deployable api { platform: node contexts: [C] dataSources: [st, Blobs] port: 3000   serves: none
-}
+  deployable api { platform: node contexts: [C] dataSources: [st, Blobs] port: 3000 }
 }`,
 
   // A resource handle is ambient over the whole context, but only the
@@ -4303,14 +4241,14 @@ system S {
   // resource client in scope — a domainService body is rejected too.
   "loom.resource-op-outside-workflow": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing {
       name: string
       operation archive() { files.put("t/" + this.name, this.name) }
     }
     repository Things for Thing
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   storage pg { type: postgres }
   storage blobs { type: s3, config: { bucket: "b" } }
   resource st { for: C, kind: state, use: pg }
@@ -4328,7 +4266,7 @@ system S {
 system S {
   user { id: string  role: string }
   subdomain D {
-    context C {
+    context C with scaffoldHandlers {
       aggregate N with crudish { t: string }
       repository Ns for N
       policy { read jobs requires currentUser.role == "agent" }
@@ -4339,7 +4277,7 @@ system S {
       }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   storage mq { type: rabbitmq }
   resource st { for: C, kind: state, use: pg }
@@ -4349,14 +4287,14 @@ system S {
   "loom.retrieval-where-column-column":
     repoOnly(`    aggregate Thing with crudish { name: string  other: string }
     repository Things for Thing
-    retrieval Same() of Thing { where name == other }`),
+    retrieval Same() of Thing { where: name == other }`),
 
   "loom.retrieval-where-unknown-field": repoOnly(`    aggregate Thing with crudish {
       name: string
       derived shouty: string = name
     }
     repository Things for Thing
-    retrieval Loud() of Thing { where this.shouty == "X" }`),
+    retrieval Loud() of Thing { where: this.shouty == "X" }`),
   "loom.return-missing": orderOps("operation bad(): int { if total > 0 { return 1 } }"),
   // Every other callable with a declared result type: an operation here; the
   // domain-service operation and handler arms share the check.
@@ -4365,14 +4303,14 @@ system S {
   // A binding block names a field the record does not declare.
   "loom.route-send-binding": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish { name: string }
     repository Ps for P
     command Rename { id: P id  name: string }
     commandHandler RenameHandler(cmd: Rename) { let p = Ps.get(cmd.id) }
 
   } }
-  api A from M {
+  api A with scaffoldApi(of: M) {
     route POST "/ps/{id}/rename" send C.Rename { nope: header "X-Nope" }
   }
   storage pg { type: postgres }
@@ -4382,13 +4320,13 @@ system S {
   // A sent record no handler catches.
   "loom.route-send-handler": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish { name: string }
     repository Ps for P
     command Rename { id: P id  name: string }
 
   } }
-  api A from M {
+  api A with scaffoldApi(of: M) {
     route POST "/ps/{id}/rename" send C.Rename
   }
   storage pg { type: postgres }
@@ -4398,14 +4336,14 @@ system S {
   // A path placeholder naming no field of the sent record.
   "loom.route-send-placeholder": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish { name: string }
     repository Ps for P
     command Rename { id: P id  name: string }
     commandHandler RenameHandler(cmd: Rename) { let p = Ps.get(cmd.id) }
 
   } }
-  api A from M {
+  api A with scaffoldApi(of: M) {
     route POST "/ps/{pid}/rename" send C.Rename
   }
   storage pg { type: postgres }
@@ -4415,12 +4353,12 @@ system S {
   // A route sends a record its context does not declare.
   "loom.route-send-record": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish { name: string }
     repository Ps for P
 
   } }
-  api A from M {
+  api A with scaffoldApi(of: M) {
     route POST "/ps/{id}/rename" send C.Missing
   }
   storage pg { type: postgres }
@@ -4533,7 +4471,7 @@ system S {
 system S {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Invoice with tenantOwned, crudish { label: string }
     aggregate Org with crudish { name: string }
     repository Invoices for Invoice
@@ -4554,7 +4492,7 @@ system S {
 system S {
   user { id: string  role: string }
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Lead with crudish {
         name: string
         operation nudge() { emit Nudged { lead: id } }
@@ -4578,36 +4516,28 @@ system S {
 system S {
   subdomain M {
     sensitivity { phi }
-    context C {
+    context C with scaffoldHandlers {
       aggregate Person with crudish { ssn: string sensitive(pii) internal }
     }
   }
 }`,
   "loom.serves-context-unhosted": `
 system S {
-  subdomain A { context Ca { aggregate Foo with crudish { name: string } repository Foos for Foo } }
+  subdomain A { context Ca with scaffoldHandlers { aggregate Foo with crudish { name: string } repository Foos for Foo } }
   subdomain B { context Cb { aggregate Bar with crudish { name: string } repository Bars for Bar } }
-  api AApi from A
+  api AApi with scaffoldApi(of: A)
   storage pg { type: postgres }
   resource caState { for: Ca, kind: state, use: pg }
   resource cbState { for: Cb, kind: state, use: pg }
   deployable be { platform: node contexts: [Cb] dataSources: [cbState] serves: AApi port: 3000 }
-  deployable ab { platform: node contexts: [Ca] dataSources: [caState] port: 3001   serves: none
-}
+  deployable ab { platform: node contexts: [Ca] dataSources: [caState] port: 3001 }
 }`,
   "loom.serves-duplicate-api": topology(
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st] serves: [OrdersApi, OrdersApi] port: 3002 }",
   ),
-  "loom.serves-none-with-apis": topology(
-    "deployable api2 { platform: node contexts: [Orders] dataSources: [st] serves: none serves: OrdersApi port: 3002 }",
-  ),
   "loom.serves-on-frontend": topology(
     "deployable web { platform: web design: mantine targets: api ui: WebApp serves: OrdersApi port: 3001 }",
     { ui: true },
-  ),
-  "loom.serves-required": topology(
-    "deployable api2 { platform: node contexts: [Billing] dataSources: [other] port: 3002 }",
-    { secondContext: true },
   ),
   // Two apis scaffolding one subdomain, served by the deployable hosting it.
   "loom.serves-route-duplicate": `
@@ -4639,7 +4569,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       aggregate DocShare with tenantOwned, crudish { doc: Doc id  grantee: string }
@@ -4656,12 +4586,12 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context A {
+    context A with scaffoldHandlers {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       aggregate Doc with tenantOwned, shareable, crudish { title: string }
       policy { write Org requires currentUser.role == "admin" }
     }
-    context B {
+    context B with scaffoldHandlers {
       projection DocCount {
         n: int
         from Doc as d
@@ -4671,10 +4601,8 @@ system S {
   }
   storage pg { type: postgres }
   resource a { for: A, kind: state, use: pg }
-  deployable da { platform: node, contexts: [A], dataSources: [a], port: 3000, auth: required, serves: none
-}
-  deployable db { platform: node, contexts: [B], port: 3001, auth: required, serves: none
-}
+  deployable da { platform: node, contexts: [A], dataSources: [a], port: 3000, auth: required }
+  deployable db { platform: node, contexts: [B], port: 3001, auth: required }
 }`,
   "loom.shareable-no-tenancy": `
 context C {
@@ -4686,7 +4614,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Doc with shareable, crudish { title: string }
       policy { write Org requires currentUser.role == "admin" }
@@ -4698,10 +4626,10 @@ system S {
   // whose children it can render; in a PAGE body it is an unbound reference.
   "loom.slot-outside-component": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     framework: react
     api C: Api
@@ -4744,7 +4672,7 @@ system S {
   // evaluate it against.
   "loom.stamp-reads-aggregate-unsupported": `
 system P {
-  subdomain D { context Orders {
+  subdomain D { context Orders with scaffoldHandlers {
     aggregate Order shape: document with crudish {
       qty: int
       total: int managed
@@ -4753,7 +4681,7 @@ system P {
     }
     repository Orders for Order
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
@@ -4765,24 +4693,23 @@ system P {
   // A storage type the sourceType registry does not know.
   "loom.storage-type-unknown": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
   storage pg { type: postgress }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
-}
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
 }`,
   // A store field's default is evaluated when the store is created, so on the
   // JS-family store renderer it must be a constant: a call is refused.
   "loom.store-init-not-constant": `
 system S {
-  subdomain Catalog { context Stock {
+  subdomain Catalog { context Stock with scaffoldHandlers {
     aggregate Item with crudish { sku: string }
     repository Items for Item
   } }
-  api StockApi from Catalog
+  api StockApi with scaffoldApi(of: Catalog)
   storage pg { type: postgres }
   resource st { for: Stock, kind: state, use: pg }
   deployable api { platform: node contexts: [Stock] dataSources: [st] serves: StockApi port: 8080 }
@@ -4806,11 +4733,11 @@ system S {
   // is refused for the same reason the bare record is.
   "loom.store-lifetime-target-unsupported": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     valueObject Cost { amount: int  currency: string }
     aggregate Thing with crudish { name: string }
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     framework: feliz
     api C: Api
@@ -4825,10 +4752,10 @@ system S {
 
   "loom.sub-primitive-misplaced": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     framework: react
     api C: Api
@@ -4845,10 +4772,10 @@ system S {
   // this the shape the simplest hand-written paged table lands in (M-T1.1).
   "loom.table-filter-server-paged": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     framework: react
     api C: Api
@@ -4870,11 +4797,11 @@ system S {
   // (no JS runtime, so no TanStack row model).
   "loom.target-unsupported": `
 system GridOnFlutter {
-  subdomain Sales { context Orders {
+  subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Customer with crudish { name: string }
     repository Customers for Customer
   } }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {
@@ -4899,7 +4826,7 @@ system S {
   user { id: guid  orgId: string }
   auth { enforcement: opt  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   tenancy by user.orgId of Org
-  subdomain Ops { context Work {
+  subdomain Ops { context Work with scaffoldHandlers {
     aggregate Org with crudish { name: string }
     aggregate WorkOrder with tenantOwned, crudish { ref: string  amount: money }
     repository Orgs for Org
@@ -4911,7 +4838,7 @@ system S {
     }
     policy { write Org requires currentUser.isSystem }
   } }
-  api Api from Ops
+  api Api with scaffoldApi(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
   deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required }
@@ -4923,7 +4850,7 @@ system S {
 system S {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     event Paid { acct: Acct id, amount: int }
     aggregate Org with crudish { name: string }
     aggregate Acct with tenantOwned, crudish {
@@ -4944,7 +4871,7 @@ system S {
     }
     policy { write Org requires currentUser.isSystem }
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
@@ -4957,7 +4884,7 @@ system S {
 system S {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
-  subdomain Fleet { context Vehicles {
+  subdomain Fleet { context Vehicles with scaffoldHandlers {
     aggregate Org with crudish { title: string }
     abstract aggregate Vehicle with tenantOwned { name: string }
     aggregate Car extends Vehicle crossTenant with crudish { doors: int }
@@ -4965,7 +4892,7 @@ system S {
     repository Orgs for Org
     policy { write Org requires currentUser.isSystem }
   } }
-  api Api from Fleet
+  api Api with scaffoldApi(of: Fleet)
   storage pg { type: postgres }
   resource st { for: Vehicles, kind: state, use: pg }
   deployable d { platform: node contexts: [Vehicles] dataSources: [st] serves: Api port: 3000 auth: required }
@@ -4977,7 +4904,7 @@ system S {
 system S {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     event Paid { acct: Acct id, amount: int }
     aggregate Org with crudish { name: string }
     aggregate Acct with tenantOwned, crudish {
@@ -4998,7 +4925,7 @@ system S {
     }
     policy { write Org requires currentUser.isSystem }
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
@@ -5009,12 +4936,12 @@ system S {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context A {
+    context A with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Invoice with tenantOwned, crudish { number: string }
       policy { write Org requires currentUser.isSystem }
     }
-    context B {
+    context B with scaffoldHandlers {
       aggregate Claim with tenantOwned, crudish { invoice: Invoice id }
     }
   }
@@ -5029,11 +4956,11 @@ system S {
 system S {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
-  subdomain Ops { context Work {
+  subdomain Ops { context Work with scaffoldHandlers {
     aggregate Org with crudish { name: string }
     repository Orgs for Org
   } }
-  api Api from Ops
+  api Api with scaffoldApi(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
   deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required }
@@ -5050,7 +4977,7 @@ system S {
   user { id: string  tenantId: string  email: string? }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Member with tenantOwned, tenantMembership { }
       policy { write Org requires currentUser.tenantId == "root" }
@@ -5069,7 +4996,7 @@ system S {
   user { id: string  tenantId: string  email: string? }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       policy Readers(): bool = currentUser.email != null
       aggregate Member with tenantMembership(profileReaders: Readers) { }
@@ -5089,8 +5016,7 @@ system Billder {
   }
   storage primary { type: postgres }
   resource b { for: Accounts, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Accounts], dataSources: [b], auth: required, port: 3000, serves: none
-}
+  deployable api { platform: node, contexts: [Accounts], dataSources: [b], auth: required, port: 3000 }
 }`,
   // `as tenant` in a reaction to a tenant event.
   "loom.tenant-scope-outside-tenantless": `
@@ -5098,7 +5024,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Invoice with tenantOwned, crudish { amountDue: int }
       aggregate Note with tenantOwned, crudish { text: string }
@@ -5127,7 +5053,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Invoice with tenantOwned, crudish { amountDue: int }
       aggregate Note with tenantOwned, crudish { text: string }
@@ -5156,7 +5082,7 @@ system S {
   "loom.tenant-scope-without-tenancy": `
 system S {
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Plan with crudish {
         code: string
         operation reprice() { emit Repriced { plan: this.id } }
@@ -5180,7 +5106,7 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Invoice with tenantOwned, crudish { amountDue: int }
       aggregate Note with tenantOwned, crudish { text: string }
@@ -5231,14 +5157,14 @@ system TestVocab {
   // A `toThrow` over a value, which is read and never called.
   "loom.test-throw-not-a-call": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Box with crudish {
       size: int = 1
       test "t" { let n = 5  expect(n).toThrow() }
     }
     repository Boxes for Box { }
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -5247,7 +5173,7 @@ system S {
   // returns: nothing on its path throws.
   "loom.test-throw-returned-error": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     error Closed { reason: string }
     aggregate Box with crudish {
       status: string = "open"
@@ -5260,7 +5186,7 @@ system S {
     }
     repository Boxes for Box { }
   } }
-  api A from D { httpStatus Closed -> 409 }
+  api A with scaffoldApi(of: D) { httpStatus Closed -> 409 }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -5269,7 +5195,7 @@ system S {
   // invariant on a target whose unit tier runs a pure core.
   "loom.test-throw-unsupported": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Box shape: document, with crudish {
       size: int = 1
       invariant size > 0
@@ -5278,7 +5204,7 @@ system S {
     }
     repository Boxes for Box { }
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -5296,11 +5222,11 @@ system S {
   theme {
     fontFamily: "Helvetica Neue, sans-serif"
   }
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   ui W with scaffold(subdomains: [D]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -5319,11 +5245,11 @@ system S {
   theme {
     primary: "#3b82f6"
   }
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   ui W with scaffold(subdomains: [D]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -5343,7 +5269,7 @@ system TimerTenant {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Ops {
-    context Jobs {
+    context Jobs with scaffoldHandlers {
       aggregate Sweep crossTenant { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       aggregate Job with tenantOwned, crudish {
@@ -5376,12 +5302,12 @@ system TimerTenant {
   // `renderDartToastMessage`.
   "loom.toast-message-unsupported": `
 system P {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order with crudish { customerId: string }
     event OrderPlaced { order: Order id, at: datetime }
     channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   ui WebApp {
     api C: Api
     channel Live: C.Lifecycle
@@ -5398,11 +5324,11 @@ system P {
   // must be an integer literal for the e2e renderer to pin it.
   "loom.tothrow-status-not-int": `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
@@ -5413,7 +5339,7 @@ system S {
   // A response record typed onto a stored aggregate field.
   "loom.transport-type-position": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     response Ok { n: int }
     aggregate Doc with crudish { title: string  last: Ok }
   } }
@@ -5422,16 +5348,16 @@ system S {
   // serve (eval-closure #18): parsed clean, then failed on generated pages.
   "loom.ui-aggregate-unserved": `
 system S {
-  subdomain One { context A {
+  subdomain One { context A with scaffoldHandlers {
     aggregate Alpha with crudish { code: string }
     repository Alphas for Alpha
   } }
-  subdomain Two { context B {
+  subdomain Two { context B with scaffoldHandlers {
     aggregate Beta with crudish { label: string }
     repository Betas for Beta
   } }
-  api OneApi from One
-  api TwoApi from Two
+  api OneApi with scaffoldApi(of: One)
+  api TwoApi with scaffoldApi(of: Two)
   ui U with scaffold(subdomains: [One, Two]) { }
   storage pg { type: postgres }
   resource aState { for: A, kind: state, use: pg }
@@ -5477,7 +5403,7 @@ system S {
   ),
   "loom.ui-binding-source-not-serving": topology(
     `
-  deployable plain { platform: node contexts: [Orders] dataSources: [st] port: 3002  serves: none }
+  deployable plain { platform: node contexts: [Orders] dataSources: [st] port: 3002 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: plain } port: 3001 }`,
     { ui: true, uiApiParam: true },
   ),
@@ -5491,15 +5417,14 @@ system S {
   ),
   "loom.ui-binding-unmountable-platform": `
 system P {
-  subdomain D { context Orders {
+  subdomain D { context Orders with scaffoldHandlers {
     aggregate Order with crudish { name: string }
     repository Orders for Order
   } }
   ui WebApp { }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node contexts: [Orders] dataSources: [st] ui: WebApp port: 3000   serves: none
-}
+  deployable api { platform: node contexts: [Orders] dataSources: [st] ui: WebApp port: 3000 }
 }`,
   "loom.ui-body-feature-unsupported": flutterUi(
     `    page Detail(id: Order id) {
@@ -5547,13 +5472,13 @@ system P {
   ),
   "loom.ui-event-single-replica": `
 system S {
-  subdomain Shipping { context Fulfillment {
+  subdomain Shipping { context Fulfillment with scaffoldHandlers {
     aggregate Order { customerId: string }
     repository Orders for Order { }
     event OrderPlaced { order: Order id }
     channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
   } }
-  api FulfillmentApi from Shipping
+  api FulfillmentApi with scaffoldApi(of: Shipping)
   ui WebApp {
     api Fulfillment: FulfillmentApi
     channel Orders: Fulfillment.Lifecycle
@@ -5569,14 +5494,17 @@ system S {
       body: QueryView { of: Order.findAllByByCode(), loading: Text { "l" }, error: Text { "e" }, empty: Text { "n" }, data: rows => Text { "x" } }
     }`,
   )
-    .replace("context Orders {", "context Orders with scaffoldPaged(of: ByCode) {")
+    .replace(
+      "context Orders with scaffoldHandlers {",
+      "context Orders with scaffoldHandlers, scaffoldPaged(of: ByCode) {",
+    )
     .replace(
       "repository Orders for Order",
       "repository Orders for Order\n    criterion ByCode(code: string) of Order = this.code == code",
     )
     .replace(
-      "api SalesApi from Sales",
-      "api SalesApi with scaffoldPagedApi(of: ByCode) from Sales",
+      "api SalesApi with scaffoldApi(of: Sales)",
+      "api SalesApi with scaffoldApi(of: Sales), scaffoldPagedApi(of: ByCode)",
     ),
   "loom.ui-function-duplicate": uiMembers(
     'function f(x: int): int extern from "./f"\n    function f(x: int): int extern from "./f"',
@@ -5591,10 +5519,10 @@ system S {
   "loom.ui-gate-expr-unsupported": `
 system P {
   user { id: guid  role: string }
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order with crudish { customerId: string }
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   ui WebApp {
     api C: Api
     page Home {
@@ -5614,11 +5542,11 @@ system P {
   // — a backend-only system never reaches the id-reference walk.
   "loom.ui-id-ref-unknown-aggregate": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Order with crudish { code: string  buyer: Ghost id }
     repository Orders for Order
   } }
-  api A from Sub
+  api A with scaffoldApi(of: Sub)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui W { api Sales: A }
@@ -5639,16 +5567,16 @@ system S {
   // handle's api module is never written and the bundle does not typecheck.
   "loom.ui-multi-backend-unsupported": `
 system S {
-  subdomain One { context A {
+  subdomain One { context A with scaffoldHandlers {
     aggregate Alpha with crudish { code: string  derived display: string = code }
     repository Alphas for Alpha
   } }
-  subdomain Two { context B {
+  subdomain Two { context B with scaffoldHandlers {
     aggregate Beta with crudish { label: string  derived display: string = label }
     repository Betas for Beta
   } }
-  api OneApi from One
-  api TwoApi from Two
+  api OneApi with scaffoldApi(of: One)
+  api TwoApi with scaffoldApi(of: Two)
   ui U {
     api O: OneApi
     api T: TwoApi
@@ -5712,12 +5640,12 @@ system S {
   // this rule is for — hence a channel param colliding with an api param.
   "loom.ui-param-duplicate": `
 system P {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order with crudish { customerId: string }
     event OrderPlaced { order: Order id, at: datetime }
     channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   ui WebApp {
     api Live: Api
     channel Live: C.Lifecycle
@@ -5730,11 +5658,11 @@ system P {
   // not, and the read used to become the unfiltered list on Phoenix.
   "loom.ui-read-unresolved": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Product with crudish { name: string }
     repository Products for Product
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     framework: react
     api C: Api
@@ -5754,10 +5682,10 @@ system S {
   // shared walker / Feliz update renderer abort `ddd generate system`.
   "loom.ui-this-unbound": `
 system P {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order with crudish { customerId: string }
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   ui WebApp {
     api C: Api
     page Home {
@@ -5846,7 +5774,7 @@ system TpcUnique {
   // a business rule that can never fire (python/elixir compile it happily).
   "loom.unknown-primitive-member": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Cover with crudish {
       limit: money
       invariant limit.amount > 0
@@ -5857,7 +5785,7 @@ system S {
   "loom.unknown-user-claim": `
 system S {
   user { id: string  role: string }
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Widget with crudish {
       name: string
       operation touch() { requires currentUser.totallyBogusField == "x" }
@@ -5877,10 +5805,10 @@ system S {
   // the content silently disappears on all six frontends (A17).
   "loom.unresolved-page-ref": `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
   } }
-  api Api from Sub
+  api Api with scaffoldApi(of: Sub)
   ui WebApp {
     framework: react
     api C: Api
@@ -5896,8 +5824,8 @@ system S {
   // refuses it.
   "loom.unresolved-type": `
 system S {
-  subdomain M { context C { aggregate Doc with crudish { title: string } repository Docs for Doc { } } }
-  api A from M
+  subdomain M { context C with scaffoldHandlers { aggregate Doc with crudish { title: string } repository Docs for Doc { } } }
+  api A with scaffoldApi(of: M)
   ui U { api Api: A  page P { route: "/" body: For { each: orders, render: o => Text { "x" } } } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -5922,7 +5850,7 @@ system S {
   "loom.update-gate-suggestion": `
 system UpdateGate {
   user { id: guid  role: string }
-  subdomain Core { context Billing {
+  subdomain Core { context Billing with scaffoldHandlers {
     enum InvoiceStatus { Draft, Approved }
     aggregate Invoice with crudish {
       total: int
@@ -5934,7 +5862,7 @@ system UpdateGate {
     }
     repository Invoices for Invoice
   } }
-  api BillingApi from Core
+  api BillingApi with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
   deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: BillingApi, port: 3000, auth: required }
@@ -5946,10 +5874,10 @@ system UpdateGate {
   // `ngComponentOutletInputs` sets INPUTS and has no content-projection channel.
   "loom.user-component-deferred-target": `
 system P {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order with crudish { customerId: string }
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   ui WebApp {
     framework: angular
     api C: Api
@@ -5978,12 +5906,12 @@ system Reserved {
   // rather than emitted as a body `mix compile` rejects.
   "loom.valueobject-no-required-field": `
 system NoRequired {
-  subdomain Core { context People {
+  subdomain Core { context People with scaffoldHandlers {
     valueObject Note { text: string?  tag: string? }
     aggregate Person with crudish { name: string  note: Note? }
     repository People for Person
   } }
-  api PeopleApi from Core
+  api PeopleApi with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: People, kind: state, use: pg }
   deployable d { platform: node, contexts: [People], dataSources: [st], serves: PeopleApi, port: 3000 }
@@ -5991,7 +5919,7 @@ system NoRequired {
   "loom.vanilla-op-call-actor": `
 system VanillaActor {
   user { id: guid  role: string }
-  subdomain Core { context Billing {
+  subdomain Core { context Billing with scaffoldHandlers {
     aggregate Invoice with crudish {
       total: int
       operation bump(by: int) {
@@ -6004,7 +5932,7 @@ system VanillaActor {
       }
     }
   } }
-  api BillingApi from Core
+  api BillingApi with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents, contexts: [Billing], dataSources: [st], serves: BillingApi, port: 4000, auth: required }
@@ -6045,7 +5973,7 @@ system VanillaActor {
   "loom.workflow-change-between-steps": `
 system S {
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Account with crudish {
         bal: int
         operation credit(n: int) { bal := bal + n }
@@ -6067,8 +5995,7 @@ system S {
   }
   storage pg { type: postgres }
   resource cs { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [cs], port: 3000, serves: none
-}
+  deployable d { platform: node, contexts: [C], dataSources: [cs], port: 3000 }
 }`,
   // An event-sourced workflow with only a command-triggered create and no
   // id-shaped state field: its event stream has no key, so it is refused even
@@ -6105,11 +6032,11 @@ system EsNoKey {
   "loom.workflow-cross-context-repository": `
 system S {
   subdomain Sub {
-    context Directory {
+    context Directory with scaffoldHandlers {
       aggregate Technician with crudish { skills: string[] }
       repository Technicians for Technician
     }
-    context Dispatch {
+    context Dispatch with scaffoldHandlers {
       aggregate WorkOrder with crudish {
         status: string
         operation assign() { status := "Assigned" }
@@ -6154,7 +6081,7 @@ system S {
   "loom.workflow-gate-not-current-user": `
 system S {
   user { id: guid  role: string }
-  subdomain Sales { context Orders {
+  subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order { code: string }
     repository Orders for Order
     workflow Fulfilment requires stage == "started" {
@@ -6163,7 +6090,7 @@ system S {
       create start(order: Order id) { orderId := order  stage := "started" }
     }
   } }
-  api Api from Sales
+  api Api with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d {
@@ -6184,7 +6111,7 @@ system S {
   // declaring `transactional`, the only way a workflow gets a transaction.
   "loom.workflow-implicit-transaction": `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     error Declined { reason: string }
     payload Receipt { left: int }
     aggregate Account with crudish {
@@ -6202,8 +6129,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
-}
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000 }
 }`,
   "loom.workflow-inline-repository-call":
     repoOnly(`    aggregate Thing with crudish { name: string  otherId: Other id }
@@ -6260,7 +6186,7 @@ system S {
         emit Opened { account: n }
         return n
       }`,
-    " persistedAs: eventLog",
+    " eventSourced",
   ),
   // A `: T` with no `return` — nothing to answer the declared 200 with.
   "loom.workflow-return-missing": workflowResult(`
@@ -6317,8 +6243,8 @@ system S {
   // nothing, which is what makes the fixture's single diagnostic meaningful.
   "loom.workflow-run-resume-unsupported": `
 system S {
-  subdomain Orders { context Orders { aggregate Order with crudish { code: string }  repository Orders for Order } }
-  subdomain Shipping { context Shipping {
+  subdomain Orders { context Orders with scaffoldHandlers { aggregate Order with crudish { code: string }  repository Orders for Order } }
+  subdomain Shipping { context Shipping with scaffoldHandlers {
     aggregate Shipment with crudish { orderCode: string }
     repository Shipments for Shipment { }
     event ShipmentRequested { code: string }
@@ -6326,8 +6252,8 @@ system S {
     workflow fulfil { on(e: ShipmentRequested) {
       if e.code != "" { let first = orders.createOrder({ code: e.code }) }
     } } } }
-  api OrdersApi from Orders
-  api ShippingApi from Shipping
+  api OrdersApi with scaffoldApi(of: Orders)
+  api ShippingApi with scaffoldApi(of: Shipping)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }
@@ -6338,7 +6264,7 @@ system S {
   "loom.workflow-run-unknown-retrieval":
     repoOnly(`    aggregate Order with crudish { code: string  archived: bool }
     criterion Active of Order = !this.archived
-    retrieval ActiveOrders() of Order { where Active  sort: [code asc] }
+    retrieval ActiveOrders() of Order { where: Active  sort: [code asc] }
     repository Orders for Order
     workflow W {
       create(n: string) { let batch = Orders.all(Nope()) }

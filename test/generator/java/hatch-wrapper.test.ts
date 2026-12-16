@@ -29,7 +29,7 @@ import { parseString } from "../../_helpers/parse.js";
 const src = (auth: boolean): string => `
 system S {
   user { id: string }
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     command Place { code: string }
     query Quote { sku: string }
     aggregate Order with crudish { code: string }
@@ -39,7 +39,7 @@ system S {
     queryHandler GetQuote(q: Quote): string extern;
     commandHandler Bump(n: int, note: string) extern;
   } }
-  api Api from M {
+  api Api with scaffoldApi(of: M) {
     route POST "/orders" send C.Place
     route GET "/quote" send C.Quote
     route POST "/bump" -> C.Bump

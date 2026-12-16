@@ -119,12 +119,12 @@ system W {
   user { id: guid  tenantId: string }
   ${tenancy ? "tenancy by user.tenantId of Org" : ""}
   subdomain Core {
-    context Main {
+    context Main with scaffoldHandlers {
       ${tupleAggregates(tuple)}
       ${tenancy ? "aggregate Org with crudish { name: string  implements tenantRegistry }\n      repository Orgs for Org { }" : ""}
     }
   }
-  api MainApi from Core
+  api MainApi with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource es { for: Main, kind: eventLog, use: pg }

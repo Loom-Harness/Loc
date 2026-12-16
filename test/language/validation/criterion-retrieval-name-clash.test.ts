@@ -13,19 +13,19 @@ import { parseString } from "../../_helpers/parse.js";
 const SYS = (members: string): string => `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order { code: string  region: string }
       repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
       ${members}
     }
-    context Other {
+    context Other with scaffoldHandlers {
       aggregate Thing { code: string }
       repository Things for Thing { }
       ${members.includes("OtherCtx") ? 'retrieval InRegion of Thing = this.code == "x"' : ""}
     }
   }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   resource t { for: Other, kind: state, use: pg }

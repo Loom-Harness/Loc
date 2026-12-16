@@ -50,7 +50,7 @@ function fileEndingWith(files: Map<string, string>, suffix: string): string {
  *  `test/*.exs` — so the elixir half of that block is guarded by the shape
  *  test below, not by the corpus leg. */
 const SIBLING = (platform: string) => `system Ports {
-  subdomain Harbour { context Docking {
+  subdomain Harbour { context Docking with scaffoldHandlers {
     aggregate Ship with crudish { name: string }
     published valueObject Berth { ship: Ship id  position: int }
     aggregate Dock with crudish {
@@ -65,7 +65,7 @@ const SIBLING = (platform: string) => `system Ports {
     repository Ships for Ship { }
     repository Docks for Dock { }
   } }
-  api DockingApi from Harbour
+  api DockingApi with scaffoldApi(of: Harbour)
   storage primary { type: postgres }
   resource dState { for: Docking, kind: state, use: primary }
   deployable d {
@@ -90,7 +90,7 @@ describe("A — a unit-test body may name a second aggregate", () => {
     // every generated test file.
     const src = fileEndingWith(
       await generateSystemFiles(`system Solo {
-  subdomain S { context C {
+  subdomain S { context C with scaffoldHandlers {
     aggregate Widget with crudish {
       size: int
       test "size round-trips" {
@@ -102,7 +102,7 @@ describe("A — a unit-test body may name a second aggregate", () => {
     repository Widgets for Widget { }
     repository Unrelateds for Unrelated { }
   } }
-  api SoloApi from S
+  api SoloApi with scaffoldApi(of: S)
   storage primary { type: postgres }
   resource sState { for: C, kind: state, use: primary }
   deployable d {

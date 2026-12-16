@@ -15,7 +15,7 @@
 
 system PagedUiSystem {
   subdomain Catalog {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Widget with crudish {
         name: string
         rank: int
@@ -23,7 +23,7 @@ system PagedUiSystem {
     }
   }
 
-  api CatalogApi from Catalog
+  api CatalogApi with scaffoldApi(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
 

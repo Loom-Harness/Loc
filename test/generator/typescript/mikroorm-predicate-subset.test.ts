@@ -45,11 +45,11 @@ const system = (body: string, opts?: { auth?: boolean }) => `
   system S {
     ${opts?.auth === false ? "" : "user { id: guid  tenantId: string }"}
     subdomain D {
-      context C {
+      context C with scaffoldHandlers {
         ${body}
       }
     }
-    api A from D
+    api A with scaffoldApi(of: D)
     storage primary { type: postgres }
     resource s1 { for: C, kind: state, use: primary }
     deployable api {
@@ -151,8 +151,8 @@ const PRINCIPAL = system(`
           if let x = Docs.find(Mine()) { return x } else { notFound "not_found" }
         }
 `).replace(
-  "api A from D",
-  'api A from D {\n      route GET "/docs/mine" -> C.ListMine\n      route GET "/docs/my_one" -> C.GetMine\n    }',
+  "api A with scaffoldApi(of: D)",
+  'api A with scaffoldApi(of: D) {\n      route GET "/docs/mine" -> C.ListMine\n      route GET "/docs/my_one" -> C.GetMine\n    }',
 );
 
 describe("a principal-referencing criterion read agrees with its caller", () => {

@@ -11,7 +11,7 @@
 // `test/generator/elixir/locale-negotiation.test.ts`.
 system VanillaLocales {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         total: money
@@ -21,7 +21,7 @@ system VanillaLocales {
     }
   }
 
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 

@@ -29,13 +29,13 @@ function src(platform: string, withChild: boolean): string {
   return `
 system Plant {
   subdomain Shop {
-    context Shop {
+    context Shop with scaffoldHandlers {
       abstract aggregate Asset inheritanceUsing: sharedTable { label: string }${withChild ? CHILD : ""}
       aggregate Note with crudish { text: string }
       repository Notes for Note { }
     }
   }
-  api ShopApi from Shop
+  api ShopApi with scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable d {

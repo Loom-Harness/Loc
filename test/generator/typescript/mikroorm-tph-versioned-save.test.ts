@@ -15,11 +15,11 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = (body: string): string => `
 system S {
   subdomain D {
-    context Fleet {
+    context Fleet with scaffoldHandlers {
       ${body}
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary }
   deployable api {

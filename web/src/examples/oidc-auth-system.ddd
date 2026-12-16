@@ -39,7 +39,7 @@ system Desk {
   subdomain Support {
     permissions { closeNotes }
 
-    context Notes {
+    context Notes with scaffoldHandlers {
       aggregate Org with crudish {
         name: string check orgNameIsRequired: name.trim().length > 0
         derived display: string = name
@@ -64,7 +64,7 @@ system Desk {
 
   storage primary { type: postgres }
   resource noteState { for: Notes, kind: state, use: primary }
-  api DeskApi from Support
+  api DeskApi with scaffoldApi(of: Support)
 
   ui DeskWeb with scaffold(subdomains: [Support]) {
   }

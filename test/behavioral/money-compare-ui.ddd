@@ -22,14 +22,14 @@
 // (test/behavioral/frontend-fixture.mjs, from corpus.json → `frontend`).  Kept out of `systems/`, which every BACKEND leg iterates.
 system MoneyCompareUi {
   subdomain Billing {
-    context Billing {
+    context Billing with scaffoldHandlers {
       aggregate Invoice with crudish {
         subtotal: money
       }
       repository Invoices for Invoice { }
     }
   }
-  api BillingApi from Billing
+  api BillingApi with scaffoldApi(of: Billing)
 
   ui WebApp {
     __FRAMEWORK__

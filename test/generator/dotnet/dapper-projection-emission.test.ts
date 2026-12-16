@@ -19,7 +19,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = (persistence: string) => `
 system ProjectionSys {
   subdomain Orders {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum BoardStatus { Placed Shipped }
       aggregate Order with crudish {
         status: string
@@ -47,7 +47,7 @@ system ProjectionSys {
       }
     }
   }
-  api OrdersApi from Orders
+  api OrdersApi with scaffoldApi(of: Orders)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {

@@ -205,7 +205,7 @@ export function proofModel(
 ${decls.join("\n")}
     }
   }
-  api ProofApi from S
+  api ProofApi with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

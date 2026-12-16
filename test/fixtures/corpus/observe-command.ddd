@@ -14,7 +14,7 @@
 system ObserveCommandSys {
   user { id: string  role: string }
   subdomain Shop {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Trail with appendOnly {
         title: string
         action: string
@@ -60,7 +60,7 @@ system ObserveCommandSys {
       }
     }
   }
-  api ShopApi from Shop {
+  api ShopApi with scaffoldApi(of: Shop) {
     route POST "/pairs" -> Orders.OpenPair
   }
   storage pg { type: postgres }

@@ -6,7 +6,7 @@ import { queryRecordName } from "./_handlers-shared.js";
 /** Emit the `route` half of the single-row read — the transport twin of
  *  `scaffoldGet`, as `scaffoldPagedApi` is `scaffoldPaged`'s:
  *
- *   api ShopApi with scaffoldGetApi(of: ByCode) from Sales { }
+ *   api ShopApi with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode) { }
  *
  *   ↓ ShopApi gains
  *

@@ -25,8 +25,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 function system(urlFields: string): string {
   return `
 system Persist {
-  api A from D
-  subdomain D { context C {
+  api A with scaffoldApi(of: D)
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing { name: string }
     repository Things for Thing {}
   } }

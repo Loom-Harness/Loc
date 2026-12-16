@@ -94,7 +94,7 @@ function scaffoldSystem(profile: FrameworkProfile): string {
   return `
     system A11yShowcase {
       subdomain Sales {
-        context Orders {
+        context Orders with scaffoldHandlers {
           aggregate Customer with crudish {
             name: string
             email: string
@@ -107,7 +107,7 @@ function scaffoldSystem(profile: FrameworkProfile): string {
       ui WebApp with scaffold(subdomains: [Sales]) { ${frameworkClause} }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      api SalesApi from Sales
+      api SalesApi with scaffoldApi(of: Sales)
       deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
       deployable web { platform: ${profile.platform}${designClauseFor(profile.framework)}, targets: api, ui: WebApp, port: 3009 }
     }

@@ -45,7 +45,14 @@ function wrapContextsInSubdomains(source: string, names: readonly string[]): str
     const open = out.indexOf("{", head.index + head[0].length);
     const close = open < 0 ? -1 : closingBrace(out, open);
     if (close < 0) continue;
-    out = `${out.slice(0, head.index)}subdomain ${name} {\n${out.slice(head.index, close + 1)}\n}${out.slice(close + 1)}`;
+    // The api derived from the subdomain serves what `scaffoldHandlers` writes
+    // into each of its contexts.
+    const opening = out.slice(head.index, open).trimEnd();
+    const body = out.slice(open, close + 1);
+    const wrapped = /\bwith\b/.test(opening)
+      ? `${opening} ${body}`
+      : `${opening} with scaffoldHandlers ${body}`;
+    out = `${out.slice(0, head.index)}subdomain ${name} {\n${wrapped}\n}${out.slice(close + 1)}`;
   }
   return out;
 }
@@ -86,7 +93,7 @@ export function withBackendSystem(source: string, platform: BackendPlatform): Wr
     `system ${names[0]}System {`,
     "  storage db { type: postgres }",
     ...resources,
-    ...names.map((c) => `  api ${c}Api from ${c}`),
+    ...names.map((c) => `  api ${c}Api with scaffoldApi(of: ${c})`),
     `  deployable ${deployable} {`,
     `    platform: ${platform}`,
     `    contexts: [${names.join(", ")}]`,

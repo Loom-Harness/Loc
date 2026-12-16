@@ -47,7 +47,7 @@ function system(body: string): string {
   return `system Acme {
   user { id: string }
   subdomain Core {
-    context Ops {
+    context Ops with scaffoldHandlers {
       aggregate Tech with crudish { name: string }
       repository Techs for Tech
       aggregate WorkOrder with crudish {
@@ -58,7 +58,7 @@ function system(body: string): string {
 ${body}
     }
   }
-  api OpsApi from Core
+  api OpsApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable opsSvc {

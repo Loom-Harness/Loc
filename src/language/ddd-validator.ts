@@ -623,22 +623,20 @@ export class DddValidator {
           } else {
             apiNamesSeen.set(api.name, api);
           }
-          // `from <Subdomain>` is optional — an api may instead derive its
-          // surface from a `with scaffoldApi(...)` macro or carry explicit
-          // `route` bindings, but it needs one of the three.  Flag a `from`
-          // that was written but doesn't resolve (source present, ref
-          // unresolved), and an api with no surface at all.
-          if (api.source && !api.source.ref) {
+          // `from <Subdomain>` is not part of the language: a whole-subdomain
+          // api is `with scaffoldApi(of: S)`.  The keyword still parses so the
+          // refusal can name the rewrite.
+          if (api.source) {
             accept(
               "error",
-              diagMessage("loom.api-unknown-subdomain", {
+              diagMessage("loom.api-from-removed", {
                 name: api.name,
                 sub: api.source.$refText,
               }),
-              { node: api, property: "source", code: "loom.api-unknown-subdomain" },
+              { node: api, property: "source", code: "loom.api-from-removed" },
             );
           }
-          // An api with none of the three surface sources serves nothing.
+          // An api with neither a `with` macro nor a route serves nothing.
           if (!api.source && !api.withClause && api.routes.length === 0) {
             accept("error", diagMessage("loom.api-no-surface", { name: api.name }), {
               node: api,

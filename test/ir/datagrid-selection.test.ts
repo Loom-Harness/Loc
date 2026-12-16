@@ -29,12 +29,12 @@ async function validateSource(src: string) {
 const sys = (stateDecl: string, bind: string): string => `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Customer { name: string  tier: int }
       repository Customers for Customer { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   ui WebApp {
     framework: react

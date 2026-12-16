@@ -5,7 +5,7 @@
 // every call as the error.
 system HandlerMatchArms {
   subdomain Shop {
-    context Stock {
+    context Stock with scaffoldHandlers {
       error OutOfStock { code: string }
       payload Reserved { code: string, left: int }
       command CheckStockCommand { code: string, wanted: int }
@@ -29,7 +29,7 @@ system HandlerMatchArms {
       }
     }
   }
-  api ShopApi from Shop {
+  api ShopApi with scaffoldApi(of: Shop) {
     httpStatus OutOfStock -> 409
     route POST "/check/{code}" send Stock.CheckStockCommand
     route GET "/probe/{code}/{wanted}" -> Stock.Probe

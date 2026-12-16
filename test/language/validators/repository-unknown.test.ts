@@ -91,7 +91,7 @@ describe("loom.repository-unknown", () => {
 const testModel = (body: string) => `
 system P {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Note with crudish { text: string }
       repository Notes for Note { }
       criterion Long of Note = this.text == "long"
@@ -100,7 +100,7 @@ system P {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: PLATFORM  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }

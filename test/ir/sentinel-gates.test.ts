@@ -51,10 +51,10 @@ async function codes(source: string): Promise<string[]> {
 
 const routeSys = (alpha: string, beta: string, framework: string) => `
 system RouteSys {
-  subdomain Work { context Ops {
+  subdomain Work { context Ops with scaffoldHandlers {
     aggregate Job with crudish { name: string }
   } }
-  api OpsApi from Work
+  api OpsApi with scaffoldApi(of: Work)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   ui Console {
@@ -94,10 +94,10 @@ describe("loom.ui-page-route-collision", () => {
   // ---------------------------------------------------------------------
   const scaffoldSys = (customRoute: string, extra = "") => `
 system ScaffoldRoute {
-  subdomain Work { context Ops {
+  subdomain Work { context Ops with scaffoldHandlers {
     aggregate Job with crudish { name: string }
   } }
-  api OpsApi from Work
+  api OpsApi with scaffoldApi(of: Work)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   ui Console with scaffold(aggregates: [Job]) {
@@ -122,10 +122,10 @@ ${extra}
     // purpose: the scaffold's override contract is by NAME.)
     const found = await codes(`
 system ThreeAtRoot {
-  subdomain Work { context Ops {
+  subdomain Work { context Ops with scaffoldHandlers {
     aggregate Job with crudish { name: string }
   } }
-  api OpsApi from Work
+  api OpsApi with scaffoldApi(of: Work)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   ui Console {
@@ -157,8 +157,8 @@ system ThreeAtRoot {
 
 const stmtSys = (body: string, framework: string) => `
 system StmtSys {
-  api A from D
-  subdomain D { context C {
+  api A with scaffoldApi(of: D)
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order { code: string }
     repository Orders for Order { }
   } }
@@ -223,8 +223,8 @@ describe("loom.ui-body-statement-kind", () => {
 
 const propSys = (decls: string, body: string, framework: string) => `
 system PropSys {
-  api A from D
-  subdomain D { context C {
+  api A with scaffoldApi(of: D)
+  subdomain D { context C with scaffoldHandlers {
     valueObject Address { zip: string }
     aggregate Order { code: string  total: money }
     repository Orders for Order { }
@@ -323,8 +323,8 @@ describe("loom.frontend-prop-type-unsupported", () => {
 
 const flutterSys = (actionBody: string, framework = "flutter") => `
 system FlutterSys {
-  api A from D
-  subdomain D { context C {
+  api A with scaffoldApi(of: D)
+  subdomain D { context C with scaffoldHandlers {
     error Rejected { reason: string }
     aggregate Order {
       code: string

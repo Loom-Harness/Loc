@@ -3,7 +3,7 @@
 system Helpdesk {
 
   subdomain Support {
-    context Ticketing {
+    context Ticketing with scaffoldHandlers {
 
       enum TicketStatus { Open, InProgress, Waiting, Resolved, Closed }
       enum Priority { Low, Normal, High, Urgent }
@@ -123,7 +123,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource deskState { for: Ticketing, kind: state, use: primary }
 
-  api SupportApi from Support
+  api SupportApi with scaffoldApi(of: Support)
   deployable api {
     platform: node,
     contexts: [Ticketing],

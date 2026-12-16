@@ -14,9 +14,9 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SYSTEM = (pages: string) => `
 system Shop {
-  api ShopApi from Catalog
+  api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat {
+    context Cat with scaffoldHandlers {
       enum Status { Draft, InReview }
       aggregate Product with crudish { name: string  status: Status }
       repository Products for Product { }

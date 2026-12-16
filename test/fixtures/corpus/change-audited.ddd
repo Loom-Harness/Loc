@@ -20,7 +20,7 @@ system ChangeAuditedSys {
   subdomain Ops {
     permissions { manage }
 
-    context Orders {
+    context Orders with scaffoldHandlers {
       // The trail holds recorded values in clear, so only a caller holding `manage` reads it.
       policy { read AuditEntry requires currentUser.permissions.contains(permissions.manage) }
 
@@ -60,7 +60,7 @@ system ChangeAuditedSys {
       }
     }
   }
-  api ShopApi from Ops {
+  api ShopApi with scaffoldApi(of: Ops) {
     route POST "/pairs" -> Orders.OpenPair
     route GET "/audit/trail" -> Orders.Trail
   }

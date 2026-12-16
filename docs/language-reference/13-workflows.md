@@ -322,7 +322,7 @@ workflow Pay transactional {
     }
   }
 }
-api BankApi from Banking { httpStatus PaymentDeclined -> 409 }
+api BankApi with scaffoldApi(of: Banking) { httpStatus PaymentDeclined -> 409 }
 ```
 
 The answer is the operation's `or E` translation: a success variant answers **200** with its tagged body (`{"type": "Receipt", "left": 70}`), an error variant answers its `httpStatus` (else the stdlib default) as `application/problem+json` with its fields beside the RFC 7807 members.  The OpenAPI document splits the union exactly as an operation's: 200 → `ReceiptOrPaymentDeclinedSuccess`, 409 → ProblemDetails or `PaymentDeclinedProblem`.

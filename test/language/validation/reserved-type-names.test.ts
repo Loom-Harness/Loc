@@ -14,12 +14,12 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const inContext = (members: string, platform = "node") => `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Holder with crudish { label: string }
     repository Holders for Holder
 ${members}
   } }
-  api A from Sub
+  api A with scaffoldApi(of: Sub)
   deployable d { platform: ${platformSource(platform)} contexts: [C] serves: A port: 4000 }
 }`;
 
@@ -118,7 +118,7 @@ ${inContext("")}`);
   it("refuses a context named `permissions` (ambiguous with `Ctx.permissions.x`)", async () => {
     const msgs = await reservedCodes(`
 system S {
-  subdomain Sub { context permissions {
+  subdomain Sub { context permissions with scaffoldHandlers {
     aggregate Holder with crudish { label: string }
     repository Holders for Holder
   } }
@@ -131,7 +131,7 @@ system S {
   it("does not refuse a field, operation or context of a reserved name", async () => {
     const msgs = await reservedCodes(`
 system S {
-  subdomain Sub { context Page {
+  subdomain Sub { context Page with scaffoldHandlers {
     aggregate Holder with crudish {
       Promise: string
       operation Request(Record: int) { label := "x" }

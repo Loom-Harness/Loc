@@ -195,11 +195,11 @@ function genShallowModel(seed: number): string {
   }
   return `system Fuzz${seed} {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
 ${enumDecl}${parts.join("\n")}
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: __PLATFORM__ contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -518,11 +518,11 @@ export function emitModel(spec: ModelSpec): string {
   ].filter((s) => s !== "");
   return `system Fuzz${spec.seed} {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
 ${decls.join("\n")}
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable ${spec.deployName} { platform: __PLATFORM__ contexts: [C] dataSources: [st] serves: A port: 4000 }

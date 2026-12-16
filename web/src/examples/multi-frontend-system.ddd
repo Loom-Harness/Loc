@@ -29,7 +29,7 @@ system MultiFrontend {
   }
 
   subdomain Catalog {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Product with crudish {
         sku: string check skuIsTooLong: sku.length <= 64
         name: string check nameIsRequired: name.trim().length > 0
@@ -72,7 +72,7 @@ system MultiFrontend {
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
 
-  api CatalogApi from Catalog
+  api CatalogApi with scaffoldApi(of: Catalog)
   deployable admin {
     platform: node
     contexts: [Catalog]

@@ -26,7 +26,7 @@ async function typeOfText(src: string, text: string): Promise<string> {
 
 const sys = (body: string) => `system S {
   subdomain D {
-    context Sales {
+    context Sales with scaffoldHandlers {
       enum Status { Open, Closed }
       valueObject Address { city: string  zip: string }
       error Unsettled { code: string }
@@ -54,7 +54,7 @@ const sys = (body: string) => `system S {
       queryHandler ByCode(code: string): Order { let o = Orders.get(code)  return o }
     }
   }
-  api A from D { route GET "/by-code/{code}" -> Sales.ByCode }
+  api A with scaffoldApi(of: D) { route GET "/by-code/{code}" -> Sales.ByCode }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: node contexts: [Sales] dataSources: [st] serves: A port: 3000 }
@@ -252,8 +252,8 @@ describe("the rest of the e2e api client's surface", () => {
 describe("e2e request bodies the client sends positionally or through a named create", () => {
   it("an event-sourced aggregate's create body is its first (named) create's record", async () => {
     const src = sys(`let a = api.ledgers.create({ owner: "alice" })`).replace(
-      "context Sales {",
-      `context Sales {
+      "context Sales with scaffoldHandlers {",
+      `context Sales with scaffoldHandlers {
       event Opened { ledger: Ledger id  owner: string }
       aggregate Ledger persistedAs: eventLog {
         owner: string

@@ -48,7 +48,7 @@ system S {
   user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       policy { write Org requires currentUser.role == "admin" }
       aggregate Note audited with tenantOwned, auditable {
@@ -68,7 +68,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api A from M
+  api A with scaffoldApi(of: M)
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
 }
 `;

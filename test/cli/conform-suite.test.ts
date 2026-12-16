@@ -15,13 +15,13 @@ system H {
   tenancy by user.tenantId of Org
   auth { enforcement: opt  oidc { issuer: "https://idp.example.com/realms/x"  clientId: "web" } }
   subdomain S {
-    context Desk {
+    context Desk with scaffoldHandlers {
       aggregate Org with tenantRegistry { name: string }
       aggregate Ticket with tenantOwned, crudish { title: string }
       repository Tickets for Ticket { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
   deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required }

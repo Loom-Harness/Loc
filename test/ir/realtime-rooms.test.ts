@@ -50,7 +50,7 @@ system RelayGate {
     }
   }
   subdomain Reporting {
-    context Reports {
+    context Reports with scaffoldHandlers {
       aggregate Report { title: string }
       repository Reports for Report { }
     }
@@ -58,7 +58,7 @@ system RelayGate {
   storage primary { type: postgres }${opts.bindChannel ? "\n  storage broker { type: kafka }" : ""}
   resource ordersSt { for: Orders, kind: state, use: primary }
   resource reportsSt { for: Reports, kind: state, use: primary }${channelBinding}
-  api ReportsApi from Reporting
+  api ReportsApi with scaffoldApi(of: Reporting)
   ui WebApp {
     api Reports: ReportsApi
     channel Live: Orders.Lifecycle
@@ -116,17 +116,17 @@ system TenantRt {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Core {
-    context Fulfillment {
+    context Fulfillment with scaffoldHandlers {
       aggregate Order with tenantOwned, crudish { status: string }
       repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
-    context Accounts {
+    context Accounts with scaffoldHandlers {
       aggregate Organization with crudish { name: string }
     }
   }
-  api FulfillmentApi from Core
+  api FulfillmentApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource coreSt { for: Fulfillment, kind: state, use: primary }
   resource acctSt { for: Accounts, kind: state, use: primary }
@@ -168,7 +168,7 @@ system Classify {
   user { id: guid  orgId: string }
   tenancy by user.orgId of Organization
   subdomain Core {
-    context Billing {
+    context Billing with scaffoldHandlers {
       aggregate Invoice with tenantOwned, crudish {
         number: string
         operation issue() { emit InvoiceIssued { invoice: id } }
@@ -190,12 +190,12 @@ system Classify {
         retention: ephemeral
       }
     }
-    context Accounts {
+    context Accounts with scaffoldHandlers {
       aggregate Organization with crudish { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }
-  api BillingApi from Core
+  api BillingApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource billingSt { for: Billing, kind: state, use: primary }
   resource acctSt { for: Accounts, kind: state, use: primary }

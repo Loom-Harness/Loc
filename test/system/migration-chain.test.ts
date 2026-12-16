@@ -357,12 +357,12 @@ describe("parseChain — one list per chain", () => {
 describe("generate system with a chain", () => {
   const model = (fields: string) => `system S {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish { ${fields} }
       repository Orders for Order {}
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
@@ -398,7 +398,7 @@ describe("generate system with a chain", () => {
   describe("a context the model no longer declares", () => {
     const two = (withCore: boolean) => `system S {
   subdomain Ware {
-    context Wx {
+    context Wx with scaffoldHandlers {
       aggregate Product with crudish { name: string }
       repository Products for Product {}
     }
@@ -406,15 +406,15 @@ describe("generate system with a chain", () => {
 ${
   withCore
     ? `  subdomain Core {
-    context Cx {
+    context Cx with scaffoldHandlers {
       aggregate Project with crudish { name: string }
       repository Projects for Project {}
     }
   }
 `
     : ""
-}  api WareApi from Ware
-${withCore ? "  api CoreApi from Core\n" : ""}  storage pg { type: postgres }
+}  api WareApi with scaffoldApi(of: Ware)
+${withCore ? "  api CoreApi with scaffoldApi(of: Core)\n" : ""}  storage pg { type: postgres }
   resource wst { for: Wx, kind: state, use: pg }
 ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deployable api { platform: node  contexts: [${withCore ? "Wx, Cx" : "Wx"}]  dataSources: [${withCore ? "wst, cst" : "wst"}]  serves: [${withCore ? "WareApi, CoreApi" : "WareApi"}]  port: 3000 }
 }`;
@@ -456,7 +456,7 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
 
   const durable = `system S {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       event Placed { order: Order id }
       aggregate Order with crudish {
         label: string
@@ -475,7 +475,7 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
       }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }

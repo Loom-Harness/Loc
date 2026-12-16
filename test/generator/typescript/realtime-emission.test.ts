@@ -83,7 +83,7 @@ system TenantRealtime {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Core {
-  context Fulfillment {
+  context Fulfillment with scaffoldHandlers {
     aggregate Order with tenantOwned, crudish { status: string }
     repository Orders for Order { }
     aggregate Plan crossTenant with crudish { code: string }
@@ -101,7 +101,7 @@ system TenantRealtime {
     policy { write Organization requires currentUser.isSystem }
   }
   }
-  api FulfillmentApi from Core
+  api FulfillmentApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource coreState { for: Fulfillment, kind: state, use: primary }
   deployable backend {
@@ -168,7 +168,7 @@ describe("realtime rooms — Hono (tenant-scoped delivery)", () => {
 const REALTIME_SYSTEM = `
 system RealtimeShop {
   subdomain Shipping {
-  context Fulfillment {
+  context Fulfillment with scaffoldHandlers {
     aggregate Order {
       customerId: string  status: string  total: int
       derived display: string = customerId
@@ -203,7 +203,7 @@ system RealtimeShop {
     }
   }
   }
-  api FulfillmentApi from Shipping
+  api FulfillmentApi with scaffoldApi(of: Shipping)
   ui WebApp {
     api Fulfillment: FulfillmentApi
     page Home { route: "/" body: Heading { "hi" } }

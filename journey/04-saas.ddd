@@ -30,7 +30,7 @@ system Todo {
       tasksComplete
     }
 
-    context Work {
+    context Work with scaffoldHandlers {
 
       enum Status { Open, InProgress, Done }
       enum Priority { Low, Normal, High, Urgent }
@@ -118,7 +118,7 @@ system Todo {
   resource appState { for: Work, kind: state, use: primary,
                       index: [Task.status, Task.project, Project.archived] }
 
-  api CoreApi from Core
+  api CoreApi with scaffoldApi(of: Core)
   deployable api {
     platform: node
     contexts: [Work]

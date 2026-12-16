@@ -20,7 +20,7 @@
 //   File          the four-field ref object, spelled structurally — there is no
 //                 emitted `FileRef` alias to import, and the global DOM `File`
 //                 is a different type.
-//   valueObject   also structural, from the VO's own fields — the emitted
+//   valueobject   also structural, from the VO's own fields — the emitted
 //                 `<VO>Schema` lives inside whichever aggregate's api module
 //                 reaches it, so there is no import path a standalone prop can
 //                 name.
@@ -37,7 +37,7 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 const propSystem = (framework: string): string => `
   system Props {
     subdomain Shop {
-      context Shop {
+      context Shop with scaffoldHandlers {
         valueObject Address {
           street: string
           zip: string
@@ -52,7 +52,7 @@ const propSystem = (framework: string): string => `
         repository Products for Product { }
       }
     }
-    api ShopApi from Shop
+    api ShopApi with scaffoldApi(of: Shop)
     ui Web {
       framework: ${framework}
       api Shop: ShopApi
@@ -159,7 +159,7 @@ describe("a component parameter may be money / File / a value object", () => {
     const moneyPropOnly = `
       system PropOnly {
         subdomain Shop {
-          context Shop {
+          context Shop with scaffoldHandlers {
             aggregate Product with crudish {
               sku: string
               derived display: string = sku
@@ -167,7 +167,7 @@ describe("a component parameter may be money / File / a value object", () => {
             repository Products for Product { }
           }
         }
-        api ShopApi from Shop
+        api ShopApi with scaffoldApi(of: Shop)
         ui Web {
           api Shop: ShopApi
           component PriceTag(amount: money) { body: Text { string(amount) } }

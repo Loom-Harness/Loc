@@ -28,7 +28,7 @@ direction, and what does its first slice cost?
    is the only thing that splices them, and exactly five tracked `.ddd` files
    use it — the per-backend `scaffold-handlers` compile fixtures. All 79 corpus
    fixtures, every `examples/*.ddd` and every playground example use
-   `api X from Subdomain`, which splices none: **0 of 117 corpus aggregates
+   `api X with scaffoldApi(of: Subdomain)`, which splices none: **0 of 117 corpus aggregates
    carry an `<Agg>Response` record.** "Move a consumer onto the records" is
    therefore not a refactor for the shipping paths; it is gated on proposal
    step 4 (rewriting the implicit `api … from …` derivation to expand through
@@ -79,7 +79,7 @@ of the rest.
   remain are the representational `<Part>Response` naming (B1, B2), which
   every emitter un-suffixes.
 - **Records exist for every shipped context.** Every context exposed by an
-  implicit `api X from <Subdomain>` or by a deployable's `contexts: [...]`
+  `with scaffoldHandlers` or by a deployable's `contexts: [...]`
   now carries the `scaffoldHandlers` contract records. The census reads the
   corpus as written and finds no uncontracted node.
 

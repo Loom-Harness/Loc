@@ -20,7 +20,7 @@ const src = (platform: string) => `
 system Shelf {
   capability hideable { hidden: bool  filter this.hidden == false }
   subdomain S {
-    context Store {
+    context Store with scaffoldHandlers {
       aggregate Doc shape: document with crudish, hideable {
         label: string
         rank: int
@@ -53,7 +53,7 @@ system Shelf {
         return r
       }
     }
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       event Opened { entry: Entry id, label: string }
       aggregate Entry persistedAs: eventLog {
         label: string
@@ -68,7 +68,7 @@ system Shelf {
       }
     }
   }
-  api ShelfApi from S {
+  api ShelfApi with scaffoldApi(of: S) {
     route GET "/docs/by-label" -> Store.ListDocs
     route GET "/docs/ranked" -> Store.RankedDocs
     route GET "/docs/all" -> Store.AllDocs

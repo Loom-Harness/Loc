@@ -13,14 +13,14 @@ function shop(bound: boolean): string {
   return `
     system RealtimeShop {
       subdomain Shipping {
-        context Fulfillment {
+        context Fulfillment with scaffoldHandlers {
           aggregate Order { customerId: string  status: string }
           repository Orders for Order { }
           event OrderPlaced { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
         }
       }
-      api FulfillmentApi from Shipping
+      api FulfillmentApi with scaffoldApi(of: Shipping)
       storage bus { type: redis }
       ${bound ? "channelSource lifecycleBus { for: Lifecycle, use: bus }" : ""}
       ui WebApp {

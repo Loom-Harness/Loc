@@ -82,12 +82,12 @@ jobs:
           # a `Validation`-gated submit the smoke drives (disabled → fill → enabled).
           cat > ci-feliz/showcase.ddd <<'DDD'
           system Storefront {
-            api ShopApi from Catalog
+            api ShopApi with scaffoldApi(of: Catalog)
 
             subdomain Catalog {
-              context Cat {
+              context Cat with scaffoldHandlers {
                 enum Status { active inactive archived }
-                valueObject Contact { email: string?  phone: string? }
+                valueobject Contact { email: string?  phone: string? }
                 aggregate Category with crudish {
                   name: string
                   derived display: string = name
@@ -521,14 +521,14 @@ jobs:
           cat > ci-feliz/scaffold.ddd <<'DDD'
           system Storefront {
             user { id: string  role: string }
-            api ShopApi from Catalog
+            api ShopApi with scaffoldApi(of: Catalog)
             subdomain Catalog {
-              context Cat {
-                valueObject Tag { label: string  weight: int }
+              context Cat with scaffoldHandlers {
+                valueobject Tag { label: string  weight: int }
                 enum Grade { Basic, Premium }
                 // An OPTIONAL value object with an enum field: the detail page
                 // reads `product.spec.<field>` through the F# option.
-                valueObject Spec { sku: string  rank: int  grade: Grade }
+                valueobject Spec { sku: string  rank: int  grade: Grade }
                 aggregate Product with crudish {
                   name:  string
                   price: money
@@ -623,9 +623,9 @@ jobs:
           cat > ci-feliz/authgate.ddd <<'DDD'
           system GateShop {
             user { id: string  role: string }
-            api ShopApi from Catalog
+            api ShopApi with scaffoldApi(of: Catalog)
             subdomain Catalog {
-              context Cat {
+              context Cat with scaffoldHandlers {
                 aggregate Product {
                   name:   string
                   price:  money

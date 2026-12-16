@@ -28,7 +28,7 @@ const frameworkClause = (target: string): string =>
 const MODEL = (target: string, design: string | undefined): string => `
 system Library {
   subdomain Core {
-    context Projects {
+    context Projects with scaffoldHandlers {
       aggregate Task with crudish {
         title: string
         done: bool
@@ -38,7 +38,7 @@ system Library {
       repository Tasks for Task { }
     }
   }
-  api CoreApi from Core
+  api CoreApi with scaffoldApi(of: Core)
   ui WebApp with scaffold(subdomains: [Core]) {
     ${frameworkClause(target)}
   }
@@ -149,7 +149,7 @@ describe("a `when`-gated op trigger queries GET /{id}/can_<op> and disables on a
 const ACTION_MODEL = (target: string): string => `
 system Library {
   subdomain Core {
-    context Projects {
+    context Projects with scaffoldHandlers {
       aggregate Task with crudish {
         title: string
         done: bool
@@ -159,7 +159,7 @@ system Library {
       repository Tasks for Task { }
     }
   }
-  api CoreApi from Core
+  api CoreApi with scaffoldApi(of: Core)
   ui WebApp {
     ${frameworkClause(target)}
     api Core: CoreApi

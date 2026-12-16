@@ -8,7 +8,7 @@
 // at-most-once dispatch.
 system ChannelsBrokerMixedDurableSys {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order {
         customerId: string
         status: string
@@ -44,7 +44,7 @@ system ChannelsBrokerMixedDurableSys {
       }
     }
   }
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   storage bus { type: rabbitmq }
   resource ordersState { for: Orders, kind: state, use: pg }

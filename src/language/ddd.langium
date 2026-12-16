@@ -611,12 +611,12 @@ AreaMember:
 
 // ---- api declaration (system-level) ----------------------------
 //
-// First-class API contract.  Its surface comes from `from <Subdomain>` (the
-// subdomain's aggregates, repositories, workflows and views), a `with` macro
-// such as `scaffoldApi(of: <Subdomain>)`, or explicit `route` lines; an api
-// with none of the three is refused (`loom.api-no-surface`).
+// First-class API contract.  Its surface comes from a `with` macro such as
+// `scaffoldApi(of: <Subdomain>)`, or from explicit `route` lines; an api with
+// neither is refused (`loom.api-no-surface`).  `from <Subdomain>` still parses
+// so the validator can refuse it with the rewrite (`loom.api-from-removed`).
 //
-//   api SalesApi from Sales
+//   api SalesApi with scaffoldApi(of: Sales)
 //
 // Peer to subdomain / ui / deployable.  Consumers (ui, deployable) reference
 // it by name; a deployable that `serves:` it must host the contexts it serves

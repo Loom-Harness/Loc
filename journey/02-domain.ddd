@@ -7,7 +7,7 @@
 system Todo {
 
   subdomain Core {
-    context Tasks {
+    context Tasks with scaffoldHandlers {
 
       enum Status { Open, InProgress, Done }
       enum Priority { Low, Normal, High, Urgent }
@@ -84,7 +84,7 @@ system Todo {
   storage primary { type: postgres }
   resource appState { for: Tasks, kind: state, use: primary, index: [Task.status] }
 
-  api CoreApi from Core
+  api CoreApi with scaffoldApi(of: Core)
   deployable api {
     platform: node
     contexts: [Tasks]

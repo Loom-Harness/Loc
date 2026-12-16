@@ -32,7 +32,7 @@ system Helpdesk {
     claims: { roles: "realm_access.roles", email: "email" }
   }
   subdomain Support {
-    context Tickets {
+    context Tickets with scaffoldHandlers {
       aggregate Ticket with crudish {
         subject: string
         open: bool
@@ -42,7 +42,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi from Support
+  api SupportApi with scaffoldApi(of: Support)
   deployable api {
     platform: java
     contexts: [Tickets]
@@ -62,7 +62,7 @@ system Helpdesk {
     role: string
   }
   subdomain Support {
-    context Tickets {
+    context Tickets with scaffoldHandlers {
       aggregate Ticket with crudish {
         subject: string
         open: bool
@@ -72,7 +72,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi from Support
+  api SupportApi with scaffoldApi(of: Support)
   deployable api {
     platform: java
     contexts: [Tickets]

@@ -44,7 +44,7 @@ const CODE = "loom.destroy-form-of-unresolved";
 const wrap = (members: string) => `
 system Demo {
   subdomain S {
-    context Shop {
+    context Shop with scaffoldHandlers {
       valueObject Gadget { label: string }
       aggregate Item with crudish { name: string }
       aggregate Note { text: string }
@@ -58,7 +58,7 @@ system Demo {
       repository Ledgers for Ledger { }
     }
   }
-  api ShopApi from S
+  api ShopApi with scaffoldApi(of: S)
   ui Web {
     framework: react
     api Shop: ShopApi

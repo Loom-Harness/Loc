@@ -5,7 +5,7 @@
 // mail sent.
 system RC {
   subdomain D {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish { name: string }
       repository Orders for Order { }
       workflow archive {
@@ -19,7 +19,7 @@ system RC {
       }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   storage files { type: s3, config: { bucket: "app-files" } }
   storage jobs { type: rabbitmq }

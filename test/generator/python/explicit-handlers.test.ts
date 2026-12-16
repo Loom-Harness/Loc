@@ -53,7 +53,7 @@ system Shop {
       criterion OrdersByStatus(status: string) of Order = this.status == status
     }
   }
-  api SalesApi from Sales {
+  api SalesApi with scaffoldApi(of: Sales) {
     httpStatus CreateOrderCommand -> 201
     route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
     route POST "/orders" send Ordering.CreateOrderCommand

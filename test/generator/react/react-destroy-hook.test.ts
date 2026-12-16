@@ -11,7 +11,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const FIXTURE = `
   system S {
     subdomain Ops {
-      context Ops {
+      context Ops with scaffoldHandlers {
         aggregate Widget with crudish {
           label: string
           size: int
@@ -21,7 +21,7 @@ const FIXTURE = `
         repository Gadgets for Gadget { }
       }
     }
-    api OpsApi from Ops
+    api OpsApi with scaffoldApi(of: Ops)
     ui WebApp {
       api Ops: OpsApi
       page List {

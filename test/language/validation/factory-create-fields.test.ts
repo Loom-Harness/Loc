@@ -12,7 +12,7 @@ import { parseString } from "../../_helpers/parse.js";
 const sys = (body: string) => `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       enum Status { Open, Done }
       aggregate Task with crudish {
         title: string
@@ -60,11 +60,11 @@ describe("loom.create-server-field / -unknown-field (factory input contract)", (
     const uiSys = `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Task with crudish { title: string }
     }
   }
-  api Api from S
+  api Api with scaffoldApi(of: S)
   ui Web {
     api Work: Api
     page Home {

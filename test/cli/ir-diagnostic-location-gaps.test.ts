@@ -16,7 +16,7 @@ const SOURCE = `system Help {
     enforcement: denyByDefault
   }
   subdomain D {
-    context Desk {
+    context Desk with scaffoldHandlers {
       aggregate Ticket {
         title: string
         create(title: string) { requires currentUser.sub != "" }
@@ -32,7 +32,7 @@ const SOURCE = `system Help {
       }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
   deployable d {

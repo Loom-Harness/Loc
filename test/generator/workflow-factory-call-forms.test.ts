@@ -14,7 +14,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const sys = (platform: string, call: string, poll = "") => `
 system S {
   subdomain Core {
-    context Desk {
+    context Desk with scaffoldHandlers {
       aggregate Ticket with crudish {
         subject: string
         operation resolve() { emit TicketResolved { ticket: id, subject: subject } }
@@ -42,7 +42,7 @@ system S {
       }
     }
   }
-  api DeskApi from Core
+  api DeskApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource st { for: Desk, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: DeskApi, port: 3000 }
@@ -96,7 +96,7 @@ describe("workflow factory call — positional and named are one create", () => 
 const unit = (platform: string, call: string) => `
 system S {
   subdomain Core {
-    context Desk {
+    context Desk with scaffoldHandlers {
       aggregate Order {
         code: string
         qty: int
@@ -109,7 +109,7 @@ system S {
       repository Orders for Order { }
     }
   }
-  api DeskApi from Core
+  api DeskApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource st { for: Desk, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: DeskApi, port: 3000 }

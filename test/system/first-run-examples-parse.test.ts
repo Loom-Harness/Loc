@@ -87,7 +87,7 @@ function blocksOf(md: string): Block[] {
  *  explained, not because it is optional.
  *
  *  A fragment routinely shows a `context` NEXT TO a system-level sibling the
- *  prose is really about (`api X from Y`, `storage`, `deployable`).  `context`
+ *  prose is really about (`api X with scaffoldApi(of: Y)`, `storage`, `deployable`).  `context`
  *  is a `subdomain` member and those are `system` members, so the two halves
  *  need different homes: splitting at column-0 declaration boundaries puts the
  *  contexts under a synthetic subdomain and everything else directly under the

@@ -27,12 +27,12 @@ import { parseString } from "../../_helpers/parse.js";
 const SYSTEM = (body: string, extra = "", decls = ""): string => `
 system Shop {
   subdomain S {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish { status: string }
       repository Orders for Order { }
     }
   }
-  api SalesApi from S
+  api SalesApi with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   ui Web {

@@ -99,8 +99,8 @@ describe("ddd new — the crud starter's named read is on the wire", () => {
         design: platform === "elixir" ? "coreComponents" : "mantine",
         invocation: "ddd",
       });
-      expect(src).toContain("with scaffoldPaged(of: TasksInProject)");
-      expect(src).toContain("with scaffoldPagedApi(of: TasksInProject)");
+      expect(src).toContain("scaffoldPaged(of: TasksInProject)");
+      expect(src).toContain("scaffoldPagedApi(of: TasksInProject)");
       const files = await generateSystemFiles(src);
       const routed = [...files.values()].some((c) =>
         c.includes("/tasks/projections/tasks_in_project"),

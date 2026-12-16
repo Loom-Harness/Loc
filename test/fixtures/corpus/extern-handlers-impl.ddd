@@ -10,7 +10,7 @@
 // nothing.
 system ExternHandlerImplSys {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       // Rows are written only by the hand-written `PlaceOrder` body.
       aggregate Order {
         customerId: string
@@ -35,7 +35,7 @@ system ExternHandlerImplSys {
       commandHandler Hold(cmd: HoldOrder): Order id or OutOfStock extern;
     }
   }
-  api SalesApi from Sales {
+  api SalesApi with scaffoldApi(of: Sales) {
     httpStatus OutOfStock -> 409
     route POST "/orders"        -> Sales.PlaceOrder
     route GET  "/quotes/{sku}"  -> Sales.GetQuote

@@ -22,7 +22,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOFT = `
 system S {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Order with softDeletable { code: string  total: int
       operation close() { total := 0 }
     }
@@ -51,7 +51,7 @@ system S {
       if let k = j { k.close() }
     } }
   }}
-  api SApi from D {
+  api SApi with scaffoldApi(of: D) {
     route GET "/orders/any" -> C.ListAny
     route GET "/orders/plain" -> C.ListPlain
     route GET "/orders/page-any" -> C.PageAny
@@ -162,7 +162,7 @@ system T {
   }
   tenancy by user.tenantId of Organization
   subdomain D {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Organization { name: string }
       repository Organizations for Organization { }
       policy { read Organization requires true }
@@ -194,7 +194,7 @@ system T {
   }
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
-  api CApi from D {
+  api CApi with scaffoldApi(of: D) {
     route GET "/orders/any" -> C.AnyCode
     route GET "/orders/scoped" -> C.ScopedCode
     route GET "/orders/mine" -> C.MyFirst
@@ -218,7 +218,7 @@ describe("python — a widened currentUser criterion read reads the ambient prin
 const INTEGRATION = `
 system Shop {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-  subdomain Sales { context Ordering {
+  subdomain Sales { context Ordering with scaffoldHandlers {
     aggregate Order with softDeletable { code: string  qty: int }
     repository Orders for Order { }
     test "reads back a soft-deleted order" {
@@ -227,7 +227,7 @@ system Shop {
       expect(found.qty).toBe(2)
     }
   } }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
@@ -276,7 +276,7 @@ describe("context integration test — `Agg.find(id) ignoring …` reads through
 const SERVICE = `
 system S {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     criterion Big(min: int) of Order = this.total > min
     retrieval Recent() of Order { where this.total > 0 }
     aggregate Order with crudish, softDeletable { total: int }

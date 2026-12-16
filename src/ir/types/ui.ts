@@ -150,8 +150,7 @@ export interface UiNotificationIR {
  *  (hide, rename, expose subset, version). */
 export interface ApiIR {
   name: string;
-  /** The subdomain the api covers whole: `with scaffoldApi(of: S)` (or
-   *  `from S`) names it; empty when the api's surface is only its explicit
+  /** The subdomain the api covers whole: `with scaffoldApi(of: S)` names it; empty when the api's surface is only its explicit
    *  routes. */
   sourceModule: string;
   /** URL slug style for lifecycle actions surfaced by this api.

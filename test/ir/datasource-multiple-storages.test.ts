@@ -11,16 +11,16 @@ function system(resources: string, deployables: string): string {
   return `
 system P {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { name: string }
       repository Orders for Order
     }
-    context Billing {
+    context Billing with scaffoldHandlers {
       aggregate Invoice with crudish { total: int }
       repository Invoices for Invoice
     }
   }
-  api OrdersApi from D
+  api OrdersApi with scaffoldApi(of: D)
   storage pg { type: postgres }
   storage pg2 { type: postgres }
   storage ev { type: kafka }

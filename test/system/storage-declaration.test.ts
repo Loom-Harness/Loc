@@ -35,12 +35,12 @@ async function parse(source: string) {
 
 const SALES_DOMAIN = `
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Customer { name: string }
       repository Customers for Customer { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
 `;
 
 describe.skip("storage declarations + module-storage map (legacy — superseded by D-STORAGE-SPLIT)", () => {
@@ -216,10 +216,10 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
     it("multi-module deployable with separate storage allocations", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context SalesOps { } }
-          subdomain Marketing { context MktgOps { } }
-          api SalesApi from Sales
-          api MktgApi from Marketing
+          subdomain Sales { context SalesOps with scaffoldHandlers { } }
+          subdomain Marketing { context MktgOps with scaffoldHandlers { } }
+          api SalesApi with scaffoldApi(of: Sales)
+          api MktgApi with scaffoldApi(of: Marketing)
           storage salesPg  { type: postgres }
           storage mktgPg   { type: postgres }
           storage shared   { type: postgres }
@@ -242,8 +242,8 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
     it("backward compat: bare-list `contexts: [C], Marketing` still works", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context C { } }
-          subdomain Marketing { context C { } }
+          subdomain Sales { context C with scaffoldHandlers { } }
+          subdomain Marketing { context C with scaffoldHandlers { } }
           deployable api {
             platform: node
             contexts: [Sales, Marketing]

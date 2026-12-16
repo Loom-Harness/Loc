@@ -62,7 +62,7 @@ describe("strip-erasable constructors (Node type-stripping compatibility)", () =
     const files = await generateSystemFiles(`
       system PP {
         subdomain D {
-          context Shop {
+          context Shop with scaffoldHandlers {
             valueObject Cost {
               amount: int
               currency: string
@@ -73,7 +73,7 @@ describe("strip-erasable constructors (Node type-stripping compatibility)", () =
             repository Items for Item { }
           }
         }
-        api A from D
+        api A with scaffoldApi(of: D)
         storage primary { type: postgres }
         resource st { for: Shop, kind: state, use: primary }
         deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }

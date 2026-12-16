@@ -18,7 +18,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string): string => `
 system RC {
   subdomain D {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish { name: string }
       repository Orders for Order { }
       workflow archive {
@@ -29,7 +29,7 @@ system RC {
       }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   storage jobQueue { type: rabbitmq }
   storage mailServer { type: smtp, config: { from: "no-reply@rc.test" } }

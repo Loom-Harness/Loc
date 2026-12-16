@@ -105,13 +105,13 @@ describe("organizationContext — surface (loom.org-context-surface)", () => {
 
   it("refuses a read inside a ui (no switch gate on a frontend)", async () => {
     const src = on("node").replace(
-      "  api BooksApi from Core",
+      "  api BooksApi with scaffoldApi(of: Core)",
       `  ui Web {
     page Home {
       body: Text(organizationContext.org)
     }
   }
-  api BooksApi from Core`,
+  api BooksApi with scaffoldApi(of: Core)`,
     );
     const { diagnostics } = await validate(src);
     const surface = diagnostics.filter((d) => d.code === "loom.org-context-surface");

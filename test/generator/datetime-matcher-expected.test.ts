@@ -19,7 +19,7 @@ import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 const FIXTURE = `
 system DtMatch {
   subdomain D {
-    context Fulfilment {
+    context Fulfilment with scaffoldHandlers {
       aggregate Widget with crudish {
         code: string
         scheduledAt: datetime?
@@ -36,7 +36,7 @@ system DtMatch {
       }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage db { type: postgres }
   resource st { for: Fulfilment, kind: state, use: db }
   deployable honoApi   { platform: node   contexts: [Fulfilment] dataSources: [st] serves: A port: 3000 }

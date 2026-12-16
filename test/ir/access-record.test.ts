@@ -20,7 +20,7 @@ system S {
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       aggregate Note with tenantOwned, crudish { text: string }
       ${opts.aggregate ?? ""}
@@ -31,7 +31,7 @@ system S {
       }
     }
   }
-  api A from M
+  api A with scaffoldApi(of: M)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable d {

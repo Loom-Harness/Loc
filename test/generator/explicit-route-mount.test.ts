@@ -42,7 +42,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const CLEAN_SRC = (platform: string) => `
 system Echoes {
   subdomain D {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order {
         code: string
         status: string
@@ -52,7 +52,7 @@ system Echoes {
       commandHandler Echo(text: string): string { return text }
     }
   }
-  api A from D {
+  api A with scaffoldApi(of: D) {
     route POST "/echo/{text}" -> Sales.Echo
   }
   storage pg { type: postgres }
@@ -85,7 +85,7 @@ system Shop {
       repository Orders for Order
     }
   }
-  api SalesApi from Sales {
+  api SalesApi with scaffoldApi(of: Sales) {
     httpStatus CreateOrderCommand -> 201
     route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
     route POST "/orders" send Ordering.CreateOrderCommand
@@ -295,7 +295,7 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
     const src = `
 system ExternHandlerSys {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order {
         customerId: string
         status: string
@@ -305,7 +305,7 @@ system ExternHandlerSys {
       queryHandler   GetQuote(sku: string): string extern;
     }
   }
-  api SalesApi from Sales {
+  api SalesApi with scaffoldApi(of: Sales) {
     route POST "/orders"        -> Sales.PlaceOrder
     route GET  "/quotes/{sku}"  -> Sales.GetQuote
   }

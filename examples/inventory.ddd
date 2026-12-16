@@ -1,6 +1,6 @@
 // Inventory bounded context — smaller demo with nested parts.
 subdomain Inventory {
-context Inventory {
+context Inventory with scaffoldHandlers {
 
   enum ReservationStatus { Held, Released, Consumed }
 
@@ -45,6 +45,6 @@ context Inventory {
 system Inventory {
   storage db { type: postgres }
   resource inventoryState { for: Inventory, kind: state, use: db, index: [Warehouse.code] }
-  api InventoryApi from Inventory
+  api InventoryApi with scaffoldApi(of: Inventory)
   deployable inventory { platform: node, contexts: [Inventory], dataSources: [inventoryState], serves: InventoryApi }
 }

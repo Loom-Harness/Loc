@@ -179,7 +179,7 @@ describe("playground project loader (VFS-backed)", () => {
         import "./shared/money.ddd"
         system Tiny {
           subdomain M {
-            context Catalog {
+            context Catalog with scaffoldHandlers {
               aggregate Product {
                 sku: string
                 price: Cost
@@ -190,7 +190,7 @@ describe("playground project loader (VFS-backed)", () => {
           }
           storage pg { type: postgres }
           resource catalogState { for: Catalog, kind: state, use: pg }
-          api CatalogApi from M
+          api CatalogApi with scaffoldApi(of: M)
           deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: CatalogApi }
         }
       `,

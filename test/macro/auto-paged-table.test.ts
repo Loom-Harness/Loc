@@ -23,12 +23,12 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const sys = (pageBody: string, repoBody = "", aggBody = ""): string => `
 system S {
   subdomain D {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Task with crudish { title: string  rank: int ${aggBody} }
       repository Tasks for Task { ${repoBody} }
     }
   }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui Web {

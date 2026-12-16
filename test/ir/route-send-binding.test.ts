@@ -8,10 +8,10 @@ import { validate } from "../../src/api/index.js";
 
 const sys = (decls: string, routes: string, platform = "node") => `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     ${decls}
   } }
-  api A from M {
+  api A with scaffoldApi(of: M) {
     ${routes}
   }
   storage pg { type: postgres }

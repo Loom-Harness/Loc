@@ -30,7 +30,7 @@
 // The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
 system SeedValues {
   subdomain Catalog {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       enum Tier { Free, Pro }
       // Deliberately NOT named `Widget`: this is a separate system, and reusing
       // the sibling's aggregate names would make the two fixtures' emitted
@@ -87,7 +87,7 @@ system SeedValues {
       }
     }
   }
-  api CatalogApi from Catalog
+  api CatalogApi with scaffoldApi(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

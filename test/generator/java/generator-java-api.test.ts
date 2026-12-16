@@ -15,7 +15,7 @@ import { javaFile } from "../../_helpers/java-layout.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum Status { pending, confirmed }
       valueObject Address {
         city: string
@@ -48,7 +48,7 @@ system Shop {
       repository Orders for Order
     }
   }
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable shopApi {
@@ -132,7 +132,7 @@ describe("java generator — DTO records (S5)", () => {
     const src = `
 system S {
   subdomain Core {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Squad with crudish, softDeletable {
         name: string
         apiKey: string secret
@@ -140,7 +140,7 @@ system S {
       repository Squads for Squad
     }
   }
-  api A from Core
+  api A with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource cs { for: C, kind: state, use: pg }
   deployable api { platform: java contexts: [C] serves: A dataSources: [cs] port: 8080 }
@@ -288,7 +288,7 @@ describe("java generator — wire validators + advice (S5)", () => {
     const src = `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Account with crudish {
         handle: string
         invariant handle.length > 0
@@ -296,7 +296,7 @@ system Demo {
       repository Accounts for Account
     }
   }
-  api AccountApi from S
+  api AccountApi with scaffoldApi(of: S)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   deployable api { platform: java contexts: [C] dataSources: [cState] serves: AccountApi port: 8080 }
@@ -393,13 +393,13 @@ system Demo {
 const ABSENCE_SRC = `
 system Abs {
   subdomain S {
-    context C with scaffoldGet(of: ByCode) {
+    context C with scaffoldHandlers, scaffoldGet(of: ByCode) {
       aggregate Order with crudish { code: string }
       repository Orders for Order
       criterion ByCode(code: string) of Order = this.code == code
     }
   }
-  api A with scaffoldGetApi(of: ByCode) from S
+  api A with scaffoldApi(of: S), scaffoldGetApi(of: ByCode)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   deployable api { platform: java contexts: [C] dataSources: [cState] serves: A port: 8080 }

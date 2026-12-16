@@ -90,9 +90,9 @@ jobs:
           # This is the load-bearing "does the emitted Dart compile" gate.
           cat > ci-flutter/showcase.ddd <<'DDD'
           system Storefront {
-            api ShopApi from Catalog
+            api ShopApi with scaffoldApi(of: Catalog)
             subdomain Catalog {
-              context Cat {
+              context Cat with scaffoldHandlers {
                 enum Status { active inactive archived }
                 valueObject Cost { amount: int  currency: string }
                 valueObject LineItem { sku: string  qty: int }
@@ -365,7 +365,7 @@ jobs:
           cat > ci-flutter-scaffold/scaffold.ddd <<'DDD'
           system Shop {
             subdomain Sales {
-              context Orders {
+              context Orders with scaffoldHandlers {
                 aggregate Product with crudish { name: string  price: money }
                 // An OPTIONAL value object with an enum sub-field: the scaffolded
                 // Detail page reads `data.vehicle?.usage`, which must be null-safe.
@@ -380,7 +380,7 @@ jobs:
                 repository Providers for Provider { }
               }
             }
-            api ShopApi from Sales
+            api ShopApi with scaffoldApi(of: Sales)
             storage pg { type: postgres }
             resource ordersState { for: Orders, kind: state, use: pg }
             ui App with scaffold(aggregates: [Product, Customer, Provider]) { api Shop: ShopApi }
@@ -486,7 +486,7 @@ jobs:
             // proves is the UI session gate, not the backend's route posture.
             auth { enforcement: opt  provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
             subdomain Sales {
-              context Orders {
+              context Orders with scaffoldHandlers {
                 aggregate Order {
                   code: string
                   quantity: int
@@ -505,7 +505,7 @@ jobs:
                 channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
               }
             }
-            api ShopApi from Sales
+            api ShopApi with scaffoldApi(of: Sales)
             storage pg { type: postgres }
             resource ordersState { for: Orders, kind: state, use: pg }
             deployable api {
@@ -636,8 +636,8 @@ jobs:
           mkdir -p ci-flutter-apk
           cat > ci-flutter-apk/apk.ddd <<'DDD'
           system ApkSmoke {
-            api ShopApi from Cat
-            subdomain Cat { context C {
+            api ShopApi with scaffoldApi(of: Cat)
+            subdomain Cat { context C with scaffoldHandlers {
               aggregate Product with crudish {
                 name: string
                 price: int

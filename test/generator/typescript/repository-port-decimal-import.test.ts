@@ -12,7 +12,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const withMoneyFind = `
 system Shop {
   subdomain Sales {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Product with crudish {
         name: string
         price: money
@@ -25,7 +25,7 @@ system Shop {
       }
     }
   }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

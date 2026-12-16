@@ -28,12 +28,12 @@ const CODE = "loom.sub-primitive-misplaced";
 const wrap = (uiBody: string) => `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Customer { name: string }
       repository Customers for Customer { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     framework: react
     api C: A

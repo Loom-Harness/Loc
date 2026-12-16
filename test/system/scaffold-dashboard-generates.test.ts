@@ -28,12 +28,12 @@ import { parseString } from "../_helpers/parse.js";
 
 const SRC = `system Shop {
   subdomain Sales {
-    context Orders with scaffoldDashboard {
+    context Orders with scaffoldHandlers, scaffoldDashboard {
       aggregate Order { code: string  total: money  lineCount: int }
       repository Orders for Order { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
   deployable api { platform: node contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }

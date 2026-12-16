@@ -47,7 +47,7 @@ const sys = (toast: string, platform: string) => `
 system RtShop {
   user { email: string }
   subdomain Shipping {
-    context Fulfillment {
+    context Fulfillment with scaffoldHandlers {
       aggregate Order { customerId: string  status: string  total: int }
       repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime, note: string }
@@ -56,7 +56,7 @@ system RtShop {
   }
   storage primary { type: postgres }
   resource st { for: Fulfillment, kind: state, use: primary }
-  api FulfillmentApi from Shipping
+  api FulfillmentApi with scaffoldApi(of: Shipping)
   ui WebApp with scaffold(subdomains: [Shipping]) {
     api Fulfillment: FulfillmentApi
     channel Live: Fulfillment.Lifecycle

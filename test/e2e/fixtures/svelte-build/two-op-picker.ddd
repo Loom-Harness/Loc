@@ -22,7 +22,7 @@
 // compiles.
 system Freight {
   subdomain Core {
-    context Shipping {
+    context Shipping with scaffoldHandlers {
       aggregate Location with crudish {
         name: string
         derived display: string = name
@@ -49,7 +49,7 @@ system Freight {
     }
   }
 
-  api ShippingApi from Core
+  api ShippingApi with scaffoldApi(of: Core)
 
   ui WebApp with scaffold(subdomains: [Core]) {
     framework: svelte

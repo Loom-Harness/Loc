@@ -4,7 +4,7 @@
 // `ddd generate system` + `dotnet build /warnaserror` in the
 // generated-dotnet CI matrix.  The repository's implicit `all` is paged.
 subdomain Orders {
-context Orders {
+context Orders with scaffoldHandlers {
   aggregate Order {
     code: string
     region: string
@@ -18,6 +18,6 @@ context Orders {
 system Orders {
   storage db { type: postgres }
   resource ordersState { for: Orders, kind: state, use: db, index: [Order.region] }
-  api OrdersApi from Orders
+  api OrdersApi with scaffoldApi(of: Orders)
   deployable orders { platform: dotnet, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi }
 }

@@ -2,8 +2,8 @@
 // declared `<Agg>Response` / `<Part>Response` record.
 //
 // The record is the read contract: every exposed context carries one per
-// aggregate and part (`scaffoldHandlers`, the implicit
-// `api X from <Subdomain>` form, or a hand-written record).  A serializer
+// aggregate and part (`scaffoldHandlers`, the splice for a
+// context a deployable hosts directly, or a hand-written record).  A serializer
 // walks rows, not records, so this turns the record into the row list it
 // renders:
 //   - a leading `id` row (the record cannot declare `id`, a reserved name);

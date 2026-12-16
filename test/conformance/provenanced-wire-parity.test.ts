@@ -36,7 +36,7 @@ const CANONICAL = genericShape("provenanced")
 const SYSTEM = (platform: string): string => `
 system ProvShop {
   subdomain Sales {
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       aggregate Order {
         quantity: int
         unitPrice: int
@@ -54,7 +54,7 @@ system ProvShop {
       repository Orders for Order { }
     }
   }
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: primary }
   deployable api {

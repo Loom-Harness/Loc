@@ -12,10 +12,10 @@ import { buildLoomModelUnchecked } from "../../_helpers/ir.js";
 
 const model = (storageType: string, deployables: string) => `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { label: string }
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   storage other { type: postgres }
   storage hot { type: ${storageType} }

@@ -154,7 +154,7 @@ function blankDomain(): DomainBlock {
   return {
     context: "Notes",
     source: `  subdomain Core {
-    context Notes {
+    context Notes with scaffoldHandlers {
       aggregate Note with crudish {
         title: string
         body: string
@@ -175,12 +175,12 @@ function crudDomain(): DomainBlock {
       // The api half of the paged read: the GET route bound to the handler
       // `scaffoldPaged` emits on the context.  The aggregates' CRUD routes are
       // derived either way.
-      source: `  api TasksApi with scaffoldPagedApi(of: TasksInProject) from Core { }`,
+      source: `  api TasksApi with scaffoldApi(of: Core), scaffoldPagedApi(of: TasksInProject) { }`,
     },
     source: `  subdomain Core {
     // \`scaffoldPaged\` exposes the named read below as a paged queryHandler,
     // ordered by the retrieval's \`sort:\` (unfold it to see the source).
-    context Projects with scaffoldPaged(of: TasksInProject) {
+    context Projects with scaffoldHandlers, scaffoldPaged(of: TasksInProject) {
       aggregate Project with crudish {
         name: string
         invariant name.length > 0
