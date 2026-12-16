@@ -1,0 +1,57 @@
+{
+  "title": "a cross-context X id on a shared database is a foreign key ON DELETE RESTRICT: deleting a referenced row answers 409, an unreferenced one deletes",
+  "doc": "migrations",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends keep the id-only column and take no new rendering",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "//": "A frozen backend keeps the id-only column: no foreign key, so the referenced delete succeeds where node answers 409.",
+        "issue": "#7505",
+        "expect": "fail",
+        "tests": {
+          "a product another context's row names cannot be deleted": "expected the call to reject"
+        },
+        "reason": "frozen target: the cross-context foreign key is rendered on node only"
+      },
+      "dapper": {
+        "//": "A frozen backend keeps the id-only column: no foreign key, so the referenced delete succeeds where node answers 409.",
+        "issue": "#7505",
+        "expect": "fail",
+        "tests": {
+          "a product another context's row names cannot be deleted": "expected the call to reject"
+        },
+        "reason": "frozen target: the cross-context foreign key is rendered on node only"
+      },
+      "java": {
+        "//": "A frozen backend keeps the id-only column: no foreign key, so the referenced delete succeeds where node answers 409.",
+        "issue": "#7505",
+        "expect": "fail",
+        "tests": {
+          "a product another context's row names cannot be deleted": "expected the call to reject"
+        },
+        "reason": "frozen target: the cross-context foreign key is rendered on node only"
+      },
+      "python": {
+        "//": "A frozen backend keeps the id-only column: no foreign key, so the referenced delete succeeds where node answers 409.",
+        "issue": "#7505",
+        "expect": "fail",
+        "tests": {
+          "a product another context's row names cannot be deleted": "expected the call to reject"
+        },
+        "reason": "frozen target: the cross-context foreign key is rendered on node only"
+      },
+      "elixir": {
+        "//": "A frozen backend keeps the id-only column: no foreign key, so the referenced delete succeeds where node answers 409.",
+        "issue": "#7505",
+        "expect": "fail",
+        "tests": {
+          "a product another context's row names cannot be deleted": "expected the call to reject"
+        },
+        "reason": "frozen target: the cross-context foreign key is rendered on node only"
+      }
+    }
+  }
+}

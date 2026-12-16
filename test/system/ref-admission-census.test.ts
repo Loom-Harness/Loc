@@ -138,7 +138,7 @@ describe("reference admission census — every admitting save probes", () => {
 });
 
 /** The corpus fixtures whose node deployable checks a foreign reference. */
-const FOREIGN_FIXTURES = ["foreign-id-check", "sibling-read-policy"] as const;
+const FOREIGN_FIXTURES = ["cross-context-fk", "foreign-id-check", "sibling-read-policy"] as const;
 
 async function foreignCheckingAggregates(fixture: string): Promise<string[]> {
   const loom = await buildLoomModel(corpusSourceFor(fixture, "node"));
