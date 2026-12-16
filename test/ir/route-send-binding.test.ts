@@ -149,6 +149,68 @@ describe("route binding block", () => {
     expect(msgs[0]).toContain("'{orderId}' names no parameter of 'OnClose'");
   });
 
+  it("admits query, path, form and part sources under their own wire names", async () => {
+    expect(
+      await codes(
+        sys(
+          `query Find { text: string  page: int?  code: string }
+    queryHandler OnFind(q: Find): string extern { requires true }
+    command Post { email: string  cv: bytes(max: 8)  note: string? }
+    commandHandler OnPost(cmd: Post): string extern { requires true }`,
+          `route GET "/find/{c}" send C.Find { text: query "q", page: query "p", code: path "c" }
+    route POST "/post" send C.Post { email: form "e_mail", cv: part "cv", note: part "note" }`,
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("refuses each misuse of the named sources", async () => {
+    const cases: [string, string, string][] = [
+      [
+        `query Find { tags: string[] }`,
+        `route GET "/find" send C.Find { tags: query "t" }`,
+        "which one text value cannot carry",
+      ],
+      [
+        `query Find { code: string }`,
+        `route GET "/find" send C.Find { code: path "c" }`,
+        "its path has no placeholder '{c}'",
+      ],
+      [
+        `query Find { a: string  b: string }`,
+        `route GET "/find" send C.Find { a: query "x", b: query "x" }`,
+        'binds query "x" to more than one field',
+      ],
+      [
+        `query Find { a: string }`,
+        `route GET "/find" send C.Find { a: form "a" }`,
+        "a GET request carries no body",
+      ],
+      [
+        `command Post { n: int }`,
+        `route POST "/post" send C.Post { n: part "n" }`,
+        "neither `bytes(max: N)` nor `string`",
+      ],
+      [
+        `command Post { a: string  b: string }`,
+        `route POST "/post" send C.Post { a: form "a" }`,
+        "would ride a JSON body",
+      ],
+      [
+        `command Post { a: bytes(max: 8)  b: string }`,
+        `route POST "/post" send C.Post { a: raw body, b: form "b" }`,
+        "binds both the raw body and a form field or part",
+      ],
+    ];
+    for (const [decl, route, want] of cases) {
+      const handler = decl.startsWith("query")
+        ? `queryHandler OnIt(q: ${decl.split(" ")[1]}): string extern { requires true }`
+        : `commandHandler OnIt(cmd: ${decl.split(" ")[1]}): string extern { requires true }`;
+      const msgs = await messages(sys(`${decl}\n    ${handler}`, route), "loom.route-send-binding");
+      expect(msgs.join("\n"), route).toContain(want);
+    }
+  });
+
   it("is refused on a frozen backend", async () => {
     const msgs = await messages(
       sys(

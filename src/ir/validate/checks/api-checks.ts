@@ -35,7 +35,7 @@ import { macroNameOf } from "../../types/origin.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { requestRecordFor } from "../../util/handler-contracts.js";
 import { routePathTokens } from "../../util/route-path.js";
-import { routedParamSource } from "../../util/routed-handler.js";
+import { routedParamSource, routeFormBody } from "../../util/routed-handler.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { handlerWrites, validateHandlerEffectVocabulary } from "./body-effect-vocabulary.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -334,6 +334,15 @@ export function validateApiHttpStatuses(loom: EnrichedLoomModel, diags: LoomDiag
  *  whether the route resolved to a handler. */
 const BODYLESS = new Set(["GET", "DELETE", "HEAD"]);
 
+/** A value one text segment carries: a scalar, an id or an enum member, and,
+ *  where the part may be absent (a query or form field), its optional.  Not
+ *  a list, a record, `bytes` or `money`. */
+function isWireScalar(t: TypeIR, absentOk: boolean): boolean {
+  if (t.kind === "optional") return absentOk && isWireScalar(t.inner, false);
+  if (t.kind === "id" || t.kind === "enum") return true;
+  return t.kind === "primitive" && !bytesType(t) && t.name !== "money" && t.name !== "json";
+}
+
 function isText(t: TypeIR): boolean {
   const inner = t.kind === "optional" ? t.inner : t;
   return inner.kind === "primitive" && inner.name === "string";
@@ -360,110 +369,141 @@ function validateSendRoute(
     return false;
   }
   const fields = new Set(decl.fields.map((f) => f.name));
-  for (const m of route.path.matchAll(/\{(\w+)\}/g)) {
-    if (!fields.has(m[1]!))
+  const pathBound = new Set(
+    send.binds.filter((b) => b.source === "path").map((b) => (b as { wire: string }).wire),
+  );
+  const tokens = routePathTokens(route.path);
+  for (const placeholder of tokens) {
+    if (!fields.has(placeholder) && !pathBound.has(placeholder))
       diags.push({
         severity: "error",
         code: "loom.route-send-placeholder",
-        message: diagMessage("loom.route-send-placeholder", { label, record, placeholder: m[1] }),
+        message: diagMessage("loom.route-send-placeholder", { label, record, placeholder }),
         source,
       });
   }
+  const err = (message: string): void => {
+    diags.push({ severity: "error", code: "loom.route-send-binding", message, source });
+  };
+  const bodyless = BODYLESS.has(route.method.toUpperCase());
+  const wireSeen = new Set<string>();
   let rawBodies = 0;
   for (const b of send.binds) {
     const field = decl.fields.find((f) => f.name === b.field);
     if (!field) {
-      diags.push({
-        severity: "error",
-        code: "loom.route-send-binding",
-        message: diagMessage("loom.route-send-binding#unknown-field", {
-          label,
-          record,
-          field: b.field,
-        }),
-        source,
-      });
+      err(diagMessage("loom.route-send-binding#unknown-field", { label, record, field: b.field }));
       continue;
     }
-    if (routePathTokens(route.path).includes(b.field))
-      diags.push({
-        severity: "error",
-        code: "loom.route-send-binding",
-        message: diagMessage("loom.route-send-binding#path-field", { label, field: b.field }),
-        source,
-      });
+    // A field named like a placeholder is already bound by it.
+    if (b.source !== "path" && tokens.includes(b.field))
+      err(diagMessage("loom.route-send-binding#path-field", { label, field: b.field }));
     if (b.source === "raw-body") {
       rawBodies++;
       if (!bytesType(field.type))
-        diags.push({
-          severity: "error",
-          code: "loom.route-send-binding",
-          message: diagMessage("loom.route-send-binding#raw-body-type", {
-            label,
-            record,
-            field: b.field,
-          }),
-          source,
-        });
-    } else if (RESERVED_WIRE_HEADERS.has(b.header.toLowerCase())) {
-      diags.push({
-        severity: "error",
-        code: "loom.route-send-binding",
-        message: diagMessage("loom.route-send-binding#runtime-header", {
-          label,
-          field: b.field,
-          header: b.header,
-        }),
-        source,
-      });
-    } else if (!isText(field.type)) {
-      diags.push({
-        severity: "error",
-        code: "loom.route-send-binding",
-        message: diagMessage("loom.route-send-binding#header-type", {
-          label,
-          record,
-          field: b.field,
-          header: b.header,
-        }),
-        source,
-      });
+        err(
+          diagMessage("loom.route-send-binding#raw-body-type", { label, record, field: b.field }),
+        );
+      continue;
     }
+    const where = `${b.source} "${b.wire}"`;
+    const key = `${b.source === "header" ? "header" : b.source === "path" ? "path" : b.source === "query" ? "query" : "form"}:${b.source === "header" ? b.wire.toLowerCase() : b.wire}`;
+    if (wireSeen.has(key)) err(diagMessage("loom.route-send-binding#wire-twice", { label, where }));
+    wireSeen.add(key);
+    switch (b.source) {
+      case "header":
+        if (RESERVED_WIRE_HEADERS.has(b.wire.toLowerCase()))
+          err(
+            diagMessage("loom.route-send-binding#runtime-header", {
+              label,
+              field: b.field,
+              header: b.wire,
+            }),
+          );
+        else if (!isText(field.type))
+          err(
+            diagMessage("loom.route-send-binding#header-type", {
+              label,
+              record,
+              field: b.field,
+              header: b.wire,
+            }),
+          );
+        break;
+      case "path":
+        if (!tokens.includes(b.wire))
+          err(
+            diagMessage("loom.route-send-binding#path-missing", {
+              label,
+              field: b.field,
+              wire: b.wire,
+            }),
+          );
+        if (!isWireScalar(field.type, false))
+          err(
+            diagMessage("loom.route-send-binding#scalar-type", {
+              label,
+              record,
+              field: b.field,
+              where,
+            }),
+          );
+        break;
+      case "query":
+      case "form":
+        if (!isWireScalar(field.type, true))
+          err(
+            diagMessage("loom.route-send-binding#scalar-type", {
+              label,
+              record,
+              field: b.field,
+              where,
+            }),
+          );
+        break;
+      case "part": {
+        const inner = field.type.kind === "optional" ? field.type.inner : field.type;
+        if (!bytesType(inner) && !isText(field.type))
+          err(
+            diagMessage("loom.route-send-binding#part-type", {
+              label,
+              record,
+              field: b.field,
+              wire: b.wire,
+            }),
+          );
+        break;
+      }
+    }
+    if ((b.source === "form" || b.source === "part") && bodyless)
+      err(
+        diagMessage("loom.route-send-binding#form-method", { label, method: route.method, where }),
+      );
   }
-  if (rawBodies > 1)
-    diags.push({
-      severity: "error",
-      code: "loom.route-send-binding",
-      message: diagMessage("loom.route-send-binding#raw-body-twice", { label, record }),
-      source,
-    });
-  if (rawBodies > 0) {
-    // The body is the bound field's bytes, so no other field can ride it.
-    if (BODYLESS.has(route.method.toUpperCase()))
-      diags.push({
-        severity: "error",
-        code: "loom.route-send-binding",
-        message: diagMessage("loom.route-send-binding#raw-body-method", {
-          label,
-          method: route.method,
-        }),
-        source,
-      });
-    else {
+  if (rawBodies > 1) err(diagMessage("loom.route-send-binding#raw-body-twice", { label, record }));
+  const form = routeFormBody(route);
+  if (rawBodies > 0 && form) err(diagMessage("loom.route-send-binding#raw-body-form", { label }));
+  if (rawBodies > 0 || form) {
+    // The body is the bound field's bytes, or a form: no field rides JSON.
+    if (rawBodies > 0 && bodyless)
+      err(diagMessage("loom.route-send-binding#raw-body-method", { label, method: route.method }));
+    else if (!bodyless) {
       const jsonFields = decl.fields
         .filter((f) => routedParamSource(f.name, route, false) === "body")
         .map((f) => f.name);
       if (jsonFields.length > 0)
-        diags.push({
-          severity: "error",
-          code: "loom.route-send-binding",
-          message: diagMessage("loom.route-send-binding#raw-body-json-field", {
-            label,
-            record,
-            fields: jsonFields.join("', '"),
-          }),
-          source,
-        });
+        err(
+          form
+            ? diagMessage("loom.route-send-binding#form-json-field", {
+                label,
+                record,
+                fields: jsonFields.join("', '"),
+              })
+            : diagMessage("loom.route-send-binding#raw-body-json-field", {
+                label,
+                record,
+                fields: jsonFields.join("', '"),
+              }),
+        );
     }
   }
   const catchers = handlersOf(ctx, record);

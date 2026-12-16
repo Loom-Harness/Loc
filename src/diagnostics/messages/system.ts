@@ -16,7 +16,6 @@ export const segments = [
   "targets",
   "serves",
   "api",
-  "route",
   "subdomain",
   "hosted",
   "config",
@@ -340,73 +339,6 @@ export const messages = {
     plural: boolean;
   }) =>
     `Api '${p.first}', served by deployable '${p.name}', declares ${p.plural ? "routes" : "route"} ${p.labels} more than once, but a deployable mounts each method and path once. Remove the repeated ${p.plural ? "routes" : "route"}.`,
-  "loom.route-send-record": (p: { label: unknown; record: unknown; context: unknown }) =>
-    `route '${p.label}' sends '${p.context}.${p.record}', but '${p.context}' declares no \`command\` or \`query\` record named '${p.record}'.`,
-  "loom.route-send-placeholder": (p: { label: unknown; record: unknown; placeholder: unknown }) =>
-    `route '${p.label}' sends '${p.record}', but its path placeholder '{${p.placeholder}}' names no field of '${p.record}'. A path placeholder binds the record field of the same name.`,
-  "loom.route-send-placeholder#handler": (p: {
-    label: unknown;
-    handler: unknown;
-    placeholder: unknown;
-  }) =>
-    `route '${p.label}' targets '${p.handler}', but its path placeholder '{${p.placeholder}}' names no parameter of '${p.handler}' (nor a field of the record it takes), so the placeholder would be sent literally. Rename the placeholder to the parameter it binds.`,
-  "loom.route-send-binding#unknown-field": (p: {
-    label: unknown;
-    record: unknown;
-    field: unknown;
-  }) => `route '${p.label}' binds '${p.field}', which is not a field of '${p.record}'.`,
-  "loom.route-send-binding#raw-body-twice": (p: { label: unknown; record: unknown }) =>
-    `route '${p.label}' binds the raw body to more than one field of '${p.record}'; a request has one body.`,
-  "loom.route-send-binding#path-field": (p: { label: unknown; field: unknown }) =>
-    `route '${p.label}' binds '${p.field}' in its binding block, but its path placeholder '{${p.field}}' binds it too. Bind each field once.`,
-  "loom.route-send-binding#raw-body-type": (p: {
-    label: unknown;
-    record: unknown;
-    field: unknown;
-  }) =>
-    `route '${p.label}' binds the raw body to '${p.record}.${p.field}', which is not a byte string. Declare it \`${p.field}: bytes(max: N)\` — the maximum is the largest body the route reads.`,
-  "loom.route-send-binding#header-type": (p: {
-    label: unknown;
-    record: unknown;
-    field: unknown;
-    header: unknown;
-  }) =>
-    `route '${p.label}' binds header "${p.header}" to '${p.record}.${p.field}', which is not a \`string\`. A header is text: declare the field \`string\` (or \`string?\` when the header may be absent).`,
-  "loom.route-send-binding#runtime-header": (p: {
-    label: unknown;
-    field: unknown;
-    header: unknown;
-  }) =>
-    `route '${p.label}' binds '${p.field}' to header "${p.header}", which the runtime reads or writes itself (credentials, the org switch, request dedupe, tracing, framing). Bind the field to a header of its own, or drop the binding.`,
-  "loom.route-send-binding#raw-body-method": (p: { label: unknown; method: unknown }) =>
-    `route '${p.label}' binds the raw body, but a ${p.method} request carries no body. Use POST, PUT or PATCH.`,
-  "loom.route-send-binding#raw-body-json-field": (p: {
-    label: unknown;
-    record: unknown;
-    fields: unknown;
-  }) =>
-    `route '${p.label}' binds the raw body, so the request body is those bytes, not JSON — but '${p.record}' field '${p.fields}' would ride a JSON body. Bind it to a header or a path placeholder.`,
-  "loom.route-send-handler#none": (p: { label: unknown; record: unknown; kind: unknown }) =>
-    `route '${p.label}' sends '${p.record}', but no ${p.kind === "query" ? "queryHandler" : "commandHandler"} takes '${p.record}' as its only parameter. Declare its one handler.`,
-  "loom.route-send-handler#several": (p: { label: unknown; record: unknown; handlers: unknown }) =>
-    `route '${p.label}' sends '${p.record}', which '${p.handlers}' all catch. A record has exactly one handler.`,
-  "loom.route-handler-unresolved#api-route-targets-context": (p: {
-    name: unknown;
-    label: unknown;
-    context: unknown;
-  }) =>
-    `api '${p.name}': route '${p.label}' targets context '${p.context}', ` +
-    `which is not a bounded context in this model.`,
-  "loom.route-handler-unresolved#api-route-targets-but-context": (p: {
-    name: unknown;
-    label: unknown;
-    context: unknown;
-    handler: unknown;
-  }) =>
-    `api '${p.name}': route '${p.label}' targets '${p.context}.${p.handler}', ` +
-    `but context '${p.context}' has no commandHandler or queryHandler ` +
-    `named '${p.handler}'.`,
-
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
   // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a

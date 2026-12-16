@@ -33,10 +33,11 @@ import {
   apisServedBy,
   type RoutedHandlerTarget,
   resolveRoutedHandler,
-  routeBindOf,
   routedHandlerCallHints,
   routedPagedRun,
   routedParamSource,
+  routedWireName,
+  routeFormBody,
 } from "../ir/util/routed-handler.js";
 import { walkExprDeep } from "../ir/util/walk.js";
 import {
@@ -1071,7 +1072,7 @@ function renderRoutedHandlerCall(
     const arg = call.args[i] as ExprIR;
     if (isRequestRecordType(b.param.type) && arg.kind === "object") {
       return arg.fields.map((f) => ({
-        name: f.name,
+        name: routedWireName(f.name, t.route) ?? f.name,
         expr: renderE2EExpr(f.value, ctx),
         source: routedParamSource(f.name, t.route, routedPagedRun(t.handler)),
       }));
@@ -1089,27 +1090,39 @@ function renderRoutedHandlerCall(
   const obj = (fields: { name: string; expr: string }[]): string =>
     `{ ${fields.map((f) => `${f.name}: ${f.expr}`).join(", ")} }`;
 
-  // A `send` route's binding block: header fields ride their headers, and a
-  // raw-body field is the whole body, sent as the UTF-8 bytes of its text.
+  // A `send` route's binding block: header fields ride their headers (named
+  // by their wire names), a raw-body field is the whole body, sent as the
+  // UTF-8 bytes of its text, and form fields and parts are a form body.
   const headerValues = bySource("header");
   const raw = bySource("raw-body")[0];
-  if (headerValues.length > 0 || raw) {
-    const headerObj = `{ ${headerValues
-      .map((h) => {
-        const b = routeBindOf(t.route, h.name);
-        return `${JSON.stringify(b?.source === "header" ? b.header : h.name)}: ${h.expr}`;
-      })
-      .join(", ")} }`;
+  const form = routeFormBody(t.route);
+  const query = bySource("query");
+  if (headerValues.length > 0 || raw || form) {
+    const headerObj = obj(
+      headerValues.map((h) => ({ name: JSON.stringify(h.name), expr: h.expr })),
+    );
     const json = bySource("body");
+    const quoted = (vs: { name: string; expr: string }[]) =>
+      obj(vs.map((f) => ({ name: JSON.stringify(f.name), expr: f.expr })));
+    const formObj =
+      form === "multipart"
+        ? `${quoted(bySource("form"))}, files: ${quoted(bySource("part"))}`
+        : quoted(bySource("form"));
+    const target = query.length > 0 ? `__qs(${url}, ${obj(query)})` : url;
     const args = [
       JSON.stringify(t.route.method.toUpperCase()),
-      url,
+      target,
       headerObj,
-      raw ? `{ raw: ${raw.expr} }` : json.length > 0 ? `{ json: ${obj(json)} }` : "{}",
+      raw
+        ? `{ raw: ${raw.expr} }`
+        : form
+          ? `{ ${form === "multipart" ? "multipart" : "form"}: ${formObj} }`
+          : json.length > 0
+            ? `{ json: ${obj(json)} }`
+            : "{}",
     ];
     return `await __boundRoute(${args.join(", ")})`;
   }
-  const query = bySource("query");
   if (query.length > 0) {
     return `await __route(${JSON.stringify(t.route.method.toUpperCase())}, __qs(${url}, ${obj(query)}))`;
   }
@@ -1530,12 +1543,37 @@ async function __boundRoute(
   method: string,
   url: string,
   headerValues: Record<string, unknown>,
-  body: { raw?: unknown; json?: unknown },
+  body: {
+    raw?: unknown;
+    json?: unknown;
+    form?: Record<string, unknown>;
+    multipart?: Record<string, unknown>;
+    files?: Record<string, unknown>;
+  },
 ): Promise<__WireBody> {
   const headers: Record<string, string> = { ...__authHeaders() };
   for (const [k, v] of Object.entries(headerValues)) if (v != null) headers[k] = String(v);
   const init: RequestInit = { method, headers };
-  if (body.raw !== undefined) {
+  if (body.form !== undefined) {
+    const form = new URLSearchParams();
+    for (const [k, v] of Object.entries(body.form)) if (v != null) form.set(k, String(v));
+    headers["content-type"] = "application/x-www-form-urlencoded";
+    init.body = form.toString();
+  } else if (body.multipart !== undefined) {
+    // A form field is sent as text and a part as a file of its text's UTF-8
+    // bytes.  The body is written out as text, so an in-process dispatch that
+    // carries string bodies sends the same bytes \`fetch\` would.
+    const boundary = "e2e-form-boundary";
+    let text = "";
+    for (const [k, v] of Object.entries(body.multipart))
+      if (v != null)
+        text += \`--\${boundary}\\r\\nContent-Disposition: form-data; name="\${k}"\\r\\n\\r\\n\${String(v)}\\r\\n\`;
+    for (const [k, v] of Object.entries(body.files ?? {}))
+      if (v != null)
+        text += \`--\${boundary}\\r\\nContent-Disposition: form-data; name="\${k}"; filename="\${k}"\\r\\nContent-Type: application/octet-stream\\r\\n\\r\\n\${String(v)}\\r\\n\`;
+    headers["content-type"] = \`multipart/form-data; boundary=\${boundary}\`;
+    init.body = text + \`--\${boundary}--\\r\\n\`;
+  } else if (body.raw !== undefined) {
     headers["content-type"] = "application/octet-stream";
     // A string body is sent as its UTF-8 bytes, by \`fetch\` and by the
     // in-process dispatch alike.

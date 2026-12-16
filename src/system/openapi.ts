@@ -99,10 +99,10 @@ import { wholeTableAggregates } from "../ir/util/projection-aggregate.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
 import {
   apisServedBy,
-  routeBindOf,
   routedErrorStatuses,
   routedPagedRun,
   routedParamBindings,
+  routeFormBody,
 } from "../ir/util/routed-handler.js";
 import { sortableFields } from "../ir/util/sortable-fields.js";
 import { reasonPhrase } from "../ir/util/wire-policy.js";
@@ -664,12 +664,6 @@ function returnResponse(t: TypeIR | undefined, doc: Document): Record<string, Sc
   return { 200: { description: "OK", content: json(schemaFor(t, "response", doc.used)) } };
 }
 
-/** The header a `send` route's binding block reads field `field` from. */
-function headerOf(route: RouteIR, field: string): string {
-  const b = routeBindOf(route, field);
-  return b?.source === "header" ? b.header : field;
-}
-
 /** The explicit routes of every api `d` serves that reach a hosted context. */
 function explicitRoutes(
   sys: SystemIR,
@@ -686,11 +680,12 @@ function explicitRoutes(
       const h = routed.handler;
       const paged = routedPagedRun(h);
       const slots = routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
-      // A header slot is named by its header; the raw body is the request body.
+      // A parameter is named by its wire name; the raw body and a form's
+      // fields and parts are the request body.
       const parameters: Schema[] = slots
-        .filter((s) => s.source !== "body" && s.source !== "raw-body")
+        .filter((s) => s.source === "path" || s.source === "query" || s.source === "header")
         .map((s) => ({
-          name: s.source === "header" ? headerOf(route, s.name) : s.name,
+          name: s.wire,
           in: s.source,
           required: s.source === "path" || s.type.kind !== "optional",
           schema: schemaFor(s.type, "query", doc.used),
@@ -751,6 +746,32 @@ function explicitRoutes(
               doc.used,
             ),
           ),
+        };
+      }
+      const formBody = routeFormBody(route);
+      if (formBody) {
+        // A form's fields are text; a `bytes` part is a file.
+        const parts = slots.filter((s) => s.source === "form" || s.source === "part");
+        const properties: Record<string, Schema> = {};
+        for (const s of parts)
+          properties[s.wire] =
+            s.source === "part" && bytesType(s.type.kind === "optional" ? s.type.inner : s.type)
+              ? { type: "string", format: "binary" }
+              : schemaFor(s.type, "query", doc.used);
+        const required = parts.filter((s) => s.type.kind !== "optional").map((s) => s.wire);
+        operation.requestBody = {
+          required: true,
+          content: {
+            [formBody === "multipart"
+              ? "multipart/form-data"
+              : "application/x-www-form-urlencoded"]: {
+              schema: {
+                type: "object",
+                properties,
+                ...(required.length > 0 ? { required } : {}),
+              },
+            },
+          },
         };
       }
       if (slots.some((s) => s.source === "raw-body")) {

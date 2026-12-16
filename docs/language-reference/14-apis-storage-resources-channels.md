@@ -222,6 +222,18 @@ api BillingApi with scaffoldApi(of: Billing) {
 - `raw body` binds a [`bytes(max: N)`](04-type-system.md#byte-strings--bytesmax-n) field to the whole request body, any media type (`application/octet-stream` in the contract). The route reads at most `N` bytes and answers **413** past them, before the handler runs. A request has one body, so at most one field takes it, the method carries a body (POST, PUT, PATCH), and no other field may ride a JSON body beside it — bind it to a header or a path placeholder instead.
 - `header "…"` binds a `string` field (`string?` when the header may be absent) to one request header (`in: header` in the contract). A header-only block leaves the other fields on the JSON body. A header the runtime reads or writes itself is refused, in any spelling: `Authorization`, `Cookie`, `Set-Cookie`, `Content-Type`, `Content-Length`, `Content-Disposition`, `traceparent`, `tracestate`, `Idempotency-Key`, `x-org-context`, `x-access-reason` and the runtime's own `x-…` headers. There is no `cookie` source.
 
+- `query "…"`, `path "…"` and `form "…"` bind a field to a query parameter, a path placeholder or a field of a form body under that wire name, which may differ from the field's own (a legacy URL or form keeps its names, the record keeps its own). Each carries one text value: a scalar, an id or an enum, optional only on a query or form value. `path "c"` names a placeholder `{c}` of the route path.
+- `part "…"` binds a `bytes(max: N)` or `string` field to a part of a `multipart/form-data` body; a `bytes` part past its maximum answers **413**. A form body is `application/x-www-form-urlencoded`, or `multipart/form-data` once a field is a `part`. A form or part needs a method with a body, and no other field may ride JSON beside it.
+
+`part` and `raw body` are for wire formats a foreign client dictates (a webhook, a legacy form post). An app stores and serves its own files with [`File`](04-type-system.md) and `/files`.
+
+```ddd
+route GET  "/search"     send Shop.Search { text: query "q", page: query "p" }
+route GET  "/lookup/{c}" send Shop.Lookup { code: path "c", lang: query "hl" }
+route POST "/signup"     send Crm.Signup  { email: form "e_mail", age: form "age" }
+route POST "/upload"     send Crm.Upload  { cv: part "cv", caption: form "caption" }
+```
+
 Each named field must be on the record and bound once; a mismatch is `loom.route-send-binding`. In the `->` form, each path placeholder names a parameter of the handler or a field of the record it takes (`loom.route-send-placeholder`). A `requires true` route answers an anonymous caller, so the handler is the one that checks the signature before it keeps anything.
 
 ::: tabs backend
@@ -233,6 +245,15 @@ request: { headers: z.object({ "stripe-signature": z.string() }), body: { conten
 const __headers = httpCtx.req.valid("header");
 const __rawBody = await readRawBody(httpCtx, 64);
 const cmd = { payload: __rawBody, signature: __headers["stripe-signature"] };
+
+// route GET "/lookup/{c}" send Shop.Lookup { code: path "c", lang: query "hl" }
+request: { params: z.object({ c: z.string() }), query: z.object({ hl: z.string() }) },
+const q = { code: params.c, lang: __query.hl };
+
+// route POST "/upload" send Crm.Upload { cv: part "cv", caption: form "caption" }
+request: { body: { content: { "multipart/form-data": { schema: z.object({ cv: z.custom<File>((v) => v instanceof File).openapi({ type: "string", format: "binary" }), caption: z.string() }) } }, required: true } },
+const __form = httpCtx.req.valid("form");
+const cmd = { cv: await readPart(__form.cv, 16), caption: __form.caption };
 ```
 ::: end
 

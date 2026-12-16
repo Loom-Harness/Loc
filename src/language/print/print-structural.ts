@@ -507,7 +507,8 @@ function printApi(node: Api): string {
     }
     const sends = r.sends!;
     const binds = r.binds.map(
-      (b) => `${b.field}: ${b.rawBody ? "raw body" : `header ${JSON.stringify(b.header ?? "")}`}`,
+      (b) =>
+        `${b.field}: ${b.rawBody ? "raw body" : `${b.source} ${JSON.stringify(b.wire ?? "")}`}`,
     );
     items.push(
       `route ${r.method} ${JSON.stringify(r.path)} send ${sends.context.$refText}.${sends.record}${

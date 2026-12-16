@@ -146,6 +146,7 @@ import type {
   RetrievalIR,
   RouteBindIR,
   RouteIR,
+  RouteNamedSource,
   SeedIR,
   SeedRowIR,
   SolutionIR,
@@ -672,7 +673,7 @@ function lowerRoute(r: Route): RouteIR {
         (b): RouteBindIR =>
           b.rawBody
             ? { field: b.field, source: "raw-body" }
-            : { field: b.field, source: "header", header: b.header ?? "" },
+            : { field: b.field, source: b.source as RouteNamedSource, wire: b.wire ?? "" },
       ),
     },
   };

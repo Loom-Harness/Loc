@@ -196,10 +196,11 @@ import {
 import {
   claimsDerivedCreate,
   type RoutedParamSource,
-  routeBindOf,
   routedErrorStatuses,
   routedParamBindings,
   routedParamSource,
+  routedWireName,
+  routeFormBody,
 } from "../../../ir/util/routed-handler.js";
 import { workflowEmits } from "../../../ir/util/walk.js";
 import { writeScopeContext } from "../../../ir/util/write-scope-guards.js";
@@ -308,6 +309,14 @@ export function pathParamZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
     if (e) return `z.enum([${e.values.map((v) => JSON.stringify(v)).join(", ")}])`;
   }
   return "z.string()";
+}
+
+/** A plain identifier: a wire name spelled bare as an object key or member. */
+const IDENT = /^[A-Za-z_$][\w$]*$/;
+
+/** An object key for wire name `wire`: bare when it is an identifier. */
+function wireKey(wire: string): string {
+  return IDENT.test(wire) ? wire : JSON.stringify(wire);
 }
 
 /** The wire schema and TypeScript type of a handler result whose wire value is
@@ -623,25 +632,28 @@ function emitRouteHandler(
   // token, else the query string on a bodyless method, else the body), so the
   // wire is unchanged.  The location is `routedParamSource`'s — the rule the
   // e2e surface and every other backend read too.
-  type Slot = { name: string; type: TypeIR; source: RoutedParamSource };
+  // Each slot carries its wire name (`routedWireName`): the name its binding
+  // gives it, else the field's own.
+  type Slot = { name: string; type: TypeIR; source: RoutedParamSource; wire: string };
   const bodySlots: Slot[] = [];
   const pathSlots: Slot[] = [];
   const querySlots: Slot[] = [];
-  // A `send` route's binding block reads a field off a header or the raw body.
+  // A `send` route's binding block reads a field off a header, the raw body,
+  // or a form field or multipart part.
   const headerSlots: Slot[] = [];
+  const formSlots: Slot[] = [];
   let rawBodySlot: Slot | undefined;
+  const formBody = routeFormBody(route);
   const addSlot = (name: string, type: TypeIR): void => {
     const source = routedParamSource(name, route, false);
-    const slot = { name, type, source };
+    const slot = { name, type, source, wire: routedWireName(name, route) ?? name };
     if (source === "raw-body") rawBodySlot = slot;
     else if (source === "header") headerSlots.push(slot);
+    else if (source === "form" || source === "part") formSlots.push(slot);
     else (source === "path" ? pathSlots : source === "query" ? querySlots : bodySlots).push(slot);
   };
   /** The header a header slot reads, lower-cased as hono's validator keys it. */
-  const headerKey = (name: string): string => {
-    const b = routeBindOf(route, name);
-    return (b?.source === "header" ? b.header : name).toLowerCase();
-  };
+  const headerKey = (slot: Slot): string => slot.wire.toLowerCase();
   // Per-param materialisation: a record param builds an object literal from its
   // field slots; every other param binds one wire-coerced local.
   type Materialised =
@@ -759,17 +771,30 @@ function emitRouteHandler(
   const reqParts: string[] = [];
   if (pathSlots.length > 0) {
     reqParts.push(
-      `params: z.object({ ${pathSlots.map((s) => `${s.name}: ${pathParamZod(s.type, ctx)}`).join(", ")} })`,
+      `params: z.object({ ${pathSlots.map((s) => `${wireKey(s.wire)}: ${pathParamZod(s.type, ctx)}`).join(", ")} })`,
     );
   }
   if (querySlots.length > 0) {
     reqParts.push(
-      `query: z.object({ ${querySlots.map((s) => `${s.name}: ${pathParamZod(s.type, ctx)}`).join(", ")} })`,
+      `query: z.object({ ${querySlots.map((s) => `${wireKey(s.wire)}: ${pathParamZod(s.type, ctx)}`).join(", ")} })`,
     );
   }
   if (headerSlots.length > 0) {
     reqParts.push(
-      `headers: z.object({ ${headerSlots.map((s) => `${JSON.stringify(headerKey(s.name))}: z.string()${s.type.kind === "optional" ? ".optional()" : ""}`).join(", ")} })`,
+      `headers: z.object({ ${headerSlots.map((s) => `${JSON.stringify(headerKey(s))}: z.string()${s.type.kind === "optional" ? ".optional()" : ""}`).join(", ")} })`,
+    );
+  }
+  if (formBody) {
+    // A form field is text, parsed as a query value is; a `bytes` part is a
+    // file, a `string` part its text.
+    const media =
+      formBody === "multipart" ? "multipart/form-data" : "application/x-www-form-urlencoded";
+    const fieldZod = (s: Slot): string =>
+      s.source === "part" && bytesType(s.type.kind === "optional" ? s.type.inner : s.type)
+        ? `z.custom<File>((v) => v instanceof File).openapi({ type: "string", format: "binary" })${s.type.kind === "optional" ? ".optional()" : ""}`
+        : pathParamZod(s.type, ctx);
+    reqParts.push(
+      `body: { content: { "${media}": { schema: z.object({ ${formSlots.map((s) => `${wireKey(s.wire)}: ${fieldZod(s)}`).join(", ")} }) } }, required: true }`,
     );
   }
   if (rawBodySlot) {
@@ -844,6 +869,7 @@ function emitRouteHandler(
   out.push(`  }),`);
   out.push(`  async (httpCtx) => {`);
   if (pathSlots.length > 0) out.push(`    const params = httpCtx.req.valid("param");`);
+  if (formBody) out.push(`    const __form = httpCtx.req.valid("form");`);
   if (querySlots.length > 0) out.push(`    const __query = httpCtx.req.valid("query");`);
   if (headerSlots.length > 0) out.push(`    const __headers = httpCtx.req.valid("header");`);
   if (rawBodySlot)
@@ -867,31 +893,48 @@ function emitRouteHandler(
   // local; record → an object literal of wire-coerced fields), so every param
   // `ref` / `cmd.<field>` in the body renders against a local in scope.
   const paramExprs = new Map<string, string>();
-  const slotSource = new Map(
+  const slotOf = new Map(
     [
       ...pathSlots,
       ...querySlots,
       ...bodySlots,
       ...headerSlots,
+      ...formSlots,
       ...(rawBodySlot ? [rawBodySlot] : []),
-    ].map((sl) => [sl.name, sl.source]),
+    ].map((sl) => [sl.name, sl]),
   );
   const wireSrc = (name: string): string => {
-    const src = slotSource.get(name);
-    if (src === "raw-body") return "__rawBody";
-    if (src === "header") return `__headers[${JSON.stringify(headerKey(name))}]`;
-    return src === "path"
-      ? `params.${name}`
-      : src === "query"
-        ? `__query.${name}`
-        : `__body.${name}`;
+    const slot = slotOf.get(name)!;
+    const at = IDENT.test(slot.wire) ? `.${slot.wire}` : `[${JSON.stringify(slot.wire)}]`;
+    switch (slot.source) {
+      case "raw-body":
+        return "__rawBody";
+      case "header":
+        return `__headers[${JSON.stringify(headerKey(slot))}]`;
+      case "path":
+        return `params${at}`;
+      case "query":
+        return `__query${at}`;
+      case "form":
+      case "part":
+        return `__form${at}`;
+      default:
+        return `__body.${name}`;
+    }
   };
-  // The raw body is already the field's bytes; every other value is decoded
+  // The raw body is already the field's bytes and a `bytes` part is read
+  // from its file, up to the field's maximum; every other value is decoded
   // from its wire form.
-  const toDomain = (name: string, type: TypeIR): string =>
-    slotSource.get(name) === "raw-body"
-      ? wireSrc(name)
-      : wireToDomainExpr(wireSrc(name), type, ctx);
+  const toDomain = (name: string, type: TypeIR): string => {
+    const slot = slotOf.get(name)!;
+    if (slot.source === "raw-body") return wireSrc(name);
+    const bytes = bytesType(type.kind === "optional" ? type.inner : type);
+    if (slot.source === "part" && bytes)
+      return type.kind === "optional"
+        ? `(${wireSrc(name)} == null ? null : await readPart(${wireSrc(name)}, ${bytes.max}))`
+        : `await readPart(${wireSrc(name)}, ${bytes.max})`;
+    return wireToDomainExpr(wireSrc(name), type, ctx);
+  };
   // A server-sourced default (`now()` / `currentUser.*`) is filled HERE, where
   // the record is built: the request door, as on the derived create route.  A
   // `currentUser.*` default reads the principal, so it is bound first.
@@ -2018,6 +2061,7 @@ export function buildExplicitRoutesFile(
     /\bversionETag\(/.test(bodyStr) ? "versionETag" : null,
     /\bdomainFloorProblem\(/.test(bodyStr) ? "domainFloorProblem" : null,
     /\breadRawBody\(/.test(bodyStr) ? "readRawBody" : null,
+    /\breadPart\(/.test(bodyStr) ? "readPart" : null,
   ].filter((n): n is string => n !== null);
   imports.push(`import { ${problemNamed.join(", ")} } from "${NODE_MODULES.problemDetails}";`);
   if (hasSymbolRef("HTTPException"))

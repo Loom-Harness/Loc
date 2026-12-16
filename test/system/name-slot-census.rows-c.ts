@@ -108,8 +108,8 @@ export const ROWS_C: Record<string, SlotRow> = {
       "size: 8)",
     ),
   },
-  "RouteBind.header": {
-    free: "HTTP header name read off the request; an opaque wire string, nothing declared",
+  "RouteBind.wire": {
+    free: "wire name of a header, query parameter, path placeholder, form field or part; an opaque wire string, nothing declared (a `path` name is checked against the route's placeholders by loom.route-send-binding)",
   },
   "RouteProp.value": {
     free: "page route path literal, matched by the router at runtime and not a reference to a declaration",

@@ -1022,6 +1022,22 @@ export async function readRawBody(c: Context, max: number): Promise<Uint8Array> 
   }
   return body;
 }
+
+/** A multipart part's bytes, read up to \`max\`; a larger file answers
+ *  ${RAW_BODY_TOO_LARGE}.  A text part is its UTF-8 bytes. */
+export async function readPart(part: unknown, max: number): Promise<Uint8Array> {
+  // A file part arrives as a file object (\`size\`, \`arrayBuffer()\`).
+  const file = part as { size?: number; arrayBuffer?: () => Promise<ArrayBuffer> };
+  const bytes =
+    typeof file.arrayBuffer === "function"
+      ? (file.size ?? 0) > max
+        ? undefined
+        : new Uint8Array(await file.arrayBuffer())
+      : new TextEncoder().encode(String(part));
+  if (bytes === undefined || bytes.byteLength > max)
+    throw new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The part is larger than \${max} bytes.\` });
+  return bytes;
+}
 `;
 
 /** Provenance lineage types — emitted only when the model declares at
@@ -1043,7 +1059,8 @@ export interface ProvLineage {
 }
 `;
 
-/** Does a route this deployable serves bind a field to the raw body? */
+/** Does a route this deployable serves read bytes off the body (a raw body or
+ *  a multipart part)? */
 function servesRawBody(system: { deployable: DeployableIR; sys: SystemIR }): boolean {
   return apisServedBy(system.deployable, system.sys.apis).some((api) =>
     api.routes.some(routeTakesRawBody),

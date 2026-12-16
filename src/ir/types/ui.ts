@@ -207,10 +207,14 @@ export type RouteBindingIR =
   | { kind: "handler"; context: string; handler: string };
 
 /** One entry of a `send` route's binding block: a record field bound to the
- *  raw request body or to a named request header. */
+ *  raw request body, or to a request part named on the wire — a header, a
+ *  query parameter, a path placeholder, a form field or a multipart part. */
 export type RouteBindIR =
   | { field: string; source: "raw-body" }
-  | { field: string; source: "header"; header: string };
+  | { field: string; source: RouteNamedSource; wire: string };
+
+/** The request sources a binding names on the wire. */
+export type RouteNamedSource = "header" | "query" | "path" | "form" | "part";
 
 /** UI api parameter — local handle + which api it expects. */
 export interface UiApiParamIR {

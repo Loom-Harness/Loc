@@ -49,11 +49,10 @@ import { savePreconditionsOf } from "./save-preconditions.js";
 import { walkWorkflowStmtsDeep } from "./walk.js";
 import { wireStatus } from "./wire-policy.js";
 
-/** Where one handler param's value rides on the wire. */
 /** Where a routed value rides: the path, the query string, the JSON body, or —
- *  for a field a `send` route's binding block names — the raw request body or
- *  one request header. */
-export type RoutedParamSource = "path" | "body" | "query" | "raw-body" | "header";
+ *  for a field a `send` route's binding block names — the raw request body,
+ *  one request header, a form field or a multipart part. */
+export type RoutedParamSource = "path" | "body" | "query" | "raw-body" | "header" | "form" | "part";
 
 export interface RoutedHandlerBinding {
   readonly param: ParamIR;
@@ -146,9 +145,28 @@ export function routedParamSource(name: string, route: RouteIR, paged: boolean):
   return "body";
 }
 
+/** The name record field `name` carries on the wire: the name its binding
+ *  gives it (`text: query "q"` rides as `q`), else its own.  Undefined for a
+ *  raw body, which has no name. */
+export function routedWireName(name: string, route: RouteIR): string | undefined {
+  const bound = routeBindOf(route, name);
+  if (!bound) return name;
+  return bound.source === "raw-body" ? undefined : bound.wire;
+}
+
+/** True when a `send` route's body is a form: a field is bound to a `form`
+ *  field or a multipart `part`.  A `part` makes it `multipart/form-data`;
+ *  `form` alone, `application/x-www-form-urlencoded`. */
+export function routeFormBody(route: RouteIR): "urlencoded" | "multipart" | undefined {
+  if (route.binding.kind !== "send") return undefined;
+  const sources = new Set(route.binding.binds.map((b) => b.source));
+  if (sources.has("part")) return "multipart";
+  return sources.has("form") ? "urlencoded" : undefined;
+}
+
 /** The binding-block entry naming record field `name` on a `send` route, if
  *  any (`{ payload: raw body, signature: header "X-Signature" }`). */
-export function routeBindOf(route: RouteIR, name: string): RouteBindIR | undefined {
+function routeBindOf(route: RouteIR, name: string): RouteBindIR | undefined {
   return route.binding.kind === "send"
     ? route.binding.binds.find((b) => b.field === name)
     : undefined;
@@ -162,10 +180,14 @@ export const RAW_BODY_TOO_LARGE = 413;
 /** The refusal code that 413 carries. */
 export const RAW_BODY_TOO_LARGE_CODE = "problem.content-too-large";
 
-/** True when a `send` route binds a field to the raw request body: the body is
- *  then that field's bytes, not JSON. */
+/** True when a `send` route reads bytes off the request body up to a maximum:
+ *  a field bound to the raw body (the body is then that field's bytes, not
+ *  JSON) or to a multipart part.  Such a route answers 413 past the maximum. */
 export function routeTakesRawBody(route: RouteIR): boolean {
-  return route.binding.kind === "send" && route.binding.binds.some((b) => b.source === "raw-body");
+  return (
+    route.binding.kind === "send" &&
+    route.binding.binds.some((b) => b.source === "raw-body" || b.source === "part")
+  );
 }
 
 /** Per-param wire source, in declared order.  See the file header for why this
@@ -207,6 +229,9 @@ export interface RoutedRequestSlot {
   readonly name: string;
   readonly type: TypeIR;
   readonly source: RoutedParamSource;
+  /** The name the value carries on the wire (`routedWireName`): the field's
+   *  own unless its binding names another.  The raw body's is the field's. */
+  readonly wire: string;
 }
 
 /** How one handler param binds from the request: a flat param is one slot;
@@ -235,6 +260,7 @@ export function routedParamBindings(
       name: f.name,
       type: f.type,
       source: routedParamSource(f.name, route, paged),
+      wire: routedWireName(f.name, route) ?? f.name,
     }));
     return rec ? { param: p, record: rec.name, slots } : { param: p, slots };
   });

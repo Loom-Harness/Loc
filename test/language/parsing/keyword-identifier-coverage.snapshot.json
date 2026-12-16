@@ -840,6 +840,16 @@
     "stateField"
   ],
   "for": [],
+  "form": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "frame": [
     "fieldName",
     "fieldNameAfterField",
@@ -1467,6 +1477,26 @@
     "stateField"
   ],
   "parent": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
+  "part": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
+  "path": [
     "fieldName",
     "fieldNameAfterField",
     "lValue",
