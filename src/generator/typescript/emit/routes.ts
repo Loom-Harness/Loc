@@ -122,6 +122,9 @@ function renderTestResetRoute(
   usingMikro: boolean,
   hasSeeds: boolean,
   tables: SystemTables,
+  /** Clear every database of a deployable that keeps state in several, each
+   *  as its own migrator. */
+  severalDatabases = false,
 ): string[] {
   // MikroORM spells raw SQL `em.getConnection().execute(sql)` and hands back
   // the rows directly; drizzle spells it `db.execute(sql\`…\`)` and wraps them
@@ -161,7 +164,15 @@ function renderTestResetRoute(
     "      }",
     // The truncate and the re-seed are DDL-adjacent work the runtime role does
     // not hold privileges for; under drizzle they run as the migrator.
-    ...(usingMikro ? [] : [`      const targets = await ${T.asMigrator}(db, async (db) => {`]),
+    ...(usingMikro
+      ? []
+      : severalDatabases
+        ? [
+            "      const targets: string[] = [];",
+            `      for (const { name, migratorUrl } of ${T.DATABASES}) {`,
+            `      targets.push(...(await ${T.asMigrator}(${T.databaseHandle}(name), async (db) => {`,
+          ]
+        : [`      const targets = await ${T.asMigrator}(db, async (db) => {`]),
     ...discover,
     "      const targets = found.map(",
     '        (t) => `"${t.schemaname}"."${t.tablename}"`,',
@@ -179,10 +190,16 @@ function renderTestResetRoute(
           `      // The truncate took \`${tables.name.seed}\` with it, so this re-applies the`,
           "      // declared seed data: a reset restores the just-migrated-AND-seeded",
           "      // state, not an empty database.",
-          `      await ${T.runSeeds}(db);`,
+          severalDatabases
+            ? `      await ${T.runSeeds}(db, name);`
+            : `      await ${T.runSeeds}(db);`,
         ]
       : []),
-    ...(usingMikro ? [] : ["      return targets;", "      });"]),
+    ...(usingMikro
+      ? []
+      : severalDatabases
+        ? ["      return targets;", "      }, migratorUrl)));", "      }"]
+        : ["      return targets;", "      });"]),
     '      return c.json({ status: "reset", tables: targets.length });',
     "    });",
     "  }",
@@ -209,6 +226,9 @@ export function renderHttpIndex(
   options: {
     /** Where the deployable keeps its system tables. */
     systemTables: SystemTables;
+    /** The deployable keeps state in several databases (`platform/databases.ts`):
+     *  the test reset clears each one. */
+    severalDatabases?: boolean;
     authRequired?: boolean;
     persistence?: string;
     /** Explicit `route <M> <p> -> <Ctx>.<Handler>` routers (A2) — mounted after
@@ -406,7 +426,12 @@ export function renderHttpIndex(
   // seed emitter uses, so the import can never name a module that was not
   // emitted.
   const hasSeeds = ctx.seeds.length > 0;
-  const testResetRoute = renderTestResetRoute(usingMikro, hasSeeds, options.systemTables);
+  const testResetRoute = renderTestResetRoute(
+    usingMikro,
+    hasSeeds,
+    options.systemTables,
+    !!options.severalDatabases,
+  );
   // Auth session routes mount under the API base (`/api/auth`): `/api/auth/me`
   // (the frontend guard's session probe) always, plus the OIDC login redirect
   // + callback (which the middleware bypasses) when an `auth { oidc }` block is

@@ -1,12 +1,14 @@
 import { chainKey, migrationChains } from "../ir/plan/migration-chains.js";
 import type { EnrichedLoomModel } from "../ir/types/loom-ir.js";
 import type { SchemaSnapshot } from "../ir/types/migrations-ir.js";
+import { contextDatabase, databaseOf } from "../ir/util/databases.js";
 import {
   type ChainEntry,
   entryChainKey,
   headSnapshots,
   type MigrationChain,
   MigrationChainError,
+  MigrationContextChangesDatabaseError,
   recordGeneration,
 } from "./migration-chain.js";
 import {
@@ -63,6 +65,7 @@ export function pendingMigrations(
     destructiveRefusals?: (MigrationDestructiveError | MigrationShapeChangeError)[];
   } = {},
 ): MigrationDelta[] {
+  for (const sys of loom.systems) refuseContextDatabaseMoves(sys, chain);
   return [
     ...loom.systems.flatMap((sys) =>
       buildMigrations(sys, headSnapshots(chain), {
@@ -74,6 +77,26 @@ export function pendingMigrations(
     ),
     ...removedContextDeltas(loom.systems, chain, options),
   ];
+}
+
+/** Refuses a context whose recorded chain lives in one database of its
+ *  deployable and which the model now puts in another
+ *  (`MigrationContextChangesDatabaseError`).  A move to another deployable is
+ *  the move arrow's, not this rule's. */
+function refuseContextDatabaseMoves(sys: EnrichedSystemIR, chain: MigrationChain): void {
+  const heads = new Map<string, ChainEntry>();
+  for (const e of chain.entries) heads.set(entryChainKey(e), e);
+  for (const u of migrationChains(sys)) {
+    if (u.kind !== "context") continue;
+    const head = heads.get(chainKey(u.kind, u.name));
+    const host = sys.deployables.find((d) => d.name === u.host);
+    if (!head || !host || head.host !== u.host) continue;
+    const first = databaseOf(sys, host)?.name;
+    const was = head.database ?? first;
+    const now = contextDatabase(sys, host, u.name)?.name;
+    if (was === undefined || now === undefined || was === now) continue;
+    throw new MigrationContextChangesDatabaseError(u.name, u.host, was, now);
+  }
 }
 
 /** The generation that drops every table of a removed context's chain, judged

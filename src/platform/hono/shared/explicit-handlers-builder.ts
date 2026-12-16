@@ -21,6 +21,7 @@ import {
   routesModule,
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
@@ -1393,6 +1394,10 @@ export interface DispatchBlock {
   recordDecl: string;
   /** `export async function dispatch<Record>(…) { … }` */
   lines: string[];
+  /** The same function on the context's own database, for a deployable that
+   *  keeps state in several (`ownHandle`): its handle parameter is taken
+   *  through `onDatabase` before the body runs. */
+  onDatabase(database: string): string[];
 }
 
 function dispatchFunction(
@@ -1446,6 +1451,19 @@ function dispatchFunction(
       ...body,
       `}`,
     ],
+    onDatabase: (database) =>
+      params[0]!.startsWith("db:")
+        ? [
+            `export async function ${dispatchName(record)}(${[params[0]!.replace(/^db:/, "__given:"), ...params.slice(1)].join(", ")}): Promise<${resultType}> {`,
+            `  const db = ${ownHandle(database, "__given")};`,
+            ...body,
+            `}`,
+          ]
+        : [
+            `export async function ${dispatchName(record)}(${params.join(", ")}): Promise<${resultType}> {`,
+            ...body,
+            `}`,
+          ],
   };
 }
 
@@ -2091,6 +2109,8 @@ export function buildContextDispatchFile(
   resourceSourceTypes: Map<string, string>,
   usingMikro: boolean,
   hatchHost: HatchHost | undefined = undefined,
+  /** The context's database, on a deployable with several (`ownHandle`). */
+  database?: string,
 ): { path: string; content: string; entries: DispatchBlock[] } | undefined {
   const blocks = contextDispatchBlocks(ctx, usingMikro, hatchHost);
   if (blocks.length === 0) return undefined;
@@ -2108,7 +2128,12 @@ export function buildContextDispatchFile(
       resourceHelperByModule.set(mod, set);
     }
   }
-  const body = blocks.flatMap(({ block }) => ["", block.recordDecl, "", ...block.lines]);
+  const body = blocks.flatMap(({ block }) => [
+    "",
+    block.recordDecl,
+    "",
+    ...(database === undefined ? block.lines : block.onDatabase(database)),
+  ]);
   const stripLiterals = (src: string): string => blankTsLiterals(src);
   const bodyStr = stripLiterals(body.join("\n"));
   const bodyImports = handlerBodyImports(

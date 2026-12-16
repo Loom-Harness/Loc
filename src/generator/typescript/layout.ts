@@ -61,6 +61,7 @@ export const NODE_FILES = {
   hostReadScopes: "host/read-scopes.ts",
   problemDetails: "platform/problem-details.ts",
   db: "platform/db.ts",
+  databases: "platform/databases.ts",
   migrate: "platform/migrate.ts",
   migrateCli: "platform/migrate-cli.ts",
   platformSchema: "platform/schema.ts",
