@@ -1,0 +1,156 @@
+// The realtime room is keyed on the org the request operates in, checked on the
+// generated code of `realtime-org.ddd` (`tenant: header`, so no home org): two
+// members of two orgs each stream `/api/realtime/events`, and a note touched in
+// one org reaches that org's browser only.  A room keyed on the token's tenant
+// claim — the same for both callers — would deliver it to both.
+//
+//   node realtime-org.mjs     (from test/behavioral, after `npm ci`)
+//
+// `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
+
+import { build } from "esbuild";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, "..", "..");
+const J = JSON.stringify;
+const ACME = "00000000-0000-4000-8000-0000000000a1";
+const GLOBEX = "00000000-0000-4000-8000-0000000000b2";
+
+function appSource(deplDir) {
+  return `
+${MIGRATOR_IMPORT}
+import { drizzle } from "drizzle-orm/pglite";
+import * as schema from ${J(join(deplDir, "host/schema.ts"))};
+import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
+
+export async function migrate(pglite) {
+  ${applyMigrationsStmt(deplDir)}
+}
+
+export function boot(pglite) {
+  return bootApp(drizzle(pglite, { schema }));
+}
+`;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** The dev-stub header of a caller: both callers carry the SAME tenant claim. */
+const claimsOf = (id) =>
+  Buffer.from(JSON.stringify({ id, tenantId: "shared", email: `${id}@x.test` })).toString("base64");
+
+/** A browser of `org` on the stream: counts the `NoteTouched` frames it reads. */
+async function browser(app, user, org) {
+  const abort = new AbortController();
+  const res = await app.fetch(
+    new Request("http://x/api/realtime/events", {
+      signal: abort.signal,
+      headers: { "x-dev-claims": claimsOf(user), "x-tenant": org },
+    }),
+  );
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  const state = { frames: 0, status: res.status };
+  let text = "";
+  void (async () => {
+    for (;;) {
+      const { value, done } = await reader.read().catch(() => ({ done: true }));
+      if (done) return;
+      text += decoder.decode(value, { stream: true });
+      state.frames = text.split("\n").filter((l) => l === "event: NoteTouched").length;
+    }
+  })();
+  return {
+    state,
+    close: () => {
+      abort.abort();
+      void reader.cancel().catch(() => undefined);
+    },
+  };
+}
+
+async function run(mod) {
+  const { PGlite } = await import("@electric-sql/pglite");
+  const pglite = new PGlite();
+  const checks = [];
+  const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
+  const browsers = [];
+  let stop;
+  try {
+    await mod.migrate(pglite);
+    const booted = await mod.boot(pglite);
+    stop = booted.stop;
+    const post = async (path, user, org, body) => {
+      const r = await booted.app.fetch(
+        new Request("http://x" + path, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-dev-claims": claimsOf(user),
+            "x-tenant": org,
+          },
+          body: JSON.stringify(body ?? {}),
+        }),
+      );
+      const t = await r.text();
+      return { status: r.status, body: t ? JSON.parse(t) : null };
+    };
+    const onAcme = await browser(booted.app, "ann", ACME);
+    const onGlobex = await browser(booted.app, "gil", GLOBEX);
+    browsers.push(onAcme, onGlobex);
+    const made = await post("/api/notes", "ann", ACME, { text: "hello" });
+    await post(`/api/notes/${made.body.id}/touch`, "ann", ACME);
+    for (let i = 0; i < 100 && onAcme.state.frames < 1; i += 1) await sleep(20);
+    await sleep(150);
+    check(
+      "the browser of the org the note was touched in receives the event",
+      onAcme.state.status === 200 && onAcme.state.frames === 1,
+      { acme: onAcme.state },
+    );
+    check(
+      "the browser of another org never receives it",
+      onGlobex.state.status === 200 && onGlobex.state.frames === 0,
+      { globex: onGlobex.state },
+    );
+  } catch (err) {
+    check("harness", false, err instanceof Error ? err.stack : String(err));
+  } finally {
+    for (const br of browsers) br.close();
+    if (stop) await stop().catch(() => undefined);
+    await pglite.close().catch(() => undefined);
+  }
+  return checks;
+}
+
+/** Generate the model, bundle the entry, run the checks; returns the checks. */
+export async function runRealtimeOrgChecks() {
+  const genDir = mkdtempSync(join(tmpdir(), "loom-realtime-org-"));
+  const workDir = join(HERE, ".work", "realtime-org");
+  mkdirSync(workDir, { recursive: true });
+  try {
+    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", join(HERE, "realtime-org.ddd"), "-o", genDir], { stdio: "pipe" });
+    const entry = join(workDir, "app.mts");
+    writeFileSync(entry, appSource(join(genDir, "d")));
+    process.env.LOG_LEVEL ??= "silent";
+    process.env.DEV_AUTH = "1";
+    const bundle = join(workDir, `app-${Date.now()}.mjs`);
+    await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
+    return await run(await import(pathToFileURL(bundle).href));
+  } finally {
+    rmSync(genDir, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const checks = await runRealtimeOrgChecks();
+  for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
+  const failed = checks.filter((c) => !c.ok).length;
+  console.log(`${checks.length - failed}/${checks.length} realtime-org checks passed`);
+  process.exit(failed === 0 && checks.length > 0 ? 0 : 1);
+}
