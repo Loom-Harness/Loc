@@ -55,7 +55,7 @@ describe("validator: context integration test placement (Phase 3-core)", () => {
   const hosted = (platform: string): string =>
     build({ ctxBody: `test "cross" { expect(1).toBe(1) }` }).replace(
       "    } }\n  }",
-      `    } }\n    deployable d { platform: ${platformSource(platform)}, contexts: [Ordering], port: 4000 }\n  }`,
+      `    } }\n    deployable d { platform: ${platformSource(platform)}, contexts: [Ordering], port: 4000, serves: none }\n  }`,
     );
   for (const platform of ["node", "dotnet", "python", "java", "elixir", '"node@v5"']) {
     it(`no context-test warning when a ${platform} deployable hosts the context`, async () => {

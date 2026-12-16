@@ -40,7 +40,7 @@ system MC {
       repository Jobs for Job { }
       event Started { job: Job id }
       event Ticked { job: Job id, by: int }
-      workflow Counter eventSourced {
+      workflow Counter persistedAs: eventLog {
         jobId: Job id
         total: int
         create(s: Started) by s.job { emit Ticked { job: s.job, by: 1 } }

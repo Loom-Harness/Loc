@@ -84,7 +84,7 @@ const SOURCE = (platform: string) => `
 system Ing {
   subdomain D {
     context Shop with scaffoldHandlers, scaffoldGet(of: PricedFrom) {
-      valueobject Offer {
+      valueObject Offer {
         price: money
         note: string
       }

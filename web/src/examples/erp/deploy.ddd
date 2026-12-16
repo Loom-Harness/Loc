@@ -80,6 +80,7 @@ deployable coreApi {
   contexts: [Sales, Inventory, Procurement, Crm, Ledger]
   dataSources: [salesState, inventoryState, procurementState, crmState, ledgerState, ledgerEvents]
   port: 3000
+  serves: none
 }
 deployable webApp {
   platform: web
@@ -101,6 +102,7 @@ deployable financeApi {
   contexts: [Billing]
   dataSources: [billingState]
   port: 8080
+  serves: none
 }
 
 // HR on its own .NET service with `auth: required` → JWT-decode
@@ -112,6 +114,7 @@ deployable peopleApi {
   dataSources: [peopleState]
   port: 8081
   auth: required
+  serves: none
 }
 
 test e2e "create a customer and read it back" against coreApi {

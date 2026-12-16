@@ -21,7 +21,7 @@ system Repro {
       criterion FewTags of Item = this.tags.count() < 10
       criterion NameIs(n: string) of Item = name == n
       criterion Tok(cancellationToken: string, bypass: string) of Item = name == cancellationToken || name == bypass
-      retrieval ByToken(cancellationToken: string) of Item { where: NameIs(cancellationToken) }
+      retrieval ByToken(cancellationToken: string) of Item { where NameIs(cancellationToken) }
       repository Items for Item
       repository Properties for Property { }
       domainService Lookup {

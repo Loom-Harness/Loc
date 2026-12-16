@@ -60,7 +60,8 @@ describe("top-level subdomain composition", () => {
             dataSources: [salesState, peopleState]
             port: 3000
             auth: required
-          }
+            serves: none
+}
         }
       `,
       "sales.ddd": `
@@ -150,6 +151,7 @@ describe("top-level subdomain composition", () => {
           contexts: [Sales]
           dataSources: [salesState]
           port: 3000
+        serves: none
         }
         test e2e "create a customer" against api {
           let c = api.customers.create({ name: "Buyer" })
@@ -204,7 +206,7 @@ describe("top-level subdomain composition", () => {
     writeProject(tmp, {
       "project.ddd": `
         import "./sales.ddd"
-        valueobject Cost { amount: decimal  currency: string }
+        valueObject Cost { amount: decimal  currency: string }
       `,
       "sales.ddd": `
         subdomain Sales {

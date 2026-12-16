@@ -63,7 +63,7 @@ describe("strip-erasable constructors (Node type-stripping compatibility)", () =
       system PP {
         subdomain D {
           context Shop with scaffoldHandlers {
-            valueobject Cost {
+            valueObject Cost {
               amount: int
               currency: string
             }

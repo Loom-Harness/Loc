@@ -57,7 +57,7 @@ const SOURCE = (platform: "node" | "python") => `
     }
     storage primary { type: postgres }
     resource st { for: C, kind: state, use: primary }
-    deployable api { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] port: 3000 }
+    deployable api { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] port: 3000  serves: none }
   }
 `;
 

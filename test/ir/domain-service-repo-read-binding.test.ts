@@ -40,7 +40,7 @@ system RosterSys {
     aggregate Owner with crudish { tier: string  label: string  unique (tier) }
 
     criterion InTier(tier: string) of Owner = this.tier == tier
-    retrieval TopOwners of Owner { where: InTier("gold") }
+    retrieval TopOwners of Owner { where InTier("gold") }
 
     repository Owners for Owner
     criterion OwnersByLabel(label: string) of Owner = this.label == label

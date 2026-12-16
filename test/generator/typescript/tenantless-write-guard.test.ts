@@ -18,7 +18,8 @@ system S {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  port: 4000  auth: required }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  port: 4000  auth: required   serves: none
+}
 }`;
 
 describe("tenant-less insert guard (node)", () => {

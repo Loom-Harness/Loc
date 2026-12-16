@@ -8,7 +8,7 @@
 //                    — seen by a context holding an aggregate `with shareable`
 //                      (the `<X>Share` aggregates that macro emits type their
 //                      `granteeKind` by it)
-//   LoomMoney        enum Currency { <ISO 4217> }, valueobject Money
+//   LoomMoney        enum Currency { <ISO 4217> }, valueObject Money
 //                    — seen by a context that names either
 //                    (`builtin-money.ts`)
 //   LoomDeadLetters  aggregate DeadLetter, repository DeadLetters,

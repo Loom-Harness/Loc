@@ -1,5 +1,5 @@
 // Flutter Track A — discriminated-union Dart models.  Lowers a small `.ddd`
-// with a named union payload (`payload Foo = A | B`) through the real
+// with a named union payload (`payload Foo = A or B`) through the real
 // parse → lower → enrich pipeline into the system's Frontend Contract, then
 // drives the sealed-class emitter directly.  String assertions pin the emitted `sealed class` base, its
 // tag-switching `fromJson`, and the per-variant `final class … extends`
@@ -24,10 +24,10 @@ const SRC = `
   context Shop {
     event OrderPlaced { sku: string  qty: int }
     event OrderCancelled { reason: string }
-    valueobject Cost { amount: decimal  currency: string }
+    valueObject Cost { amount: decimal  currency: string }
 
-    payload OrderEvent = OrderPlaced | OrderCancelled
-    payload Scored = int | Cost
+    payload OrderEvent = OrderPlaced or OrderCancelled
+    payload Scored = int or Cost
 
     aggregate Product { name: string }
     repository Products for Product {}

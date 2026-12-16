@@ -20,7 +20,7 @@ system DocSys {
           expect(a.stage).toBe(Draft)
         }
       }
-      valueobject Ref { article: Article id  note: string }
+      valueObject Ref { article: Article id  note: string }
       aggregate Shelf with crudish {
         name: string
         ref: Ref

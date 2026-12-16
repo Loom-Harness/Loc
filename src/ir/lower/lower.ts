@@ -372,7 +372,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   //
   // ONLY aggregates.  Widening the value-object / enum / domainService halves
   // the same way makes a user declaration project-globally SHADOW a same-named
-  // page primitive — `valueobject Money` in any context would capture the
+  // page primitive — `valueObject Money` in any context would capture the
   // `Money` walker primitive in every page body, silently, on a model that
   // validated clean before.  That is a name-precedence ruling (which wins in a
   // ui body?), not a lookup fix, and it does not belong to this recursion.
@@ -538,7 +538,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
           const agg = owner;
           const context = AstUtils.getContainerOfType(agg, isBoundedContext)?.name ?? "";
           if (step.value !== undefined) {
-            // Backfill (`Agg.field = <expr>`, M-T2.3).  The expression lowers
+            // Backfill (`Agg.field := <expr>`, M-T2.3).  The expression lowers
             // in the aggregate's scope so sibling fields resolve as
             // `this-prop` refs — the SQL renderer's column references.
             backfillIntents.push({
@@ -1689,7 +1689,7 @@ function lowerCriterion(c: Criterion, env: Env): CriterionIR {
   };
 }
 
-/** Lower a `retrieval <Name>(params) of <T> { where: … sort: … loads: … }`
+/** Lower a `retrieval <Name>(params) of <T> { where … sort: … loads: … }`
  *  declaration to RetrievalIR.  The `where` predicate is lowered in the
  *  retrieval's own scope exactly like a criterion body (aggregate
  *  candidate binds `this` + bare field names; parameters become `param`
@@ -1782,7 +1782,7 @@ function lowerEvent(e: EventDecl, env: Env): EventIR {
  *  unified `PayloadIR`.  Two forms (the grammar `kind` token doubles as the IR
  *  discriminator in both):
  *    - record:  `payload X { … }`  → `fields`, no `variants`.
- *    - named union (P4):  `payload Foo = A | B`  → `variants` (each arm lowered
+ *    - named union (P4):  `payload Foo = A or B`  → `variants` (each arm lowered
  *      as a type atom), empty `fields`.  The variant set is canonicalized only
  *      for identity/duplicate checks; the lowered list preserves source order. */
 function lowerPayload(p: PayloadDecl, env?: Env): PayloadIR {

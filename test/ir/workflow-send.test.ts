@@ -69,8 +69,8 @@ ${body}
 ${opts.billingStorage ? "  storage ledger { type: postgres }" : ""}
   resource os { for: Ordering, kind: state, use: pg }
   resource bs { for: Billing, kind: state, use: ${opts.billingStorage ? "ledger" : "pg"} }
-  deployable api { platform: ${platformSource(opts.platform ?? "node")}, contexts: [Ordering${opts.billingHost === "billing" ? "" : ", Billing"}], dataSources: [os${opts.billingHost === "billing" ? "" : ", bs"}], port: 3000 }
-${opts.billingHost === "billing" ? "  deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001 }" : ""}
+  deployable api { platform: ${platformSource(opts.platform ?? "node")}, contexts: [Ordering${opts.billingHost === "billing" ? "" : ", Billing"}], dataSources: [os${opts.billingHost === "billing" ? "" : ", bs"}], port: 3000, serves: none }
+${opts.billingHost === "billing" ? "  deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001, serves: none }" : ""}
 }`;
 
 async function load(body: string, opts?: Parameters<typeof model>[1]) {

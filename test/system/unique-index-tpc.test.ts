@@ -141,7 +141,7 @@ describe("loom.unique-tpc-not-hierarchy-wide", () => {
       .replace("unique (email)", "unique (addr)")
       .replace(
         "context Parties with scaffoldHandlers {",
-        "context Parties with scaffoldHandlers {\n      valueobject Addr { street: string }",
+        "context Parties with scaffoldHandlers {\n      valueObject Addr { street: string }",
       );
     expect((await codes(src)).filter((c) => c === "loom.unique-valueobject-field")).toHaveLength(1);
   });

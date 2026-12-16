@@ -33,7 +33,8 @@ const system = (body: string) => `
     }
     storage s { type: postgres }
     resource st { for: Orders, kind: state, use: s }
-    deployable api { platform: node  contexts: [Orders]  dataSources: [st]  port: 8080  auth: required }
+    deployable api { platform: node  contexts: [Orders]  dataSources: [st]  port: 8080  auth: required   serves: none
+}
   }
 `;
 

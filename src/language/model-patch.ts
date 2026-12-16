@@ -252,7 +252,7 @@ function editFor(patch: ModelPatch, node: AstNode, text: string): Edit {
   if (!isContainer(node)) {
     throw new Error(
       `'add' target '${patch.target}' is not a container — 'add' appends a member to a ` +
-        "`context` / `aggregate` / `valueobject` / `deployable` body; to place a line next to " +
+        "`context` / `aggregate` / `valueObject` / `deployable` body; to place a line next to " +
         "an existing member use 'insert' with position before|after, and to rewrite a member " +
         "in place use 'replace'",
     );

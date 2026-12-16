@@ -31,7 +31,7 @@ const source = (target: string, withVoCompare = true) => {
 system VoEq {
   subdomain Ops {
     context Ops with scaffoldHandlers {
-      valueobject Address {
+      valueObject Address {
         street: string
         zip: string
       }

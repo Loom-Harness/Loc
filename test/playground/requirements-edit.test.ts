@@ -35,7 +35,7 @@ system Shop {
       }
     }
   }
-  deployable AuthApi { platform: node  contexts: [Auth] }
+  deployable AuthApi { platform: node  contexts: [Auth]  serves: none }
 }
 
 solution SOL-001 for US-001 {

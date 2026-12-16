@@ -43,7 +43,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000 }
+  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000   serves: none
+}
 
   test e2e "wire forms" against d {
     let o = api.orders.create({ code: "C1", total: money("10.00"), placedAt: "2026-08-01T09:00:00Z" })

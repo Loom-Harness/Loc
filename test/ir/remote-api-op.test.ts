@@ -50,6 +50,7 @@ ${body}
   }
   deployable shippingSvc {
     platform: ${platformSource(callerPlatform)} contexts: [Shipping] dataSources: [shippingState, orders] port: 3001
+  serves: none
   }
 }
 `;

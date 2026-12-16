@@ -24,7 +24,8 @@ system R {
   }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable d { platform: node  contexts: [C]  dataSources: [state]  port: 4000 }
+  deployable d { platform: node  contexts: [C]  dataSources: [state]  port: 4000   serves: none
+}
 }`;
 
 describe("return this into the aggregate's union arm", () => {

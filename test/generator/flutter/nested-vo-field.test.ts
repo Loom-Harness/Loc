@@ -22,8 +22,8 @@ const SRC = `
 system S {
   api A with scaffoldApi(of: D)
   subdomain D { context C with scaffoldHandlers {
-    valueobject Geo { lat: decimal  lng: decimal }
-    valueobject Addr { line: string  geo: Geo }
+    valueObject Geo { lat: decimal  lng: decimal }
+    valueObject Addr { line: string  geo: Geo }
     aggregate Place with crudish {
       name: string
       addr: Addr

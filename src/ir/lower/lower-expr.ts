@@ -150,6 +150,7 @@ import {
   inAggregate,
   lowerAtom,
   lowerType,
+  markUnchecked,
   USER_SHAPE_NAME,
   withLocal,
 } from "./lower-types.js";
@@ -1554,16 +1555,23 @@ function applySuffixToRecv(
       };
     }
   }
+  // Following an `unchecked` id reads a row that may not exist: `X?`.
+  const recvIr =
+    recv.kind === "ref" ? recv.type : recv.kind === "member" ? recv.memberType : undefined;
+  const followed =
+    ms.member !== "id" && recvIr !== undefined && followsUncheckedId(recvIr)
+      ? asOptional(stepType)
+      : stepType;
   const memberIR: ExprIR = {
     kind: "member",
     receiver: recv,
     member: ms.member,
     receiverType: recvType,
-    memberType: stepType,
+    memberType: followed,
   };
   return {
     recv: memberIR,
-    recvType: stepType,
+    recvType: followed,
   };
 }
 
@@ -1981,7 +1989,7 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
 function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
   const name = expr.type;
   // Inside a `ui` body the walker stdlib owns the name (see `Env.ui`): a
-  // domain `valueobject Money` must not capture the `Money` page primitive.
+  // domain `valueObject Money` must not capture the `Money` page primitive.
   const vo = env.ui && isWalkerPrimitive(name) ? undefined : findValueObjectByName(env, name);
   if (vo) {
     // Carry the value object's declared field order so backends that need
@@ -2937,7 +2945,7 @@ function dataMemberRef(m: AstNode, name: string, isVo: boolean): ExprIR | undefi
       kind: "ref",
       name,
       refKind: isVo ? "this-vo-prop" : "this-prop",
-      type: lowerType(m.type),
+      type: m.unchecked ? markUnchecked(lowerType(m.type)) : lowerType(m.type),
     };
   }
   if (isContainment(m) && m.name === name) {
@@ -3704,4 +3712,15 @@ export function pageApiOpCall(
       verb: pageApiVerb(opDef),
     },
   };
+}
+
+/** `t` is an `unchecked` `X id` (through `?`), the reference whose target row
+ *  may be absent. */
+function followsUncheckedId(t: TypeIR): boolean {
+  const base = t.kind === "optional" ? t.inner : t;
+  return base.kind === "id" && base.unchecked === true;
+}
+
+function asOptional(t: TypeIR): TypeIR {
+  return t.kind === "optional" ? t : { kind: "optional", inner: t };
 }

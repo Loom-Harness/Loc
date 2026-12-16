@@ -165,7 +165,7 @@ describe("loom.elixir-match-stmt-unsupported — the refused sub-shapes", () => 
     const src = shop(`
       event Tick { orderId: Order id, note: string? }
       event Ran { orderId: Order id }
-      workflow Run eventSourced {
+      workflow Run persistedAs: eventLog {
         orderId: Order id
         count: int
         create(t: Tick) by t.orderId {

@@ -5,7 +5,7 @@ system Shop {
     repository Orders for Order { }
     aggregate Customer { name: string }
     repository Customers for Customer { }
-    valueobject Address { street: string  city: string }
+    valueObject Address { street: string  city: string }
     test "an address holds its city" {
       let a = Address { street: "Main", city: "Oslo" }
       expect(a.city).toBe("Oslo")

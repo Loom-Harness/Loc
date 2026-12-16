@@ -13,7 +13,7 @@
 system OrderEvo {
   subdomain Ordering {
     context Ord with scaffoldHandlers {
-      valueobject LineVO {
+      valueObject LineVO {
         sku: string
         qty: int
       }

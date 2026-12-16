@@ -23,7 +23,7 @@ const SYS = (members: string, platform = "node") => `
         error Insufficient { needed: int }
         error Declined { available: int }
         payload Receipt { left: int }
-        valueobject Amount { value: int }
+        valueObject Amount { value: int }
         aggregate Account with crudish {
           balance: int
           operation withdraw(amt: int): int or Insufficient {
@@ -37,7 +37,7 @@ const SYS = (members: string, platform = "node") => `
     }
     storage pg { type: postgres }
     resource st { for: Ledger, kind: state, use: pg }
-    deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], dataSources: [st], port: 4000 }
+    deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], dataSources: [st], port: 4000, serves: none }
   }
 `;
 

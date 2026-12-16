@@ -216,7 +216,7 @@ An amount with its currency, seen by a context that names either:
 
 ```ddd
 enum Currency { <the ISO 4217 codes> }   // written bare: `currency: EUR`
-valueobject Money { amount: money  currency: Currency }
+valueObject Money { amount: money  currency: Currency }
 ```
 
 `Currency` declares the 156 active ISO 4217 alphabetic codes.  The

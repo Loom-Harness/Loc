@@ -2,7 +2,7 @@
 // (`src/util/event-stream.ts`).
 //
 // An event-sourced aggregate's stored events read as one union whose arms are
-// the events its appliers fold: `payload AccountEvent = Opened | Deposited |
+// the events its appliers fold: `payload AccountEvent = Opened or Deposited |
 // Withdrawn`.  It is real AST, spliced into the aggregate's context, so the
 // stream read types, lowers and renders through the ordinary named-union path.
 //

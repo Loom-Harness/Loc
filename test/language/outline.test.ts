@@ -11,13 +11,14 @@ import { parseString } from "../_helpers/parse.js";
 
 const MODEL = `system Shop {
   context Sales {
-    valueobject Cost { amount: int }
+    valueObject Cost { amount: int }
     aggregate Order { total: int }
     enum Status { Open }
     event Placed { at: int }
     repository Orders for Order {}
   }
-  deployable api { platform: dotnet contexts: [Sales] }
+  deployable api { platform: dotnet contexts: [Sales]   serves: none
+}
 }`;
 
 /** A ui with a nested area — the shape the outline used to be blind to.  Pages
@@ -37,7 +38,8 @@ const UI_MODEL = `system Shop {
       }
     }
   }
-  deployable api { platform: dotnet contexts: [Sales] }
+  deployable api { platform: dotnet contexts: [Sales]   serves: none
+}
 }`;
 
 describe("buildOutline — comprehensive addressing", () => {

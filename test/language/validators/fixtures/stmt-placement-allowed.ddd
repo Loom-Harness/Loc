@@ -46,7 +46,7 @@ system AllowedPlacement {
         }
       }
       criterion ByCode(code: string) of Order = this.code == code
-      retrieval Coded(code: string) of Order { where: ByCode(code) }
+      retrieval Coded(code: string) of Order { where ByCode(code) }
       repository Orders for Order { }
 
       // `for` + `if let` in a workflow body — the `for-each` / `if-let`

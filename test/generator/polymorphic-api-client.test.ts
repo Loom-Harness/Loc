@@ -50,6 +50,7 @@ system Poly {
   }
   deployable yardSvc {
     platform: ${platformSource(caller)} contexts: [Yard] dataSources: [yardState, fleet] port: 4001
+  serves: none
   }
 }
 `;

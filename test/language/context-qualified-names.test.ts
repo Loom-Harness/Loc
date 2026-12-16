@@ -16,7 +16,7 @@ system S {
     context Customers {
       aggregate Customer with crudish { name: string  tier: Tier }
       published enum Tier { Gold, Silver }
-      published valueobject Addr { city: string }
+      published valueObject Addr { city: string }
       published event CustomerJoined { customer: Customer id }
       repository Customers for Customer
     }
@@ -55,7 +55,8 @@ system S {
   storage pg { type: postgres }
   resource cs { for: Customers, kind: state, use: pg }
   resource os { for: Orders, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Customers, Orders, Reports], dataSources: [cs, os], port: 4000 }
+  deployable d { platform: node, contexts: [Customers, Orders, Reports], dataSources: [cs, os], port: 4000, serves: none
+}
 }`;
 
 const BARE = model(() => "");
@@ -127,7 +128,7 @@ describe("loom.foreign-name-unqualified", () => {
     expect(await codes(QUALIFIED)).toEqual([]);
     const kernel = QUALIFIED.replace(
       "system S {",
-      "valueobject Kernel { v: int }\nsystem S {",
+      "valueObject Kernel { v: int }\nsystem S {",
     ).replace("total: int\n      }", "total: int\n        k: Kernel\n      }");
     expect(await codes(kernel)).toEqual([]);
   });

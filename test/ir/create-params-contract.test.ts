@@ -15,7 +15,7 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (members: string, extra = "") => `system T {
   subdomain S { context C {
     enum St { Requested, Done }
-    valueobject Fee { amount: money }
+    valueObject Fee { amount: money }
     ${extra}
     aggregate A {
       ${members}
@@ -23,7 +23,7 @@ const sys = (members: string, extra = "") => `system T {
     repository As for A { }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
 }`;
 
 async function codes(src: string): Promise<{ code: string; message: string }[]> {

@@ -21,7 +21,7 @@ const SOURCE = `
         }
       }
     }
-    deployable api { platform: node  contexts: [Auth] }
+    deployable api { platform: node  contexts: [Auth]  serves: none }
     test e2e "session can be started" against api verifies TC-002 { expect(1 + 1).toBe(2) }
   }
 
@@ -101,7 +101,7 @@ describe("computeVerification", () => {
           aggregate Alpha { operation go() {}  test "create works" verifies T1 { expect(1 + 1).toBe(2) } }
           aggregate Beta  { operation go() {}  test "create works" verifies T2 { expect(1 + 1).toBe(2) } }
         } }
-        deployable api { platform: node  contexts: [C] }
+        deployable api { platform: node  contexts: [C]  serves: none }
       }
       testCase T1 verifies R1 { covers [ M.C.Alpha.go ] }
       testCase T2 verifies R2 { covers [ M.C.Beta.go ] }
@@ -124,7 +124,7 @@ describe("computeVerification", () => {
           aggregate Alpha { operation go() {}  test "create works" verifies T1 { expect(1 + 1).toBe(2) } }
           aggregate Beta  { operation go() {}  test "create works" verifies T2 { expect(1 + 1).toBe(2) } }
         } }
-        deployable api { platform: node  contexts: [C] }
+        deployable api { platform: node  contexts: [C]  serves: none }
       }
       testCase T1 verifies R1 { covers [ M.C.Alpha.go ] }
       testCase T2 verifies R2 { covers [ M.C.Beta.go ] }

@@ -23,7 +23,8 @@ async function required(source: string) {
   return diagnostics.filter((d) => d.code === "loom.design-required");
 }
 
-const API = "deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000 }";
+const API =
+  "deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000  serves: none }";
 
 describe("loom.design-required", () => {
   it.each([
@@ -51,14 +52,14 @@ describe("loom.design-required", () => {
   it("refuses an elixir host and a backend embedding a ui", async () => {
     const lv = await required(
       src(
-        "deployable app { platform: elixir contexts: [Orders] dataSources: [st] ui: Web port: 4000 }",
+        "deployable app { platform: elixir contexts: [Orders] dataSources: [st] ui: Web port: 4000  serves: none }",
         "phoenixLiveView",
       ),
     );
     expect(lv).toHaveLength(1);
     const dn = await required(
       src(
-        "deployable app { platform: dotnet contexts: [Orders] dataSources: [st] ui: Web port: 8080 }",
+        "deployable app { platform: dotnet contexts: [Orders] dataSources: [st] ui: Web port: 8080  serves: none }",
       ),
     );
     expect(dn).toHaveLength(1);
@@ -75,7 +76,9 @@ describe("loom.design-required", () => {
     expect(await required(src(API))).toEqual([]);
     expect(
       await required(
-        src("deployable app { platform: dotnet contexts: [Orders] dataSources: [st] port: 8080 }"),
+        src(
+          "deployable app { platform: dotnet contexts: [Orders] dataSources: [st] port: 8080  serves: none }",
+        ),
       ),
     ).toEqual([]);
     expect(

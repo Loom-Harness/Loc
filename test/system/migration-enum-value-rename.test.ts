@@ -28,7 +28,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (enumDecl: string, extra = "") => `system M {
   subdomain S { context C {
     ${enumDecl}
-    valueobject Spot { label: string  status: Status? }
+    valueObject Spot { label: string  status: Status? }
     aggregate Order with crudish {
       title: string
       status: Status
@@ -42,7 +42,7 @@ const SYS = (enumDecl: string, extra = "") => `system M {
     ${extra}
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
 }`;
 
 const V1 = "enum Status { Draft, Placed }";
@@ -124,7 +124,7 @@ describe("enum value rename — AST validation", () => {
   });
 
   it("rejects the backfill `=` form on an enum", async () => {
-    expect(await codes(`migration "m" { Status.Draft = Pending }`)).toEqual([
+    expect(await codes(`migration "m" { Status.Draft := Pending }`)).toEqual([
       "loom.migration-enum-value-form",
     ]);
   });
@@ -237,7 +237,7 @@ describe("enum value rename — the migration chain", () => {
     repository Orders for Order { }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000 }
+  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
 }`;
     const { second, warnings } = await evolve(doc(V1), `${doc(V2)}\n${RENAME}`);
     // The relational column is updated …

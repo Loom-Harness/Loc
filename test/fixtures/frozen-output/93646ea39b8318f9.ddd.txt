@@ -23,7 +23,7 @@ system W {
         let t = Ticket.create(subject: subject, priority: priority)
       }
     }
-    retrieval Labelled(l: string) of Tag { where: this.label == l }
+    retrieval Labelled(l: string) of Tag { where this.label == l }
     workflow openMany {
       create(l: string) {
         let gs = Tags.all(Labelled(l), page: { offset: 0, limit: 100 })
@@ -40,5 +40,5 @@ system W {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], port: 4000, auth: required }
+  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], port: 4000, auth: required, serves: none }
 }

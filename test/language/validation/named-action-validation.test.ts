@@ -25,7 +25,7 @@ const wrapPage = (decls: string) => `
         body: Stack { Button { "Go", onClick: next } }
       }
     }
-    deployable api { platform: node, contexts: [C], port: 3000 }
+    deployable api { platform: node, contexts: [C], port: 3000, serves: none }
     deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
   }
 `;
@@ -41,7 +41,7 @@ const wrapComponent = (decls: string) => `
       }
       page P { route: "/p" body: Stack { Counter() } }
     }
-    deployable api { platform: node, contexts: [C], port: 3000 }
+    deployable api { platform: node, contexts: [C], port: 3000, serves: none }
     deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
   }
 `;

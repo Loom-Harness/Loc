@@ -40,7 +40,8 @@ const SOURCE = `system Shop {
     platform: node
     contexts: [Orders]
     port: 3000
-  }
+    serves: none
+}
 }
 `;
 

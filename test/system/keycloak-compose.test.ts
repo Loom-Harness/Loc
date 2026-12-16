@@ -446,7 +446,7 @@ system Claims {
   }
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
-  deployable api { platform: node contexts: [A] dataSources: [a] auth: required port: 3000 }
+  deployable api { platform: node contexts: [A] dataSources: [a] auth: required port: 3000  serves: none }
 }`;
 }
 

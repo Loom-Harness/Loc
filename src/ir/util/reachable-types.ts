@@ -61,7 +61,7 @@ export interface ScopeField {
  * enrichment) plus the ones declared in sibling contexts of the same system.
  *
  * A cross-context reference — `aggregate Payment { paid: Money }` in context
- * Beta against `valueobject Money` in context Alpha — is legal and lowers to
+ * Beta against `valueObject Money` in context Alpha — is legal and lowers to
  * `{ kind: "valueobject", name: "Money" }` like any other, but the declaration
  * never enters Beta's `valueObjects`.  An emitter that resolved "which VOs does
  * this file declare" against `ctx.valueObjects` alone therefore emitted a file

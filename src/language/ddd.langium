@@ -105,19 +105,19 @@ SqlStep:
 // A column step, left-factored on the shared `Owner.member` prefix:
 //   - rename:   `Order.qty -> quantity`   (`renamedTo` set; `field` is the
 //     OLD, now-absent column — the M-T2.1 ledger semantics)
-//   - backfill: `Order.status = <expr>`   (`value` set; `field` is a LIVE
+//   - backfill: `Order.status := <expr>`  (`value` set; `field` is a LIVE
 //     field — it names the newly-added / newly-required column, and the
 //     expression is lowered in the aggregate's scope so sibling fields
 //     resolve as columns)
 //   - enum value rename: `Status.Draft -> Pending` (owner an enum; `field`
 //     is the OLD value stored rows hold, `renamedTo` a LIVE value).  Only
 //     the `->` form is admitted on an enum (`loom.enum-value-rename-form`).
-// `=` carries the backfill intent exactly as `->` carries rename — no new
-// keyword.
+// `:=` carries the backfill intent exactly as `->` carries rename — no new
+// keyword, and the assignment spelling every other writing position uses.
 type MigrationStepOwner = Aggregate | EnumDecl;
 
 ColumnStep:
-    owner=[MigrationStepOwner:ID] '.' field=PropertyName ('->' renamedTo=PropertyName | '=' value=Expression);
+    owner=[MigrationStepOwner:ID] '.' field=PropertyName ('->' renamedTo=PropertyName | (legacyEquals?='=' | ':=') value=Expression);
 
 // A table step renames and/or moves the table(s) of an aggregate, workflow or
 // projection, keeping their rows:
@@ -371,8 +371,9 @@ Deployable:
           | ('apps' '{' apps+=GatewayApp* '}' ','?)
           | ('targets' ':' targets=[Deployable:LooseName] ','?)
             // Explicit api composition. Backend deployables declare which
-            // contracts they serve via `serves:`.
-          | ('serves' ':' ('[' serves+=[Api:ID] (',' serves+=[Api:ID])* ','? ']' | serves+=[Api:ID]) ','?)
+            // contracts they serve via `serves:`; `serves: none` says the
+            // deployable serves no api (a consumer or listener).
+          | ('serves' ':' (servesNone?='none' | '[' serves+=[Api:ID] (',' serves+=[Api:ID])* ','? ']' | serves+=[Api:ID]) ','?)
             // UI binding — references a `ui { ... }` block at system scope:
             //   ui: WebApp                            // sugar — no params
             //   ui: WebApp { Sales: salesApi, ... }   // compose-block
@@ -836,7 +837,7 @@ CanonicalProp:
 // distinguish presets from named refs by the literal value; cross-ref
 // scoping is per-system because layouts are SystemMembers.
 LayoutProp:
-    'layout' ':' value=ID;
+    'layout' ':' value=LooseName;
 
 // Named layout declaration.  A page or ui can opt into a named layout
 // (`layout: AdminFrame`) which lowers to a wrapping React Router
@@ -1142,7 +1143,7 @@ EnumValue:
     name=(ID | 'step' | 'undo' | 'final' | 'published' | 'bytes' | 'unchecked');
 
 ValueObject:
-    (published?='published')? 'valueobject' name=ID '{'
+    (published?='published')? (legacySpelling?='valueobject' | 'valueObject') name=ID '{'
         (members+=ValueObjectMember (','? members+=ValueObjectMember)* ','?)?
     '}';
 
@@ -1663,13 +1664,13 @@ TimerSource:
 //
 // Two forms:
 //   1. Record:  `payload X { a: int  b: string }` — the flat-field shape.
-//   2. Named union:  `payload Foo = A | B | C` — a discriminated union whose
+//   2. Named union:  `payload Foo = A or B or C` — a discriminated union whose
 //      variants are type references (each an atom, no inline `or` needed —
 //      `|` is the separator).  Identity is by name; the anonymous `A or B`
 //      form (in any type position) lowers to the same union IR shape.
 PayloadDecl:
     (published?='published')? kind=PayloadKind name=ID (
-        '=' variants+=TypeAtom ('|' variants+=TypeAtom)*
+        '=' variants+=TypeAtom ((legacyBar?='|' | 'or') variants+=TypeAtom)*
       | '{' (fields+=RecordField (','? fields+=RecordField)* ','?)? '}'
     );
 
@@ -1702,7 +1703,7 @@ fragment IgnoringClause:
 // call) but the validator restricts mutation forms (`:=`, `+=`, `-=`)
 // to operation bodies only.
 Workflow:
-    'workflow' name=ID (eventSourced?='eventSourced')?
+    'workflow' name=ID (legacyEventSourced?='eventSourced' | 'persistedAs' ':' eventSourced?='eventLog')?
         (transactional?='transactional' ('(' isolation=IsolationLevel ')')?)?
     // The instance-READ gate, on the declaration header like every other gate
     // in the language (`operation … requires`, `projection … requires`).  It guards `GET /workflows/<wf>/instances` and
@@ -1954,7 +1955,7 @@ Criterion:
 //
 //   retrieval AllActive of Customer = ActiveCustomer
 //   retrieval HighValueInRegion(region: string) of Order {
-//     where: InRegion(region) && OrderTotalAtLeast(1000)
+//     where InRegion(region) && OrderTotalAtLeast(1000)
 //     sort:  [total desc, createdAt asc]
 //     loads: [this.lines[].product]
 //   }
@@ -1967,7 +1968,7 @@ Retrieval:
     (
         '=' where=Expression
       | '{' (
-            ('where' ':' where=Expression ','?)
+            ('where' (legacyColon?=':')? where=Expression ','?)
           | ('sort'  ':' '[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']' ','?)
           | ('loads' ':' '[' (loads+=LoadPath (',' loads+=LoadPath)* ','?)? ']' ','?)
         )* '}'
@@ -2353,7 +2354,7 @@ SoftKeywordsExceptSort returns string:
       | 'internal' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyed'
       | 'keyPrefix' | 'kind' | 'label' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
       | 'mailer' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
-      | 'modules' | 'money' | 'node' | 'objectStore' | 'observe' | 'of' | 'ogImage' | 'oidc'
+      | 'modules' | 'money' | 'node' | 'none' | 'objectStore' | 'observe' | 'of' | 'ogImage' | 'oidc'
       | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent'
       | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'phoenixLiveView' | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
@@ -2366,7 +2367,7 @@ SoftKeywordsExceptSort returns string:
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
       | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user'
-      | 'valueobject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
+      | 'valueobject' | 'valueObject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'
       | 'step' | 'undo' | 'final';
 
@@ -2421,7 +2422,7 @@ TypeRef:
     ('or' alternatives+=TypeAtom)*;
 
 // One type-union variant — the same atom shape as a `TypeRef` head, used for
-// the `or`-alternative tail and for named-union `payload Foo = A | B` arms.
+// the `or`-alternative tail and for named-union `payload Foo = A or B` arms.
 TypeAtom:
     base=BaseType (ctors+=GenericCtor)* (array?='[]')? (optional?='?')?;
 
