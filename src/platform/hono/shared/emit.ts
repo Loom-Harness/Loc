@@ -2195,7 +2195,7 @@ export function generateTypeScriptForContexts(
     // creates them itself, so its raw INSERT stays unqualified (see
     // `emitMikroSeeds`).
     if (usingMikro) emitMikroSeeds(merged, out, systemTables);
-    else emitTypescriptSeeds(merged, out, systemTables, seedSchemaFor);
+    else emitTypescriptSeeds(merged, out, systemTables, seedSchemaFor, databaseOfContext);
   }
   const hasSeeds = out.has(NODE_FILES.seed);
   // decimal.js is conditional: only depended on when at least one
@@ -3016,8 +3016,20 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     inProcessDispatcherEmitted,
     projectionTeeEmitted,
   } = cfg;
+  // On a deployable with several databases each database seeds its own
+  // contexts' datasets, as its own migrator, with its own marker.
+  const seedRun = usingMikro
+    ? `await ${T.runSeeds}(db);`
+    : cfg.databases === undefined
+      ? `await ${T.asMigrator}(db, ${T.runSeeds});`
+      : cfg.databases
+          .map(
+            (dbase) =>
+              `await ${T.asMigrator}(${T.databaseHandle}(${JSON.stringify(dbase.name)}), (owner) => ${T.runSeeds}(owner, ${JSON.stringify(dbase.name)}), ${JSON.stringify(databaseEnvs(dbase).migratorUrl)});`,
+          )
+          .join("\n");
   const seedCall = runSeedsAtBoot
-    ? `\n// Apply first-boot seed data after migrations (database-seeding.md).\n// Ship-once per dataset via the ${cfg.systemTables.name.seed} marker; idempotent across boots.\nawait ${usingMikro ? `${T.runSeeds}(db)` : `${T.asMigrator}(db, ${T.runSeeds})`};\n`
+    ? `\n// Apply first-boot seed data after migrations (database-seeding.md).\n// Ship-once per dataset via the ${cfg.systemTables.name.seed} marker; idempotent across boots.\n${seedRun}\n`
     : "";
   // Boot asserts a verifier is registered (below) when auth is required.
   // With an `auth { oidc }` block (D-AUTH-OIDC) we register the generated
