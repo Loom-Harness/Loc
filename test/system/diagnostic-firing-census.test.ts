@@ -791,6 +791,22 @@ system S {
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
 `,
+  "loom.api-call-unrouted-probe": `
+system S {
+  subdomain Sales { context SalesCtx with scaffoldHandlers {
+    aggregate Order with crudish { status: string
+      operation note(text: string) { status := text } }
+    repository Orders for Order { }
+  } }
+  api SalesApi with scaffoldApi(of: Sales)
+  storage db { type: postgres }
+  resource st { for: SalesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  ui Web { page Board { route: "/board/:id"
+    body: Button { "Note", disabled: !(can SalesApi.noteOrder("o-1")) } } }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}
+`,
   "loom.api-call-unserved": `
 system S {
   subdomain Notes { context NotesCtx with scaffoldHandlers {
