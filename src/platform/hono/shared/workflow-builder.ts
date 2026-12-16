@@ -81,7 +81,11 @@ import {
   tsRuleParams,
 } from "../../../generator/typescript/wire-policy-ts.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
-import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
+import {
+  apiCallSteps,
+  EFFECT_KEY_HEADER,
+  EFFECT_KEY_SEPARATOR,
+} from "../../../ir/plan/effect-key.js";
 import {
   type BodyGatePlan,
   bodyGatePlan,
@@ -261,6 +265,8 @@ import {
   type SendRendering,
   type SendScope,
   type SentRecord,
+  sendKeyLines,
+  sendOnDatabaseLines,
 } from "./workflow-send-builder.js";
 
 export type { SentRecord } from "./workflow-send-builder.js";
@@ -284,8 +290,11 @@ function bodySends(
   statements: readonly WorkflowStmtIR[],
   scope: SendScope,
   records: ReadonlyMap<string, SentRecord>,
+  database?: string,
 ): SendRendering | undefined {
-  return hasSend(statements) ? { body: scope, records } : undefined;
+  return hasSend(statements)
+    ? { body: scope, records, ...(database === undefined ? {} : { database }) }
+    : undefined;
 }
 
 /** `json` (a value read back from a run's saved inputs) as the value of type
@@ -740,6 +749,8 @@ export function buildWorkflowsFile(
       sentRecords,
       (agg) => resolveStreamContext?.(agg) ?? ctx.name,
       durable,
+      undefined,
+      databaseOf(wf),
     ).map((l) => `  ${l}`);
     const database = databaseOf(wf);
     // On a deployable with several databases the route runs on its workflow's
@@ -963,6 +974,10 @@ export function buildWorkflowsFile(
       ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
     );
   }
+  // A body that sends to another database runs each such send through
+  // `sendOnDatabase`.
+  if (body.some((l) => /(?<!\.)\bsendOnDatabase\(/.test(l)))
+    body.push("", ...sendOnDatabaseLines(tables), "");
   // Now derive imports from what the body actually references.
   const rawBodyStr = body.join("\n");
   // Strip string contents before scanning so symbols mentioned only in
@@ -1569,12 +1584,26 @@ function emitWorkflowRoute(
     wf.statements,
     holdsTx ? { handle: "tx", events: "__deferred" } : { handle: "db", events: "events" },
     records,
+    database,
   );
   // The body's calls to other deployables are keyed under the request's own
   // key, else this execution (`EFFECT_KEY_BASES`).
   if (apiCallSteps(wf.statements).length > 0)
     out.push(
       `    beginEffectKeys(${dispatch ? "randomUUID()" : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`});`,
+    );
+  // A send to another database is keyed under the request's own key first
+  // (`SEND_EFFECT_KEY_BASES`).
+  if (sendsOfBody)
+    out.push(
+      ...sendKeyLines(
+        wf.statements,
+        sendsOfBody,
+        dispatch
+          ? "randomUUID()"
+          : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`,
+        "    ",
+      ),
     );
   if (wrapsFrame) {
     out.push(`    await runInChildContext(async () => {`);
@@ -3185,7 +3214,7 @@ function emitHandlerFn(
   // exported handler opens the transaction and claims, `<fn>Apply` runs the
   // body.  A frame with no event id applies directly.
   // A body's sends join the reaction's transaction: its own `db` / `events`.
-  const sendsOfBody = bodySends(statements, { handle: "db", events: "events" }, records);
+  const sendsOfBody = bodySends(statements, { handle: "db", events: "events" }, records, database);
   out.push(
     ...emitReactionWrapper(
       fn,
@@ -3204,12 +3233,21 @@ function emitHandlerFn(
   out.push(`  ${paramName}: Events.${eventName},`);
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
-  // The reaction's calls to other deployables are keyed under the id of the
-  // message that started it, so a redelivery repeats the same keys
-  // (`EFFECT_KEY_BASES`).
+  // The reaction's calls to other deployables, and its sends to another
+  // database, are keyed under the id of the message that started it, so a
+  // redelivery repeats the same keys (`EFFECT_KEY_BASES`).
   if (apiCallSteps(statements).length > 0)
     out.push(
       `  beginEffectKeys((${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID());`,
+    );
+  if (sendsOfBody)
+    out.push(
+      ...sendKeyLines(
+        statements,
+        sendsOfBody,
+        `(${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID()`,
+        "  ",
+      ),
     );
   const persisted = !isStatelessWorkflow(wf);
   const hasEmit = workflowEmits(statements).length > 0;
@@ -3361,7 +3399,7 @@ function emitEventSourcedHandlerFn(
   const out: string[] = [];
   const helpers = esHelperNames(wf);
   // A body's sends join the reaction's transaction: its own `db` / `events`.
-  const sendsOfBody = bodySends(statements, { handle: "db", events: "events" }, records);
+  const sendsOfBody = bodySends(statements, { handle: "db", events: "events" }, records, database);
   out.push(
     ...emitReactionWrapper(
       fn,
@@ -3380,12 +3418,21 @@ function emitEventSourcedHandlerFn(
   out.push(`  ${paramName}: Events.${eventName},`);
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
-  // The reaction's calls to other deployables are keyed under the id of the
-  // message that started it, so a redelivery repeats the same keys
-  // (`EFFECT_KEY_BASES`).
+  // The reaction's calls to other deployables, and its sends to another
+  // database, are keyed under the id of the message that started it, so a
+  // redelivery repeats the same keys (`EFFECT_KEY_BASES`).
   if (apiCallSteps(statements).length > 0)
     out.push(
       `  beginEffectKeys((${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID());`,
+    );
+  if (sendsOfBody)
+    out.push(
+      ...sendKeyLines(
+        statements,
+        sendsOfBody,
+        `(${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID()`,
+        "  ",
+      ),
     );
   out.push(`  const workflowEvents: Events.DomainEvent[] = [];`);
   const noParams = new Map<string, string>();

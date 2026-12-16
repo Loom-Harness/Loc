@@ -3,6 +3,10 @@ import { tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import type { WorkflowStmtTarget } from "../../../generator/_workflow/stmt-target.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { EFFECT_KEY_SEPARATOR } from "../../../ir/plan/effect-key.js";
+import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { sendEffectStep, sendsIn } from "../../../ir/plan/workflow-sends.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
 import type {
   ExprIR,
@@ -31,6 +35,9 @@ export interface SentRecord {
   readonly fn: string;
   readonly usesUser: boolean;
   readonly fields: readonly FieldIR[];
+  /** The database the record's context keeps its state in, on a deployable
+   *  with several; absent with one. */
+  readonly database?: string;
   /** The TypeScript type of the handler's declared result, with each payload
    *  and error record spelled as its fields (node declares no type for them). */
   readonly resultTs?: string;
@@ -72,6 +79,62 @@ export interface SendRendering {
   readonly body: SendScope;
   /** `<context>.<record>` → the record's dispatch entry. */
   readonly records: ReadonlyMap<string, SentRecord>;
+  /** The database the body runs on, on a deployable with several: a send to a
+   *  record of another database is an `own-database` send (`sendDelivery`). */
+  readonly database?: string;
+}
+
+/** True when `sent`, sent from a body running on `database`, is a send to
+ *  another database of the deployable (`sendDelivery` → `own-database`; the
+ *  validator refuses one that would join a transaction). */
+function crossesDatabase(sent: SentRecord | undefined, database: string | undefined): boolean {
+  return sent?.database !== undefined && database !== undefined && sent.database !== database;
+}
+
+/** The variables a body that sends to another database keys its sends with:
+ *  the effect-key base (`EFFECT_KEY_BASES`, rendered by the caller as `base`)
+ *  and the position of the next such send. */
+export function sendKeyLines(
+  statements: readonly WorkflowStmtIR[],
+  cx: Pick<SendRendering, "records" | "database">,
+  base: string,
+  indent: string,
+): string[] {
+  const crosses = sendsIn(statements).some((s) =>
+    crossesDatabase(cx.records.get(`${s.context}.${s.record}`), cx.database),
+  );
+  return crosses
+    ? [`${indent}const __sendBase: string = ${base};`, `${indent}let __sendPosition = 0;`]
+    : [];
+}
+
+/** `sendOnDatabase`: one send to another database of the deployable, as one
+ *  transaction there.  It first claims its effect key in the database's
+ *  `sendResult` table: a key already there answers the stored result and runs
+ *  nothing; otherwise the handler runs on the transaction and its result is
+ *  stored under the key before it commits.  The handler's events go out once
+ *  it has committed. */
+export function sendOnDatabaseLines(tables: SystemTables): string[] {
+  const t = tables.ref("sendResult");
+  return [
+    `/** Run one send on database \`database\` under its effect key \`key\`, or answer the`,
+    ` *  result a run under the same key stored. */`,
+    `async function sendOnDatabase<T>(database: ${TT.DatabaseName}, key: string, events: DomainEventDispatcher, send: (tx: NodePgDatabase<typeof schema>, events: DomainEventDispatcher) => Promise<T>): Promise<T> {`,
+    `  const deferred = deferredDispatcher(events);`,
+    `  const done = await ${T.databaseHandle}(database).transaction(async (tx) => {`,
+    `    const claimed = await tx.execute(${T.sql}\`insert into ${t} (key) values (\${key}) on conflict do nothing returning key\`);`,
+    `    if (claimed.rows.length === 0) {`,
+    `      const stored = await tx.execute(${T.sql}\`select result from ${t} where key = \${key}\`);`,
+    `      return { ran: false, result: (stored.rows[0]?.result ?? undefined) as T };`,
+    `    }`,
+    `    const result = await send(tx as unknown as NodePgDatabase<typeof schema>, deferred);`,
+    `    await tx.execute(${T.sql}\`update ${t} set result = \${JSON.stringify(result ?? null)}::jsonb where key = \${key}\`);`,
+    `    return { ran: true, result };`,
+    `  });`,
+    `  if (done.ran) await deferred.flush();`,
+    `  return done.result;`,
+    `}`,
+  ];
 }
 
 /** The `send` leaf of the Hono workflow statement target. */
@@ -92,6 +155,7 @@ export function honoSendLeaf(
     return `{ ${parts.join(", ")} }`;
   };
 
+  let seq = 0;
   return {
     send: (st, indent) => {
       const sent = cx.records.get(`${st.context}.${st.record}`);
@@ -102,6 +166,22 @@ export function honoSendLeaf(
       }
       const dispatch = ref(tsNamed(sent.module, sent.fn));
       const user = sent.usesUser ? ", currentUser" : "";
+      if (crossesDatabase(sent, cx.database)) {
+        // A send to another database commits there by itself, under its
+        // effect key (`sendOnDatabase`); it never joins a transaction of the
+        // body (`loom.workflow-step-cross-storage`).
+        seq += 1;
+        const key = `__sendKey${seq}`;
+        const sep = JSON.stringify(
+          `${EFFECT_KEY_SEPARATOR}${sendEffectStep(st)}${EFFECT_KEY_SEPARATOR}`,
+        );
+        const run = `await sendOnDatabase(${JSON.stringify(sent.database)}, ${key}, ${cx.body.events}, (__tx, __events) => ${dispatch}(__tx, __events, ${recordLiteral(st, sent)}${user}))`;
+        const keyLine = `${indent}const ${key} = __sendBase + ${sep} + __sendPosition++;`;
+        if (!st.result) return [keyLine, `${indent}${run};`];
+        const name = DOMAIN_NAMES.ts.binding(st.result.name);
+        const typed = sent.resultTs ?? renderTsType(st.result.type);
+        return [keyLine, `${indent}const ${name} = (${run}) as unknown as ${typed};`];
+      }
       const call = `await ${dispatch}(${cx.body.handle}, ${cx.body.events}, ${recordLiteral(st, sent)}${user})`;
       if (!st.result) return [`${indent}${call};`];
       const name = DOMAIN_NAMES.ts.binding(st.result.name);

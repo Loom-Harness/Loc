@@ -270,16 +270,20 @@ function checkDelivery(
     const inScope = new Set(scopes.flatMap((s) => s.sends));
     for (const scope of scopes) {
       const stores = sendStores(scope.sends, sender, d, sys, scope.ownState);
-      const outboxed = scope.sends.filter((s) => sendDelivery(s, sender, d, sys).kind === "outbox");
-      if (stores.size <= 1 && outboxed.length === 0) continue;
+      // A send to another deployable, or to another database of this one,
+      // commits on its own and cannot join the scope's one transaction.
+      const apart = scope.sends.filter((s) => sendDelivery(s, sender, d, sys).kind !== "now");
+      if (stores.size <= 1 && apart.length === 0) continue;
       const reached = [...stores.entries()]
         .map(
           ([storage, reasons]) =>
             `'${storage}' (${reasons.map((r) => `${r.via}, resource ${r.resource}`).join("; ")})`,
         )
         .concat(
-          outboxed.map(
-            (s) => `${s.context}.${s.record} (not hosted by '${d.name}' on its storage)`,
+          apart.map((s) =>
+            sendDelivery(s, sender, d, sys).kind === "outbox"
+              ? `${s.context}.${s.record} (not hosted by '${d.name}')`
+              : `${s.context}.${s.record} (another database of '${d.name}', which commits by itself)`,
           ),
         );
       diags.push({
@@ -298,26 +302,34 @@ function checkDelivery(
     for (const send of sendsIn(body.statements)) {
       if (inScope.has(send)) continue;
       const delivery = sendDelivery(send, sender, d, sys);
+      if (delivery.kind === "own-database") {
+        // Legal: it runs as its own transaction on the target's database, and
+        // its effect key makes a re-run return the stored result.
+        diags.push({
+          severity: "warning",
+          code: "loom.effect-in-transaction",
+          message: diagMessage("loom.effect-in-transaction#send-other-database", {
+            owner,
+            record: `${send.context}.${send.record}`,
+            database: delivery.database,
+          }),
+          source: where,
+          origin: send.origin,
+        });
+        continue;
+      }
       if (delivery.kind !== "outbox") continue;
       // Between deployables a workflow asks through the api and tells through
       // events (ruling 783): a send to another deployable is never built.
       diags.push({
         severity: "error",
         code: "loom.workflow-send-outbox-unsupported",
-        message:
-          delivery.reason === "other-deployable"
-            ? diagMessage("loom.workflow-send-outbox-unsupported#other-deployable", {
-                owner,
-                record: `${send.context}.${send.record}`,
-                deployable: d.name,
-                context: send.context,
-              })
-            : diagMessage("loom.workflow-send-outbox-unsupported", {
-                owner,
-                record: `${send.context}.${send.record}`,
-                deployable: d.name,
-                why: `'${send.context}' keeps its state on storage '${delivery.storage}', not '${delivery.senderStorage}'`,
-              }),
+        message: diagMessage("loom.workflow-send-outbox-unsupported", {
+          owner,
+          record: `${send.context}.${send.record}`,
+          deployable: d.name,
+          context: send.context,
+        }),
         source: where,
         origin: send.origin,
       });

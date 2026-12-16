@@ -34,6 +34,7 @@ import type {
   EventIR,
   ExprIR,
   RepositoryIR,
+  SystemIR,
   TypeIR,
   WorkflowIR,
   WorkflowStmtIR,
@@ -162,6 +163,9 @@ export function validateWorkflows(
   /** Root-level (context-less) declaration names — shared-kernel value
    *  objects, enums, payloads.  See {@link declaredTypeNames}. */
   rootDeclNames: readonly string[] = [],
+  /** The system the context belongs to: it says which sends reach another
+   *  database of a deployable (they commit on their own). */
+  sys?: SystemIR,
 ): void {
   // Repository names this context does NOT declare but a sibling does.
   const foreignRepos = foreignRepositoryOwners(ctx, allCtxs);
@@ -181,7 +185,9 @@ export function validateWorkflows(
   for (const wf of ctx.workflows) {
     // `transactional` is the only way a workflow gets a transaction: a body
     // that must roll back as a whole says so in the source.
-    const requires = wf.transactional ? undefined : workflowRequiresTransaction(wf, ctx, allCtxs);
+    const requires = wf.transactional
+      ? undefined
+      : workflowRequiresTransaction(wf, ctx, allCtxs, sys);
     if (requires) {
       diags.push({
         severity: "error",

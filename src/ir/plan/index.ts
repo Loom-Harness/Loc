@@ -358,10 +358,12 @@ export {
   type SaveScope,
 } from "./workflow-saves.js";
 export {
+  keepsSendResults,
   type SendDelivery,
   type SendIR,
   type StoreReason,
   sendDelivery,
+  sendEffectStep,
   sendPrincipal,
   sendStores,
   sendsIn,
