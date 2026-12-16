@@ -335,6 +335,21 @@ function diffSystems(
       to: c.to,
     }),
   );
+  // The OpenAPI document does not move when a foreign key goes, but a delete
+  // the key answered with 409 now succeeds: a client-visible note, compatible.
+  for (const mig of evo.deltas) {
+    for (const s of mig.steps) {
+      if (s.op !== "dropForeignKey") continue;
+      wireChanges.push({
+        entity: `table ${s.schema ? `${s.schema}.` : ""}${s.table}`,
+        field: s.column,
+        kind: "foreign-key-dropped",
+        breaking: false,
+        class: "compatible",
+        detail: `foreign key ${s.table}.${s.column} dropped: deleting the referenced row no longer answers 409, and ids may dangle`,
+      });
+    }
+  }
   return { migrations, wireChanges };
 }
 
