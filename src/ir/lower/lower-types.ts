@@ -1,9 +1,11 @@
 import type { AstNode } from "langium";
 import { AstUtils } from "langium";
+import { auditEntryCandidate, isAuditEntryKeyword } from "../../language/builtin-audit-entries.js";
 import { contextMembers } from "../../language/builtin-libraries.js";
 import type {
   Aggregate,
   BoundedContext,
+  Criterion,
   DomainService,
   EntityPart,
   EnumDecl,
@@ -16,6 +18,7 @@ import type {
   PostfixChain,
   Projection,
   Repository,
+  Retrieval,
   TypeAtom,
   TypeRef,
   ValueObject,
@@ -590,6 +593,22 @@ export function findEntityByName(env: Env, name: string): Aggregate | EntityPart
     }
   }
   return ambientDeclIndex.entities.get(name);
+}
+
+/** The candidate of a criterion's or retrieval's `of <T>`: its type, and the
+ *  aggregate when `T` is one.  The `AuditEntry` keyword names the built-in
+ *  aggregate in this position; every other type lowers as written. */
+export function lowerCandidate(
+  env: Env,
+  owner: Criterion | Retrieval,
+): { type: TypeIR; aggregate?: Aggregate } {
+  if (isAuditEntryKeyword(owner.target)) {
+    const agg = auditEntryCandidate(owner);
+    if (agg) return { type: entityTypeOf(agg), aggregate: agg };
+  }
+  const type = lowerType(owner.target);
+  const found = type.kind === "entity" ? findEntityByName(env, type.name) : undefined;
+  return { type, aggregate: found && isAggregate(found) ? found : undefined };
 }
 
 export function findValueObjectByName(env: Env, name: string): ValueObject | undefined {
