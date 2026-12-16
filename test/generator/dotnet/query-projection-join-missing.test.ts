@@ -35,7 +35,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 // exactly the point the guard exists to make safe.
 const SRC = (platform: string) => `
   system JoinSys {
-    subdomain Sales { context Orders {
+    subdomain Sales { context Orders with scaffoldHandlers {
       aggregate Customer with crudish, softDeletable {
         name: string
         signedUpAt: datetime
@@ -62,7 +62,7 @@ const SRC = (platform: string) => `
                customerDiscount = c.discount
       }
     }}
-    api OrdersApi from Sales
+    api OrdersApi with scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource ordersState { for: Orders, kind: state, use: pg }
     deployable d {

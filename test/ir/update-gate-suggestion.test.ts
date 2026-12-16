@@ -31,7 +31,7 @@ const sys = (statusField: string, op: string) => `
     user { id: string  role: string  permissions: string[] }
     subdomain Claims {
       permissions { claimsApprove }
-      context Core {
+      context Core with scaffoldHandlers {
         enum ClaimStatus { Submitted, UnderReview, Approved, Denied }
         aggregate Claim with crudish {
           ${statusField}
@@ -42,7 +42,7 @@ const sys = (statusField: string, op: string) => `
         repository Claims for Claim { }
       }
     }
-    api ClaimsApi from Claims
+    api ClaimsApi with scaffoldApi(of: Claims)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
     deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: ClaimsApi  port: 3000  auth: required }
@@ -134,7 +134,7 @@ describe("loom.update-gate-suggestion", () => {
   system ClaimsHub {
     user { id: string  role: string }
     subdomain Claims {
-      context Core {
+      context Core with scaffoldHandlers {
         enum ClaimStatus { Submitted, UnderReview, Approved, Denied }
         aggregate Claim {
           status: ClaimStatus
@@ -152,7 +152,7 @@ describe("loom.update-gate-suggestion", () => {
         repository Claims for Claim { }
       }
     }
-    api ClaimsApi from Claims
+    api ClaimsApi with scaffoldApi(of: Claims)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
     deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: ClaimsApi  port: 3000  auth: required }
@@ -193,7 +193,7 @@ describe("loom.update-gate-suggestion", () => {
 const helpdesk = (statusField: string, extra = "") => `
   system Helpdesk {
     subdomain Support {
-      context Core {
+      context Core with scaffoldHandlers {
         enum TicketStatus { New, Open, Resolved, Closed }
         aggregate Ticket with crudish {
           title: string
@@ -205,7 +205,7 @@ const helpdesk = (statusField: string, extra = "") => `
         repository Tickets for Ticket { }
       }
     }
-    api HelpdeskApi from Support
+    api HelpdeskApi with scaffoldApi(of: Support)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
     deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: HelpdeskApi  port: 3000 }

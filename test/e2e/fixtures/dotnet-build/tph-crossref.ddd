@@ -26,7 +26,7 @@
 // and `dotnet build /warnaserror` is the decisive gate.
 system TphRef {
   subdomain Registry {
-    context Parties {
+    context Parties with scaffoldHandlers {
       abstract aggregate Party inheritanceUsing: sharedTable {
         name: string
         email: string
@@ -66,7 +66,7 @@ system TphRef {
     }
   }
 
-  api PartiesApi from Registry
+  api PartiesApi with scaffoldApi(of: Registry)
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg }
 

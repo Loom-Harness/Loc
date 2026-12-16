@@ -19,7 +19,7 @@
 // Compiled by each backend's `LOOM_*_BUILD` gate.
 system KeyShop {
   subdomain Sales {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Product with crudish, softDeletable {
         sku: string
         name: string
@@ -131,7 +131,7 @@ system KeyShop {
       }
     }
   }
-  api CatalogApi from Sales {
+  api CatalogApi with scaffoldApi(of: Sales) {
     route GET  "/products/by-sku/{sku}"          -> Catalog.ProductBySku
     route GET  "/products/any-by-sku/{sku}"      -> Catalog.AnyProductBySku
     route POST "/products/listing/reprice"       -> Catalog.RepriceListing

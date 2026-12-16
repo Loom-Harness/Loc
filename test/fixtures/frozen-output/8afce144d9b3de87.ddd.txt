@@ -5,7 +5,7 @@
   }
   system S {
     subdomain F {
-      context R {
+      context R with scaffoldHandlers {
         valueobject Outer {
           origin: UnLocode
           destination: UnLocode
@@ -17,7 +17,7 @@
         repository Shipments for Shipment { }
       }
     }
-    api A from F
+    api A with scaffoldApi(of: F)
     storage pg { type: postgres }
     resource st { for: R, kind: state, use: pg }
     deployable d {

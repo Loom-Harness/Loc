@@ -20,7 +20,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Acme {
   subdomain Support {
-    context Desk {
+    context Desk with scaffoldHandlers {
       enum Severity { Low, Normal, High }
 
       valueobject Window {
@@ -58,7 +58,7 @@ system Acme {
       repository Tickets for Ticket { }
     }
   }
-  api DeskApi from Support
+  api DeskApi with scaffoldApi(of: Support)
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
   storage mail { type: smtp, config: { from: "no-reply@desk.example" } }

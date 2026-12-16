@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain Accounts {
-    context People {
+    context People with scaffoldHandlers {
       valueobject Handle {
         value: string
         invariant value.matches("^[a-z][a-z0-9_]*$")
@@ -15,7 +15,7 @@ system Shop {
       repository Engineers for Engineer { }
     }
   }
-  api PeopleApi from Accounts
+  api PeopleApi with scaffoldApi(of: Accounts)
   storage primary { type: postgres }
   resource peopleState { for: People, kind: state, use: primary }
   deployable api {

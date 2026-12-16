@@ -22,7 +22,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SCAFFOLD_SRC = `
 system Shop {
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Product {
         sku: string
         name: string
@@ -31,7 +31,7 @@ system Shop {
       repository Products for Product
     }
   }
-  api ShopApi from M
+  api ShopApi with scaffoldApi(of: M)
   ui ShopUi with scaffold(subdomains: [M]) { }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
@@ -47,7 +47,7 @@ system Shop {
 const PLAIN_SRC = `
 system Shop {
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Product {
         sku: string
         derived display: string = sku
@@ -55,7 +55,7 @@ system Shop {
       repository Products for Product
     }
   }
-  api ShopApi from M
+  api ShopApi with scaffoldApi(of: M)
   ui ShopUi {
     // The of: read binds through this handle. Without it the read names
     // nothing and loom.ui-read-unresolved refuses the model — which is the
@@ -90,7 +90,7 @@ system Shop {
 const NON_PAGED_SRC = `
 system Sales {
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Order shape: document {
         code: string
         qty: int
@@ -99,7 +99,7 @@ system Sales {
       repository Orders for Order
     }
   }
-  api SalesApi from M
+  api SalesApi with scaffoldApi(of: M)
   ui SalesUi with scaffold(subdomains: [M]) { }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }

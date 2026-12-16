@@ -1,7 +1,7 @@
 
 system Cross {
   subdomain Core {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  factor: decimal }
       repository Orders for Order { }
     }
@@ -18,7 +18,7 @@ system Cross {
       }
     }
   }
-  api OrdersApi from Core
+  api OrdersApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }

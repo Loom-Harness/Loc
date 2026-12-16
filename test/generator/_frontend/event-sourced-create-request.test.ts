@@ -33,7 +33,7 @@ const isWeb = (frontend: string) => WEB_FRAMEWORKS.includes(frontend);
 const source = (frontend: string, backend = "node") => `
 system L {
   subdomain S {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       aggregate Account persistedAs: eventLog {
         owner: string
         balance: int
@@ -49,7 +49,7 @@ system L {
       repository Accounts for Account { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage db { type: postgres }
   resource log { for: Ledger, kind: eventLog, use: db }
   ui W with scaffold(subdomains: [S]) { ${isWeb(frontend) ? `framework: ${frontend} ` : ""}api S: A }

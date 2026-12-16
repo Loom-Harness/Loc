@@ -40,12 +40,12 @@ const CONTEXT = `
 const ELIXIR_SYSTEM = `
 system PagedShop {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order { code: string  region: string }
       repository Orders for Order
     }
   }
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {

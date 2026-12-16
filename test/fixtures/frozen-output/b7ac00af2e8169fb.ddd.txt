@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain Sales {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Product {
         name: string
         derived cleanName: string = name.trim()
@@ -15,7 +15,7 @@ system Shop {
       }
     }
   }
-  api CatalogApi from Sales
+  api CatalogApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable shopApi {

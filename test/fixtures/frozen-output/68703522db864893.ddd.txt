@@ -2,7 +2,7 @@ system X {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       event Opened { ledger: Ledger id }
       aggregate Ledger persistedAs: eventLog crossTenant {
         opened: bool
@@ -15,7 +15,7 @@ system X {
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: eventLog, use: pg }
   resource st2 { for: C, kind: state, use: pg }

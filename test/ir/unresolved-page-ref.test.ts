@@ -31,7 +31,7 @@ const CODE = "loom.unresolved-page-ref";
 const wrap = (uiBody: string) => `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       enum Status { Open, Closed }
       aggregate Customer { name: string  status: Status
         operation rename(to: string) { name := to }
@@ -39,7 +39,7 @@ system Demo {
       repository Customers for Customer { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     framework: react
     api Shop: A

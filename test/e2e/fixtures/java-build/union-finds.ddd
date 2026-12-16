@@ -1,6 +1,6 @@
 system UF {
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       error NotFound { resource: string }
       aggregate Order with crudish {
         code: string
@@ -10,7 +10,7 @@ system UF {
       criterion OrdersMaybeFirst(code: string) of Order = this.code == code
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable ufApi {

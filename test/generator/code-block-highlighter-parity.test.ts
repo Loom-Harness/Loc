@@ -34,9 +34,9 @@ const DOMAIN = `
 function sys(homeBody: string): string {
   return `
 system CbDemo {
-  subdomain Docs { context Snippets {${DOMAIN}
+  subdomain Docs { context Snippets with scaffoldHandlers {${DOMAIN}
   } }
-  api SnippetsApi from Docs
+  api SnippetsApi with scaffoldApi(of: Docs)
 ${[
   ["WebApp", ""],
   ["WebVue", "framework: vue"],

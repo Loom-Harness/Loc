@@ -11,7 +11,7 @@
 // (test/e2e/generated-dotnet-build.test.ts) and `tsc + tsup`
 // (test/e2e/generated-build.test.ts).
 subdomain Shopping {
-context Shopping {
+context Shopping with scaffoldHandlers {
 
   enum CartStatus { Open, CheckedOut }
 
@@ -111,6 +111,6 @@ context Shopping {
 system Shopping {
   storage db { type: postgres }
   resource shoppingState { for: Shopping, kind: state, use: db }
-  api ShoppingApi from Shopping
+  api ShoppingApi with scaffoldApi(of: Shopping)
   deployable shopping { platform: dotnet, contexts: [Shopping], dataSources: [shoppingState], serves: ShoppingApi }
 }

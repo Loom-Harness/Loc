@@ -35,7 +35,7 @@
 // create and on update alike.
 system VoRegexInvariant {
   subdomain Registry {
-    context Codes {
+    context Codes with scaffoldHandlers {
       valueobject Code {
         value: string
         invariant fiveUppercaseLetters: value.matches("^[A-Z]{5}$")
@@ -55,7 +55,7 @@ system VoRegexInvariant {
     }
   }
 
-  api CodesApi from Registry
+  api CodesApi with scaffoldApi(of: Registry)
   storage primary { type: postgres }
   resource codesState { for: Codes, kind: state, use: primary }
 

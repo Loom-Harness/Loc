@@ -15,7 +15,7 @@
 system Payments {
 
   subdomain Wallet {
-    context Wallet {
+    context Wallet with scaffoldHandlers {
 
       enum CardNetwork { Visa, Mastercard, Amex }
 
@@ -51,7 +51,7 @@ system Payments {
     }
   }
 
-  api WalletApi from Wallet {
+  api WalletApi with scaffoldApi(of: Wallet) {
     route GET "/credit_cards/by_network/{network}" -> Wallet.ListCreditCardsByNetwork
   }
 

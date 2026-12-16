@@ -20,7 +20,8 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 async function gen(src: string): Promise<Map<string, string>> {
   const at = src.search(/\bcontext\s+[A-Z]\w*\s*\{/);
   const prelude = src.slice(0, at);
-  const context = src.slice(at);
+  // `scaffoldApi(of: D)` routes through the handlers `scaffoldHandlers` writes.
+  const context = src.slice(at).replace(/^(context\s+[A-Z]\w*)\s*\{/, "$1 with scaffoldHandlers {");
   const name = /\bcontext\s+([A-Z]\w*)/.exec(context)![1]!;
   return genHosted(`
     ${prelude}
@@ -28,7 +29,7 @@ async function gen(src: string): Promise<Map<string, string>> {
       subdomain D {
         ${context}
       }
-      api A from D
+      api A with scaffoldApi(of: D)
       storage primary { type: postgres }
       resource st { for: ${name}, kind: state, use: primary }
       deployable api {
@@ -177,7 +178,7 @@ describe("Hono ERP-bundle generator regressions", () => {
     const files = await genHosted(`
       system Sys {
         subdomain D {
-          context Crm {
+          context Crm with scaffoldHandlers {
             abstract aggregate Contact inheritanceUsing: sharedTable {
               email: string
             }
@@ -217,7 +218,7 @@ describe("Hono ERP-bundle generator regressions", () => {
       valueobject Cost { amount: money  currency: string }
       system Sys {
         subdomain D {
-          context Catalog {
+          context Catalog with scaffoldHandlers {
             abstract aggregate Product inheritanceUsing: sharedTable { title: string }
             aggregate Car extends Product { price: Cost }
             aggregate Bike extends Product { note: string }

@@ -15,7 +15,7 @@ system TenantScope {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Billing {
+    context Billing with scaffoldHandlers {
       aggregate Org with crudish {
         name: string
       }
@@ -53,7 +53,7 @@ system TenantScope {
       policy { write Org requires currentUser.role == "admin" }
     }
   }
-  api CoreApi from Core
+  api CoreApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource billingState { for: Billing, kind: state, use: primary }
   deployable d {

@@ -1,7 +1,7 @@
 
 system O {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       enum Kind { A, B }
       valueobject Meta { kind: Kind  label: string  maybe: Kind?  due: date  ok: bool }
       aggregate Req with crudish { note: string  meta: Meta }
@@ -21,7 +21,7 @@ system O {
       queryHandler First(k: Kind): string { let r = Reqs.find(OfKind(k))  return r != null ? r.note : "none" }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: dotnet { persistence: dapper } contexts: [C] dataSources: [st] serves: A port: 4000 }

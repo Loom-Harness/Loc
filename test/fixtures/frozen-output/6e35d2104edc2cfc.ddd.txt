@@ -1,7 +1,7 @@
 
 system S {
   subdomain D {
-    context C {
+    context C with scaffoldHandlers {
       valueobject Cost { amount: decimal  currency: string }
       aggregate Customer with crudish {
         name: string
@@ -41,7 +41,7 @@ system S {
       }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4000 }

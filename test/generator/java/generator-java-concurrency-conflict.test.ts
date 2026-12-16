@@ -33,7 +33,7 @@ import { javaFile } from "../../_helpers/java-layout.js";
 const javaSystem = (cap: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering {
+      context Ordering with scaffoldHandlers {
         aggregate Customer ${cap} {
           email: string
           name: string
@@ -42,7 +42,7 @@ const javaSystem = (cap: string) => `
         repository Customers for Customer { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {
@@ -142,7 +142,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
     const files = await generateSystemFiles(`
       system ES {
         subdomain D {
-          context C {
+          context C with scaffoldHandlers {
             event Credited { account: Ledger id, amount: int }
             aggregate Ledger persistedAs: eventLog {
               balance: int
@@ -153,7 +153,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
             repository Ledgers for Ledger { }
           }
         }
-        api A from D
+        api A with scaffoldApi(of: D)
         storage primarySql { type: postgres }
         resource st { for: C, kind: eventLog, use: primarySql }
         deployable api {
@@ -233,7 +233,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
   const inheritedSystem = (using: string) => `
   system Fleet {
     subdomain D {
-      context Yard {
+      context Yard with scaffoldHandlers {
         abstract aggregate Vehicle inheritanceUsing: ${using} {
           name: string
         }
@@ -244,7 +244,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
         repository Cars for Car { }
       }
     }
-    api A from D
+    api A with scaffoldApi(of: D)
     storage primarySql { type: postgres }
     resource st { for: Yard, kind: state, use: primarySql }
     deployable api {

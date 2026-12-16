@@ -19,7 +19,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = (persistence: string) => `
 system P {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       event Opened { ledger: Ledger id, owner: string }
       aggregate Emb shape: embedded, with crudish {
         owner: string
@@ -44,7 +44,7 @@ system P {
       queryHandler ListLedgersByOwner(owner: string): Ledger paged { let r = Ledgers.all(LedgersByOwner(owner))  return r }
     }
   }
-  api A from S {
+  api A with scaffoldApi(of: S) {
     route GET "/embs/by_owner/{owner}" -> C.ListEmbsByOwner
     route GET "/docs/in_region/{region}" -> C.ListDocsInRegion
     route GET "/ledgers/by_owner/{owner}" -> C.ListLedgersByOwner

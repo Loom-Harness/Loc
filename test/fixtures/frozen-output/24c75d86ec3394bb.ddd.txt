@@ -25,7 +25,7 @@ system TestAssertions {
   user { id: string  role: string  permissions: string[]  email: string }
   subdomain Selling {
     permissions { refund }
-    context Selling {
+    context Selling with scaffoldHandlers {
       valueobject Price { amount: money  currency: string }
       error Closed { reason: string }
       aggregate Customer with crudish { name: string }
@@ -132,7 +132,7 @@ system TestAssertions {
     }
   }
 
-  api SellingApi from Selling {
+  api SellingApi with scaffoldApi(of: Selling) {
     httpStatus Closed -> 409
   }
   storage primary { type: postgres }

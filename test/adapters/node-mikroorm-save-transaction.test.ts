@@ -44,7 +44,7 @@ function sys(shape: string): string {
  *  in which the outbox tier is emitted at all. */
 const DURABLE_CHANNEL_SYS = `
   system CS {
-    subdomain Sales { context Orders {
+    subdomain Sales { context Orders with scaffoldHandlers {
       aggregate Order {
         status: string
         operation place() {
@@ -57,7 +57,7 @@ const DURABLE_CHANNEL_SYS = `
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
     }}
-    api OrdersApi from Sales
+    api OrdersApi with scaffoldApi(of: Sales)
     storage pg { type: postgres }
     storage bus { type: rabbitmq }
     resource ordersState { for: Orders, kind: state, use: pg }

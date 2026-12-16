@@ -32,7 +32,7 @@
 // (`/locations/<id>` from a Cargo page), which is the emission that broke.
 system Freight {
   subdomain Ops {
-    context Booking {
+    context Booking with scaffoldHandlers {
       aggregate Location with crudish {
         name: string
         derived display: string = name
@@ -49,7 +49,7 @@ system Freight {
       repository Cargos for Cargo { }
     }
   }
-  api BookingApi from Ops
+  api BookingApi with scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource bookingState { for: Booking, kind: state, use: primary }
   deployable d {

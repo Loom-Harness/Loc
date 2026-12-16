@@ -15,7 +15,7 @@ import { validate } from "../../src/api/index.js";
 const wrap = (ops: string): string => `
 system Tasks {
   subdomain P {
-    context T {
+    context T with scaffoldHandlers {
       valueobject Addr { street: string }
       aggregate Task with crudish {
         title: string
@@ -26,7 +26,7 @@ ${ops}
       repository Tasks for Task { }
     }
   }
-  api TA from P
+  api TA with scaffoldApi(of: P)
   storage primary { type: postgres }
   resource st { for: T, kind: state, use: primary }
   deployable api { platform: node contexts: [T] dataSources: [st] serves: TA port: 4000 }
@@ -98,11 +98,11 @@ describe("loom.member-unresolved", () => {
     // param is untyped in the language layer), refused here.
     const src = `
 system X {
-  subdomain S { context C {
+  subdomain S { context C with scaffoldHandlers {
     aggregate Order with crudish { total: int  derived display: string = "x" }
     repository Orders for Order { }
   } }
-  api OrderApi from S
+  api OrderApi with scaffoldApi(of: S)
   ui Web with scaffold(subdomains: [S]) {
     framework: react
     api S: OrderApi

@@ -30,7 +30,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", routes = "") => `
   system Shop {
     subdomain Sales {
-      context Sales${ctxMacro} {
+      context Sales with scaffoldHandlers${ctxMacro.replace(/^ with /, ", ")} {
         aggregate Order { code: string }
         aggregate Item {
           sku: string
@@ -43,7 +43,7 @@ const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", ro
         ${body}
       }
     }
-    api SalesApi${apiMacro} from Sales {${routes}}
+    api SalesApi with scaffoldApi(of: Sales)${apiMacro} {${routes}}
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -54,7 +54,7 @@ const MACRO = (platform: string): string =>
   SYS(
     platform,
     ' with scaffoldGet(of: ByCode, requires: Staff), scaffoldGet(of: Item, key: "sku")',
-    ' with scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku")',
+    ', scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku")',
   );
 
 const HAND = (platform: string): string =>

@@ -1,8 +1,8 @@
 
   system Demo {
-    subdomain S { context C { } }
+    subdomain S { context C with scaffoldHandlers { } }
     ui Web { component TierBadge(count: int) { derived label: string = "n=" + count body: Stack { Text { label } } } page P { route: "/p" body: Stack { TierBadge(3) } } }
-    api Api from S
+    api Api with scaffoldApi(of: S)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
     deployable app {

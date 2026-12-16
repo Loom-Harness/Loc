@@ -31,7 +31,7 @@ import { parseString } from "../_helpers/index.js";
 const sys = (projection: string, body: string) => `
 system Claims {
   subdomain Ops {
-    context Ap {
+    context Ap with scaffoldHandlers {
       aggregate Claim with crudish {
         reference: string
         claimedTotal: money
@@ -41,7 +41,7 @@ system Claims {
 ${projection}
     }
   }
-  api ApApi from Ops
+  api ApApi with scaffoldApi(of: Ops)
   storage pg { type: postgres }
   resource apState { for: Ap, kind: state, use: pg }
   deployable api {

@@ -37,7 +37,7 @@ import {
 const FIXTURE = `
 system Demo {
   subdomain Shop {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Counter with crudish {
         count: int = 0
         label: string = "untitled"
@@ -46,7 +46,7 @@ system Demo {
       repository Counters for Counter { }
     }
   }
-  api ShopApi from Shop
+  api ShopApi with scaffoldApi(of: Shop)
   storage primarySql { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primarySql }
   deployable honoApi    { platform: node           contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
@@ -59,7 +59,7 @@ system Demo {
 const BARE_FIXTURE = `
 system Demo {
   subdomain Shop {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Counter {
         count: int = 0
         label: string = "untitled"
@@ -68,7 +68,7 @@ system Demo {
       repository Counters for Counter { }
     }
   }
-  api ShopApi from Shop
+  api ShopApi with scaffoldApi(of: Shop)
   storage primarySql { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primarySql }
   deployable honoApi    { platform: node           contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
@@ -194,7 +194,7 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
 const BOOL_FIXTURE = `
 system Flags {
   subdomain D {
-    context Settings {
+    context Settings with scaffoldHandlers {
       aggregate Toggle {
         label: string
         enabled: bool = true
@@ -208,7 +208,7 @@ system Flags {
       repository Toggles for Toggle { }
     }
   }
-  api SettingsApi from D
+  api SettingsApi with scaffoldApi(of: D)
   storage primarySql { type: postgres }
   resource settingsState { for: Settings, kind: state, use: primarySql }
   deployable honoApi   { platform: node   contexts: [Settings] dataSources: [settingsState] serves: SettingsApi port: 3000 }
@@ -256,7 +256,7 @@ describe("bool create default reaches the wire (B14)", () => {
 const MONEY_FIXTURE = `
 system Shop {
   subdomain D {
-    context Carts {
+    context Carts with scaffoldHandlers {
       aggregate Cart with crudish {
         label: string
         total: money = 0.00
@@ -264,7 +264,7 @@ system Shop {
       repository CartRepo for Cart { }
     }
   }
-  api CartApi from D
+  api CartApi with scaffoldApi(of: D)
   storage primarySql { type: postgres }
   resource cartState { for: Carts, kind: state, use: primarySql }
   deployable dotnetApi { platform: dotnet contexts: [Carts] dataSources: [cartState] serves: CartApi port: 8080 }

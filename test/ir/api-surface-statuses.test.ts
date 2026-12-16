@@ -43,11 +43,11 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const SYS = (ctxBody: string, apiBody = "{ }"): string => `
 system P {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
 ${ctxBody}
     }
   }
-  api SalesApi from D ${apiBody}
+  api SalesApi with scaffoldApi(of: D) ${apiBody}
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000 }
@@ -223,7 +223,7 @@ describe("api-surface — the operation set is the served set", () => {
     const model = await buildLoomModel(`
 system P {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       abstract aggregate Party inheritanceUsing: sharedTable { name: string }
       aggregate Person extends Party { email: string }
       repository People for Person { }

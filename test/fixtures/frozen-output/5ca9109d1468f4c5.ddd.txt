@@ -1,8 +1,8 @@
 
 system Shop {
-  api ShopApi from Catalog
+  api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat {
+    context Cat with scaffoldHandlers {
       enum Status { active inactive }
       valueobject Contact { email: string  phone: string }
       aggregate Category with crudish { name: string  derived display: string = name }

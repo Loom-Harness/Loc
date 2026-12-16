@@ -42,14 +42,14 @@ system FieldOps {
   user { id: string  email: string  role: string  ${MULTI_WORD}: string }
   auth { enforcement: opt, provider: keycloak  oidc { issuer: env("I")  clientId: env("C") } }
   subdomain Ops {
-    context Work {
+    context Work with scaffoldHandlers {
       aggregate Job with crudish { title: string  derived display: string = title }
       repository Jobs for Job { }
     }
   }
   storage p { type: postgres }
   resource r { for: Work, kind: state, use: p }
-  api OpsApi from Ops
+  api OpsApi with scaffoldApi(of: Ops)
   deployable api { platform: ${platformSource(platform)}, contexts: [Work], dataSources: [r], serves: OpsApi, auth: required, port: 3000 }
 }
 `;

@@ -18,7 +18,7 @@ system P {
   user { id: guid  tenantId: string  roles: string[] }
   tenancy by user.tenantId of Org
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Note with tenantOwned, crudish { text: string }
       repository Notes for Note { }
@@ -37,7 +37,7 @@ system P {
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
@@ -80,7 +80,7 @@ describe("context integration tests bind a principal", () => {
   it("without auth no principal is bound (the test is unchanged)", async () => {
     const files = await generateSystemFiles(`
 system P {
-  subdomain S { context C {
+  subdomain S { context C with scaffoldHandlers {
     aggregate Note with crudish { text: string }
     repository Notes for Note { }
     test "a note reads back" {
@@ -89,7 +89,7 @@ system P {
       expect(r.text).toBe("hi")
     }
   } }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }

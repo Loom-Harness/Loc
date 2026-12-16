@@ -465,7 +465,7 @@ context Catalog with scaffoldPaged(of: Cheapest, requires: Staff) {
   criterion Named(needle: string) of Product = this.name == needle
   retrieval Cheapest(needle: string) of Product { where: Named(needle)  sort: [price asc] }
 }
-api CatalogApi with scaffoldPagedApi(of: Cheapest) from Sales { }
+api CatalogApi with scaffoldApi(of: Sales), scaffoldPagedApi(of: Cheapest) { }
 ```
 == expanded
 ```ddd
@@ -506,10 +506,10 @@ subdomain Sales {
     repository Products for Product { }
   }
 }
-api SalesApi with scaffoldApi(of: Sales) from Sales   // … and this emits the routes onto them
+api SalesApi with scaffoldApi(of: Sales)   // … and this emits the routes onto them
 ```
 
-The routes spell the derived surface's contract: the path parameter is `{id}` (`GET /products/{id}`, `POST /products/{id}/rename`, `GET /products/{id}/can_<op>`) and the get-by-id read is `GetProductById`, so its operationId is `getProductById`, the same as under `api SalesApi from Sales`. Each handler declares that `id` parameter, which shadows the implicit entity id inside its body.
+The routes spell the derived surface's contract: the path parameter is `{id}` (`GET /products/{id}`, `POST /products/{id}/rename`, `GET /products/{id}/can_<op>`) and the get-by-id read is `GetProductById`, so its operationId is `getProductById`, the same as under `api SalesApi with scaffoldApi(of: Sales)`. Each handler declares that `id` parameter, which shadows the implicit entity id inside its body.
 
 Both macros serve exactly the same aggregates (one shared predicate) and both expand after every aggregate-level `with` clause, so members spliced by `with crudish` (`create` / `update` / canonical `destroy`) get handlers and routes. An aggregate with no `repository` in the context cannot be loaded by id, so neither macro emits for it; when it declares a write surface (an operation, a `create`, a `destroy`, or the ones `with crudish` supplies) `scaffoldHandlers` raises the warning `loom.scaffold-aggregate-unserved`, naming the aggregate and the `repository <Plural> for <Agg> { }` that would serve it. A repository-less aggregate is legitimate (e.g. a tenant registry the API never exposes), so it is a warning, not an error.
 

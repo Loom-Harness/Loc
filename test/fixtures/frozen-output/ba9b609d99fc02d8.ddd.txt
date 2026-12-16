@@ -1,7 +1,7 @@
 
 system W {
   user { id: string  role: string }
-  subdomain S { context C {
+  subdomain S { context C with scaffoldHandlers {
     enum Priority { Low, High }
     aggregate Ticket {
       subject: string
@@ -53,7 +53,7 @@ system W {
     }
     commandHandler EscalateCmd(ticketId: Ticket id): Ticket id { let t = Tickets.get(ticketId)  t.escalate()  return t.id }
   } }
-  api A from S { route POST "/tickets/{ticketId}/escalations" -> C.EscalateCmd }
+  api A with scaffoldApi(of: S) { route POST "/tickets/{ticketId}/escalations" -> C.EscalateCmd }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: python, contexts: [C], dataSources: [st], serves: A, port: 3020, auth: required }

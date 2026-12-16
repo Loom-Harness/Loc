@@ -1,7 +1,7 @@
 
   system Shop {
     subdomain Sales {
-      context Catalog {
+      context Catalog with scaffoldHandlers {
         valueobject Geo { lat: decimal  lng: decimal }
         valueobject Address { street: string  geo: Geo }
         valueobject Stop { label: string  spot: Geo }
@@ -13,7 +13,7 @@
         repository Venues for Venue { }
       }
     }
-    api CatalogApi from Sales
+    api CatalogApi with scaffoldApi(of: Sales)
     ui WebApp {
       framework: angular
       api Sales: CatalogApi

@@ -7,7 +7,7 @@
 // answer diverged from the other four for exactly this shape.
 system GuardedNotNull {
   subdomain Rules {
-    context Rules {
+    context Rules with scaffoldHandlers {
       enum Kind { Scale, Equals }
 
       valueobject Condition {
@@ -27,7 +27,7 @@ system GuardedNotNull {
     }
   }
 
-  api RulesApi from Rules
+  api RulesApi with scaffoldApi(of: Rules)
   storage primary { type: postgres }
   resource rulesState { for: Rules, kind: state, use: primary }
   deployable d {

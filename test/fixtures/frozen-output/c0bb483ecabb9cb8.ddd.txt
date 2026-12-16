@@ -1,7 +1,7 @@
 
 system S {
   subdomain Billing {
-    context Payments {
+    context Payments with scaffoldHandlers {
       enum Kind { Card, Cash }
       aggregate Pay {
         amount: int
@@ -11,7 +11,7 @@ system S {
       }
     }
   }
-  api PayApi from Billing
+  api PayApi with scaffoldApi(of: Billing)
   storage db { type: postgres }
   resource payState { for: Payments, kind: state, use: db }
   deployable pay {

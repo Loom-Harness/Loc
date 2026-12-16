@@ -5,7 +5,7 @@
 system Todo {
 
   subdomain Core {
-    context Tasks {
+    context Tasks with scaffoldHandlers {
       aggregate Task with crudish {
         title: string
         done: bool
@@ -19,7 +19,7 @@ system Todo {
   storage primary { type: postgres }
   resource appState { for: Tasks, kind: state, use: primary }
 
-  api CoreApi from Core
+  api CoreApi with scaffoldApi(of: Core)
   deployable api {
     platform: node
     contexts: [Tasks]

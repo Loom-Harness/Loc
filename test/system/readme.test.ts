@@ -351,14 +351,14 @@ system Shop {
   user { id: string  role: string }
   auth { enforcement: opt  provider: auth0  oidc { issuer: "https://shop.eu.auth0.com/"  clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string }
       repository Orders for Order { }
     }
   }
   storage primary { type: postgres }
   resource s { for: Orders, kind: state, use: primary }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [s] port: 4000 auth: required }
   test e2e "creates an order" against api {
     let o = api.orders.create({ code: "A1" })

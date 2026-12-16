@@ -55,7 +55,7 @@ system StorefrontSystem {
   }
 
   subdomain Storefront {
-    context Storefront with scaffoldGet(of: ByEmail) {
+    context Storefront with scaffoldHandlers, scaffoldGet(of: ByEmail) {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
       enum WalletStatus { Open, Frozen, Closed }
@@ -221,7 +221,7 @@ system StorefrontSystem {
 
   // A criterion has no route of its own: the two owner-scoped reads the e2e
   // drives are routed queryHandlers over them.
-  api StorefrontApi with scaffoldGetApi(of: ByEmail) from Storefront {
+  api StorefrontApi with scaffoldApi(of: Storefront), scaffoldGetApi(of: ByEmail) {
     route GET "/wallets/by_owner/{owner}" -> Storefront.ListWalletsByOwner
     route GET "/wallets/open_by_owner/{owner}" -> Storefront.ListWalletsOpenByOwner
   }

@@ -15,7 +15,7 @@ system Helpdesk {
   user { id: string role: string }
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
-    context Tickets with scaffoldPaged(of: Open) {
+    context Tickets with scaffoldHandlers, scaffoldPaged(of: Open) {
       aggregate Ticket with crudish { subject: string  status: string }
       repository Tickets for Ticket
       criterion Open(status: string) of Ticket = this.status == status
@@ -23,7 +23,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldPagedApi(of: Open) from Support
+  api SupportApi with scaffoldApi(of: Support), scaffoldPagedApi(of: Open)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: angular

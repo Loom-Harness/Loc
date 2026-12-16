@@ -318,7 +318,7 @@ system Acme {
   subdomain Core {
     // \`scaffoldGet\` + \`scaffoldGetApi\` serve \`GET /api/orders/by_code?code=\`,
     // the callee-side read the write test below verifies through.
-    context Orders with scaffoldGet(of: ByCode) {
+    context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
       aggregate Order with crudish, auditable {
         code: string
         status: string
@@ -326,7 +326,7 @@ system Acme {
       repository Orders for Order
       criterion ByCode(code: string) of Order = this.code == code
     }
-    context Shipping {
+    context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish {
         orderCode: string
         status: string
@@ -357,9 +357,9 @@ system Acme {
       }
     }
   }
-  api OrdersApi with scaffoldGetApi(of: ByCode) from Core
+  api OrdersApi with scaffoldApi(of: Core), scaffoldGetApi(of: ByCode)
   // The caller serves its own api: a deployable mounts only what it serves.
-  api ShippingApi from Core
+  api ShippingApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   // Two services, two databases: each deployable binds a storage of its own.
   storage shipping { type: postgres }

@@ -1,6 +1,6 @@
 
 system Shop {
-  subdomain Sales { context Orders {
+  subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Product { label: string  default: int  class: string }
     repository Products for Product { }
     projection ByLabel {
@@ -11,7 +11,7 @@ system Shop {
       select label = p.label, default = count()
     }
   } }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {

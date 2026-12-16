@@ -20,8 +20,8 @@ import { dartBracketImbalance } from "./_dart-balance.js";
 
 const SRC = `
 system S {
-  api A from D
-  subdomain D { context C {
+  api A with scaffoldApi(of: D)
+  subdomain D { context C with scaffoldHandlers {
     valueobject Geo { lat: decimal  lng: decimal }
     valueobject Addr { line: string  geo: Geo }
     aggregate Place with crudish {

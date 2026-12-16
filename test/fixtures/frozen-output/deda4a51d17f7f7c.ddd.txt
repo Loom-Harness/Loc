@@ -40,7 +40,7 @@
 system ReadGates {
   user { id: guid  role: string }
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         total: money
@@ -103,7 +103,7 @@ system ReadGates {
   }
   storage primary { type: postgres }
   resource orderState { for: Orders, kind: state, use: primary }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Orders]

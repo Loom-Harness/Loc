@@ -23,7 +23,7 @@ const SOURCE = `
 system PS {
   user { id: guid  name: string }
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       stamp onCreate { createdAt := now()  createdBy := currentUser }
       stamp onUpdate { updatedAt := now() }
       aggregate Order with crudish {
@@ -35,7 +35,7 @@ system PS {
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
@@ -67,7 +67,7 @@ describe(".NET lifecycle stamping (AuditableInterceptor)", () => {
 system TS {
   user { id: guid  tenantId: string }
   subdomain D {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       stamp onCreate { tenantId := currentUser.tenantId }
       aggregate Account {
         tenantId: string internal
@@ -77,7 +77,7 @@ system TS {
       repository Accounts for Account { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Ledger, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }
@@ -109,12 +109,12 @@ system PS {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain D {
-    context Orgs {
+    context Orgs with scaffoldHandlers {
       aggregate Org with crudish { name: string  derived display: string = name }
       repository Orgs for Org { }
       policy { write Org requires currentUser.isSystem }
     }
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Thing with tenantOwned, auditable, crudish {
         name: string
         derived display: string = name

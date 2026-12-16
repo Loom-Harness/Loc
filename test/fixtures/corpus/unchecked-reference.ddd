@@ -4,7 +4,7 @@
 // and still blocks the delete of its target (409).
 system UncheckedReference {
   subdomain Shop {
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       aggregate Order with crudish {
         item: string
         product: Catalog.Product id unchecked
@@ -14,13 +14,13 @@ system UncheckedReference {
       repository Orders for Order { }
     }
 
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Product with crudish { name: string }
       repository Products for Product { }
     }
   }
 
-  api ShopApi from Shop
+  api ShopApi with scaffoldApi(of: Shop)
 
   storage pg { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: pg }

@@ -39,8 +39,8 @@ record. They are **not** admissible as a stored aggregate field type.
 ### `<Agg>Response` — the read record
 
 Every exposed aggregate and entity part has a declared `response
-<Agg>Response` record (spliced by `scaffoldHandlers` and `api X from
-<Subdomain>`, or written by hand): its read contract. Every backend's response
+<Agg>Response` record (spliced by `scaffoldHandlers`, or written by
+hand): its read contract. Every backend's response
 DTO and serializer render its rows — `id`, then the record's fields in order —
 so the JSON an aggregate takes on the network is identical across Hono, .NET,
 Phoenix, Python, Java (and the React/Vue/Svelte/Angular/Feliz frontends) by

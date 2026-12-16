@@ -1,7 +1,7 @@
 system Fixture {
   subdomain Fixture {
 
-  context Carts {
+  context Carts with scaffoldHandlers {
     valueobject Cost { amount: int currency: string }
     aggregate Cart shape: document with crudish {
       customer: string
@@ -19,7 +19,7 @@ system Fixture {
   }
 
   }
-  api FixtureApi from Fixture
+  api FixtureApi with scaffoldApi(of: Fixture)
   storage pg { type: postgres }
   resource CartsState { for: Carts, kind: state, use: pg }
   deployable app {

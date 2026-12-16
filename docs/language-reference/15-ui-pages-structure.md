@@ -19,7 +19,7 @@ A frontend is generated against the ONE backend its `targets:` names, so every a
 ```ddd
 system Frontends {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish {
         customerId: string
         status: string
@@ -30,7 +30,7 @@ system Frontends {
     }
   }
 
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
 
   ui WebApp with scaffold(aggregates: [Order]) {
     api Sales: SalesApi

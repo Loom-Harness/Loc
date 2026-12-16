@@ -21,7 +21,7 @@ system PokemonWorld {
     // ──────────────────────────────────────────────────────────────
     subdomain Roster {
 
-        context Creatures {
+        context Creatures with scaffoldHandlers {
 
             enum PokemonType { Normal, Fire, Water, Grass, Electric, Psychic, Dragon }
 
@@ -91,7 +91,7 @@ system PokemonWorld {
             criterion PokemonsReadyToEvolve of Pokemon = this.level >= 16
         }
 
-        context Trainers {
+        context Trainers with scaffoldHandlers {
 
             enum TrainerRank { Novice, Ace, Veteran, Champion }
 
@@ -161,7 +161,7 @@ system PokemonWorld {
     // ──────────────────────────────────────────────────────────────
     subdomain Combat {
 
-        context Battles {
+        context Battles with scaffoldHandlers {
 
             enum BattleStatus { Ongoing, ChallengerWon, OpponentWon }
 
@@ -211,7 +211,7 @@ system PokemonWorld {
             criterion BattlesForChallenger(challenger: Trainers.Trainer id) of Battle = this.challenger == challenger
         }
 
-        context Arenas {
+        context Arenas with scaffoldHandlers {
 
             event GymBadgeAwarded { gym: Gym id, trainer: Trainers.Trainer id, badge: string }
 
@@ -241,8 +241,8 @@ system PokemonWorld {
     // Layered architecture — api contracts, storage, deployables, UI.
     // ──────────────────────────────────────────────────────────────
 
-    api RosterApi from Roster
-    api CombatApi from Combat
+    api RosterApi with scaffoldApi(of: Roster)
+    api CombatApi with scaffoldApi(of: Combat)
 
     storage primarySql { type: postgres }
     resource creaturesState { for: Creatures, kind: state, use: primarySql }

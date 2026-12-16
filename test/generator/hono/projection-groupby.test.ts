@@ -56,7 +56,7 @@ describe("hono grouped aggregation (group by)", () => {
 const GATED = `
   system S {
     user { id: string role: string }
-    subdomain D { context C {
+    subdomain D { context C with scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order { status: OrderStatus  total: money }
       repository Orders for Order { }
@@ -70,7 +70,7 @@ const GATED = `
     }}
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    api Api from D
+    api Api with scaffoldApi(of: D)
     deployable api { platform: node  contexts: [C]  dataSources: [cState]  serves: Api  port: 3000  auth: required }
   }
 `;

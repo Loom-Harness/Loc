@@ -1,8 +1,8 @@
 
   system Smoke {
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     subdomain Sales {
-      context Orders {
+      context Orders with scaffoldHandlers {
         aggregate Order with crudish {
           customerId: string
           operation addNote(reason: string) { }

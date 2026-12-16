@@ -16,7 +16,7 @@ const HONO = (field: string, extra = "") => `
   system S {
     ${extra}
     subdomain Sales {
-      context Sales {
+      context Sales with scaffoldHandlers {
         aggregate Order with crudish {
           customerId: string
           ${field}
@@ -24,7 +24,7 @@ const HONO = (field: string, extra = "") => `
         repository Orders for Order { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     storage db { type: postgres }
     resource st { for: Sales, kind: state, use: db }
     deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000${extra ? " auth: required" : ""} }

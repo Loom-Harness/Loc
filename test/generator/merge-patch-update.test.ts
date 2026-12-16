@@ -25,7 +25,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYSTEM = (platform: string, extra = "") => `
 system MergePatch {
   subdomain Work {
-    context Desk {
+    context Desk with scaffoldHandlers {
       aggregate Memo with crudish {
         title: string
         note: string?
@@ -38,7 +38,7 @@ system MergePatch {
       repository Memos for Memo { }
     }
   }
-  api DeskApi from Work
+  api DeskApi with scaffoldApi(of: Work)
   storage primary { type: postgres }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {

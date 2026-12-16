@@ -1,7 +1,7 @@
 
 system L {
   subdomain Core {
-    context Accounts {
+    context Accounts with scaffoldHandlers {
       valueobject Cost { amount: int  currency: string }
       enum Status { active  closed }
       event Opened { account: Account id }
@@ -20,7 +20,7 @@ system L {
       repository Accounts for Account { }
     }
   }
-  api A from Core
+  api A with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource acctlog { for: Accounts, kind: eventLog, use: pg }
   deployable api {

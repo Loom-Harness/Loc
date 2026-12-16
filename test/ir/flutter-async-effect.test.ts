@@ -43,7 +43,7 @@ const hostOf = (frontend: string) => (selfHosted(frontend) ? frontend : "web");
 const componentHost = (frontend: string) => `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       error OrderMissing { missingRef: string }
       aggregate Order with crudish {
         customerId: string
@@ -51,7 +51,7 @@ system Demo {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     ${frameworkClause(frontend)}
     api C: A
@@ -80,7 +80,7 @@ system Demo {
 const pageHost = (frontend: string) => `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       error OrderMissing { missingRef: string }
       aggregate Order with crudish {
         customerId: string
@@ -88,7 +88,7 @@ system Demo {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     ${frameworkClause(frontend)}
     api C: A
@@ -160,8 +160,8 @@ describe("loom.flutter-async-effect-unsupported", () => {
     expect(
       await codesOf(`
 system Demo {
-  subdomain S { context C { aggregate Order with crudish { customerId: string } } }
-  api A from S
+  subdomain S { context C with scaffoldHandlers { aggregate Order with crudish { customerId: string } } }
+  api A with scaffoldApi(of: S)
   ui Web {
     api C: A
     component Label(order: Order) { body: Text { order.customerId } }

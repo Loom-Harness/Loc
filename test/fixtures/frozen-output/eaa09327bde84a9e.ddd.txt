@@ -1,8 +1,8 @@
 
 system Files {
-  api FApi from S
+  api FApi with scaffoldApi(of: S)
   subdomain S {
-    context Ctx {
+    context Ctx with scaffoldHandlers {
       aggregate Doc with crudish {
         name: string
         blob: File

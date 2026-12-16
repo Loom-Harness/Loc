@@ -11,7 +11,7 @@ import "./shared/currency.ddd"
 system MultiFileStore {
 
   subdomain Catalog {
-    context Products {
+    context Products with scaffoldHandlers {
       aggregate Product with crudish {
         sku: string check skuIsTooLong: sku.length <= 64
         price: Price
@@ -27,7 +27,7 @@ system MultiFileStore {
   storage primary { type: postgres }
   resource productsState { for: Products, kind: state, use: primary }
 
-  api CatalogApi from Catalog
+  api CatalogApi with scaffoldApi(of: Catalog)
   deployable api {
     platform: node
     contexts: [Products]

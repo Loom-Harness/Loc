@@ -1,6 +1,6 @@
 
     system S {
-      subdomain Claims { context Review {
+      subdomain Claims { context Review with scaffoldHandlers {
         enum Region { North, South }
         valueobject Address { city: string, region: Region }
         valueobject Note { text: string }
@@ -15,7 +15,7 @@
           create(e: ClaimFiled) by e.claim { }
         }
       } }
-      api ReviewApi from Claims
+      api ReviewApi with scaffoldApi(of: Claims)
       storage pg { type: postgres }
       resource st { for: Review, kind: state, use: pg }
       deployable api { platform: node, contexts: [Review], dataSources: [st], serves: ReviewApi, port: 4000 }

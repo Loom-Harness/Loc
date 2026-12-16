@@ -86,7 +86,7 @@ function parseLines(raw: string): PhoenixLogLine[] {
 // Minimal vanilla Phoenix fixture — just enough to compile and boot.
 const FIXTURE_DDD = `system VanillaObs {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Customer with crudish {
         name: string
         email: string
@@ -94,7 +94,7 @@ const FIXTURE_DDD = `system VanillaObs {
       repository Customers for Customer { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {

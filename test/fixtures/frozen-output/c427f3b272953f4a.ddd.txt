@@ -1,7 +1,7 @@
 
 system S {
   subdomain D {
-    context B {
+    context B with scaffoldHandlers {
       valueobject Addr { city: string  zip: string? }
       event Opened { booking: Booking id, origin: Addr, alt: Addr?, stops: Addr[] }
       aggregate Booking persistedAs: eventLog {
@@ -12,7 +12,7 @@ system S {
       repository Bookings for Booking { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource bLog { for: B, kind: eventLog, use: primary }
   deployable api { platform: python  contexts: [B]  dataSources: [bLog]  serves: A port: 3000 }

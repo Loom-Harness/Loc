@@ -28,10 +28,10 @@ async function refusals(src: string): Promise<string[]> {
 
 const wrap = (platform: string, context: string): string => `
 system P {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
 ${context}
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 }

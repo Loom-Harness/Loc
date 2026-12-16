@@ -22,7 +22,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string): string => `
 system Seeds {
   subdomain D {
-    context Desk {
+    context Desk with scaffoldHandlers {
       aggregate Ticket {
         title: string
         openedAt: datetime managed
@@ -37,7 +37,7 @@ system Seeds {
       repository Tickets for Ticket { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: A, port: 4000 }
@@ -72,14 +72,14 @@ describe("a stamped non-optional id keeps a type-valid factory placeholder", () 
 system Stamps {
   user { id: guid  name: string }
   subdomain D {
-    context Desk {
+    context Desk with scaffoldHandlers {
       aggregate Order with crudish, auditable {
         label: string
       }
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: A, auth: required, port: 4000 }

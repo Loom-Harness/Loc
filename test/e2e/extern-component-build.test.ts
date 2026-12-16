@@ -38,7 +38,7 @@ const ENABLED = process.env.LOOM_REACT_BUILD === "1";
 
 const SOURCE = `
 system Demo {
-  subdomain M { context Sales {
+  subdomain M { context Sales with scaffoldHandlers {
     aggregate Order { customerId: string status: string }
   } }
   ui WebApp {
@@ -47,7 +47,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
-  api MApi from M
+  api MApi with scaffoldApi(of: M)
   deployable api { platform: node, contexts: [Sales], serves: MApi, dataSources: [salesState], port: 3000 }
   deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
 }

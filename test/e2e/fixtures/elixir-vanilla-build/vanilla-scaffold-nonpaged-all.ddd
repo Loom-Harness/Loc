@@ -18,7 +18,7 @@
 // `change_<agg>` changeset facade, which a document aggregate does not get.
 system ShopArity {
   subdomain Sales {
-    context Shop {
+    context Shop with scaffoldHandlers {
       abstract aggregate Sale inheritanceUsing: ownTable { code: string }
       aggregate Order extends Sale with crudish {
         total: int
@@ -31,7 +31,7 @@ system ShopArity {
       repository Invoices for Invoice
     }
   }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   ui Web with scaffold(aggregates: [Order, Invoice]) {
     api Shop: ShopApi
   }

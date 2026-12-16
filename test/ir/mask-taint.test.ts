@@ -20,7 +20,7 @@ const sys = (members: string, extra = "") => `system S {
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
-    context C {
+    context C with scaffoldHandlers {
       aggregate P with crudish {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
@@ -227,7 +227,7 @@ describe("visibility taint — write sinks", () => {
 
 const sinkSys = (aggBody: string, ctxExtra = "") => `system S {
   user { id: string  role: string }
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish {
       name: string
       ssn: string mask unless currentUser.role == "hr"
@@ -279,7 +279,7 @@ describe("visibility taint — log, event and uniqueness sinks", () => {
     const sys = (bound: boolean) => `
 system S {
   user { id: string  role: string }
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish {
       name: string
       operation ping(ssn: string) { emit Pinged { p: id, ssn: ssn } }
@@ -288,7 +288,7 @@ system S {
     event Pinged { p: P id  ssn: string mask unless currentUser.role == "hr" }
     channel Out { carries: Pinged  delivery: queue  retention: work }
   } }
-  api A from M
+  api A with scaffoldApi(of: M)
   storage pg { type: postgres }
   storage bus { type: kafka }
   resource st { for: C, kind: state, use: pg }
@@ -313,7 +313,7 @@ system S {
 // on the aggregate it belongs to.
 const partSys = (partBody: string, aggBody = "", ctxExtra = "") => `system S {
   user { id: string  role: string }
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate T with crudish {
       subject: string
       contains comments: Comment[]

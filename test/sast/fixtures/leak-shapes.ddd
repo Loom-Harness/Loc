@@ -16,7 +16,7 @@ system LeakShapes {
   tenancy by user.tenantId of Organization
 
   subdomain Vault {
-    context Store {
+    context Store with scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
 
       aggregate Organization with tenantRegistry, crudish {
@@ -82,7 +82,7 @@ system LeakShapes {
     }
   }
 
-  api VaultApi from Vault {
+  api VaultApi with scaffoldApi(of: Vault) {
     route GET "/secrets/everything" -> Store.GetSecretEverything
     route GET "/orders/all_tenants" -> Store.GetOrderAllTenants
   }

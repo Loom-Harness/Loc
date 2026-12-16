@@ -4,7 +4,7 @@
 // the answer changes with both.
 system CanPermissionQuery {
   subdomain Sales {
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         carrier: string immutable = ""
@@ -24,7 +24,7 @@ system CanPermissionQuery {
     }
   }
 
-  api SalesApi from Sales {
+  api SalesApi with scaffoldApi(of: Sales) {
     route GET "/orders/{id}/can-ship" send Ordering.CanShipOrder
   }
   storage pg { type: postgres }

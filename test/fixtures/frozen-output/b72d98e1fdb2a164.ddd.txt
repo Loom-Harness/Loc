@@ -1,7 +1,7 @@
 
   system PS {
     user { id: guid  name: string }
-    subdomain D { context Shop {
+    subdomain D { context Shop with scaffoldHandlers {
       aggregate Order with auditable {
         code: string
         create(code: string) {
@@ -13,7 +13,7 @@
       }
       repository Orders for Order { }
     }}
-    api A from D
+    api A with scaffoldApi(of: D)
     storage primary { type: postgres }
     resource st { for: Shop, kind: state, use: primary }
     deployable api { platform: python, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }

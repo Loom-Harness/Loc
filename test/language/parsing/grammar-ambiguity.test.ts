@@ -63,7 +63,7 @@ afterEach(() => vi.restoreAllMocks());
 const ALL_TOTHROW_FORMS = `
 system Probe {
   subdomain Ops {
-    context Work {
+    context Work with scaffoldHandlers {
       aggregate W with crudish {
         code: string
         open: bool = true
@@ -97,7 +97,7 @@ system Probe {
       repository Ws for W { }
     }
   }
-  api WorkApi from Ops
+  api WorkApi with scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
   deployable d {

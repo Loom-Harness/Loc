@@ -8,7 +8,7 @@
 // (the java-build gate).
 system EmbFilter {
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Order shape: embedded {
         code: string
         isDeleted: bool
@@ -25,7 +25,7 @@ system EmbFilter {
       criterion OrdersByCode(code: string) of Order = this.code == code
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable embApi {

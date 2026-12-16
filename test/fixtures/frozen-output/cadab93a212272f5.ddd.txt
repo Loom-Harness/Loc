@@ -1,7 +1,7 @@
 
 system VoCrossContext {
   subdomain Commerce {
-    context Directory {
+    context Directory with scaffoldHandlers {
       published valueobject Geo {
         lat: decimal
         lng: decimal
@@ -16,7 +16,7 @@ system VoCrossContext {
       }
       repository Persons for Person { }
     }
-    context Billing {
+    context Billing with scaffoldHandlers {
       aggregate Receipt with crudish {
         reference: string
         shipTo: Directory.Addr
@@ -24,7 +24,7 @@ system VoCrossContext {
       repository Receipts for Receipt { }
     }
   }
-  api CommerceApi from Commerce
+  api CommerceApi with scaffoldApi(of: Commerce)
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }

@@ -22,7 +22,7 @@ const SRC = (
   system Shop {
     user { id: guid  role: string }
     subdomain Sales {
-      context Shop {
+      context Shop with scaffoldHandlers {
         aggregate Order with ${opts.orderWith ?? "crudish"} { code: string }
         aggregate Note with crudish { text: string }
         repository Orders for Order
@@ -39,7 +39,7 @@ const SRC = (
         ${opts.extra ?? ""}
       }
     }
-    api A from Sales {
+    api A with scaffoldApi(of: Sales) {
       route GET "/orders/by_code" -> Shop.GetOrderByCode
       route GET "/notes/one" -> Shop.GetNote
     }

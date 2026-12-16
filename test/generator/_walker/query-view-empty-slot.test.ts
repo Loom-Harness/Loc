@@ -42,9 +42,9 @@ const UI = `
     }`;
 
 const DOMAIN = `
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         customerId: string
         priority: int

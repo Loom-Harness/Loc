@@ -9,7 +9,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
   system S {
     user { id: string role: string }
-    subdomain D { context C {
+    subdomain D { context C with scaffoldHandlers {
       aggregate Order { status: string }
       repository Orders for Order { }
       projection AdminOrders requires currentUser.role == "admin" {
@@ -25,7 +25,7 @@ const SRC = `
     }}
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    api Api from D
+    api Api with scaffoldApi(of: D)
     deployable api { platform: node  contexts: [C]  dataSources: [cState]  serves: Api  port: 3000  auth: required }
   }
 `;

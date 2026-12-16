@@ -22,7 +22,7 @@
 // layouts.  Keep it that way.
 system Parties {
   subdomain Registry {
-    context Parties with scaffoldGet(of: ByEmail) {
+    context Parties with scaffoldHandlers, scaffoldGet(of: ByEmail) {
       valueobject SiteCode {
         region: string
         code: string
@@ -46,7 +46,7 @@ system Parties {
       repository Vehicles for Vehicle { }
     }
   }
-  api PartiesApi with scaffoldGetApi(of: ByEmail) from Registry
+  api PartiesApi with scaffoldApi(of: Registry), scaffoldGetApi(of: ByEmail)
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg }
   deployable d {

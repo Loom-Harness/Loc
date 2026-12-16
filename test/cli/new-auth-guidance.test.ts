@@ -79,8 +79,8 @@ describe("ddd new — auth guidance under the denyByDefault language default", (
     expect(await pagedDenials(plain)).toHaveLength(1);
     const gated = plain
       .replace(
-        "with scaffoldPaged(of: TasksInProject)",
-        "with scaffoldPaged(of: TasksInProject, requires: Members)",
+        "scaffoldPaged(of: TasksInProject)",
+        "scaffoldPaged(of: TasksInProject, requires: Members)",
       )
       .replace(
         "      repository Tasks for Task { }",

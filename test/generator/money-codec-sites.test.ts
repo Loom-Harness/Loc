@@ -8,11 +8,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 function sys(platform: string, body: string): string {
   return `system R {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
 ${body}
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 }

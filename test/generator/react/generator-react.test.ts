@@ -360,12 +360,12 @@ describe("react generator", () => {
     const buildSrc = (page: string): string => `
         system Acme {
           subdomain Sales {
-            context S {
+            context S with scaffoldHandlers {
               aggregate Order { name: string }
               repository Orders for Order { }
             }
           }
-          api SalesApi from Sales
+          api SalesApi with scaffoldApi(of: Sales)
           ui WebApp with scaffold(subdomains: [Sales]) {
             api Sales: SalesApi
             ${page}

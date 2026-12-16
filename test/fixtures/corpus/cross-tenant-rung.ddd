@@ -15,7 +15,7 @@ system CrossTenantRung {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Org with crudish {
         name: string
       }
@@ -52,7 +52,7 @@ system CrossTenantRung {
       }
     }
   }
-  api SalesApi from Core
+  api SalesApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable d {

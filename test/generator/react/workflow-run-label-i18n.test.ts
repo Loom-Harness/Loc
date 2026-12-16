@@ -8,7 +8,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = (body: string): string => `
 system Shop {
   subdomain S {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish { code: string }
       repository Orders for Order { }
       workflow PlaceOrder transactional {
@@ -18,7 +18,7 @@ system Shop {
       }
     }
   }
-  api SalesApi from S
+  api SalesApi with scaffoldApi(of: S)
   ui Web {
     api Sales: SalesApi
     page Home { route: "/" body: ${body} }

@@ -1,8 +1,8 @@
 
   system R {
-    api RA from S
+    api RA with scaffoldApi(of: S)
     subdomain S {
-      context Rules {
+      context Rules with scaffoldHandlers {
         aggregate AttributeDefinition { name: string }
         repository AttributeDefinitions for AttributeDefinition { }
         valueobject Condition { attribute: AttributeDefinition id?  label: string }

@@ -20,7 +20,7 @@ system DotnetDocTenancy {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Books {
+    context Books with scaffoldHandlers {
       // The tenant floor on reads, and a `deny write` carve-out on both twins:
       // the narrowed write scope is what makes `GetByIdForWriteAsync` exist,
       // so the document repository has to implement it (CS0535 otherwise).
@@ -68,7 +68,7 @@ system DotnetDocTenancy {
     }
   }
 
-  api BooksApi from Core
+  api BooksApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
   deployable api {

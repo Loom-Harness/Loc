@@ -2,6 +2,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { apiCoveredSubdomain, apiCoveredSubdomainName } from "../api-subdomain.js";
 import type {
   ActionDecl,
   Api,
@@ -712,11 +713,11 @@ export function checkApiBodyRefs(p: Page, ui: Ui, accept: ValidationAcceptor): v
     if (!opSuffix || !isMemberSuffix(opSuffix)) continue;
 
     const apiNode = apiByParam.get(rootName)!;
-    const moduleName = apiNode.source?.$refText ?? "";
+    const moduleName = apiCoveredSubdomainName(apiNode) ?? "";
     const aggregateName = aggSuffix.member as string;
     const op = opSuffix.member as string;
 
-    const moduleNode = apiNode.source?.ref;
+    const moduleNode = apiCoveredSubdomain(apiNode);
     const aggregate = moduleNode ? findAggregateInModule(moduleNode, aggregateName) : undefined;
     if (!aggregate) {
       accept(

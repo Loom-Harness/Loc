@@ -879,7 +879,7 @@ context Orders {
   }
 }
 // at system level:
-//   api OrdersApi from Sales { route POST "/orders/close" -> Orders.CloseOrder }
+//   api OrdersApi with scaffoldApi(of: Sales) { route POST "/orders/close" -> Orders.CloseOrder }
 ```
 
 ::: tabs backend

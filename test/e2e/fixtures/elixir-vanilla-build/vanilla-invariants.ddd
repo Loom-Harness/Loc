@@ -10,7 +10,7 @@
 // invariant (`... when ...`) exercises the `if guard do ... end` shape.
 system Catalog {
   subdomain Core {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Product with crudish {
         name: string
         price: int
@@ -32,7 +32,7 @@ system Catalog {
       repository Products for Product { }
     }
   }
-  api CatalogApi from Core
+  api CatalogApi with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource productState { for: Shop, kind: state, use: pg }
   deployable api {

@@ -8,7 +8,7 @@
 // serves the bundle from UI_DIR with the index.html fallback.
 system HSA {
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Product with crudish {
         name: string
         price: money
@@ -16,7 +16,7 @@ system HSA {
       repository Products for Product { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   ui Store {
     framework: angular
     page Products {

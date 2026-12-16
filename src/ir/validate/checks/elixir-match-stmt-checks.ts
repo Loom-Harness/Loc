@@ -42,6 +42,8 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { factsFor } from "../../../platform/metadata.js";
+import { withoutScaffoldedHandlers } from "../../plan/frozen-scaffold.js";
 import { typeKey, variantTag } from "../../stdlib/unions.js";
 import type {
   BoundedContextIR,
@@ -336,7 +338,11 @@ export function validateElixirMatchStatements(
             });
           }
         };
-        for (const { where, slug } of matchArmShapeRefusals(ctx)) push(where, slug);
+        // The host is frozen: it emits no handler `scaffoldHandlers` wrote.
+        const host = sys.deployables.find((d) => d.name === depName);
+        const view =
+          host && factsFor(host.platform)?.frozen ? withoutScaffoldedHandlers(ctx, sys.apis) : ctx;
+        for (const { where, slug } of matchArmShapeRefusals(view)) push(where, slug);
       }
     }
   }

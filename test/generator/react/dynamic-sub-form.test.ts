@@ -17,9 +17,9 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = (design: string) => `
 system Shop {
-  api ShopApi from Catalog
+  api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat {
+    context Cat with scaffoldHandlers {
       valueobject LineItem { sku: string  qty: int }
       aggregate Order with crudish {
         customer: string
@@ -93,8 +93,8 @@ describe.each(PACKS)("react dynamic sub-form rows — $design", ({ design, contr
     // A form with no object array must not gain a useFieldArray hoist.
     const scalar = `
 system S {
-  api A from Sub
-  subdomain Sub { context C {
+  api A with scaffoldApi(of: Sub)
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Widget with crudish { name: string  size: int }
     repository Widgets for Widget { }
   } }
@@ -120,9 +120,9 @@ describe("react dynamic sub-form rows — operation form", () => {
   // is not defined).
   const OP_SRC = `
 system Shop {
-  api ShopApi from Catalog
+  api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat {
+    context Cat with scaffoldHandlers {
       valueobject LineItem { sku: string  qty: int }
       aggregate Order {
         customer: string

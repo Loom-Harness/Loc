@@ -1,6 +1,6 @@
 system T {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Counter {
         qty: int
         invariant qty >= 0
@@ -23,7 +23,7 @@ system T {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage primary { type: postgres }
   resource cs { for: C, kind: state, use: primary }
   deployable e { platform: elixir design: coreComponents  contexts: [C]  dataSources: [cs]  serves: A  port: 4000 }

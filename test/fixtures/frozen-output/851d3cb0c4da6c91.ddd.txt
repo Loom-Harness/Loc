@@ -10,7 +10,7 @@
 // every backend — a 422 pointing at `/v/weight`, before the body runs.
 system ValueCollectionOpParam {
   subdomain Matching {
-    context Matching {
+    context Matching with scaffoldHandlers {
       enum Kind { Skill, Licence }
 
       valueobject Attribute {
@@ -40,7 +40,7 @@ system ValueCollectionOpParam {
     }
   }
 
-  api MatchingApi from Matching
+  api MatchingApi with scaffoldApi(of: Matching)
   storage primary { type: postgres }
   resource matchingState { for: Matching, kind: state, use: primary }
   deployable d {

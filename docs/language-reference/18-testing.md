@@ -227,7 +227,7 @@ Under an `auth: required` deployable the repositories read the request principal
 system P {
   user { id: guid  tenantId: string  roles: string[] }
   tenancy by user.tenantId of Org
-  subdomain S { context C {
+  subdomain S { context C with scaffoldHandlers {
     aggregate Org with crudish { name: string }
     aggregate Note with tenantOwned, crudish { text: string }
     repository Notes for Note { }
@@ -325,7 +325,7 @@ The verb vocabulary per aggregate is `create`, `getById`, `all` (the paged list)
 An explicit `route <METHOD> <PATH> -> <Context>.<Handler>` binding in the api block (see [Apis, storage, resources, channels](14-apis-storage-resources-channels.md)) is reached through the **same two-level shape**, with the bounded CONTEXT in the slug position and the HANDLER in the method position — the spelling the route arrow already uses:
 
 ```ddd
-api A from D {
+api A with scaffoldApi(of: D) {
   route POST "/echo/{text}"                   -> Sales.Echo
   route GET  "/sum/{a}/{b}"                   -> Sales.Sum
   route GET  "/orders/{orderId}/replacements" -> Sales.CountReplacing
@@ -719,7 +719,7 @@ expect(p.checkOpen().type).not.toBe("Closed");
 Python asserts `o.check_open()["type"] == "Closed"`, .NET `o.CheckOpen().Should().BeOfType<stringOrClosed_Closed>()`, Java `assertInstanceOf(stringOrClosed_Closed.class, o.checkOpen())`, elixir `assert match?({:error, "Closed", _}, D.Selling.Order.check_open(o, %{}))`. Over the wire, a `test e2e` block asserts the arm at its mapped status:
 
 ```ddd
-api A from S { httpStatus Closed -> 409 }
+api A with scaffoldApi(of: S) { httpStatus Closed -> 409 }
 
 test e2e "closing a closed order answers its declared error" against n {
   let o = api.orders.create({ status: "closed" })

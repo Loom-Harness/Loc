@@ -172,11 +172,11 @@ through each rule.
 ### Deployables — one source, three runtimes
 
 ```ddd
-api CatalogApi      from Catalog
-api SalesApi        from Sales {
+api CatalogApi with scaffoldApi(of: Catalog)
+api SalesApi with scaffoldApi(of: Sales) {
   route GET "/orders/by_customer/{customerId}" -> Orders.ListOrdersByCustomer
 }
-api CustomerMgmtApi from CustomerMgmt
+api CustomerMgmtApi with scaffoldApi(of: CustomerMgmt)
 
 storage primarySql { type: postgres }
 resource productsState  { for: Products, kind: state, use: primarySql }

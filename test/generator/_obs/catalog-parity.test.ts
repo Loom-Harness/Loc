@@ -29,7 +29,7 @@ const CATALOG_LEVEL = new Map<string, LogLevel>(
 const JAVA_SYSTEM = `
 system S {
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Order with crudish {
         customerId: string
         status: string
@@ -37,7 +37,7 @@ system S {
       repository Orders for Order { }
     }
   }
-  api OrdersApi from M
+  api OrdersApi with scaffoldApi(of: M)
   storage primary { type: postgres }
   resource ordersState { for: C, kind: state, use: primary }
   deployable api {
@@ -53,7 +53,7 @@ system S {
 const PYTHON_SYSTEM = `
 system S {
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Order with crudish {
         customerId: string
         status: string
@@ -61,7 +61,7 @@ system S {
       repository Orders for Order { }
     }
   }
-  api OrdersApi from M
+  api OrdersApi with scaffoldApi(of: M)
   storage primary { type: postgres }
   resource ordersState { for: C, kind: state, use: primary }
   deployable api {

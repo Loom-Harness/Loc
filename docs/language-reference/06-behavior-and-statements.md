@@ -1112,7 +1112,7 @@ context Accounts {
     return w
   }
 }
-api LedgerApi from Core {
+api LedgerApi with scaffoldApi(of: Core) {
   route POST "/wallets/{walletId}/rename" -> Accounts.RenameWallet
 }
 ```
@@ -1327,7 +1327,7 @@ Rules of thumb: a rule about one aggregate's own state belongs in its `operation
 ```ddd
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum Status { Draft, Placed }
       event OrderPlaced { order: Order id }
 
@@ -1368,7 +1368,7 @@ system Shop {
       }
     }
   }
-  api ShopApi from Sales {
+  api ShopApi with scaffoldApi(of: Sales) {
     route POST "/orders/{orderId}/place" -> Orders.PlaceExistingOrder
   }
   storage pg { type: postgres }

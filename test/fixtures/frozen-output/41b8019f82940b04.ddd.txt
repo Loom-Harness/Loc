@@ -2,7 +2,7 @@
 // predicate before mutating and auto-exposes a GET can-query companion.
 system WhenShop {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum OrderStatus { Draft, Shipped, Cancelled }
       aggregate Order with crudish {
         code: string
@@ -27,7 +27,7 @@ system WhenShop {
       repository Orders for Order { }
     }
   }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable d {

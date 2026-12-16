@@ -17,7 +17,7 @@
 //
 system MatchOpResult {
   subdomain Banking {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       error Insufficient { needed: int }
 
       aggregate Account with crudish {
@@ -73,7 +73,7 @@ system MatchOpResult {
       }
     }
   }
-  api BankApi from Banking {
+  api BankApi with scaffoldApi(of: Banking) {
     httpStatus Insufficient -> 409
   }
   storage primary { type: postgres }

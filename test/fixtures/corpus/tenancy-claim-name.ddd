@@ -21,7 +21,7 @@ system TenantClaimName {
   tenancy by user.orgId of Organization
 
   subdomain Core {
-    context Billing {
+    context Billing with scaffoldHandlers {
       // The invoice number is unique PER TENANT — the key
       // `loom.unique-missing-tenant-scope` asks for.  A natural-key read names
       // it without `tenantId`: the floor pins that column to the operating
@@ -69,7 +69,7 @@ system TenantClaimName {
         retention: ephemeral
       }
     }
-    context Accounts {
+    context Accounts with scaffoldHandlers {
       aggregate Organization with crudish {
         name: string
       }
@@ -77,7 +77,7 @@ system TenantClaimName {
       policy { write Organization requires currentUser.role == "admin" }
     }
   }
-  api BillingApi from Core {
+  api BillingApi with scaffoldApi(of: Core) {
     route GET "/invoices/by_number/{n}" -> Billing.ListInvoicesByNumber
     route GET "/invoices/amount" -> Billing.InvoiceAmount
   }

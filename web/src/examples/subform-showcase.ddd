@@ -19,7 +19,7 @@
 system SubformShowcase {
 
   subdomain Sales {
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       valueobject LineItem {
         sku: string
         qty: int
@@ -43,7 +43,7 @@ system SubformShowcase {
     }
   }
 
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
 
   ui WebApp with scaffold(aggregates: [Order]) {
     api Shop: ShopApi

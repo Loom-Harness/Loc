@@ -8,7 +8,7 @@
 // The workflow persists the service's answers on a `Match` row the e2e reads.
 system RefCollectionService {
   subdomain Matching {
-    context Matching {
+    context Matching with scaffoldHandlers {
       aggregate Speciality with crudish {
         name: string
       }
@@ -43,7 +43,7 @@ system RefCollectionService {
     }
   }
 
-  api MatchingApi from Matching
+  api MatchingApi with scaffoldApi(of: Matching)
   storage primary { type: postgres }
   resource matchingState { for: Matching, kind: state, use: primary }
   deployable d {

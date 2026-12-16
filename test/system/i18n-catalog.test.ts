@@ -10,12 +10,12 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const UI_SYSTEM = `
   system Shop {
     subdomain Sales {
-      context Sales {
+      context Sales with scaffoldHandlers {
         aggregate Order with crudish { status: string }
         repository Orders for Order { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     ui Web with scaffold(aggregates: [Order]) {
       api Sales: SalesApi
       page Home { route: "/" body: Heading { "Storefront" } }
@@ -42,12 +42,12 @@ const UI_SYSTEM = `
 const BACKEND_ONLY = `
   system Api {
     subdomain Sales {
-      context Sales {
+      context Sales with scaffoldHandlers {
         aggregate Order with crudish { status: string }
         repository Orders for Order { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api {

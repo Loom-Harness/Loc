@@ -41,7 +41,7 @@ system StubShop {
     referrerId: Customer id?
   }
   subdomain Sales {
-    context Shopping {
+    context Shopping with scaffoldHandlers {
       aggregate Customer with crudish {
         name: string
         active: bool
@@ -51,7 +51,7 @@ system StubShop {
   }
   storage primary { type: postgres }
   resource shopState { for: Shopping, kind: state, use: primary }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   deployable d {
     platform: java
     contexts: [Shopping]

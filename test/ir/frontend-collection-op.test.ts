@@ -47,12 +47,12 @@ const CODE = "loom.frontend-collection-op-unsupported";
 const wrap = (ui: string, framework = "react", webPlatform = "web") => `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Customer { name: string  tier: int }
       repository Customers for Customer { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     framework: ${framework}
     api C: A
@@ -212,12 +212,12 @@ describe("loom.frontend-collection-op-unsupported — the gate", () => {
     const src = `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Customer { name: string  tier: int }
       repository Customers for Customer { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     page X { route: "/x"  body: QueryView { of: C.Customer.all, data: rows => Stat("n", rows.sum(o => o.tier)) } }
   }
@@ -334,12 +334,12 @@ system Demo {
   user { id: string  permissions: string[] }
   subdomain S {
     permissions { read }
-    context C {
+    context C with scaffoldHandlers {
       aggregate Customer { name: string }
       repository Customers for Customer { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     framework: react
     api C: A
@@ -363,7 +363,7 @@ system Demo {
     const src = `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       valueobject Line { price: int }
       aggregate Order {
         lines: Line[]
@@ -372,7 +372,7 @@ system Demo {
       repository Orders for Order { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
@@ -430,12 +430,12 @@ describe("loom.frontend-collection-op-unsupported — no per-framework carve-out
     const src = `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Customer { name: string  tier: int }
       repository Customers for Customer { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     api C: A
     ${mapBody}
@@ -591,13 +591,13 @@ describe("loom.frontend-collection-op-unsupported — a projection row field nam
   const projectionSystem = (projection: string, ui: string) => `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Invoice { total: money  status: string  create() { } }
       repository Invoices for Invoice { }
       ${projection}
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     api C: A
     ${ui}

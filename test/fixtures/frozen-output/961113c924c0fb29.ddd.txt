@@ -1,7 +1,7 @@
 
 system Sales {
   subdomain Core {
-    context Orders {
+    context Orders with scaffoldHandlers {
       event OrderPlaced { order: Order id, at: datetime }
       event Fulfilled { order: Order id }
       aggregate Order persistedAs: eventLog {
@@ -23,7 +23,7 @@ system Sales {
       }
     }
   }
-  api A from Core
+  api A with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource es { for: Orders, kind: eventLog, use: pg }
   deployable api { platform: elixir design: coreComponents contexts: [Orders] dataSources: [es] serves: A port: 4000 }

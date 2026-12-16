@@ -9,7 +9,7 @@
 // `field.missing` while the other four answer `problem.domain-floor`.)
 system ValueCollectionInvariants {
   subdomain Rules {
-    context Rules {
+    context Rules with scaffoldHandlers {
       enum Operator { Scale, Equals }
 
       valueobject Condition {
@@ -29,7 +29,7 @@ system ValueCollectionInvariants {
     }
   }
 
-  api RulesApi from Rules
+  api RulesApi with scaffoldApi(of: Rules)
   storage primary { type: postgres }
   resource rulesState { for: Rules, kind: state, use: primary }
   deployable d {

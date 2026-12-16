@@ -210,7 +210,7 @@ const PROBES: Readonly<Record<string, Probe>> = {
 
 const DOMAIN = `
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       enum Tier { Bronze, Gold }
       aggregate Customer audited with crudish {
         name: string
@@ -236,7 +236,7 @@ const DOMAIN = `
       workflow Signup { create(n: string) { let l = Lead.create(name: n) } }
     }
   }
-  api ShopApi from S
+  api ShopApi with scaffoldApi(of: S)
   storage db { type: postgres }
   storage blobs { type: localDisk }
   resource st { for: C, kind: state, use: db }

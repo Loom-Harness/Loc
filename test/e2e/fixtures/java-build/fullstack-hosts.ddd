@@ -7,7 +7,7 @@
 // ClientApp/, and the Dockerfile gains the node spa-build stage.
 system FSH {
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Product with crudish {
         name: string
         price: money
@@ -15,7 +15,7 @@ system FSH {
       repository Products for Product { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   ui Store {
     framework: react
     page Products {

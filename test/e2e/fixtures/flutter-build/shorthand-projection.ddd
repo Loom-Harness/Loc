@@ -5,13 +5,13 @@
 // over the generated project, which is the gate that they agree.
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Product with crudish { name: string  status: string }
       repository Products for Product { }
       projection ActiveProducts { from Product as p where p.status == "active" }
     }
   }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {

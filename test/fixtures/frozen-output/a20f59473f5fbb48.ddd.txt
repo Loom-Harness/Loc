@@ -1,7 +1,7 @@
 
 system A11y {
   subdomain S {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Product { name: string  price: int }
       repository Products for Product { }
     }
@@ -16,7 +16,7 @@ system A11y {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: A port: 8081 }

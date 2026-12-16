@@ -9,7 +9,7 @@ import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpe
 const FIXTURE = `
 system VA {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       valueobject Cost { amount: decimal currency: string }
       aggregate Order with crudish {
         name: string
@@ -18,7 +18,7 @@ system VA {
       repository Orders for Order { }
     }
   }
-  api SApi from S
+  api SApi with scaffoldApi(of: S)
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
@@ -133,7 +133,7 @@ describe("value-object collection — migration (relational child table, all bac
 const OPT_FIXTURE = `
 system VB {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       valueobject Cost { amount: decimal currency: string }
       aggregate Bill with crudish {
         name: string
@@ -143,7 +143,7 @@ system VB {
       repository Bills for Bill { }
     }
   }
-  api SApi from S
+  api SApi with scaffoldApi(of: S)
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 }

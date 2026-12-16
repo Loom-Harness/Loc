@@ -35,7 +35,7 @@ const hostFor = (framework: string): string =>
 const sys = (opts: { framework?: string; design?: string; chart?: string }): string => `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order { code: string  total: money  status: OrderStatus  derived display: string = code }
       repository Orders for Order { }
@@ -52,7 +52,7 @@ system S {
       }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp {

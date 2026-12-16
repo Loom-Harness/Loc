@@ -4,7 +4,7 @@
 // value.
 system DocumentUpdateStamp {
   subdomain D {
-    context Cms {
+    context Cms with scaffoldHandlers {
       aggregate Page shape: document, with crudish {
         title: string
         edits: int = 0
@@ -15,7 +15,7 @@ system DocumentUpdateStamp {
       repository Pages for Page { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Cms, kind: state, use: primary }
   deployable d {

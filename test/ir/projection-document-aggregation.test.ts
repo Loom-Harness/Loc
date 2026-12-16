@@ -84,7 +84,7 @@ system S {
   user { id: guid  org: string }
   tenancy by user.org of Tenant
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Tenant with tenantRegistry, crudish { slug: string }
       ${aggHeader}
       repository Tenants for Tenant { }
@@ -92,7 +92,7 @@ system S {
       ${projection}
     }
   }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required }
@@ -103,13 +103,13 @@ system S {
 const BARE_SYS = (platform: string, aggHeader: string, projection: string) => `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       ${aggHeader}
       repository Orders for Order { }
       ${projection}
     }
   }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
@@ -330,7 +330,7 @@ system S {
   user { id: guid  org: string }
   tenancy by user.org of Tenant
   subdomain Sales {
-    context Orders with scaffoldDashboard {
+    context Orders with scaffoldHandlers, scaffoldDashboard {
       aggregate Tenant with tenantRegistry, crudish { slug: string }
       aggregate Doc shape: document, with tenantOwned, softDeletable, crudish {
         total: int
@@ -343,7 +343,7 @@ system S {
       policy { write Tenant requires currentUser.isSystem }
     }
   }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required }

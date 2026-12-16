@@ -33,7 +33,7 @@ system MaskedAudit {
   user { id: string  role: string  permissions: string[] }
   subdomain People {
     permissions { unmask }
-    context Staff with scaffoldGet(of: ByName), scaffoldGet(of: ByNationalId) {
+    context Staff with scaffoldHandlers, scaffoldGet(of: ByName), scaffoldGet(of: ByNationalId) {
       aggregate Employee audited with crudish {
         name: string
         // Two masked fields: both wraps land in the SAME projection expression.
@@ -75,7 +75,7 @@ system MaskedAudit {
       criterion ByNationalId(nid: string) of Employee = this.nationalId == nid
     }
   }
-  api StaffApi with scaffoldGetApi(of: ByName), scaffoldGetApi(of: ByNationalId) from People
+  api StaffApi with scaffoldApi(of: People), scaffoldGetApi(of: ByName), scaffoldGetApi(of: ByNationalId)
   storage primary { type: postgres }
   resource staffState { for: Staff, kind: state, use: primary, index: [Employee.name, Employee.nationalId] }
   deployable d {

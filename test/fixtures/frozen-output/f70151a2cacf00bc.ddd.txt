@@ -1,7 +1,7 @@
 
 system S {
-  api A from D
-  subdomain D { context C {
+  api A with scaffoldApi(of: D)
+  subdomain D { context C with scaffoldHandlers {
     valueobject Address { zip: string  city: string }
     valueobject Shipping { address: Address  method: string }
     aggregate Order { code: string  shipping: Shipping }

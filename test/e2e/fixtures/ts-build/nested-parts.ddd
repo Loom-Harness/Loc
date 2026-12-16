@@ -2,7 +2,7 @@
 // The genuinely-ambiguous shape the root-FK model silently mishandles.
 system NodeNest {
   subdomain Logistics {
-    context Logistics {
+    context Logistics with scaffoldHandlers {
       aggregate Order {
         code: string
         contains shipments: Shipment[]
@@ -31,7 +31,7 @@ system NodeNest {
     }
   }
 
-  api LogisticsApi from Logistics
+  api LogisticsApi with scaffoldApi(of: Logistics)
 
   storage pg { type: postgres }
   resource logisticsState { for: Logistics, kind: state, use: pg }

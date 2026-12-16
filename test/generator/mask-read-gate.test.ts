@@ -11,7 +11,7 @@ const source = (platform: string) => `
 system S {
   user { id: guid  role: string }
   subdomain Sub {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Driver with crudish { name: string  ssn: string mask unless currentUser.role == "hr" }
       repository Drivers for Driver
       criterion BySsn(s: string) of Driver = this.ssn == s
@@ -25,7 +25,7 @@ system S {
       }
     }
   }
-  api A from Sub {
+  api A with scaffoldApi(of: Sub) {
     route GET "/drivers/by_ssn/{s}" -> C.GetDriverBySsn
   }
   storage pg { type: postgres }

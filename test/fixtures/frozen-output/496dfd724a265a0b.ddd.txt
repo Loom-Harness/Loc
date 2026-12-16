@@ -1,7 +1,7 @@
 
 system Carting {
   subdomain Sales {
-    context Carts {
+    context Carts with scaffoldHandlers {
       valueobject Cost { amount: int  currency: string }
       enum CartStatus { open, checkedOut }
       aggregate Cart shape: document with crudish {
@@ -14,7 +14,7 @@ system Carting {
       repository Carts for Cart { }
     }
   }
-  api CartsApi from Sales
+  api CartsApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource cartState { for: Carts, kind: state, use: pg }
   deployable api {

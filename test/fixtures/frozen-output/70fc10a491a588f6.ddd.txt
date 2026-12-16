@@ -1,7 +1,7 @@
 
   system Blog {
     subdomain Content {
-      context Posts {
+      context Posts with scaffoldHandlers {
         aggregate Tag {
           name: string
           derived display: string = name
@@ -15,7 +15,7 @@
         repository Posts for Post { }
       }
     }
-    api PostsApi from Content
+    api PostsApi with scaffoldApi(of: Content)
     ui WebApp {
       framework: angular
       api Content: PostsApi

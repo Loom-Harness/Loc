@@ -42,7 +42,7 @@ system Demo {
   user { id: string role: string permissions: string[] }
 
   subdomain Core {
-    context Projects {
+    context Projects with scaffoldHandlers {
       ${opts.policy ?? ""}
       aggregate Project ${opts.crudish} {
         name: string
@@ -55,7 +55,7 @@ system Demo {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
 
-  api CoreApi from Core
+  api CoreApi with scaffoldApi(of: Core)
   deployable api {
     platform: ${platformSource(opts.platform ?? "node")},
     contexts: [Projects],
@@ -212,7 +212,7 @@ system Demo {
   user { id: string role: string }
 
   subdomain Core {
-    context Projects {
+    context Projects with scaffoldHandlers {
       ${MANAGER}
       aggregate Project ${withClause} {
         name: string
@@ -225,7 +225,7 @@ system Demo {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
 
-  api CoreApi from Core
+  api CoreApi with scaffoldApi(of: Core)
   deployable api {
     platform: node, contexts: [Projects], dataSources: [appState],
     auth: required, port: 3000
@@ -260,7 +260,7 @@ system Demo {
   user { id: string role: string }
 
   subdomain Core {
-    context Projects with softDeleteByDefault(requires: Manager) {
+    context Projects with scaffoldHandlers, softDeleteByDefault(requires: Manager) {
       ${MANAGER}
       aggregate Project { name: string }
       aggregate Note { text: string }
@@ -274,7 +274,7 @@ system Demo {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
 
-  api CoreApi from Core
+  api CoreApi with scaffoldApi(of: Core)
   deployable api {
     platform: node, contexts: [Projects], dataSources: [appState],
     auth: required, port: 3000

@@ -16,7 +16,7 @@ system OidcLoginUi {
     claims: { role: "realm_access.roles" }
   }
   subdomain Sales {
-    context Customers {
+    context Customers with scaffoldHandlers {
       aggregate Customer with crudish {
         name: string
         derived display: string = name
@@ -24,7 +24,7 @@ system OidcLoginUi {
       repository Customers for Customer { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource customerState { for: Customers, kind: state, use: primary }
   ui Shop with scaffold(subdomains: [Sales]) { __FRAMEWORK__ }

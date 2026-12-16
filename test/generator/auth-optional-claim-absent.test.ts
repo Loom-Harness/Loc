@@ -34,7 +34,7 @@ system Helpdesk {
     claims: { role: "realm_access.roles" }
   }
   subdomain Support {
-    context Tickets {
+    context Tickets with scaffoldHandlers {
       aggregate Ticket with crudish {
         subject: string
         operation take() {
@@ -46,7 +46,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi from Support
+  api SupportApi with scaffoldApi(of: Support)
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Tickets]

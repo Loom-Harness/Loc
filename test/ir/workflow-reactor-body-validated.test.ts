@@ -62,7 +62,7 @@ function model(body: string): string {
     create(postId: Post id) { }
 ${body}
   }
-} } api A from C storage pg { type: postgres }
+} } api A with scaffoldApi(of: C) storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] serves: A dataSources: [st] port: 8080 } }`;
 }

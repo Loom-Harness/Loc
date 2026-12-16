@@ -12,7 +12,7 @@
 // workflow.
 system ConcurrencyWorkflowIfMatchSystem {
   subdomain Docs {
-    context Docs {
+    context Docs with scaffoldHandlers {
       aggregate Doc with crudish {
         title: string
 
@@ -31,7 +31,7 @@ system ConcurrencyWorkflowIfMatchSystem {
       }
     }
   }
-  api DocsApi from Docs
+  api DocsApi with scaffoldApi(of: Docs)
   storage pg { type: postgres }
   resource docsState { for: Docs, kind: state, use: pg }
   deployable d {

@@ -1,7 +1,7 @@
 // shape: embedded: queryable root row, containments fold into jsonb columns.
 system EmbSys {
   subdomain Shop {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Order shape: embedded, with crudish {
         customer: string
         total: money
@@ -20,7 +20,7 @@ system EmbSys {
       }
     }
   }
-  api ShopApi from Shop {
+  api ShopApi with scaffoldApi(of: Shop) {
     route GET "/orders/by_customer/{name}" -> Shop.ListOrdersByCustomer
   }
   storage primary { type: postgres }

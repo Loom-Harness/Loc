@@ -9,8 +9,8 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helper
 
 const SRC = `
 system Shop {
-  api A from S
-  subdomain S { context C {
+  api A with scaffoldApi(of: S)
+  subdomain S { context C with scaffoldHandlers {
     aggregate Product {
       name: string  active: bool
       operation activate() { active := true }
