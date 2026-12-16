@@ -9,6 +9,7 @@ import {
   classifyTenantStance,
   hasTenantOwned,
   hasTenantRegistry,
+  TENANT_OWNED_CAPABILITY,
   type TenantStance,
   tenancyClaimBinding,
 } from "../../util/tenant-stance.js";
@@ -525,6 +526,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
   validatePolicyScopes(sys, diags);
   validateFoldedProjectionTenancy(sys, diags);
   validateRefScopes(sys, diags);
+  validateUniqueIgnoring(sys, diags);
   const tenancy = sys.tenancy;
 
   // Registry existence is a LINKING concern since 1b.1 — `of <Registry>` is a
@@ -689,26 +691,36 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
             origin: agg.origin,
           });
         }
+      }
+    }
+  }
+}
 
-        // Tenant-scope lint (uniqueness-and-indexes.md §5): a `unique (...)`
-        // on a tenant-owned aggregate that omits the tenant discriminator
-        // (`tenantId`) is a global unique — it blocks legitimate cross-tenant
-        // duplicates.  Almost always the author meant `unique (tenantId, …)`.
-        if (stance === "tenantOwned") {
-          for (const uk of agg.uniqueKeys ?? []) {
-            if (!uk.columns.includes("tenantId")) {
-              diags.push({
-                severity: "warning",
-                code: "loom.unique-missing-tenant-scope",
-                message: diagMessage("loom.unique-missing-tenant-scope", {
-                  source: uk.source,
-                  name: agg.name,
-                  columns: uk.columns.join(", "),
-                }),
-                source: `${ctx.name}/${agg.name}`,
-                origin: agg.origin,
-              });
-            }
+/** `unique (…) ignoring tenantOwned` keeps a key global across orgs
+ *  (`uniqueKeyFields`); it means something only on a tenant-owned aggregate,
+ *  and no other capability scopes a key. */
+function validateUniqueIgnoring(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  for (const sd of sys.subdomains) {
+    for (const ctx of sd.contexts) {
+      for (const agg of ctx.aggregates) {
+        for (const uk of agg.uniqueKeys ?? []) {
+          if (uk.ignoring === undefined) continue;
+          const params = { source: uk.source, name: agg.name, capability: uk.ignoring };
+          const at = { source: `${ctx.name}/${agg.name}`, origin: agg.origin };
+          if (uk.ignoring !== TENANT_OWNED_CAPABILITY) {
+            diags.push({
+              severity: "error",
+              code: "loom.unique-ignoring-invalid",
+              message: diagMessage("loom.unique-ignoring-invalid#capability", params),
+              ...at,
+            });
+          } else if (!hasTenantOwned(agg)) {
+            diags.push({
+              severity: "error",
+              code: "loom.unique-ignoring-invalid",
+              message: diagMessage("loom.unique-ignoring-invalid", params),
+              ...at,
+            });
           }
         }
       }

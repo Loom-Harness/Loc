@@ -231,8 +231,13 @@ export interface InvariantIR extends Messaged {
  *  23505 violation can be mapped back to a field → 409.  `columns` are
  *  aggregate field names, validated to exist. */
 export interface UniqueKeyIR {
+  /** The fields as written; the index columns are `uniqueKeyFields`
+   *  (`src/ir/plan/unique-key.ts`). */
   columns: string[];
   source: string;
+  /** `unique (…) ignoring <capability>` — the capability whose scope the key
+   *  does not take (only `tenantOwned` is valid). */
+  ignoring?: string;
 }
 
 /** A pure helper over its parameters (domain-services.md).  The body is a
