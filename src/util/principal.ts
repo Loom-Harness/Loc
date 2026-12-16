@@ -89,7 +89,7 @@ export const ACCESS_REASON_HEADER = "x-access-reason";
 
 /** The internal header a `tenant: path` deployable carries the path's org id in, after
  *  stripping it from the URL.  Set by the server, never read from a client. */
-export const TENANT_PATH_HEADER = "x-loom-org-path";
+export const TENANT_PATH_HEADER = "x-org-from-path";
 
 /** The longest reason, in characters after trimming; a longer one is refused. */
 export const ACCESS_REASON_MAX_LENGTH = 200;
