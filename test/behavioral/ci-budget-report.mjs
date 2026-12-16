@@ -23,7 +23,7 @@ const RUNS = Number(process.argv.includes("--runs") ? process.argv[process.argv.
 
 /** The behavioral tier, and the budget each workflow currently declares. */
 const LEGS = [
-  ["behavioral-e2e.yml", 40],
+  ["behavioral-e2e.yml", 60],
   ["behavioral-e2e-python.yml", 40],
   ["behavioral-e2e-java.yml", 80],
   ["behavioral-e2e-dotnet.yml", 90],
@@ -92,7 +92,9 @@ async function report() {
     for (const run of ok.workflow_runs) {
       const { jobs } = await api(`/runs/${run.id}/jobs?per_page=20`);
       for (const j of jobs) {
-        if (j.conclusion !== "success") continue;
+        // A `*-passed` rollup only reads its shards' results; its seconds are
+        // not the leg's work and would drag the p95 down.
+        if (j.conclusion !== "success" || j.name.endsWith("-passed")) continue;
         const total = jobExecSeconds(j);
         if (total > 0) execs.push(total);
       }
