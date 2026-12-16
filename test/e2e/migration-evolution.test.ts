@@ -11,6 +11,7 @@ import {
   runJournalOrderingGate,
   runMigrationEvolutionGate,
   runMoneyBoundsCatchUpGate,
+  runFkToggleGate,
   runReshapeFkGate,
   runSharedDatabaseGate,
   runSingleChildUniqueGate,
@@ -139,6 +140,15 @@ describe.skipIf(!ENABLED)(
   () => {
     it("re-points the FK, keeps the stored row, and accepts a row referencing the new table", async () => {
       await runReshapeFkGate();
+    }, 240_000);
+  },
+);
+
+describe.skipIf(!ENABLED)(
+  "FK toggle gate — a cross-context reference moves between checked and `unchecked`",
+  () => {
+    it("drops the key keeping rows, refuses re-adding it over a dangling id, applies once clean", async () => {
+      await runFkToggleGate();
     }, 240_000);
   },
 );
