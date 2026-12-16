@@ -11,6 +11,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 function sys(readClause: string): string {
   return `
   system Sys {
+    roles { agent }
     user { id: string role: string }
     subdomain S {
       context Tickets with scaffoldHandlers, scaffoldGet(of: BySubject) {
@@ -49,7 +50,7 @@ async function routesFile(readClause: string): Promise<string> {
 
 describe("Hono single-row read requires gate", () => {
   it("emits the 403 gate before the query", async () => {
-    const rf = await routesFile('requires currentUser.role == "agent" ');
+    const rf = await routesFile("requires currentUser.role == agent ");
     expect(rf).toContain(
       'if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: read Ticket requires currentUser.role == \\"agent\\"");',
     );
@@ -64,7 +65,7 @@ describe("Hono single-row read requires gate", () => {
   // request's user to the dispatcher, which binds it as the user type before
   // the gate reads it — or the project does not type-check.
   it("binds currentUser from the request before the gate reads it", async () => {
-    const rf = await routesFile('requires currentUser.role == "agent" ');
+    const rf = await routesFile("requires currentUser.role == agent ");
     expect(rf).toContain(
       'const currentUser = __currentUser as import("../platform/auth/user-types").User;',
     );

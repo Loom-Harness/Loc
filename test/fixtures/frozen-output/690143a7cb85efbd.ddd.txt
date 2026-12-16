@@ -28,6 +28,7 @@
 // A read rule never widens the write scope: the grantee org reads the shared
 // product and still cannot update it.
 system PolicyRowRules {
+  roles { manager agent clerk reviewer intern }
   user { id: string  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
@@ -74,17 +75,17 @@ system PolicyRowRules {
         allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId
         allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId && s.write
         allow on Product as p where SharedWithMe(p)
-        allow local on Note when currentUser.role == "manager"
-        allow write local on Note when currentUser.role == "manager"
-        allow local on Note when currentUser.role == "agent"
-        allow write local on Note when currentUser.role == "agent"
-        allow own on Note when currentUser.role == "clerk"
-        allow write own on Note when currentUser.role == "clerk"
-        allow local on Note as n when currentUser.role == "reviewer" where n.body != "draft"
-        write Product requires currentUser.role != "intern"
+        allow local on Note when currentUser.role == manager
+        allow write local on Note when currentUser.role == manager
+        allow local on Note when currentUser.role == agent
+        allow write local on Note when currentUser.role == agent
+        allow own on Note when currentUser.role == clerk
+        allow write own on Note when currentUser.role == clerk
+        allow local on Note as n when currentUser.role == reviewer where n.body != "draft"
+        write Product requires currentUser.role != intern
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "manager" }
+      policy { write Org requires currentUser.role == manager }
     }
   }
   api CatalogApi with scaffoldApi(of: Core)

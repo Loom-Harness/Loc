@@ -5,6 +5,7 @@
 // ordinary `policy`.  Nothing writes it yet, so a
 // permitted list is empty.
 system AuditEntryStore {
+  roles { agent }
   user { id: string  role: string }
   subdomain Ops {
     context Vault with scaffoldHandlers {
@@ -13,7 +14,7 @@ system AuditEntryStore {
       aggregate Note with crudish { body: string }
       repository Notes for Note { }
       policy {
-        read AuditEntry requires currentUser.role == "agent"
+        read AuditEntry requires currentUser.role == agent
       }
       queryHandler Trail(): AuditEntryResponse paged {
         let r = AuditEntries.all()

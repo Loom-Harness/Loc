@@ -25,6 +25,7 @@ const CODE = "loom.named-lifecycle-dropped";
 
 const wrap = (agg: string): string => `
 system P {
+  roles { admin }
   user { role: string }
   subdomain D {
     context Orders {
@@ -53,7 +54,7 @@ describe("validator — the named lifecycle action no backend renders", () => {
       aggregate Order {
         code: string
         create open(code: string) {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           code := code
         }
       }`);

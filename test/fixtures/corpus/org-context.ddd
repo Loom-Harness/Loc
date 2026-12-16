@@ -25,6 +25,7 @@
 //
 // The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
 system OrgContext {
+  roles { admin }
   user { id: guid  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
@@ -51,12 +52,12 @@ system OrgContext {
       // The steward rule lets a caller operate in an org other than its home
       // org, so the system records each such switch (`x-access-reason`).
       aggregate AccessRecord with tenantOwned, accessRecord { }
-      policy { read AccessRecord requires currentUser.role == "admin" }
+      policy { read AccessRecord requires currentUser.role == admin }
 
       repository Accounts for Account { }
       repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 

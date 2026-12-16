@@ -28,6 +28,7 @@ async function suggestions(source: string): Promise<LoomDiagnostic[]> {
  *  `status` field's modifier and on the guarded operation's body. */
 const sys = (statusField: string, op: string) => `
   system ClaimsHub {
+    roles { admin }
     user { id: string  role: string  permissions: string[] }
     subdomain Claims {
       permissions { claimsApprove }
@@ -121,7 +122,7 @@ describe("loom.update-gate-suggestion", () => {
         "status: ClaimStatus",
         `
   private operation approve() {
-    requires currentUser.role == "admin"
+    requires currentUser.role == admin
     status := Approved
   }`,
       ),
@@ -132,6 +133,7 @@ describe("loom.update-gate-suggestion", () => {
   it("does NOT fire when `update` is HAND-WRITTEN rather than crudish's mass-assigning one", async () => {
     const d = await suggestions(`
   system ClaimsHub {
+    roles { admin }
     user { id: string  role: string }
     subdomain Claims {
       context Core with scaffoldHandlers {
@@ -141,11 +143,11 @@ describe("loom.update-gate-suggestion", () => {
           description: string
           derived display: string = description
           operation update(status: ClaimStatus) {
-            requires currentUser.role == "admin"
+            requires currentUser.role == admin
             status := status
           }
           operation approve() {
-            requires currentUser.role == "admin"
+            requires currentUser.role == admin
             status := Approved
           }
         }

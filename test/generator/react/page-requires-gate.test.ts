@@ -10,6 +10,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SYS = (opts: { authUi: boolean; gate: string }) => `
 system Helpdesk {
+  roles { agent }
   user { id: string role: string }
   auth {
     enforcement: opt
@@ -44,7 +45,7 @@ function find(files: Map<string, string>, suffix: string): string {
 describe("react page requires gate", () => {
   it("renders a Forbidden guard against the session user when auth: ui + requires", async () => {
     const files = await generateSystemFiles(
-      SYS({ authUi: true, gate: 'requires currentUser.role == "agent"\n      ' }),
+      SYS({ authUi: true, gate: "requires currentUser.role == agent\n      " }),
     );
     const page = find(files, "web/src/pages/secret.tsx");
     // Imports useSession, binds the user, gates before the body return.
@@ -65,7 +66,7 @@ describe("react page requires gate", () => {
     // placements), so the unguarded output is output no user can obtain.
     await expect(
       generateSystemFiles(
-        SYS({ authUi: false, gate: 'requires currentUser.role == "agent"\n      ' }),
+        SYS({ authUi: false, gate: "requires currentUser.role == agent\n      " }),
       ),
     ).rejects.toThrow("loom.current-user-needs-auth-ui");
   });

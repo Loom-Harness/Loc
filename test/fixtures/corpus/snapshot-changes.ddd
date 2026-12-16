@@ -4,6 +4,7 @@
 // `token` rows, so `changes` lists exactly the members a client can read.
 // `changes(null, snapshot(x))` is the first snapshot of a row.
 system SnapshotChanges {
+  roles { doctor }
   user { id: string  role: string  permissions: string[] }
 
   subdomain Care {
@@ -11,7 +12,7 @@ system SnapshotChanges {
     context Clinic with scaffoldHandlers {
       aggregate Patient with scaffoldHandlers {
         name: string
-        diagnosis: string sensitive(health) mask unless currentUser.role == "doctor"
+        diagnosis: string sensitive(health) mask unless currentUser.role == doctor
         changed: int = 0
         fields: string = ""
         create(name: string, diagnosis: string) {

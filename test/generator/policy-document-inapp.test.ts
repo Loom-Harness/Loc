@@ -33,6 +33,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // document-shaped and read-DENIED.  `Org` is the tenant registry.
 const system = (platform: string) => `
   system DocPolicy {
+    roles { admin }
     user { id: guid  role: string  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain S {
@@ -61,7 +62,7 @@ const system = (platform: string) => `
           implements tenantRegistry
         }
         repository Orgs for Org
-        policy { write Org requires currentUser.role == "admin" }
+        policy { write Org requires currentUser.role == admin }
       }
     }
     api DocApi with scaffoldApi(of: S) { route GET "/things/labelled" -> C.GetLabelled }

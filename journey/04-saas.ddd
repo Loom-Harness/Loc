@@ -9,6 +9,7 @@
 // audit columns, soft-delete, optimistic concurrency, and per-request tenant
 // scoping are all *mixed in* by name, not hand-threaded through every method.
 system Todo {
+  roles { admin }
 
   // The verifier decodes this claim shape per request; `currentUser.<field>`
   // type-checks against it.
@@ -57,7 +58,7 @@ system Todo {
         derived display: string = name
 
         operation archive() {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
                 || currentUser.permissions.contains(permissions.projectsArchive)
           precondition archived == false
           archived := true
@@ -82,7 +83,7 @@ system Todo {
         derived active: bool = status != Done
 
         operation complete() {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
                 || currentUser.permissions.contains(permissions.tasksComplete)
           precondition status != Done
           status := Done
@@ -108,7 +109,7 @@ system Todo {
         sort:  [priority desc]
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Organization requires currentUser.role == "admin" }
+      policy { write Organization requires currentUser.role == admin }
     }
   }
 

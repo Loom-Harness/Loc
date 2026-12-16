@@ -40,6 +40,7 @@ import type {
   Property,
   Repository,
   Requirement,
+  RolesBlock,
   Solution,
   StateBlock,
   Statement,
@@ -301,6 +302,8 @@ export function printStructural(node: AstNode): string {
       return frameClauseText(node as import("../generated/ast.js").FrameClause);
     case "PermissionsBlock":
       return printPermissionsBlock(node as PermissionsBlock);
+    case "RolesBlock":
+      return printRolesBlock(node as RolesBlock);
     case "UiApiParam":
       return printUiApiParam(node as UiApiParam);
     case "UiChannelParam":
@@ -358,6 +361,12 @@ function printPermissionsBlock(node: PermissionsBlock): string {
     return `${d.name} implies ${targets}`;
   };
   return `permissions {\n${indent(node.decls.map(printDecl).join(", "))}\n}`;
+}
+
+function printRolesBlock(node: RolesBlock): string {
+  const printDecl = (d: (typeof node.decls)[number]): string =>
+    d.grants.length === 0 ? d.name : `${d.name} grants [${d.grants.join(", ")}]`;
+  return commaBlock("roles", () => node.decls.map(printDecl));
 }
 
 function printThemeBlock(node: ThemeBlock): string {

@@ -17,6 +17,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
 system Acme {
+  roles { admin }
   user {
     id: guid
     role: string
@@ -27,7 +28,7 @@ system Acme {
       aggregate Order {
         name: string
         operation rename(newName: string) {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           name := newName
         }
         test "renaming to empty is rejected" {

@@ -15,7 +15,7 @@ aggregate disagree about who may read it.
 
 ```ddd
 repository Orders for Order
-policy { read Order requires currentUser.role == "clerk" }
+policy { read Order requires currentUser.role == clerk }
 ```
 
 - One rule per aggregate gates **every** read of it: the list and by-id routes,

@@ -18,6 +18,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 /** An audited aggregate with a masked field, a stamp, and a `versioned`
  *  counter — one of each thing the diff boundary must suppress. */
 const MASKED = `system S {
+  roles { hr }
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
@@ -32,7 +33,7 @@ const MASKED = `system S {
         operation rename(name: string) { name := name }
       }
       repository Employees for Employee
-      policy { read Employee requires currentUser.role == "hr" }
+      policy { read Employee requires currentUser.role == hr }
     }
   }
   api A with scaffoldApi(of: M)

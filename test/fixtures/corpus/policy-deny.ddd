@@ -37,6 +37,7 @@
 //
 // The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
 system PolicyDeny {
+  roles { admin }
   user { id: guid  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
@@ -103,7 +104,7 @@ system PolicyDeny {
         deny write on Account
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 

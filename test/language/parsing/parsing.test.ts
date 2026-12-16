@@ -240,6 +240,7 @@ describe("parsing & validation of examples", () => {
     const doc = await helper(
       `
       system Acme {
+        roles { manager }
         user {
           id: string
           role: string
@@ -290,6 +291,7 @@ describe("parsing & validation of examples", () => {
     const doc = await helper(
       `
       system Acme {
+        roles { manager }
         user {
           id: string
           role: string
@@ -299,7 +301,7 @@ describe("parsing & validation of examples", () => {
             aggregate Order {
               status: string
               operation cancel() {
-                requires currentUser.role == "manager"
+                requires currentUser.role == manager
                 status := "cancelled"
               }
             }

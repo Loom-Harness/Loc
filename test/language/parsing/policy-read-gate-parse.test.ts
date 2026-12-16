@@ -25,6 +25,7 @@ function firstPolicy(model: Model): PolicyDecl {
 }
 
 const wrap = (members: string) => `system Sys {
+  roles { agent }
   user { id: string  role: string }
   subdomain S {
     context Tickets {
@@ -41,7 +42,7 @@ describe("policy read gate parsing", () => {
   it("parses `read X requires <expr>` beside the allow/deny ladder", async () => {
     const src = wrap(`policy {
         deny write on Product
-        read Ticket requires currentUser.role == "agent"
+        read Ticket requires currentUser.role == agent
         read Product requires true
       }`);
     expect(parseErrorsOf(src)).toEqual([]);
@@ -58,11 +59,11 @@ describe("policy read gate parsing", () => {
 
   it("prints the rule back to the same source", async () => {
     const { model } = await parseString(
-      wrap('policy { read Ticket requires currentUser.role == "agent" }'),
+      wrap("policy { read Ticket requires currentUser.role == agent }"),
       { validate: false },
     );
     expect(printStructural(firstPolicy(model))).toContain(
-      'read Ticket requires currentUser.role == "agent"',
+      "read Ticket requires currentUser.role == agent",
     );
   });
 
@@ -73,6 +74,7 @@ describe("policy read gate parsing", () => {
 
   it("keeps `read` an ordinary identifier outside the policy block", () => {
     const src = `system Sys {
+  roles { agent }
   user { id: string  role: string  permissions: string[] }
   subdomain S {
     permissions { read, edit }

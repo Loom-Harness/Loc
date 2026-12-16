@@ -1,12 +1,13 @@
 
 system Acme {
+  roles { manager }
   user { id: string  role: string }
   subdomain Sales {
     context Sales with scaffoldHandlers {
       aggregate Customer {
         name: string
         status: string
-        operation confirm() { requires currentUser.role == "manager"  status := "confirmed" }
+        operation confirm() { requires currentUser.role == manager  status := "confirmed" }
         operation cancel() { status := "cancelled" }
       }
       repository Customers for Customer { }

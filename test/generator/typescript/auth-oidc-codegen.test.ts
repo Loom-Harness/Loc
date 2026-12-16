@@ -10,6 +10,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const OIDC = `
 system Helpdesk {
+  roles { agent }
   user { id: string role: string email: string permissions: string[] }
   auth {
     enforcement: opt
@@ -26,7 +27,7 @@ system Helpdesk {
       aggregate Ticket with crudish {
         subject: string
         operation close() {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
         }
       }
       repository Tickets for Ticket { }
@@ -43,6 +44,7 @@ system Helpdesk {
 // hand-registered dev stub stays and no OIDC file is emitted.
 const STUB_ONLY = `
 system Helpdesk {
+  roles { agent }
   user { id: string role: string }
   subdomain S {
     context C with scaffoldHandlers {
@@ -62,7 +64,7 @@ system Helpdesk {
 const OPTIONAL_CLAIMS = OIDC.replace(
   "user { id: string role: string email: string permissions: string[] }",
   "user { id: string role: string email: string permissions: string[] agentId: string? customerId: Ticket id? }",
-).replace('requires currentUser.role == "agent"', "requires currentUser.agentId != null");
+).replace("requires currentUser.role == agent", "requires currentUser.agentId != null");
 
 /** Run the emitted `toUser` projection (plus the `claim` reader and
  *  `REQUIRED_CLAIMS` it uses) on a decoded payload.  Transpiled, not

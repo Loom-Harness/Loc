@@ -1,5 +1,6 @@
 
 system Helpdesk {
+  roles { agent }
   user { id: string role: string }
   auth {
     enforcement: opt
@@ -12,7 +13,7 @@ system Helpdesk {
     context Tickets with scaffoldHandlers {
       aggregate Ticket with crudish { subject: string open: bool }
       repository Tickets for Ticket { }
-      projection TicketTotals requires currentUser.role == "agent" {
+      projection TicketTotals requires currentUser.role == agent {
         tickets: int
         from Ticket as t
         select tickets = count

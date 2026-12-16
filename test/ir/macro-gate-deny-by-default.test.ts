@@ -35,6 +35,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 function starter(opts: { policy?: string; crudish: string; platform?: string }): string {
   return `
 system Demo {
+  roles { manager }
   auth {
     enforcement: denyByDefault
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
@@ -68,7 +69,7 @@ system Demo {
 `;
 }
 
-const MANAGER = 'policy Manager(): bool = currentUser.role == "manager"';
+const MANAGER = "policy Manager(): bool = currentUser.role == manager";
 
 /** Every `loom.default-deny-ungated` message the IR validator raises. */
 async function denyErrors(source: string): Promise<string[]> {
@@ -205,6 +206,7 @@ describe("what `requires:` refuses", () => {
 describe("softDelete(requires: <Policy>) — the same shape, the same fix", () => {
   const softDeleteStarter = (withClause: string) => `
 system Demo {
+  roles { manager }
   auth {
     enforcement: denyByDefault
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
@@ -253,6 +255,7 @@ system Demo {
   it("softDeleteByDefault forwards the gate to every aggregate in the context", async () => {
     const errs = await denyErrors(`
 system Demo {
+  roles { manager }
   auth {
     enforcement: denyByDefault
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }

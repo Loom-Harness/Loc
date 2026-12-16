@@ -405,7 +405,7 @@ function lower(
           return `(${FUNC}.text(${col}) ${orgCmp.negated ? "!=" : "=="} ${org})`;
         }
       }
-      // A principal term (`currentUser.role == "agent"`) reads no column: its
+      // A principal term (`currentUser.role == agent`) reads no column: its
       // truth is fixed for the request, so Python decides it against the
       // principal and binds the result as a boolean (`literal(True)`), a
       // `ColumnElement[bool]` that composes with `or_` / `and_` / `not_`.

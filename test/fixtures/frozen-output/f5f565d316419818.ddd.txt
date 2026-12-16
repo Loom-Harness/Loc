@@ -1,5 +1,6 @@
 
   system S {
+    roles { admin }
     user { id: guid  role: string  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain D {
@@ -20,7 +21,7 @@
       context R with scaffoldHandlers {
         aggregate Org with crudish { name: string  implements tenantRegistry }
         repository Orgs for Org
-        policy { write Org requires currentUser.role == "admin" }
+        policy { write Org requires currentUser.role == admin }
       }
     }
     api MainApi with scaffoldApi(of: D)

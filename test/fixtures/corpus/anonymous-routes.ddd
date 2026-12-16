@@ -8,6 +8,7 @@
 // sign-in (401) and a visitor at the gate (403).  The anonymous half is the
 // fixture's authz ladder: a `test e2e` block has one principal and it signs in.
 system AnonymousRoutes {
+  roles { agent }
   user {
     id: string
     role: string
@@ -28,7 +29,7 @@ system AnonymousRoutes {
       repository Notices for Notice { }
       policy {
         read Notice requires true
-        write Notice requires currentUser.role == "agent"
+        write Notice requires currentUser.role == agent
       }
     }
   }

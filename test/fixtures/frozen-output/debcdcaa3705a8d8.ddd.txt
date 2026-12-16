@@ -22,6 +22,7 @@
 // authenticated-but-unauthorized principal (`role: "visitor"`) must be refused
 // on all three base reads, and the authorized one served.
 system InheritanceReadGates {
+  roles { auditor agent }
   user { id: guid  role: string }
 
   subdomain Fleet {
@@ -35,7 +36,7 @@ system InheritanceReadGates {
       }
       aggregate Truck extends Vehicle with crudish {
         payloadKg: int = 0
-        vin: string mask unless currentUser.role == "auditor"
+        vin: string mask unless currentUser.role == auditor
       }
       repository Cars for Car
       repository Trucks for Truck
@@ -45,7 +46,7 @@ system InheritanceReadGates {
         name: string
       }
       aggregate Driver extends Crew inheritanceUsing: ownTable with crudish {
-        licence: string mask unless currentUser.role == "auditor"
+        licence: string mask unless currentUser.role == auditor
       }
       aggregate Dispatcher extends Crew inheritanceUsing: ownTable with crudish {
         desk: int = 0
@@ -54,8 +55,8 @@ system InheritanceReadGates {
       repository Dispatchers for Dispatcher
 
       policy {
-        read Car requires currentUser.role == "agent"
-        read Dispatcher requires currentUser.role == "agent"
+        read Car requires currentUser.role == agent
+        read Dispatcher requires currentUser.role == agent
       }
     }
   }

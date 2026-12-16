@@ -19,6 +19,7 @@
 // ungated, and `Issued.pin` (kept in no state field) answers null to a caller
 // without `manage` — the ladder reads it with both principals.
 system EventStream {
+  roles { agent }
   user { id: string  role: string  permissions: string[] }
   subdomain Ops {
     permissions { manage }
@@ -43,7 +44,7 @@ system EventStream {
         apply(e: Withdrawn) { balance := balance - e.amount }
       }
       repository Accounts for Account
-      policy { read Account requires currentUser.role == "agent" }
+      policy { read Account requires currentUser.role == agent }
 
       event Issued { card: Card id, label: string, pin: string mask unless currentUser.permissions.contains(permissions.manage) }
       aggregate Card persistedAs: eventLog {

@@ -733,13 +733,14 @@ describe("authz gate census — every emitted gate has a refused caller or a pin
 
 const MUT_SOURCE = `
 system Mut {
+  roles { agent }
   user { id: string  role: string }
   subdomain Core {
     context Ops with scaffoldHandlers {
       aggregate Widget with crudish {
         name: string
         operation rename(to: string) {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           name := to
         }
       }
@@ -862,6 +863,7 @@ describe("authz gate census — mutation proof", () => {
 // read-seam filter — not only when it spells a `requires` itself.
 const MUT_HANDLER_SOURCE = `
 system MutHandler {
+  roles { agent }
   user { id: string  role: string }
   subdomain Core {
     context Ops with scaffoldHandlers {
@@ -870,7 +872,7 @@ system MutHandler {
       repository Widgets for Widget
       repository Gadgets for Gadget
       criterion ByName(name: string) of Widget = this.name == name
-      policy { read Widget requires currentUser.role == "agent" }
+      policy { read Widget requires currentUser.role == agent }
       queryHandler GetWidget(name: string): Widget {
         if let w = Widgets.find(ByName(name)) { return w } else { notFound }
       }

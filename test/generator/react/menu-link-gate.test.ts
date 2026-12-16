@@ -16,6 +16,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SYS = (opts: { authUi: boolean; gate: string; design?: string }) => `
 system Helpdesk {
+  roles { agent }
   user { id: string role: string }
   auth {
     enforcement: opt
@@ -60,7 +61,7 @@ function find(files: Map<string, string>, suffix: string): string {
 describe("react menu-link gate", () => {
   it("wraps a gated menu link in the rendered condition when auth: ui", async () => {
     const files = await generateSystemFiles(
-      SYS({ authUi: true, gate: 'requires currentUser.role == "agent"\n      ' }),
+      SYS({ authUi: true, gate: "requires currentUser.role == agent\n      " }),
     );
     const app = find(files, "web/src/App.tsx");
     // The App shell binds the verified session user from useSession.
@@ -84,7 +85,7 @@ describe("react menu-link gate", () => {
     // placements), so the unguarded output is output no user can obtain.
     await expect(
       generateSystemFiles(
-        SYS({ authUi: false, gate: 'requires currentUser.role == "agent"\n      ' }),
+        SYS({ authUi: false, gate: "requires currentUser.role == agent\n      " }),
       ),
     ).rejects.toThrow("loom.current-user-needs-auth-ui");
   });
@@ -103,7 +104,7 @@ describe("react menu-link gate", () => {
     // String-tier on purpose: the heading is a render-time ternary no compile
     // tier observes; the gate it repeats is the link's own.
     const files = await generateSystemFiles(
-      SYS({ authUi: true, gate: 'requires currentUser.role == "agent"\n      ', design: "shadcn" }),
+      SYS({ authUi: true, gate: "requires currentUser.role == agent\n      ", design: "shadcn" }),
     );
     const app = find(files, "web/src/App.tsx");
     // "Admin" holds the gated Secret and the ungated Public: heading stays unconditional.
@@ -111,7 +112,7 @@ describe("react menu-link gate", () => {
     const solo = await generateSystemFiles(
       SYS({
         authUi: true,
-        gate: 'requires currentUser.role == "agent"\n      ',
+        gate: "requires currentUser.role == agent\n      ",
         design: "shadcn",
       }).replace("        link Public\n", ""),
     );
@@ -123,7 +124,7 @@ describe("react menu-link gate", () => {
 
   it("wraps the gated link under shadcn too (cross-pack)", async () => {
     const files = await generateSystemFiles(
-      SYS({ authUi: true, gate: 'requires currentUser.role == "agent"\n      ', design: "shadcn" }),
+      SYS({ authUi: true, gate: "requires currentUser.role == agent\n      ", design: "shadcn" }),
     );
     const app = find(files, "web/src/App.tsx");
     expect(app).toContain('import { useSession } from "./auth/AuthGate";');
@@ -145,13 +146,14 @@ describe("react menu-link gate", () => {
 
 const DEFAULT_NAV_SYS = (authUi: boolean, gated: boolean) => `
 system Helpdesk {
+  roles { agent }
   user { id: string role: string }
   auth { enforcement: opt, provider: keycloak  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
     context Tickets with scaffoldHandlers {
       aggregate Ticket with crudish { subject: string }
       repository Tickets for Ticket
-      ${gated ? 'policy { read Ticket requires currentUser.role == "agent" }' : ""}
+      ${gated ? "policy { read Ticket requires currentUser.role == agent }" : ""}
     }
   }
   storage primary { type: postgres }

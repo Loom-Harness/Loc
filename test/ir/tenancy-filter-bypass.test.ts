@@ -41,6 +41,7 @@ function sys(opts: {
 }): string {
   return `
 system S {
+  roles { admin }
   user { id: guid  orgId: string  role: string }
   auth { enforcement: ${opts.enforcement ?? "opt"}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   tenancy by user.orgId of Org
@@ -59,7 +60,7 @@ system S {
       from WorkOrder as w${opts.projectionIgnoring ?? ""}
       select revenue = sum(w.amount)
     }
-    policy { write Org requires currentUser.role == "admin" }
+    policy { write Org requires currentUser.role == admin }
   } }
   api Api with scaffoldApi(of: Ops)
   storage pg { type: postgres }
@@ -122,6 +123,7 @@ describe("loom.tenancy-filter-bypass — the tenancy escape hatch is loud", () =
   it("stays silent on `ignoring *` over an aggregate with no tenancy filter", async () => {
     const { errors, bypass } = await diagnose(`
 system S {
+  roles { admin }
   user { id: guid  orgId: string }
   auth { enforcement: opt  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   tenancy by user.orgId of Org

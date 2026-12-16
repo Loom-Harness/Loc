@@ -10,6 +10,7 @@
 //
 // The deployable platform is substituted per leg.
 system TenantScope {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
@@ -50,7 +51,7 @@ system TenantScope {
         }
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
   api CoreApi with scaffoldApi(of: Core)

@@ -25,6 +25,7 @@ afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
  *  under the default each is otherwise an error of its own (M-T3.19). */
 function model(gate: string, reads = true, enforcement = ""): string {
   return `system Helpdesk {
+  roles { agent }
   user { id: string role: string }
   auth {
     ${enforcement}oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
@@ -90,7 +91,7 @@ describe("the enforcement default on the node leg (`ddd generate system`)", () =
   });
 
   it("generates a GATED route under the default, and the node route denies with 403", () => {
-    const r = generate("gated-default", model('requires currentUser.role == "agent"\n        '));
+    const r = generate("gated-default", model("requires currentUser.role == agent\n        "));
     expect(r.status, r.out).toBe(0);
     expect(dispatch(r.dir)).toContain(
       'if (!(currentUser.role === "agent")) throw new ForbiddenError(',

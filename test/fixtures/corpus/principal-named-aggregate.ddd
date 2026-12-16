@@ -8,6 +8,7 @@
 // `email`).  Each such unit must bind one `User` per meaning, or that
 // backend's build fails.
 system PrincipalNamedAggregate {
+  roles { admin }
   user { id: guid  role: string }
   subdomain Accounts {
     context Accounts with scaffoldHandlers {
@@ -15,11 +16,11 @@ system PrincipalNamedAggregate {
       aggregate User with crudish {
         email: string
         role: string immutable
-        note: string mask unless currentUser.role == "admin"
+        note: string mask unless currentUser.role == admin
         promotedBy: string? immutable
         stampedRole: string managed
         operation promote() {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           role := "admin"
           promotedBy := currentUser.role
         }

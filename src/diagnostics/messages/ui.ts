@@ -360,7 +360,7 @@ export const messages = {
     `src/generator/feliz/auth-gate.ts (Feliz), src/generator/flutter/auth-gate.ts (Flutter). ` +
     `So on '${p.fw}' this \`.ddd\` validates and then CRASHES \`ddd generate system\` with a ` +
     `raw stack trace. Rewrite the gate over the claims themselves ` +
-    `(\`requires currentUser.role == "admin"\`), put the computation on the backend gate ` +
+    `(\`requires currentUser.role == admin\`), put the computation on the backend gate ` +
     `(\`operation … requires\`, which is the enforcing half anyway), or host this ui on ` +
     `Phoenix LiveView, whose page gate goes through the general HEEx expression renderer.`,
 

@@ -172,6 +172,7 @@ function ownedWitness(framework: string, spec: OwnedSpec): string {
   deployable web { platform: ${host}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api }${spec.auth ? ", auth: ui" : ""} }`;
   return `
 system W {
+  roles { hr agent manager admin }
   ${spec.auth ? "user { id: string  role: string }" : ""}
   subdomain Sales {
     context Orders with scaffoldHandlers {
@@ -311,11 +312,12 @@ const knobWitness = (platform: string, kind: string, knob: string): string =>
 /** An aggregate with a masked field and one sink of it (`aggBody` / `ctxExtra`). */
 const maskSinkWitness = (platform: string, aggBody: string, ctxExtra = ""): string => `
 system S {
+  roles { hr }
   user { id: string  role: string }
   subdomain M { context C {
     aggregate P with crudish {
       name: string
-      ssn: string mask unless currentUser.role == "hr"
+      ssn: string mask unless currentUser.role == hr
       ${aggBody}
     }
     repository Ps for P
@@ -354,6 +356,7 @@ system Bank {
 /** A `Note` aggregate carrying `ops`, served on `platform`. */
 const noteWitness = (platform: string, ops: string, auth = false): string => `
 system W {
+  roles { hr agent manager admin }
   ${auth ? "user { id: guid  role: string }" : ""}
   subdomain D { context Sales with scaffoldHandlers {
     aggregate Note with crudish {
@@ -374,13 +377,14 @@ const BACKEND_WITNESSES: Readonly<Record<BackendConstruct, (platform: string) =>
   // An event-sourced aggregate whose create carries a `requires`.
   "stmt:requires@event-sourced-create": (platform) => `
 system W {
+  roles { agent }
   subdomain Core {
     context Main with scaffoldHandlers {
       event Opened { thing: Thing id, label: string }
       aggregate Thing persistedAs: eventLog {
         label: string
         create open(label: string) {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           emit Opened { thing: id, label: label }
         }
         apply(e: Opened) { label := e.label }
@@ -399,6 +403,7 @@ system W {
   // The issue-#3969 shape: a bulk read feeding a mutation under `deny write`.
   "effect:mutate-held-row@command-body": (platform) => `
 system W {
+  roles { hr agent manager admin }
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
@@ -431,16 +436,17 @@ system W {
   // A shareable state aggregate: its share aggregate, grantee rules and gate.
   "capability:shareable@aggregate": (platform) => `
 system W {
+  roles { manager admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
     context Main with scaffoldHandlers {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       aggregate Doc with tenantOwned, shareable, crudish { title: string }
-      policy { allow share on Doc when currentUser.role == "manager" }
+      policy { allow share on Doc when currentUser.role == manager }
       repository Orgs for Org { }
       repository Docs for Doc { }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
   api MainApi with scaffoldApi(of: Core)
@@ -452,6 +458,7 @@ system W {
   // An event-sourced aggregate whose stream carries its tenant.
   "capability:tenantOwned@event-sourced": (platform) => `
 system W {
+  roles { hr agent manager admin }
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
@@ -531,6 +538,7 @@ system Bk {
   // A projection on another deployable reading a shareable aggregate's table.
   "read:shareable-off-host@deployable": (platform) => `
 system W {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
@@ -538,7 +546,7 @@ system W {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       aggregate Doc with tenantOwned, shareable, crudish { title: string }
       repository Docs for Doc { }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
     context B with scaffoldHandlers {
       projection DocCount {
@@ -556,6 +564,7 @@ system W {
 `,
   "call:auth-required-api@resource": (platform) => `
 system S {
+  roles { hr agent manager admin }
   user { id: string  role: string }
   subdomain Net { context Orgs with scaffoldHandlers { aggregate Org with crudish { name: string }  repository Orgs for Org { } } }
   subdomain Shop { context Sales with scaffoldHandlers {
@@ -601,6 +610,7 @@ system T {
   // A relational aggregate persisting a reference to a tenantOwned target.
   "reference:tenant-owned@state": (platform) => `
 system R {
+  roles { hr agent manager admin }
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
@@ -623,6 +633,7 @@ system R {
   // The same reference held in a jsonb document.
   "reference:tenant-owned@non-relational": (platform) => `
 system R {
+  roles { hr agent manager admin }
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
@@ -644,6 +655,7 @@ system R {
 `,
   "derived:reads-masked-field@aggregate": (platform) => `
 system F5 {
+  roles { hr agent manager admin }
   user { id: guid  permissions: string[] }
   subdomain Core {
     permissions { pii }
@@ -664,9 +676,10 @@ system F5 {
 `,
   "criterion:reads-masked-field@context": (platform) => `
 system M {
+  roles { hr }
   user { id: guid  role: string }
   subdomain Core { context C with scaffoldHandlers {
-    aggregate Driver with crudish { name: string  ssn: string mask unless currentUser.role == "hr" }
+    aggregate Driver with crudish { name: string  ssn: string mask unless currentUser.role == hr }
     repository Drivers for Driver
     criterion BySsn(s: string) of Driver = this.ssn == s
     queryHandler GetDriverBySsn(s: string): Driver {
@@ -807,7 +820,7 @@ system S {
           recompute()
         }
         private operation recompute() {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           text := "r"
         }`,
       true,

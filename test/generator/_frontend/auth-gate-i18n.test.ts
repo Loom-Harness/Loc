@@ -9,6 +9,7 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const SYS = (platform: "flutter" | "feliz", auth: string) => `
 system Helpdesk {
+  roles { admin }
   user { id: string  role: string }
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
@@ -31,7 +32,7 @@ system Helpdesk {
     }
     page Admin {
       route: "/admin"
-      ${auth ? 'requires currentUser.role == "admin"' : ""}
+      ${auth ? "requires currentUser.role == admin" : ""}
       body: Stack { Heading { "Admin", level: 1 } }
     }
   }

@@ -1,4 +1,5 @@
 system Fixture {
+  roles { manager }
   user { name: string  role: string }
   subdomain Fixture {
 
@@ -13,7 +14,7 @@ system Fixture {
     criterion InRegion(rgn: string) of Customer = region == rgn
     criterion Matchy of Customer = name.matches("x")
     criterion Mine(owner: string) of Customer = currentUser.name == owner
-    criterion IsManager of bool = currentUser.role == "manager"
+    criterion IsManager of bool = currentUser.role == manager
   }
 
   }

@@ -11,13 +11,14 @@ import { generateSystemFiles } from "../_helpers/index.js";
 
 const DDD = `
 system SortShop {
+  roles { admin }
   user { id: string  role: string }
   subdomain Sales { context Orders with scaffoldHandlers {
     enum Tier { Gold, Silver }
     aggregate Customer with versioned, crudish {
       name: string
       tier: Tier
-      salary: money mask unless currentUser.role == "admin"
+      salary: money mask unless currentUser.role == admin
       joined: datetime
       ownerRef: Customer id?
       active: bool

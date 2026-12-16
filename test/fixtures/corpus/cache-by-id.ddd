@@ -10,6 +10,7 @@
 //               and role.
 //   * `Org`   — the tenant registry; it serves no routes here.
 system CacheById {
+  roles { manager clerk }
   user { id: string  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
@@ -21,7 +22,7 @@ system CacheById {
       }
       aggregate Item with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
         name: string
-        cost: int mask unless currentUser.role == "manager"
+        cost: int mask unless currentUser.role == manager
         create(name: string, cost: int) {
           name := name
           cost := cost
@@ -41,8 +42,8 @@ system CacheById {
         }
       }
       policy {
-        allow local on Note when currentUser.role == "manager"
-        allow own on Note when currentUser.role == "clerk"
+        allow local on Note when currentUser.role == manager
+        allow own on Note when currentUser.role == clerk
       }
     }
   }

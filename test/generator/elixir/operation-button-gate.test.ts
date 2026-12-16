@@ -24,7 +24,7 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helper
 function system(opts: { auth: boolean; gate?: string }): string {
   const authBits = opts.auth ? "  user { id: string  role: string }\n" : "";
   const deployAuth = opts.auth ? "    auth: required\n" : "";
-  const gateClause = opts.gate ?? 'requires currentUser.role == "manager"';
+  const gateClause = opts.gate ?? "requires currentUser.role == manager";
   return `
 system Acme {
 ${authBits}  subdomain Sales {

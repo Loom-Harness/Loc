@@ -668,8 +668,8 @@ Reach = the union of the levels whose `when` admits the caller, else `local`
 
 ```ddd
 policy {
-  allow crossTenant on Customer when currentUser.role == "admin"   // admins read every org's customers
-  allow crossTenant on Tags when currentUser.role == "admin"       // …and every org's rows of the Tags fold
+  allow crossTenant on Customer when currentUser.role == admin   // admins read every org's customers
+  allow crossTenant on Tags when currentUser.role == admin       // …and every org's rows of the Tags fold
 }
 ```
 
@@ -762,9 +762,9 @@ context Catalog {
     allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId
     allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId && s.write
     allow on Product as p where SharedWithMe(p)   // products follow their category
-    allow local on Note when currentUser.role == "manager"
-    allow own on Note when currentUser.role == "clerk"
-    allow local on Note as n when currentUser.role == "reviewer" where n.body != "draft"
+    allow local on Note when currentUser.role == manager
+    allow own on Note when currentUser.role == clerk
+    allow local on Note as n when currentUser.role == reviewer where n.body != "draft"
   }
 }
 ```
@@ -1005,8 +1005,8 @@ registry is hosted.
 aggregate Org with crudish { name: string  implements tenantRegistry }
 aggregate AccessRecord with tenantOwned, accessRecord { }
 policy {
-  allow crossTenant on Org when currentUser.role == "support"
-  read AccessRecord requires currentUser.role == "admin" || currentUser.role == "support"
+  allow crossTenant on Org when currentUser.role == support
+  read AccessRecord requires currentUser.role == admin || currentUser.role == support
 }
 ```
 

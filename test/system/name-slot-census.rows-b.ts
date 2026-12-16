@@ -34,6 +34,7 @@ const page = (props: string, body = 'Stack { Text { "hi" } }'): string =>
 /** The share-aggregate row-rule skeleton the `allow <verb> on …` fixture rides. */
 const rowRule = (rule: string): string => `
 system S {
+  roles { manager }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
@@ -46,7 +47,7 @@ system S {
         ${rule}
         allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId
       }
-      policy { write Org requires currentUser.role == "manager" }
+      policy { write Org requires currentUser.role == manager }
     }
   }
 }`;
@@ -169,6 +170,7 @@ system S {
     fixture: fx(
       `
 system S {
+  roles { manager }
   user { id: guid  role: string }
   subdomain D { context Vault with scaffoldHandlers {
     aggregate Secret { body: string }

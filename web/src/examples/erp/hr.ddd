@@ -46,11 +46,11 @@ subdomain People {
     aggregate Employee with auditable, softDeletable, softDelete, tenantScoped {
       tenantId: string
       name: PersonName
-      email: string sensitive(pii) check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == "hr"
-      phone: string? sensitive(pii) mask unless currentUser.role == "hr"
+      email: string sensitive(pii) check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == hr
+      phone: string? sensitive(pii) mask unless currentUser.role == hr
       departmentRef: Department id
       status: EmployeeStatus = Active
-      salary: money sensitive(pii) check salaryCannotBeNegative: salary >= 0 mask unless currentUser.role == "hr"
+      salary: money sensitive(pii) check salaryCannotBeNegative: salary >= 0 mask unless currentUser.role == hr
 
       invariant tenantIsRequired: tenantId.length > 0
       derived display: string = name.display
@@ -58,14 +58,14 @@ subdomain People {
       // `requires` (403, gates the caller) vs `precondition` (400, gates
       // the state).  currentUser + permissions.<name> resolve here.
       operation promote(newSalary: money) {
-        requires currentUser.role == "hr"
+        requires currentUser.role == hr
               || currentUser.permissions.contains(permissions.employeesManage)
         precondition onlyActiveEmployeesCanBePromoted: status == Active
         precondition newSalaryMustExceedCurrentSalary: newSalary > salary
         salary := newSalary
       }
       operation terminate() {
-        requires currentUser.role == "hr"
+        requires currentUser.role == hr
         precondition employeeCannotAlreadyBeTerminated: status != Terminated
         status := Terminated
       }

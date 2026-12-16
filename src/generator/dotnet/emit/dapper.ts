@@ -1126,7 +1126,7 @@ export function whereToSql(e: ExprIR, sqlCtx?: WhereSqlCtx): string {
     const idCol = sqlIdent("id");
     return selfScope.idOnLeft ? `(${idCol} = ${claimParam})` : `(${claimParam} = ${idCol})`;
   }
-  // A principal term (`currentUser.role == "agent"`) reads no column: it is
+  // A principal term (`currentUser.role == agent`) reads no column: it is
   // decided in C# against the principal (Loom null semantics, which a SQL
   // `@claim <> 'agent'` over a null claim would not give) and bound as ONE
   // boolean parameter — see `collectFilterPrincipalRefs`.

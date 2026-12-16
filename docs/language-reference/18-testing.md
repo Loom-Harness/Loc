@@ -391,9 +391,9 @@ The stale write answers 409 with the `detail` `"Note <id> was modified by anothe
 ```ddd
 aggregate Ticket with crudish {
   title: string
-  note: string mask unless currentUser.roles.contains("admin")
+  note: string mask unless currentUser.roles.contains(admin)
   status: string immutable
-  operation close() requires currentUser.role == "agent" { status := "closed" }
+  operation close() requires currentUser.role == agent { status := "closed" }
 }
 
 test e2e "a viewer sees the note redacted and cannot close" against d as { role: "agent", roles: ["admin"] } {

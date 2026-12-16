@@ -1,5 +1,6 @@
 
 system Cached {
+  roles { manager admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
@@ -7,9 +8,9 @@ system Cached {
       aggregate Org with crudish { name: string }
       aggregate Item with tenantOwned, crudish {
         name: string
-        cost: int mask unless currentUser.role == "manager"
+        cost: int mask unless currentUser.role == manager
       }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
   api CatalogApi with scaffoldApi(of: Core)

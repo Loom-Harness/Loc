@@ -16,7 +16,6 @@ type GateRule = { name: unknown; verb: unknown; aggregate: unknown };
 export const segments = [
   "policy",
   "auth",
-  "permission",
   "requires",
   "mask",
   "sensitive",
@@ -66,15 +65,6 @@ export const messages = {
   "loom.user-visible-concat": (p: { type: unknown }) =>
     `String concatenation in a user-visible '${p.type}' slot won't translate to languages with different word order, plural rules, or formatting. ` +
     'Use a backtick template interpolation — e.g. `Order {order.id}` rather than "Order " + order.id.',
-
-  // ----------------------------------------------------------------------
-  // src/language/validators/permissions.ts
-  // ----------------------------------------------------------------------
-  "loom.permission-implies-self": (p: { name: unknown }) =>
-    `permission '${p.name}' cannot 'implies' itself.`,
-  "loom.permission-implies-unknown": (p: { name: unknown; target: unknown; subName: unknown }) =>
-    `permission '${p.name}' implies '${p.target}', which is not a permission declared ` +
-    `in subdomain '${p.subName}'. Declare it in a 'permissions { … }' block, or fix the name.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/policy-fn.ts

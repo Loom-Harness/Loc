@@ -13,13 +13,14 @@ import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS = ["node", "dotnet", "python", "java", "elixir"] as const;
-const GATE = 'currentUser.role == "agent"';
+const GATE = "currentUser.role == agent";
 
 const SRC = (
   platform: string,
   opts: { policy?: boolean; body?: string; extra?: string; orderWith?: string } = {},
 ) => `
   system Shop {
+    roles { agent clerk }
     user { id: guid  role: string }
     subdomain Sales {
       context Shop with scaffoldHandlers {
@@ -91,7 +92,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
           return xs.count
         }`;
     const { ctx } = await ctxIR(
-      SRC("node", { policy: false, extra: wf(' requires currentUser.role == "clerk"') }),
+      SRC("node", { policy: false, extra: wf(" requires currentUser.role == clerk") }),
     );
     const stmts = ctx.queryHandlers?.find((q) => q.name === "TrackCount")?.statements ?? [];
     expect(stmts[0]?.kind === "requires" && stmts[0].readGateOf).toBe("Track");
@@ -115,7 +116,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
           return xs.count
         }`;
     const { ctx } = await ctxIR(
-      SRC("node", { policy: false, extra: proj(' requires currentUser.role == "clerk"') }),
+      SRC("node", { policy: false, extra: proj(" requires currentUser.role == clerk") }),
     );
     const stmts = ctx.queryHandlers?.find((q) => q.name === "BoardCount")?.statements ?? [];
     expect(stmts[0]?.kind === "requires" && stmts[0].readGateOf).toBe("Board");
@@ -129,7 +130,9 @@ describe("handler read gates — IR (phase ⑥)", () => {
     const { ctx } = await ctxIR(SRC("node"));
     const first = ctx.queryHandlers?.find((q) => q.name === "GetOrderByCode")?.statements[0];
     expect(first?.kind).toBe("requires");
-    expect(first?.kind === "requires" && first.source).toBe(`read Order requires ${GATE}`);
+    expect(first?.kind === "requires" && first.source).toBe(
+      'read Order requires currentUser.role == "agent"',
+    );
   });
 
   it("leaves a handler over an ungated aggregate alone (negative)", async () => {
@@ -175,7 +178,9 @@ describe("handler read gates — IR (phase ⑥)", () => {
     ).toBeTruthy();
     const first = h?.statements[0];
     expect(first?.kind).toBe("requires");
-    expect(first?.kind === "requires" && first.source).toBe(`read Order requires ${GATE}`);
+    expect(first?.kind === "requires" && first.source).toBe(
+      'read Order requires currentUser.role == "agent"',
+    );
   });
 
   it("gates a commandHandler that reads", async () => {

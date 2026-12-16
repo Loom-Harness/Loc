@@ -18,6 +18,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const FIXTURE = `
 system AuthArray {
+  roles { admin }
   user { id: string role: string permissions: string[] }
   subdomain S {
     context C with scaffoldHandlers {
@@ -26,7 +27,7 @@ system AuthArray {
         tags: string[]?
         active: bool
         operation deactivate() {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           active := false
         }
         // A DOMAIN-tier test can no longer assert the authorization gate: the

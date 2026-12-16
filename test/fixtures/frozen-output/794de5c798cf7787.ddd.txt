@@ -1,4 +1,5 @@
 system PD {
+  roles { admin }
   user { id: guid  role: string  tenantId: string }
 
   tenancy by user.tenantId of Org
@@ -29,7 +30,7 @@ system PD {
         implements tenantRegistry
       }
       repository Orgs for Org { }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
   api MainApi with scaffoldApi(of: Core) {

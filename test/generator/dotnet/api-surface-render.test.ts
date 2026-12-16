@@ -32,6 +32,7 @@ import { buildLoomModel } from "../../_helpers/ir.js";
  *  a `requires`-gated ABSENCE-union find. */
 const SOURCE = `
 system P {
+  roles { admin }
   subdomain D {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish {
@@ -41,7 +42,7 @@ system P {
       }
       repository Orders for Order { }
       criterion OrdersByCode(code: string) of Order = this.code == code
-      policy { read Order requires currentUser.role == "admin" }
+      policy { read Order requires currentUser.role == admin }
     }
   }
   user { id: string  role: string }

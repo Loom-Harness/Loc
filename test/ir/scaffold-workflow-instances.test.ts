@@ -138,13 +138,14 @@ describe("the scaffolded pages inherit the gate their route is guarded by", () =
   // route's) stays visible to a principal the backend refuses.
   const GATED = `
     system Demo {
+      roles { agent supervisor }
       user { id: guid  role: string }
       subdomain Sales {
         context Orders {
           aggregate Order with crudish { subject: string }
           repository Orders for Order
-          policy { read Order requires currentUser.role == "agent" }
-          workflow Fulfillment requires currentUser.role == "supervisor" {
+          policy { read Order requires currentUser.role == agent }
+          workflow Fulfillment requires currentUser.role == supervisor {
             orderId: Order id
             stage: string
             create(o: Order id) { orderId := o  stage := "open" }

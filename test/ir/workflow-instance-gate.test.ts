@@ -24,6 +24,7 @@ import { parseString } from "../_helpers/parse.js";
 
 const SYSTEM = (opts: { gate?: string; enforcement?: string; stateless?: boolean }): string => `
 system Shop {
+  roles { clerk }
   user { id: string  role: string }
   ${opts.enforcement ? `auth { enforcement: ${opts.enforcement} }` : ""}
   subdomain Sales {
@@ -34,7 +35,7 @@ system Shop {
         ${opts.stateless ? "" : "orderId: Order id"}
         stage: string
         create start(order: Order id) {
-          requires currentUser.role == "clerk"
+          requires currentUser.role == clerk
           ${opts.stateless ? "" : "orderId := order"}
           stage := "started"
         }
@@ -66,7 +67,7 @@ describe("workflow instance-read gate — the currentUser-only rule", () => {
   it("accepts a currentUser gate", async () => {
     expect(
       await diags(
-        SYSTEM({ gate: ' requires currentUser.role == "supervisor"' }),
+        SYSTEM({ gate: " requires currentUser.role == supervisor" }),
         "loom.workflow-gate-not-current-user",
       ),
     ).toEqual([]);
@@ -103,7 +104,7 @@ describe("workflow instance reads under denyByDefault", () => {
 
   it("is satisfied by the header gate", async () => {
     const errs = await diags(
-      SYSTEM({ enforcement: "denyByDefault", gate: ' requires currentUser.role == "supervisor"' }),
+      SYSTEM({ enforcement: "denyByDefault", gate: " requires currentUser.role == supervisor" }),
       "loom.default-deny-ungated",
     );
     expect(errs.some((m) => m.includes("instance reads"))).toBe(false);

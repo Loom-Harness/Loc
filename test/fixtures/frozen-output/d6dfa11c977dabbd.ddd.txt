@@ -1,4 +1,5 @@
 system S {
+  roles { hr }
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
@@ -13,7 +14,7 @@ system S {
         operation rename(name: string) { name := name }
       }
       repository Employees for Employee
-      policy { read Employee requires currentUser.role == "hr" }
+      policy { read Employee requires currentUser.role == hr }
     }
   }
   ui W with scaffold(contexts: [C]) { }

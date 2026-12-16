@@ -11,6 +11,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string): string => `
 system Mem {
+  roles { admin }
   user { id: string  tenantId: string  email: string? }
   tenancy by user.tenantId of Org
   subdomain Core {
@@ -20,7 +21,7 @@ system Mem {
       policy Readers(): bool = currentUser.email != null
       aggregate Member with tenantOwned, tenantMembership(profileReaders: Readers) {
         operation rename(to: string) {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           name := to
         }
       }

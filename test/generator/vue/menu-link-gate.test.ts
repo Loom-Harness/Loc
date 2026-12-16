@@ -13,6 +13,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SYS = (opts: { authUi: boolean; menu: boolean; external?: boolean }) =>
   `
 system Helpdesk {
+  roles { agent }
   user { id: string role: string }
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
@@ -27,7 +28,7 @@ system Helpdesk {
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp${opts.menu ? "" : " with scaffold(subdomains: [Support])"} {
     framework: vue
-    page Secret { route: "/secret" requires currentUser.role == "agent" body: Heading { "secret" } }
+    page Secret { route: "/secret" requires currentUser.role == agent body: Heading { "secret" } }
     page Public { route: "/public" body: Heading { "public" } }
     ${
       opts.menu

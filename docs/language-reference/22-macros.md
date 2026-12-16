@@ -461,7 +461,7 @@ Over a `retrieval`, the retrieval's `where` filters the page and its `sort:` is 
 context Catalog with scaffoldPaged(of: Cheapest, requires: Staff) {
   aggregate Product { name: string  price: money }
   repository Products for Product { }
-  policy Staff(): bool = currentUser.role == "staff"
+  policy Staff(): bool = currentUser.role == staff
   criterion Named(needle: string) of Product = this.name == needle
   retrieval Cheapest(needle: string) of Product { where Named(needle)  sort: [price asc] }
 }

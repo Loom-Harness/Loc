@@ -43,6 +43,7 @@ const reads = (agg: string, gate = "requires true"): string =>
 function sys(opts: { enforcement: string; authRequired: boolean; gate: string }): string {
   return `
 system Helpdesk {
+  roles { agent admin }
   user { id: string role: string }
   auth { enforcement: ${opts.enforcement} }
   subdomain S {
@@ -77,7 +78,7 @@ describe("default-deny enforcement", () => {
       sys({
         enforcement: "denyByDefault",
         authRequired: true,
-        gate: 'requires currentUser.role == "agent"\n        ',
+        gate: "requires currentUser.role == agent\n        ",
       }),
     );
     expect(errs).toEqual([]);
@@ -110,6 +111,7 @@ describe("default-deny enforcement", () => {
   function commandSys(gate: string, findGate = ""): string {
     return `
 system Helpdesk {
+  roles { agent admin }
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
@@ -135,8 +137,8 @@ system Helpdesk {
 `;
   }
 
-  const OP_GATE = 'requires currentUser.role == "agent"\n        ';
-  const FIND_GATE = 'requires currentUser.role == "agent" ';
+  const OP_GATE = "requires currentUser.role == agent\n        ";
+  const FIND_GATE = "requires currentUser.role == agent ";
 
   it("rejects an ungated public create under denyByDefault", async () => {
     const errs = await denyErrors(commandSys(""));
@@ -165,6 +167,7 @@ system Helpdesk {
     // decision 2026-10-11), then an error.
     const src = (repoBody: string): string => `
 system Helpdesk {
+  roles { agent admin }
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
@@ -210,6 +213,7 @@ system Helpdesk {
   function projectionSys(foldedGate: string, queryGate: string): string {
     return `
 system Helpdesk {
+  roles { agent admin }
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
@@ -238,7 +242,7 @@ system Helpdesk {
 `;
   }
 
-  const PROJ_GATE = 'requires currentUser.role == "agent" ';
+  const PROJ_GATE = "requires currentUser.role == agent ";
 
   it("rejects an ungated FOLDED projection under denyByDefault", async () => {
     // `/projections/ticket_book` and `/projections/ticket_book/{key}` publish
@@ -291,6 +295,7 @@ function handlerSys(opts: { gate: string; extern: boolean }): string {
       }`;
   return `
 system Shop {
+  roles { agent }
   auth { enforcement: denyByDefault }
   user { id: string  role: string }
   subdomain Sales {
@@ -298,7 +303,7 @@ system Shop {
       aggregate Order {
         code: string
         status: string
-        operation cancel() requires currentUser.role == "agent" { status := "cancelled" }
+        operation cancel() requires currentUser.role == agent { status := "cancelled" }
       }
       repository Orders for Order { ${reads("Order")} }
 ${handler}
@@ -329,7 +334,7 @@ describe("default-deny — route-bound explicit handlers", () => {
 
   it("accepts a route-bound commandHandler whose body declares a gate", async () => {
     const errs = await denyErrors(
-      handlerSys({ gate: 'requires currentUser.role == "agent"', extern: false }),
+      handlerSys({ gate: "requires currentUser.role == agent", extern: false }),
     );
     expect(errs.join("\n")).not.toContain("CancelOrder");
   });
@@ -350,7 +355,7 @@ describe("default-deny — route-bound explicit handlers", () => {
 
   it("accepts an `extern` handler whose gates-only body declares a gate", async () => {
     const errs = await denyErrors(
-      handlerSys({ gate: 'requires currentUser.role == "agent"', extern: true }),
+      handlerSys({ gate: "requires currentUser.role == agent", extern: true }),
     );
     expect(errs.join("\n")).not.toContain("CancelOrder");
   });
@@ -362,6 +367,7 @@ describe("default-deny — route-bound explicit handlers", () => {
 function externOpSys(gate: string): string {
   return `
 system P {
+  roles { agent admin }
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: env("OIDC_ISSUER") clientId: "p" audience: "p-api" } }
   subdomain S {
@@ -425,6 +431,7 @@ describe("an event-sourced create under denyByDefault", () => {
   function esSys(gate: string): string {
     return `
 system Ledger {
+  roles { agent admin }
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
@@ -488,7 +495,7 @@ system Ledger {
     // The other half of the same fact: the gate is both REQUIRED and ACCEPTED
     // there, so the elixir model is satisfiable in the ordinary way.
     const diags = await allDiags(
-      esSys('requires currentUser.role == "admin" ').replace(
+      esSys("requires currentUser.role == admin ").replace(
         "platform: node",
         "platform: elixir design: coreComponents",
       ),
@@ -500,7 +507,7 @@ system Ledger {
     // The other side of the vice, unchanged: the refusal is right — the ES
     // create body renders into a domain `_init` with no principal in scope.
     // Downgrading the default-deny arm must not have downgraded THIS.
-    const diags = await allDiags(esSys('requires currentUser.role == "admin" '));
+    const diags = await allDiags(esSys("requires currentUser.role == admin "));
     const codes = diags.filter((x) => x.severity === "error").map((x) => x.code);
     expect(codes).toContain("loom.target-unsupported");
   });
@@ -511,6 +518,7 @@ system Ledger {
     // not to "a create".
     const diags = await allDiags(`
 system Ledger {
+  roles { agent admin }
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
@@ -542,6 +550,7 @@ describe("the lifecycle arm of `loom.default-deny-ungated` names the POSITION", 
     // to "the posture is unsatisfiable".
     const errs = await denyErrors(`
 system Helpdesk {
+  roles { agent admin }
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
@@ -574,6 +583,7 @@ system Helpdesk {
 describe("default-deny — scaffolded handlers defer to the aggregate gate", () => {
   const scaffolded = (gate: string): string => `
 system Shop {
+  roles { agent admin }
   auth { enforcement: denyByDefault }
   user { id: string  role: string }
   subdomain Sales {

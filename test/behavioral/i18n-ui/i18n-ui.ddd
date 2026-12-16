@@ -13,6 +13,7 @@
 // The backend registers its dev-stub verifier, so `x-dev-claims` picks the
 // principal; no IdP, nothing mocked.
 system Ledgerfront {
+  roles { admin }
   user { id: string  role: string }
 
   subdomain Billing {
@@ -44,7 +45,7 @@ system Ledgerfront {
 
   ui WebApp {
     api B: BillingApi
-    page Admin { route: "/admin" requires currentUser.role == "admin" body: Heading { "Admin Area" } }
+    page Admin { route: "/admin" requires currentUser.role == admin body: Heading { "Admin Area" } }
     page Price {
       route: "/price"
       title: "Pricing"

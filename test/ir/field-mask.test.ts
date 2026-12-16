@@ -12,6 +12,7 @@ import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const sys = (fieldClause: string, plat = "node") => `system S {
+  roles { admin }
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
@@ -73,6 +74,7 @@ describe("field mask — IR gates", () => {
 
   it("rejects a masked aggregate as a query-time projection source (would leak)", async () => {
     const src = `system S {
+  roles { admin }
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
@@ -105,11 +107,11 @@ describe("field mask — IR gates", () => {
   const joinSystem = (opts: { plat?: string; partMask?: boolean; sibling?: boolean } = {}) => {
     const customer = `aggregate Customer with crudish {
         name: string
-        ssn: string mask unless currentUser.role == "admin"${
+        ssn: string mask unless currentUser.role == admin${
           opts.partMask
             ? `
         contains notes: Note[]
-        entity Note { body: string mask unless currentUser.role == "admin" }`
+        entity Note { body: string mask unless currentUser.role == admin }`
             : ""
         }
       }`;
@@ -138,6 +140,7 @@ describe("field mask — IR gates", () => {
   resource st { for: C, kind: state, use: db }`
       : "resource st { for: C, kind: state, use: db }";
     return `system S {
+  roles { admin }
   user { id: string  role: string }
   subdomain M {
     ${contexts}
@@ -197,6 +200,7 @@ describe("field mask — IR gates", () => {
   // value into a folded read model reached exactly the same cleartext row on
   // all five backends, with no unusual syntax and a clean `ddd parse`.
   const foldSystem = (emitFields: string) => `system S {
+  roles { admin }
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }

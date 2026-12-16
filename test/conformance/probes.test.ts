@@ -280,6 +280,7 @@ describe("deny-by-default", async () => {
 
 describe("an entry no caller passes", async () => {
   const src = `system S {
+  roles { agent }
   user { id: guid  role: string }
   auth {
     enforcement: denyByDefault
@@ -289,7 +290,7 @@ describe("an entry no caller passes", async () => {
     context Ops with scaffoldHandlers {
       aggregate Thing {
         name: string
-        create(name: string) { requires currentUser.role == "agent" }
+        create(name: string) { requires currentUser.role == agent }
       }
       repository Things for Thing { }
     }

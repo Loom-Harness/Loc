@@ -4,6 +4,7 @@
 // smoke boots the app and drives the role via the token, asserting the
 // server-rendered gate markup over HTTP for matching vs non-matching roles.
 system Gatekeeper {
+  roles { admin superadmin }
   user { id: string  role: string }
 
   subdomain Ops {
@@ -12,7 +13,7 @@ system Gatekeeper {
         title: string
         status: string
         operation approve() {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           status := "approved"
         }
       }
@@ -28,8 +29,8 @@ system Gatekeeper {
   ui WebApp {
     api Ops: OpsApi
     page Public { route: "/public" body: Heading { "Public" } }
-    page Admin { route: "/admin" requires currentUser.role == "admin" body: Heading { "Admin Area" } }
-    page Super { route: "/super" requires currentUser.role == "superadmin" body: Heading { "Super Area" } }
+    page Admin { route: "/admin" requires currentUser.role == admin body: Heading { "Admin Area" } }
+    page Super { route: "/super" requires currentUser.role == superadmin body: Heading { "Super Area" } }
     menu { section "Main" { link Public, link Admin, link Super } }
   }
 

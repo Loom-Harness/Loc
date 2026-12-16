@@ -111,7 +111,7 @@ function whyClause(
         "the subdomain that owns the catalogue, so the name does not resolve there and the browser " +
         "has nothing to bind it to" +
         runtime +
-        '. Compare a claim instead (`currentUser.role == "staff"`), or test membership against the ' +
+        ". Compare a claim instead (`currentUser.role == staff`), or test membership against the " +
         "runtime string directly (`currentUser.permissions.contains(" +
         (perm ? JSON.stringify(perm.runtimeString) : '"<subdomain>.<name>"') +
         ")`) — note the string form does NOT expand the `implies` closure, so list every permission " +

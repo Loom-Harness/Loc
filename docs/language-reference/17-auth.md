@@ -10,6 +10,7 @@ The single example below threads every feature in this chapter; each section exc
 
 ```ddd
 system Helpdesk {
+  roles { agent }
   user { id: string  role: string  permissions: string[]  tenantId: string }
   auth {
     provider: keycloak
@@ -33,7 +34,7 @@ system Helpdesk {
     context Support with scaffoldHandlers {
       enum TicketStatus { Open, Pending, Closed }
 
-      policy IsAgent(): bool = currentUser.role == "agent"
+      policy IsAgent(): bool = currentUser.role == agent
       policy CanClose(prio: int): bool =
         currentUser.permissions.contains(permissions.ticketsClose) && prio < 10
 
@@ -68,7 +69,7 @@ system Helpdesk {
       policy {
         allow local on Ticket
         deny on Secret
-        read Ticket requires currentUser.role == "agent"
+        read Ticket requires currentUser.role == agent
       }
     }
   }
@@ -373,6 +374,35 @@ if (!(((currentUser.permissions).includes("ops.cancel") || (currentUser.permissi
 
 `.contains(x)` is an ordinary collection op (joining `count`/`sum`/`all`/`any`/`where`/`first`/`firstOrNull`) admissible on **any** array — it renders as the host's idiomatic membership test (`.includes` / `.Contains` / `in` / `Enum.member?`).
 
+## `roles` — the role catalogue
+
+`roles { name, … }` lives at **system** scope, one block per system (`loom.roles-duplicate-block`), beside `user { … }`. Each name is a role a principal's `role` claim may hold, and each is written **bare** wherever the role is named:
+
+```ddd
+system Acme {
+  user { id: string  role: string  permissions: string[] }
+  roles {
+    admin grants [ordersCancel]
+    clerk grants [ordersRead, Sales.permissions.ordersCancel]
+    agent
+  }
+  subdomain Sales {
+    permissions { ordersRead, ordersCancel }
+    context Orders with scaffoldHandlers {
+      aggregate Order with crudish { code: string }
+      repository Orders for Order
+      policy { read Order requires currentUser.role == clerk || currentUser.role == admin }
+    }
+  }
+}
+```
+
+`grants [ … ]` lists the permissions the role carries: a bare name when exactly one subdomain declares it, `Sub.permissions.name` otherwise (`loom.role-grant-unknown`, `loom.role-grant-ambiguous`). A role is declared once (`loom.role-duplicate`).
+
+A bare name resolves against the catalogues by where it stands. Beside `currentUser.role` (`==`, `!=`) and inside `currentUser.roles.contains(…)` it is a role of the system's `roles { }`; inside `currentUser.permissions.contains(…)` it is a permission of the enclosing subdomain's `permissions { }` (outside a subdomain, the one subdomain that declares the name; `Sub.permissions.name` names another subdomain's). A role lowers to the string of its name, a permission to `<lowercase-subdomain>.<name>`, so the wire and every backend's output are those strings. A local binding or enum value of the same name shadows the catalogue entry.
+
+A name that no catalogue holds is `loom.role-unknown` / `loom.permission-unknown`. A string where a role or permission belongs — `currentUser.role == "clerk"`, `contains("ordersRead")` — is `loom.removed-string-role` / `loom.removed-string-permission`; the message names the bare spelling.
+
 ## `requires` — the authorization gate (HTTP 403)
 
 `requires <expr>` is a declarative authorization gate. Its `bool` expression may reference `currentUser`, `permissions.<name>`, parameters, `this.<field>`, named `policy` functions and criteria. Failure maps to **HTTP 403** — deliberately distinct from `precondition`'s **422**, so caller-authorization and aggregate-state-validity don't share an error class.
@@ -387,10 +417,10 @@ It is admissible in five positions, all of them **declaration headers** or a lea
 ```ddd
 operation close() requires IsAgent() || CanClose(priority) { … }   // header (post-load: sees `this` + params)
 operation reassign(to: string) { requires currentUser.permissions.contains(permissions.ticketsReassign)  … }
-policy { read Ticket requires currentUser.role == "agent" }      // every read of Ticket (see below)
-projection Backlog requires currentUser.role == "agent" { … }
-workflow Fulfil requires currentUser.role == "ops" { create open(...) requires … { … } }
-page Admin { requires currentUser.role == "admin"  … }            // client-side guard, see ch. 15
+policy { read Ticket requires currentUser.role == agent }      // every read of Ticket (see below)
+projection Backlog requires currentUser.role == agent { … }
+workflow Fulfil requires currentUser.role == ops { create open(...) requires … { … } }
+page Admin { requires currentUser.role == admin  … }            // client-side guard, see ch. 15
 ```
 
 The gate is **not domain logic and is not emitted into the aggregate**: the leading run of `requires` is hoisted out of the entity and evaluated by whatever calls it — the HTTP route, the Mediator/service handler, or the Phoenix context function. The domain method itself keeps its declared parameters and no injected principal.
@@ -480,7 +510,7 @@ On an `auth: required` deployable every route signs the caller in first, except 
 ```ddd
 policy {
   read Notice requires true                          // GET /api/notices, GET /api/notices/{id}: no sign-in
-  write Notice requires currentUser.role == "agent"  // POST …: 401 without a token, 403 for a non-agent
+  write Notice requires currentUser.role == agent  // POST …: 401 without a token, 403 for a non-agent
 }
 ```
 
@@ -493,7 +523,7 @@ An anonymous caller has no tenant, so under a `tenancy by` system such a route m
 `policy <Name>(<params>): bool = <expr>` (or `{ <expr> }`) is a **context member**: a reusable, ambient boolean authorization predicate — the named twin of an inline `requires`. It sees `currentUser`, its own parameters, `permissions.<name>`, enum values and sibling policy functions; it has **no candidate row**, so pass row fields in as arguments. The parentheses are required even for zero parameters — that is what disambiguates the function form from the `policy { … }` block.
 
 ```ddd
-policy IsAgent(): bool = currentUser.role == "agent"
+policy IsAgent(): bool = currentUser.role == agent
 policy CanClose(prio: int): bool = currentUser.permissions.contains(permissions.ticketsClose) && prio < 10
 
 operation close() requires IsAgent() || CanClose(priority) { … }
@@ -596,8 +626,8 @@ policy {
   allow read on CategoryShare as s where GranteeIsMe(s)
   allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId && s.write
   allow on Product as p where SharedWithMe(p)
-  allow local on Note when currentUser.role == "manager"
-  allow own on Note when currentUser.role == "clerk"
+  allow local on Note when currentUser.role == manager
+  allow own on Note when currentUser.role == clerk
 }
 ```
 
@@ -643,7 +673,7 @@ A share row belongs to the sharer's org; it counts only when it sits in the shar
 
 ```ddd
 aggregate Category with tenantOwned, shareable, crudish { name: string }
-policy { allow share on Category when currentUser.role == "manager" }
+policy { allow share on Category when currentUser.role == manager }
 ```
 
 ::: tabs backend
@@ -693,7 +723,7 @@ The same block holds each aggregate's **read gate**: one `read <Aggregate> requi
 ```ddd
 repository Orders for Order { }
 policy {
-  read Order requires currentUser.role == "clerk"
+  read Order requires currentUser.role == clerk
   read Product requires true          // intentionally public
 }
 ```
@@ -924,7 +954,7 @@ Declaration syntax also appears in [Systems & deployables](02-systems-and-topolo
 ```ddd
 policy {
   read Product requires true
-  write Product requires currentUser.role != "intern"
+  write Product requires currentUser.role != intern
 }
 ```
 

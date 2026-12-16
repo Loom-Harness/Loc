@@ -18,13 +18,14 @@ import { parseValid } from "../../_helpers/index.js";
 
 const system = (platform: string, body: string): string => `
 system S {
+  roles { doctor }
   user { id: string  role: string  permissions: string[] }
   subdomain Care {
     sensitivity { health }
     context Clinic with scaffoldHandlers {
       aggregate Patient with scaffoldHandlers {
         name: string
-        diagnosis: string sensitive(health) mask unless currentUser.role == "doctor"
+        diagnosis: string sensitive(health) mask unless currentUser.role == doctor
         note: string internal = ""
         create(name: string, diagnosis: string) { name := name  diagnosis := diagnosis }
         operation touch() { ${body} }

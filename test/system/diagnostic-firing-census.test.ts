@@ -612,12 +612,13 @@ const FIRING_FIXTURES: Record<string, string> = {
   // An `accessRecord` that is not `tenantOwned`: the record's tenant is the operating org.
   "loom.access-record-not-tenant-owned": `
 system S {
+  roles { support }
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M { context C with scaffoldHandlers {
     aggregate Org with crudish { name: string  implements tenantRegistry }
     aggregate Note with tenantOwned, crudish { text: string }
-    policy { allow crossTenant on Org when currentUser.role == "support"  write Org requires true }
+    policy { allow crossTenant on Org when currentUser.role == support  write Org requires true }
     aggregate Record with accessRecord { }
     policy { read Record requires true }
   } }
@@ -625,24 +626,26 @@ system S {
   // A `crossTenant` rung on the registry lets a caller switch outside its top org, and nothing records it.
   "loom.access-record-required": `
 system S {
+  roles { support }
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M { context C with scaffoldHandlers {
     aggregate Org with crudish { name: string  implements tenantRegistry }
     aggregate Note with tenantOwned, crudish { text: string }
-    policy { allow crossTenant on Org when currentUser.role == "support"  write Org requires true }
+    policy { allow crossTenant on Org when currentUser.role == support  write Org requires true }
 
   } }
 }`,
   // An `accessRecord` outside the registry's context: the gate writes it where the registry is hosted.
   "loom.access-record-wrong-context": `
 system S {
+  roles { support }
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M { context C with scaffoldHandlers {
     aggregate Org with crudish { name: string  implements tenantRegistry }
     aggregate Note with tenantOwned, crudish { text: string }
-    policy { allow crossTenant on Org when currentUser.role == "support"  write Org requires true }
+    policy { allow crossTenant on Org when currentUser.role == support  write Org requires true }
   } }
   subdomain N { context D {
     aggregate Record with tenantOwned, accessRecord { }
@@ -1428,6 +1431,7 @@ system WFN {
   // A tenant aggregate raises a `crossTenant` event.
   "loom.cross-tenant-event-raised": `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -1447,7 +1451,7 @@ system S {
         name: string
         operation ping(p: Plan id) { emit Repriced { plan: p } }
       }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
@@ -1483,6 +1487,7 @@ system RtShop {
   // A1: a `crossTenant` rung with no `when`.
   "loom.cross-tenant-rung-ungated": `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -1490,7 +1495,7 @@ system S {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow crossTenant on Doc }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
@@ -1552,10 +1557,11 @@ system P {
 
   "loom.default-deny-by-id-ungated": `
 system S {
+  roles { admin }
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain D { context Vault with scaffoldHandlers {
-    aggregate Secret { body: string  create() { requires currentUser.role == "admin" } }
+    aggregate Secret { body: string  create() { requires currentUser.role == admin } }
     repository Secrets for Secret
   } }
   api Api with scaffoldApi(of: D)
@@ -1574,6 +1580,7 @@ system S {
   // the by-id arm above is built on.
   "loom.default-deny-es-create-ungateable": `
 system S {
+  roles { admin }
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain D { context Ledger with scaffoldHandlers {
@@ -1584,7 +1591,7 @@ system S {
       apply(e: Opened) { owner := e.owner }
     }
     repository Accounts for Account
-    policy { read Account requires currentUser.role == "admin" }
+    policy { read Account requires currentUser.role == admin }
   } }
   api Api with scaffoldApi(of: D)
   storage pg { type: postgres }
@@ -1596,10 +1603,11 @@ system S {
   // Eval item 22 / ruling D5: the list read served by the injected `find all`.
   "loom.default-deny-list-ungated": `
 system S {
+  roles { admin }
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain D { context Vault with scaffoldHandlers {
-    aggregate Secret { body: string  create() { requires currentUser.role == "admin" } }
+    aggregate Secret { body: string  create() { requires currentUser.role == admin } }
   } }
   api Api with scaffoldApi(of: D)
   storage pg { type: postgres }
@@ -2301,6 +2309,7 @@ system S {
   // the clear, so a warning.
   "loom.field-mask-event-broker": `
 system S {
+  roles { hr }
   user { id: string  role: string }
   subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish {
@@ -2308,7 +2317,7 @@ system S {
       operation ping(ssn: string) { emit Pinged { p: id, ssn: ssn } }
     }
     repository Ps for P
-    event Pinged { p: P id  ssn: string mask unless currentUser.role == "hr" }
+    event Pinged { p: P id  ssn: string mask unless currentUser.role == hr }
     channel Out { carries: Pinged  delivery: queue  retention: work }
   } }
   api A with scaffoldApi(of: M)
@@ -2322,10 +2331,11 @@ system S {
   // would receive it in the clear.
   "loom.field-mask-event-channel": `
 system S {
+  roles { hr }
   user { id: string  role: string }
   subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish {
-      ssn: string mask unless currentUser.role == "hr"
+      ssn: string mask unless currentUser.role == hr
       operation ping() { emit Pinged { p: id, ssn: ssn } }
     }
     repository Ps for P
@@ -2341,11 +2351,12 @@ system S {
   // projection knows only its own masks.
   "loom.field-mask-on-part": `
 system S {
+  roles { hr }
   user { id: string  role: string }
   subdomain M { context C with scaffoldHandlers {
     aggregate T with crudish {
       contains lines: Line[]
-      entity Note { text: string  secret: bool mask unless currentUser.role == "hr" }
+      entity Note { text: string  secret: bool mask unless currentUser.role == hr }
       entity Line {
         contains notes: Note[]
         derived anySecret: bool = notes.any(n => n.secret)
@@ -2361,11 +2372,12 @@ system S {
   // A payload field has no serializer of its own: masks come from the aggregate.
   "loom.field-mask-on-payload": `
 system S {
+  roles { hr }
   user { id: string  role: string }
   subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish { name: string }
     repository Ps for P
-    response PView { name: string mask unless currentUser.role == "hr" }
+    response PView { name: string mask unless currentUser.role == hr }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -2375,9 +2387,10 @@ system S {
   // A value object has no read boundary of its own, so its field cannot be masked.
   "loom.field-mask-on-value-object": `
 system S {
+  roles { hr }
   user { id: string  role: string }
   subdomain M { context C with scaffoldHandlers {
-    valueObject Addr { city: string mask unless currentUser.role == "hr" }
+    valueObject Addr { city: string mask unless currentUser.role == hr }
     aggregate P with crudish { home: Addr }
     repository Ps for P
   } }
@@ -2388,17 +2401,18 @@ system S {
 }`,
   "loom.field-mask-principal-without-auth": deployed(`      aggregate Order {
         code: string
-        total: decimal mask unless currentUser.role == "admin"
+        total: decimal mask unless currentUser.role == admin
         create(code: string, total: decimal) { code := code  total := total }
       }`),
   // A unique key over a masked field with an ungated create: a 409 answers
   // whether a guessed hidden value exists.
   "loom.field-mask-unique-oracle": `
 system S {
+  roles { hr }
   user { id: string  role: string }
   subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish {
-      ssn: string mask unless currentUser.role == "hr"
+      ssn: string mask unless currentUser.role == hr
       unique (ssn)
     }
     repository Ps for P
@@ -2416,11 +2430,12 @@ system S {
   // the act.  The gate needs a `user {}` block for `currentUser` to resolve.
   "loom.field-mask-unsupported": `
 system S {
+  roles { admin }
   user { id: string  role: string }
   subdomain Sub { context C with scaffoldHandlers {
     aggregate Order with crudish {
       code: string
-      total: int mask unless currentUser.role == "admin"
+      total: int mask unless currentUser.role == admin
     }
     repository Orders for Order
   } }
@@ -2633,7 +2648,7 @@ system P {
   // which is the whole reason it exists.
   "loom.guard-principal-without-auth": deployed(`      aggregate Order {
         code: string
-        create(code: string) { requires currentUser.role == "admin"  code := code }
+        create(code: string) { requires currentUser.role == admin  code := code }
       }`),
   // A second handler for one record, which no route sends.
   "loom.handler-duplicate": `
@@ -3623,6 +3638,18 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
 }
 }`,
+  // A bare permission name no subdomain catalogue holds.
+  "loom.permission-unknown":
+    "system S {\n" +
+    "  user { id: string  role: string  permissions: string[] }\n" +
+    "  roles { admin  clerk grants [ordersRead] }\n" +
+    "  subdomain Sales { permissions { ordersRead }\n" +
+    "    context C with scaffoldHandlers {\n" +
+    "      aggregate Order with crudish { code: string }\n" +
+    "      repository Orders for Order\n" +
+    "      policy { read Order requires currentUser.permissions.contains(ordersWrite) }\n" +
+    "    } }\n" +
+    "}",
   "loom.persisted-table-collision": repoOnly(`    aggregate Sweep with crudish { at: datetime }
     repository Sweeps for Sweep
     event Tick { sweep: Sweep id }
@@ -3644,6 +3671,7 @@ system S {
   // A share rule whose `exists` row is not tied to the shared row's org.
   "loom.policy-cross-tenant-unanchored": `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -3654,17 +3682,18 @@ system S {
       policy {
         allow on Doc as d where exists DocShare as s where s.doc == d.id && s.grantee == currentUser.tenantId
       }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
   // Eval item 39 / ruling D9: a policy called from a context that does not declare it.
   "loom.policy-out-of-scope": `
 system S {
+  roles { admin }
   user { id: guid  role: string }
   subdomain D {
     context A with scaffoldHandlers {
-      policy IsAdmin(): bool = currentUser.role == "admin"
+      policy IsAdmin(): bool = currentUser.role == admin
       aggregate Foo { n: int  operation bump() requires IsAdmin() { n := n + 1 } }
     }
     context B with scaffoldHandlers {
@@ -3680,6 +3709,7 @@ system S {
   // `own` on an aggregate without `auditable`.
   "loom.policy-own-no-creator": `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -3687,7 +3717,7 @@ system S {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow own on Doc }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
@@ -3707,6 +3737,7 @@ system S {
   // Two read scopes that reach each other through `exists`.
   "loom.policy-row-cycle": `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -3718,27 +3749,29 @@ system S {
         allow on A as a where exists B as b where b.key == a.key
         allow on B as b where exists A as a where a.key == b.key
       }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
   // A row rule that never reads the row.
   "loom.policy-row-not-queryable": `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
     context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
-      policy { allow on Doc as d where currentUser.role == "admin" }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { allow on Doc as d where currentUser.role == admin }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
   // A row rule on a TPH concrete.
   "loom.policy-scope-inheritance-unsupported": `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -3747,13 +3780,14 @@ system S {
       abstract aggregate Doc inheritanceUsing: sharedTable with tenantOwned { title: string }
       aggregate Memo extends Doc with tenantOwned, crudish { body: string }
       policy { allow on Memo as m where m.body == currentUser.role }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
   // `allow share` on an aggregate that is not `shareable`.
   "loom.policy-share-not-shareable": `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -3761,7 +3795,7 @@ system S {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
       policy { allow share on Doc }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
@@ -3780,14 +3814,15 @@ system S {
   // A `when` that is not a claim comparison.
   "loom.policy-when-not-caller-only": `
 system S {
+  roles { a admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
     context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Doc with tenantOwned, crudish { title: string }
-      policy { allow local on Doc when currentUser.role == "a" && 1 > 0 }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { allow local on Doc when currentUser.role == a && 1 > 0 }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
@@ -4130,6 +4165,31 @@ system S {
     "  aggregate Order { code: string }\n" +
     '  retrieval ByCode of Order { where: code == "a" }\n} } }',
 
+  // The string spelling of a permission is the point of this fixture, so keep it as written.
+  "loom.removed-string-permission":
+    "system S {\n" +
+    "  user { id: string  role: string  permissions: string[] }\n" +
+    "  roles { admin  clerk grants [ordersRead] }\n" +
+    "  subdomain Sales { permissions { ordersRead }\n" +
+    "    context C with scaffoldHandlers {\n" +
+    "      aggregate Order with crudish { code: string }\n" +
+    "      repository Orders for Order\n" +
+    '      policy { read Order requires currentUser.permissions.contains("ordersRead") }\n' +
+    "    } }\n" +
+    "}",
+  // Likewise the string role.
+  "loom.removed-string-role":
+    "system S {\n" +
+    "  user { id: string  role: string  permissions: string[] }\n" +
+    "  roles { admin  clerk grants [ordersRead] }\n" +
+    "  subdomain Sales { permissions { ordersRead }\n" +
+    "    context C with scaffoldHandlers {\n" +
+    "      aggregate Order with crudish { code: string }\n" +
+    "      repository Orders for Order\n" +
+    '      policy { read Order requires currentUser.role == "clerk" }\n' +
+    "    } }\n" +
+    "}",
+
   // The `|` union spelling is the point of this fixture, so keep it as written.
   "loom.removed-union-bar":
     "system S { subdomain M { context C {\n" +
@@ -4349,12 +4409,13 @@ system S {
   // A workflow body reading a resource its policy gates.
   "loom.resource-read-gate-placement": `
 system S {
+  roles { agent }
   user { id: string  role: string }
   subdomain D {
     context C with scaffoldHandlers {
       aggregate N with crudish { t: string }
       repository Ns for N
-      policy { read jobs requires currentUser.role == "agent" }
+      policy { read jobs requires currentUser.role == agent }
       workflow Peek {
         create(t: string) {
           let s = jobs.stats()
@@ -4384,6 +4445,65 @@ system S {
   // Every other callable with a declared result type: an operation here; the
   // domain-service operation and handler arms share the check.
   "loom.return-type-mismatch": orderOps('operation bad(): int { return "x" }'),
+
+  // A role declared twice.
+  "loom.role-duplicate":
+    "system S {\n" +
+    "  user { id: string  role: string  permissions: string[] }\n" +
+    "  roles { admin  admin }\n" +
+    "  subdomain Sales { permissions { ordersRead }\n" +
+    "    context C with scaffoldHandlers {\n" +
+    "      aggregate Order with crudish { code: string }\n" +
+    "      repository Orders for Order\n" +
+    "    } }\n" +
+    "}",
+  // A bare grant two subdomains declare.
+  "loom.role-grant-ambiguous":
+    "system S {\n" +
+    "  user { id: string  role: string  permissions: string[] }\n" +
+    "  roles { admin grants [ordersRead] }\n" +
+    "  subdomain Sales { permissions { ordersRead }\n" +
+    "    context C with scaffoldHandlers {\n" +
+    "      aggregate Order with crudish { code: string }\n" +
+    "      repository Orders for Order\n" +
+    "    } }\n" +
+    "  subdomain Billing { permissions { ordersRead } }\n" +
+    "}",
+  // A grant no subdomain catalogue declares.
+  "loom.role-grant-unknown":
+    "system S {\n" +
+    "  user { id: string  role: string  permissions: string[] }\n" +
+    "  roles { admin grants [ordersWrite] }\n" +
+    "  subdomain Sales { permissions { ordersRead }\n" +
+    "    context C with scaffoldHandlers {\n" +
+    "      aggregate Order with crudish { code: string }\n" +
+    "      repository Orders for Order\n" +
+    "    } }\n" +
+    "}",
+  // A bare role the `roles { }` catalogue does not hold.
+  "loom.role-unknown":
+    "system S {\n" +
+    "  user { id: string  role: string  permissions: string[] }\n" +
+    "  roles { admin  clerk grants [ordersRead] }\n" +
+    "  subdomain Sales { permissions { ordersRead }\n" +
+    "    context C with scaffoldHandlers {\n" +
+    "      aggregate Order with crudish { code: string }\n" +
+    "      repository Orders for Order\n" +
+    "      policy { read Order requires currentUser.role == superuser }\n" +
+    "    } }\n" +
+    "}",
+  // A second `roles { }` block in one system.
+  "loom.roles-duplicate-block":
+    "system S {\n" +
+    "  user { id: string  role: string  permissions: string[] }\n" +
+    "  roles { admin }\n" +
+    "  roles { clerk }\n" +
+    "  subdomain Sales { permissions { ordersRead }\n" +
+    "    context C with scaffoldHandlers {\n" +
+    "      aggregate Order with crudish { code: string }\n" +
+    "      repository Orders for Order\n" +
+    "    } }\n" +
+    "}",
 
   // A binding block names a field the record does not declare.
   "loom.route-send-binding": `
@@ -4592,7 +4712,7 @@ system S {
 }`,
   "loom.sensitive-served-unmasked": repoOnly(`    aggregate Person with crudish {
       ssn: string sensitive(pii)
-      salary: money sensitive(pii) mask unless currentUser.role == "hr"
+      salary: money sensitive(pii) mask unless currentUser.role == hr
     }
     repository People for Person`),
   // A deployable serving `AApi from A` while hosting none of A's contexts.
@@ -4659,6 +4779,7 @@ system S {
   // A write share whose record anyone in its org may create.
   "loom.share-create-ungated": `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -4669,20 +4790,21 @@ system S {
       policy {
         allow write on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
       }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
   // A projection on another deployable reading a shareable aggregate's table.
   "loom.share-host-bypass": `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
     context A with scaffoldHandlers {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       aggregate Doc with tenantOwned, shareable, crudish { title: string }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
     context B with scaffoldHandlers {
       projection DocCount {
@@ -4706,13 +4828,14 @@ context C {
   // `shareable` on an aggregate every caller already reads.
   "loom.shareable-not-tenant-owned": `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
     context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Doc with shareable, crudish { title: string }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
@@ -5118,6 +5241,7 @@ system Billder {
   // `as tenant` in a reaction to a tenant event.
   "loom.tenant-scope-outside-tenantless": `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -5140,13 +5264,14 @@ system S {
           for o in owing { as tenant o { let n = Note.create(text: "x") } }
         }
       }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
   // `as tenant` over a `crossTenant` row, which names no tenant.
   "loom.tenant-scope-row": `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -5171,7 +5296,7 @@ system S {
           for p in ps { as tenant p { let n = Note.create(text: "x") } }
         }
       }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
@@ -5200,6 +5325,7 @@ system S {
   // A reaction to a `crossTenant` event creates a tenant-owned row outside a tenant scope.
   "loom.tenantless-tenant-work": `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -5219,7 +5345,7 @@ system S {
         plan: Plan id
         create(e: Repriced) by e.plan { let n = Note.create(text: "x") }
       }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
@@ -5969,6 +6095,7 @@ system S {
   // input while leaving the operation free to assign it.
   "loom.update-gate-suggestion": `
 system UpdateGate {
+  roles { admin }
   user { id: guid  role: string }
   subdomain Core { context Billing with scaffoldHandlers {
     enum InvoiceStatus { Draft, Approved }
@@ -5976,7 +6103,7 @@ system UpdateGate {
       total: int
       status: InvoiceStatus
       operation approve() {
-        requires currentUser.role == "admin"
+        requires currentUser.role == admin
         status := Approved
       }
     }
@@ -6038,6 +6165,7 @@ system NoRequired {
 }`,
   "loom.vanilla-op-call-actor": `
 system VanillaActor {
+  roles { admin }
   user { id: guid  role: string }
   subdomain Core { context Billing with scaffoldHandlers {
     aggregate Invoice with crudish {
@@ -6047,7 +6175,7 @@ system VanillaActor {
         recompute()
       }
       private operation recompute() {
-        requires currentUser.role == "admin"
+        requires currentUser.role == admin
         total := total * 2
       }
     }

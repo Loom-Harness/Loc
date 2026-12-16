@@ -1,6 +1,7 @@
 // Simple (dev-stub) auth (auth.md): a `user` shape + `requires`-guarded
 // operation without an external OIDC provider.
 system SimpleAuth {
+  roles { agent auditor }
   user { id: guid  role: string }
   subdomain Support {
     context Tickets with scaffoldHandlers {
@@ -8,7 +9,7 @@ system SimpleAuth {
         subject: string
         open: bool
         operation close() {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           open := false
         }
         // Gate order (docs/auth.md → "Gate order"): the row-independent
@@ -17,7 +18,7 @@ system SimpleAuth {
         // its version, or its state.  Its `can_reopen` probe runs the same
         // gate.
         operation reopen() when !open {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           open := true
         }
         // A gate that calls one of the aggregate's own functions reads the
@@ -44,10 +45,10 @@ system SimpleAuth {
       // the generic route as on the named `close()` above.  Two spellings of
       // the same gate: a hand-written header `requires`, and the
       // `crudish(requires: …)` policy.
-      policy AgentOnly(): bool = currentUser.role == "agent"
+      policy AgentOnly(): bool = currentUser.role == agent
       aggregate Memo {
         body: string
-        operation update(body: string) requires currentUser.role == "agent" {
+        operation update(body: string) requires currentUser.role == agent {
           body := body
         }
         create(body: string) { body := body }
@@ -79,7 +80,7 @@ system SimpleAuth {
       // 403.  No harness principal is an auditor.
       aggregate Vault with crudish(updateOnly: true), softDeletable, softDelete {
         label: string
-        secret: string mask unless currentUser.role == "auditor"
+        secret: string mask unless currentUser.role == auditor
         create(label: string, secret: string) {
           label := label
           secret := secret
@@ -102,7 +103,7 @@ system SimpleAuth {
 
   // The behavioural harness authenticates as the canonical principal
   // (`role: "agent"`; see cases.mjs DEV_CLAIMS).  `close()` is guarded by
-  // `requires currentUser.role == "agent"`, so it must SUCCEED for this
+  // `requires currentUser.role == agent`, so it must SUCCEED for this
   // principal — a backend that fails to resolve `currentUser` from the
   // dev-stub claims (or mis-evaluates the guard) rejects the op and the
   // read still shows `open == true`.

@@ -66,6 +66,7 @@ import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
 import { apiCoveredSubdomain } from "../api-subdomain.js";
+import { catalogueEntry, isPermissionPosition } from "../catalogue.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import { declaredCreateParams, factoryArgs, namedEventLogCreate } from "../factory-call.js";
 import type {
@@ -987,6 +988,9 @@ export class Elaborator {
     }
     if (name === "currentUser" || name === ORG_CONTEXT_ACCESSOR)
       return Ty.record({ of: "principal", ref: user });
+    // A bare role / permission of the catalogues is its wire string.
+    if (catalogueEntry(name, node) || (!isPermissionPosition(node) && this.index.hasRole(name)))
+      return Ty.prim("string");
     // A declaration named in value position (`OperationForm(of: Order, …)`,
     // a chain head): it denotes the declaration, not a value.
     if (this.namesDeclaration(name, node)) return Ty.unknown("not-a-value");

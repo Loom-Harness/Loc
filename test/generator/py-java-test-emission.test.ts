@@ -56,6 +56,7 @@ system Demo {
 // currentUser-gated op invoked from the test body.
 const TYPED = `
 system Demo2 {
+  roles { admin }
   user { id: guid role: string }
   subdomain Sales {
     context Orders with scaffoldHandlers {
@@ -68,7 +69,7 @@ system Demo2 {
         placedAt: datetime
         status: string = "open"
         operation cancel() {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           precondition status == "open"
           status := "cancelled"
         }

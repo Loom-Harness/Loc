@@ -491,7 +491,7 @@ Who may read an aggregate is one line in its context's `policy` block, and it ga
 
 ```ddd
 repository Orders for Order
-policy { read Order requires currentUser.role == "agent" }
+policy { read Order requires currentUser.role == agent }
 ```
 
 ```ts

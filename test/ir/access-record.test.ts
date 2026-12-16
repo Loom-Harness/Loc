@@ -11,12 +11,13 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // An access record is the aggregate a switch outside the caller's top-level org
 // writes; a system whose registry lets a caller switch there must declare one.
 
-const RUNG = `allow crossTenant on Org when currentUser.role == "support"`;
+const RUNG = `allow crossTenant on Org when currentUser.role == support`;
 
 const system = (
   opts: { rung?: boolean | string; aggregate?: string; platform?: string } = {},
 ): string => `
 system S {
+  roles { support name }
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {

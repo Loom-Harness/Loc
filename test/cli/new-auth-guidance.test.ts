@@ -84,7 +84,7 @@ describe("ddd new — auth guidance under the denyByDefault language default", (
       )
       .replace(
         "      repository Tasks for Task { }",
-        '      repository Tasks for Task { }\n      policy Members(): bool = currentUser.role == "member"',
+        "      repository Tasks for Task { }\n      policy Members(): bool = currentUser.role == member",
       );
     expect(gated).toContain("requires: Members");
     expect(await pagedDenials(gated)).toEqual([]);

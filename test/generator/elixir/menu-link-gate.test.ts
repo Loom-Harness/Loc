@@ -33,7 +33,7 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 function system(opts: { auth: boolean; gate?: string }): string {
   const authBits = opts.auth ? `  user { id: string  role: string }\n` : "";
   const deployAuth = opts.auth ? "    auth: required\n" : "";
-  const gateClause = opts.gate ?? 'requires currentUser.role == "agent"';
+  const gateClause = opts.gate ?? "requires currentUser.role == agent";
   return `
 system Acme {
 ${authBits}  subdomain Sales {
@@ -119,7 +119,7 @@ describe("phoenix sidebar — menu-link gate", () => {
     const loom = await buildLoomModel(
       system({ auth: false }).replace(
         "system Acme {",
-        "system Acme {\n  user { id: string  role: string }",
+        "system Acme { roles { agent }\n  user { id: string  role: string }",
       ),
     );
     const codes = validateLoomModel(loom)

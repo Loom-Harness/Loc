@@ -1703,7 +1703,7 @@ function renderBinary(
     if (isNowLiteral(e.left)) l = "^DateTime.utc_now()";
     if (isNowLiteral(e.right)) r = "^DateTime.utc_now()";
   }
-  // A principal term (`currentUser.role == "agent"`) reads no column: its
+  // A principal term (`currentUser.role == agent`) reads no column: its
   // truth is fixed for the request, so it is decided in Elixir — false without
   // an actor — and pinned as ONE boolean, which Ecto casts as `:boolean`
   // inside `and` / `or` / `not`.

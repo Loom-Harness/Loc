@@ -10,14 +10,15 @@ import { generateSystemFiles } from "../_helpers/index.js";
 
 const SRC = `
 system H {
+  roles { agent admin }
   user { id: guid  role: string  roles: string[] }
   subdomain S {
     context Desk with scaffoldHandlers {
       aggregate Ticket with crudish {
         title: string
-        note: string mask unless currentUser.roles.contains("admin")
+        note: string mask unless currentUser.roles.contains(admin)
         status: string immutable
-        operation close() requires currentUser.role == "agent" {
+        operation close() requires currentUser.role == agent {
           status := "closed"
         }
       }

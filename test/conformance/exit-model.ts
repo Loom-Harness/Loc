@@ -32,17 +32,17 @@ const AUTH = `
 const BILLING_ADDITIONS = `
       aggregate Note with tenantOwned, crudish {
         title: string
-        secret: string mask unless currentUser.role == "agent"
+        secret: string mask unless currentUser.role == agent
       }
       aggregate Ticket with tenantOwned {
         subject: string
         create(subject: string) { }
         destroy {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
         }
       }
       policy {
-        read Ticket requires currentUser.role == "clerk"
+        read Ticket requires currentUser.role == clerk
       }
 `;
 

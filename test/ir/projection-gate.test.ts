@@ -21,6 +21,7 @@ import { parseString } from "../_helpers/parse.js";
 async function diags(projBody: string): Promise<{ code: string; message: string }[]> {
   const src = `
 system Sys {
+  roles { admin }
   user { id: string role: string }
   subdomain S {
     context Sales with scaffoldHandlers {
@@ -46,7 +47,7 @@ describe("projection requires gate validation", () => {
   it("accepts a currentUser gate", async () => {
     expect(
       await diags(
-        `projection AdminOrders requires currentUser.role == "admin" { status: string  from Order as o select status = o.status }`,
+        `projection AdminOrders requires currentUser.role == admin { status: string  from Order as o select status = o.status }`,
       ),
     ).toEqual([]);
   });
@@ -71,7 +72,7 @@ describe("projection requires gate validation", () => {
   it("accepts a gate on a FOLDED projection (no `from`) — it guards the read model", async () => {
     expect(
       await diags(
-        `projection Book keyed by order requires currentUser.role == "admin" { order: Order id  on(e: Placed) { order := e.order } }`,
+        `projection Book keyed by order requires currentUser.role == admin { order: Order id  on(e: Placed) { order := e.order } }`,
       ),
     ).toEqual([]);
   });

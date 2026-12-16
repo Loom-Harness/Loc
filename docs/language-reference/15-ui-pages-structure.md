@@ -643,7 +643,7 @@ export default function BottomTabs({ children, path }: FrameProps) { … }
 A `NavLink` to a page that declares `requires` renders only while the signed-in user passes that gate, so a menu does not advertise a page the user is refused. It applies under `auth: ui`, where the page's own guard runs, and the link reads the same `currentUser`; until the session is known nothing of the frame renders, so a gated link never flashes.
 
 ```ddd
-page Console { route: "/console" title: "Console" requires currentUser.role == "admin" body: Text { "…" } }
+page Console { route: "/console" title: "Console" requires currentUser.role == admin body: Text { "…" } }
 component MainNav() { body: Nav { NavLink { Home() }, NavLink { Console() } } }
 ```
 

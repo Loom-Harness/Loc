@@ -5,6 +5,7 @@
 // `<%= if @current_user.role == "agent" do %> … <% end %>`.  An ungated page's
 // link stays unwrapped.
 system Helpdesk {
+  roles { agent }
   user {
     id: string
     role: string
@@ -23,7 +24,7 @@ system Helpdesk {
   ui Console {
     page Admin {
       route: "/admin"
-      requires currentUser.role == "agent"
+      requires currentUser.role == agent
       body: Stack { Heading("Admin", level: 1) }
     }
     page Public {

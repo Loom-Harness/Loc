@@ -1,5 +1,6 @@
 
 system Helpdesk {
+  roles { manager }
   user { id: string role: string permissions: string[] }
   auth {
     enforcement: opt
@@ -20,7 +21,7 @@ system Helpdesk {
     framework: angular
     page Secret {
       route: "/secret"
-      requires currentUser.role == "manager"
+      requires currentUser.role == manager
       body: Heading { "Top secret" }
     }
     page Public {

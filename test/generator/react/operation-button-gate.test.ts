@@ -24,6 +24,7 @@ const SYS = (opts: {
   pageGate?: string;
 }) => `
 system Helpdesk {
+  roles { manager agent }
   user { id: string role: string }
   auth {
     enforcement: opt
@@ -93,7 +94,7 @@ const BIND = /const currentUser = useSession\(\)\.user as Record<string, any>;/g
 describe("react operation action-button gate", () => {
   it("wraps an Action button in a currentUser-only gate on auth: ui (a)", async () => {
     const files = await generateSystemFiles(
-      SYS({ authUi: true, confirmRequires: 'requires currentUser.role == "manager"' }),
+      SYS({ authUi: true, confirmRequires: "requires currentUser.role == manager" }),
     );
     const page = find(files, PAGE);
     expect(page).toContain("const currentUser = useSession().user as Record<string, any>;");
@@ -107,7 +108,7 @@ describe("react operation action-button gate", () => {
   it("leaves an op WITHOUT requires ungated (b)", async () => {
     // confirm has a currentUser gate; cancel has none.
     const files = await generateSystemFiles(
-      SYS({ authUi: true, confirmRequires: 'requires currentUser.role == "manager"' }),
+      SYS({ authUi: true, confirmRequires: "requires currentUser.role == manager" }),
     );
     const page = find(files, PAGE);
     // Exactly one gate appears (cancel's button is not wrapped).
@@ -133,8 +134,8 @@ describe("react operation action-button gate", () => {
     const files = await generateSystemFiles(
       SYS({
         authUi: true,
-        confirmRequires: 'requires currentUser.role == "manager"',
-        pageGate: 'requires currentUser.role == "agent"\n      ',
+        confirmRequires: "requires currentUser.role == manager",
+        pageGate: "requires currentUser.role == agent\n      ",
       }),
     );
     const page = find(files, PAGE);
@@ -150,7 +151,7 @@ describe("react operation action-button gate", () => {
 
   it("emits no gate and no binding without auth: ui (e)", async () => {
     const files = await generateSystemFiles(
-      SYS({ authUi: false, confirmRequires: 'requires currentUser.role == "manager"' }),
+      SYS({ authUi: false, confirmRequires: "requires currentUser.role == manager" }),
     );
     const page = find(files, PAGE);
     expect(page).not.toContain("useSession");
@@ -163,6 +164,7 @@ describe("react operation action-button gate", () => {
     // component file (binding-only: components carry no page `requires`).
     const COMP_SYS = `
 system Helpdesk {
+  roles { manager }
   user { id: string role: string }
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
@@ -170,7 +172,7 @@ system Helpdesk {
       aggregate Order with crudish {
         customerId: string
         status: string
-        operation confirm() { requires currentUser.role == "manager" }
+        operation confirm() { requires currentUser.role == manager }
         operation cancel() { }
         derived display: string = customerId
       }

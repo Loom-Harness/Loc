@@ -1,5 +1,6 @@
 
 system Storefront {
+  roles { admin }
   user { id: string  role: string }
   api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
@@ -7,7 +8,7 @@ system Storefront {
       aggregate Product {
         name: string
         active: bool
-        operation activate() { requires currentUser.role == "admin" active := true }
+        operation activate() { requires currentUser.role == admin active := true }
       }
       repository Products for Product { }
     }

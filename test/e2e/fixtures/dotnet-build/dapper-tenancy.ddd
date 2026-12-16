@@ -14,6 +14,7 @@
 // emitted on the Dapper deployable.
 
 system DapperTenant {
+  roles { admin }
   user { id: guid  tenantId: string  role: string }
 
   tenancy by user.tenantId of Organization
@@ -39,7 +40,7 @@ system DapperTenant {
       criterion InvoicesMine of Invoice = this.createdBy == currentUser.id
       repository Organizations for Organization { }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Organization requires currentUser.role == "admin" }
+      policy { write Organization requires currentUser.role == admin }
     }
   }
 

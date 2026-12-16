@@ -23,12 +23,13 @@ import { parseString } from "../_helpers/parse.js";
 import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-const POLICY = `policy { read Order requires currentUser.role == "clerk" }`;
+const POLICY = `policy { read Order requires currentUser.role == clerk }`;
 
 const SYSTEM = (
   opts: { policy?: string; extra?: string; enforcement?: string; platform?: string } = {},
 ): string => `
 system Shop {
+  roles { clerk }
   user { role: string }
   subdomain Sales {
     context Orders with scaffoldHandlers, scaffoldDashboard {

@@ -183,10 +183,13 @@ describe("scaffoldGet — the aggregate's read gate", () => {
   // from the macro, so the expanded source stays free of it.
   const GATED = (platform: string): string =>
     MACRO(platform)
-      .replace("system Shop {", "system Shop {\n    user { id: guid  role: string }")
+      .replace(
+        "system Shop {",
+        "system Shop { roles { agent }\n    user { id: guid  role: string }",
+      )
       .replace(
         "policy Staff(): bool = true",
-        'policy Staff(): bool = true\n        policy { read Order requires currentUser.role == "agent" }',
+        "policy Staff(): bool = true\n        policy { read Order requires currentUser.role == agent }",
       )
       .replace("port: 5001 }", "port: 5001, auth: required }");
 

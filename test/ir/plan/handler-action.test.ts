@@ -12,6 +12,7 @@ import { buildLoomModel } from "../../_helpers/index.js";
 
 const MODEL = (handlers: string) => `
 system Shop {
+  roles { agent clerk }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Sales {
@@ -20,10 +21,10 @@ system Shop {
       aggregate Order with tenantOwned, crudish {
         code: string
         closed: bool = false
-        operation close() requires currentUser.role == "agent" when !closed { closed := true }
+        operation close() requires currentUser.role == agent when !closed { closed := true }
       }
       repository Orders for Order
-      policy { read Order requires currentUser.role == "clerk" }
+      policy { read Order requires currentUser.role == clerk }
       ${handlers}
     }
   }

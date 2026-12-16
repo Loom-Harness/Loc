@@ -67,6 +67,7 @@ export { checkRepoVerbs } from "./repo-verbs.js";
 export { checkReadGates } from "./repository.js";
 export { checkReservedBuiltinNames } from "./reserved-names.js";
 export { checkReservedTypeNames } from "./reserved-type-names.js";
+export { checkRoles } from "./roles.js";
 export { checkSavePreconditions } from "./save-precondition.js";
 export { checkSeeds } from "./seed.js";
 export {

@@ -111,6 +111,7 @@ export function nullableKeywordPaths(node: unknown, at = "#"): string[] {
 /** A model with OIDC sign-in, a `requires` gate and `auth: required`. */
 export const OIDC_SYSTEM = `
 system Helpdesk {
+  roles { agent }
   user { id: string role: string email: string permissions: string[] }
   auth {
     enforcement: opt
@@ -127,7 +128,7 @@ system Helpdesk {
       aggregate Ticket with crudish {
         subject: string
         operation close() {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
         }
       }
       repository Tickets for Ticket { }

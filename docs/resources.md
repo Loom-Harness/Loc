@@ -260,7 +260,7 @@ resource (`get`, `list`, `signedUrl`, `stats`, the `api` `get`) and answers
 (`loom.resource-read-gate-placement`). A page body never reaches a resource.
 
 ```ddd
-policy { read jobs requires currentUser.role == "agent" }
+policy { read jobs requires currentUser.role == agent }
 queryHandler JobStats(): QueueStats {
   let s = jobs.stats()
   return s

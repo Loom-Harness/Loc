@@ -80,6 +80,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
 
 const TENANT_REALTIME_SYSTEM = `
 system TenantRealtime {
+  roles { doctor }
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Core {
@@ -332,6 +333,7 @@ describe("realtime live-event handlers — React (`on <channel>.<Event>`)", () =
 describe("realtime SSE wire — redacted event fields", () => {
   const source = `
 system Clin {
+  roles { doctor }
   user { id: string  role: string }
   subdomain Care {
   sensitivity { phi }
@@ -341,7 +343,7 @@ system Clin {
     operation note(text: string) { notes := text  emit VisitNoted { visit: id, notes: text, ref: text } }
   }
   repository Visits for Visit { }
-  event VisitNoted { visit: Visit id  notes: string sensitive(phi)  ref: string mask unless currentUser.role == "doctor" }
+  event VisitNoted { visit: Visit id  notes: string sensitive(phi)  ref: string mask unless currentUser.role == doctor }
   channel Live { carries: VisitNoted  delivery: broadcast  retention: ephemeral }
   }
   }

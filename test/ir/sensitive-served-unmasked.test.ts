@@ -15,6 +15,7 @@ const CODE = "loom.sensitive-served-unmasked";
 
 const sys = (fields: string) => `
 system Payroll {
+  roles { hr }
   user { role: string }
   subdomain HR {
     context People {
@@ -57,7 +58,7 @@ describe("loom.sensitive-served-unmasked", () => {
 
   it("is satisfied by `mask unless`, which redacts the field on a read", async () => {
     const ds = await diags(
-      `        salary: money sensitive(pii) mask unless currentUser.role == "hr"`,
+      `        salary: money sensitive(pii) mask unless currentUser.role == hr`,
     );
     expect(hits(ds), JSON.stringify(ds, null, 1)).toEqual([]);
   });
@@ -75,7 +76,7 @@ describe("loom.sensitive-served-unmasked", () => {
   it("reports each exposed sensitive field once, in declaration order", async () => {
     const ds = await diags(`        ssn: string sensitive(pii)
         email: string sensitive(pii, contact)
-        salary: money sensitive(pii) mask unless currentUser.role == "hr"`);
+        salary: money sensitive(pii) mask unless currentUser.role == hr`);
     expect(hits(ds).map((d) => d.source)).toEqual([
       "Payroll/People/Person.ssn",
       "Payroll/People/Person.email",

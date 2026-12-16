@@ -10,6 +10,7 @@
 //
 // The deployable platform is substituted per leg.
 system CrossTenantRung {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
@@ -43,12 +44,12 @@ system CrossTenantRung {
       }
 
       policy {
-        allow crossTenant on Customer when currentUser.role == "admin"
-        allow crossTenant on Tags when currentUser.role == "admin"
-        allow crossTenant on Account when currentUser.role == "admin"
-        allow crossTenant write on Account when currentUser.role == "admin"
+        allow crossTenant on Customer when currentUser.role == admin
+        allow crossTenant on Tags when currentUser.role == admin
+        allow crossTenant on Account when currentUser.role == admin
+        allow crossTenant write on Account when currentUser.role == admin
         // A new tenant (a root org) is founded by an admin only (A2).
-        write Org requires currentUser.role == "admin"
+        write Org requires currentUser.role == admin
       }
     }
   }

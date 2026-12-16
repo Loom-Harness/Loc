@@ -12,6 +12,7 @@
 //   - `Region`: `crossTenant` (shared by every tenant) — only existence is
 //     checked.
 system ForeignIdCheck {
+  roles { manager }
   user { id: string  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
@@ -38,7 +39,7 @@ system ForeignIdCheck {
       repository Vaults for Vault { }
       repository Regions for Region { }
       policy {
-        read Vault requires currentUser.role == "manager"
+        read Vault requires currentUser.role == manager
       }
     }
 

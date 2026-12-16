@@ -34,6 +34,7 @@
 // THIS gate green-when-correct instead of permanently red.
 
 system HeexUiSystem {
+  roles { adjuster viewer admin }
 
   // A named web font: the asset pipeline bundles it, and
   // `heex-ui-roundtrip.pw.ts` asserts the rendered page loads it.
@@ -97,16 +98,16 @@ system HeexUiSystem {
         status: ClaimStatus immutable
         reserve: Reserve immutable
 
-        operation triage(severity: int) requires currentUser.role == "adjuster" when status == Open {
+        operation triage(severity: int) requires currentUser.role == adjuster when status == Open {
           this.severity := severity
           emit Triaged { claim: id, severity: severity }
         }
         // A value-object param: its form renders the VO's leaves as plain
         // inputs (no `inputs_for`, which phoenix_ecto refuses on a VO).
-        operation setReserve(reserve: Reserve) requires currentUser.role == "adjuster" {
+        operation setReserve(reserve: Reserve) requires currentUser.role == adjuster {
           this.reserve := reserve
         }
-        operation settle() requires currentUser.role == "adjuster" when status == Open {
+        operation settle() requires currentUser.role == adjuster when status == Open {
           status := Settled
         }
         // A gate that reads a parameter has no permission query, so the
@@ -187,7 +188,7 @@ system HeexUiSystem {
       // and the REST list / by-id routes.  `admin` is the dev stub's built-in
       // principal, which the emitted smoke spec navigates as; the read-gate
       // leg reads as `clerk`.
-      policy { read Claim requires currentUser.role == "adjuster" || currentUser.role == "viewer" || currentUser.role == "admin" }
+      policy { read Claim requires currentUser.role == adjuster || currentUser.role == viewer || currentUser.role == admin }
 
       event Triaged { claim: Claim id  severity: int }
       channel ClaimEvents {
@@ -220,7 +221,7 @@ system HeexUiSystem {
       // form text rule before the workflow runs.
       workflow Escalate {
         create(title: string, severity: int) {
-          requires currentUser.role == "adjuster"
+          requires currentUser.role == adjuster
           let c = Claim.create(title: title, severity: severity, status: Open, reserve: Reserve { amount: 0, note: "none" })
         }
       }

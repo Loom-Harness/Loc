@@ -137,7 +137,7 @@ TableRename:
     | (fromTable=ID '->' to=ID);
 
 SystemMember:
-    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock;
+    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | RolesBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock;
 
 // System-level i18n settings.  `source` names the language the `.ddd` text is
 // written in (a BCP-47 tag); it defaults to `en` when the block is absent.  At
@@ -301,6 +301,23 @@ SensitivityCatalogue:
     'sensitivity' '{'
         (tags+=ID (','? tags+=ID)* ','?)?
     '}';
+
+// The system's role catalogue: every role a principal's `role` claim may hold,
+// each with the permissions it carries.  A role is named bare
+// (`currentUser.role == clerk`); a string role is `loom.removed-string-role`.
+// `grants` names permissions of any subdomain's catalogue — bare when the name
+// is unique across the system, `Sub.permissions.name` otherwise.  One block per
+// system (`loom.roles-duplicate-block`).
+RolesBlock:
+    'roles' '{'
+        (decls+=RoleDecl (','? decls+=RoleDecl)* ','?)?
+    '}';
+
+RoleDecl:
+    name=NameRefIdent ('grants' '[' (grants+=RoleGrant (',' grants+=RoleGrant)* ','?)? ']')?;
+
+RoleGrant returns string:
+    ID ('.' 'permissions' '.' ID)?;
 
 // Per-subdomain permission catalogue.  Each declaration becomes a typed
 // identifier (`permissions.<name>`) usable in operation / workflow /
@@ -1924,7 +1941,7 @@ SeedRow:
 //
 //   criterion ActiveCustomer of Customer = active
 //   criterion InRegion(region: string) of Customer = region == region
-//   criterion HasManagerRole of bool = currentUser.role == "manager"
+//   criterion HasManagerRole of bool = currentUser.role == manager
 //   criterion CanForceClose of Order = status != Closed
 //
 // `of <T>` names the candidate type.  Inside the body, bare names and
@@ -2349,7 +2366,7 @@ SoftKeywordsExceptSort returns string:
       | 'design' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir'
       | 'embedded' | 'enforcement' | 'entitles' | 'env' | 'ephemeral' | 'error' | 'event'
       | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
-      | 'flutter' | 'footer' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'group' | 'header' | 'hosts' | 'httpStatus'
+      | 'flutter' | 'footer' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'header' | 'hosts' | 'httpStatus'
       | 'i18n' | 'immutable' | 'implements' | 'implies' | 'index' | 'inheritanceUsing' | 'instance'
       | 'internal' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyed'
       | 'keyPrefix' | 'kind' | 'label' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
@@ -2361,7 +2378,7 @@ SoftKeywordsExceptSort returns string:
       | 'python' | 'query' | 'queryHandler' | 'queue' | 'raw' | 'react' | 'readCommitted'
       | 'readonly' | 'readUncommitted' | 'relational' | 'repeatableRead' | 'replica'
       | 'required' | 'requirement' | 'resource' | 'response' | 'retain' | 'retention'
-      | 'retrieval' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select'
+      | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select'
       | 'send' | 'sensitive' | 'sensitivity' | 'serializable' | 'serves' | 'service' | 'sessions' | 'share'
       | 'shape' | 'sharedTable' | 'sidebar' | 'slot' | 'snapshot'
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'

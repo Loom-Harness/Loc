@@ -18,6 +18,7 @@
 //
 // The deployable platform is substituted per leg.
 system PrincipalCopy {
+  roles { admin clerk }
   user { id: string  tenantId: string  role: string  permissions: string[]  email: string?  nickname: string? }
 
   tenancy by user.tenantId of Org
@@ -30,10 +31,10 @@ system PrincipalCopy {
         name: string
       }
       // A new tenant is founded by an admin only.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
       aggregate Note audited with tenantOwned, auditable {
         body: string
-        phone: string? sensitive(pii) mask unless currentUser.role == "clerk"
+        phone: string? sensitive(pii) mask unless currentUser.role == clerk
         create(body: string) {
           body := body
         }

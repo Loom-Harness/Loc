@@ -11,6 +11,7 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 const system = (policy: string, extra = "") => `
 system S {
+  roles { clerk }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -59,7 +60,7 @@ describe("policy scope composition", () => {
   });
 
   it("gives a caller no `when` admits no reach: there is no fallback arm", async () => {
-    const d = await doc(`allow own on Doc when currentUser.role == "clerk"`);
+    const d = await doc(`allow own on Doc when currentUser.role == clerk`);
     const composed = d.contextFilters[d.contextFilterOrigins.indexOf("tenantOwned")]!;
     const ops = kinds(composed);
     expect(ops).toContain("==");

@@ -45,12 +45,13 @@ const HOME_ORG_SPELLERS: Record<string, string> = {
 
 const MODEL = `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
   tenancy by user.tenantId of Org
   subdomain M {
     context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
       aggregate Note audited with tenantOwned, auditable {
         body: string
         create(body: string) { body := body }

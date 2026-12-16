@@ -50,6 +50,7 @@ describe("top-level subdomain composition", () => {
         import "./sales.ddd"
         import "./hr.ddd"
         system Acme {
+          roles { hr }
           user { id: string  role: string }
           storage primary { type: postgres }
           resource salesState  { for: Sales,  kind: state, use: primary }
@@ -88,7 +89,7 @@ describe("top-level subdomain composition", () => {
               invariant name.length > 0
               derived display: string = name
               operation terminate() {
-                requires currentUser.role == "hr"
+                requires currentUser.role == hr
                 precondition status != Terminated
                 status := Terminated
               }
@@ -186,6 +187,7 @@ describe("top-level subdomain composition", () => {
       "main.ddd": `
         import "./extra.ddd"
         system Acme {
+          roles { hr }
           user { id: string }
           storage primary { type: postgres }
         }

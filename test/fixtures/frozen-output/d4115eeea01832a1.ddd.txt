@@ -1,8 +1,10 @@
 
 system Storefront {
+  roles { guest }
   user { id: string  role: string  permissions: string[] }
   api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
+    permissions { ops }
     context Cat with scaffoldHandlers {
       aggregate Product { name: string  price: money }
       repository Products for Product { }
@@ -15,7 +17,7 @@ system Storefront {
     page Home { route: "/"  body: Heading { "Home", level: 1 } }
     page Ops {
       route: "/ops"
-      requires currentUser.permissions.contains("ops") && currentUser.role != "guest"
+      requires currentUser.permissions.contains(ops) && currentUser.role != guest
       body: Heading { "Ops", level: 1 }
     }
   }

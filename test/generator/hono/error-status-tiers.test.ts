@@ -25,13 +25,14 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SYSTEM = `
 system S {
+  roles { admin }
   subdomain M {
     context Sales with scaffoldHandlers {
       aggregate Order with crudish {
         sku: string
         invariant sku.length > 0
         operation cancel() when sku.length > 0 {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
         }
       }
       repository Orders for Order { }

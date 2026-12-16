@@ -854,5 +854,5 @@ A switch to an org other than the caller's home org needs an `x-access-reason` h
 
 ```ddd
 aggregate AccessRecord with tenantOwned, accessRecord { }
-policy { allow crossTenant on Org when currentUser.role == "support" }
+policy { allow crossTenant on Org when currentUser.role == support }
 ```

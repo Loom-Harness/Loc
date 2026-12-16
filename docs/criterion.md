@@ -79,7 +79,7 @@ context Sales {
 
   // `of bool` — a pure ambient predicate with no candidate (reads only
   // parameters + ambient context such as `currentUser`).
-  criterion HasManagerRole of bool = currentUser.role == "manager"
+  criterion HasManagerRole of bool = currentUser.role == manager
 
   // The match-everything criterion: a body that is exactly `true` reads every
   // row (`Customers.all(AllCustomers, page: …)` in a workflow or handler).

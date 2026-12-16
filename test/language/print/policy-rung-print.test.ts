@@ -15,16 +15,17 @@ import { parseErrorsOf, parseString } from "../../_helpers/parse.js";
 
 const SRC = `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain D { context C {
     aggregate Org with crudish { name: string }
     aggregate Doc with tenantOwned, crudish { title: string }
     policy {
-      allow crossTenant on Doc when currentUser.role == "admin"
+      allow crossTenant on Doc when currentUser.role == admin
       allow crossTenant read on Doc as d where d.title == currentUser.tenantId
     }
-    policy { write Org requires currentUser.role == "admin" }
+    policy { write Org requires currentUser.role == admin }
   }}
 }
 `;
@@ -39,7 +40,7 @@ describe("crossTenant rung printer", () => {
   it("round-trips the rung beside the anchored row rule", async () => {
     const { model } = await parseString(SRC, { validate: false });
     const printed = printStructural(model.members.find(isSystem)!);
-    expect(printed).toContain('allow crossTenant on Doc when currentUser.role == "admin"');
+    expect(printed).toContain("allow crossTenant on Doc when currentUser.role == admin");
     expect(parseErrorsOf(printed)).toEqual([]);
     const { model: reparsed } = await parseString(printed, { validate: false });
     const [rung, row] = rules(reparsed);

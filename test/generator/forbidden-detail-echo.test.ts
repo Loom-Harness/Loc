@@ -15,6 +15,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, oidc: boolean) => `
 system Helpdesk {
+  roles { agent }
   user { id: string  role: string }
   ${
     oidc
@@ -30,10 +31,10 @@ system Helpdesk {
         subject: string
         open: bool
         create(subject: string, open: bool) {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
         }
         operation close() {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           open := false
         }
       }

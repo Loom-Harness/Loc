@@ -26,7 +26,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const USER_HANDLERS = `
       queryHandler FindForAgent(s: string): Ticket[] {
-        requires currentUser.role == "agent"
+        requires currentUser.role == agent
         let r = Tickets.all(BySubject(s))
         return r
       }
@@ -41,6 +41,7 @@ const USER_ROUTES = `
  *  field, and a plain control.  `withUser: false` drops the first two. */
 const handWritten = (platform: string, withUser = true): string => `
 system Sys {
+  roles { agent }
   user { id: string role: string }
   subdomain S {
     context Tickets with scaffoldHandlers {
@@ -66,13 +67,14 @@ system Sys {
  *  generated `GetTicketBySubject` handler. */
 const scaffolded = (platform: string): string => `
 system Sys {
+  roles { agent }
   user { id: string role: string }
   subdomain S {
     context Tickets with scaffoldHandlers, scaffoldGet(of: BySubject) {
       aggregate Ticket { subject: string open: bool }
       repository Tickets for Ticket { }
       criterion BySubject(s: string) of Ticket = this.subject == s
-      policy { read Ticket requires currentUser.role == "agent" }
+      policy { read Ticket requires currentUser.role == agent }
     }
   }
   storage primary { type: postgres }
@@ -167,6 +169,7 @@ describe("a routed handler that reads currentUser binds it", () => {
   it("elixir: a single-row criterion read over a tenantOwned aggregate passes the actor", async () => {
     const files = await generateSystemFiles(`
 system Ten {
+  roles { agent }
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Sales {

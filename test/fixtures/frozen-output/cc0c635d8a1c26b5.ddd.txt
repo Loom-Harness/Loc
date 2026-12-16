@@ -1,5 +1,6 @@
 
 system Desk {
+  roles { admin }
   user { id: string  role: string }
   subdomain Ops { context Work with scaffoldHandlers {
     aggregate Job with crudish { title: string }
@@ -13,7 +14,7 @@ system Desk {
     framework: flutter
     api Ops: OpsApi
     page Public { route: "/public" body: Heading { "Public" } }
-    page Admin { route: "/admin" requires currentUser.role == "admin" body: Heading { "Admin Area" } }
+    page Admin { route: "/admin" requires currentUser.role == admin body: Heading { "Admin Area" } }
     menu {
       section "Main" {
         link Public { label: "Home base" },

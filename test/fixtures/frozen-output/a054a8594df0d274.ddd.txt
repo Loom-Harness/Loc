@@ -13,6 +13,7 @@
 //                and write none.
 //   * `Ledger` — `deny write`: a read-only aggregate its creator still reads.
 system PolicyRowRulesScaffolded {
+  roles { manager agent clerk reviewer }
   user { id: string  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
@@ -41,7 +42,7 @@ system PolicyRowRulesScaffolded {
         label: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "manager" }
+      policy { write Org requires currentUser.role == manager }
       repository OrgRepo for Org { }
       repository CategoryRepo for Category { }
       repository CategoryShareRepo for CategoryShare { }
@@ -57,13 +58,13 @@ system PolicyRowRulesScaffolded {
         allow read on CategoryShare as s where GranteeIsMe(s)
         allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId
         allow on Product as p where SharedWithMe(p)
-        allow local on Note when currentUser.role == "manager"
-        allow write local on Note when currentUser.role == "manager"
-        allow local on Note when currentUser.role == "agent"
-        allow write local on Note when currentUser.role == "agent"
-        allow own on Note when currentUser.role == "clerk"
-        allow write own on Note when currentUser.role == "clerk"
-        allow local on Note as n when currentUser.role == "reviewer" where n.body != "draft"
+        allow local on Note when currentUser.role == manager
+        allow write local on Note when currentUser.role == manager
+        allow local on Note when currentUser.role == agent
+        allow write local on Note when currentUser.role == agent
+        allow own on Note when currentUser.role == clerk
+        allow write own on Note when currentUser.role == clerk
+        allow local on Note as n when currentUser.role == reviewer where n.body != "draft"
         deny write on Ledger
       }
     }

@@ -38,13 +38,13 @@ const DOMAIN = `
       implements auditable
       derived display: string = number + " " + subject
       derived isOpen: bool = status != Closed
-      create(number: string, subject: string, customer: Customer id) { requires currentUser.role == "agent" }
+      create(number: string, subject: string, customer: Customer id) { requires currentUser.role == agent }
       operation retitle(subject: string) when isOpen {
-        requires currentUser.role == "agent"
+        requires currentUser.role == agent
         this.subject := subject
       }
       operation close() when isOpen {
-        requires currentUser.role == "agent" || currentUser.customerId == customer
+        requires currentUser.role == agent || currentUser.customerId == customer
         status := Closed
       }
     }
@@ -58,7 +58,7 @@ const DOMAIN = `
     criterion TicketsUnassigned of Ticket = status == Open
     criterion TicketsMine of Ticket = customer == currentUser.customerId
     criterion TicketsBySubject(s: string) of Ticket = subject == s
-    policy { read Ticket requires currentUser.role == "agent" }
+    policy { read Ticket requires currentUser.role == agent }
   } }
   api A with scaffoldApi(of: Sup)
   storage db { type: postgres }
@@ -73,6 +73,7 @@ function spa(framework: Framework): string {
     ? DOMAIN.replace("{ api X: A }", `{ framework: ${framework} api X: A }`)
     : DOMAIN;
   return `system S {
+    roles { agent }
     ${domain}
     deployable api { platform: node, contexts: [T], dataSources: [st], serves: A, port: 3000, auth: required }
     deployable web { platform: ${web ? "web" : framework}${designClauseFor(framework)}, targets: api, ui: W { X: api }, port: 3001, auth: ui }
@@ -80,6 +81,7 @@ function spa(framework: Framework): string {
 }
 
 const PHOENIX = `system S {
+  roles { agent }
   ${DOMAIN}
   deployable app { platform: elixir design: coreComponents, contexts: [T], dataSources: [st], serves: A, ui: W { X: app }, port: 4000, auth: required }
 }`;

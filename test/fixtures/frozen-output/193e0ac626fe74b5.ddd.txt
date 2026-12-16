@@ -19,6 +19,7 @@
 //
 // The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
 system TenantHierarchy {
+  roles { admin }
   user { id: guid  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
@@ -86,7 +87,7 @@ system TenantHierarchy {
         deny write on Note
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 

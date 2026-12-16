@@ -10,6 +10,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SYS = (opts: { authUi: boolean; gate: string }) => `
 system Helpdesk {
+  roles { agent }
   user { id: string role: string }
   auth {
     enforcement: opt
@@ -45,7 +46,7 @@ describe("vue page requires gate", () => {
     // so the unguarded page is output no user can obtain.
     await expect(
       generateSystemFiles(
-        SYS({ authUi: false, gate: 'requires currentUser.role == "agent"\n      ' }),
+        SYS({ authUi: false, gate: "requires currentUser.role == agent\n      " }),
       ),
     ).rejects.toThrow("loom.current-user-needs-auth-ui");
   });

@@ -1191,6 +1191,7 @@ describe(".NET generator", () => {
 
     const SRC_AUTH_REQUIRED = `
       system Acme {
+        roles { manager }
         user {
           id: string
           role: string
@@ -1201,7 +1202,7 @@ describe(".NET generator", () => {
               customerId: string
               status: string
               operation cancel() {
-                precondition currentUser.role == "manager"
+                precondition currentUser.role == manager
                 status := "cancelled"
               }
             }
@@ -1220,6 +1221,7 @@ describe(".NET generator", () => {
 
     const SRC_NO_AUTH = `
       system Acme {
+        roles { manager admin }
         user { id: string }
         subdomain Sales {
           context Orders with scaffoldHandlers {
@@ -1260,6 +1262,7 @@ describe(".NET generator", () => {
     // -warnaserror` (the AnalysisLevel CA gate) out-of-band.
     const SRC_OIDC = `
       system Acme {
+        roles { admin }
         user { id: string role: string permissions: string[] }
         auth {
           provider: keycloak
@@ -1270,7 +1273,7 @@ describe(".NET generator", () => {
           context Orders with scaffoldHandlers {
             aggregate Order {
               status: string
-              operation cancel() { requires currentUser.role == "admin"  status := "cancelled" }
+              operation cancel() { requires currentUser.role == admin  status := "cancelled" }
             }
             repository Orders for Order { }
           }
@@ -1351,6 +1354,7 @@ describe(".NET generator", () => {
     // 403 at runtime; the controller must DECLARE 403 in [ProducesResponseType].
     const SRC_GUARDED = `
       system Acme {
+        roles { admin }
         user { id: string  role: string }
         subdomain Sales {
           context Orders with scaffoldHandlers {
@@ -1358,7 +1362,7 @@ describe(".NET generator", () => {
               customerId: string
               status: string
               operation cancel() {
-                requires currentUser.role == "admin"
+                requires currentUser.role == admin
                 status := "cancelled"
               }
               operation touch() {
@@ -1368,7 +1372,7 @@ describe(".NET generator", () => {
             repository Orders for Order { }
             workflow archiveAll {
       create() {
-              requires currentUser.role == "admin"
+              requires currentUser.role == admin
               let o = Order.create(customerId: "c", status: "archived")
             }
     }
@@ -1492,6 +1496,7 @@ describe(".NET generator", () => {
 
     const SRC_REQUIRES = `
       system Acme {
+        roles { manager }
         user {
           id: string
           role: string
@@ -1501,7 +1506,7 @@ describe(".NET generator", () => {
             aggregate Order {
               status: string
               operation cancel() {
-                requires currentUser.role == "manager"
+                requires currentUser.role == manager
                 status := "cancelled"
               }
             }

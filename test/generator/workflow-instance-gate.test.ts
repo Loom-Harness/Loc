@@ -28,9 +28,10 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-const READ_GATE = ' requires currentUser.role == "supervisor"';
+const READ_GATE = " requires currentUser.role == supervisor";
 
 const system = (platform: string, gate: string) => `system Shop {
+  roles { clerk }
   user { id: string role: string }
   subdomain Sales {
     context Orders with scaffoldHandlers {
@@ -40,7 +41,7 @@ const system = (platform: string, gate: string) => `system Shop {
         orderId: Order id
         stage: string
         create start(order: Order id) {
-          requires currentUser.role == "clerk"
+          requires currentUser.role == clerk
           orderId := order
           stage := "started"
         }

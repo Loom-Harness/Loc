@@ -20,6 +20,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string): string => `
 system Desk {
+  roles { agent }
   user {
     id: string
     role: string
@@ -33,7 +34,7 @@ system Desk {
       aggregate Ticket with crudish {
         subject: string
         customer: Customer id
-        filter currentUser.role == "agent" || currentUser.tier == Gold || (currentUser.customerId != null && this.customer == currentUser.customerId)
+        filter currentUser.role == agent || currentUser.tier == Gold || (currentUser.customerId != null && this.customer == currentUser.customerId)
       }
       criterion HasSubject of Ticket = subject != ""
       retrieval Recent of Ticket { where HasSubject }

@@ -249,6 +249,7 @@ context Sales with softDeleteByDefault {
     // materializes exactly what it attaches.
     const source = `
 system D {
+  roles { manager }
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -426,6 +427,7 @@ context Shop with scaffoldGet(of: Item, key: "sku") {
   it("unfolds `with shareable` into the share surface, keeping the marker", async () => {
     const source = `
 system S {
+  roles { manager }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -434,7 +436,7 @@ system S {
       aggregate Doc with tenantOwned, shareable, crudish {
         title: string
       }
-      policy { allow share on Doc when currentUser.role == "manager" }
+      policy { allow share on Doc when currentUser.role == manager }
     }
   }
 }`;

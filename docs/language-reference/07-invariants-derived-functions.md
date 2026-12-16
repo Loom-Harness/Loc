@@ -912,7 +912,7 @@ A `workflow` may also declare `function` members (both forms). They are emitted 
 user { id: string  role: string }
 aggregate Employee {
   name: string
-  salary: money mask unless currentUser.role == "admin"
+  salary: money mask unless currentUser.role == admin
 }
 ```
 

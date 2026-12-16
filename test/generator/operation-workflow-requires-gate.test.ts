@@ -14,17 +14,18 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (plat: string) => `
   system Sys {
+    roles { agent admin }
     user { id: string role: string }
     subdomain S {
       context Tickets with scaffoldHandlers {
         aggregate Ticket {
           subject: string  open: bool = true
           create(subject: string) { subject := subject  open := true }
-          operation close() requires currentUser.role == "agent" { open := false }
+          operation close() requires currentUser.role == agent { open := false }
         }
         repository Tickets for Ticket { }
         workflow Triage {
-          create open(subject: string) requires currentUser.role == "admin" {
+          create open(subject: string) requires currentUser.role == admin {
             precondition subject.length > 0
             let t = Ticket.create(subject: subject)
           }

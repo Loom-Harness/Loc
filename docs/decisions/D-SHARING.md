@@ -162,10 +162,10 @@ context Catalog {
 
   // authored:
   policy {
-    allow share on Category when currentUser.role == "manager"
+    allow share on Category when currentUser.role == manager
     allow read on Product as p where exists Category as c
       where c.id == p.category && CategorySharedWithMe(c)             // products follow their category
-    allow own on Note when currentUser.role == "clerk"
+    allow own on Note when currentUser.role == clerk
   }
 }
 ```

@@ -366,7 +366,7 @@ function checkSharing(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
 }
 
 /** Why `e` is not a caller-only condition, or null when it is one: principal
- *  terms (`currentUser.role == "clerk"`) and boolean literals combined with
+ *  terms (`currentUser.role == clerk`) and boolean literals combined with
  *  `&&` / `||` / `!` / parentheses. */
 function notCallerOnly(e: ExprIR): string | null {
   if (e.kind === "paren") return notCallerOnly(e.inner);

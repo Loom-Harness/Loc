@@ -28,6 +28,7 @@ import { buildLoomModel } from "../../_helpers/ir.js";
  *  emitted at all (this backend's spec is gated on `serves`). */
 const SOURCE = `
 system P {
+  roles { admin }
   subdomain D {
     context Orders with scaffoldHandlers {
       error Missing { resource: string }
@@ -39,7 +40,7 @@ system P {
       repository Orders for Order { }
       criterion OrdersByCode(code: string) of Order = this.code == code
       criterion OrdersByRef(ref: string) of Order = this.code == ref
-      policy { read Order requires currentUser.role == "admin" }
+      policy { read Order requires currentUser.role == admin }
     }
   }
   api SalesApi with scaffoldApi(of: D) { }

@@ -162,6 +162,7 @@ describe("scaffoldPaged — paged criterion read over run(criterion)", () => {
 // `requires` (a handler carries no header gate).
 const RETRIEVAL_SRC = (platform: string, ctxMacro: string, apiMacro: string, body = ""): string => `
   system Shop {
+    roles { staff }
     user { id: string  role: string }
     auth {
       enforcement: opt
@@ -175,7 +176,7 @@ const RETRIEVAL_SRC = (platform: string, ctxMacro: string, apiMacro: string, bod
           rank: int
         }
         repository Orders for Order { }
-        policy Staff(): bool = currentUser.role == "staff"
+        policy Staff(): bool = currentUser.role == staff
         criterion InRegion(rgn: string) of Order = region == rgn
         retrieval TopInRegion(rgn: string) of Order { where InRegion(rgn)  sort: [rank desc] }
         ${body}
@@ -279,7 +280,7 @@ describe("scaffoldPaged — over a retrieval, gated by `requires:`", () => {
   it("refuses a policy that takes parameters", async () => {
     const src = MACRO_FORM("node")
       .replace("policy Staff(): bool", "policy Staff(r: string): bool")
-      .replace('currentUser.role == "staff"', "currentUser.role == r");
+      .replace("currentUser.role == staff", "currentUser.role == r");
     const { errors } = await parseString(src);
     expect(errors.join("\n")).toContain("scaffoldPaged can only call a parameterless policy");
   });

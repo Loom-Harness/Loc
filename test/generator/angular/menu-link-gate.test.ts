@@ -10,6 +10,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SYS = (opts: { authUi: boolean; gate: string }) => `
 system Helpdesk {
+  roles { manager }
   user { id: string role: string permissions: string[] }
   auth {
     enforcement: opt
@@ -74,7 +75,7 @@ describe("angular menu-link gate", () => {
     // placements), so the unguarded output is output no user can obtain.
     await expect(
       generateSystemFiles(
-        SYS({ authUi: false, gate: 'requires currentUser.role == "manager"\n      ' }),
+        SYS({ authUi: false, gate: "requires currentUser.role == manager\n      " }),
       ),
     ).rejects.toThrow("loom.current-user-needs-auth-ui");
   });

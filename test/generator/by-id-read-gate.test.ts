@@ -22,9 +22,10 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-const GATE = 'requires currentUser.role == "admin"';
+const GATE = "requires currentUser.role == admin";
 
 const system = (platform: string, aggMods = "", gate = "") => `system Shop {
+  roles { admin }
   user { id: string role: string }
   subdomain Sales {
     context Orders with scaffoldHandlers {

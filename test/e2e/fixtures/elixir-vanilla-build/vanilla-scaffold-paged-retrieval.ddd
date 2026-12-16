@@ -8,6 +8,7 @@
 // or an unused binding only fails under `mix compile --warnings-as-errors`,
 // which is what this fixture reaches.
 system P {
+  roles { staff }
   user { id: string  role: string }
   auth {
     enforcement: opt
@@ -21,7 +22,7 @@ system P {
         owner: string
         rank: int
       }
-      policy Staff(): bool = currentUser.role == "staff"
+      policy Staff(): bool = currentUser.role == staff
       criterion OwnedBy(o: string) of Thing = owner == o
       retrieval MyThings(o: string) of Thing {
         where OwnedBy(o)

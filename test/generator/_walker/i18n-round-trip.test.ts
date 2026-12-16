@@ -234,7 +234,7 @@ function uiBlock(t: FrontendTarget, menu: MenuShape): string {
       SIGN_OUT_FRAMEWORKS.has(t.framework ?? "")
         ? `page Gated {
       route: "/gated"
-      requires currentUser.role == "agent"
+      requires currentUser.role == agent
       body: Text { "SlotGatedBody" }
     }`
         : ""
@@ -306,7 +306,7 @@ function frontendSystem(t: FrontendTarget, menu: MenuShape): string {
   const user = SIGN_OUT_FRAMEWORKS.has(t.framework ?? "")
     ? "\n  user { id: string  role: string }"
     : "";
-  return `system Shop {${user}${DOMAIN}${uiBlock(t, menu)}
+  return `system Shop { roles { agent }${user}${DOMAIN}${uiBlock(t, menu)}
     ${deployables}
   }`;
 }
@@ -879,6 +879,7 @@ const FORBIDDEN_CELLS: readonly FrontendTarget[] = [
  *  the authored text that turns the UI's i18n runtime on (empty ⇒ off). */
 const gatedSystem = (t: FrontendTarget, heading: string): string => `
 system Helpdesk {
+  roles { agent }
   user { id: string  role: string }
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
@@ -895,7 +896,7 @@ system Helpdesk {
   ui WebApp {
     framework: ${t.framework}
     api Support: SupportApi
-    page Secret { route: "/secret" requires currentUser.role == "agent" body: Stack { ${heading} Divider() } }
+    page Secret { route: "/secret" requires currentUser.role == agent body: Stack { ${heading} Divider() } }
   }
   deployable web { platform: ${t.platform} design: "${t.pack}" targets: api ui: WebApp { Support: api } port: 3001 auth: ui }
 }`;

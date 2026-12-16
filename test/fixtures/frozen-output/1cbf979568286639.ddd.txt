@@ -39,6 +39,7 @@
 // The exact bodies are pinned by the wire golden
 // `test/behavioral/wire-golden/audit-history-guarded.json`.
 system AuditHistoryGuarded {
+  roles { agent }
   user { id: string  role: string  permissions: string[] }
   subdomain Ops {
     permissions { manage }
@@ -53,12 +54,12 @@ system AuditHistoryGuarded {
         }
         operation rename(name: string) { name := name }
         // Moves ONLY the masked field.
-        operation raise(amount: int) requires currentUser.role == "agent" {
+        operation raise(amount: int) requires currentUser.role == agent {
           precondition amount > 0
           salary := salary + amount
         }
         // Gated like `raise`, and called only from `PromoteIfPresent` below.
-        operation promote() requires currentUser.role == "agent" {
+        operation promote() requires currentUser.role == agent {
           grade := grade + 1
         }
       }
@@ -94,7 +95,7 @@ system AuditHistoryGuarded {
         }
       }
       repository Payslips for Payslip
-      policy { read Payslip requires currentUser.role == "agent" }
+      policy { read Payslip requires currentUser.role == agent }
 
       // The UNAUDITED sibling — same context, same deployable, no history.
       aggregate Desk {

@@ -329,12 +329,13 @@ system PSP {
 // (`loom.field-mask-principal-without-auth`).
 const fieldMaskDdd = (platform: string): string => `
 system Masked {
+  roles { admin }
   user { id: string  role: string }
   subdomain People {
     context Staff with scaffoldHandlers {
       aggregate Employee {
         name: string
-        salary: int mask unless currentUser.role == "admin"
+        salary: int mask unless currentUser.role == admin
       }
       repository Employees for Employee
     }

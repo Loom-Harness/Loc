@@ -15,6 +15,7 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 
 const SRC = `
 system C {
+  roles { manager clerk admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
@@ -23,16 +24,16 @@ system C {
       aggregate Plan crossTenant with crudish { code: string }
       aggregate Note with tenantOwned, auditable, crudish {
         body: string
-        secret: string mask unless currentUser.role == "manager"
+        secret: string mask unless currentUser.role == manager
       }
       aggregate Doc with tenantOwned, softDeletable, crudish { title: string }
       aggregate Share with tenantOwned, crudish { doc: Doc id  grantee: string }
       aggregate Shared with tenantOwned, crudish { title: string }
       policy {
-        allow own on Note when currentUser.role == "clerk"
+        allow own on Note when currentUser.role == clerk
         allow on Shared as s where exists Share as x where x.grantee == currentUser.tenantId
       }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
   storage hot { type: redis }
@@ -106,7 +107,7 @@ describe("cached handler reads", () => {
         return o
       }
       queryHandler GatedNote(id: Note id): Note {
-        requires currentUser.role == "manager"
+        requires currentUser.role == manager
         let o = Notes.get(id)
         return o
       }

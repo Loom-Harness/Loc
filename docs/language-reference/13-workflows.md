@@ -28,7 +28,7 @@ A workflow with no id-shaped state field keeps no instance row, so a command `cr
 `workflow Name … requires <expr> { … }` guards **those two reads only**, not the commands. It runs before any instance is loaded, so it may reference `currentUser` and constants and nothing else — an instance field or repository call is `loom.workflow-gate-not-current-user`. To gate a *command*, put a `requires` in the `create` body (or on the entry header), where the instance is bound.
 
 ```ddd
-workflow fulfillment requires currentUser.role == "supervisor" {
+workflow fulfillment requires currentUser.role == supervisor {
   orderId: Order id
   attempts: int
   …

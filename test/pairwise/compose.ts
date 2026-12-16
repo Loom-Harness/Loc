@@ -175,7 +175,7 @@ function members(shape: Shape, authz: Authz): string[] {
       "    create open(label: string) { emit Opened { thing: id, label: label } }",
       "    operation bump(by: int) {",
       "      precondition by > 0",
-      ...(authz === "requires" ? ['      requires currentUser.role == "agent"'] : []),
+      ...(authz === "requires" ? ["      requires currentUser.role == agent"] : []),
       "      emit Bumped { thing: id, by: by }",
       "    }",
       "    apply(e: Opened) { label := e.label  amount := 0 }",
@@ -195,7 +195,7 @@ function members(shape: Shape, authz: Authz): string[] {
     "    }",
     "    operation bump(by: int) {",
     "      precondition by > 0",
-    ...(authz === "requires" ? ['      requires currentUser.role == "agent"'] : []),
+    ...(authz === "requires" ? ["      requires currentUser.role == agent"] : []),
     "      amount := amount + by",
     "    }",
   );
@@ -283,7 +283,7 @@ export function composeSource(c: SourceCase): string {
       "      }",
       "      repository Orgs for Org { }",
       // Founding a tenant is a gated act: a registry create nothing gates is refused.
-      '      policy { write Org requires currentUser.role == "admin" }',
+      "      policy { write Org requires currentUser.role == admin }",
       "    }",
     );
   }

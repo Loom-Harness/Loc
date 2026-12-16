@@ -1,6 +1,7 @@
 import { type AstNode, AstUtils } from "langium";
 import { apiCoveredSubdomain } from "../../language/api-subdomain.js";
 import { builtinsFor, contextMembers } from "../../language/builtin-libraries.js";
+import { setComposedRoles } from "../../language/catalogue.js";
 import type {
   Aggregate,
   Api,
@@ -82,6 +83,7 @@ import {
   isRequirement,
   isResource,
   isRetrieval,
+  isRolesBlock,
   isSeed,
   isSolution,
   isSqlStep,
@@ -144,6 +146,7 @@ import type {
   RepositoryIR,
   RequirementIR,
   RetrievalIR,
+  RoleDeclIR,
   RouteBindIR,
   RouteIR,
   SeedIR,
@@ -209,7 +212,7 @@ import {
   lowerUnique,
   valueProperties,
 } from "./lower-members.js";
-import { subdomainPermissions } from "./lower-permissions.js";
+import { lowerRoles, subdomainPermissions } from "./lower-permissions.js";
 import { lowerPolicyRules } from "./lower-policy.js";
 import { lowerProjection } from "./lower-projection.js";
 import { lowerRequirement, lowerSolution, lowerTestCase } from "./lower-requirements.js";
@@ -298,6 +301,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     }
   }
   setAmbientEnumIndex(ambientEnumIndex);
+  setComposedRoles(models);
   setModelTextIndex(buildModelTextIndex(models));
   // Project-global index of TOP-LEVEL (ambient) helper `function`s —
   // declared at file root or inside a `system { }`, visible
@@ -699,8 +703,11 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
   let i18nSeen = false;
   let auth: AuthIR | undefined;
   let tenancy: TenancyIR | undefined;
+  const roles: RoleDeclIR[] = [];
   for (const m of members) {
-    if (isUserBlock(m)) {
+    if (isRolesBlock(m)) {
+      roles.push(...lowerRoles(m, members));
+    } else if (isUserBlock(m)) {
       user = {
         fields: m.fields.map(
           (f): FieldIR => ({
@@ -959,6 +966,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
     deployables,
     e2eTests,
     user,
+    ...(roles.length > 0 ? { roles } : {}),
     auth,
     tenancy,
     theme,

@@ -55,12 +55,13 @@ describe("hono grouped aggregation (group by)", () => {
 // the grouped query runs.
 const GATED = `
   system S {
+    roles { admin }
     user { id: string role: string }
     subdomain D { context C with scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order { status: OrderStatus  total: money }
       repository Orders for Order { }
-      projection AdminSalesByStatus requires currentUser.role == "admin" {
+      projection AdminSalesByStatus requires currentUser.role == admin {
         status: OrderStatus
         orders: int
         from Order as o

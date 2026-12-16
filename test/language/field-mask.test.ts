@@ -8,6 +8,7 @@ import { printStructural } from "../../src/language/print/print-structural.js";
 import { parseString } from "../_helpers/index.js";
 
 const wrap = (field: string) => `system S {
+  roles { admin }
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
@@ -40,7 +41,7 @@ describe("field mask — parsing + bool check", () => {
 
   it("coexists with a default + check on the same field", async () => {
     const e = await errs(
-      'salary: decimal = 0 check salary >= 0 mask unless currentUser.role == "admin"',
+      "salary: decimal = 0 check salary >= 0 mask unless currentUser.role == admin",
     );
     expect(e.filter((s) => /Expecting|mask.*bool/.test(s)).join("\n")).toBe("");
   });
@@ -49,11 +50,11 @@ describe("field mask — parsing + bool check", () => {
 describe("field mask — printer round-trip", () => {
   it("re-emits the `mask unless` clause", async () => {
     const { model } = await parseString(
-      wrap('salary: decimal mask unless currentUser.role == "admin"'),
+      wrap("salary: decimal mask unless currentUser.role == admin"),
       { validate: false },
     );
     const agg = [...AstUtils.streamAllContents(model)].find(isAggregate)!;
     const printed = printStructural(agg);
-    expect(printed).toContain('mask unless currentUser.role == "admin"');
+    expect(printed).toContain("mask unless currentUser.role == admin");
   });
 });

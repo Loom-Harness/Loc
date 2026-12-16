@@ -19,4 +19,8 @@ export const messages = {
     "A workflow is event-sourced with `persistedAs: eventLog` (as an aggregate is), not `eventSourced`.",
   "loom.removed-retrieval-where-colon": () =>
     "A retrieval's `where` takes no colon: write `where <expr>`, not `where: <expr>`.",
+  "loom.removed-string-role": (p: { name: unknown }) =>
+    `A role is named bare, not as a string: write \`${p.name}\` (declared in \`roles { … }\`), not \`"${p.name}"\`.`,
+  "loom.removed-string-permission": (p: { name: unknown }) =>
+    `A permission is named bare, not as a string: write \`${p.name}\` (declared in \`permissions { … }\`, or \`Sub.permissions.${p.name}\` from another subdomain), not \`"${p.name}"\`.`,
 } as const satisfies Record<string, MessageEntry>;

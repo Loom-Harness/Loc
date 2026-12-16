@@ -92,6 +92,7 @@ import { loadPopulation } from "./authz-gate-census-population.js";
  *  query-time aggregation over a `tenantOwned` source — whole-table, grouped,
  *  and one that `ignoring`s the tenant floor (audit A1). */
 const LEAK_SHAPES = `system LeakShapes {
+  roles { admin }
   user { id: guid  tenantId: string  role: string }
 
   tenancy by user.tenantId of Organization
@@ -166,7 +167,7 @@ const LEAK_SHAPES = `system LeakShapes {
       aggregate Organization with crudish {
         name: string
       }
-      policy { write Organization requires currentUser.role == "admin" }
+      policy { write Organization requires currentUser.role == admin }
     }
   }
 
@@ -192,37 +193,38 @@ const LEAK_SHAPES = `system LeakShapes {
  *  workflow's instance-read header gate and its command-entry gate, and a
  *  route-bound command handler. */
 const GATE_SHAPES = `system GateShapes {
+  roles { agent auditor lead stamper supervisor clerk }
   user { id: string  role: string }
   subdomain Desk {
     context Support with scaffoldHandlers {
       aggregate Ticket audited with crudish {
         subject: string
         open: bool
-        operation close() requires currentUser.role == "agent" {
+        operation close() requires currentUser.role == agent {
           open := false
         }
-        operation reopen() requires currentUser.role == "agent" {
+        operation reopen() requires currentUser.role == agent {
           open := true
         }
       }
       repository Tickets for Ticket
       criterion TicketsOpenOnes of Ticket = this.open == true
-      policy { read Ticket requires currentUser.role == "auditor" }
-      projection OpenCount requires currentUser.role == "lead" {
+      policy { read Ticket requires currentUser.role == auditor }
+      projection OpenCount requires currentUser.role == lead {
         total: int
         from Ticket as t
         where t.open == true
         select total = count()
       }
       commandHandler Stamp(text: string): string {
-        requires currentUser.role == "stamper"
+        requires currentUser.role == stamper
         return text
       }
-      workflow Escalation requires currentUser.role == "supervisor" {
+      workflow Escalation requires currentUser.role == supervisor {
         ticketId: Ticket id
         stage: string
         create start(ticket: Ticket id) {
-          requires currentUser.role == "clerk"
+          requires currentUser.role == clerk
           ticketId := ticket
           stage := "started"
         }

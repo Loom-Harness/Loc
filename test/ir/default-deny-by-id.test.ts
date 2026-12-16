@@ -31,12 +31,13 @@ async function diagnose(source: string): Promise<LoomDiagnostic[]> {
 function vault(opts: { enforcement: string; authRequired?: boolean; readGate?: string }): string {
   return `
 system S {
+  roles { admin }
   user { id: guid  role: string }
   auth { enforcement: ${opts.enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain D { context Vault with scaffoldHandlers {
     aggregate Secret {
       body: string
-      create() { requires currentUser.role == "admin" }
+      create() { requires currentUser.role == admin }
     }
     repository Secrets for Secret
     ${opts.readGate ? `policy { read Secret requires ${opts.readGate} }` : ""}
@@ -69,6 +70,7 @@ describe("loom.default-deny-by-id-ungated — the ungated by-id read warns (and 
   it("reports once per non-abstract aggregate, and never for the abstract base", async () => {
     const diags = await diagnose(`
 system S {
+  roles { admin }
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain Fleet { context Vehicles with scaffoldHandlers {
@@ -88,7 +90,7 @@ system S {
   });
 
   it("is satisfied by the policy read gate", async () => {
-    const source = vault({ enforcement: "denyByDefault", readGate: 'currentUser.role == "admin"' });
+    const source = vault({ enforcement: "denyByDefault", readGate: "currentUser.role == admin" });
     const diags = await diagnose(source);
     expect(diags.filter((d) => d.severity === "error")).toEqual([]);
     expect(diags.filter((d) => d.code === CODE)).toEqual([]);

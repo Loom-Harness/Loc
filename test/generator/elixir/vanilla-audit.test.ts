@@ -118,13 +118,14 @@ system DocAudit {
 // the aggregate's UNMASKED serializer, never the redacting one.
 const MASKED = `
 system MaskedAudit {
+  roles { admin }
   user { id: string role: string }
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order {
         status: string
-        secretNote: string mask unless currentUser.role == "admin"
+        secretNote: string mask unless currentUser.role == admin
         operation cancel() audited { status := "cancelled" }
       }
       repository Orders for Order { }

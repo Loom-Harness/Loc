@@ -66,12 +66,13 @@ describe("python grouped aggregation (group by)", () => {
 // query-time projection route: bind `current_user` off the request scope,
 // raise ForbiddenError BEFORE the grouped query runs.
 const GATED = `system S {
+  roles { admin }
   user { id: string role: string }
   subdomain D { context C with scaffoldHandlers {
     enum OrderStatus { Draft Confirmed }
     aggregate Order { status: OrderStatus  total: money }
     repository Orders for Order { }
-    projection AdminSalesByStatus requires currentUser.role == "admin" {
+    projection AdminSalesByStatus requires currentUser.role == admin {
       status: OrderStatus
       orders: int
       from Order as o

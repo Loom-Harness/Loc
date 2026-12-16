@@ -12,6 +12,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SYS = (opts: { authUi: boolean }) => `
 system Helpdesk {
+  roles { manager }
   user { id: string role: string }
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
@@ -30,7 +31,7 @@ system Helpdesk {
     api Support: SupportApi
     page AdminQ {
       route: "/admin/q"
-      requires currentUser.role == "manager"
+      requires currentUser.role == manager
       body: QueryView { of: Ticket.findAllByOpen("open"), data: rows => Heading { "rows" } }
     }
   }

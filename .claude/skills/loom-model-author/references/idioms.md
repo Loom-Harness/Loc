@@ -51,7 +51,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | A unique index | `unique (sku)` on the aggregate (not yet on `shape: document`, #7451) |
 | An index for a filter | `index: [Order.buyer]` on the context's `resource … kind: state`; the parser suggests it |
 | `[Authorize(Roles = "Admin")]` | `permissions { ordersAdmin }` in the subdomain + `policy IsAdmin(): bool = currentUser.permissions.contains(permissions.ordersAdmin)` + `requires IsAdmin()` |
-| `crudish(requires: currentUser.role == "admin")` | Name it: `policy CatalogAdmin(): bool = …` then `with crudish(requires: CatalogAdmin)` |
+| `crudish(requires: currentUser.role == admin)` | Name it: `policy CatalogAdmin(): bool = …` then `with crudish(requires: CatalogAdmin)` |
 | Reading the `Authorization` header | The deployable's `auth: required` and the system's `auth { oidc { … } }`. Header bindings for auth are not the model's job (#7445) |
 | An internal-only command a job calls | No system-only operation yet (#3844, #4053); gate it with a permission the job's principal holds and say so |
 | A message broker between services | `channel` + `channelSource` (`docs/channels.md`) |

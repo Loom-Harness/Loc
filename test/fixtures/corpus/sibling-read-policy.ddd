@@ -14,6 +14,7 @@
 // none of its rows.  Another tenant's row never joins: the save naming it is
 // refused (the foreign-id check, `foreign-id-check`).
 system SiblingReadPolicy {
+  roles { manager }
   user { id: string  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
@@ -26,7 +27,7 @@ system SiblingReadPolicy {
     context Customers with scaffoldHandlers {
       aggregate Customer with tenantOwned {
         name: string
-        email: string mask unless currentUser.role == "manager"
+        email: string mask unless currentUser.role == manager
         create(name: string, email: string) {
           name := name
           email := email
@@ -41,7 +42,7 @@ system SiblingReadPolicy {
       repository Customers for Customer { }
       repository Vaults for Vault { }
       policy {
-        read Vault requires currentUser.role == "manager"
+        read Vault requires currentUser.role == manager
       }
     }
 

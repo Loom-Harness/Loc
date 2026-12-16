@@ -25,18 +25,19 @@ export function maskedFieldsSource(framework: MaskedFieldsFramework): string {
   const design = DESIGN_FOR[framework];
   return `
 system Ledgers {
+  roles { auditor }
   user { id: string  role: string }
   subdomain Books {
     context Accounts with scaffoldHandlers {
       aggregate Ledger with crudish {
         title: string
-        amount: money mask unless currentUser.role == "auditor"
-        flagged: bool mask unless currentUser.role == "auditor"
-        score: int provenanced immutable mask unless currentUser.role == "auditor"
+        amount: money mask unless currentUser.role == auditor
+        flagged: bool mask unless currentUser.role == auditor
+        score: int provenanced immutable mask unless currentUser.role == auditor
         derived total: money = amount + amount
         derived display: string = title
         operation rescore(n: int) {
-          requires currentUser.role == "auditor"
+          requires currentUser.role == auditor
           score := n
         }
       }

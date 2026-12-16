@@ -19,6 +19,7 @@
 // handler must state its exposure.  That gate opens the ROUTE; the read of the
 // row is still the aggregate's to grant.
 system ByIdDenyHandlers {
+  roles { agent }
   user { id: string  role: string }
   auth {
     enforcement: denyByDefault
@@ -33,26 +34,26 @@ system ByIdDenyHandlers {
     context Store with scaffoldHandlers {
       aggregate Secret {
         body: string
-        create(body: string) { requires currentUser.role == "agent" }
+        create(body: string) { requires currentUser.role == agent }
       }
       repository Secrets for Secret { }
 
       aggregate Note {
         text: string
-        create(text: string) { requires currentUser.role == "agent" }
+        create(text: string) { requires currentUser.role == agent }
       }
       repository Notes for Note { }
 
-      policy { read Note requires currentUser.role == "agent" }
+      policy { read Note requires currentUser.role == agent }
 
       queryHandler FetchSecret(id: Secret id): Secret {
-        requires currentUser.role == "agent"
+        requires currentUser.role == agent
         let o = Secrets.get(id)
         return o
       }
 
       queryHandler FetchNote(id: Note id): Note {
-        requires currentUser.role == "agent"
+        requires currentUser.role == agent
         let o = Notes.get(id)
         return o
       }

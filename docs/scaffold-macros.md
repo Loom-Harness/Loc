@@ -72,11 +72,11 @@ aggregate Ticket {
   implements auditable
   derived display: string = number + " " + subject
   derived isOpen: bool = status != Resolved && status != Closed
-  operation assign(agent: Agent id) when isOpen { requires currentUser.role == "agent" … }
-  operation close() when isOpen { requires currentUser.role == "agent" || currentUser.customerId == customer … }
+  operation assign(agent: Agent id) when isOpen { requires currentUser.role == agent … }
+  operation close() when isOpen { requires currentUser.role == agent || currentUser.customerId == customer … }
 }
 repository Tickets for Ticket { }
-policy { read Ticket requires currentUser.role == "agent" }
+policy { read Ticket requires currentUser.role == agent }
 ```
 
 - **List columns.** The row's label — `derived display: string`, the name

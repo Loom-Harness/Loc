@@ -16,6 +16,7 @@
 //     the others, and is refused only when it sends the masked key.  No
 //     harness principal is an auditor.
 system MergePatchGateScaffolded {
+  roles { auditor }
   user { id: guid  role: string }
   subdomain Books {
     context Ledger with scaffoldHandlers {
@@ -33,7 +34,7 @@ system MergePatchGateScaffolded {
 
       aggregate Vault with crudish {
         label: string
-        secret: string mask unless currentUser.role == "auditor"
+        secret: string mask unless currentUser.role == auditor
       }
       repository Vaults for Vault { }
     }

@@ -101,6 +101,7 @@ import {
   checkRepoVerbs,
   checkReservedBuiltinNames,
   checkReservedTypeNames,
+  checkRoles,
   checkSavePreconditions,
   checkSeeds,
   checkSelfType,
@@ -373,6 +374,7 @@ export class DddValidator {
     // loom.permission-implies-* — `implies` targets resolve by name against the
     // subdomain catalogue; self-implication is rejected.
     guard("permission-implies", model, () => checkPermissionImplies(model, accept));
+    guard("roles", model, () => checkRoles(model, accept, this.services));
     // `Self id` (typed-capabilities.md) is only valid inside a `capability`.
     guard("self-type", model, () => checkSelfType(model, accept));
     // Discriminated unions (payload-transport-layer.md, P4): anonymous

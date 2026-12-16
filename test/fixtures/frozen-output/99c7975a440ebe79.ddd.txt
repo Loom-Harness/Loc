@@ -38,6 +38,7 @@
 //   the e2e authenticates as — do not change `"agent"` to a value
 //   `DEV_CLAIMS_UNAUTHORIZED` also carries, or both halves stop measuring.
 system ReadGates {
+  roles { agent }
   user { id: guid  role: string }
   subdomain Sales {
     context Orders with scaffoldHandlers {
@@ -63,7 +64,7 @@ system ReadGates {
       // (1) The LIST read and (4) the BY-ID read, both gated by this one line:
       // every backend renders the gate on `GET /orders` and `GET /orders/{id}`
       // before the load.
-      policy { read Order requires currentUser.role == "agent" }
+      policy { read Order requires currentUser.role == agent }
       // NB: the correlation column is `orderRef`, not `order` — `order` is a
       // reserved SQL word and identifier quoting in the projection read-model
       // DDL/DML is not uniform across backends (see projection.ddd).  That is
@@ -86,14 +87,14 @@ system ReadGates {
 
       // (2) FOLDED — no `from`, so it has no query-clause tail; the gate rides
       // the declaration header, which is the only reason it can be spelled.
-      projection OrderBook keyed by orderRef requires currentUser.role == "agent" {
+      projection OrderBook keyed by orderRef requires currentUser.role == agent {
         orderRef: Order id
         code: string
         on(e: OrderPlaced) { code := e.code }
       }
 
       // (3) QUERY-TIME — computed per read, gated in the same position.
-      projection OpenOrders requires currentUser.role == "agent" {
+      projection OpenOrders requires currentUser.role == agent {
         code: string
         from Order as o
         where o.open == true

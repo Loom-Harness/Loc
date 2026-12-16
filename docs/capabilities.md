@@ -184,7 +184,7 @@ every ticket, customers see their own":
 ```ddd
 aggregate Ticket {
   customer: Customer id
-  filter currentUser.role == "agent" || this.customer == currentUser.customerId
+  filter currentUser.role == agent || this.customer == currentUser.customerId
 }
 ```
 

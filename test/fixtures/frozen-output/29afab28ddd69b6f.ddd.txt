@@ -3,6 +3,7 @@
 // the conformance probes are judged on (docs/loom-artifacts.md).  It is
 // `tenancy-owned` with a role claim, an invariant and a gated operation.
 system TenantGated {
+  roles { agent }
   user { id: guid  tenantId: string  role: string }
 
   tenancy by user.tenantId of Organization
@@ -18,7 +19,7 @@ system TenantGated {
         // checks it and refuses with a 422 naming the rule.
         invariant amountNotNegative: amountDue >= 0
         // A `requires` gate: only an agent may write an invoice off.
-        operation writeOff() requires currentUser.role == "agent" {
+        operation writeOff() requires currentUser.role == agent {
           amountDue := 0
         }
         // Returning operations load the row through the tenant scope like
@@ -64,7 +65,7 @@ system TenantGated {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Organization requires currentUser.role == "agent" }
+      policy { write Organization requires currentUser.role == agent }
     }
   }
   api BillingApi with scaffoldApi(of: Core) {

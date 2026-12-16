@@ -9,10 +9,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string) => `
 system S {
+  roles { hr }
   user { id: guid  role: string }
   subdomain Sub {
     context C with scaffoldHandlers {
-      aggregate Driver with crudish { name: string  ssn: string mask unless currentUser.role == "hr" }
+      aggregate Driver with crudish { name: string  ssn: string mask unless currentUser.role == hr }
       repository Drivers for Driver
       criterion BySsn(s: string) of Driver = this.ssn == s
       queryHandler GetDriverBySsn(s: string): Driver {

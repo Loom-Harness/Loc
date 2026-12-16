@@ -2318,6 +2318,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("accepts `requires` alongside `precondition` in operation bodies", async () => {
     const { errors } = await parse(`
       system Acme {
+        roles { manager }
         user {
           id: string
           role: string
@@ -2327,7 +2328,7 @@ describe("Loom IR validation (post-lowering)", async () => {
             aggregate Order {
               status: string
               operation cancel() {
-                requires currentUser.role == "manager"
+                requires currentUser.role == manager
                 precondition status != "cancelled"
                 status := "cancelled"
               }
@@ -2347,6 +2348,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("accepts an auth-required deployable when the system has a user block", async () => {
     const loom = await loomFrom(`
       system Acme {
+        roles { manager }
         user {
           id: string
           role: string
@@ -2376,6 +2378,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("rejects auth: required when the system has no user block", async () => {
     const loom = await loomFrom(`
       system Acme {
+        roles { manager }
         subdomain M { context T with scaffoldHandlers { aggregate Order { x: int } repository Orders for Order { } } }
         deployable api { platform: dotnet, contexts: [T], port: 8080, auth: required   serves: none
 }
@@ -2397,6 +2400,7 @@ describe("Loom IR validation (post-lowering)", async () => {
     // separated, not comma-separated — the grammar uses `fields+=Property*`.
     const loom = await loomFrom(`
       system Acme {
+        roles { manager admin }
         user {
           id: string
           id: int
@@ -2417,12 +2421,13 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("rejects currentUser inside an aggregate invariant", async () => {
     const loom = await loomFrom(`
       system Acme {
+        roles { admin }
         user { id: string, role: string }
         subdomain M {
           context T with scaffoldHandlers {
             aggregate Order {
               status: string
-              invariant currentUser.role == "admin"
+              invariant currentUser.role == admin
             }
             repository Orders for Order { }
           }
@@ -2443,6 +2448,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("rejects currentUser inside a derived property", async () => {
     const loom = await loomFrom(`
       system Acme {
+        roles { manager admin }
         user { id: string }
         subdomain M {
           context T with scaffoldHandlers {
@@ -2469,13 +2475,14 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("accepts currentUser inside an operation body's precondition", async () => {
     const loom = await loomFrom(`
       system Acme {
+        roles { manager }
         user { id: string, role: string }
         subdomain M {
           context T with scaffoldHandlers {
             aggregate Order {
               status: string
               operation cancel() {
-                precondition currentUser.role == "manager"
+                precondition currentUser.role == manager
                 status := "cancelled"
               }
             }
@@ -2491,6 +2498,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("accepts currentUser inside a criterion a repository read runs", async () => {
     const loom = await loomFrom(`
       system Acme {
+        roles { manager admin }
         user { id: string }
         subdomain M {
           context T with scaffoldHandlers {
@@ -2511,6 +2519,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("lowers permissions.X to its '<module>.<name>' runtime string", async () => {
     const loom = await loomFrom(`
       system Acme {
+        roles { manager admin }
         user {
           id: string
           permissions: string[]
@@ -2550,6 +2559,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("rejects permissions.<unknown> with a friendly diagnostic", async () => {
     const loom = await loomFrom(`
       system Acme {
+        roles { manager admin }
         user {
           id: string
           permissions: string[]
@@ -2609,6 +2619,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("rejects permissions.X from a context whose module has no permissions block", async () => {
     const loom = await loomFrom(`
       system Acme {
+        roles { manager admin }
         user {
           id: string
           permissions: string[]

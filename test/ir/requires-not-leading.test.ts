@@ -12,6 +12,7 @@ import { parseString } from "../_helpers/parse.js";
 async function fired(op: string): Promise<string[]> {
   const src = `
   system S {
+    roles { agent }
     user { id: guid  role: string }
     subdomain M { context C with scaffoldHandlers {
       aggregate A {
@@ -36,7 +37,7 @@ describe("loom.requires-not-leading", () => {
   it("fires on a principal or parameter gate after another statement", async () => {
     expect(
       await fired(
-        `operation p(n: int) { total := total + 1\n requires currentUser.role == "agent" }`,
+        `operation p(n: int) { total := total + 1\n requires currentUser.role == agent }`,
       ),
     ).toHaveLength(1);
     expect(await fired(`operation p(n: int) { total := total + 1\n requires n > 0 }`)).toEqual([

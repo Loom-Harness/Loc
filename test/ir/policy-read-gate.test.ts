@@ -18,6 +18,7 @@ import { parseString } from "../_helpers/parse.js";
 
 const src = (policy: string) => `
 system Sys {
+  roles { agent }
   user { id: string role: string }
   subdomain S {
     context Tickets with scaffoldHandlers {
@@ -42,7 +43,7 @@ async function diagnose(source: string): Promise<LoomDiagnostic[]> {
   return validateLoomModel(await enriched(source));
 }
 
-const GATE = 'policy { read Ticket requires currentUser.role == "agent" }';
+const GATE = "policy { read Ticket requires currentUser.role == agent }";
 
 describe("policy read gate — lowering and enrichment", () => {
   it("lowers the rule onto the context", async () => {

@@ -27,6 +27,7 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/i
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, gate: string) => `system Shop {
+  roles { admin }
   user { id: string role: string }
   subdomain Sales {
     context Orders with scaffoldHandlers {
@@ -46,7 +47,7 @@ const system = (platform: string, gate: string) => `system Shop {
   deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }
 }`;
 
-const GATE = 'requires currentUser.role == "admin" ';
+const GATE = "requires currentUser.role == admin ";
 
 async function fileEndingWith(platform: string, gate: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(system(platform, gate));

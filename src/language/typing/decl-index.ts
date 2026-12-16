@@ -35,6 +35,7 @@ import type {
   Repository,
   Resource,
   Retrieval,
+  RoleDecl,
   TenancyDecl,
   UserBlock,
   ValueObject,
@@ -60,6 +61,7 @@ import {
   isRepository,
   isResource,
   isRetrieval,
+  isRolesBlock,
   isSubdomain,
   isSystem,
   isTenancyDecl,
@@ -110,6 +112,7 @@ export class DeclIndex {
   /** Every enum declaring a value of this name (bare enum-value references). */
   private readonly enumValueOwners = new Map<string, EnumDecl[]>();
   readonly users: UserBlock[] = [];
+  readonly roleDecls: RoleDecl[] = [];
   /** `tenancy by … of <Registry>` — composed like `users` (one system). */
   readonly tenancies: TenancyDecl[] = [];
   /** Aggregates declared `with tenantMembership(...)`. */
@@ -141,6 +144,7 @@ export class DeclIndex {
     for (const n of members) {
       if (isSystem(n)) this.collectUsers(n.members);
       else if (isUserBlock(n)) this.users.push(n);
+      else if (isRolesBlock(n)) this.roleDecls.push(...n.decls);
       else if (isTenancyDecl(n)) this.tenancies.push(n);
     }
   }
@@ -160,6 +164,7 @@ export class DeclIndex {
         this.contexts.push(n);
         this.collect(n.members);
       } else if (isUserBlock(n)) this.users.push(n);
+      else if (isRolesBlock(n)) this.roleDecls.push(...n.decls);
       else if (isTenancyDecl(n)) this.tenancies.push(n);
       else if (isResource(n)) this.resources.push(n);
       else if (isApi(n)) this.apis.push(n);
@@ -339,6 +344,11 @@ export class DeclIndex {
    *  more than one is a validator error). */
   userBlock(): UserBlock | undefined {
     return this.users[0];
+  }
+
+  /** A role of the compilation unit's `roles { }` catalogue. */
+  hasRole(name: string): boolean {
+    return this.roleDecls.some((r) => r.name === name);
   }
 
   /** The tenancy registry aggregate (`tenancy by … of <Registry>`). */

@@ -18,16 +18,17 @@ import { parseValid } from "../../_helpers/parse.js";
 
 const SRC = `
 system S {
+  roles { ops manager admin }
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Organization
   subdomain Sales {
     context Customers with scaffoldHandlers {
       aggregate Customer with tenantOwned, crudish {
         name: string
-        email: string mask unless currentUser.role == "ops"
+        email: string mask unless currentUser.role == ops
       }
       repository Customers for Customer
-      policy { read Customer requires currentUser.role == "manager" }
+      policy { read Customer requires currentUser.role == manager }
     }
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { customer: Customers.Customer id  total: int }
@@ -54,7 +55,7 @@ system S {
     }
     context Accounts {
       aggregate Organization with crudish { name: string }
-      policy { write Organization requires currentUser.role == "admin" }
+      policy { write Organization requires currentUser.role == admin }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

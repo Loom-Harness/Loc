@@ -8,6 +8,7 @@
 import "../kernel.ddd"
 
 system SaaSOvation {
+  roles { platformAdmin }
   user { id: string  tenantId: string  username: string  role: string }
 
   tenancy by user.tenantId of Tenant
@@ -73,7 +74,7 @@ system SaaSOvation {
         // (loom.tenancy-root-create-ungated); `requires` is only legal as a
         // body statement of a create, not as a header clause.
         create(name: string, description: string) {
-          requires currentUser.role == "platformAdmin"
+          requires currentUser.role == platformAdmin
           emit TenantProvisioned { tenant: id }
         }
 

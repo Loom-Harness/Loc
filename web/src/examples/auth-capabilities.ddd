@@ -23,6 +23,7 @@
 //     show the surface the macros desugar into.
 
 system Helpdesk {
+  roles { agent }
 
   // The JWT claim shape the verifier hook decodes per request.  Every
   // `currentUser.<field>` below type-checks against this block.
@@ -72,14 +73,14 @@ system Helpdesk {
         // `requires` (403) gates the caller; `precondition` (400) gates
         // the state.  currentUser + permissions.<name> resolve here.
         operation close() {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
                 || currentUser.permissions.contains(permissions.ticketsClose)
           precondition ticketMustNotBeClosed: status != Closed
           status := Closed
         }
 
         operation reassign(to: string) {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
                 || currentUser.permissions.contains(permissions.ticketsReassign)
           precondition closedTicketCannotBeReassigned: status != Closed
           assignee := to

@@ -60,6 +60,7 @@ function policyOf(ctx: EnrichedBoundedContextIR): RowScopePolicy {
 
 const SRC = `
 system R {
+  roles { auditor manager clerk lead admin }
   user { id: string  tenantId: string  role: string  dept: string? }
   tenancy by user.tenantId of Org
   subdomain S {
@@ -72,15 +73,15 @@ system R {
       aggregate Task with tenantOwned, crudish { done: bool }
       aggregate Ledger with tenantOwned, crudish { total: int }
       policy {
-        allow crossTenant on Ledger when currentUser.role == "auditor"
-        allow local on Note when currentUser.role == "manager"
-        allow own on Note when currentUser.role == "clerk"
+        allow crossTenant on Ledger when currentUser.role == auditor
+        allow local on Note when currentUser.role == manager
+        allow own on Note when currentUser.role == clerk
         allow on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
         allow crossTenant write on Doc as d where d.title == currentUser.tenantId
-        allow local on Task as t when currentUser.role == "lead" where t.done
+        allow local on Task as t when currentUser.role == lead where t.done
         deny write on Memo
       }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }

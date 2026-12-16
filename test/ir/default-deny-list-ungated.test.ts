@@ -25,13 +25,14 @@ function vault(opts: { enforcement?: string; repo?: string }): string {
   const enforcement = opts.enforcement ? `enforcement: ${opts.enforcement}  ` : "";
   return `
 system S {
+  roles { admin }
   user { id: guid  role: string }
   auth { ${enforcement}oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain D { context Vault with scaffoldHandlers {
     aggregate Secret {
       body: string
-      create() { requires currentUser.role == "admin" }
-      operation reveal() requires currentUser.role == "admin" { body := body }
+      create() { requires currentUser.role == admin }
+      operation reveal() requires currentUser.role == admin { body := body }
     }
     ${opts.repo ?? ""}
   } }
@@ -92,7 +93,7 @@ describe("loom.default-deny-list-ungated — the ungated list read is reported",
   });
 
   it("is silenced by the policy read gate, or `requires true`", async () => {
-    for (const gate of ['currentUser.role == "admin"', "true"]) {
+    for (const gate of ["currentUser.role == admin", "true"]) {
       const diags = await diagnose(
         vault({
           enforcement: "denyByDefault",

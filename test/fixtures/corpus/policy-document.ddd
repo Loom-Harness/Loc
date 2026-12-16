@@ -52,6 +52,7 @@
 // (`test:dapper-corpus`, /warnaserror), with the in-app capability read filter
 // applied on its document repository.
 system PolicyDocument {
+  roles { admin }
   user { id: guid  role: string  tenantId: string }
 
   tenancy by user.tenantId of Org
@@ -95,7 +96,7 @@ system PolicyDocument {
       }
       repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 

@@ -10,6 +10,7 @@ import { validate } from "../../src/api/index.js";
 
 // 0-based lines (the wire shape) — see the comments on each declaration.
 const SOURCE = `system Help {
+  roles { agent }
   user { sub: string, role: string }
   auth {
     oidc { issuer: env("OIDC_ISSUER"), clientId: env("OIDC_CLIENT_ID") }
@@ -44,7 +45,7 @@ const SOURCE = `system Help {
     auth: required
   }
   ui Web {
-    page Secret { route: "/secret" requires currentUser.role == "agent" body: Heading { "secret" } }
+    page Secret { route: "/secret" requires currentUser.role == agent body: Heading { "secret" } }
   }
   deployable web { platform: web design: mantine targets: d ui: Web port: 3001 }
 }

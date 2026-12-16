@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 const SRC = `system Shop {
+  roles { admin }
   user { id: string role: string }
   subdomain Sales {
     context Orders with scaffoldHandlers {
@@ -42,7 +43,7 @@ const SRC = `system Shop {
         group by o.status
         select status = o.status, orders = count(), revenue = sum(o.total)
       }
-      projection GatedByStatus requires currentUser.role == "admin" {
+      projection GatedByStatus requires currentUser.role == admin {
         status: OrderStatus
         orders: int
         from Order as o

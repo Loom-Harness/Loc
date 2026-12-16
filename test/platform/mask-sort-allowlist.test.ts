@@ -34,14 +34,15 @@ type Backend = (typeof BACKENDS)[number];
  *  sort whitelist is emitted for). */
 const maskedSortDdd = (platform: Backend): string => `
 system MaskedSort {
+  roles { admin }
   user { id: string  role: string }
   subdomain People {
     context Staff with scaffoldHandlers {
       aggregate Employee with crudish {
         name: string
         grade: int = 1
-        salary: decimal mask unless currentUser.role == "admin"
-        nationalId: string mask unless currentUser.role == "admin"
+        salary: decimal mask unless currentUser.role == admin
+        nationalId: string mask unless currentUser.role == admin
       }
       repository Employees for Employee { }
     }

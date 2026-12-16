@@ -28,6 +28,7 @@ import { pyFile } from "../../_helpers/python-layout.js";
  *  the plain optional find (the two-arms landmine), so both must be held. */
 const SOURCE = `
 system P {
+  roles { admin }
   subdomain D {
     context Orders with scaffoldHandlers {
       error Missing { resource: string }
@@ -39,7 +40,7 @@ system P {
       repository Orders for Order { }
       criterion OrdersByRef(ref: string) of Order = this.code == ref
       criterion OrdersByCode(code: string) of Order = this.code == code
-      policy { read Order requires currentUser.role == "admin" }
+      policy { read Order requires currentUser.role == admin }
     }
   }
   user { id: string  role: string }

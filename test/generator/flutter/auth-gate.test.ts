@@ -22,6 +22,7 @@ import { generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
 const SYS = (auth: string) => `
 system Helpdesk {
+  roles { admin }
   user { id: string  role: string  permissions: string[] }
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
@@ -29,7 +30,7 @@ system Helpdesk {
       aggregate Ticket {
         subject: string
         open: bool
-        operation close() requires currentUser.role == "admin" { open := false }
+        operation close() requires currentUser.role == admin { open := false }
         derived display: string = subject
       }
       repository Tickets for Ticket
@@ -48,7 +49,7 @@ system Helpdesk {
     }
     page Admin {
       route: "/admin"
-      requires currentUser.role == "admin"
+      requires currentUser.role == admin
       body: Stack { Heading { "Admin", level: 1 } }
     }
     page TicketDetail {

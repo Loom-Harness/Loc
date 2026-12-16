@@ -9,6 +9,7 @@ import { validate } from "../../../src/api/index.js";
 
 const system = (members: string, policy: string) => `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
@@ -17,7 +18,7 @@ system S {
       aggregate Doc with tenantOwned, crudish { title: string  reader: string }
       ${members}
       policy { ${policy} }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`;

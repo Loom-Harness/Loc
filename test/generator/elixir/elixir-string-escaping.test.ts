@@ -196,6 +196,7 @@ const HOSTILE_PAGE = `system HostilePage {
 // A declared (non-`env(...)`) OIDC issuer / clientId: `.ddd` text that lands as
 // the `System.get_env/2` default in the emitted auth module AND controller.
 const HOSTILE_AUTH = `system HostileAuth {
+  roles { agent }
   user {
     id: string
     role: string
@@ -216,7 +217,7 @@ const HOSTILE_AUTH = `system HostileAuth {
         subject: string
         open: bool
         operation close() {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           open := false
         }
       }

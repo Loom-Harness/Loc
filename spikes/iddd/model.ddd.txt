@@ -8,6 +8,7 @@
 import "./kernel.ddd"
 
 system SaaSOvation {
+  roles { ops }
   user { id: string  tenantId: string  username: string  role: string  permissions: string[] }
 
   tenancy by user.tenantId of Tenant
@@ -44,8 +45,8 @@ system SaaSOvation {
     permissions { administerPlatform, administerTenant implies viewIdentity, viewIdentity }
     context Identity with scaffoldHandlers {
       policy {
-        read DeadLetter requires currentUser.role == "ops"
-        write DeadLetter requires currentUser.role == "ops"
+        read DeadLetter requires currentUser.role == ops
+        write DeadLetter requires currentUser.role == ops
         read Tenant requires currentUser.permissions.contains(permissions.administerPlatform)
         write Tenant requires currentUser.isSystem || currentUser.permissions.contains(permissions.administerPlatform)
         read User requires currentUser.permissions.contains(permissions.viewIdentity)
@@ -679,8 +680,8 @@ system SaaSOvation {
     // ------------------------------------------------------------------
     context Products with scaffoldHandlers {
       policy {
-        read DeadLetter requires currentUser.role == "ops"
-        write DeadLetter requires currentUser.role == "ops"
+        read DeadLetter requires currentUser.role == ops
+        write DeadLetter requires currentUser.role == ops
         read Product requires currentUser.permissions.contains(permissions.scrumTeamMember)
         write Product requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumProductOwner)
         read BacklogItem requires currentUser.permissions.contains(permissions.scrumTeamMember)
@@ -1381,8 +1382,8 @@ system SaaSOvation {
     permissions { moderate implies collaborate, collaborate }
     context Forums with scaffoldHandlers {
       policy {
-        read DeadLetter requires currentUser.role == "ops"
-        write DeadLetter requires currentUser.role == "ops"
+        read DeadLetter requires currentUser.role == ops
+        write DeadLetter requires currentUser.role == ops
         read Forum requires currentUser.permissions.contains(permissions.collaborate)
         read Discussion requires currentUser.permissions.contains(permissions.collaborate)
         read Post requires currentUser.permissions.contains(permissions.collaborate)

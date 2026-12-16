@@ -19,6 +19,7 @@
 // what make the emitter produce the reload clauses, so a fixture with a plain
 // list would compile while leaving two of the three gated seams unbuilt.
 system Sales {
+  roles { clerk }
   user {
     id: string
     role: string
@@ -34,7 +35,7 @@ system Sales {
       repository Orders for Order {}
       // The read gate lands on the enrichment-injected paged `find all` — the
       // list the scaffolded LiveView calls (`list_orders/4`).
-      policy { read Order requires currentUser.role == "clerk" }
+      policy { read Order requires currentUser.role == clerk }
     }
   }
 

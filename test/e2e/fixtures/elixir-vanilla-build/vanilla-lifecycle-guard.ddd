@@ -22,6 +22,7 @@
 //     the unused-binding class (a principal-only destroy guard leaves the loaded
 //     `record` unread — hence `Crate`).
 system LifecycleGuardUi {
+  roles { manager }
   user {
     id: string
     role: string
@@ -34,12 +35,12 @@ system LifecycleGuardUi {
         quantity: int = 0
 
         create(reference: string) {
-          requires currentUser.role == "manager"
+          requires currentUser.role == manager
         }
 
         // Principal AND row — the loaded record is the receiver.
         destroy {
-          requires currentUser.role == "manager" && quantity == 0
+          requires currentUser.role == manager && quantity == 0
         }
       }
 
@@ -49,11 +50,11 @@ system LifecycleGuardUi {
         label: string
 
         create(label: string) {
-          requires currentUser.role == "manager"
+          requires currentUser.role == manager
         }
 
         destroy {
-          requires currentUser.role == "manager"
+          requires currentUser.role == manager
         }
       }
     }

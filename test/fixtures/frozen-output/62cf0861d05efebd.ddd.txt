@@ -1,5 +1,6 @@
 
 system Shop {
+  roles { manager }
   user { id: string role: string }
   auth {
     enforcement: opt
@@ -10,7 +11,7 @@ system Shop {
     context Orders with scaffoldHandlers {
       aggregate Order {
         status: string
-        operation confirm() { requires currentUser.role == "manager"  status := "confirmed" }
+        operation confirm() { requires currentUser.role == manager  status := "confirmed" }
         operation cancel() { status := "cancelled" }
       }
       repository Orders for Order { }

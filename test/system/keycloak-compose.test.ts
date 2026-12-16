@@ -14,11 +14,12 @@ async function filesFor(src: string): Promise<Map<string, string>> {
 function system(authBlock: string): string {
   return `
 system Helpdesk {
+  roles { agent }
   user { id: string role: string }
   ${authBlock}
   subdomain Support {
     context Tickets with scaffoldHandlers {
-      aggregate Ticket { open: bool  operation close() { requires currentUser.role == "agent"  open := false } }
+      aggregate Ticket { open: bool  operation close() { requires currentUser.role == agent  open := false } }
       repository Tickets for Ticket { }
     }
   }
@@ -34,6 +35,7 @@ system Helpdesk {
 function systemWithUi(authBlock: string): string {
   return `
 system Helpdesk {
+  roles { agent }
   user { id: string role: string }
   ${authBlock}
   subdomain Support {
@@ -83,11 +85,12 @@ describe("bundled dev Keycloak compose", () => {
     // allocated").  Keycloak must skip used ports; here it lands on 8082.
     const src = `
 system Helpdesk {
+  roles { agent }
   user { id: string role: string }
   ${KEYCLOAK}
   subdomain Support {
     context Tickets with scaffoldHandlers {
-      aggregate Ticket { open: bool  operation close() { requires currentUser.role == "agent"  open := false } }
+      aggregate Ticket { open: bool  operation close() { requires currentUser.role == agent  open := false } }
       repository Tickets for Ticket { }
     }
   }
@@ -166,6 +169,7 @@ system Helpdesk {
     // where"; a mapper for it is by construction wrong.
     const files = await filesFor(`
 system Helpdesk {
+  roles { agent }
   user { id: string  roles: string[]  tenantId: string  email: string }
   auth {
     provider: keycloak
@@ -210,6 +214,7 @@ system Helpdesk {
   it("emits a mapper + a seeded attribute for every declared claim", async () => {
     const files = await filesFor(`
 system FieldOps {
+  roles { agent }
   user { id: string  email: string  role: string  permissions: string[]  tenantId: string }
   auth { provider: keycloak  oidc { issuer: env("I")  clientId: env("C") } }
   subdomain Ops {
@@ -290,6 +295,7 @@ system FieldOps {
     // hard-coded, so the two halves cannot drift apart.
     const files = await filesFor(`
 system FieldOps {
+  roles { agent }
   user { id: string  technicianId: string }
   auth { provider: keycloak  oidc { issuer: env("I")  clientId: env("C") } }
   subdomain Ops {
@@ -434,6 +440,7 @@ interface RealmDoc {
 function claimsSystem(user: string, extraAuth = "", audience = ""): string {
   return `
 system Claims {
+  roles { agent }
   user { ${user} }
   auth { provider: keycloak  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")${audience} }${extraAuth} }
   subdomain Desk {

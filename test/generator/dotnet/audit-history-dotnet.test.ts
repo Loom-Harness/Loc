@@ -22,6 +22,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
  *  write-side defect, unrelated to the read path under test here; the fixture
  *  keeps to the lifecycle form so it stays a shape test of THIS feature. */
 const MASKED = `system S {
+  roles { hr }
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
@@ -36,7 +37,7 @@ const MASKED = `system S {
         operation rename(name: string) { name := name }
       }
       repository Employees for Employee
-      policy { read Employee requires currentUser.role == "hr" }
+      policy { read Employee requires currentUser.role == hr }
     }
   }
   api A with scaffoldApi(of: M)
