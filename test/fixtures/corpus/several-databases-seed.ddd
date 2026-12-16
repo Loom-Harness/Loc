@@ -1,0 +1,61 @@
+// Seed data on a deployable that keeps state in two databases: `Sales` on
+// the `main` storage, `Billing` on `ledger`.  Each database runs the datasets
+// of its own contexts at first boot and keeps its own seed marker.  Both
+// contexts declare a `default` dataset, so each keeps its own marker under its
+// context's name.  A context's tables exist only in its own database, so a
+// dataset applied to the wrong one fails boot on a missing table.
+system SeveralDatabasesSeed {
+  subdomain Shop {
+    context Sales with scaffoldHandlers {
+      aggregate Order with crudish {
+        ref: string
+        amt: int
+      }
+      repository Orders for Order { }
+      seed default { Order { ref: "s1", amt: 1 } }
+    }
+    context Billing with scaffoldHandlers {
+      aggregate Bill with crudish {
+        ref: string
+        amt: int
+      }
+      repository Bills for Bill { }
+      seed default { Bill { ref: "b1", amt: 2 } }
+      seed fixed raw {
+        Bill { id: "33333333-3333-3333-3333-333333333333", ref: "b2", amt: 3 }
+      }
+    }
+  }
+  api ShopApi with scaffoldApi(of: Shop)
+  storage main { type: postgres }
+  storage ledger { type: postgres }
+  resource salesState { for: Sales, kind: state, use: main }
+  resource billingState { for: Billing, kind: state, use: ledger }
+  deployable shop {
+    platform: __PLATFORM__
+    contexts: [Sales, Billing]
+    dataSources: [salesState, billingState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "each database holds the seed data of its own contexts" against shop {
+    let orders = api.orders.all({ sort: "ref", dir: "asc" })
+    expect(orders.items.length).toBe(1)
+    expect(orders.items.first().ref).toBe("s1")
+    let bills = api.bills.all({ sort: "ref", dir: "asc" })
+    expect(bills.items.length).toBe(1)
+    expect(bills.items.first().ref).toBe("b1")
+  }
+
+  test e2e "each context writes beside its seed data in its own database" against shop {
+    let o = api.orders.create({ ref: "s2", amt: 4 })
+    api.orders.update(o, { amt: 5 })
+    expect(api.orders.getById(o).amt).toBe(5)
+    let b = api.bills.create({ ref: "b3", amt: 6 })
+    api.bills.update(b, { amt: 7 })
+    expect(api.bills.getById(b).amt).toBe(7)
+    api.bills.destroy(b)
+    api.orders.destroy(o)
+  }
+}
