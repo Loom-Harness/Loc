@@ -78,7 +78,8 @@ export const messages = {
     `'${p.targetContext}', which has no table beside '${p.context}': the write cannot check that the ` +
     `referenced row belongs to the caller's tenant, so any id is stored as given.  Move the ` +
     `reference into '${p.targetContext}' beside '${p.target}', or reference \`crossTenant\` or ` +
-    `registry data instead.  (An error under \`enforcement: denyByDefault\`; a warning under ` +
+    `registry data instead, or declare the field \`unchecked\` (\`${p.field}: ${p.target} id unchecked\`) to store ` +
+    `the id as given.  (An error under \`enforcement: denyByDefault\`; a warning under ` +
     `\`enforcement: opt\`.)`,
   "loom.tenancy-ref-unresolvable#unreachable": (p: {
     owner: unknown;
@@ -93,7 +94,8 @@ export const messages = {
     `that the row exists and the caller may read it, and \`enforcement: denyByDefault\` ` +
     `refuses an unchecked reference.  Host '${p.targetContext}' in '${p.deployable}' on the ` +
     `same storage as '${p.context}', move the reference into '${p.targetContext}' beside ` +
-    `'${p.target}', or carry a value the model owns instead of the id.`,
+    `'${p.target}', carry a value the model owns instead of the id, or declare the field ` +
+    `\`unchecked\` (\`${p.field}: ${p.target} id unchecked\`) to store the id as given.`,
   // ----------------------------------------------------------------------
   // `shareable` (D-SHARING) — src/macros/expander.ts and
   // src/ir/validate/checks/policy-scope-checks.ts

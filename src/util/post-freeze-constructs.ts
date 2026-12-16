@@ -151,7 +151,11 @@ export type PostFreezeConstruct =
    *  (`SalesApi.shipOrder(…)`, `src/ir/plan/page-calls.ts`): the call is
    *  resolved against the api's routed operations and rendered through the
    *  operation's hooks. */
-  | "call:apiOperation@page";
+  | "call:apiOperation@page"
+  /** An `X id unchecked` field of an aggregate or part: the reference is
+   *  stored as given — no admission probe, no foreign key — and following it
+   *  yields `X?` (`src/ir/plan/ref-scope.ts`). */
+  | "ref:unchecked@aggregate";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -181,6 +185,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "effect:signOut@action",
   "binding:send@route",
   "type:bytes@record",
+  "ref:unchecked@aggregate",
   "send:workflowStart@workflow",
   "route:workflowStart@api",
   "expr:snapshot@body",

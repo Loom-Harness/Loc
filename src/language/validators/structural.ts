@@ -257,6 +257,27 @@ export function checkAmbiguousPartRefs(model: Model, accept: ValidationAcceptor)
   }
 }
 
+// `unchecked` belongs on a reference field of an aggregate or an entity part:
+// the one place a save probes and a table constrains.  Anywhere else it would
+// silently do nothing.
+export function checkUncheckedPlacement(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isProperty(node) || !node.unchecked) continue;
+    const owner = node.$container;
+    const why = !(isAggregate(owner) || isEntityPart(owner))
+      ? "is outside an aggregate or an entity part"
+      : !isIdType(node.type.base) || node.type.alternatives.length > 0
+        ? "is not on an `X id` field"
+        : undefined;
+    if (why === undefined) continue;
+    accept("error", diagMessage("loom.unchecked-position", { name: node.name, why }), {
+      node,
+      property: "unchecked",
+      code: "loom.unchecked-position",
+    });
+  }
+}
+
 // `X id` names an identity: only an aggregate (abstract bases included) or an
 // entity part declares one.  `IdType.target` shares the `NamedDecl` cross-ref
 // type with bare type positions, so a value object, enum, event, payload
