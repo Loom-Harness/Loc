@@ -50,6 +50,7 @@ import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
+import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
 import { runWorkflowRunChecks } from "./workflow-runs.mjs";
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
@@ -635,6 +636,19 @@ if (only.length === 0 || only.includes("workflow-runs")) {
 if (only.length === 0 || only.includes("api-call-steps")) {
   process.stdout.write("\n▶ api-call-steps\n");
   const checks = await runApiCallStepChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The cross-database send checks (cross-database-sends.mjs): a request
+// retried with its key, against two databases, which a \`test e2e\` block
+// cannot send.
+if (only.length === 0 || only.includes("cross-database-sends")) {
+  process.stdout.write("\n▶ cross-database-sends\n");
+  const checks = await runCrossDatabaseSendChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
