@@ -23,5 +23,12 @@
         "reason": "`persistence: mikroorm` opens one connection; a deployable keeping state in several databases refuses it honestly at generate time"
       }
     }
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 3,
+      "why": "the three rows of the `seed` datasets: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }
