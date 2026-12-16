@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import {
+  keepsSendResults,
   sendDelivery,
   sendPrincipal,
   sendsIn,
@@ -26,7 +27,13 @@ import { platformSource } from "../fixtures/corpus/backends.js";
  *  `Billing`'s.  `billingHost` decides where Billing is hosted. */
 const model = (
   body: string,
-  opts: { billingHost?: "api" | "billing"; header?: string; platform?: string } = {},
+  opts: {
+    billingHost?: "api" | "billing";
+    header?: string;
+    platform?: string;
+    /** Billing keeps its state on a storage of its own (another database). */
+    billingStorage?: boolean;
+  } = {},
 ) => `
 system S {
   subdomain M {
@@ -59,8 +66,9 @@ ${body}
     }
   }
   storage pg { type: postgres }
+${opts.billingStorage ? "  storage ledger { type: postgres }" : ""}
   resource os { for: Ordering, kind: state, use: pg }
-  resource bs { for: Billing, kind: state, use: pg }
+  resource bs { for: Billing, kind: state, use: ${opts.billingStorage ? "ledger" : "pg"} }
   deployable api { platform: ${platformSource(opts.platform ?? "node")}, contexts: [Ordering${opts.billingHost === "billing" ? "" : ", Billing"}], dataSources: [os${opts.billingHost === "billing" ? "" : ", bs"}], port: 3000, serves: none }
 ${opts.billingHost === "billing" ? "  deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001, serves: none }" : ""}
 }`;
@@ -293,6 +301,46 @@ describe("validators", () => {
     // Ruling 783: the text points at the two ways between deployables.
     expect(hit?.message).toContain("through its api");
     expect(hit?.message).toContain("an event it listens to");
+  });
+
+  it("a send to another database of the deployable runs by itself, with a hint; a step or a transactional body refuses it", async () => {
+    const alone = await load(`          send Billing.Charge { amount: 1 }`, {
+      billingStorage: true,
+    });
+    const send = alone.wf.creates[0]!.statements[0] as Extract<WorkflowStmtIR, { kind: "send" }>;
+    const api = alone.sys.deployables.find((d) => d.name === "api")!;
+    expect(sendDelivery(send, alone.ordering, api, alone.sys)).toEqual({
+      kind: "own-database",
+      database: "api_ledger",
+      storage: "ledger",
+      senderStorage: "pg",
+    });
+    expect(keepsSendResults(api, alone.sys)).toBe(true);
+    expect(alone.ir.filter((d) => d.severity === "error").map((d) => d.code)).toEqual([
+      "loom.handler-duplicate",
+    ]);
+    const hint = alone.ir.find((d) => d.code === "loom.effect-in-transaction");
+    expect(hint?.message).toContain("commits in database 'api_ledger' by itself");
+
+    const inStep = await codesFor(
+      `          step bill { send Billing.Charge { amount: 1 } } final`,
+      {
+        billingStorage: true,
+      },
+    );
+    expect(inStep.find((d) => d.code === "loom.workflow-step-cross-storage")?.message).toContain(
+      "Billing.Charge (another database of 'api', which commits by itself)",
+    );
+    const transactional = await codesFor(`          send Billing.Charge { amount: 1 }`, {
+      billingStorage: true,
+      header: " transactional",
+    });
+    expect(transactional.map((d) => d.code)).toContain("loom.workflow-step-cross-storage");
+    expect(transactional.map((d) => d.code)).not.toContain("loom.effect-in-transaction");
+
+    const shared = await load(`          send Billing.Charge { amount: 1 }`);
+    const sharedApi = shared.sys.deployables.find((d) => d.name === "api")!;
+    expect(keepsSendResults(sharedApi, shared.sys)).toBe(false);
   });
 
   it("starts a workflow on the reference backend, refuses it on a frozen one, and refuses a paged query", async () => {

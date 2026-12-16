@@ -365,6 +365,7 @@ export {
 } from "./workflow-sets.js";
 export { isStatelessWorkflow } from "./workflow-stateless.js";
 export {
+  keepsSendResults,
   type SendDelivery,
   type SendIR,
   type StepBlockIR,
@@ -372,6 +373,7 @@ export {
   type StepTransaction,
   type StoreReason,
   sendDelivery,
+  sendEffectStep,
   sendPrincipal,
   sendsIn,
   stepStores,

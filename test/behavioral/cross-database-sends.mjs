@@ -1,0 +1,124 @@
+// A workflow `send` to a context in another database of the same deployable
+// (`sendDelivery` → `own-database`), checked on the generated node code of
+// `cross-database-send.ddd` against two PGlite databases, one per storage.
+// The send runs as one transaction in Billing's database: it claims its effect
+// key in `__send_result`, runs the handler and stores the result there.  Each
+// check names the mechanism it rests on; breaking that mechanism makes it fail:
+//
+//   replay      the same request retried with its `Idempotency-Key` answers
+//               the same bill and Billing holds ONE bill                  → the claim + the stored result
+//   effect-key  the stored key is `<request key>:Billing.OpenBill:0`      → `effectKeyOf` + `sendEffectStep`
+//   unkeyed     a request without the header opens a bill every time      → a fresh base per execution
+//   apart       the bill is written in Billing's database only            → `databaseHandle(<target database>)`
+//
+//   node cross-database-sends.mjs        (from test/behavioral, after `npm ci`)
+//
+// `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
+
+import { build } from "esbuild";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { applyMigrationsStmt, databasesOfDeployable, MIGRATOR_IMPORT } from "./emitted-schema.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, "..", "..");
+const J = JSON.stringify;
+
+function entrySource(dir, [main, ledger]) {
+  return `
+${MIGRATOR_IMPORT}
+import { drizzle } from "drizzle-orm/pglite";
+import { PGlite } from "@electric-sql/pglite";
+import * as schema from ${J(join(dir, "host/schema.ts"))};
+import { createApp } from ${J(join(dir, "host/app.ts"))};
+import { registerDatabase } from ${J(join(dir, "platform/databases.ts"))};
+
+export async function run() {
+  const mainPg = new PGlite();
+  const ledgerPg = new PGlite();
+  const checks = [];
+  const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
+  try {
+    ${applyMigrationsStmt(dir, "mainPg", main)}
+    ${applyMigrationsStmt(dir, "ledgerPg", ledger)}
+    const db = drizzle(mainPg, { schema });
+    registerDatabase(${J(main)}, db);
+    registerDatabase(${J(ledger)}, drizzle(ledgerPg, { schema }));
+    const app = createApp(db);
+    const open = (body, headers = {}) =>
+      app.fetch(new Request("http://x/api/workflows/open_only", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      }));
+    const bills = async (ref) =>
+      (await ledgerPg.query("select id from billing.bills where ref = $1", [ref])).rows.length;
+
+    // replay
+    const k = { "idempotency-key": "retry-1" };
+    const first = await open({ ref: "R1", amt: 1 }, k);
+    const firstBody = await first.text();
+    const again = await open({ ref: "R1", amt: 1 }, k);
+    const againBody = await again.text();
+    check("replay: the request retried with its key answers the same bill, and Billing holds one bill",
+      first.status < 300 && again.status < 300 && firstBody === againBody && (await bills("R1")) === 1,
+      { first: [first.status, firstBody], again: [again.status, againBody], bills: await bills("R1") });
+
+    // effect-key
+    const keys = (await ledgerPg.query("select key from shop.__send_result")).rows.map((r) => r.key);
+    check("effect-key: the stored key is <request key>:Billing.OpenBill:0",
+      keys.includes("retry-1:Billing.OpenBill:0"), { keys });
+
+    // unkeyed
+    await open({ ref: "U1", amt: 1 });
+    await open({ ref: "U1", amt: 1 });
+    check("unkeyed: a request without the header opens a bill every time", (await bills("U1")) === 2,
+      { bills: await bills("U1") });
+
+    // apart
+    const inMain = await mainPg.query("select 1 from information_schema.tables where table_schema = 'billing' and table_name = 'bills'");
+    check("apart: the bill is written in Billing's database only", inMain.rows.length === 0 && (await bills("R1")) === 1,
+      { billsTableInMain: inMain.rows.length });
+  } catch (err) {
+    check("harness", false, err instanceof Error ? err.stack : String(err));
+  } finally {
+    await mainPg.close().catch(() => undefined);
+    await ledgerPg.close().catch(() => undefined);
+  }
+  return checks;
+}
+`;
+}
+
+/** Generate the model, bundle the entry, run the checks; returns the checks. */
+export async function runCrossDatabaseSendChecks() {
+  const genDir = mkdtempSync(join(tmpdir(), "loom-cross-db-send-"));
+  const workDir = join(HERE, ".work", "cross-database-sends");
+  mkdirSync(workDir, { recursive: true });
+  try {
+    const src = join(workDir, "cross-database-send.ddd");
+    const fixture = readFileSync(join(REPO, "test/fixtures/corpus/cross-database-send.ddd"), "utf8");
+    writeFileSync(src, fixture.replaceAll("__PLATFORM__", "node"));
+    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
+    const dir = join(genDir, "shop");
+    const entry = join(workDir, "entry.mts");
+    const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
+    writeFileSync(entry, entrySource(dir, databasesOfDeployable(dir)));
+    await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
+    const { run } = await import(pathToFileURL(bundle).href);
+    return await run();
+  } finally {
+    rmSync(genDir, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const checks = await runCrossDatabaseSendChecks();
+  for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
+  const failed = checks.filter((c) => !c.ok).length;
+  console.log(`${checks.length - failed}/${checks.length} cross-database send checks passed`);
+  process.exit(failed === 0 && checks.length > 0 ? 0 : 1);
+}

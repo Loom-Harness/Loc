@@ -1488,6 +1488,13 @@ export function generateTypeScriptForContexts(
       databaseOfContext(ctx.name),
     ),
   }));
+  // The database a sent record's context keeps its state in, on a deployable
+  // with several: a send from a workflow on another database goes there by
+  // itself (`sendDelivery` → `own-database`).
+  const databaseOfRecord = (context: string): { database?: string } => {
+    const database = databaseOfContext(context);
+    return database === undefined ? {} : { database };
+  };
   const sentRecords = new Map<string, SentRecord>();
   for (const { ctx, dispatch } of dispatchFiles) {
     for (const e of dispatch?.entries ?? []) {
@@ -1497,6 +1504,7 @@ export function generateTypeScriptForContexts(
         fn: e.fn,
         usesUser: e.usesUser,
         fields: payload?.fields ?? [],
+        ...databaseOfRecord(ctx.name),
         resultTs: (() => {
           const returnType = handlerFor(ctx, e.record)?.returnType;
           return returnType ? structuralResultTs(returnType, ctx.payloads) : undefined;
@@ -1521,6 +1529,7 @@ export function generateTypeScriptForContexts(
       fn: `dispatch${start.record}`,
       usesUser: false,
       fields: sentRecord(ctx, start.record)?.fields ?? [],
+      ...databaseOfRecord(start.context),
       ...(answer.kind === "result"
         ? { resultTs: structuralResultTs(answer.type, ctx.payloads) }
         : answer.kind === "instance-id"

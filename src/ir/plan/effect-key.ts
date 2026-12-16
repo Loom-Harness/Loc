@@ -34,6 +34,16 @@
 //     hours (`IDEMPOTENCY_KEY_TTL_HOURS`).  A request without the header runs
 //     as before.
 //
+// A workflow `send` to a context in another database of the same deployable
+// (`sendDelivery` → `own-database`) is keyed the same way: the step is
+// `<Context>.<Record>` (`sendEffectStep`) and the position counts the
+// body's sends to another database, under the first base of
+// `SEND_EFFECT_KEY_BASES`.  The send runs as one transaction on the
+// target's database that first claims its key in `_send_result`
+// (`SEND_RESULT_COLUMNS`): a key already there answers its stored result and
+// runs nothing; otherwise the handler runs and its result is stored under the
+// key in the same transaction.
+//
 // Backends read these answers; none spells the header, the key or the table
 // itself (`test/system/effect-key-census.test.ts`).
 
@@ -48,6 +58,14 @@ export const EFFECT_KEY_HEADER = RUNTIME_HEADERS.idempotencyKey;
 /** Where the base of an effect key comes from, in the order a body takes the
  *  first one it has. */
 export const EFFECT_KEY_BASES = ["run", "message", "request-key", "execution"] as const;
+
+/** Where the base of the effect key of a send to another database comes
+ *  from, in the order a body takes the first one it has.  A body a request
+ *  starts takes the request's key before its run: a crashed run of a route is
+ *  undone, not resumed, so only a retried request repeats it.  A reaction
+ *  takes the event that started it; a reaction that keeps a run (and is
+ *  resumed) takes the run and its segment. */
+export const SEND_EFFECT_KEY_BASES = ["message", "request-key", "run", "execution"] as const;
 
 /** The effect key of the call numbered `position` (from 0) under `base`:
  *  `<base>:<step>:<position>`.  Every backend renders this spelling. */
@@ -156,6 +174,25 @@ export const IDEMPOTENCY_COLUMNS: readonly IdempotencyColumn[] = [
 
 /** The primary key of `_idempotency_key`. */
 export const IDEMPOTENCY_PRIMARY_KEY = ["scope", "key"] as const;
+
+/** One column of `_send_result`. */
+export interface SendResultColumn {
+  readonly name: string;
+  readonly type: "text" | "json" | "datetime";
+  readonly nullable: boolean;
+  readonly default?: string;
+}
+
+/** The columns of `_send_result`, keyed by `key`: the effect key of a send to
+ *  another database, and the handler's result (null for a handler with none). */
+export const SEND_RESULT_COLUMNS: readonly SendResultColumn[] = [
+  { name: "key", type: "text", nullable: false },
+  { name: "result", type: "json", nullable: true },
+  { name: "created_at", type: "datetime", nullable: false, default: "now()" },
+];
+
+/** The primary key of `_send_result`. */
+export const SEND_RESULT_PRIMARY_KEY = ["key"] as const;
 
 // ---------------------------------------------------------------------------
 // What a failed call does (rows 787, 788).  Each is this one function; a

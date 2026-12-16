@@ -18,6 +18,8 @@ import {
   IDEMPOTENCY_COLUMNS,
   IDEMPOTENCY_PRIMARY_KEY,
   keepsIdempotencyStore,
+  SEND_RESULT_COLUMNS,
+  SEND_RESULT_PRIMARY_KEY,
 } from "../ir/plan/effect-key.js";
 import { keepsHistory } from "../ir/plan/history-tables.js";
 import {
@@ -39,6 +41,7 @@ import {
   systemTablesOfHost,
 } from "../ir/plan/system-tables.js";
 import { contextKeepsRuns, RUN_COLUMNS, RUN_LEASE_INDEX } from "../ir/plan/workflow-run.js";
+import { keepsSendResults } from "../ir/plan/workflow-steps.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -232,6 +235,9 @@ export function schemaFromModule(
    *  `buildMigrations` answers it from the plan; schema-only callers have none. */
   crossContextRefs: (ctx: EnrichedBoundedContextIR) => ReadonlyMap<string, string> = () =>
     new Map(),
+  /** Whether a workflow body the deployable hosts sends to another of its
+   *  databases (`keepsSendResults`): its chain then keeps `_send_result`. */
+  keepsSendResultTable = false,
 ): SchemaSnapshot {
   const tables: TableShape[] = [];
   const withContext = include !== "runtime";
@@ -481,6 +487,12 @@ export function schemaFromModule(
   // Machinery: no context schema.
   if (withRuntime && keepsIdempotencyKeys)
     tables.push(idempotencyKeyTableShape(module.name, systemTables));
+  // The results of sends to another database of the deployable
+  // (`src/ir/plan/effect-key.ts`): the deployable chain goes in every
+  // database, so each target database has the table.  Machinery: no context
+  // schema.
+  if (withRuntime && keepsSendResultTable)
+    tables.push(sendResultTableShape(module.name, systemTables));
   // `every:` timer single-fire (decision D-TIMER-SINGLE-FIRE): one claim row
   // per timer, advanced once per period by whichever replica claims it first.
   // Machinery, not domain — no context schema.
@@ -647,6 +659,25 @@ function workflowRunTableShape(ownerModule: string, t: SystemTables): TableShape
         predicate: RUN_LEASE_INDEX.predicate,
       },
     ],
+  };
+}
+
+/** The results of sends to another database: one row per effect key
+ *  (`SEND_RESULT_COLUMNS`). */
+function sendResultTableShape(ownerModule: string, t: SystemTables): TableShape {
+  return {
+    name: t.name.sendResult,
+    ...(t.schema === undefined ? {} : { schema: t.schema }),
+    ownerModule,
+    columns: SEND_RESULT_COLUMNS.map((c) => ({
+      name: c.name,
+      type: { kind: c.type } as ColumnType,
+      nullable: c.nullable,
+      ...(c.default === undefined ? {} : { default: c.default }),
+    })),
+    primaryKey: [...SEND_RESULT_PRIMARY_KEY],
+    foreignKeys: [],
+    indexes: [],
   };
 }
 
@@ -2953,6 +2984,10 @@ export function buildMigrations(
     const d = sys.deployables.find((x) => x.name === host);
     return d !== undefined && keepsIdempotencyStore(d, sys);
   };
+  const keepsSendResultHost = (host: string | undefined): boolean => {
+    const d = sys.deployables.find((x) => x.name === host);
+    return d !== undefined && keepsSendResults(d, sys);
+  };
   // The tables a context's references hold a foreign key to in another
   // context (`crossContextForeignKeys`), as the writing deployable sees them.
   const crossContextRefs = (ctx: EnrichedBoundedContextIR): ReadonlyMap<string, string> => {
@@ -3003,6 +3038,7 @@ export function buildMigrations(
         (ctx) => contextHasOutbox(ctx, sys),
         systemTablesOfHost(sys, u.host),
         crossContextRefs,
+        u.kind === "deployable" && keepsSendResultHost(u.host),
       ),
     );
   }
