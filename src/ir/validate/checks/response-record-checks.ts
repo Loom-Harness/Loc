@@ -38,9 +38,12 @@ function expectedType(
   return { type: f.type, optional: f.optional };
 }
 
-/** A type's shape, ignoring how a reference to it was resolved. */
+/** A type's shape, ignoring how a reference to it was resolved and whether it
+ *  is `unchecked` (the wire carries the same id either way). */
 function shape(t: TypeIR): string {
-  return JSON.stringify(t, (k, v) => (k === "declKind" || k === "origin" ? undefined : v));
+  return JSON.stringify(t, (k, v) =>
+    k === "declKind" || k === "origin" || k === "unchecked" ? undefined : v,
+  );
 }
 
 function check(

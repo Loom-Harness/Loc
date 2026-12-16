@@ -1107,7 +1107,7 @@ function printProjectionOn(node: import("../generated/ast.js").ProjectionOn): st
 }
 
 function printProperty(node: Property): string {
-  const provenanced = node.provenanced ? " provenanced" : "";
+  const provenanced = `${node.provenanced ? " provenanced" : ""}${node.unchecked ? " unchecked" : ""}`;
   const sensitivity =
     node.sensitivity && node.sensitivity.tags.length > 0
       ? ` sensitive(${node.sensitivity.tags.join(", ")})`

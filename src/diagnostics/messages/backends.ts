@@ -223,7 +223,7 @@ export const messages = {
     dName: unknown;
     target: unknown;
   }) =>
-    `${p.what}: deployable '${p.dName}' (backend '${p.target}') cannot check at write time that the referenced row belongs to the caller's tenant, so another tenant's id would be stored as given. Persist this aggregate relationally (\`persistedAs: state\`, \`shape: relational\`) on its default persistence, or reference \`crossTenant\` data.`,
+    `${p.what}: deployable '${p.dName}' (backend '${p.target}') cannot check at write time that the referenced row belongs to the caller's tenant, so another tenant's id would be stored as given. Persist this aggregate relationally (\`persistedAs: state\`, \`shape: relational\`) on its default persistence, reference \`crossTenant\` data, or declare the reference \`unchecked\` (\`<field>: <Target> id unchecked\`) to store the id as given.`,
   "loom.target-unsupported#storage-type-unrealized": (p: {
     what: unknown;
     dName: unknown;

@@ -135,6 +135,8 @@ export interface AssociationIR {
   ownerFk: string;
   /** FK column pointing at the target row, `snake(target)_id`. */
   targetFk: string;
+  /** The field is declared `unchecked`: the target column carries no FK. */
+  unchecked?: true;
 }
 
 export interface DerivedIR {

@@ -123,6 +123,7 @@ import {
   checkTransportTypePositions,
   checkTypeReferences,
   checkUi,
+  checkUncheckedPlacement,
   checkUnhandledResults,
   checkUnions,
   checkUnknownMemberAccess,
@@ -350,6 +351,7 @@ export class DddValidator {
     // `X id` must name an identity — an aggregate or an entity part; a value
     // object / enum / event / payload / workflow has no id to reference.
     guard("id-targets", model, () => checkIdTargets(model, accept));
+    guard("unchecked-placement", model, () => checkUncheckedPlacement(model, accept));
     // Aggregate-inheritance surface (aggregate-inheritance.md, I1):
     // `extends` may only target an `abstract` base; abstract bases have no
     // repository and declare no lifecycle actions; `inheritanceUsing: …` is
