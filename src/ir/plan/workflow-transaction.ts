@@ -103,9 +103,8 @@ function commandCreateSendsCommand(
   // A send that reaches another database of a deployable hosting the sender
   // runs and commits there on its own: the body's transaction cannot cover it.
   const ownCommit = (send: SendIR): boolean =>
-    sender !== undefined &&
-    sys !== undefined &&
-    sys.deployables.some(
+    sender &&
+    sys?.deployables.some(
       (d) =>
         d.contextNames.includes(sender.name) &&
         sendDelivery(send, sender, d, sys).kind === "own-database",
