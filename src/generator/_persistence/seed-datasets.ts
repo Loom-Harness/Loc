@@ -56,6 +56,8 @@ export interface Entry {
 /** One dataset's merged entries (across all `seed <dataset>` blocks). */
 export interface Dataset {
   name: string;
+  /** The context that declares the dataset. */
+  context: string;
   /** The dataset's key in the `_seed` ship-once marker table — see
    *  {@link seedMarkerKey}. */
   marker: string;
@@ -112,7 +114,13 @@ export function groupByDataset(ctx: EnrichedBoundedContextIR): Dataset[] {
     const key = seedMarkerKey(seed.context, seed.dataset);
     let ds = byKey.get(key);
     if (!ds) {
-      ds = { name: seed.dataset, marker: key, ident: seed.dataset, entries: [] };
+      ds = {
+        name: seed.dataset,
+        context: seed.context,
+        marker: key,
+        ident: seed.dataset,
+        entries: [],
+      };
       byKey.set(key, ds);
     }
     for (const row of seed.rows) {

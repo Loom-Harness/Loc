@@ -55,6 +55,7 @@ import {
   repositoryModule,
   routesModule,
 } from "./layout.js";
+import { ownHandle } from "./own-handle.js";
 import { renderTsExpr } from "./render-expr.js";
 import { hydrateRootExpr } from "./repository-find-hydrate.js";
 import {
@@ -147,6 +148,8 @@ export function buildBaseReaderFile(
   ctx: EnrichedBoundedContextIR,
   read: PolymorphicRead,
   masked: ReadonlySet<string>,
+  /** The context's database, on a deployable with several (`ownHandle`). */
+  database?: string,
 ): string {
   const table = repoTableName(base, ctx);
   // The root's restrictions and each subtype's own, kind-guarded: the generated
@@ -186,7 +189,7 @@ export function buildBaseReaderFile(
     `  private readonly db: Db;`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoCtor(c.name)};`),
     `  constructor(db: Db, events: ${TT.DomainEventDispatcher}) {`,
-    `    this.db = db;`,
+    `    this.db = ${ownHandle(database)};`,
     ...concretes.map((c) => `    this.${repoField(c.name)} = new ${repoCtor(c.name)}(db, events);`),
     `  }`,
     "",

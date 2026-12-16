@@ -107,13 +107,16 @@ from workflows — see [`resources.md`](resources.md)).  The remaining
 types parse + validate but don't yet activate generator output.  A
 `config { k: v }` map carries vendor parameters, validated per sourceType.
 
-### One database per backend deployable
+### A database per backend deployable and storage
 
-Every backend deployable owns one database, named after itself.  A postgres
-`storage` names the server the databases live on: the generated compose file
-runs one `db` service, creates one database per backend deployable
-(`db-init/00-create-databases.sql`) and gives each deployable its own
-`DATABASE_URL`.  A context is hosted by exactly one backend deployable, so no
+Every backend deployable owns a database, named after itself, and one more
+for each further Postgres storage its state resources bind (named after the
+deployable and the storage).  A postgres `storage` names the server the
+databases live on: the generated compose file runs one `db` service, creates
+every database (`db-init/00-create-databases.sql`) and gives each deployable
+its `DATABASE_URL`, plus a `DATABASE_URL_<STORAGE>` for each further
+database.  A context lives in one database, and a transaction never spans
+two.  A context is hosted by exactly one backend deployable, so no
 two deployables share a table; one reaches another's data through its api.
 
 ```ddd

@@ -48,6 +48,9 @@ export function emitTypescriptSeeds(
   out: Map<string, string>,
   tables: SystemTables,
   schemaFor: SchemaFor = () => undefined,
+  /** The database a context keeps its state in, on a deployable with several:
+   *  `runSeeds(db, database)` runs that database's datasets only. */
+  databaseOf: (context: string) => string | undefined = () => undefined,
 ): void {
   emitSeeds(
     ctx,
@@ -60,6 +63,7 @@ export function emitTypescriptSeeds(
     },
     schemaFor,
     tables,
+    databaseOf,
   );
 }
 
@@ -110,7 +114,9 @@ interface SeedBackend {
     voEnumNames: string[],
     tables: SystemTables,
   ) => string;
-  renderCli: () => string;
+  /** `severalDatabases`: the deployable keeps state in several databases, and
+   *  the CLI seeds each one over its own connection. */
+  renderCli: (severalDatabases: boolean) => string;
 }
 
 function emitSeeds(
@@ -119,6 +125,7 @@ function emitSeeds(
   backend: SeedBackend,
   schemaFor: SchemaFor,
   tables: SystemTables,
+  databaseOf: (context: string) => string | undefined = () => undefined,
 ): void {
   const datasets = groupByDataset(ctx);
   if (datasets.length === 0) return;
@@ -162,7 +169,14 @@ function emitSeeds(
         principalAggs,
       ),
     );
-    callLines.push(`  await seed${upperFirst(ds.ident)}(db, requested);`);
+    // On a deployable with several databases each dataset runs in its
+    // context's database, with that database's marker.
+    const database = databaseOf(ds.context);
+    callLines.push(
+      database === undefined
+        ? `  await seed${upperFirst(ds.ident)}(db, requested);`
+        : `  if (database === ${JSON.stringify(database)}) await seed${upperFirst(ds.ident)}(db, requested);`,
+    );
   }
   if (callLines.length === 0) return;
 
@@ -175,7 +189,10 @@ function emitSeeds(
     NODE_FILES.seed,
     backend.renderFile(body, callLines, usedAggregates(datasets, seedable), voEnumNames, tables),
   );
-  out.set(NODE_FILES.seedCli, backend.renderCli());
+  out.set(
+    NODE_FILES.seedCli,
+    backend.renderCli(datasets.some((ds) => databaseOf(ds.context) !== undefined)),
+  );
 }
 
 /** Render one `async function seed<Dataset>(db, requested)`. */
@@ -297,7 +314,9 @@ function renderSeedFile(
       "",
       "/** First-boot seed data (database-seeding.md).  Ship-once per dataset via",
       ` *  the ${tables.ref("seed")} marker; re-runs are no-ops. */`,
-      "export async function runSeeds(db: Db): Promise<void> {",
+      callLines.some((l) => l.includes("database ==="))
+        ? "export async function runSeeds(db: Db, database: string): Promise<void> {"
+        : "export async function runSeeds(db: Db): Promise<void> {",
       "  await db.execute(",
       ...(createSchema === undefined
         ? []
@@ -329,7 +348,36 @@ function renderSeedFile(
  *  module's `import.meta.url` IS the entrypoint, so seeds ran at module
  *  load, BEFORE the top-level migrate, and first boot died on
  *  `relation ... does not exist` (caught live by conformance-parity). */
-function renderSeedCliFile(): string {
+function renderSeedCliFile(severalDatabases: boolean): string {
+  if (severalDatabases)
+    return (
+      lines(
+        "// Auto-generated.  Do not edit by hand.",
+        `import { drizzle } from "drizzle-orm/node-postgres";`,
+        `import pg from "pg";`,
+        `import * as schema from "${barrel("schema")}";`,
+        `import { runSeeds } from "${NODE_MODULES.seed}";`,
+        `import { DATABASES } from "${NODE_MODULES.databases}";`,
+        "",
+        "// Standalone seeding (`npm run db:seed`), each database over its own",
+        "// connection — the server boot path calls the exported `runSeeds(db, name)`",
+        "// from boot.ts instead, after migrations.",
+        "async function main(): Promise<void> {",
+        "  for (const { name, url } of DATABASES) {",
+        "    const connectionString = process.env[url];",
+        "    if (!connectionString) throw new Error(`${url} is required to run seeds.`);",
+        "    const pool = new pg.Pool({ connectionString });",
+        "    try {",
+        "      await runSeeds(drizzle(pool, { schema }), name);",
+        "    } finally {",
+        "      await pool.end();",
+        "    }",
+        "  }",
+        "}",
+        "",
+        "void main();",
+      ) + "\n"
+    );
   return (
     lines(
       "// Auto-generated.  Do not edit by hand.",

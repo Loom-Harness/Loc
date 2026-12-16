@@ -66,6 +66,7 @@ import {
   repositoryModule,
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
 import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
@@ -315,6 +316,9 @@ function emitHistoryReader(
   usingMikro: boolean,
   dbType: string,
   resolvesActors = false,
+  /** The context's database, on a deployable with several: the reader takes
+   *  its handle through `onDatabase` at entry. */
+  database?: string,
 ): string[] {
   const masked = historyNeedsPrincipal(ctx.payloads, agg);
   const principal = masked
@@ -323,7 +327,8 @@ function emitHistoryReader(
   const mapped = `__rows.map((r) => ${historyMapperName(agg)}(${masked ? "r, currentUser" : "r"}))`;
   const tenant = historyActorTenant(agg);
   return [
-    `export async function ${historyReaderName(agg)}(db: ${dbType}, repo: ${agg.name}Repository, id: string${principal}): Promise<AuditEntry[] | null> {`,
+    `export async function ${historyReaderName(agg)}(${database === undefined ? "db" : "__given"}: ${dbType}, repo: ${agg.name}Repository, id: string${principal}): Promise<AuditEntry[] | null> {`,
+    ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
     `  const __target = await repo.findById(${T.Ids}.${agg.name}Id(id));`,
     `  if (!__target) return null;`,
     ...historySelectStatement(ctx.name, agg, usingMikro, {
@@ -498,6 +503,9 @@ export function buildRoutesFile(
   // What this deployable resolves a history actor against
   // (`src/ir/plan/history-actor.ts`); absent when it resolves none.
   historyActors?: HistoryActorHosts,
+  /** The context's database, on a deployable keeping state in several
+   *  (`ownHandle`): the router's handle is taken through `onDatabase`. */
+  database?: string,
 ): string {
   // An audited public command action instruments its route handler with an
   // `audit_records` insert; the schema table is only emitted when some
@@ -1061,6 +1069,7 @@ export function buildRoutesFile(
         usingMikro,
         dbType,
         resolvesHistoryActors(historyActors, ctx, agg),
+        database,
       ),
       "",
     );
@@ -1071,7 +1080,12 @@ export function buildRoutesFile(
     needsTx || existsReads.length > 0 || isChangeAudited(agg)
       ? `repo: ${agg.name}Repository, db: ${dbType}, events: ${eventsType}`
       : `repo: ${agg.name}Repository`;
-  lines.push(`export function ${lowerFirst(agg.name)}Routes(${routerParams}): ${T.OpenAPIHono} {`);
+  const takesDb = routerParams.includes(", db: ");
+  lines.push(
+    `export function ${lowerFirst(agg.name)}Routes(${database !== undefined && takesDb ? routerParams.replace(", db: ", ", __given: ") : routerParams}): ${T.OpenAPIHono} {`,
+  );
+  if (database !== undefined && takesDb)
+    lines.push(`  const db = ${ownHandle(database, "__given")};`);
   // `newApp()` from `./problem-details` constructs OpenAPIHono with the
   // shared validation `defaultHook` pre-wired — Zod parse failures emit
   // 422 ProblemDetails with `errors[]` for the frontend ACL.

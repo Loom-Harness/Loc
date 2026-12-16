@@ -74,3 +74,15 @@ export function channelUrlEnv(upperSnakeName: string): string {
 export function headerParamName(header: string): string {
   return header.replaceAll("-", "_");
 }
+
+/** The environment variables carrying one database's connection URLs: the
+ *  runtime role's and the migrator's.  A deployable's first database reads
+ *  `DATABASE_URL` / `MIGRATOR_DATABASE_URL`; each further one appends its
+ *  storage's name, upper-snaked (`DATABASE_URL_LEDGER`). */
+export function databaseUrlEnvs(upperSnakeStorage?: string): {
+  readonly url: string;
+  readonly migratorUrl: string;
+} {
+  const suffix = upperSnakeStorage === undefined ? "" : `_${upperSnakeStorage}`;
+  return { url: `DATABASE_URL${suffix}`, migratorUrl: `MIGRATOR_DATABASE_URL${suffix}` };
+}
