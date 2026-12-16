@@ -10,6 +10,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor, factsFor } from "../../../platform/metadata.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
+import { RESERVED_WIRE_HEADERS } from "../../../util/runtime-wire-names.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
 import { withScaffoldedApiDerived } from "../../plan/frozen-scaffold.js";
 import {
@@ -32,6 +33,7 @@ import type {
 import { allContexts } from "../../types/loom-ir.js";
 import { macroNameOf } from "../../types/origin.js";
 import { bytesType } from "../../util/bytes-type.js";
+import { requestRecordFor } from "../../util/handler-contracts.js";
 import { routePathTokens } from "../../util/route-path.js";
 import { routedParamSource } from "../../util/routed-handler.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -234,6 +236,27 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
           });
           continue;
         }
+        if (route.binding.kind === "handler") {
+          // Every placeholder binds a handler parameter, or a field of the
+          // request record it takes; an unbound one would be sent literally.
+          const names = new Set<string>();
+          for (const p of routed.handler.params) {
+            names.add(p.name);
+            for (const f of requestRecordFor(p.type, ctx)?.fields ?? []) names.add(f.name);
+          }
+          for (const placeholder of routePathTokens(route.path))
+            if (!names.has(placeholder))
+              diags.push({
+                severity: "error",
+                code: "loom.route-send-placeholder",
+                message: diagMessage("loom.route-send-placeholder#handler", {
+                  label,
+                  handler: routed.handler.name,
+                  placeholder,
+                }),
+                source: `${sys.name}/${api.name}`,
+              });
+        }
         // `loom.read-context-repo-write` — a READ-method route may only reach the
         // read-only face (a `queryHandler`).  A mutating `commandHandler` is the
         // WRITE face, so a GET/HEAD bound to one lets a
@@ -382,6 +405,17 @@ function validateSendRoute(
           }),
           source,
         });
+    } else if (RESERVED_WIRE_HEADERS.has(b.header.toLowerCase())) {
+      diags.push({
+        severity: "error",
+        code: "loom.route-send-binding",
+        message: diagMessage("loom.route-send-binding#runtime-header", {
+          label,
+          field: b.field,
+          header: b.header,
+        }),
+        source,
+      });
     } else if (!isText(field.type)) {
       diags.push({
         severity: "error",

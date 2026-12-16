@@ -59,8 +59,8 @@ const OK_QRY = `
     let o = Orders.get(orderId)
   }`;
 const OK_ROUTES = `
-  route POST "/orders/{id}/cancellations" -> Ordering.CancelOrder
-  route GET  "/orders/{id}"               -> Ordering.GetOrder`;
+  route POST "/orders/{orderId}/cancellations" -> Ordering.CancelOrder
+  route GET  "/orders/{orderId}"          -> Ordering.GetOrder`;
 
 describe("explicit api handlers — lowering", () => {
   it("lowers commandHandler + queryHandler onto the BoundedContextIR", async () => {
@@ -184,12 +184,12 @@ describe("explicit api handlers — lowering", () => {
     expect(api.routes.slice(0, 2)).toEqual([
       {
         method: "POST",
-        path: "/orders/{id}/cancellations",
+        path: "/orders/{orderId}/cancellations",
         binding: { kind: "handler", context: "Ordering", handler: "CancelOrder" },
       },
       {
         method: "GET",
-        path: "/orders/{id}",
+        path: "/orders/{orderId}",
         binding: { kind: "handler", context: "Ordering", handler: "GetOrder" },
       },
     ]);

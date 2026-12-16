@@ -220,9 +220,9 @@ api BillingApi with scaffoldApi(of: Billing) {
 ```
 
 - `raw body` binds a [`bytes(max: N)`](04-type-system.md#byte-strings--bytesmax-n) field to the whole request body, any media type (`application/octet-stream` in the contract). The route reads at most `N` bytes and answers **413** past them, before the handler runs. A request has one body, so at most one field takes it, the method carries a body (POST, PUT, PATCH), and no other field may ride a JSON body beside it — bind it to a header or a path placeholder instead.
-- `header "…"` binds a `string` field (`string?` when the header may be absent) to one request header (`in: header` in the contract). A header-only block leaves the other fields on the JSON body.
+- `header "…"` binds a `string` field (`string?` when the header may be absent) to one request header (`in: header` in the contract). A header-only block leaves the other fields on the JSON body. A header the runtime reads or writes itself is refused, in any spelling: `Authorization`, `Cookie`, `Set-Cookie`, `Content-Type`, `Content-Length`, `Content-Disposition`, `traceparent`, `tracestate`, `Idempotency-Key`, `x-org-context`, `x-access-reason` and the runtime's own `x-…` headers. There is no `cookie` source.
 
-Each named field must be on the record and bound once; a mismatch is `loom.route-send-binding`. A `requires true` route answers an anonymous caller, so the handler is the one that checks the signature before it keeps anything.
+Each named field must be on the record and bound once; a mismatch is `loom.route-send-binding`. In the `->` form, each path placeholder names a parameter of the handler or a field of the record it takes (`loom.route-send-placeholder`). A `requires true` route answers an anonymous caller, so the handler is the one that checks the signature before it keeps anything.
 
 ::: tabs backend
 == node

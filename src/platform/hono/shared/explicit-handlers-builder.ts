@@ -122,12 +122,13 @@ const CURRENT_USER_BIND = `    const currentUser = (httpCtx as unknown as { get(
 // types its 200 as that entity's `<Agg>Response`, imported from the aggregate's
 // own routes file (the same schema `http/views.ts` imports; single-registered
 // there so the spec keeps one `$ref`).  Its `repo.toWire(...)` body yields
-// exactly that shape, so schema and value agree under strict tsc.  Collection /
-// id / scalar / enum / VO returns keep `z.unknown()` — their `<expr> as unknown`
-// body cast is deliberately loose and a typed schema would reject it.
+// exactly that shape, so schema and value agree under strict tsc.  A plain
+// scalar or a record of plain scalars types its 200 too (`scalarWire`).
+// Collection / id / enum / VO returns keep `z.unknown()` — their
+// `<expr> as unknown` body cast is deliberately loose and a typed schema would
+// reject it.
 // ---------------------------------------------------------------------------
 
-import { claimsDerivedSlot } from "../../../generator/_api/explicit-route-mount.js";
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import {
@@ -714,13 +715,9 @@ function emitRouteHandler(
       ? cachedHandlerRead(cacheHost.sys, ctx, h, cacheHost.deployable)
       : undefined;
   const cachedResponseType = typedResponseName ? `z.infer<typeof ${typedResponseName}>` : "unknown";
-  // A plain scalar answer declares its own wire schema when the route takes
-  // over a slot of the derived surface, so its 200 reads as the derived route's
-  // does; any other route keeps the loose body.
-  const scalar =
-    hasReturn && !h.extern && claimsDerivedSlot(route, [ctx])
-      ? scalarWire(h.returnType, ctx)
-      : undefined;
+  // A plain scalar answer (or a record of plain scalars) declares its own wire
+  // schema, so the served 200 reads as the reference contract's does.
+  const scalar = hasReturn && !h.extern ? scalarWire(h.returnType, ctx) : undefined;
   // A collection answer keeps a loose body but declares the array, so the
   // served document reads as the reference contract's list does.
   const answersList =

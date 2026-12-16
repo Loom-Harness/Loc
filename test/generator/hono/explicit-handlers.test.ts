@@ -60,7 +60,7 @@ system Shop {
 `;
 
 describe("hono — explicit handler 200 body typing (M-T5.10)", () => {
-  it("types a single-entity 200 as <Agg>Response (imported) and leaves scalar/id as z.unknown()", async () => {
+  it("types a single-entity 200 as <Agg>Response (imported) and a scalar as its own schema", async () => {
     const router = fileEndingWith(await generateSystemFiles(TYPED_200_SRC), "sales-api/routes.ts");
     // Single-entity return → `<Agg>Response`, imported once from the aggregate
     // routes file (the views.ts pattern) — not re-declared here.
@@ -70,12 +70,12 @@ describe("hono — explicit handler 200 body typing (M-T5.10)", () => {
     expect(router).toMatch(/import \{[^}]*\bOrderResponse\b[^}]*\} from "\.\/order\.routes";/);
     expect(router).not.toContain("const OrderResponse =");
     expect(router).not.toContain("OrderResponseResponse");
-    // A scalar (int) return keeps `z.unknown()` — its `as unknown` body cast is
-    // loose; a typed schema would break the return under strict tsc.
+    // A scalar (int) return declares its own schema, as the reference contract
+    // does, and casts the answer to match it under strict tsc (wiring).
     expect(router).toContain(
-      '200: { description: "OK", content: { "application/json": { schema: z.unknown() } } }',
+      '200: { description: "OK", content: { "application/json": { schema: z.number().int().openapi({ format: "int32" }) } } }',
     );
-    expect(router).toContain("return httpCtx.json(0 as unknown, 200);");
+    expect(router).toContain("return httpCtx.json(0 as number, 200);");
     // An `X id` return is the `{ id }` object at 200, typed by the aggregate's
     // `Create<Agg>Response` (behaviour: the `id-result-answers-object` corpus
     // fixture; this pins the emitted wiring).

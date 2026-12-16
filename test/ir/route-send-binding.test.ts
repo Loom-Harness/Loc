@@ -112,6 +112,43 @@ describe("route binding block", () => {
     expect(msgs.join("\n")).toContain("its path placeholder '{tag}' binds it too");
   });
 
+  it("refuses a header the runtime reads or writes itself, on any spelling", async () => {
+    for (const header of [
+      "Authorization",
+      "Cookie",
+      "Idempotency-Key",
+      "X-Org-Context",
+      "x-access-reason",
+    ]) {
+      const msgs = await messages(
+        sys(
+          `command Ping { note: string  who: string }
+    commandHandler OnPing(cmd: Ping): string extern { requires true }`,
+          `route POST "/ping" send C.Ping { who: header "${header}" }`,
+        ),
+        "loom.route-send-binding",
+      );
+      expect(msgs.join("\n"), header).toContain("which the runtime reads or writes itself");
+    }
+  });
+
+  it("refuses a handler-form path placeholder that binds no parameter", async () => {
+    const msgs = await messages(
+      sys(
+        `command Close { id: P id }
+    commandHandler OnClose(cmd: Close): string extern { requires true }`,
+        `route POST "/close/{orderId}" -> C.OnClose
+    route POST "/close2/{id}" -> C.OnClose`,
+      ).replace(
+        "context C with scaffoldHandlers {",
+        "context C with scaffoldHandlers {\n    aggregate P with crudish { name: string }",
+      ),
+      "loom.route-send-placeholder",
+    );
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toContain("'{orderId}' names no parameter of 'OnClose'");
+  });
+
   it("is refused on a frozen backend", async () => {
     const msgs = await messages(
       sys(

@@ -344,6 +344,12 @@ export const messages = {
     `route '${p.label}' sends '${p.context}.${p.record}', but '${p.context}' declares no \`command\` or \`query\` record named '${p.record}'.`,
   "loom.route-send-placeholder": (p: { label: unknown; record: unknown; placeholder: unknown }) =>
     `route '${p.label}' sends '${p.record}', but its path placeholder '{${p.placeholder}}' names no field of '${p.record}'. A path placeholder binds the record field of the same name.`,
+  "loom.route-send-placeholder#handler": (p: {
+    label: unknown;
+    handler: unknown;
+    placeholder: unknown;
+  }) =>
+    `route '${p.label}' targets '${p.handler}', but its path placeholder '{${p.placeholder}}' names no parameter of '${p.handler}' (nor a field of the record it takes), so the placeholder would be sent literally. Rename the placeholder to the parameter it binds.`,
   "loom.route-send-binding#unknown-field": (p: {
     label: unknown;
     record: unknown;
@@ -366,6 +372,12 @@ export const messages = {
     header: unknown;
   }) =>
     `route '${p.label}' binds header "${p.header}" to '${p.record}.${p.field}', which is not a \`string\`. A header is text: declare the field \`string\` (or \`string?\` when the header may be absent).`,
+  "loom.route-send-binding#runtime-header": (p: {
+    label: unknown;
+    field: unknown;
+    header: unknown;
+  }) =>
+    `route '${p.label}' binds '${p.field}' to header "${p.header}", which the runtime reads or writes itself (credentials, the org switch, request dedupe, tracing, framing). Bind the field to a header of its own, or drop the binding.`,
   "loom.route-send-binding#raw-body-method": (p: { label: unknown; method: unknown }) =>
     `route '${p.label}' binds the raw body, but a ${p.method} request carries no body. Use POST, PUT or PATCH.`,
   "loom.route-send-binding#raw-body-json-field": (p: {
