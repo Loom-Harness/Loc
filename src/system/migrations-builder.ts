@@ -76,6 +76,7 @@ import type {
   TableShape,
 } from "../ir/types/migrations-ir.js";
 import { directParentOf } from "../ir/util/containment-parent.js";
+import { contextDatabase, databasesOf } from "../ir/util/databases.js";
 import {
   isDiscriminatedTphBase,
   isTpcBase,
@@ -3388,6 +3389,7 @@ export function buildMigrations(
       module: unit.name,
       storageName,
       ...(unit.kind === "context" ? { host: unit.host } : {}),
+      ...(unit.kind === "context" ? contextDatabaseField(sys, unit.host, unit.name) : {}),
       baseline,
       next: stamped,
       steps,
@@ -5158,4 +5160,13 @@ function columnToPascal(name: string): string {
  *  the old one on a move. */
 function renamedFromSchema(s: Extract<MigrationStep, { op: "renameTable" }>): string | undefined {
   return s.fromSchema === undefined ? s.schema : (s.fromSchema ?? undefined);
+}
+
+/** A context chain's \`database\` field: the name of its host's database it
+ *  is recorded in, when the host keeps state in several. */
+function contextDatabaseField(sys: SystemIR, host: string, context: string): { database?: string } {
+  const d = sys.deployables.find((x) => x.name === host);
+  if (!d || databasesOf(sys, d).length < 2) return {};
+  const db = contextDatabase(sys, d, context);
+  return db ? { database: db.name } : {};
 }

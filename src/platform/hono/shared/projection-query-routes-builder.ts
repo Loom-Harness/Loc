@@ -19,6 +19,7 @@ import {
   repositoryModule,
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
   isInstantWireType,
   RAW_INSTANT_FN,
@@ -169,6 +170,9 @@ export function buildQueryProjectionsFile(
   /** Each projection's gathered read (`gatheredRead`): the sources it reads,
    *  with the producer's read contract a read of each must apply. */
   readsOf: (p: ProjectionIR) => readonly GatheredSource[] = () => [],
+  /** The database a projection's reads run on, on a deployable keeping state
+   *  in several (`ownHandle`); absent with one. */
+  databaseOf: (p: ProjectionIR) => string | undefined = () => undefined,
 ): string {
   const projections = (ctx.projections ?? []).filter(isQueryTimeProjection);
   if (projections.length === 0) return "";
@@ -443,6 +447,7 @@ export function buildQueryProjectionsFile(
       readsOf(p),
       usingMikro,
       usesEvents ? "events" : "_events",
+      databaseOf(p),
     );
     routeParts.set(p.name, parts);
     lines.push(...parts.reader, "");
@@ -584,6 +589,9 @@ function emitQueryProjectionRoute(
   /** The file's name for the event dispatcher (`events`, or `_events` when no
    *  projection of the file reads through a repository). */
   eventsVar = "events",
+  /** The projection's database, on a deployable with several: the reader
+   *  takes its handle through `onDatabase` before it reads. */
+  database?: string,
 ): { route: string[]; reader: string[] } {
   const T = N.type(p.name);
   const source = p.query!.source!;
@@ -648,11 +656,12 @@ function emitQueryProjectionRoute(
     // as the last argument.
     const reader = [
       `export async function ${queryProjectionReaderName(p)}(`,
-      `  db: ${dbType},`,
+      `  ${database === undefined ? "db" : "__given"}: ${dbType},`,
       `  ${readerUsesEvents ? "events" : "_events"}: ${TT.DomainEventDispatcher},`,
       ...(params.length > 0 ? [`  args: z.infer<typeof ${T}Query>,`] : []),
       `  ${readerUsesUser ? "currentUser" : "_currentUser"}: ${userType},`,
       `): Promise<z.infer<typeof ${T}Response>> {`,
+      ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
       ...(params.length > 0 ? [`  const { ${params.map((q) => q.name).join(", ")} } = args;`] : []),
       ...body.map((l) => (l.startsWith("  ") ? l.slice(2) : l)),
       `  return projected as z.infer<typeof ${T}Response>;`,

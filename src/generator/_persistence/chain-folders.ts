@@ -7,7 +7,8 @@ import type { ChainHistory } from "../../ir/plan/migration-chains.js";
 // and their history schemas in `chains.json` beside the folders.
 
 /** The manifest listing the chain folders in apply order, each with the schema
- *  its history table lives in. */
+ *  its history table lives in and, on a deployable with several databases, the
+ *  databases it is applied in (`ChainHistory.databases`). */
 export const CHAIN_MANIFEST = "chains.json";
 
 /** A chain's folder under a backend's migrations root:
@@ -18,8 +19,12 @@ export function chainFolder(h: Pick<ChainHistory, "kind" | "name">): string {
 
 /** The manifest's text for `chains`, in apply order. */
 export function renderChainManifest(
-  chains: readonly Pick<ChainHistory, "kind" | "name" | "schema">[],
+  chains: readonly Pick<ChainHistory, "kind" | "name" | "schema" | "databases">[],
 ): string {
-  const rows = chains.map((h) => ({ folder: chainFolder(h), schema: h.schema }));
+  const rows = chains.map((h) => ({
+    folder: chainFolder(h),
+    schema: h.schema,
+    ...(h.databases ? { databases: h.databases } : {}),
+  }));
   return `${JSON.stringify({ chains: rows }, null, 2)}\n`;
 }
