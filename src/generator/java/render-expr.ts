@@ -850,7 +850,7 @@ function renderCall(args: string[], e: CallExpr, ctx: JavaRenderContext): string
       //  - READING op → INSTANCE call against the injected `@Service` bean field
       //    (`registration.isEmailAvailable(holder)`).  The field name is
       //    `lowerFirst(service)` — the same var the orchestrating workflow
-      //    constructor-injects.  No read-port args are threaded on Java (the
+      //    constructor-injects.  No read-repo args are threaded on Java (the
       //    bean holds its own injected repositories), so the user `argList` is
       //    passed verbatim — the read handle lives on the bean, not the call.
       const ref = e.serviceRef!;

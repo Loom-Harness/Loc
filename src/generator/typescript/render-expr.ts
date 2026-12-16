@@ -78,15 +78,15 @@ export interface TsRenderContext {
    *  that already holds one — a read through the outer pool would wait on the
    *  transaction's own connection. */
   existsHandle?: string;
-  /** Read-port handle expressions to PREPEND to a `domain-service` call's
+  /** Read-repo handle expressions to PREPEND to a `domain-service` call's
    *  arguments (domain-services.md rev. 4 — the `reading` tier).  A
-   *  `reading` service operation takes one read-port parameter per repository
+   *  `reading` service operation takes one read-repo parameter per repository
    *  it reads; the orchestrating caller (a `workflow`) supplies the matching
    *  handle here, keyed by `<service>.<op>`.  Returns `[]` (or is absent) for a
    *  PURE service call, which therefore stays byte-identical.  Only the
    *  workflow path wires this — aggregate-op render contexts leave it undefined
    *  (and the validator forbids them calling a non-pure service anyway). */
-  readPortArgs?: (service: string, op: string) => string[];
+  readRepoArgs?: (service: string, op: string) => string[];
   /** Text a `current-user` ref renders as, overriding the default bare
    *  `currentUser` parameter/local.  The persist-time audit-stamp helper (which
    *  has no `currentUser` in scope) passes `requireCurrentUser()` so a declared
@@ -567,15 +567,15 @@ function renderCall(
     }
     case "domain-service": {
       // `Pricing.quote(cart, customer)` — generated TS service namespace.  A
-      // `reading`-tier service op takes read-port handle(s) AHEAD of the user
-      // args; the orchestrating caller supplies them via `ctx.readPortArgs`
+      // `reading`-tier service op takes read-repo handle(s) AHEAD of the user
+      // args; the orchestrating caller supplies them via `ctx.readRepoArgs`
       // (domain-services.md rev. 4).  A PURE service has no ports → no prepend,
       // no `await` → byte-identical.  A reading op is `async` (it awaits its
       // repo reads), so its call is `(await Service.op(handle, …))` — wrapped in
       // parens so it composes in any expression position (a precondition, a
       // comparison) exactly like a `repo-read`.
       const ref = e.serviceRef!;
-      const ports = ctx.readPortArgs?.(ref.service, ref.op) ?? [];
+      const ports = ctx.readRepoArgs?.(ref.service, ref.op) ?? [];
       const all = [...ports, ...args].join(", ");
       const call = `${ctx.serviceName?.(ref.service) ?? ref.service}.${lowerFirst(ref.op)}(${all})`;
       return ports.length > 0 ? `(await ${call})` : call;
@@ -583,7 +583,7 @@ function renderCall(
     case "repo-read": {
       // A read-only repository query in a `reading` domain-service body
       // (domain-services.md rev. 4).  Renders against the THREADED
-      // read-port handle — `lowerFirst(repo)` (`Accounts` → `accounts`), the
+      // read-repo handle — `lowerFirst(repo)` (`Accounts` → `accounts`), the
       // param the service declaration takes and the orchestrating workflow
       // supplies — exactly the var the workflow's own repo reads use
       // (`await accounts.byHolder(holder)`).  `await`-wrapped in parens so it

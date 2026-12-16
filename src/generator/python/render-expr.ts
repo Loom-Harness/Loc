@@ -88,15 +88,15 @@ export interface PyRenderContext {
    *  access on a `cmd` object.  Set only by the explicit-handler emitter; the
    *  aggregate / workflow render contexts leave it undefined (byte-identical). */
   recordParamNames?: ReadonlySet<string>;
-  /** Read-port handle expressions to PREPEND to a `domain-service` call's
+  /** Read-repo handle expressions to PREPEND to a `domain-service` call's
    *  arguments (domain-services.md rev. 4 — the `reading` tier).  A
-   *  `reading` service operation takes one read-port parameter per repository
+   *  `reading` service operation takes one read-repo parameter per repository
    *  it reads; the orchestrating caller (a `workflow`) supplies the matching
    *  repo handle here, keyed by `<service>.<op>`.  Returns `[]` (or is absent)
    *  for a PURE service call, which therefore stays byte-identical.  Only the
    *  workflow path wires this — aggregate-op render contexts leave it undefined
    *  (and the validator forbids them calling a non-pure service anyway). */
-  readPortArgs?: (service: string, op: string) => string[];
+  readRepoArgs?: (service: string, op: string) => string[];
   /** Text an operation-PARAMETER ref renders as, overriding the default
    *  snake-cased parameter name.  A hoisted `requires` gate (op-gates.ts) is
    *  evaluated by the CALLER, where the operation's arguments are not yet
@@ -712,15 +712,15 @@ function renderCall(args: string[], e: CallExpr, ctx: PyRenderContext): string {
     case "domain-service": {
       // `quote(cart, customer)` — the generated Python service module exports
       // bare module-level functions (snake-cased), imported by name.  A
-      // `reading`-tier service op takes read-port handle(s) AHEAD of the user
-      // args; the orchestrating caller supplies them via `ctx.readPortArgs`
+      // `reading`-tier service op takes read-repo handle(s) AHEAD of the user
+      // args; the orchestrating caller supplies them via `ctx.readRepoArgs`
       // (domain-services.md rev. 4).  A PURE service has no ports →
       // no prepend, no `await` → byte-identical.  A reading op is `async` (it
       // awaits its repo reads), so its call is `(await op(handle, …))` —
       // parenthesised so it composes in any expression position (a precondition,
       // a comparison), exactly like a `repo-read`.
       const ref = e.serviceRef!;
-      const ports = ctx.readPortArgs?.(ref.service, ref.op) ?? [];
+      const ports = ctx.readRepoArgs?.(ref.service, ref.op) ?? [];
       const all = [...ports, ...args].join(", ");
       // Written through its import marker — every calling module imports the
       // function it spells (M-T9.84; the hoisted-gate import hole F2-CB-C7 was
@@ -732,7 +732,7 @@ function renderCall(args: string[], e: CallExpr, ctx: PyRenderContext): string {
     case "repo-read": {
       // A read-only repository query in a `reading` domain-service body
       // (domain-services.md rev. 4).  Renders against the THREADED
-      // read-port handle — `snake(repo)` (`Accounts` → `accounts`), the param
+      // read-repo handle — `snake(repo)` (`Accounts` → `accounts`), the param
       // the service declaration takes and the orchestrating workflow supplies —
       // exactly the var the workflow's own repo reads use
       // (`await accounts.by_holder(holder)`).  `await`-wrapped in parens so it

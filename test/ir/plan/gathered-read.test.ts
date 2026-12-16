@@ -158,7 +158,7 @@ describe("gatheredRead", () => {
       contexts,
       deployment: { sys: split, dep: dep(sys, "d") },
     });
-    expect(ported.map((s) => s.form)).toEqual(["sql", "readPort"]);
+    expect(ported.map((s) => s.form)).toEqual(["sql", "readRepo"]);
   });
 
   it("finds the declaring context in the host first", async () => {

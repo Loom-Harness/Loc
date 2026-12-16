@@ -4,10 +4,7 @@
     "why": "A switch over the call kinds takes the page-only `page-api-op` arm, a frontend call a backend expression never carries; no emitted byte changes.",
     "reviewUntil": "2027-01-14",
     "files": {
-      "src/generator/dotnet/render-expr.ts": "e32b3eb0fe1b2fcb5ec31399a0d2e34e07a87727c24b66e46c6b4a0910675e44",
-      "src/generator/elixir/render-expr.ts": "481e57d2fb802e4ed6beb08a63a624e892965253350c439ee19c4f5ef56513c4",
-      "src/generator/java/render-expr.ts": "e58af5377dcd96b73679534cf2acf487f9353e596941c2457d6f717273bd760a",
-      "src/generator/python/render-expr.ts": "d3f837e6e1734e61ce9ee7dccd8199f02d6cdf9f061ab66070a0ce6a771613c8"
+      "src/generator/elixir/render-expr.ts": "481e57d2fb802e4ed6beb08a63a624e892965253350c439ee19c4f5ef56513c4"
     }
   },
   {
@@ -24,6 +21,29 @@
     "reviewUntil": "2027-01-14",
     "files": {
       "src/generator/elixir/migrations-emit.ts": "086b3791438703401774a16d32670d0be852b7abfa280d138beceb9e198b3f7f"
+    }
+  },
+  {
+    "kind": "byte-identical",
+    "why": "Rename the internal ReadPort identifiers to ReadRepo so they do not collide with the new port construct (#6368 P0); capture-corpus-snapshot: BYTE-IDENTICAL over 1430 cells. The dotnet/java/python render-expr.ts contents also carry the page-api-op flow-through declared in the first entry, which this declaration supersedes for those three files.",
+    "reviewUntil": "2027-01-15",
+    "files": {
+      "src/generator/dotnet/emit/domain-service.ts": "919a16ad7c6e0228867194e3c3a6d0c687e6d016f7c461bbbd9f09ac0ae29dc9",
+      "src/generator/dotnet/emit/program.ts": "7953fb05f8a2afe67c6a673e842aa061dce464b85758bc5175968a9d0fcc2f5c",
+      "src/generator/dotnet/explicit-handlers-emit.ts": "9a17df507f8137b10208d24ff5002762fb7fa4a2e8cecc2f6df3994cbfd5b7a9",
+      "src/generator/dotnet/render-expr.ts": "22540be707e100072879c5cd456c0cbdb8c133acfdd6686d9572f218e272bb40",
+      "src/generator/dotnet/workflow-emit.ts": "5f62523ddcf7299e63c74e8044fba494422ccd9e96436c87697759a63ab421aa",
+      "src/generator/elixir/domain-service-emit.ts": "bb14307b4a84adac2d64ce3440f3667dd9630c5138fe0ca81f76a3d02bd918d2",
+      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "800736d0d9cdad9c79f1132d29f3cfeeb08233ffe81cfc05679f9e1f2f693379",
+      "src/generator/java/emit/domain-service.ts": "18ec27e40b083b2437c416c02bc044560d30b6627eccfb63d00b27c24300ade7",
+      "src/generator/java/emit/workflow.ts": "2ac39e75435ed3d65dd98b84f449983849f6987b3b53e68f08515f0eb60ed560",
+      "src/generator/java/explicit-handlers-emit.ts": "c137e163130c720fb617f53b8a203d87cd674b67c3ac7b65cf67c7488df68bd7",
+      "src/generator/java/render-expr.ts": "c79679243ee91dda8d415e7fa9c841d95f7c09d20c1d80bc66bf53f0a6afd412",
+      "src/generator/python/emit/domain-service.ts": "938d4123ef5a5cd84f7cd87ce983f60fbf24cd8356e7844ea664a127b3fc87b4",
+      "src/generator/python/explicit-handlers-emit.ts": "9112f9c5a5e307456df37f10204097b4f9569577aede0fdc13a02f67640d7b4f",
+      "src/generator/python/render-expr.ts": "7ce3fbefadd87c140806c79cc64c6811a33c3d9868ab9e58f999ef48522cfe38",
+      "src/generator/python/repository-port-builder.ts": "3ac31d801d472d86d790c1521fc1017a357346057f172d96188d2aef680ed48a",
+      "src/generator/python/workflows-builder.ts": "eade829c5622a100fd3559f16f300096f85b493cabc4a075845807207156ca1b"
     }
   }
 ]
