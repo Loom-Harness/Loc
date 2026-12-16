@@ -6642,6 +6642,10 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // which `validate()` of one source never sees.  The pointed-at file drives
   // it through `chainHistories` and asserts the code.
   "loom.migration-move-cycle": "test/ir/plan/migration-history.test.ts",
+  // Phase ⑨: whether a context changed database is judged against its chain's
+  // RECORDED head, which `validate()` of one source never sees.  The
+  // pointed-at file records a chain and drives the refusal.
+  "loom.migration-context-changes-database": "test/system/migration-context-database.test.ts",
   // Phase ⑨, and not reachable from a `.ddd` at all: the discarded-backfill
   // invariant (F-018 §4) needs a BASELINE SNAPSHOT to diff against — one
   // generation's schema plus a second source that adds the backfilled column.

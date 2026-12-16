@@ -449,6 +449,10 @@ export interface MigrationsIR {
    *  the context leaves the model, the host its newest entry names keeps
    *  rendering the chain (its closing drop included). */
   host?: string;
+  /** The database of its host a context chain's generation was recorded in,
+   *  when the host keeps state in several (`databasesOf`); absent, its host's
+   *  first database. */
+  database?: string;
   /** The chain's schema before this generation; `null` for its initial one. */
   baseline: SchemaSnapshot | null;
   /** The chain's schema after this generation. */
