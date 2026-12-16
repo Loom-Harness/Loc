@@ -2,7 +2,8 @@
 // derives a generation for, the snapshot store keys a baseline by, and the
 // system orchestrator hands each backend.
 //
-// Every needsDb backend deployable records, in its own database:
+// Every needsDb backend deployable records, in its own databases
+// (`src/ir/util/databases.ts`):
 //
 //   - one CONTEXT chain per context it hosts, named after the context: every
 //     table stamped with that context's schema (aggregates, parts, joins,
@@ -10,6 +11,10 @@
 //     the context's audit and provenance records);
 //   - one DEPLOYABLE chain, named after the deployable: every table with no
 //     context schema (`_outbox`, `_inbox`, `_timer`).
+//
+// A context chain is applied in its context's database; the deployable chain
+// in every database of the deployable, so each has its own outbox, inbox and
+// ledger (`ChainHistory.databases`).
 //
 // Each chain keeps its own migration history: a context chain's in the
 // context's schema, the deployable chain's in the deployable's system-table
@@ -41,7 +46,7 @@ import type {
 } from "../types/loom-ir.js";
 import type { MigrationStep, MigrationsIR } from "../types/migrations-ir.js";
 import type { SystemIR } from "../types/system.js";
-import { databaseOf } from "../util/databases.js";
+import { contextDatabase, databaseOf, databasesOf } from "../util/databases.js";
 import { resolveContextSchema } from "../util/resolve-datasource.js";
 import { FROZEN_SYSTEM_TABLES, systemTablesOfHost } from "./system-tables.js";
 
@@ -136,6 +141,25 @@ function chainHistorySchema(
   return resolveContextSchema(unit.contexts[0]!, sys as SystemIR);
 }
 
+/** The databases a chain is applied in, when its host has more than one: a
+ *  context chain's own database, every database for the deployable chain. */
+function chainDatabases(
+  unit: Pick<MigrationChainUnit, "kind" | "contexts" | "host">,
+  sys: Pick<SystemIR, "dataSources" | "deployables">,
+): string[] | undefined {
+  // A caller with the whole system carries its storages; one without them
+  // sees a single database per deployable.
+  const bindings = sys as Pick<SystemIR, "dataSources" | "deployables"> &
+    Partial<Pick<SystemIR, "storages">>;
+  const host = sys.deployables.find((d) => d.name === unit.host);
+  if (!host) return undefined;
+  const all = databasesOf(bindings, host);
+  if (all.length < 2) return undefined;
+  if (unit.kind === "deployable") return all.map((db) => db.name);
+  const own = contextDatabase(bindings, host, unit.contexts[0]!.name);
+  return own ? [own.name] : undefined;
+}
+
 /** One chain a backend applies at boot, with its own migration history. */
 export interface ChainHistory {
   readonly kind: MigrationChainKind;
@@ -145,6 +169,11 @@ export interface ChainHistory {
   readonly schema: string;
   /** The chain's generations that carry steps, in version order. */
   readonly migrations: readonly MigrationsIR[];
+  /** The databases of its host the chain is applied in: a context chain's
+   *  one database, and every database for a deployable chain.  Absent when
+   *  the host has one database (or no system is known): the chain goes in
+   *  that one. */
+  readonly databases?: readonly string[];
 }
 
 /** Thrown when two context chains each move a table in from the other: no
@@ -192,11 +221,13 @@ export function chainHistories(
     for (const u of migrationChains(sys as Pick<EnrichedSystemIR, "subdomains" | "deployables">)) {
       const own = ownOf(u.kind, u.name);
       if (own.length === 0) continue;
+      const databases = chainDatabases(u, sys);
       declared.push({
         kind: u.kind,
         name: u.name,
         schema: chainHistorySchema(u, sys),
         migrations: own,
+        ...(databases ? { databases } : {}),
       });
     }
     // A removed context's chain has no unit: its generations (create and the

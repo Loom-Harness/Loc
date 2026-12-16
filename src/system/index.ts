@@ -47,7 +47,7 @@ import type {
 import { sourceLocaleOf } from "../ir/types/loom-ir.js";
 import type { MigrationsIR } from "../ir/types/migrations-ir.js";
 import { apiResourceBindings } from "../ir/util/api-resource-binding.js";
-import { databaseOf, systemDatabases } from "../ir/util/databases.js";
+import { databasesOf, systemDatabases } from "../ir/util/databases.js";
 import {
   bundlesDevKeycloak,
   DEMO_TENANT_DATASET,
@@ -1666,8 +1666,8 @@ function renderStorageSidecars(sys: SystemIR): { services: string[][]; volumes: 
   return { services, volumes };
 }
 
-/** The databases the compose stack provisions — one per backend deployable
- *  (`systemDatabases`). */
+/** The databases the compose stack provisions — every database of every
+ *  backend deployable (`systemDatabases`). */
 function dbInitDatabases(sys: SystemIR): string[] {
   return systemDatabases(sys);
 }
@@ -1702,15 +1702,15 @@ function renderDbInit(sys: SystemIR): string {
   // nothing.  Its table privileges are granted by the migrator after each
   // migrate, so a table a later generation adds is covered too.
   for (const d of sys.deployables) {
-    const db = databaseOf(sys, d);
-    if (!db || !d.platform) continue;
+    const dbs = databasesOf(sys, d);
+    if (dbs.length === 0 || !d.platform) continue;
     const role = platformFor(d.platform)
       .composeService({ deployable: d, sys, slug: serviceSlug(d.name) })
       .env.find(([k]) => k === "RUNTIME_DB_ROLE")?.[1];
     if (role === undefined) continue;
     lines.push(
       `SELECT 'CREATE ROLE "${role}" LOGIN PASSWORD ''${role}''' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${role}')\\gexec`,
-      `SELECT 'GRANT CONNECT ON DATABASE "${db.name}" TO "${role}"'\\gexec`,
+      ...dbs.map((db) => `SELECT 'GRANT CONNECT ON DATABASE "${db.name}" TO "${role}"'\\gexec`),
     );
   }
   return lines.join("\n") + "\n";
