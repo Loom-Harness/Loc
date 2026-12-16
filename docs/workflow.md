@@ -651,9 +651,16 @@ the body keeps nothing of the body's own, and a client may simply retry.
 
 A body's `send`s into the workflow's own database join that transaction, so a
 failure anywhere in the block keeps none of them.  A `send` into another
-database of the same deployable is not part of it: it commits there on its
-own and stays committed when the block later fails.  Undoing it is an explicit
-reaction (see Sequences and compensation).
+`kind: state` database of the same deployable is not part of it: it runs now,
+commits there on its own, and returns its result.  It carries a generated
+effect key and the handler's result is stored under it in the target database,
+so a re-run of the block returns the stored result instead of running the
+command twice; the `loom.effect-in-transaction` hint marks the line.  The write
+stays committed when the block later fails for good, and a client retry
+without `Idempotency-Key` is a new request.  A `transactional` workflow refuses
+a send that cannot join its transaction (`loom.workflow-step-cross-storage`).
+Queued work is an `emit` plus a reaction.  Undoing a committed send is an
+explicit reaction (see Sequences and compensation).
 
 The two forms differ in how the body reaches its one write:
 
