@@ -168,7 +168,7 @@
   "test/generator/feliz/action.test.ts#7f26e98133 :: ir-differs": 7,
   "test/generator/feliz/async-effect.test.ts#2629326f27 :: ir-differs": 10,
   "test/generator/feliz/async-effect.test.ts#a296992cf6 :: ir-differs": 3,
-  "test/generator/feliz/auth-gate.test.ts#592279e04a :: ir-differs": 2,
+  "test/generator/feliz/auth-gate.test.ts#f8d0927840 :: ir-differs": 2,
   "test/generator/feliz/auth.test.ts#032ecc80e9 :: ir-differs": 7,
   "test/generator/feliz/file-upload.test.ts#95218c4360 :: ir-differs": 2,
   "test/generator/feliz/fs-keyword-idents.test.ts#f2d819d25f :: ir-differs": 1,

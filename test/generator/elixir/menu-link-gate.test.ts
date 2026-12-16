@@ -120,7 +120,7 @@ describe("phoenix sidebar — menu-link gate", () => {
     const loom = await buildLoomModel(
       system({ auth: false }).replace(
         "system Acme {",
-        "system Acme { roles { agent }\n  user { id: string  role: string }",
+        "system Acme {\n  user { id: string  role: string }",
       ),
     );
     const codes = validateLoomModel(loom)
