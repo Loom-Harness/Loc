@@ -84,7 +84,6 @@ import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import {
   apiCallSteps,
   EFFECT_KEY_HEADER,
-  EFFECT_KEY_SEPARATOR,
 } from "../../../ir/plan/effect-key.js";
 import {
   type BodyGatePlan,

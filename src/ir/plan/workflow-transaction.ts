@@ -104,12 +104,11 @@ function commandCreateSendsCommand(
   // runs and commits there on its own: the body's transaction cannot cover it.
   const ownCommit = (send: SendIR): boolean =>
     sender !== undefined &&
-    sys !== undefined &&
-    sys.deployables.some(
+    sys?.deployables.some(
       (d) =>
         d.contextNames.includes(sender.name) &&
         sendDelivery(send, sender, d, sys).kind === "own-database",
-    );
+    ) === true;
   return wf.creates
     .filter((c) => c.triggerKind === "command")
     .some((c) =>
