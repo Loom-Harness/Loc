@@ -21,6 +21,7 @@ import type {
   AuthValueIR,
   FieldIR,
   SystemIR,
+  TenantSourceIR,
   TypeIR,
   UserIR,
 } from "../../../ir/types/loom-ir.js";
@@ -37,6 +38,7 @@ import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
   ORG_CONTEXT_HEADER,
+  TENANT_PATH_HEADER,
 } from "../../../util/principal.js";
 import {
   RETURN_ORIGINS_ENV,
@@ -82,6 +84,8 @@ export function emitAuthFiles(
   /** `METHOD /path` of the routes that read a missing membership as an absent
    *  role instead of a 403 (`membershipRoleExemptRoutes`). */
   membershipExempt: readonly string[] = [],
+  /** How this deployable's request names its org (`tenantSourceOf`). */
+  tenantSource?: TenantSourceIR,
 ): void {
   if (!sys.user) return;
   const membership = membershipRole(sys) !== undefined;
@@ -92,7 +96,7 @@ export function emitAuthFiles(
   // emitted only when the system declares tenancy and something in it reads
   // the operating scope (a `tenantOwned` floor does).  Otherwise the header is
   // never consulted and the principal is exactly the declared claims.
-  const plan = orgContextPlan(sys, hostedContextNames);
+  const plan = orgContextPlan(sys, hostedContextNames, tenantSource);
   out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership));
   out.set(authFile("verifier"), renderVerifier());
   out.set(authFile("principal-copy"), renderPrincipalCopyModule(principalCopy(sys) ?? []));
@@ -535,7 +539,16 @@ function renderMiddleware(
   const stampActorId = idField ? `\n  if (ctx) ctx.actorId = String(user.${idField});` : "";
   // The caller's home org: the tenancy claim value, "" when absent.  Read only
   // by the operating-scope switch gate.
-  const homeOrgExpr = tenantClaim ? `String(claims.${tenantClaim} ?? "")` : `""`;
+  // A header or path source names the org and has no home org.
+  const named = plan.named;
+  const homeOrgExpr = !named && tenantClaim ? `String(claims.${tenantClaim} ?? "")` : `""`;
+  const requestedExpr = `c.req.header(${JSON.stringify(
+    named?.kind === "path"
+      ? TENANT_PATH_HEADER
+      : named
+        ? named.name.toLowerCase()
+        : ORG_CONTEXT_HEADER,
+  )})`;
   // A declared NON-OPTIONAL array claim absent from the token is the EMPTY SET,
   // not `undefined`.  The verifier projects claims with a bare cast
   // (`permissions: claim(payload, "permissions") as string[]`), so a token that
@@ -561,7 +574,7 @@ function renderMiddleware(
   const buildUser = orgContext
     ? [
         `const homeOrg = ${homeOrgExpr};`,
-        `  const requestedOrgContext = c.req.header("${ORG_CONTEXT_HEADER}");`,
+        `  const requestedOrgContext = ${requestedExpr};`,
         `  const homeUser: User = { ${claimsSpread}, operatingOrg: homeOrg };`,
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
@@ -688,7 +701,7 @@ export function registerOrgRegistry(registry: OrgRegistry): void {
  *  and \`null\` (refuse) otherwise — fail-closed. */
 async function orgContextFor(homeOrg: string, requested: string | undefined${admitsMember ? ", userId: string" : ""}): Promise<string | null> {
   if (requested === undefined || requested === "") return homeOrg;
-  if (homeOrg === "") return null;
+  ${named ? "" : 'if (homeOrg === "") return null;'}
   if (requested === homeOrg) return requested;
   ${
     !host

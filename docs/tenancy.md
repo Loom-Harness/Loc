@@ -48,6 +48,20 @@ system Billder {
   `user {}` / `auth {}`). Names the user-shape field that carries the tenant id
   and the one aggregate that is the tenant registry. At most one per system;
   the claim field must exist on `user {}`; the registry must exist.
+- **`tenant:`** — a `deployable` clause saying how a request names its org:
+  `tenant: user.tenantId` (the token claim, the default), `tenant: header
+  "x-tenant"` or `tenant: path "org"` (`GET /<org id>/api/notes`; the value is
+  the org id). A header or path value only names the org: it passes the same
+  switch gate as `x-org-context` (membership, share record, registry rung), so
+  the deployable needs `auth: required` and hosts the registry
+  (`loom.tenancy-registry-remote-unsupported` otherwise). Such a deployable has
+  no home org and `x-org-context` is not used on it; a path source serves
+  org-less routes outside the `/<org id>` prefix. The contract records the
+  source as `x-tenant-source`, and `in { org: acme }` in a `test e2e` (`acme`
+  is the label of a registry `seed` row, `Org acme { id: …, name: "Acme" }`) sends the org the way the target
+  deployable's source says. Header and path sources render on the reference
+  pair (node) and are refused on frozen targets
+  (`loom.target-frozen-unsupported`).
 - **`with tenantOwned`** — a built-in prelude capability
   (`src/macros/prelude.ts`, next to `auditable` / `softDeletable`). Unfold it
   and you get exactly:

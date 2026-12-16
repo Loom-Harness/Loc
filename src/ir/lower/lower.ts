@@ -92,6 +92,7 @@ import {
   isTestBlock,
   isTestCase,
   isTestE2E,
+  isTestOrgContext,
   isTestPrincipal,
   isThemeBlock,
   isUi,
@@ -218,6 +219,7 @@ import {
   collectSubjectTests,
   expectStmtIR,
   indexHoistedTests,
+  lowerTestOrgContext,
   lowerTestPrincipal,
 } from "./lower-test.js";
 import {
@@ -1279,6 +1281,8 @@ function lowerE2E(block: TestE2E, env: Env, kind: "api" | "ui"): TestE2EIR {
   for (const s of inner) {
     if (isExpectStmt(s)) {
       statements.push(expectStmtIR(lowerExpr(s.expr, curEnv), cstText(s.expr), originFor(s)));
+    } else if (isTestOrgContext(s)) {
+      statements.push(lowerTestOrgContext(s));
     } else if (isTestPrincipal(s)) {
       statements.push({ kind: "principal", principal: lowerTestPrincipal(s)! });
     } else {
@@ -1608,6 +1612,7 @@ function lowerSeed(s: Seed, env: Env, context: string): SeedIR {
     const rowFields = (row.value as ObjectLit | undefined)?.fields ?? [];
     return {
       aggregate: agg?.name ?? "Unknown",
+      ...(row.label ? { label: row.label } : {}),
       fields: rowFields.map((f) => ({
         name: f.name,
         value: lowerSeedValue(f.value, fieldTypes.get(f.name), env),

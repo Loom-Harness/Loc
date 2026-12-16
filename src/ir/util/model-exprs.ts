@@ -437,7 +437,7 @@ function visitTestStmts(
       continue;
     }
     // A principal switch carries literal claims, no expression.
-    if (s.kind === "principal") continue;
+    if (s.kind === "principal" || s.kind === "org-context") continue;
     walkStmtExprsDeep(s, (x) => v({ expr: x, source: src, site, ui: false }));
   }
 }

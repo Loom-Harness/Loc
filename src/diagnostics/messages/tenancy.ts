@@ -21,6 +21,43 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.tenancy-test-org-context-placement": (p: { test: unknown }) =>
+    `test '${p.test}': an \`in { … }\` line sets the operating org of a \`test e2e\` against a backend; ` +
+    `it has no meaning in any other test.`,
+  "loom.tenancy-test-org-no-tenancy": (p: { test: unknown }) =>
+    `test '${p.test}': \`in { org }\` needs a system with a tenant registry.`,
+  "loom.tenancy-test-org-missing": (p: { test: unknown }) =>
+    `test '${p.test}': an \`in { … }\` line names its org: \`in { org: <seeded org name> }\`.`,
+  "loom.tenancy-test-org-unknown": (p: { test: unknown; org: unknown }) =>
+    `test '${p.test}': \`in { org: ${p.org} }\` names no org: no row of the registry's \`seed\` block is ` +
+    `labelled \`${p.org}\` (\`Org ${p.org} { id: "…", … }\`) with a literal \`id\`, or several are.`,
+  // ----------------------------------------------------------------------
+  // src/language/validators/seed.ts
+  // ----------------------------------------------------------------------
+  "loom.tenancy-source-unknown": (p: { deployable: unknown; word: unknown }) =>
+    `deployable '${p.deployable}': \`tenant: ${p.word} "…"\` is not a source.  Write \`user.<claim>\`, ` +
+    `\`header "<name>"\` or \`path "<param>"\`.`,
+  "loom.tenancy-source-needs-auth": (p: { deployable: unknown; source: unknown }) =>
+    `deployable '${p.deployable}' takes its org from a ${p.source}, which only names the org: the name ` +
+    `must pass the org-switch gate (membership, share record, registry rung), so the deployable needs ` +
+    `\`auth: required\`.`,
+  "loom.tenancy-source-no-tenancy": (p: { deployable: unknown }) =>
+    `deployable '${p.deployable}' declares \`tenant:\` but the system declares no tenancy.  Add a tenant ` +
+    `registry, or remove the clause.`,
+  "loom.tenancy-source-claim-unknown": (p: {
+    deployable: unknown;
+    claim: unknown;
+    expected: unknown;
+  }) =>
+    `deployable '${p.deployable}': \`tenant: user.${p.claim}\` names a claim other than the system's ` +
+    `tenancy claim '${p.expected}'.`,
+  "loom.tenancy-source-frontend": (p: { deployable: unknown }) =>
+    `deployable '${p.deployable}' is not a backend, so it has no request to name an org: ` +
+    `\`tenant:\` belongs on the backend deployable.`,
+  "loom.tenancy-registry-remote-unsupported": (p: { deployable: unknown; registry: unknown }) =>
+    `deployable '${p.deployable}' takes its org from a header or path but does not host the tenant ` +
+    `registry '${p.registry}': resolving an org through another deployable is not supported.  Host the ` +
+    `registry's context here, or take the org from the token claim.`,
   "loom.cross-tenant-rung-ungated": (p: { source: unknown }) =>
     `\`${p.source}\`: a \`crossTenant\` rung shows every tenant's rows to the callers it admits, so it ` +
     `must say which callers: add \`when <condition on currentUser>\`.`,

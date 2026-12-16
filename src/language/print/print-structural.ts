@@ -772,7 +772,9 @@ function printSeed(node: import("../generated/ast.js").Seed): string {
   const dataset = node.dataset ? ` ${node.dataset}` : "";
   const raw = node.raw ? " raw" : "";
   return block(`seed${dataset}${raw}`, () =>
-    node.rows.map((r) => `${r.aggregate.$refText} ${printExpr(r.value)}`),
+    node.rows.map(
+      (r) => `${r.aggregate.$refText}${r.label ? ` ${r.label}` : ""} ${printExpr(r.value)}`,
+    ),
   );
 }
 

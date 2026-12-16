@@ -230,6 +230,9 @@ export function renderHttpIndex(
      *  the test reset clears each one. */
     severalDatabases?: boolean;
     authRequired?: boolean;
+    /** The deployable's `tenant: path` source: the first path segment of a
+     *  request that is an org id names the org and is stripped before routing. */
+    tenantPath?: boolean;
     persistence?: string;
     /** Explicit `route <M> <p> -> <Ctx>.<Handler>` routers (A2) — mounted after
      *  the aggregate/workflow routers, before `/openapi.json`.  Empty /
@@ -920,10 +923,33 @@ export function renderHttpIndex(
             '    info: { title: "Generated API", version: "1.0.0" },',
             "  });",
           ]),
+      ...(options.tenantPath ? renderTenantPathRewrite() : []),
       "  return app;",
       "}",
     ) + "\n"
   );
+}
+
+/** `tenant: path` — an org id leading the path names the org: it is stripped
+ *  before routing and carried to the auth middleware in an internal header
+ *  (never trusted from the client).  A path with no leading org id is an org-less
+ *  route and routes unchanged. */
+function renderTenantPathRewrite(): string[] {
+  return [
+    "  // `tenant: path`: `/<org id>/…` names the org; the rest is the route.",
+    "  const routeFetch = app.fetch;",
+    "  app.fetch = ((req: Request, ...rest: unknown[]) => {",
+    "    const url = new URL(req.url);",
+    "    const headers = new Headers(req.headers);",
+    '    headers.delete("x-loom-org-path");',
+    "    const m = /^\\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(\\/.*)?$/i.exec(url.pathname);",
+    "    if (m) {",
+    '      headers.set("x-loom-org-path", m[1]);',
+    '      url.pathname = m[2] ?? "/";',
+    "    }",
+    "    return (routeFetch as (r: Request, ...a: unknown[]) => unknown)(new Request(url, new Request(req, { headers })), ...rest);",
+    "  }) as typeof app.fetch;",
+  ];
 }
 
 /** The baseline security-header mount inside `createApp`: hono's

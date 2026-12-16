@@ -175,6 +175,7 @@ import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
+import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -1705,6 +1706,9 @@ export function generateTypeScriptForContexts(
       ...(databases ? { severalDatabases: true } : {}),
       byIdCache: byIdCacheModule !== null,
       authRequired,
+      ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
+        ? { tenantPath: true }
+        : {}),
       persistence: usingMikro ? "mikroorm" : "drizzle",
       explicitRouters,
       fileUpload,
@@ -2088,6 +2092,7 @@ export function generateTypeScriptForContexts(
       system.deployable.contextNames,
       anonymousRoutes(surface),
       membershipRoleExemptRoutes(surface, system.sys),
+      tenantSourceOf(system.sys, system.deployable),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
@@ -2952,13 +2957,15 @@ interface ProjectEntryConfig {
 /** The access-record table the switch gate writes — present only where the gate
  *  hosts the registry (the record lives in the registry's context). */
 function hostedAccessRecordTable(sys: SystemIR, dep: DeployableIR): string | undefined {
-  return orgContextPlan(sys, dep.contextNames).registry ? accessRecordTableSql(sys) : undefined;
+  return orgContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep)).registry
+    ? accessRecordTableSql(sys)
+    : undefined;
 }
 
 /** The registry the switch gate reads on this deployable — present only when
  *  the gate is emitted and the deployable hosts the registry's context. */
 function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig["orgRegistry"] {
-  const plan = orgContextPlan(sys, dep.contextNames);
+  const plan = orgContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep));
   const tableSql = registryTableSql(sys);
   if (!plan.registry || !tableSql) return undefined;
   const member = membershipAdmitsSwitch(sys, dep.contextNames);

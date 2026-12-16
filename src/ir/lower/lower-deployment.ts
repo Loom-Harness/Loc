@@ -4,7 +4,7 @@ import { defaultsFor } from "../../platform/adapter-metadata.js";
 import { descriptorFor } from "../../platform/metadata.js";
 import { frameworkFacts } from "../../platform/target-facts.js";
 import { parseBuiltinDesignRef } from "../../util/builtin-formats.js";
-import type { DeployableIR, Platform, UiParamBindingIR } from "../types/loom-ir.js";
+import type { DeployableIR, Platform, TenantSourceIR, UiParamBindingIR } from "../types/loom-ir.js";
 import { qualifyDesign, qualifyPlatform } from "./lower-platform.js";
 import { originFor } from "./origin.js";
 
@@ -94,6 +94,7 @@ export function lowerDeployable(d: Deployable): DeployableIR {
     port: d.port ?? defaultPortFor(platform, uiFramework),
     targetName: d.targets?.ref?.name,
     auth,
+    tenant: lowerTenantSource(d),
     design,
     persistence,
     uiName,
@@ -157,4 +158,13 @@ function defaultPortFor(platform: Platform | undefined, uiFramework: string | un
   } catch {
     return 3000;
   }
+}
+
+function lowerTenantSource(d: Deployable): TenantSourceIR | undefined {
+  const t = d.tenant;
+  if (!t) return undefined;
+  if (t.claim) return { kind: "claim", claim: t.claim.ref?.name ?? t.claim.$refText };
+  const via = t.via === "header" ? "header" : t.via === "path" ? "path" : undefined;
+  // A word other than `header` / `path` is the validator's error; the IR keeps the text.
+  return via ? { kind: via, name: t.name ?? "" } : undefined;
 }

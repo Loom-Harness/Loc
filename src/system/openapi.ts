@@ -49,6 +49,7 @@ import { contextOperations, routedPolymorphicRead } from "../ir/plan/repo-polymo
 import { routedRequestSlot } from "../ir/plan/request-slot.js";
 import { resolveRoute } from "../ir/plan/route-handler.js";
 import { routeSuccess } from "../ir/plan/route-success.js";
+import { tenantSourceOf } from "../ir/plan/tenant-source.js";
 import { workflowRequestParams } from "../ir/plan/workflow-request.js";
 import { commandCreateReturnsSelf } from "../ir/plan/workflow-result.js";
 import { workflowRouteErrorStatuses } from "../ir/plan/workflow-route-status.js";
@@ -1127,7 +1128,11 @@ function withSecurity(
   // A route answered without sign-in (`anonymousRoutes`) carries no security.
   const anonymous = new Set(anonymousRoutes(entrySurface({ deployable: d, contexts, sys })));
   const oidc = !!sys.auth;
-  const orgContext = orgContextDeclared(sys);
+  const source = tenantSourceOf(sys, d);
+  const named = source && source.kind !== "claim" ? source : undefined;
+  // A header or path source is the switch: `x-org-context` stays only where the
+  // source is a claim.
+  const orgContext = named ? named.kind === "header" : orgContextDeclared(sys);
   const requirement = oidc ? [{ bearerAuth: [] }, { sessionCookie: [] }] : [{ bearerAuth: [] }];
   for (const [path, item] of Object.entries(doc.paths)) {
     for (const [method, op] of Object.entries(item)) {
@@ -1154,7 +1159,7 @@ function withSecurity(
   if (orgContext) {
     components.parameters = {
       OrgContext: {
-        name: ORG_CONTEXT_HEADER,
+        name: named?.kind === "header" ? named.name.toLowerCase() : ORG_CONTEXT_HEADER,
         in: "header",
         required: false,
         schema: { type: "string", format: "uuid" },
@@ -1217,9 +1222,13 @@ function renderOpenApi(
   const paths = Object.fromEntries(
     Object.entries(doc.paths).sort(([a], [b]) => a.localeCompare(b)),
   );
+  const source = tenantSourceOf(sys, d);
   const out = {
     openapi: "3.1.0",
     info: { title: `${sys.name} ${d.name}`, version: "1.0.0" },
+    // How a request names its org, where it is not the token claim: `ddd conform`
+    // and `in { org }` read it.
+    ...(source && source.kind !== "claim" ? { "x-tenant-source": source } : {}),
     paths,
     components: { schemas, ...extra },
   };

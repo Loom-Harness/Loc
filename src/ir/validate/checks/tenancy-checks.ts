@@ -1,10 +1,11 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
+import { backendPlatformNames } from "../../../platform/metadata.js";
 import { foldProducersOf, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
 import type { AggregateIR, ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { lifecycleGates } from "../../util/op-gates.js";
-import { contextReadsOrgContext } from "../../util/org-context.js";
+import { contextReadsOrgContext, registryContextName } from "../../util/org-context.js";
 import {
   classifyTenantStance,
   hasTenantOwned,
@@ -514,7 +515,73 @@ function validateRootCreateGated(sys: SystemIR, diags: LoomDiagnostic[]): void {
   }
 }
 
+/** The per-deployable `tenant:` source: a header or path source needs
+ *  `auth: required`, a claim source names the system's tenancy claim, the
+ *  clause needs a tenancy to name an org of, and an org named by header or
+ *  path resolves against the registry, so the deployable hosts it. */
+function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  for (const d of sys.deployables) {
+    const t = d.tenant;
+    if (!t) continue;
+    const source = `${sys.name}/${d.name}`;
+    if (!sys.tenancy) {
+      diags.push({
+        severity: "error",
+        code: "loom.tenancy-source-no-tenancy",
+        message: diagMessage("loom.tenancy-source-no-tenancy", { deployable: d.name }),
+        source,
+      });
+      continue;
+    }
+    if (!backendPlatformNames().includes(d.platform)) {
+      diags.push({
+        severity: "error",
+        code: "loom.tenancy-source-frontend",
+        message: diagMessage("loom.tenancy-source-frontend", { deployable: d.name }),
+        source,
+      });
+      continue;
+    }
+    if (t.kind === "claim") {
+      if (t.claim !== sys.tenancy.claimField)
+        diags.push({
+          severity: "error",
+          code: "loom.tenancy-source-claim-unknown",
+          message: diagMessage("loom.tenancy-source-claim-unknown", {
+            deployable: d.name,
+            claim: t.claim,
+            expected: sys.tenancy.claimField,
+          }),
+          source,
+        });
+      continue;
+    }
+    if (!d.auth?.required)
+      diags.push({
+        severity: "error",
+        code: "loom.tenancy-source-needs-auth",
+        message: diagMessage("loom.tenancy-source-needs-auth", {
+          deployable: d.name,
+          source: `${t.kind} \`${t.name}\``,
+        }),
+        source,
+      });
+    const regCtx = registryContextName(sys);
+    if (regCtx && !d.contextNames.includes(regCtx))
+      diags.push({
+        severity: "error",
+        code: "loom.tenancy-registry-remote-unsupported",
+        message: diagMessage("loom.tenancy-registry-remote-unsupported", {
+          deployable: d.name,
+          registry: sys.tenancy.registryName,
+        }),
+        source,
+      });
+  }
+}
+
 export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  validateTenantSources(sys, diags);
   validateRootCreateGated(sys, diags);
   validateOrgContextGate(sys, diags);
   validateTenantRegistry(sys, diags);

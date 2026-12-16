@@ -309,6 +309,9 @@ export type TestStmtIR =
    *  until the next such line.  Context integration and api e2e tests only
    *  (`loom.test-principal-placement` / `loom.e2e-principal-ui`). */
   | { kind: "principal"; principal: TestPrincipalIR }
+  /** An `in { org: <seed name>, reason: "…" }` line: the requests after it
+   *  operate in that org (e2e only).  `org` is the registry seed row's `name`. */
+  | { kind: "org-context"; org?: string; reason?: string }
   | ({
       kind: "expect-throws";
       expr: ExprIR;

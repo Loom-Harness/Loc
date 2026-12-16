@@ -3,6 +3,7 @@ import { groupedOperand, groupedOperands } from "../generator/_expr/grouping.js"
 import { isDescendingSort } from "../generator/typescript/render-expr.js";
 import { CACHE_STATUS_HEADER } from "../ir/plan/cache.js";
 import { polymorphicReadOperations } from "../ir/plan/repo-polymorphic.js";
+import { seededOrgId, tenantSourceOf } from "../ir/plan/tenant-source.js";
 import type {
   AggregateIR,
   ApiIR,
@@ -48,6 +49,7 @@ import { emitsInstanceRoutes } from "../ir/util/workflow-instances.js";
 import { platformFor } from "../platform/registry.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { escapeTsIdent, lowerFirst, plural, snake } from "../util/naming.js";
+import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../util/principal.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
 import { routeSegmentFor } from "../util/storage-names.js";
 import { DURATION_UNIT_MS } from "../util/temporal.js";
@@ -129,6 +131,7 @@ import { renderExpectStmt } from "./expect-stmt.js";
 // ---------------------------------------------------------------------------
 
 interface RenderCtx {
+  sys: SystemIR;
   deployable: DeployableIR;
   contexts: BoundedContextIR[];
   /** The apis this deployable `serves:` — the only place an explicit
@@ -154,6 +157,9 @@ interface RenderCtx {
   /** Some block of the suite declares an `as { … }` principal, so every
    *  block sets the `__principal` slot (its own, or null). */
   principals?: boolean;
+  /** Some block of the suite has an `in { org }` line, so every block resets
+   *  the `__orgHeaders` slot. */
+  orgContexts?: boolean;
 }
 
 /**
@@ -192,6 +198,7 @@ export function renderE2EFile(
   const principals = apiTests.some(
     (t) => t.principal || t.statements.some((s) => s.kind === "principal"),
   );
+  const orgContexts = apiTests.some((t) => t.statements.some((s) => s.kind === "org-context"));
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { describe, it, expect } from "vitest";`);
@@ -232,6 +239,7 @@ export function renderE2EFile(
     for (const d of compatible) {
       const contexts = collectContextsFor(d, modulesByName);
       const ctx: RenderCtx = {
+        sys,
         deployable: d,
         contexts,
         apis: apisServedBy(d, sys.apis),
@@ -240,6 +248,7 @@ export function renderE2EFile(
         usedLetNames: collectUsedLetNames(t.statements),
         apiBasePath: apiBasePath(d.platform),
         principals,
+        orgContexts,
       };
       // Suffix the test name with the backend it ran against so
       // failures in a multi-backend run point to the diverging
@@ -284,6 +293,13 @@ export function renderE2EFile(
       helpers = helpers.replace(DEV_CLAIMS_FROM_ENV, DEV_CLAIMS_FROM_PRINCIPAL);
       lines.push(PRINCIPAL_SLOT);
     }
+    lines.push("");
+  }
+  if (orgContexts) {
+    helpers = helpers
+      .replace(AUTH_HEADERS_RETURN, ORG_HEADERS_RETURN)
+      .replaceAll("await fetch(url", "await __orgFetch(url");
+    lines.push(ORG_SLOT);
     lines.push("");
   }
   lines.push(helpers.trim());
@@ -334,6 +350,7 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   // below (null ⇒ the env principal).  Set before the reset so a body line's
   // switch never leaks into the next block.
   if (ctx.principals) out.push(`  __principal = ${renderPrincipalClaims(t.principal)};`);
+  if (ctx.orgContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
   out.push(`  await __resetState(base);`);
   for (const s of t.statements) {
     const rendered = renderE2EStmt(s, ctx);
@@ -342,6 +359,7 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   // Hand the env principal back: whatever runs after the suite in the same
   // module (a runner's authz ladder) authenticates through `__authHeaders`.
   if (ctx.principals) out.push(`  __principal = null;`);
+  if (ctx.orgContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
   out.push(`});`);
   return out;
 }
@@ -560,9 +578,30 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
   if (s.kind === "call") {
     return `${renderE2EExpr({ kind: "call", callKind: "free", name: s.name, args: s.args }, ctx)};`;
   }
+  if (s.kind === "org-context") {
+    // A body `in { org, reason }` line: the requests after it name this org the
+    // way the deployable's `tenant:` source says.
+    const source = tenantSourceOf(ctx.sys, ctx.deployable);
+    const id = s.org === undefined ? undefined : seededOrgId(ctx.sys, s.org);
+    const headers: string[] = [];
+    // A path source takes the org from the URL: the shadowed `fetch` prefixes it.
+    if (id !== undefined && source?.kind !== "path") {
+      const name =
+        source && source.kind === "header" ? source.name.toLowerCase() : ORG_CONTEXT_HEADER;
+      headers.push(`${JSON.stringify(name)}: ${JSON.stringify(id)}`);
+    }
+    if (s.reason !== undefined)
+      headers.push(`${JSON.stringify(ACCESS_REASON_HEADER)}: ${JSON.stringify(s.reason)}`);
+    const set = `__orgHeaders = { ${headers.join(", ")} };`;
+    return source?.kind === "path" && id !== undefined
+      ? `__orgPath = ${JSON.stringify(id)};\n${set}`
+      : `__orgPath = "";\n${set}`;
+  }
   if (s.kind === "principal") {
     // A body `as { … }` line: the requests after it carry these claims.
-    return `__principal = ${renderPrincipalClaims(s.principal)};`;
+    // A new principal starts in its home org: the operating context resets.
+    const reset = ctx.orgContexts ? `\n__orgHeaders = {};\n__orgPath = "";` : "";
+    return `__principal = ${renderPrincipalClaims(s.principal)};${reset}`;
   }
   // A test statement we can't lower must fail generation loudly: silently
   // emitting a comment would drop the assertion and ship a green-but-empty
@@ -1583,6 +1622,22 @@ function renderPrincipalClaims(p: TestPrincipalIR | undefined): string {
 const DEV_CLAIMS_FROM_ENV = "const claims = process.env.E2E_DEV_CLAIMS;";
 const DEV_CLAIMS_FROM_PRINCIPAL =
   "const claims = __principal !== null ? JSON.stringify(__principal) : process.env.E2E_DEV_CLAIMS;";
+
+const AUTH_HEADERS_RETURN = "  return headers;\n}\n\n// ── Test isolation";
+const ORG_HEADERS_RETURN =
+  "  Object.assign(headers, __orgHeaders);\n  return headers;\n}\n\n// ── Test isolation";
+/** The headers a block's \`in { org, reason }\` line adds to every request after it. */
+const ORG_SLOT = `// The org (and access reason) headers the running block's \`in { … }\` line sets.
+let __orgHeaders: Record<string, string> = {};
+// The org a path-sourced deployable reads from the URL (\`tenant: path\`): every
+// request after the block's \`in { org }\` line is prefixed with it.
+let __orgPath = "";
+function __orgFetch(url: string, init?: RequestInit): Promise<Response> {
+  if (__orgPath === "") return fetch(url, init);
+  const u = new URL(url);
+  u.pathname = \`/\${__orgPath}\${u.pathname}\`;
+  return fetch(u, init);
+}`;
 
 /** The running block's principal slot — emitted only for a suite that
  *  declares an `as { … }` principal. */

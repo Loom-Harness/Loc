@@ -5,6 +5,18 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.tenancy-source-unknown": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
+  "loom.tenancy-source-needs-auth": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
+  "loom.tenancy-source-no-tenancy": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
+  "loom.tenancy-source-claim-unknown":
+    "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
+  "loom.tenancy-source-frontend": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
+  "loom.tenancy-registry-remote-unsupported":
+    "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
+  "loom.tenancy-test-org-context-placement": "17-auth.md#tenant-less-bodies",
+  "loom.tenancy-test-org-no-tenancy": "17-auth.md#tenant-less-bodies",
+  "loom.tenancy-test-org-missing": "17-auth.md#tenant-less-bodies",
+  "loom.tenancy-test-org-unknown": "17-auth.md#tenant-less-bodies",
   "loom.cross-tenant-rung-ungated": "17-auth.md#row-rules-when-and-own",
   "loom.tenancy-root-create-ungated": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
   "loom.tenancy-ref-unresolvable": "02-systems-and-topology.md#reference-admission",

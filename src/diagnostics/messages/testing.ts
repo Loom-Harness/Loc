@@ -25,9 +25,6 @@ export const segments = [
 ] as const;
 
 export const messages = {
-  // ----------------------------------------------------------------------
-  // src/language/validators/seed.ts
-  // ----------------------------------------------------------------------
   "loom.locator-matcher-receiver": (p: { matcher: unknown; actual: unknown }) =>
     `'${p.matcher}' asserts against a DOM element, so 'expect(...)' must be given a field ` +
     "read on a row the test has on screen — bind one with `let <row> = " +

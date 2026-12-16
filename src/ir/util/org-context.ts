@@ -12,7 +12,13 @@
 // can read the switched value) ask the same question through the same walk.
 
 import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
-import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  ExprIR,
+  SystemIR,
+  TenantSourceIR,
+} from "../types/loom-ir.js";
 import { forEachContextExpr } from "./model-exprs.js";
 
 /** Is `e` a lowered operating-scope read — `organizationContext.org`, i.e. the
@@ -86,13 +92,18 @@ export function registryContextName(
 export interface OrgContextPlan {
   gate: boolean;
   registry?: AggregateIR;
+  /** Set when the deployable's `tenant:` is a header or a path: the request
+   *  names the org, there is no home org, and the gate is always on. */
+  named?: Extract<TenantSourceIR, { kind: "header" | "path" }>;
 }
 
 export function orgContextPlan(
   sys: Pick<SystemIR, "subdomains" | "tenancy" | "user">,
   hostedContextNames: readonly string[],
+  source?: TenantSourceIR,
 ): OrgContextPlan {
-  const gate = !!sys.tenancy?.claimField && systemReadsOrgContext(sys);
+  const named = sys.tenancy && source && source.kind !== "claim" ? source : undefined;
+  const gate = named !== undefined || (!!sys.tenancy?.claimField && systemReadsOrgContext(sys));
   if (!gate) return { gate: false };
   const regCtx = registryContextName(sys);
   const registry =
@@ -102,7 +113,7 @@ export function orgContextPlan(
           .find((c) => c.name === regCtx)
           ?.aggregates.find((a) => a.name === sys.tenancy!.registryName)
       : undefined;
-  return { gate, ...(registry ? { registry } : {}) };
+  return { gate, ...(registry ? { registry } : {}), ...(named ? { named } : {}) };
 }
 
 /** Does any expression in `ctx` read the operating scope?  Recomputed per

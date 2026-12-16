@@ -315,6 +315,18 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           ];
     },
   },
+  "tenant:namedSource@deployable": {
+    label: "a `tenant: header` or `tenant: path` source",
+    backend: (ctx, _sys, d) =>
+      d.tenant && d.tenant.kind !== "claim" && d.contextNames[0] === ctx.name
+        ? [
+            {
+              what: `deployable '${d.name}' (\`tenant: ${d.tenant.kind} "${d.tenant.name}"\`)`,
+              source: d.name,
+            },
+          ]
+        : [],
+  },
   "gate:requires@extern": {
     label: "a `requires` gate on hand-written (`extern`) code",
     backend: (ctx) => {

@@ -586,6 +586,37 @@ system S {
   ${remote ? "deployable billing { platform: node, contexts: [Billing], dataSources: [bs], port: 3001, serves: none }" : ""}
 }`;
 
+/** A tenant system whose deployable and tests are the knobs of the `tenant:` /
+ *  `in { org }` firing arms.  The registry's seed row names the org `acme`. */
+const tenantSourceSys = (opts: {
+  tenancy?: boolean;
+  deployable?: string;
+  extra?: string;
+  ctxTest?: string;
+  e2e?: string;
+  web?: string;
+}): string => `
+system T {
+  user { id: string  tenantId: string }
+${opts.tenancy === false ? "" : "  tenancy by user.tenantId of Org"}
+  subdomain D { context C with scaffoldHandlers {
+    aggregate Org with crudish { name: string }
+    aggregate Note with tenantOwned, crudish { text: string }
+    repository Orgs for Org
+    repository Notes for Note
+    seed default raw { Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" } }
+    policy { write Org requires currentUser.tenantId == "root" }
+${opts.ctxTest ?? ""}
+  } }
+${opts.extra ?? ""}
+  api A with scaffoldApi(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  ${opts.deployable ?? 'deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: header "x-tenant" }'}
+${opts.web ?? ""}
+${opts.e2e ?? ""}
+}`;
+
 const FIRING_FIXTURES: Record<string, string> = {
   // `toBeAbsent()` rewrites onto the receiver (`"<key>" in <obj>`), so it needs
   // a FIELD READ to name a key.  A bare let-bound name supplies none — and in
@@ -5068,6 +5099,26 @@ system S {
   // The tenant registry's canonical create is the root-org create: with no
   // `requires` on it and no `policy { write Org requires … }`, any signed-in
   // caller could found a tenant.
+  "loom.tenancy-registry-remote-unsupported": `
+system T {
+  user { id: string  tenantId: string }
+  tenancy by user.tenantId of Org
+  subdomain R { context Reg with scaffoldHandlers {
+    aggregate Org with crudish { name: string }
+    repository Orgs for Org
+    policy { write Org requires currentUser.tenantId == "root" }
+  } }
+  subdomain D { context C with scaffoldHandlers {
+    aggregate Note with tenantOwned, crudish { text: string }
+    repository Notes for Note
+  } }
+  api A with scaffoldApi(of: D)
+  storage pg { type: postgres }
+  resource rs { for: Reg, kind: state, use: pg }
+  resource st { for: C, kind: state, use: pg }
+  deployable reg { platform: node contexts: [Reg] dataSources: [rs] serves: none port: 3001 }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: header "x-tenant" }
+}`,
   "loom.tenancy-root-create-ungated": `
 system S {
   user { id: guid  tenantId: string }
@@ -5088,6 +5139,38 @@ system S {
   // A tenancy registry nothing can create — the signup loop's step one is
   // missing, so the first tenant can never exist.
   // `tenantMembership` without the policy that names who reads the profile.
+  "loom.tenancy-source-claim-unknown": tenantSourceSys({
+    deployable:
+      "deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.id }",
+  }),
+  "loom.tenancy-source-frontend": tenantSourceSys({
+    extra: '  ui WebApp { api T: A  page P { route: "/p"  body: Stack { } } }',
+    web: '  deployable web { platform: web design: mantine targets: d ui: WebApp { T: d } port: 3001 tenant: header "x-tenant" }',
+  }),
+  "loom.tenancy-source-needs-auth": tenantSourceSys({
+    deployable:
+      'deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 tenant: path "org" }',
+  }),
+  "loom.tenancy-source-no-tenancy": tenantSourceSys({ tenancy: false }),
+  "loom.tenancy-source-unknown": tenantSourceSys({
+    deployable:
+      'deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: foo "x" }',
+  }),
+  "loom.tenancy-test-org-context-placement": tenantSourceSys({
+    ctxTest: '    test "t" { in { org: acme } let n = Note.create(text: "a") }',
+  }),
+  "loom.tenancy-test-org-missing": tenantSourceSys({
+    e2e: '  test e2e "t" against d { in { reason: "x" } }',
+  }),
+  "loom.tenancy-test-org-no-tenancy": tenantSourceSys({
+    tenancy: false,
+    deployable:
+      "deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }",
+    e2e: '  test e2e "t" against d { in { org: acme } }',
+  }),
+  "loom.tenancy-test-org-unknown": tenantSourceSys({
+    e2e: '  test e2e "t" against d { in { org: nope } }',
+  }),
   "loom.tenant-membership-no-readers": `
 system S {
   user { id: string  tenantId: string  email: string? }
