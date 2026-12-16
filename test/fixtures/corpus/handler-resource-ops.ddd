@@ -21,7 +21,7 @@
 // un-guarded dereference in a handler body.
 system HandlerResourceOps {
   subdomain D {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish {
         name: string
         operation retire() { emit OrderArchived { orderRef: id, name: name } }
@@ -82,7 +82,7 @@ system HandlerResourceOps {
       }
     }
   }
-  api A from D {
+  api A with scaffoldApi(of: D) {
     route POST "/archive/{name}" -> Sales.ArchiveOrder
     route GET  "/archive/{name}" -> Sales.PeekArchive
   }

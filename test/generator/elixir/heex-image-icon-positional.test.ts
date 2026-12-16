@@ -25,12 +25,12 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const sys = (uiBody: string): string => `
 system Demo {
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Doc with crudish { name: string }
       repository Docs for Doc { }
     }
   }
-  api DemoApi from M
+  api DemoApi with scaffoldApi(of: M)
   ui Live {
     api C: DemoApi
     page Landing { route: "/" title: "L" body: ${uiBody} }

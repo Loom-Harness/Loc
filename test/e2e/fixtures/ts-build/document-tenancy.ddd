@@ -16,7 +16,7 @@ system DocTenancy {
   user { id: string  tenantId: string }
 
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Order shape: document {
         tenantId: string
         code: string
@@ -30,7 +30,7 @@ system DocTenancy {
     }
   }
 
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api {

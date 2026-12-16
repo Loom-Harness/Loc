@@ -24,12 +24,12 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const app = (table: string, state = "") => `
 system Shop {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Product with crudish { name: string  qty: int }
       repository Products for Product { }
     }
   }
-  api ShopApi from S
+  api ShopApi with scaffoldApi(of: S)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   ui WebApp {
@@ -200,12 +200,12 @@ describe("feliz Table controls", () => {
 const SCAFFOLD = `
 system Shop {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Product with crudish { name: string  qty: int }
       repository Products for Product { }
     }
   }
-  api ShopApi from S
+  api ShopApi with scaffoldApi(of: S)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   ui WebApp with scaffold(aggregates: [Product]) { api Shop: ShopApi }

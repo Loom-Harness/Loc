@@ -31,14 +31,14 @@ const PROJECT = "loomsharedstorage";
 
 const FIXTURE = `
 system SharedStore {
-  subdomain Catalog { context Catalog {
+  subdomain Catalog { context Catalog with scaffoldHandlers {
     aggregate Product with crudish { sku: string }
     seed { Product { sku: "SEED-P" } }
   } }
-  subdomain Notes { context Notes {
+  subdomain Notes { context Notes with scaffoldHandlers {
     aggregate Note with crudish { body: string }
   } }
-  subdomain Orders { context Orders {
+  subdomain Orders { context Orders with scaffoldHandlers {
     aggregate Order with crudish { code: string }
     seed { Order { code: "SEED-O" } }
   } }
@@ -47,9 +47,9 @@ system SharedStore {
   resource catalogState { for: Catalog, kind: state, use: primary }
   resource ordersState { for: Orders, kind: state, use: primary }
   resource notesElsewhere { for: Notes, kind: state, use: separate }
-  api CatalogApi from Catalog
-  api OrdersApi from Orders
-  api NotesApi from Notes
+  api CatalogApi with scaffoldApi(of: Catalog)
+  api OrdersApi with scaffoldApi(of: Orders)
+  api NotesApi with scaffoldApi(of: Notes)
   deployable writer { platform: node contexts: [Catalog] serves: CatalogApi dataSources: [catalogState] port: 3000 }
   deployable reader { platform: python contexts: [Orders] serves: OrdersApi dataSources: [ordersState] port: 3002 }
   deployable loner { platform: node contexts: [Notes] serves: NotesApi dataSources: [notesElsewhere] port: 3004 }

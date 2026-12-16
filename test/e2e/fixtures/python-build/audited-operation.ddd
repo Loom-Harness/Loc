@@ -10,7 +10,7 @@
 // --strict + pytest against the generated FastAPI project.
 system AuditSystem {
   subdomain Ordering {
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       aggregate Order with crudish {
         reference: string
         status: string
@@ -25,7 +25,7 @@ system AuditSystem {
       criterion OrdersByReference(reference: string) of Order = this.reference == reference
     }
   }
-  api OrderingApi from Ordering
+  api OrderingApi with scaffoldApi(of: Ordering)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable api {

@@ -30,14 +30,14 @@ const hostFor = (framework: string): string =>
 
 const source = (framework: string, pageBody: string, componentBody = 'Text { "x" }'): string => `
 system P {
-  subdomain S { context Ops { aggregate Job { name: string } repository Jobs for Job { } } }
+  subdomain S { context Ops with scaffoldHandlers { aggregate Job { name: string } repository Jobs for Job { } } }
   ui App {
     framework: ${framework}
     component Bare() { body: ${componentBody} }
     page Home { route: "/" title: "H" body: ${pageBody} }
     page Other { route: "/other" title: "O" body: Bare { } }
   }
-  api OpsApi from S
+  api OpsApi with scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }

@@ -23,7 +23,7 @@ system PolicyReadBeforeWrite {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Direct {
+    context Direct with scaffoldHandlers {
       aggregate Org with crudish {
         name: string
       }
@@ -59,7 +59,7 @@ system PolicyReadBeforeWrite {
     }
   }
 
-  api DirectApi from Core
+  api DirectApi with scaffoldApi(of: Core)
   api HandledApi with scaffoldApi(of: Handled)
   storage primary { type: postgres }
   resource directState { for: Direct, kind: state, use: primary }

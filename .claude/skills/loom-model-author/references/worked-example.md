@@ -36,7 +36,7 @@ system Shop {
   subdomain Sales {
     permissions { ordersAdmin, catalogAdmin }
 
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       policy CatalogAdmin(): bool = currentUser.permissions.contains(permissions.catalogAdmin)
 
       aggregate Product with crudish(requires: CatalogAdmin) {
@@ -54,7 +54,7 @@ system Shop {
       }
     }
 
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       enum OrderStatus { Draft, Submitted, Cancelled }
 
       valueobject LineInput { product: Catalog.Product id, units: int, unitPrice: money }
@@ -121,7 +121,7 @@ system Shop {
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
   resource orderingState { for: Ordering, kind: state, use: pg, index: [Order.buyer] }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   deployable api {
     platform: node
     contexts: [Catalog, Ordering]

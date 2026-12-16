@@ -11,7 +11,7 @@ import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 const FIXTURE = `
 system TV {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       valueobject Cost { amount: decimal currency: string }
       aggregate Order with crudish {
         name: string
@@ -20,7 +20,7 @@ system TV {
       repository Orders for Order { }
     }
   }
-  api SApi from S
+  api SApi with scaffoldApi(of: S)
   deployable h { platform: node            contexts: [C] dataSources: [cState] serves: SApi port: 3000 }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }

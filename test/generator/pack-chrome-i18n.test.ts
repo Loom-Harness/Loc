@@ -45,12 +45,12 @@ const hostOf = (frontend: string): string => (selfHosted(frontend) ? frontend : 
 const SYSTEM = (frontend: string, design: string, body: string) => `
   system Shop {
     subdomain Sales {
-      context Sales {
+      context Sales with scaffoldHandlers {
         aggregate Order with crudish { status: string }
         repository Orders for Order { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     ui Web {${frameworkClause(frontend)}
       api Sales: SalesApi
       page Home { route: "/" state { status: string = "" } body: ${body} }
@@ -560,7 +560,7 @@ describe("pack-chrome i18n — select placeholder", () => {
   const PICKER_FORM = (body: string) => `
     system Shop {
       subdomain Sales {
-        context Orders {
+        context Orders with scaffoldHandlers {
           enum Tier { Bronze, Silver }
           aggregate Customer with crudish {
             name: string
@@ -570,7 +570,7 @@ describe("pack-chrome i18n — select placeholder", () => {
           repository Orders for Order { }
         }
       }
-      api SalesApi from Sales
+      api SalesApi with scaffoldApi(of: Sales)
       ui Web {
         api Sales: SalesApi
         page Home { route: "/" body: ${body} }
@@ -656,12 +656,12 @@ describe("pack-chrome i18n — select placeholder", () => {
 const PAGED_TABLE = (frontend: string, design: string, extra = "") => `
   system S {
     subdomain Sales {
-      context Orders {
+      context Orders with scaffoldHandlers {
         aggregate Customer shape: document { name: string }
         repository Customers for Customer
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource ordersState { for: Orders, kind: state, use: pg }
     ui WebApp {${frameworkClause(frontend)}
@@ -753,12 +753,12 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
   const SELECTION_SYS = (frontend: string, design: string) => `
     system Shop {
       subdomain Sales {
-        context Sales {
+        context Sales with scaffoldHandlers {
           aggregate Order with crudish { status: string }
           repository Orders for Order { }
         }
       }
-      api SalesApi from Sales
+      api SalesApi with scaffoldApi(of: Sales)
       ui Web {${frameworkClause(frontend)}
         api Sales: SalesApi
         page Home {

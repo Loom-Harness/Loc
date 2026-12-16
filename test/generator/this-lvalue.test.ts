@@ -38,7 +38,7 @@ import { javaFile } from "../_helpers/java-layout.js";
 const SHADOWED = `
 system Shop {
   subdomain Sales {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Product {
         name: string
         total: money
@@ -52,7 +52,7 @@ system Shop {
       repository Products for Product { }
     }
   }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: db }
   deployable honoApi   { platform: node   contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }

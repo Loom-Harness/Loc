@@ -24,7 +24,7 @@ const SOURCE = `system Guarded {
   subdomain Ops {
     permissions { manage }
 
-    context Warehouse {
+    context Warehouse with scaffoldHandlers {
       aggregate Shipment {
         reference: string
         create(reference: string) {
@@ -34,7 +34,7 @@ const SOURCE = `system Guarded {
     }
   }
 
-  api WarehouseApi from Ops
+  api WarehouseApi with scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource warehouseState { for: Warehouse, kind: state, use: primary }
 

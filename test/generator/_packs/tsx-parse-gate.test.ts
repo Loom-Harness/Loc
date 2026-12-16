@@ -51,7 +51,7 @@ function source(design: string): string {
   return `
 system X {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       enum St { Open, Closed }
       aggregate Ticket with crudish {
         st: St
@@ -82,7 +82,7 @@ system X {
       }
     }
   }
-  api TicketApi from S
+  api TicketApi with scaffoldApi(of: S)
   ui Web with scaffold(subdomains: [S]) {
     framework: react
     api S: TicketApi

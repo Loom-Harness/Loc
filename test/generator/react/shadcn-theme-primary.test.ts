@@ -10,12 +10,12 @@ const sys = (theme: string) => `
 system Shop {
   ${theme}
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order { code: string  create() { } }
       repository Orders for Order {}
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp with scaffold(subdomains: [Sales]) { api Sales: SalesApi }

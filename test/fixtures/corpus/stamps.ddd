@@ -9,7 +9,7 @@ system Stamped {
     stamp onUpdate { updatedAt := now() }
   }
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         // Written by an `onUpdate`-only stamp: the factory seeds it, an insert
@@ -21,7 +21,7 @@ system Stamped {
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d {

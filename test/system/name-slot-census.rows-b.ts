@@ -3,7 +3,7 @@ import { fx, type SlotRow } from "./name-slot-census.rows.js";
 /** One aggregate in a context — the smallest model the fixtures below hang a defect on. */
 const thing = (agg = "aggregate Thing with crudish { name: string }", extra = ""): string => `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     ${agg}
     repository Things for Thing
 ${extra}
@@ -13,11 +13,11 @@ ${extra}
 /** A web ui over one api, so a page body and a menu can be authored. */
 const ui = (body: string): string => `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
@@ -138,11 +138,11 @@ ${thing()}`,
     fixture: fx(
       `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
-  api A from D { route GET "/x" send C.Nope }
+  api A with scaffoldApi(of: D) { route GET "/x" send C.Nope }
 }`,
       "Nope",
     ),
@@ -155,7 +155,7 @@ system S {
 system S {
   subdomain D {
     permissions { edit implies nope }
-    context C {
+    context C with scaffoldHandlers {
       aggregate Thing with crudish { name: string }
       repository Things for Thing
     }
@@ -170,7 +170,7 @@ system S {
       `
 system S {
   user { id: guid  role: string }
-  subdomain D { context Vault {
+  subdomain D { context Vault with scaffoldHandlers {
     aggregate Secret { body: string }
     repository Secrets for Secret
     policy { view Secret requires true }

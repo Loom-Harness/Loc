@@ -45,7 +45,7 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const SOURCE = `
 system Acme {
   subdomain Core {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         status: string
@@ -72,7 +72,7 @@ system Acme {
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api CoreApi from Core
+  api CoreApi with scaffoldApi(of: Core)
   deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] port: 3000 serves: CoreApi }
 }
 `;
@@ -86,7 +86,7 @@ function ordersContext(model: LoomModel): BoundedContextIR | undefined {
 }
 
 /** The scaffolded routes file a node host serves the `Orders` context from:
- *  `api CoreApi from Core` desugars to explicit routes, mounted under `/api`. */
+ *  `api CoreApi with scaffoldApi(of: Core)` desugars to explicit routes, mounted under `/api`. */
 function scaffoldedRoutes(files: Map<string, string>): string {
   const hit = [...files.entries()].find(([p]) => p.endsWith("core-api/routes.ts"));
   expect(hit, "the node host emitted its api routes file").toBeDefined();
@@ -316,7 +316,7 @@ describe("api-surface lift", () => {
 const HIERARCHY_SOURCE = `
 system Fleet {
   subdomain Core {
-    context Yard {
+    context Yard with scaffoldHandlers {
       abstract aggregate Vehicle inheritanceUsing: sharedTable {
         name: string
       }
@@ -328,7 +328,7 @@ system Fleet {
   }
   storage primary { type: postgres }
   resource yardState { for: Yard, kind: state, use: primary }
-  api CoreApi from Core
+  api CoreApi with scaffoldApi(of: Core)
   deployable yardSvc { platform: node contexts: [Yard] dataSources: [yardState] port: 3000 serves: CoreApi }
 }
 `;
@@ -336,7 +336,7 @@ system Fleet {
 const PRIVATE_OP_SOURCE = `
 system Books {
   subdomain Core {
-    context Shelf {
+    context Shelf with scaffoldHandlers {
       aggregate Book with crudish {
         title: string
         pages: int
@@ -348,7 +348,7 @@ system Books {
   }
   storage primary { type: postgres }
   resource shelfState { for: Shelf, kind: state, use: primary }
-  api CoreApi from Core
+  api CoreApi with scaffoldApi(of: Core)
   deployable shelfSvc { platform: node contexts: [Shelf] dataSources: [shelfState] port: 3000 serves: CoreApi }
 }
 `;

@@ -15,7 +15,7 @@ function shop(handlerBody: string): string {
   return `
     system RealtimeShop {
       subdomain Shipping {
-        context Fulfillment {
+        context Fulfillment with scaffoldHandlers {
           aggregate Order { customerId: string  status: string }
           repository Orders for Order { }
           aggregate Customer { name: string }
@@ -25,7 +25,7 @@ function shop(handlerBody: string): string {
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
         }
       }
-      api FulfillmentApi from Shipping
+      api FulfillmentApi with scaffoldApi(of: Shipping)
       ui WebApp {
         api Fulfillment: FulfillmentApi
         channel Orders: Fulfillment.Lifecycle

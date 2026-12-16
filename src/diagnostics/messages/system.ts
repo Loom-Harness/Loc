@@ -260,11 +260,11 @@ export const messages = {
   "loom.serves-on-frontend": (p: { backends: unknown; platform: unknown }) =>
     `'serves:' is only valid on a backend deployable (${p.backends}). Got platform '${p.platform}'.`,
   "loom.serves-unknown-api": (p: { name: unknown; apiName: unknown }) =>
-    `Deployable '${p.name}' serves undeclared api '${p.apiName}'. Declare 'api ${p.apiName} from <Module>' at system scope.`,
+    `Deployable '${p.name}' serves undeclared api '${p.apiName}'. Declare 'api ${p.apiName} with scaffoldApi(of: <Subdomain>)' at system scope.`,
   "loom.serves-duplicate-api": (p: { name: unknown; apiName: unknown }) =>
     `Deployable '${p.name}' lists api '${p.apiName}' more than once in its 'serves:' list.`,
   "loom.api-no-surface": (p: { name: unknown }) =>
-    `api '${p.name}' declares no surface: it has no 'from <Subdomain>', no 'with' macro and no 'route', so serving it serves nothing. Add 'from <Subdomain>' (or 'with scaffoldApi(of: <Subdomain>)'), declare routes, or remove the api.`,
+    `api '${p.name}' declares no surface: it has no 'with' macro and no 'route', so serving it serves nothing. Add 'with scaffoldApi(of: <Subdomain>)', declare routes, or remove the api.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/duplicates.ts
@@ -531,8 +531,8 @@ export const messages = {
     `api '${p.name}' declares 'httpStatus ${p.record} -> …', but '${p.record}' is neither an error record this api can return nor a command record one of its routes sends. Name an 'error' record (or a stdlib error such as NotFound) to set its status, or the command record of a route ('route POST "/x" send Ctx.${p.record}') to declare 201.`,
 
   // --- the M-T9.56 drain of `ddd-validator.ts` ----------------------------
-  "loom.api-unknown-subdomain": (p: { name: unknown; sub: unknown }) =>
-    `api '${p.name}' references undeclared subdomain '${p.sub}'. Declare a 'subdomain ${p.sub} { … }' at system scope first.`,
+  "loom.api-from-removed": (p: { name: unknown; sub: unknown }) =>
+    `api '${p.name}' names its subdomain with 'from ${p.sub}', which is not part of the language. Write 'api ${p.name} with scaffoldApi(of: ${p.sub})', and give each context of '${p.sub}' 'with scaffoldHandlers'.`,
   "loom.subdomain-conflicting-urlstyle": (p: {
     name: unknown;
     style: unknown;

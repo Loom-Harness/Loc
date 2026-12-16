@@ -23,12 +23,12 @@ function system(framework: string, money: string): string {
   return `
 system W {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Customer with crudish { name: string  spend: money }
       repository Customers for Customer { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {
@@ -81,12 +81,12 @@ describe('Money format: "locale" — emission per target', () => {
     const src = `
 system W {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Customer with crudish { name: string  spend: money }
       repository Customers for Customer { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {

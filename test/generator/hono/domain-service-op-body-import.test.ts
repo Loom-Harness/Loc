@@ -17,7 +17,7 @@ import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 const SOURCE = `
 system D {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       domainService Rules { operation clamp(q: int): int { return q } }
       domainService Unused { operation noop(q: int): int { return q } }
       aggregate Order with crudish {
@@ -29,7 +29,7 @@ system D {
       repository Plains for Plain { }
     }
   }
-  api DApi from S
+  api DApi with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

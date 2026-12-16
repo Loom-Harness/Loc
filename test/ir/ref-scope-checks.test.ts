@@ -20,11 +20,11 @@ system S {
   auth { ${enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   tenancy by user.tenantId of Org
   subdomain M {
-    context A {
+    context A with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Invoice with tenantOwned, crudish { number: string }
     }
-    context B {
+    context B with scaffoldHandlers {
       aggregate Claim with tenantOwned, crudish { invoice: Invoice id }
     }
   }
@@ -55,16 +55,16 @@ system S {
   auth { ${enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   tenancy by user.tenantId of Org
   subdomain M {
-    context A {
+    context A with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Invoice with tenantOwned, crudish { number: string }
       aggregate Region crossTenant with crudish { name: string }
     }
-    context B {
+    context B with scaffoldHandlers {
       aggregate Claim with tenantOwned, crudish { invoice: A.Invoice id  region: A.Region id }
     }
   }
-  api MApi from M
+  api MApi with scaffoldApi(of: M)
   storage pg { type: postgres }
   storage pg2 { type: postgres }
   resource aState { for: A, kind: state, use: pg }

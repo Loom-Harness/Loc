@@ -348,7 +348,7 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
 const TS_RESERVED_SRC = `
   system TsReserved {
     subdomain Core {
-      context Things {
+      context Things with scaffoldHandlers {
         valueobject Span {
           yield: int
           label: string
@@ -406,7 +406,7 @@ const TS_RESERVED_SRC = `
       }
     }
 
-    api CoreApi from Core
+    api CoreApi with scaffoldApi(of: Core)
     ui Web with scaffold(subdomains: [Core]) { }
     storage pg { type: postgres }
     resource thingState { for: Things, kind: state, use: pg }

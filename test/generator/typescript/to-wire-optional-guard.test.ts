@@ -10,7 +10,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system OptVo {
   subdomain C {
-    context C {
+    context C with scaffoldHandlers {
       valueobject Addr {
         street: string
         zip: string
@@ -28,7 +28,7 @@ system OptVo {
       repository Shops for Shop { }
     }
   }
-  api CApi from C
+  api CApi with scaffoldApi(of: C)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   deployable d {

@@ -14,7 +14,7 @@ system AuthSys {
   subdomain Sales {
     permissions { ordersCancel }
 
-    context Orders with scaffoldGet(of: Mine) {
+    context Orders with scaffoldHandlers, scaffoldGet(of: Mine) {
       aggregate Order {
         customerId: string
         status: string
@@ -33,7 +33,7 @@ system AuthSys {
       repository Orders for Order
       criterion Mine of Order = customerId == currentUser.customerId
 
-      workflow CancelOrder {
+      workflow CancelOrderRequest {
         create(order: Order id) {
           requires currentUser.role == "admin"
           let o = Orders.get(order)
@@ -43,7 +43,7 @@ system AuthSys {
     }
   }
 
-  api OrdersApi with scaffoldGetApi(of: Mine) from Sales
+  api OrdersApi with scaffoldApi(of: Sales), scaffoldGetApi(of: Mine)
 
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

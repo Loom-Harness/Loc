@@ -17,19 +17,19 @@ import { printStructural } from "../../src/language/print/print-structural.js";
 const sys = (deployables: string): string => `
 system P {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { name: string  at: datetime }
       repository Orders for Order
     }
   }
   subdomain E {
-    context Billing {
+    context Billing with scaffoldHandlers {
       aggregate Invoice with crudish { code: string }
       repository Invoices for Invoice
     }
   }
-  api OrdersApi from D
-  api BillingApi from E
+  api OrdersApi with scaffoldApi(of: D)
+  api BillingApi with scaffoldApi(of: E)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   resource bt { for: Billing, kind: state, use: pg }

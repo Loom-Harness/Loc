@@ -22,7 +22,7 @@ system Storybook {
   }
 
   subdomain Stories {
-    context Storybook {
+    context Storybook with scaffoldHandlers {
 
       // Shared types used by stories below.
 
@@ -185,7 +185,7 @@ system Storybook {
   storage primary { type: postgres }
   resource storybookState { for: Storybook, kind: state, use: primary }
 
-  api StoriesApi from Stories
+  api StoriesApi with scaffoldApi(of: Stories)
   deployable api {
     platform: node
     contexts: [Storybook]

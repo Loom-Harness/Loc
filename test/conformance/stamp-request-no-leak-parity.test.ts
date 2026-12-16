@@ -32,7 +32,7 @@ function system(platform: string): string {
 system PS {
   user { id: guid  role: string }
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       stamp onCreate { createdByRole := currentUser.role }
       aggregate Order with crudish {
         code: string
@@ -41,7 +41,7 @@ system PS {
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [st], serves: A, port: 8080, auth: required }

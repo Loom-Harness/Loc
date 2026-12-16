@@ -31,11 +31,11 @@ const system = (body: string, persistence: string) => `
   system S {
     user { id: guid  tenantId: string }
     subdomain D {
-      context C {
+      context C with scaffoldHandlers {
         ${body}
       }
     }
-    api A from D
+    api A with scaffoldApi(of: D)
     storage primary { type: postgres }
     resource s1 { for: C, kind: state, use: primary }
     deployable api {

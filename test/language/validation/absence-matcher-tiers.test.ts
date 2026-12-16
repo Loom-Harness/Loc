@@ -42,7 +42,7 @@ import { parseString } from "../../_helpers/parse.js";
 const system = (opts: { unitBody?: string; e2eTest?: string; uiTest?: string }): string => `
 system Probe {
   subdomain D {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Ticket with crudish {
         title: string
         estimate: int?
@@ -62,7 +62,7 @@ ${opts.unitBody}
   }
 
   ui WebApp with scaffold(subdomains: [D]) { }
-  api TicketApi from D
+  api TicketApi with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 

@@ -33,7 +33,7 @@ function vault(opts: { enforcement: string; authRequired?: boolean; readGate?: s
 system S {
   user { id: guid  role: string }
   auth { enforcement: ${opts.enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain D { context Vault {
+  subdomain D { context Vault with scaffoldHandlers {
     aggregate Secret {
       body: string
       create() { requires currentUser.role == "admin" }
@@ -41,7 +41,7 @@ system S {
     repository Secrets for Secret
     ${opts.readGate ? `policy { read Secret requires ${opts.readGate} }` : ""}
   } }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Vault, kind: state, use: pg }
   deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000${opts.authRequired === false ? "" : " auth: required"} }
@@ -71,14 +71,14 @@ describe("loom.default-deny-by-id-ungated — the ungated by-id read warns (and 
 system S {
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain Fleet { context Vehicles {
+  subdomain Fleet { context Vehicles with scaffoldHandlers {
     abstract aggregate Vehicle { name: string }
     aggregate Car extends Vehicle { doors: int }
     aggregate Van extends Vehicle { volume: int }
     repository Cars for Car
     repository Vans for Van
   } }
-  api Api from Fleet
+  api Api with scaffoldApi(of: Fleet)
   storage pg { type: postgres }
   resource st { for: Vehicles, kind: state, use: pg }
   deployable api { platform: node contexts: [Vehicles] dataSources: [st] serves: Api port: 3000 auth: required }

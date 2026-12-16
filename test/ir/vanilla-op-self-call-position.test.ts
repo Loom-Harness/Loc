@@ -31,7 +31,7 @@ function sys(platform: string, body: string): string {
   return `
 system S {
   subdomain D {
-    context C {
+    context C with scaffoldHandlers {
       aggregate A {
         code: string
         operation reserve(): string { return code }
@@ -42,7 +42,7 @@ ${body}
       repository As for A { }
     }
   }
-  api X from D
+  api X with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource r { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [r]  serves: X  port: 4000 }

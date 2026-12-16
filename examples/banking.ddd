@@ -1,7 +1,7 @@
 // Banking bounded context — exercises optional fields, multiple
 // aggregates with cross-references, and a richer `where` filter.
 subdomain Banking {
-context Banking {
+context Banking with scaffoldHandlers {
 
   enum AccountStatus { Open, Frozen, Closed }
 
@@ -103,6 +103,6 @@ context Banking {
 system Banking {
   storage db { type: postgres }
   resource bankingState { for: Banking, kind: state, use: db, index: [Customer.email, Account.status] }
-  api BankingApi from Banking
+  api BankingApi with scaffoldApi(of: Banking)
   deployable banking { platform: node, contexts: [Banking], dataSources: [bankingState], serves: BankingApi }
 }

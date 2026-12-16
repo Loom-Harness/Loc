@@ -20,21 +20,21 @@ system Acme {
 
   // ── LAYER 1: domain ─────────────────────────────────────────
   subdomain Sales {
-    context Orders with scaffoldPaged(of: Email) {
+    context Orders with scaffoldHandlers, scaffoldPaged(of: Email) {
       aggregate Customer { name: string  email: string }
       repository Customers for Customer
       criterion Email(email: string) of Customer = this.email == email
     }
   }
   subdomain Marketing {
-    context Campaigns {
+    context Campaigns with scaffoldHandlers {
       aggregate Campaign { name: string }
     }
   }
 
   // ── LAYER 2: api contracts ──────────────────────────────────
-  api SalesApi      with scaffoldPagedApi(of: Email) from Sales
-  api MarketingApi  from Marketing
+  api SalesApi with scaffoldApi(of: Sales), scaffoldPagedApi(of: Email)
+  api MarketingApi with scaffoldApi(of: Marketing)
 
   // ── LAYER 3: storage instances ──────────────────────────────
   storage primarySql    { type: postgres   }

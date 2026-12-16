@@ -29,7 +29,7 @@ system FulfillmentSystem {
   }
 
   subdomain Fulfillment {
-    context Orders {
+    context Orders with scaffoldHandlers {
 
       enum OrderStatus { Pending, Picking, Shipped, Cancelled }
 
@@ -131,7 +131,7 @@ system FulfillmentSystem {
   resource ordersState { for: Orders, kind: state, use: primary }
   channelSource orderBus { for: OrderEvents, use: bus }
 
-  api FulfillmentApi from Fulfillment
+  api FulfillmentApi with scaffoldApi(of: Fulfillment)
   deployable api {
     platform: node contexts: [Orders]
     dataSources: [ordersState] port: 3000

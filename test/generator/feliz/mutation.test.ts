@@ -10,9 +10,9 @@ import { parseString } from "../../_helpers/parse.js";
 // A detail page with a byId read + a DestroyForm (the canonical delete surface).
 const DELETE = `
 system Shop {
-  api ShopApi from Catalog
+  api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat {
+    context Cat with scaffoldHandlers {
       aggregate Product with crudish { name: string  price: money }
       repository Products for Product { }
     }
@@ -108,9 +108,9 @@ describe("feliz delete mutations", () => {
   it("a read-only ui emits no delete Api/Msg", async () => {
     const app = await appFs(`
       system Shop {
-        api ShopApi from Catalog
+        api ShopApi with scaffoldApi(of: Catalog)
         subdomain Catalog {
-          context Cat {
+          context Cat with scaffoldHandlers {
             aggregate Product with crudish { name: string  price: money }
             repository Products for Product { }
           }

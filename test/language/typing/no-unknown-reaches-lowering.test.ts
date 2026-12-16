@@ -32,7 +32,7 @@ const system = (ui: string, extra = "") => `system S {
   auth { enforcement: opt, oidc { issuer: env("I") clientId: env("C") } }
   subdomain D {
     permissions { read }
-    context C {
+    context C with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         total: int
@@ -43,7 +43,7 @@ const system = (ui: string, extra = "") => `system S {
       ${extra}
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   ui Web {
     api Api: A
     ${ui}
@@ -161,7 +161,7 @@ describe("a principal claim with no `user { }` block", () => {
   it("a declared claim still reads clean", async () => {
     const src = `system S {
       user { id: string }
-      subdomain D { context C {
+      subdomain D { context C with scaffoldHandlers {
         aggregate Post { author: string }
         repository Posts for Post
         criterion Mine of Post = author == currentUser.id

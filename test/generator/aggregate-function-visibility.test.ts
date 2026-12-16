@@ -41,7 +41,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** `operation … when <function>()` — the route re-check + the `can_<op>` companion. */
 const WHEN_GATE = (platform: string) => `system R06 {
-  subdomain S { context C {
+  subdomain S { context C with scaffoldHandlers {
     enum St { Open, Closed }
     aggregate Doc {
       state: St
@@ -53,13 +53,13 @@ const WHEN_GATE = (platform: string) => `system R06 {
   } }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  api SApi from S
+  api SApi with scaffoldApi(of: S)
   deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000, serves: SApi }
 }`;
 
 /** A workflow reusing a named rule declared on ANOTHER aggregate. */
 const CROSS_AGGREGATE = (platform: string) => `system R16 {
-  subdomain S { context C {
+  subdomain S { context C with scaffoldHandlers {
     aggregate Tech {
       skills: string[]
       derived display: string = skills.join(",")
@@ -84,7 +84,7 @@ const CROSS_AGGREGATE = (platform: string) => `system R16 {
   } }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  api SApi from S
+  api SApi with scaffoldApi(of: S)
   deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000, serves: SApi }
 }`;
 

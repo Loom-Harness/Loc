@@ -15,7 +15,7 @@
 //     wrote (`revision`), not the one before the stamp.
 system ObserveWriteSys {
   subdomain Shop {
-    context Orders {
+    context Orders with scaffoldHandlers {
       error Locked { }
       valueobject Count {
         n: int
@@ -61,7 +61,7 @@ system ObserveWriteSys {
       }
     }
   }
-  api ShopApi from Shop {
+  api ShopApi with scaffoldApi(of: Shop) {
     httpStatus Locked -> 409
   }
   storage pg { type: postgres }

@@ -11,7 +11,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = (design = "") => `
   system S {
     subdomain Sales {
-      context Sales {
+      context Sales with scaffoldHandlers {
         aggregate Order {
           customerId: string
           note:       string
@@ -20,7 +20,7 @@ const SRC = (design = "") => `
         repository Orders for Order { }
       }
     }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     ui WebApp with scaffold(aggregates: [Order]) { api Sales: SalesApi }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
@@ -57,7 +57,7 @@ describe("scaffolded Detail op-modal this-relative seeding", () => {
     const src = `
       system S {
         subdomain Sales {
-          context Sales {
+          context Sales with scaffoldHandlers {
             aggregate Order {
               status: string
               operation flag(label: string = "urgent") { status := label }
@@ -65,7 +65,7 @@ describe("scaffolded Detail op-modal this-relative seeding", () => {
             repository Orders for Order { }
           }
         }
-        api SalesApi from Sales
+        api SalesApi with scaffoldApi(of: Sales)
         ui WebApp with scaffold(aggregates: [Order]) { api Sales: SalesApi }
         storage loomDb { type: postgres }
         resource salesState { for: Sales, kind: state, use: loomDb }

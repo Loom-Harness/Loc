@@ -31,7 +31,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system Mon {
   subdomain S {
-    context Ord {
+    context Ord with scaffoldHandlers {
       valueobject Bid {
         offer: money
       }
@@ -49,7 +49,7 @@ system Mon {
       }
     }
   }
-  api OrdApi from S
+  api OrdApi with scaffoldApi(of: S)
   storage primary { type: postgres }
   resource ordState { for: Ord, kind: state, use: primary }
   deployable d {

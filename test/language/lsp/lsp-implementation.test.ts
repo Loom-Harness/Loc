@@ -25,7 +25,7 @@ import { generateSystemFilesFromProject } from "../../_helpers/generate.js";
 const SOURCE = `
 system SmokeMap {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       valueobject Cost {
         amount: int
         currency: string
@@ -43,7 +43,7 @@ system SmokeMap {
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   ui WebApp {
     area Back {
       page OrderBoard {

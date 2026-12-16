@@ -8,11 +8,11 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 const SRC = `
 system S {
   user { id: string  role: string }
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing
   } }
-  api SubApi from Sub
+  api SubApi with scaffoldApi(of: Sub)
   ui WebApp {
     page Home { route: "/"  title: "Home"  body: Text { "h" } }
     page Console { route: "/console"  title: "Console"  requires currentUser.role == "admin"  body: Text { "c" } }

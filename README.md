@@ -92,7 +92,7 @@ runtimes, an end-to-end test.  It ships as
 ```ddd
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
@@ -139,7 +139,7 @@ system Acme {
   }
 
   subdomain Catalog {
-    context Products {
+    context Products with scaffoldHandlers {
       aggregate Product with crudish {
         sku: string check skuIsRequired: sku.trim().length > 0
         price: Money
@@ -154,8 +154,8 @@ system Acme {
   resource productState { for: Products, kind: state, use: primary }
 
   // Pick the runtime: node, dotnet, python, java or elixir.  Switch any time.
-  api SalesApi from Sales
-  api CatalogApi from Catalog
+  api SalesApi with scaffoldApi(of: Sales)
+  api CatalogApi with scaffoldApi(of: Catalog)
   deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: [SalesApi, CatalogApi] }
 
   ui WebApp with scaffold(subdomains: [Sales, Catalog]) { }

@@ -22,13 +22,13 @@ function run(args: string[], cwd: string): { stdout: string; stderr: string; sta
 
 const model = (fields: string, extra = "") => `system S {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       enum Status { New, Paid, Lost }
       aggregate Order with crudish { ${fields} }
       repository Orders for Order {}
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }

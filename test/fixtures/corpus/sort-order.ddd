@@ -13,7 +13,7 @@
 // java and python).
 system SortOrder {
   subdomain Shop {
-    context Shelves {
+    context Shelves with scaffoldHandlers {
       enum Status { Open, Closed, Archived }
 
       aggregate Rack with crudish {
@@ -93,7 +93,7 @@ system SortOrder {
     }
   }
 
-  api ShopApi from Shop {
+  api ShopApi with scaffoldApi(of: Shop) {
     route GET "/cards/by-name" -> Shelves.CardsByName
     route GET "/cards/by-name-down" -> Shelves.CardsByNameDown
     route GET "/cards/by-rank" -> Shelves.CardsByRank

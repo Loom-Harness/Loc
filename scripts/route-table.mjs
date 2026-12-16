@@ -18,8 +18,8 @@
 //   node scripts/route-table.mjs <corpusDir> <out.json> [--only a,b]
 //   node scripts/route-table.mjs --diff <before.json> <after.json> [--ignore tags,codes] [-v]
 //
-// Pair it with `scripts/api-flip-sweep.mjs`: capture the corpus, capture the
-// swept copy, diff.  Exit 1 on any differing cell.
+// Capture the corpus before and after a change, then diff the two tables.
+// Exit 1 on any differing cell.
 
 import fs from "node:fs";
 import os from "node:os";

@@ -140,7 +140,7 @@ describe("formatter primitives", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Core {
-          context Shop {
+          context Shop with scaffoldHandlers {
             aggregate Invoice with crudish {
               label: string
               total: money
@@ -149,7 +149,7 @@ describe("formatter primitives", () => {
             repository Invoices for Invoice { }
           }
         }
-        api ShopApi from Core
+        api ShopApi with scaffoldApi(of: Core)
         ui WebApp with scaffold(aggregates: [Invoice]) {
           api Shop: ShopApi
         }

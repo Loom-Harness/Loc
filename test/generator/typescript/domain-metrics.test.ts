@@ -14,7 +14,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SYSTEM = `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         status: string
         operation confirm() { status := "confirmed" }
@@ -22,7 +22,7 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: node contexts: [Orders] serves: OrdersApi dataSources: [st] port: 8080 }

@@ -21,7 +21,7 @@ system S {
   user { id: string  role: string  permissions: string[] }
   subdomain Care {
     sensitivity { health }
-    context Clinic {
+    context Clinic with scaffoldHandlers {
       aggregate Patient with scaffoldHandlers {
         name: string
         diagnosis: string sensitive(health) mask unless currentUser.role == "doctor"
@@ -31,7 +31,7 @@ system S {
       }
     }
   }
-  api CareApi from Care
+  api CareApi with scaffoldApi(of: Care)
   storage primary { type: postgres }
   resource clinicState { for: Clinic, kind: state, use: primary }
   deployable d {

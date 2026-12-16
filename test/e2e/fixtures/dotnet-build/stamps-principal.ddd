@@ -8,7 +8,7 @@
 system PS {
   user { id: guid  name: string }
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       stamp onCreate { createdAt := now()  createdBy := currentUser  updatedAt := now() }
       stamp onUpdate { updatedAt := now() }
       aggregate Order with crudish {
@@ -20,7 +20,7 @@ system PS {
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }

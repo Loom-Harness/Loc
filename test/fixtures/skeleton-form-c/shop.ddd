@@ -7,7 +7,7 @@ system Shop {
   user { id: guid  role: string }
   auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") } }
   subdomain S {
-    context Desk {
+    context Desk with scaffoldHandlers {
       aggregate Invoice with crudish {
         title: string
         amountDue: int immutable
@@ -16,7 +16,7 @@ system Shop {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
   deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required }

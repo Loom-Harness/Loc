@@ -21,13 +21,13 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const ABSENCE_SRC = `
   system S {
     subdomain Sales {
-      context Orders with scaffoldGet(of: ByCode) {
+      context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
         aggregate Order { code: string }
         repository Orders for Order
         criterion ByCode(code: string) of Order = this.code == code
       }
     }
-    api SalesApi with scaffoldGetApi(of: ByCode) from Sales { }
+    api SalesApi with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode) { }
     storage pg { type: postgres }
     resource st { for: Orders, kind: state, use: pg }
     deployable api { platform: dotnet  contexts: [Orders]  dataSources: [st]  serves: SalesApi  port: 8080 }

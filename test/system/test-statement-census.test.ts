@@ -49,9 +49,9 @@ function source(backend: Backend, tier: Tier, stmts: readonly number[]): string 
   const at = (t: Tier): string => (tier === t ? tests(stmts, "        ") : "");
   return `
 system S {
-  api TA from P
+  api TA with scaffoldApi(of: P)
   subdomain P {
-    context T {
+    context T with scaffoldHandlers {
       event Pinged { n: int }
       valueobject Qty {
         n: int

@@ -22,9 +22,9 @@
 // syntax is only validated by the Elixir compiler.
 
 system Shop {
-  api ShopApi from Catalog
+  api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat {
+    context Cat with scaffoldHandlers {
       aggregate Product { name: string status: string }
       repository Products for Product { }
     }

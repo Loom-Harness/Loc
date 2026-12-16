@@ -42,12 +42,12 @@ import { buildLoomModel, generateSystemFiles } from "../../_helpers/index.js";
 
 const DOMAIN = `
     subdomain S {
-      context C {
+      context C with scaffoldHandlers {
         aggregate Doc with crudish { name: string }
         repository Docs for Doc { }
       }
     }
-    api DemoApi from S`;
+    api DemoApi with scaffoldApi(of: S)`;
 
 /** A ui with BOTH halves of the drift class in play: authored page strings
  *  (which turn i18n on), an explicit `menu { section … }` block (whose labels

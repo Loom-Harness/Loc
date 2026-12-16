@@ -26,7 +26,7 @@ function system(platform: string): string {
   return `
 system PS {
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         qty: int
@@ -36,7 +36,7 @@ system PS {
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [st], serves: A, port: 8080 }
@@ -85,7 +85,7 @@ describe("RS-10 · rehydration trusts the store (static, node + python)", () => 
     const files = await generateSystemFiles(`
 system PS {
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Order {
         code: string
         contains lines: Line[]
@@ -95,7 +95,7 @@ system PS {
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 8080 }

@@ -14,7 +14,7 @@
 // examples/tasks-vanilla.ddd, so this system stays single-foundation.
 system K8sSmoke {
   subdomain Catalog {
-    context Inventory {
+    context Inventory with scaffoldHandlers {
       aggregate Widget with crudish {
         name: string
         quantity: int
@@ -23,7 +23,7 @@ system K8sSmoke {
     }
   }
 
-  api InventoryApi from Catalog
+  api InventoryApi with scaffoldApi(of: Catalog)
   storage db { type: postgres }
   resource inventoryState { for: Inventory, kind: state, use: db }
 

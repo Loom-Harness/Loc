@@ -50,7 +50,7 @@ const BILLING_ADDITIONS = `
 export function exitGateSource(): string {
   const base = corpusSourceFor("tenancy-gated", "node");
   const tenancy = "  tenancy by user.tenantId of Organization\n";
-  const billing = "    context Billing {\n";
+  const billing = "    context Billing with scaffoldHandlers {\n";
   if (!base.includes(tenancy) || !base.includes(billing)) {
     throw new Error("tenancy-gated changed shape: update test/conformance/exit-model.ts");
   }
