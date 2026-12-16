@@ -267,12 +267,6 @@ export const messages = {
     databases: unknown;
   }) =>
     `Deployable '${p.name}' keeps state in several databases (${p.databases}) and uses \`persistence: mikroorm\`, which opens one connection.  Use the default persistence, or bind every state resource of '${p.name}' to one storage.`,
-  "loom.datasource-several-databases-unsupported#seed": (p: {
-    name: unknown;
-    context: unknown;
-    databases: unknown;
-  }) =>
-    `Deployable '${p.name}' keeps state in several databases (${p.databases}), and context '${p.context}' declares seed data, which is applied to one database only.  Remove the seed block, or bind every state resource of '${p.name}' to one storage.`,
   "loom.datasource-several-databases-unsupported#projection": (p: {
     projection: unknown;
     source: unknown;

@@ -779,18 +779,6 @@ export function validateSeveralDatabases(sys: SystemIR, diags: LoomDiagnostic[])
     for (const ctxName of dep.contextNames) {
       const ctx = contexts.find((c) => c.name === ctxName);
       if (!ctx) continue;
-      if (ctx.seeds.length > 0) {
-        diags.push({
-          severity: "error",
-          code: "loom.datasource-several-databases-unsupported",
-          message: diagMessage("loom.datasource-several-databases-unsupported#seed", {
-            name: dep.name,
-            context: ctx.name,
-            databases,
-          }),
-          ...at,
-        });
-      }
       for (const p of ctx.projections ?? []) {
         for (const s of gatheredRead(p, ctx, { contexts, subdomainOf, deployment: { sys, dep } })) {
           if (s.form !== "readPort") continue;

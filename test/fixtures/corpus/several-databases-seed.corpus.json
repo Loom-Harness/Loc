@@ -1,0 +1,27 @@
+{
+  "title": "seed data on a deployable keeping state in two databases: each database runs its own contexts' datasets and keeps its own marker",
+  "doc": "migrations",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "deployables": [
+    "shop"
+  ],
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "The mikroorm adapter opens one connection; a deployable keeping state in several databases refuses it at generate time with loom.datasource-several-databases-unsupported (registered under #7514).",
+        "issue": "#7514",
+        "expect": "error",
+        "match": "loom\\.datasource-several-databases-unsupported",
+        "reason": "`persistence: mikroorm` opens one connection; a deployable keeping state in several databases refuses it honestly at generate time"
+      }
+    }
+  }
+}

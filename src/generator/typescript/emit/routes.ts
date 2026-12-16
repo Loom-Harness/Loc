@@ -190,7 +190,9 @@ function renderTestResetRoute(
           `      // The truncate took \`${tables.name.seed}\` with it, so this re-applies the`,
           "      // declared seed data: a reset restores the just-migrated-AND-seeded",
           "      // state, not an empty database.",
-          `      await ${T.runSeeds}(db);`,
+          severalDatabases
+            ? `      await ${T.runSeeds}(db, name);`
+            : `      await ${T.runSeeds}(db);`,
         ]
       : []),
     ...(usingMikro
