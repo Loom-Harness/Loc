@@ -199,6 +199,13 @@ export {
 } from "./observers.js";
 export { lookupOp } from "./operation-lookup.js";
 export { type CallParameter, callParameters, type PageApiCall, pageCallsOf } from "./page-calls.js";
+export {
+  bodyPorts,
+  type OutsideCall,
+  outsideCallClass,
+  portCallOf,
+  portContract,
+} from "./ports.js";
 export { type ProbeSubject, requirementsForProbe } from "./probe-requirements.js";
 export {
   assignsFoldKey,

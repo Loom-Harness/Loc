@@ -146,6 +146,7 @@ import {
   findFunctionInEnv,
   findOperationInEnv,
   findPayloadByName,
+  findPortByName,
   findValueObjectByName,
   inAggregate,
   lowerAtom,
@@ -1128,6 +1129,29 @@ function applySuffixToRecv(
         // declares no `: T`.
         const declared = opDecl?.returnType ? lowerType(opDecl.returnType, env) : undefined;
         if (declared) callIR.resultType = declared;
+        return { recv: callIR, recvType: declared ?? { kind: "primitive", name: "string" } };
+      }
+      // `PaymentGateway.charge(token: t)` — an operation on a port of this
+      // context, the port as receiver (target-language.md §10).
+      const port = findPortByName(env, recv.name);
+      const portOp = port?.operations.find((o) => o.name === ms.member);
+      if (port && portOp && env.ctx) {
+        const bound = bindNamedArgs(portOp.params, args, argNames);
+        const declared = portOp.returnType ? lowerType(portOp.returnType, env) : undefined;
+        const callIR: ExprIR = {
+          kind: "call",
+          callKind: "port-op",
+          name: ms.member,
+          args: bound.args,
+          ...(argNames.some((n) => n !== undefined) ? { argNames: bound.argNames } : {}),
+          portRef: {
+            context: env.ctx.name,
+            port: port.name,
+            op: portOp.name,
+            kind: portOp.kind === "effect" ? "effect" : "read",
+          },
+          ...(declared ? { resultType: declared } : {}),
+        };
         return { recv: callIR, recvType: declared ?? { kind: "primitive", name: "string" } };
       }
     }

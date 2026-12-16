@@ -3811,6 +3811,56 @@ system S {
     }
   }
 }`,
+  // A port called from an aggregate operation, where no adapter is in scope.
+  "loom.port-call-placement": `
+system S {
+  subdomain D { context Billing with scaffoldHandlers {
+    aggregate Invoice with crudish { email: string }
+    repository Invoices for Invoice { }
+    port Gateway { read quote(amount: int): int }
+    domainService Calc { operation total(x: int): int { return Gateway.quote(amount: x) } }
+  } }
+  api A with scaffoldApi(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
+}`,
+  // A port operation marked neither `read` nor `effect`.
+  "loom.port-op-kind": `
+system S {
+  subdomain D { context Billing with scaffoldHandlers {
+    aggregate Invoice with crudish { email: string }
+    port Gateway { fetch quote(amount: int): int }
+  } }
+}`,
+  // A port operation taking an aggregate.
+  "loom.port-type-not-allowed": `
+system S {
+  subdomain D { context Billing with scaffoldHandlers {
+    aggregate Invoice with crudish { email: string }
+    repository Invoices for Invoice { }
+    port Gateway { read quote(amount: int): int }
+    port Store { effect keep(inv: Invoice): bool }
+  } }
+  api A with scaffoldApi(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
+}`,
+  // A node deployable hosting a port with no adapter bound.
+  "loom.port-unbound": `
+system S {
+  subdomain D { context Billing with scaffoldHandlers {
+    aggregate Invoice with crudish { email: string }
+    repository Invoices for Invoice { }
+    port Gateway { read quote(amount: int): int }
+
+  } }
+  api A with scaffoldApi(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
+}`,
   "loom.precondition-not-bool": orderOps("operation p() { precondition name }"),
   // A running total over an optional field with nothing to start from.
   "loom.projection-accumulate-optional": `

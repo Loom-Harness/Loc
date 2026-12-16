@@ -1671,6 +1671,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Every node emit site tags a `HonoArtifactCategory`; only a threaded style adapter returning another category reaches this, and it names the artifact rather than writing to an undefined path. (src/generator/typescript/layout.ts HonoArtifactCategory)",
   },
+  "src/generator/typescript/render-expr.ts#renderCall": {
+    guardedBy: ["loom.port-unbound"],
+    note: "A port call renders only against a bound adapter; every port a node deployable hosts is refused until its adapter binding lands (src/ir/validate/checks/port-checks.ts#validatePortBindings).",
+  },
   "src/generator/typescript/render-expr.ts#renderMoneyBinary": {
     guardedBy: ["loom.operator-non-bool-operands"],
     note: "The only BinOps without a MONEY_METHOD entry are && and ||, which the type validator rejects unless both operands are bool, so a money operand never reaches them.",

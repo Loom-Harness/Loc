@@ -1,0 +1,136 @@
+// Ports (target-language.md §10): a `port` lowers to `ctx.ports`, a call with
+// the port as receiver lowers to `callKind: "port-op"` with its resolved
+// `portRef`, and the plan answers which ports a body uses and whether each
+// call is a read or an effect.  The rules around them: a port effect in a
+// query handler is an error, a dropped `T or E` is `loom.unhandled-result`, a
+// port is refused on a frozen target, and a hosted port with no adapter is
+// `loom.port-unbound`.  Absence-style claims about the compiler's own output
+// (IR shape, diagnostics) — no generated code runs here.
+
+import { AstUtils } from "langium";
+import { describe, expect, it } from "vitest";
+import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
+import { lowerModel } from "../../src/ir/lower/lower.js";
+import { bodyPorts, outsideCallClass } from "../../src/ir/plan/index.js";
+import type { ExprIR } from "../../src/ir/types/loom-ir.js";
+import { walkWorkflowStmtExprsDeep } from "../../src/ir/util/walk.js";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { isPortDecl } from "../../src/language/generated/ast.js";
+import { printStructural } from "../../src/language/print/index.js";
+import { parseString } from "../_helpers/parse.js";
+
+const sys = (members: string, platform = "node") => `
+system S {
+  subdomain D { context Billing with scaffoldHandlers {
+    error CardDeclined { reason: string }
+    payload ChargeRef { ref: string }
+    aggregate Invoice with crudish { email: string }
+    repository Invoices for Invoice { }
+    port PaymentGateway {
+      effect charge(token: string, amount: int): ChargeRef or CardDeclined
+      read quote(amount: int): int
+    }
+    ${members}
+  } }
+  api A with scaffoldApi(of: D) { route POST "/pay/{token}" -> Billing.Pay }
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  deployable d { platform: ${platform}, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
+}`;
+
+const PAY = `commandHandler Pay(token: string): string {
+      let r = PaymentGateway.charge(token: token, amount: PaymentGateway.quote(amount: 5))
+      return match r {
+        ChargeRef c => c.ref,
+        CardDeclined d => d.reason
+      }
+    }`;
+
+async function lowered(src: string) {
+  const { model } = await parseString(src, { validate: false });
+  return enrichLoomModel(lowerModel(model));
+}
+const codes = async (src: string) => validateLoomModel(await lowered(src)).map((d) => d.code);
+
+describe("ports", () => {
+  it("lowers the port and a call on it", async () => {
+    const m = await lowered(sys(PAY));
+    const ctx = m.systems[0]!.subdomains[0]!.contexts[0]!;
+    expect(ctx.ports).toEqual([
+      expect.objectContaining({
+        name: "PaymentGateway",
+        operations: [
+          expect.objectContaining({ name: "charge", kind: "effect" }),
+          expect.objectContaining({ name: "quote", kind: "read" }),
+        ],
+      }),
+    ]);
+    const h = ctx.commandHandlers.find((x) => x.name === "Pay")!;
+    expect(bodyPorts(h.statements)).toEqual([
+      { context: "Billing", port: "PaymentGateway", op: "charge", kind: "effect" },
+      { context: "Billing", port: "PaymentGateway", op: "quote", kind: "read" },
+    ]);
+    const calls: ExprIR[] = [];
+    for (const st of h.statements)
+      walkWorkflowStmtExprsDeep(st, (e) => {
+        if (outsideCallClass(e)) calls.push(e);
+      });
+    expect(calls.map((e) => outsideCallClass(e))).toEqual([
+      { kind: "effect", via: "port", label: "PaymentGateway.charge(…)" },
+      { kind: "read", via: "port", label: "PaymentGateway.quote(…)" },
+    ]);
+  });
+
+  it("refuses a hosted port with no adapter, and nothing else in a well-formed body", async () => {
+    const errs = (await codes(sys(PAY))).filter((c) => c?.startsWith("loom.port"));
+    expect(errs).toEqual(["loom.port-unbound"]);
+  });
+
+  it("refuses a port effect in a query handler, not a port read", async () => {
+    const effect = await codes(
+      sys(`queryHandler Peek(token: string): string {
+        let r = PaymentGateway.charge(token: token, amount: 1)
+        return match r { ChargeRef c => c.ref, CardDeclined d => d.reason }
+      }`),
+    );
+    expect(effect).toContain("loom.effect-in-query");
+    const read = await codes(
+      sys(`queryHandler Peek(token: string): int { return PaymentGateway.quote(amount: 1) }`),
+    );
+    expect(read).not.toContain("loom.effect-in-query");
+  });
+
+  it("refuses a port on a frozen target", async () => {
+    expect(await codes(sys(PAY, "java"))).toContain("loom.target-frozen-unsupported");
+  });
+
+  it("refuses a dropped `T or E` port result", async () => {
+    const { errors } = await parseString(
+      sys(`commandHandler Pay(token: string): string {
+        PaymentGateway.charge(token: token, amount: 1)
+        return "x"
+      }`),
+    );
+    expect(errors.join("\n")).toContain(
+      "'PaymentGateway.charge(…)' returns 'ChargeRef or CardDeclined'",
+    );
+  });
+
+  it("refuses a kind other than read or effect", async () => {
+    const { errors } = await parseString(sys("").replace("read quote(", "fetch quote("));
+    expect(errors.join("\n")).toContain("port operation 'quote' is marked 'fetch'");
+  });
+
+  it("prints the port as written", async () => {
+    const { model } = await parseString(sys(PAY), { validate: false });
+    const port = AstUtils.streamAllContents(model).find(isPortDecl)!;
+    expect(printStructural(port)).toBe(
+      [
+        "port PaymentGateway {",
+        "  effect charge(token: string, amount: int): ChargeRef or CardDeclined",
+        "  read quote(amount: int): int",
+        "}",
+      ].join("\n"),
+    );
+  });
+});
