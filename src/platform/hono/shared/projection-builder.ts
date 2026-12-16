@@ -11,6 +11,7 @@ import {
 import { mikroProjectionRowClass } from "../../../generator/typescript/emit/mikroorm.js";
 import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
   needsWireProjection,
   RAW_INSTANT_FN,
@@ -175,6 +176,9 @@ export function buildProjectionsFile(
   /** The delivery rows each durable event writes (`deliveryRows`), by event:
    *  a relayed event names its row's destination and runs only that fold. */
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
+  /** The database a projection's folds and readers run on, on a deployable
+   *  keeping state in several (`ownHandle`); absent with one. */
+  databaseOf: (p: ProjectionIR) => string | undefined = () => undefined,
 ): string {
   // FOLDED (materialized) projections only — the event-folded read model with a
   // physical row table + by-key routes.  Query-time projections
@@ -214,11 +218,11 @@ export function buildProjectionsFile(
     body.push(...emitStateHelpers(p, ctx, usingMikro), "");
     for (const h of hs) {
       const key = dedupe ? foldConsumerKey(sys, ctx, p.name, h.event) : undefined;
-      body.push(...emitFoldHandler(p, h, tables, usingMikro, ctx, key), "");
+      body.push(...emitFoldHandler(p, h, tables, usingMikro, ctx, key, databaseOf(p)), "");
     }
   }
   body.push(...emitProjectionTee(folded, foldHandlers, usingMikro, delivery), "");
-  body.push(...emitProjectionRoutes(folded, usingMikro, ctx));
+  body.push(...emitProjectionRoutes(folded, usingMikro, ctx, databaseOf));
   const bodyText = body.join("\n");
 
   // Enum zod schemas are inlined (a `<E>Schema` referenced by a response DTO);
@@ -433,6 +437,9 @@ function emitFoldHandler(
   /** The fold's consumer-inbox key (`foldConsumerKey`) when it claims durably
    *  delivered events; absent, it claims nothing. */
   consumerKey?: string,
+  /** The projection's database, on a deployable with several: the fold takes
+   *  its handle through `onDatabase` at entry. */
+  database?: string,
 ): string[] {
   const T = N.type(p.name);
   const corr = p.correlationField;
@@ -480,9 +487,10 @@ function emitFoldHandler(
     : `{ ${seed} }`;
   const out = [
     `export async function fold${h.event}Into${T}(`,
-    `  db: ${projDbType(usingMikro)},`,
+    `  ${database === undefined ? "db" : "__given"}: ${projDbType(usingMikro)},`,
     `  ${N.binding(h.param)}: Events.${h.event},`,
     `): Promise<void> {`,
+    ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
     ...(cols
       ? [
           `  const __origin = ${TS.currentEventOrigin}();`,
@@ -791,6 +799,7 @@ function emitProjectionReaders(
   p: ProjectionIR,
   usingMikro: boolean,
   ctx: EnrichedBoundedContextIR,
+  database?: string,
 ): string[] {
   const table = `schema.${N.stem(plural(p.name))}`;
   const rowClass = mikroProjectionRowClass(p);
@@ -832,17 +841,23 @@ function emitProjectionReaders(
         }).limit(1);`,
         `  return rows[0] as ${N.type(p.name)}Row | undefined;`,
       ];
+  // On a deployable with several databases a reader takes its handle through
+  // `onDatabase` before it reads.
+  const param = database === undefined ? "db" : "__given";
+  const swap = database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`];
   const wire = nest
     ? rawRowWireObject("row", p.wireShape ?? [], ctx)
     : rawRowWireExpr("row", instants);
   return [
     rowAlias,
     "",
-    `export async function ${projectionRowsReaderName(p)}(db: ${db}): Promise<${rowType}[]> {`,
+    `export async function ${projectionRowsReaderName(p)}(${param}: ${db}): Promise<${rowType}[]> {`,
+    ...swap,
     all,
     "}",
     "",
-    `export async function ${projectionRowReaderName(p)}(db: ${db}, key: string): Promise<${rowType} | undefined> {`,
+    `export async function ${projectionRowReaderName(p)}(${param}: ${db}, key: string): Promise<${rowType} | undefined> {`,
+    ...swap,
     ...one,
     "}",
     "",
@@ -874,6 +889,7 @@ function emitProjectionRoutes(
   projections: ProjectionIR[],
   usingMikro: boolean,
   ctx: EnrichedBoundedContextIR,
+  databaseOf: (p: ProjectionIR) => string | undefined = () => undefined,
 ): string[] {
   const forbiddenStatus = wireStatus("forbidden", ctx.structuralErrorStatuses);
   // RS-27: a projection row read by its correlation KEY is a by-id read, so its
@@ -882,7 +898,7 @@ function emitProjectionRoutes(
   const notFoundStatus = wireStatus("not-found", ctx.structuralErrorStatuses);
   const anyGate = projections.some((p) => ladderPredicates(projectionLadder(p)).length > 0);
   const out = [
-    ...projections.flatMap((p) => emitProjectionReaders(p, usingMikro, ctx)),
+    ...projections.flatMap((p) => emitProjectionReaders(p, usingMikro, ctx, databaseOf(p))),
     `export function projectionsRoutes(db: ${projDbType(usingMikro)}): ${TS.OpenAPIHono} {`,
     `  const app = new ${TS.OpenAPIHono}();`,
     "",

@@ -282,6 +282,9 @@ type Migration = ReturnType<typeof readMigrationFiles>[number];
 interface Chain {
   folder: string;
   schema: string;
+  /** The databases the chain goes in, on a deployable with several; absent,
+   *  it goes in the one. */
+  databases?: string[];
 }
 
 function readChains(root: string): Chain[] {
@@ -367,17 +370,29 @@ async function grantRuntimeRole(db: NodePgDatabase<any>, root: string, chains: C
 }
 
 // Same signature as drizzle-orm's migrate(): any schema the app was built with.
-export async function migrate(db: NodePgDatabase<any>, config: { migrationsFolder: string }): Promise<void> {
-  const chains = readChains(config.migrationsFolder);
+// \`database\` names the database \`db\` connects to on a deployable with several:
+// only the chains that go in it are applied there.
+export async function migrate(
+  db: NodePgDatabase<any>,
+  config: { migrationsFolder: string; database?: string },
+): Promise<void> {
+  const chains = readChains(config.migrationsFolder).filter(
+    (c) => config.database === undefined || c.databases === undefined || c.databases.includes(config.database),
+  );
   for (const chain of chains) {
     await migrateChain(db, config.migrationsFolder, chain.folder, chain.schema);
   }
   await grantRuntimeRole(db, config.migrationsFolder, chains);
 }
 
-/** Run \`fn\` as the migrator when MIGRATOR_DATABASE_URL names one, else on \`db\`. */
-export async function asMigrator<D extends NodePgDatabase<any>, T>(db: D, fn: (owner: D) => Promise<T>): Promise<T> {
-  const url = process.env.MIGRATOR_DATABASE_URL;
+/** Run \`fn\` as the migrator when \`migratorUrl\` (MIGRATOR_DATABASE_URL, or a
+ *  further database's) names one, else on \`db\`. */
+export async function asMigrator<D extends NodePgDatabase<any>, T>(
+  db: D,
+  fn: (owner: D) => Promise<T>,
+  migratorUrl = "MIGRATOR_DATABASE_URL",
+): Promise<T> {
+  const url = process.env[migratorUrl];
   if (!url) return fn(db);
   // Loaded by a computed specifier: the browser playground bundles this module
   // and has no \`pg\`; it never sets MIGRATOR_DATABASE_URL, so it never gets here.
@@ -460,6 +475,9 @@ interface Migration {
 interface Chain {
   folder: string;
   schema: string;
+  /** The databases the chain goes in, on a deployable with several; absent,
+   *  it goes in the one. */
+  databases?: string[];
 }
 
 function readChains(root: string): Chain[] {

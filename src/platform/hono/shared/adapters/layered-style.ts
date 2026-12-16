@@ -39,6 +39,7 @@ import type {
 import { contextHasAuditedTarget } from "../../../../ir/util/audit-capability.js";
 import { contextsHaveProvenancedField } from "../../../../ir/util/prov-id.js";
 import { lowerFirst } from "../../../../util/naming.js";
+import { databaseOfContext } from "../databases-builder.js";
 import { buildRoutesFile } from "../routes-builder.js";
 
 function contextOf(ctx: EmitCtx, aggName: string): EnrichedBoundedContextIR | undefined {
@@ -114,6 +115,7 @@ export const layeredStyleAdapter: StyleAdapter = {
       ctx.deployable.persistence === "mikroorm",
       cachedByIdRead(ctx.sys, owningCtx, agg.name, ctx.deployable),
       historyActorsOn(ctx.sys, ctx.deployable),
+      databaseOfContext(ctx.sys, ctx.deployable, owningCtx.name),
     );
     const category: HonoArtifactCategory = "http-routes";
     return [

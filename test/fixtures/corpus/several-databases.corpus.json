@@ -1,0 +1,13 @@
+{
+  "title": "one deployable keeping state in two databases: each context's rows in its own, and a durable event relayed from one to a reactor of the other",
+  "doc": "architecture",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

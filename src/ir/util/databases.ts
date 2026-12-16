@@ -29,6 +29,8 @@
 // ---------------------------------------------------------------------------
 
 import { descriptorFor } from "../../platform/metadata.js";
+import { snake } from "../../util/naming.js";
+import { databaseUrlEnvs } from "../../util/runtime-wire-names.js";
 import { serviceSlug } from "../../util/service-slug.js";
 import type { DeployableIR } from "../types/deployment.js";
 import type { SystemIR } from "../types/system.js";
@@ -102,6 +104,15 @@ export function contextDatabase(
       x.contextName === ctx && x.kind === "state" && (d.dataSourceNames ?? []).includes(x.name),
   );
   return all.find((db) => state !== undefined && db.storage === state.storageName) ?? all[0];
+}
+
+/** The environment variables naming a database's connections: the first
+ *  database's are `DATABASE_URL` and `MIGRATOR_DATABASE_URL`, each further
+ *  one's carry its storage's name. */
+export function databaseEnvs(db: DatabaseBinding): ReturnType<typeof databaseUrlEnvs> {
+  return databaseUrlEnvs(
+    db.primary || db.storage === undefined ? undefined : snake(db.storage).toUpperCase(),
+  );
 }
 
 /** Every database the system provisions, in declaration order. */

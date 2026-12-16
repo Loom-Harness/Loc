@@ -33,11 +33,15 @@ export function migrationsFolderOf(deplDir) {
 }
 
 /** The deployable's chain folders, in the order the shipped runner applies
- *  them (`migrations/chains.json`). */
-export function chainFoldersOf(deplDir) {
+ *  them (`migrations/chains.json`).  With `database`, only the chains that go
+ *  in that database of a deployable with several, as the shipped runner's
+ *  `migrate(…, { database })` picks them. */
+export function chainFoldersOf(deplDir, database) {
   const dir = migrationsFolderOf(deplDir);
   const { chains } = JSON.parse(readFileSync(join(dir, "chains.json"), "utf8"));
-  return chains.map((c) => join(dir, c.folder));
+  return chains
+    .filter((c) => database === undefined || c.databases === undefined || c.databases.includes(database))
+    .map((c) => join(dir, c.folder));
 }
 
 /** Import line for a generated entry module (string-templated harness entry).
@@ -52,8 +56,8 @@ export const MIGRATOR_IMPORT = 'import { readMigrationFiles as __readEmittedMigr
  *  multi-statement migration file applies here exactly as it does there.
  *  (drizzle's pglite `migrate()` uses the extended protocol, which rejects a
  *  multi-statement chunk — a harness-only failure the shipped app never has.) */
-export function applyMigrationsStmt(deplDir, pgliteVar = "pglite") {
-  const folders = JSON.stringify(chainFoldersOf(deplDir));
+export function applyMigrationsStmt(deplDir, pgliteVar = "pglite", database) {
+  const folders = JSON.stringify(chainFoldersOf(deplDir, database));
   return `for (const __f of ${folders}) for (const __m of __readEmittedMigrations({ migrationsFolder: __f })) for (const __q of __m.sql) if (__q.trim()) await ${pgliteVar}.exec(__q);`;
 }
 
@@ -86,4 +90,13 @@ export function schemaAgreementStmt(schemaVar = "schema", pgliteVar = "pglite", 
     }
     ${outVar}.push({ tier: "probe", name: "ORM-mapped columns are all migrated", status: __missing.length === 0 ? "pass" : "fail", ...(__missing.length === 0 ? {} : { error: __missing.join("; ") }) });
   }`;
+}
+
+/** The databases of a deployable that keeps state in several, first one
+ *  first (the generated `platform/databases.ts`); empty for a deployable with
+ *  one. */
+export function databasesOfDeployable(deplDir) {
+  const file = join(deplDir, "platform/databases.ts");
+  if (!existsSync(file)) return [];
+  return [...readFileSync(file, "utf8").matchAll(/\{ name: "([^"]+)", url:/g)].map((m) => m[1]);
 }

@@ -1,0 +1,72 @@
+// One deployable keeping state in two databases: `Sales` on the `main`
+// storage, `Billing` on `ledger`.  Each context's tables exist only in its own
+// database (its migration chain goes there), so a row written on the wrong
+// connection fails on a missing table instead of landing somewhere else.
+//
+// `OrderPlaced` rides a durable channel: its outbox row is written in Sales's
+// database, the relay of that database delivers it, and Billing's reactor
+// claims it and writes its bill on Billing's own connection.
+system SeveralDatabases {
+  subdomain Shop {
+    context Sales with scaffoldHandlers {
+      aggregate Order with crudish {
+        ref: string
+        amt: int
+        operation place() {
+          emit OrderPlaced { order: id, ref: ref, amt: amt }
+        }
+      }
+      repository Orders for Order { }
+      published event OrderPlaced { order: Order id, ref: string, amt: int }
+      channel Placements {
+        carries: OrderPlaced
+        delivery: queue
+        retention: work
+      }
+    }
+    context Billing with scaffoldHandlers {
+      aggregate Bill with crudish {
+        ref: string
+        amt: int
+      }
+      repository Bills for Bill { }
+      workflow Charge {
+        order: Sales.Order id
+        create(e: Sales.OrderPlaced) by e.order {
+          let b = Bill.create(ref: e.ref, amt: e.amt)
+        }
+      }
+    }
+  }
+  api ShopApi with scaffoldApi(of: Shop)
+  storage main { type: postgres }
+  storage ledger { type: postgres }
+  resource salesState { for: Sales, kind: state, use: main }
+  resource billingState { for: Billing, kind: state, use: ledger }
+  deployable shop {
+    platform: __PLATFORM__
+    contexts: [Sales, Billing]
+    dataSources: [salesState, billingState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "each context keeps its rows in its own database" against shop {
+    let o = api.orders.create({ ref: "o1", amt: 5 })
+    expect(api.orders.getById(o).ref).toBe("o1")
+    api.orders.update(o, { amt: 6 })
+    expect(api.orders.all({ sort: "ref", dir: "asc" }).items.length).toBe(1)
+    let b = api.bills.create({ ref: "b1", amt: 2 })
+    expect(api.bills.getById(b).amt).toBe(2)
+    api.bills.update(b, { amt: 3 })
+    api.bills.destroy(b)
+    api.orders.destroy(o)
+  }
+
+  test e2e "an event raised in one database reaches a reactor of the other" against shop {
+    let o = api.orders.create({ ref: "o2", amt: 7 })
+    api.orders.place(o)
+    let bills = api.bills.all({ sort: "ref", dir: "asc" })
+    expect(bills.items.length).toBe(1)
+  }
+}
