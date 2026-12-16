@@ -130,6 +130,13 @@ export const ROWS_E: Record<string, SlotRow> = {
       "names the PolicyDecl it declares; a declaration introduces a name, nothing to resolve",
   },
   "PolicyReadRule.binding": { binds: "the row binder of a read rule, scoped to its predicate" },
+  "PortDecl.name": {
+    declares: "names the PortDecl it declares; a declaration introduces a name, nothing to resolve",
+  },
+  "PortOperation.name": {
+    declares:
+      "names the PortOperation it declares; a declaration introduces a name, nothing to resolve",
+  },
   "PreconditionStmt.name": {
     declares:
       "names the PreconditionStmt it declares; a declaration introduces a name, nothing to resolve",
