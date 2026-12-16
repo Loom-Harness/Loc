@@ -17,6 +17,12 @@ export const messages = {
     `'${p.call}' in ${p.where} causes an outside effect inside a database transaction — it is not undone if the transaction rolls back.  That is your choice to make; if the effect must happen only once the change commits, emit an event and make the call in a reactor, which runs after the change commits.`,
   "loom.effect-in-transaction#reaction": (p: { where: unknown; call: unknown }) =>
     `'${p.call}' in ${p.where} causes an outside effect inside the reaction's database transaction — it is not undone if the reaction fails and rolls back, and a redelivered event repeats it.  That is your choice to make; make the effect safe to repeat if it must not happen twice.`,
+  "loom.effect-in-transaction#send-other-database": (p: {
+    owner: unknown;
+    record: unknown;
+    database: unknown;
+  }) =>
+    `${p.owner}: \`send ${p.record}\` commits in database '${p.database}' by itself; it stays if this block fails.  A re-run of the block under the same effect key returns the stored result instead of sending again.`,
   "loom.effect-in-lambda#effect": (p: { where: unknown; arrow: unknown; token: unknown }) =>
     `inline handler \`${p.arrow}\` performs an effect (\`${p.token}\`) in the page body. ` +
     `Only a named \`action\` may carry effects — declare one and reference it by name ` +

@@ -56,7 +56,7 @@ import { commandCreateEntryResult } from "../util/workflow-command-route.js";
 import { bodyWriteScopeGuards, writeScopeContext } from "../util/write-scope-guards.js";
 import { sentRecord } from "./command-bus.js";
 import { workflowClaims } from "./consumer-inbox.js";
-import { sendsIn } from "./workflow-sends.js";
+import { type SendIR, sendDelivery, sendsIn } from "./workflow-sends.js";
 
 /** True when the workflow's command body runs in one transaction.  This is
  *  the transaction boundary every backend keeps: any other workflow commits
@@ -77,9 +77,12 @@ export function workflowRequiresTransaction(
   wf: WorkflowIR,
   ctx: BoundedContextIR | undefined,
   contexts: readonly BoundedContextIR[] = ctx ? [ctx] : [],
+  /** The system: a send to another database of a deployable commits on its
+   *  own, so it does not make the body transactional. */
+  sys?: SystemIR,
 ): "entry-result" | "write-scope-recheck" | "command-send" | undefined {
   if (commandCreateEntryResult(wf) !== undefined) return "entry-result";
-  if (commandCreateSendsCommand(wf, contexts)) return "command-send";
+  if (commandCreateSendsCommand(wf, contexts, ctx, sys)) return "command-send";
   if (
     ctx !== undefined &&
     bodyWriteScopeGuards(wf.statements, writeScopeContext(wf.statements, ctx)).length > 0
@@ -91,13 +94,32 @@ export function workflowRequiresTransaction(
 /** True when a command `create` of `wf` sends a command (a query send commits
  *  nothing).  A record no context in `contexts` declares is refused on its own
  *  (`loom.workflow-send-record`) and counts as neither. */
-function commandCreateSendsCommand(wf: WorkflowIR, contexts: readonly BoundedContextIR[]): boolean {
+function commandCreateSendsCommand(
+  wf: WorkflowIR,
+  contexts: readonly BoundedContextIR[],
+  sender: BoundedContextIR | undefined,
+  sys: SystemIR | undefined,
+): boolean {
+  // A send that reaches another database of a deployable hosting the sender
+  // runs and commits there on its own: the body's transaction cannot cover it.
+  const ownCommit = (send: SendIR): boolean =>
+    sender !== undefined &&
+    sys !== undefined &&
+    sys.deployables.some(
+      (d) =>
+        d.contextNames.includes(sender.name) &&
+        sendDelivery(send, sender, d, sys).kind === "own-database",
+    );
   return wf.creates
     .filter((c) => c.triggerKind === "command")
     .some((c) =>
       sendsIn(c.statements).some((send) => {
         const target = contexts.find((x) => x.name === send.context);
-        return target !== undefined && sentRecord(target, send.record)?.kind === "command";
+        return (
+          target !== undefined &&
+          sentRecord(target, send.record)?.kind === "command" &&
+          !ownCommit(send)
+        );
       }),
     );
 }

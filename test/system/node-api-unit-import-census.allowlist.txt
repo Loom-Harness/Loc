@@ -247,6 +247,11 @@ cross-context-fk.ddd d/shop-api/product.routes.ts repository catalog/product.rep
 cross-context-fk.ddd d/shop-api/routes.ts host-schema host/schema
 cross-context-fk.ddd d/shop-api/routes.ts repository catalog/product.repository
 cross-context-fk.ddd d/shop-api/routes.ts repository ordering/order.repository
+cross-database-send.ddd shop/shop-api/bill.routes.ts repository billing/bill.repository
+cross-database-send.ddd shop/shop-api/order.routes.ts repository sales/order.repository
+cross-database-send.ddd shop/shop-api/routes.ts host-schema host/schema
+cross-database-send.ddd shop/shop-api/routes.ts repository billing/bill.repository
+cross-database-send.ddd shop/shop-api/routes.ts repository sales/order.repository
 cross-tenant-rung.ddd d/sales-api/account.routes.ts aggregate sales/account
 cross-tenant-rung.ddd d/sales-api/account.routes.ts repository sales/account.repository
 cross-tenant-rung.ddd d/sales-api/customer.routes.ts aggregate sales/customer
