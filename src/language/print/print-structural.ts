@@ -207,6 +207,10 @@ export function printStructural(node: AstNode): string {
       return printApi(node as Api);
     case "Storage":
       return printStorage(node as Storage);
+    case "Adapter":
+      return printAdapter(node as import("../generated/ast.js").Adapter);
+    case "AdapterParam":
+      return printAdapterParam(node as import("../generated/ast.js").AdapterParam);
     case "Resource":
       return printDataSource(node as import("../generated/ast.js").Resource);
     case "Layout":
@@ -536,6 +540,9 @@ function printDeployable(node: Deployable): string {
   }
   if (node.dataSourceRefs.length > 0) {
     items.push(`dataSources: [${node.dataSourceRefs.map((r) => r.$refText).join(", ")}]`);
+  }
+  if (node.adapters.length > 0) {
+    items.push(`adapters: [${node.adapters.map((r) => r.$refText).join(", ")}]`);
   }
   if (node.channelRefs.length > 0) {
     items.push(`channels: [${node.channelRefs.map((r) => r.$refText).join(", ")}]`);
@@ -992,6 +999,18 @@ function printDomainServiceOperation(
     `${callableLead(node)}operation ${node.name}(${params})${ret}${callableSig(node)}${callableGates(node)}`,
     () => node.stmts.map(printStmt),
   );
+}
+
+/** `adapter <Name>(<settings>) for <Ctx>.<Port> { use: <storage> }`. */
+function printAdapter(node: import("../generated/ast.js").Adapter): string {
+  const params = node.params.length > 0 ? `(${node.params.map(printAdapterParam).join(", ")})` : "";
+  const use = node.use ? ` { use: ${node.use.$refText} }` : "";
+  return `adapter ${node.name}${params} for ${node.port.$refText}${use}`;
+}
+
+/** One adapter setting: `<name>: <type>[ secret]`. */
+function printAdapterParam(node: import("../generated/ast.js").AdapterParam): string {
+  return `${node.name}: ${printTypeRef(node.type)}${node.secret ? " secret" : ""}`;
 }
 
 /** `port <Name> { read … effect … }` — an outside system's operations

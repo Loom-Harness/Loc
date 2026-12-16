@@ -15,8 +15,9 @@ import { bodyPorts, outsideCallClass } from "../../src/ir/plan/index.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
 import { walkWorkflowStmtExprsDeep } from "../../src/ir/util/walk.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
-import { isPortDecl } from "../../src/language/generated/ast.js";
+import { isAdapter, isPortDecl } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
+import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 
 const sys = (members: string, platform = "node") => `
@@ -86,6 +87,30 @@ describe("ports", () => {
     expect(errs).toEqual(["loom.port-unbound"]);
   });
 
+  it("binds one adapter per hosted port, and refuses every other binding", async () => {
+    const bound = (adapters: string, extra = "") =>
+      sys(PAY)
+        .replace("deployable d {", `${extra}\n  deployable d {`)
+        .replace("dataSources: [st],", `dataSources: [st], adapters: [${adapters}],`);
+    const one = "adapter Stripe(apiKey: string secret, region: string?) for Billing.PaymentGateway";
+    const adapterCodes = async (src: string) =>
+      (await codes(src)).filter((c) => /^loom\.(port|adapter)-/.test(c ?? ""));
+    expect(await adapterCodes(bound("Stripe", one))).toEqual([]);
+    expect(
+      await adapterCodes(
+        bound("Stripe, Other", `${one}\n  adapter Other for Billing.PaymentGateway`),
+      ),
+    ).toEqual(["loom.port-ambiguous"]);
+    expect(
+      await adapterCodes(
+        bound("Stripe", "adapter Stripe(limits: int[]) for Billing.PaymentGateway"),
+      ),
+    ).toEqual(["loom.adapter-setting-type"]);
+    expect(
+      await adapterCodes(bound("Stripe", "adapter Stripe for Billing.PaymentGateway { use: pg }")),
+    ).toEqual(["loom.adapter-use-not-rest"]);
+  });
+
   it("refuses a port effect in a query handler, not a port read", async () => {
     const effect = await codes(
       sys(`queryHandler Peek(token: string): string {
@@ -131,6 +156,34 @@ describe("ports", () => {
         "  read quote(amount: int): int",
         "}",
       ].join("\n"),
+    );
+  });
+
+  // Deploy wiring no booted tier reads: the compose file and the chart carry
+  // each adapter setting under its derived name, a `secret` one as a Secret.
+  it("lists each adapter setting in compose and the chart", async () => {
+    const src = sys(PAY)
+      .replace(
+        "deployable d {",
+        "adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway\n  deployable d {",
+      )
+      .replace("dataSources: [st],", "dataSources: [st], adapters: [StripeGateway],");
+    const files = await generateSystemFiles(src, { emitKubernetes: true });
+    const compose = files.get("docker-compose.yml")!;
+    expect(compose).toContain("STRIPE_GATEWAY_API_KEY: ${STRIPE_GATEWAY_API_KEY}");
+    expect(compose).toContain("STRIPE_GATEWAY_REGION: ${STRIPE_GATEWAY_REGION:-}");
+    expect(files.get("helm/templates/secret.yaml")).toContain("d-stripe-gateway-api-key");
+  });
+
+  it("prints an adapter as written", async () => {
+    const src = sys(PAY).replace(
+      "deployable d {",
+      "adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway { use: pg }\n  deployable d {",
+    );
+    const { model } = await parseString(src, { validate: false });
+    const adapter = AstUtils.streamAllContents(model).find(isAdapter)!;
+    expect(printStructural(adapter)).toBe(
+      "adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway { use: pg }",
     );
   });
 });

@@ -96,6 +96,7 @@ import {
 import {
   type ByIdLoadScope,
   bodyIsolation,
+  bodyPorts,
   byIdLoadScope,
   callsAuditedOp,
   commandCreateReturnsSelf,
@@ -3515,6 +3516,7 @@ function emitHandlerFn(
   }
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
+  out.push(...portKeyLines(statements, paramName));
   // A send to another database is keyed under the event that started the
   // reaction, else this execution (`EFFECT_KEY_BASES`).
   if (stepsOfBody)
@@ -3962,6 +3964,7 @@ function emitEventSourcedHandlerFn(
   }
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
+  out.push(...portKeyLines(statements, paramName));
   // A send to another database is keyed under the event that started the
   // reaction, else this execution (`EFFECT_KEY_BASES`).
   if (stepsOfBody)
@@ -5206,4 +5209,14 @@ function collectUsedValueObjects(ctx: BoundedContextIR) {
 function collectUsedEnums(ctx: BoundedContextIR) {
   const { enums } = collectReachableTypes(workflowSchemaSeeds(ctx), valueObjectPool(ctx));
   return enumPool(ctx).filter((e) => enums.has(e.name));
+}
+
+/** A reaction whose body calls a port effect keys it under the id of the
+ *  message that started it (`PORT_EFFECT_KEY_BASES`), so a redelivery sends
+ *  the same keys in the same order. */
+function portKeyLines(statements: readonly WorkflowStmtIR[], paramName: string): string[] {
+  if (!bodyPorts(statements).some((p) => p.kind === "effect")) return [];
+  return [
+    `  ${T.beginPortKeys}((${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey});`,
+  ];
 }

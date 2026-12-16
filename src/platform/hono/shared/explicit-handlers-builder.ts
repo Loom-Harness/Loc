@@ -25,12 +25,14 @@ import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
+import { EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
+  bodyPorts,
   byIdLoadScope,
   handlerNeedsCurrentUser,
   handlerScope,
@@ -846,6 +848,10 @@ function emitRouteHandler(
   }
   out.push(`  }),`);
   out.push(`  async (httpCtx) => {`);
+  // A port effect is keyed under the request's Idempotency-Key, else this
+  // execution (`PORT_EFFECT_KEY_BASES`).
+  if (!h.extern && bodyPorts(h.statements, [h.returnValue]).some((p) => p.kind === "effect"))
+    out.push(`    ${T.beginPortKeys}(httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}));`);
   if (pathSlots.length > 0) out.push(`    const params = httpCtx.req.valid("param");`);
   if (querySlots.length > 0) out.push(`    const __query = httpCtx.req.valid("query");`);
   if (headerSlots.length > 0) out.push(`    const __headers = httpCtx.req.valid("header");`);

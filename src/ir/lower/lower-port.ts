@@ -5,8 +5,15 @@
 // its parameters and its return type lower through the ordinary type path.
 //
 // This is a leaf module: it never imports `lower.ts`.
-import type { PortDecl, PortOperation } from "../../language/generated/ast.js";
-import type { PortIR, PortOperationIR } from "../types/loom-ir.js";
+
+import { AstUtils } from "langium";
+import {
+  type Adapter,
+  isBoundedContext,
+  type PortDecl,
+  type PortOperation,
+} from "../../language/generated/ast.js";
+import type { AdapterIR, PortIR, PortOperationIR } from "../types/loom-ir.js";
 import { lowerCallableParams } from "./callable-params.js";
 import { type Env, lowerType } from "./lower-types.js";
 
@@ -30,5 +37,23 @@ function lowerPortOperation(op: PortOperation, env: Env): PortOperationIR {
     kind: op.kind === "effect" ? "effect" : "read",
     params,
     ...(returnType ? { returnType } : {}),
+  };
+}
+
+/** An `adapter` lowers to the port it implements (by context and name), its
+ *  settings and the storage it uses.  An unresolved port lowers with empty
+ *  names; the linker has already reported it. */
+export function lowerAdapter(a: Adapter, env: Env): AdapterIR {
+  const port = a.port?.ref;
+  return {
+    name: a.name,
+    context: port ? (AstUtils.getContainerOfType(port, isBoundedContext)?.name ?? "") : "",
+    port: port?.name ?? "",
+    params: a.params.map((p) => ({
+      name: p.name,
+      type: lowerType(p.type, env),
+      secret: !!p.secret,
+    })),
+    ...(a.use?.ref ? { use: a.use.ref.name } : {}),
   };
 }

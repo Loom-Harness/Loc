@@ -137,7 +137,7 @@ TableRename:
     | (fromTable=ID '->' to=ID);
 
 SystemMember:
-    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock;
+    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock | Adapter;
 
 // System-level i18n settings.  `source` names the language the `.ddd` text is
 // written in (a BCP-47 tag); it defaults to `en` when the block is absent.  At
@@ -355,6 +355,9 @@ Deployable:
             // (c) every aggregate's required kind has a matching dataSource for
             // its hosting context.
           | ('dataSources' ':' '[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' ','?)
+            // The hand-written adapter bound to each port of the hosted
+            // contexts, one per port (target-language.md §10).
+          | ('adapters' ':' '[' adapters+=[Adapter:ID] (',' adapters+=[Adapter:ID])* ','? ']' ','?)
             // The deployable's channelSource bindings — the messaging twin of
             // `dataSources:` (channels.md §"Surface — transport binding",
             // M-T4.4).  Each ref points at a system-level `channelSource`
@@ -701,6 +704,20 @@ Storage:
           | ('config' ':' '{' (config+=ConfigEntry (',' config+=ConfigEntry)* ','?)? '}' ','?)
         )*
     '}';
+
+// A hand-written adapter for a port (target-language.md §10).  Its settings
+// are header parameters read from environment variables with derived names
+// (`STRIPE_GATEWAY_API_KEY`), and `use:` optionally hands it a storage's
+// client and base URL.  Always hand-written, so it carries no `extern`.
+//
+//   adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway { use: stripeApi }
+Adapter:
+    'adapter' name=ID ('(' (params+=AdapterParam (',' params+=AdapterParam)* ','?)? ')')?
+    'for' port=[PortDecl:ContextQualifiedName]
+    ('{' ('use' ':' use=[Storage:LooseName] ','?)? '}')?;
+
+AdapterParam:
+    name=LooseName ':' type=TypeRef (secret?='secret')?;
 
 // Generic vendor-parameter map.  Keys are validated per sourceType against
 // the registry's config schema in IR validation; no per-vendor clause
@@ -2360,7 +2377,7 @@ CommonSoftKeywords returns string:
 // repository `all(…)` sort slot on `PostfixSuffix`, never an ordinary named
 // argument whose value is a list (`[code]` would parse both ways).
 SoftKeywordsExceptSort returns string:
-      'abstract' | 'action' | 'against' | 'aggregates' | 'allow' | 'angular' | 'app' | 'apps' | 'at'
+      'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'aggregates' | 'allow' | 'angular' | 'app' | 'apps' | 'at'
       | 'api' | 'area' | 'asc' | 'audience' | 'audited' | 'auth' | 'bind'
       | 'body' | 'bytes' | 'broadcast' | 'by' | 'cache' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel'
       | 'channels' | 'channelSource' | 'check' | 'claims' | 'clientId' | 'clientSecret'

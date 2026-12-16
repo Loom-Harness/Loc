@@ -1,0 +1,43 @@
+{
+  "//": "node only: the fake adapter lives under hatches/ports/node/.",
+  "title": "`port` + `adapter` + `adapters:` — a Loom body calls a hand-written adapter; a declared error is matched, an undeclared failure answers 502",
+  "doc": "target-language",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse a `port` with `loom.target-frozen-unsupported`",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#6368",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `port` renders on node only"
+      },
+      "dapper": {
+        "issue": "#6368",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `port` renders on node only"
+      },
+      "java": {
+        "issue": "#6368",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `port` renders on node only"
+      },
+      "python": {
+        "issue": "#6368",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `port` renders on node only"
+      },
+      "elixir": {
+        "issue": "#6368",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `port` renders on node only"
+      }
+    }
+  }
+}

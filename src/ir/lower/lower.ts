@@ -47,6 +47,7 @@ import type {
   ValueObject,
 } from "../../language/generated/ast.js";
 import {
+  isAdapter,
   isAggregate,
   isApi,
   isApply,
@@ -213,7 +214,7 @@ import {
 } from "./lower-members.js";
 import { subdomainPermissions } from "./lower-permissions.js";
 import { lowerPolicyRules } from "./lower-policy.js";
-import { lowerPort } from "./lower-port.js";
+import { lowerAdapter, lowerPort } from "./lower-port.js";
 import { lowerProjection } from "./lower-projection.js";
 import { lowerRequirement, lowerSolution, lowerTestCase } from "./lower-requirements.js";
 import { lowerStatement } from "./lower-stmt.js";
@@ -953,6 +954,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         ...(ts.overlap ? { overlap: true } : {}),
       }),
     );
+  const adapters = members.filter(isAdapter).map((a) => lowerAdapter(a, { locals: new Map() }));
   const layouts = members
     .filter((m): m is Layout => m.$type === "Layout")
     .map((l): LayoutIR => lowerLayout(l));
@@ -972,6 +974,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
     dataSources,
     channelSources,
     timerSources,
+    ...(adapters.length > 0 ? { adapters } : {}),
     layouts,
   };
   // Scaffold post-passes.  A page's kind (`<Agg>` list/new/detail, `<Wf>`

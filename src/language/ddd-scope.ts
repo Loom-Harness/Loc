@@ -390,6 +390,7 @@ const QUALIFIABLE_SLOTS = new Set([
   "Projection.source",
   "OnDecl.event",
   "ProjectionOn.event",
+  "Adapter.port",
 ]);
 
 /** A slot's scope, widened with `Context.Name`: a qualified name resolves to

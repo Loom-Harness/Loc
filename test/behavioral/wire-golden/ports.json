@@ -1,0 +1,114 @@
+{
+  "case": "ports",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/pay",
+      "status": 200,
+      "body": {
+        "ref": "ch_1",
+        "type": "ChargeRef"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/pay",
+      "status": 200,
+      "body": {
+        "ref": "ch_2",
+        "type": "ChargeRef"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/charges-made",
+      "status": 200,
+      "body": 2
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/pay",
+      "status": 402,
+      "body": {
+        "code": "Billing.CardDeclined.message",
+        "detail": "Card Declined",
+        "instance": "/api/pay",
+        "params": {
+          "reason": "insufficient funds"
+        },
+        "reason": "insufficient funds",
+        "status": 402,
+        "title": "Card Declined",
+        "type": "/errors/card-declined"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/pay",
+      "status": 502,
+      "body": {
+        "code": "problem.upstream-failed",
+        "detail": "An outside system this request depends on failed.",
+        "instance": "/api/pay",
+        "status": 502,
+        "title": "Bad Gateway",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/charges-made",
+      "status": 200,
+      "body": 2
+    },
+    {
+      "seq": 6,
+      "method": "PATCH",
+      "path": "/api/pay",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/pay",
+        "instance": "/api/pay",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/pay",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/pay",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

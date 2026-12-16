@@ -1,0 +1,60 @@
+// A port: the context reaches an outside payment provider through a
+// hand-written adapter.  The deployable binds `FakeGateway` to the port; its
+// node file (hatches/ports/node/) is the fake the test drives: it numbers the
+// charges it makes (`ch_1`, `ch_2`) and keeps the answer under each effect key,
+// so a call repeated under the same key answers the first number again.  A
+// token `declined` answers the declared `CardDeclined` (a value the body
+// matches, 402), and a token `boom` makes the adapter throw, which the
+// operation does not declare: the request answers 502.
+system Ports {
+  subdomain Billing {
+    context Billing with scaffoldHandlers {
+      // The context keeps state of its own; the port's answers are not stored.
+      aggregate Receipt with crudish { ref: string }
+      repository Receipts for Receipt { }
+      error CardDeclined { reason: string }
+      payload ChargeRef { ref: string }
+      command PayCharge { token: string }
+      port PaymentGateway {
+        effect charge(token: string, amount: int): ChargeRef or CardDeclined
+        read charges(): int
+      }
+      commandHandler Pay(cmd: PayCharge): ChargeRef or CardDeclined {
+        let r = PaymentGateway.charge(token: cmd.token, amount: 500)
+        return r
+      }
+      queryHandler ChargesMade(): int {
+        let made = PaymentGateway.charges()
+        return made
+      }
+    }
+  }
+  api BillingApi with scaffoldApi(of: Billing) {
+    httpStatus CardDeclined -> 402
+    route POST "/pay" send Billing.PayCharge
+    route GET "/charges-made" -> Billing.ChargesMade
+  }
+  storage pg { type: postgres }
+  resource billingState { for: Billing, kind: state, use: pg }
+  adapter FakeGateway for Billing.PaymentGateway
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Billing]
+    dataSources: [billingState]
+    adapters: [FakeGateway]
+    serves: BillingApi
+    port: 4000
+  }
+
+  test e2e "each new charge is numbered by the provider" against d {
+    expect(api.billing.pay({ token: "tok_a" }).ref).toBe("ch_1")
+    expect(api.billing.pay({ token: "tok_b" }).ref).toBe("ch_2")
+    expect(api.billing.chargesMade()).toBe(2)
+  }
+
+  test e2e "a declined card is the declared answer, an adapter failure is 502" against d {
+    expect(api.billing.pay({ token: "declined" })).toThrow(402)
+    expect(api.billing.pay({ token: "boom" })).toThrow(502)
+    expect(api.billing.chargesMade()).toBe(2)
+  }
+}

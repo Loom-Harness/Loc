@@ -604,13 +604,16 @@ function renderCall(
       }
       return `(await ${handle}.${read.method}(${argList}))`;
     }
-    case "port-op":
-      // A port call renders only against a bound adapter, which a node
-      // deployable does not carry yet: phase ⑦ refuses every hosted port
-      // (`loom.port-unbound`), so a validated model never reaches here.
-      throw new Error(
-        `internal: port call ${e.portRef.port}.${e.portRef.op} reached the node renderer unbound`,
-      );
+    case "port-op": {
+      // A port call goes through `callPort` (the generated
+      // `platform/resources/ports.ts`): an effect takes the next effect key,
+      // which the adapter receives as its trailing `opts`.
+      const { context, port, op, kind } = e.portRef;
+      const effect = kind === "effect";
+      const target = `${T.ports}.${context}.${port}.${op}`;
+      const callArgs = effect ? [...args, "opts"] : args;
+      return `(await ${T.callPort}(${JSON.stringify(port)}, ${JSON.stringify(op)}, ${effect}, (${effect ? "opts" : ""}) => ${target}(${callArgs.join(", ")})))`;
+    }
     case "action":
     // A sibling page/component action call (Proposal A Stage 1) — frontend-
     // only; never lowered into a backend domain expression.  Render as a plain

@@ -1,6 +1,7 @@
 import type { TestClauses, TestStmtIR } from "./aggregate.js";
 import type { DataSourceIR, DeployableIR, SubdomainIR } from "./deployment.js";
 import type { FieldIR } from "./members.js";
+import type { TypeIR } from "./types.js";
 import type { ApiIR, LayoutIR, UiIR } from "./ui.js";
 
 /** A deployment plan: subdomains grouping bounded contexts, plus the
@@ -73,6 +74,9 @@ export interface SystemIR {
    *  here): the backend deployable whose `migrationsOwner` owns the for-event's
    *  context emits the scheduler, so single-fire lock and DB owner coincide. */
   timerSources: TimerSourceIR[];
+  /** Hand-written adapters for ports (target-language.md §10), at system
+   *  scope; a deployable binds one per hosted port in `adapters:`. */
+  adapters?: AdapterIR[];
   /** Named `layout <Name> { … }` SystemMembers.  Pages
    *  reference one via `layout: <Name>` — the React generator emits
    *  one `<Name>Layout` wrapper component per entry and routes
@@ -308,4 +312,23 @@ export interface TestE2EIR extends TestClauses {
   kind: "api" | "ui";
   deployableName: string;
   statements: TestStmtIR[];
+}
+
+/** An `adapter X(params) for Ctx.Port { use: s }` (target-language.md §10). */
+export interface AdapterIR {
+  name: string;
+  /** The port it implements and the context declaring it. */
+  context: string;
+  port: string;
+  /** Its settings, each read from an environment variable at boot. */
+  params: AdapterParamIR[];
+  /** The storage whose client and base URL it receives (`use:`). */
+  use?: string;
+}
+
+export interface AdapterParamIR {
+  name: string;
+  type: TypeIR;
+  /** `secret`: its value never reaches a log or a generated file. */
+  secret: boolean;
 }

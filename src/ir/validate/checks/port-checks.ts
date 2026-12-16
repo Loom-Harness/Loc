@@ -8,15 +8,20 @@
 //   loom.port-type-not-allowed — an aggregate or entity part does not cross a
 //     port: an adapter gets and answers records, enums, ids, scalars and
 //     `bytes`, never a stored row.
-//   loom.port-unbound — a backend deployable hosting a context that declares a
-//     port binds one adapter to it in its `adapters:` list.
+//   loom.port-unbound / loom.port-ambiguous — a backend deployable hosting a
+//     context that declares a port binds exactly one adapter to it in its
+//     `adapters:` list (`portBinding`).
+//   loom.adapter-port-not-hosted, loom.adapter-setting-type,
+//     loom.adapter-use-not-rest — an adapter's port is hosted where it is
+//     bound, its settings are scalars an environment variable carries, and
+//     its `use:` storage is a `restApi`, whose base URL it receives.
 //
 // A port's `T or E` result must be matched like any other; that is
 // `loom.unhandled-result`, which reads the call's typed result.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { backendPlatformNames } from "../../../platform/metadata.js";
-import { portCallOf } from "../../plan/index.js";
+import { portBinding, portCallOf } from "../../plan/index.js";
 import type { BoundedContextIR, ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -95,28 +100,81 @@ export function validatePortContext(ctx: BoundedContextIR, diags: LoomDiagnostic
   });
 }
 
-/** `loom.port-unbound`: every port of every context a backend deployable
- *  hosts needs an adapter in that deployable's `adapters:`. */
+const SETTING_TYPES: ReadonlySet<string> = new Set(["string", "int", "bool"]);
+
+/** The binding rules of `adapters:` and `adapter` declarations:
+ *  `loom.port-unbound` / `loom.port-ambiguous` per hosted port,
+ *  `loom.adapter-port-not-hosted` for an adapter whose port the deployable does
+ *  not host, `loom.adapter-setting-type` for a setting env cannot carry, and
+ *  `loom.adapter-use-not-rest` for a `use:` storage that is not a `restApi`. */
 export function validatePortBindings(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const backends = new Set(backendPlatformNames());
-  const ctxByName = new Map<string, BoundedContextIR>();
-  for (const sd of sys.subdomains) for (const c of sd.contexts) ctxByName.set(c.name, c);
+  for (const a of sys.adapters ?? []) {
+    for (const p of a.params) {
+      const t = p.type.kind === "optional" ? p.type.inner : p.type;
+      if (t.kind === "primitive" && SETTING_TYPES.has(t.name)) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.adapter-setting-type",
+        message: diagMessage("loom.adapter-setting-type", { adapter: a.name, setting: p.name }),
+        source: a.name,
+      });
+    }
+    const use = a.use && sys.storages.find((st) => st.name === a.use);
+    if (use && use.type !== "restApi") {
+      diags.push({
+        severity: "error",
+        code: "loom.adapter-use-not-rest",
+        message: diagMessage("loom.adapter-use-not-rest", {
+          adapter: a.name,
+          storage: use.name,
+          type: use.type,
+        }),
+        source: a.name,
+      });
+    }
+  }
   for (const d of sys.deployables) {
     if (!backends.has(d.platform)) continue;
-    for (const name of d.contextNames) {
-      const ctx = ctxByName.get(name);
-      for (const port of ctx?.ports ?? []) {
-        diags.push({
-          severity: "error",
-          code: "loom.port-unbound",
-          message: diagMessage("loom.port-unbound", {
-            deployable: d.name,
-            port: `${name}.${port.name}`,
-          }),
-          source: `${name}/${port.name}`,
-          origin: ctx?.origin,
-        });
-      }
+    const bindings = portBinding(sys, d);
+    for (const b of bindings) {
+      const port = `${b.context}.${b.port.name}`;
+      if (b.adapters.length === 1) continue;
+      diags.push(
+        b.adapters.length === 0
+          ? {
+              severity: "error",
+              code: "loom.port-unbound",
+              message: diagMessage("loom.port-unbound", { deployable: d.name, port }),
+              source: `${b.context}/${b.port.name}`,
+            }
+          : {
+              severity: "error",
+              code: "loom.port-ambiguous",
+              message: diagMessage("loom.port-ambiguous", {
+                deployable: d.name,
+                port,
+                adapters: b.adapters.map((a) => `'${a.name}'`).join(", "),
+              }),
+              source: `${b.context}/${b.port.name}`,
+            },
+      );
+    }
+    const bound = new Set(bindings.flatMap((b) => b.adapters.map((a) => a.name)));
+    for (const name of d.adapterNames ?? []) {
+      if (bound.has(name)) continue;
+      const a = (sys.adapters ?? []).find((x) => x.name === name);
+      if (!a) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.adapter-port-not-hosted",
+        message: diagMessage("loom.adapter-port-not-hosted", {
+          deployable: d.name,
+          adapter: name,
+          port: `${a.context}.${a.port}`,
+        }),
+        source: d.name,
+      });
     }
   }
 }
