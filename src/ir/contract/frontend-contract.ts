@@ -396,7 +396,7 @@ const apiRule = record<ApiIR>("ApiIR", {
       binding: union<RouteBindingIR>("RouteBindingIR", {
         // How the server binds the request into the record is not a
         // frontend's concern.
-        send: { context: keep, record: keep, binds: drop },
+        send: { context: keep, record: keep, binds: drop, reply: drop },
         handler: { context: keep, handler: keep },
       }),
     }),

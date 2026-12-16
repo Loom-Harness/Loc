@@ -222,6 +222,8 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
           if (startedWorkflow(route, ctx)) continue;
         }
         const routed = routeHandler(route, ctx);
+        if (routed && route.binding.kind === "send" && route.binding.reply.length > 0)
+          validateRouteReply(ctx, route, routed.handler, label, `${sys.name}/${api.name}`, diags);
         if (!routed) {
           diags.push({
             severity: "error",
@@ -710,5 +712,128 @@ export function validateServedRouteDuplicates(sys: SystemIR, diags: LoomDiagnost
         source: `${sys.name}/${d.name}`,
       });
     }
+  }
+}
+
+/** An RFC 6838 media type, `type/subtype`, with no parameters: a `string`
+ *  body gets `; charset=utf-8` from the runtime. */
+const MEDIA_TYPE = /^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*\/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*$/;
+
+/** An HTTP header name (an RFC 9110 token). */
+const HEADER_TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+
+/** A route's `reply { … }` block.  It maps fields of the handler's declared
+ *  result record: one may be the raw body (a `bytes` or `string` field, with a
+ *  media type), any scalar may be a response header, and a `string` the
+ *  attachment's file name.  A raw body leaves no JSON to carry the others, so
+ *  then every field is bound. */
+function validateRouteReply(
+  ctx: BoundedContextIR,
+  route: RouteIR,
+  h: { name: string; returnType?: TypeIR },
+  label: string,
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  if (route.binding.kind !== "send") return;
+  const replyErr = (message: string): void => {
+    diags.push({ severity: "error", code: "loom.route-reply", message, source });
+  };
+  const t = h.returnType;
+  const record =
+    t?.kind === "entity" && (t.declKind === "response" || t.declKind === "payload")
+      ? ctx.payloads.find((p) => p.name === t.name && !p.variants)
+      : undefined;
+  if (!record) {
+    replyErr(diagMessage("loom.route-reply#no-record", { label, handler: h.name }));
+    return;
+  }
+  const seenFields = new Set<string>();
+  const seenHeaders = new Set<string>();
+  let rawBodies = 0;
+  let attachments = 0;
+  for (const b of route.binding.reply) {
+    const field = record.fields.find((f) => f.name === b.field);
+    if (!field) {
+      replyErr(
+        diagMessage("loom.route-reply#unknown-field", {
+          label,
+          record: record.name,
+          field: b.field,
+        }),
+      );
+      continue;
+    }
+    if (seenFields.has(b.field))
+      replyErr(diagMessage("loom.route-reply#field-twice", { label, field: b.field }));
+    seenFields.add(b.field);
+    switch (b.target) {
+      case "raw-body":
+        rawBodies++;
+        if (!MEDIA_TYPE.test(b.mediaType))
+          replyErr(diagMessage("loom.route-reply#media-type", { label, mediaType: b.mediaType }));
+        if (
+          !bytesType(field.type) &&
+          !(field.type.kind === "primitive" && field.type.name === "string")
+        )
+          replyErr(
+            diagMessage("loom.route-reply#raw-body-type", {
+              label,
+              record: record.name,
+              field: b.field,
+            }),
+          );
+        break;
+      case "header": {
+        const lower = b.header.toLowerCase();
+        if (!HEADER_TOKEN.test(b.header))
+          replyErr(diagMessage("loom.route-reply#header-name", { label, header: b.header }));
+        else if (RESERVED_WIRE_HEADERS.has(lower))
+          replyErr(
+            diagMessage("loom.route-reply#runtime-header", {
+              label,
+              field: b.field,
+              header: b.header,
+            }),
+          );
+        if (seenHeaders.has(lower))
+          replyErr(diagMessage("loom.route-reply#header-twice", { label, header: b.header }));
+        seenHeaders.add(lower);
+        if (!isWireScalar(field.type, true))
+          replyErr(
+            diagMessage("loom.route-reply#header-type", {
+              label,
+              record: record.name,
+              field: b.field,
+              header: b.header,
+            }),
+          );
+        break;
+      }
+      case "attachment":
+        attachments++;
+        if (!isText(field.type))
+          replyErr(
+            diagMessage("loom.route-reply#attachment-type", {
+              label,
+              record: record.name,
+              field: b.field,
+            }),
+          );
+        break;
+    }
+  }
+  if (rawBodies > 1) replyErr(diagMessage("loom.route-reply#raw-body-twice", { label }));
+  if (attachments > 1) replyErr(diagMessage("loom.route-reply#attachment-twice", { label }));
+  if (rawBodies > 0) {
+    const unbound = record.fields.filter((f) => !seenFields.has(f.name)).map((f) => f.name);
+    if (unbound.length > 0)
+      replyErr(
+        diagMessage("loom.route-reply#unbound-field", {
+          label,
+          record: record.name,
+          fields: unbound.join("', '"),
+        }),
+      );
   }
 }

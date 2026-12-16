@@ -18,6 +18,7 @@ import type {
   TestE2EIR,
   TestPrincipalIR,
   TestStmtIR,
+  TypeIR,
   WorkflowIR,
 } from "../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../ir/util/canonical-lifecycle.js";
@@ -32,12 +33,14 @@ import { isRequestRecordType } from "../ir/util/handler-contracts.js";
 import {
   apisServedBy,
   type RoutedHandlerTarget,
+  type RouteReplyPlan,
   resolveRoutedHandler,
   routedHandlerCallHints,
   routedPagedRun,
   routedParamSource,
   routedWireName,
   routeFormBody,
+  routeReplyPlan,
 } from "../ir/util/routed-handler.js";
 import { walkExprDeep } from "../ir/util/walk.js";
 import {
@@ -1044,6 +1047,23 @@ function matchRoutedHandlerCall(
  * shaped by the DECLARED route rather than by an aggregate verb — the method
  * comes off the `.ddd`, not off the name.
  */
+/** The reply plan as the e2e helper reads it back: the raw-body field, each
+ *  header's field (with how its text reads back), and the attachment field. */
+function e2eReplySpec(plan: RouteReplyPlan): string {
+  const kind = (t: TypeIR): string => {
+    const inner = t.kind === "optional" ? t.inner : t;
+    if (inner.kind !== "primitive") return "string";
+    if (inner.name === "int" || inner.name === "long" || inner.name === "decimal") return "number";
+    return inner.name === "bool" ? "bool" : "string";
+  };
+  const parts = [
+    ...(plan.rawBody ? [`raw: ${JSON.stringify(plan.rawBody.field)}`] : []),
+    `headers: [${plan.headers.map((h) => `[${JSON.stringify(h.field)}, ${JSON.stringify(h.header.toLowerCase())}, ${JSON.stringify(kind(h.type))}]`).join(", ")}]`,
+    ...(plan.attachment ? [`attachment: ${JSON.stringify(plan.attachment)}`] : []),
+  ];
+  return `{ ${parts.join(", ")} }`;
+}
+
 function renderRoutedHandlerCall(
   t: RoutedHandlerTarget,
   call: ApiCallShape,
@@ -1097,7 +1117,11 @@ function renderRoutedHandlerCall(
   const raw = bySource("raw-body")[0];
   const form = routeFormBody(t.route);
   const query = bySource("query");
-  if (headerValues.length > 0 || raw || form) {
+  // A route with a reply block answers the result record laid on the
+  // response; the call reads it back into the record (`__replied`).
+  const replyPlan = routeReplyPlan(t.route, t.handler, t.context);
+  const replySpec = replyPlan ? e2eReplySpec(replyPlan) : undefined;
+  if (headerValues.length > 0 || raw || form || replySpec) {
     const headerObj = obj(
       headerValues.map((h) => ({ name: JSON.stringify(h.name), expr: h.expr })),
     );
@@ -1120,6 +1144,7 @@ function renderRoutedHandlerCall(
           : json.length > 0
             ? `{ json: ${obj(json)} }`
             : "{}",
+      ...(replySpec ? [replySpec] : []),
     ];
     return `await __boundRoute(${args.join(", ")})`;
   }
@@ -1550,6 +1575,7 @@ async function __boundRoute(
     multipart?: Record<string, unknown>;
     files?: Record<string, unknown>;
   },
+  reply?: __ReplySpec,
 ): Promise<__WireBody> {
   const headers: Record<string, string> = { ...__authHeaders() };
   for (const [k, v] of Object.entries(headerValues)) if (v != null) headers[k] = String(v);
@@ -1582,14 +1608,39 @@ async function __boundRoute(
     headers["content-type"] = "application/json";
     init.body = JSON.stringify(body.json);
   }
+  init.redirect = "manual";
   const r = await fetch(url, init);
   const text = await r.text();
-  if (!r.ok) throw new Error(\`\${method} \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
+  if (!r.ok && !(reply && r.status >= 300 && r.status < 400))
+    throw new Error(\`\${method} \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
+  if (reply) return __replied(r, text, reply);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
     throw new Error(\`\${method} \${url} → \${r.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
+}
+
+type __ReplySpec = { raw?: string; headers: [string, string, string][]; attachment?: string };
+
+// The result record a reply route laid on the response, read back: its JSON
+// fields, the raw body's text, each header (as its field's type reads), and
+// the attachment's file name.
+function __replied(r: Response, text: string, spec: __ReplySpec): __WireBody {
+  const record: Record<string, unknown> =
+    spec.raw === undefined && text && (r.headers.get("content-type") ?? "").includes("json") ? JSON.parse(text) : {};
+  if (spec.raw !== undefined) record[spec.raw] = text;
+  for (const [field, header, kind] of spec.headers) {
+    const v = r.headers.get(header);
+    record[field] = v === null ? null : kind === "number" ? Number(v) : kind === "bool" ? v === "true" : v;
+  }
+  if (spec.attachment !== undefined) {
+    const cd = r.headers.get("content-disposition") ?? "";
+    const star = /filename\\*=UTF-8''([^;]+)/.exec(cd);
+    const plain = /filename="([^"]*)"/.exec(cd);
+    record[spec.attachment] = star ? decodeURIComponent(star[1]) : plain ? plain[1] : null;
+  }
+  return record;
 }`,
   },
   {

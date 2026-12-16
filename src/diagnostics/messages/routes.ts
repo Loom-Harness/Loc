@@ -106,4 +106,35 @@ export const messages = {
     `api '${p.name}': route '${p.label}' targets '${p.context}.${p.handler}', ` +
     `but context '${p.context}' has no commandHandler or queryHandler ` +
     `named '${p.handler}'.`,
+  "loom.route-reply#no-record": (p: { label: unknown; handler: unknown }) =>
+    `route '${p.label}' has a \`reply\` block, but '${p.handler}' returns no declared record. A reply maps the fields of a \`response\` or \`payload\` record the handler returns.`,
+  "loom.route-reply#unknown-field": (p: { label: unknown; record: unknown; field: unknown }) =>
+    `route '${p.label}' replies with '${p.field}', which is not a field of '${p.record}'.`,
+  "loom.route-reply#field-twice": (p: { label: unknown; field: unknown }) =>
+    `route '${p.label}' binds '${p.field}' more than once in its \`reply\` block. Bind each field once.`,
+  "loom.route-reply#media-type": (p: { label: unknown; mediaType: unknown }) =>
+    `route '${p.label}' answers a raw body of media type "${p.mediaType}", which is not a \`type/subtype\` media type ("text/csv", "application/pdf"). A \`string\` body gets its charset from the runtime.`,
+  "loom.route-reply#raw-body-type": (p: { label: unknown; record: unknown; field: unknown }) =>
+    `route '${p.label}' answers '${p.record}.${p.field}' as the raw body, but it is neither \`bytes(max: N)\` nor \`string\` (sent as UTF-8).`,
+  "loom.route-reply#raw-body-twice": (p: { label: unknown }) =>
+    `route '${p.label}' answers more than one field as the raw body; a response has one body.`,
+  "loom.route-reply#header-name": (p: { label: unknown; header: unknown }) =>
+    `route '${p.label}' answers header "${p.header}", which is not an HTTP header name.`,
+  "loom.route-reply#runtime-header": (p: { label: unknown; field: unknown; header: unknown }) =>
+    `route '${p.label}' answers '${p.field}' in header "${p.header}", which the runtime writes itself (credentials, cookies, tracing, framing; the file name goes through \`attachment\`). Use a header of its own.`,
+  "loom.route-reply#header-twice": (p: { label: unknown; header: unknown }) =>
+    `route '${p.label}' answers header "${p.header}" from more than one field.`,
+  "loom.route-reply#header-type": (p: {
+    label: unknown;
+    record: unknown;
+    field: unknown;
+    header: unknown;
+  }) =>
+    `route '${p.label}' answers '${p.record}.${p.field}' in header "${p.header}", but one header carries one scalar, id or enum value, not a list, a record, \`bytes\` or \`money\`.`,
+  "loom.route-reply#attachment-type": (p: { label: unknown; record: unknown; field: unknown }) =>
+    `route '${p.label}' names the attachment after '${p.record}.${p.field}', which is not a \`string\`.`,
+  "loom.route-reply#attachment-twice": (p: { label: unknown }) =>
+    `route '${p.label}' names more than one \`attachment\` field; a response has one file name.`,
+  "loom.route-reply#unbound-field": (p: { label: unknown; record: unknown; fields: unknown }) =>
+    `route '${p.label}' answers a raw body, so no JSON remains to carry '${p.record}' field '${p.fields}'. Bind it to a header or the attachment, or drop it from the record.`,
 } satisfies Record<string, MessageEntry>;

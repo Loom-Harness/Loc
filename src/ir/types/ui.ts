@@ -203,8 +203,19 @@ export type RouteBindingIR =
       /** The fields the binding block takes from outside the path, query and
        *  JSON body. */
       binds: RouteBindIR[];
+      /** The `reply { … }` block: how fields of the handler's result record
+       *  ride the response.  Empty when the route answers plain JSON. */
+      reply: RouteReplyIR[];
     }
   | { kind: "handler"; context: string; handler: string };
+
+/** One entry of a route's `reply { … }` block: a result-record field that is
+ *  the whole response body with a media type, a response header, or the
+ *  attachment's file name. */
+export type RouteReplyIR =
+  | { field: string; target: "raw-body"; mediaType: string }
+  | { field: string; target: "header"; header: string }
+  | { field: string; target: "attachment" };
 
 /** One entry of a `send` route's binding block: a record field bound to the
  *  raw request body, or to a request part named on the wire — a header, a

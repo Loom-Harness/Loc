@@ -88,6 +88,33 @@ export const ROWS_C: Record<string, SlotRow> = {
   "Route.path": {
     free: "URL path template string; placeholders are checked only against a send record's fields, the string itself names nothing declared",
   },
+  "ReplyBind.field": {
+    resolves: "loom.route-reply",
+    fixture: slotFx(
+      `
+system S {
+  subdomain M { context C {
+    aggregate P { name: string }
+    response Out { a: string }
+    query Q { a: string }
+    queryHandler OnQ(q: Q): Out { return Out { a: q.a } }
+  } }
+  api A {
+    route GET "/q" send C.Q reply { nope: header "X-Nope" }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
+}`,
+      "nope: header",
+    ),
+  },
+  "ReplyBind.header": {
+    free: "HTTP response header name the route writes; an opaque wire string, nothing declared",
+  },
+  "ReplyBind.mediaType": {
+    free: "media type of the raw response body; an opaque wire string, checked for `type/subtype` syntax",
+  },
   "RouteBind.field": {
     resolves: "loom.route-send-binding",
     fixture: slotFx(

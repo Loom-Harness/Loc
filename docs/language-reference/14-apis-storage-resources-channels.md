@@ -259,6 +259,41 @@ const cmd = { cv: await readPart(__form.cv, 16), caption: __form.caption };
 
 The binding block renders on the reference backend only: a frozen backend refuses it (`loom.target-frozen-unsupported`).
 
+### `reply` — the wire form of the answer
+
+A route answers its handler's result as JSON. A `reply { … }` block after the request block lays fields of the declared result record elsewhere on the response, mirroring the request block, so the handler stays free of HTTP and returns a typed record:
+
+```ddd
+response OrdersCsv { content: string  name: string }
+queryHandler ExportOrders(q: ExportOrders): OrdersCsv { … }
+response Counted { total: int  note: string }
+
+api SalesApi {
+  route GET "/orders.csv"   send Sales.ExportOrders reply { content: raw body "text/csv", name: attachment }
+  route GET "/orders/count" send Sales.CountOrders  reply { total: header "X-Total-Count" }
+}
+```
+
+- `raw body "<type/subtype>"` makes a `string` field (sent as UTF-8, `; charset=utf-8` added) or a `bytes(max: N)` field the whole body with that media type. At most one field, and every other field is then bound too: no JSON is left to carry it.
+- `header "…"` sends a scalar, id or enum field as a response header; a header the runtime writes itself (`Set-Cookie`, `Content-Type`, `Content-Disposition`, …) is refused. An absent optional field sends no header.
+- `attachment` names the download: `Content-Disposition: attachment; filename="…"` from a `string` field.
+- The fields a block leaves unbound ride a JSON body, unless a field is the raw body.
+
+The handler must return a declared `response` or `payload` record; a mismatch is `loom.route-reply`. The success status stays the one `httpStatus` keys by the sent record. The reference OpenAPI document declares the media type and the response headers.
+
+::: tabs backend
+== node
+```ts
+// <api>/routes.ts
+responses: { 200: { description: "OK", headers: z.object({ "Content-Disposition": z.string() }), content: { "text/csv": { schema: z.string() } } } },
+// …
+const __result = await dispatchExportOrders(db, events, q);
+return replyWith(httpCtx, __result as unknown as Record<string, unknown>, 200, { raw: { field: "content", mediaType: "text/csv", bytes: false }, headers: [], attachment: "name" }) as never;
+```
+::: end
+
+The reply block renders on the reference backend only: a frozen backend refuses it (`loom.target-frozen-unsupported`).
+
 #### The dispatch entry
 
 A handler that is the one catcher of its record is reached through one generated dispatch entry per backend. The route builds the record and calls it, and any other in-process caller calls the same entry:

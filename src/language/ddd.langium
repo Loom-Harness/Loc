@@ -663,7 +663,8 @@ ApiStatus:
 Route:
     'route' method=HttpMethod path=STRING
     ( '->' target=HandlerRef
-    | 'send' sends=RecordRef ('{' (binds+=RouteBind (','? binds+=RouteBind)* ','?)? '}')? );
+    | 'send' sends=RecordRef ('{' (binds+=RouteBind (','? binds+=RouteBind)* ','?)? '}')?
+        ('reply' '{' (replies+=ReplyBind (','? replies+=ReplyBind)* ','?)? '}')? );
 
 RecordRef:
     context=[BoundedContext:ID] '.' record=ID;
@@ -681,7 +682,15 @@ RouteBindSource returns string:
 // The words the route binding and reply blocks add: still an enum value, an
 // operation or a named create, where a domain often uses them.
 RouteWord returns string:
-    'path' | 'form' | 'part';
+    'path' | 'form' | 'part' | 'reply' | 'attachment';
+
+// The wire form of a route's answer, mirroring the request block: a field of
+// the handler's result record is the whole body (`raw body "<media type>"`),
+// a response header (`header "…"`), or the attachment's file name
+// (`attachment`).  The fields it does not bind ride a JSON body, unless a
+// field is the raw body.
+ReplyBind:
+    field=PropertyName ':' (rawBody?='raw' 'body' mediaType=STRING | 'header' header=STRING | attachment?='attachment');
 
 HttpMethod returns string:
     'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -2351,7 +2360,7 @@ CommonSoftKeywords returns string:
 // repository `all(…)` sort slot on `PostfixSuffix`, never an ordinary named
 // argument whose value is a list (`[code]` would parse both ways).
 SoftKeywordsExceptSort returns string:
-      'abstract' | 'action' | 'against' | 'aggregates' | 'allow' | 'angular' | 'app' | 'apps' | 'at'
+      'abstract' | 'action' | 'against' | 'aggregates' | 'allow' | 'angular' | 'app' | 'apps' | 'at' | 'attachment'
       | 'api' | 'area' | 'asc' | 'audience' | 'audited' | 'auth' | 'bind'
       | 'body' | 'bytes' | 'broadcast' | 'by' | 'cache' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel'
       | 'channels' | 'channelSource' | 'check' | 'claims' | 'clientId' | 'clientSecret'
@@ -2371,7 +2380,7 @@ SoftKeywordsExceptSort returns string:
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'phoenixLiveView' | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'queue' | 'raw' | 'react' | 'readCommitted'
-      | 'readonly' | 'readUncommitted' | 'relational' | 'repeatableRead' | 'replica'
+      | 'readonly' | 'readUncommitted' | 'relational' | 'repeatableRead' | 'replica' | 'reply'
       | 'required' | 'requirement' | 'resource' | 'response' | 'retain' | 'retention'
       | 'retrieval' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select'
       | 'send' | 'sensitive' | 'sensitivity' | 'serializable' | 'serves' | 'service' | 'sessions' | 'share'

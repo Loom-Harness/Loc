@@ -510,10 +510,20 @@ function printApi(node: Api): string {
       (b) =>
         `${b.field}: ${b.rawBody ? "raw body" : `${b.source} ${JSON.stringify(b.wire ?? "")}`}`,
     );
+    const replies = r.replies.map(
+      (b) =>
+        `${b.field}: ${
+          b.rawBody
+            ? `raw body ${JSON.stringify(b.mediaType ?? "")}`
+            : b.attachment
+              ? "attachment"
+              : `header ${JSON.stringify(b.header ?? "")}`
+        }`,
+    );
     items.push(
       `route ${r.method} ${JSON.stringify(r.path)} send ${sends.context.$refText}.${sends.record}${
         binds.length > 0 ? ` { ${binds.join(", ")} }` : ""
-      }`,
+      }${replies.length > 0 ? ` reply { ${replies.join(", ")} }` : ""}`,
     );
   }
   return items.length === 0 ? head : block(head, () => items);

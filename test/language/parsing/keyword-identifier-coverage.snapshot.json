@@ -143,6 +143,16 @@
     "paramName",
     "stateField"
   ],
+  "attachment": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "audience": [
     "fieldName",
     "fieldNameAfterField",
@@ -1750,6 +1760,16 @@
     "stateField"
   ],
   "replica": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
+  "reply": [
     "fieldName",
     "fieldNameAfterField",
     "lValue",

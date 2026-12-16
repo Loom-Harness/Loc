@@ -870,7 +870,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -4439,7 +4440,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -4717,7 +4719,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -4995,7 +4998,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -5273,7 +5277,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -5551,7 +5556,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []

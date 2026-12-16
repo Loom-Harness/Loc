@@ -54,7 +54,12 @@ import {
 import { bytesType } from "../../../ir/util/bytes-type.js";
 import { handlerAction } from "../../../ir/util/handler-action.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
-import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
+import {
+  reasonPhrase,
+  successPhrase,
+  wireStatus,
+  wireTitle,
+} from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
@@ -196,11 +201,13 @@ import {
 import {
   claimsDerivedCreate,
   type RoutedParamSource,
+  type RouteReplyPlan,
   routedErrorStatuses,
   routedParamBindings,
   routedParamSource,
   routedWireName,
   routeFormBody,
+  routeReplyPlan,
 } from "../../../ir/util/routed-handler.js";
 import { workflowEmits } from "../../../ir/util/walk.js";
 import { writeScopeContext } from "../../../ir/util/write-scope-guards.js";
@@ -583,7 +590,73 @@ export function routedProblemResponseLines(
 /** Emit one `app.openapi(createRoute({...}), async (httpCtx) => {...})` block
  *  for a route → handler binding.  Returns lines at router-body indent base
  *  (`app.openapi(` at column 0; the file builder wraps them +2). */
+/** One explicit route.  A route with a `reply { … }` block answers through
+ *  `replyWith`, which lays the result record on the response by the route's
+ *  reply plan (`routeReplyPlan`): every success answer the body below writes is
+ *  routed there, and the success response it declares is the plan's. */
 function emitRouteHandler(
+  ...args: Parameters<typeof emitRouteHandlerBody>
+): ReturnType<typeof emitRouteHandlerBody> {
+  const [api, route, h, ctx] = args;
+  const out = emitRouteHandlerBody(...args);
+  const plan = routeReplyPlan(route, h, ctx);
+  if (!plan) return out;
+  const status = routeSuccess(api, route, h).status;
+  const spec = replySpecLiteral(plan);
+  let declared = false;
+  return out.map((line) => {
+    if (!declared && line.startsWith(`      ${status}: { description: `)) {
+      declared = true;
+      return `      ${status}: ${replyResponseZod(plan, status, ctx)},`;
+    }
+    const m = /^(\s*)return httpCtx\.json\((.*), (\d+)\);$/.exec(line);
+    if (!m || Number(m[3]) !== status) return line;
+    // The reply is built at run time from the plan; its shape is the one the
+    // declared response names.
+    const value = m[2]!.replace(/ as unknown$/, "");
+    return `${m[1]}return replyWith(httpCtx, ${value} as unknown as Record<string, unknown>, ${status}, ${spec}) as never;`;
+  });
+}
+
+/** The `replyWith` spec of a reply plan, as a literal. */
+function replySpecLiteral(plan: RouteReplyPlan): string {
+  const parts: string[] = [];
+  if (plan.rawBody)
+    parts.push(
+      `raw: { field: ${JSON.stringify(plan.rawBody.field)}, mediaType: ${JSON.stringify(plan.rawBody.mediaType)}, bytes: ${plan.rawBody.bytes} }`,
+    );
+  parts.push(
+    `headers: [${plan.headers.map((hd) => `[${JSON.stringify(hd.field)}, ${JSON.stringify(hd.header.toLowerCase())}]`).join(", ")}]`,
+  );
+  if (plan.attachment) parts.push(`attachment: ${JSON.stringify(plan.attachment)}`);
+  return `{ ${parts.join(", ")} }`;
+}
+
+/** The success response a reply plan declares: the raw body's media type, or
+ *  the JSON of the fields it leaves, and its headers. */
+function replyResponseZod(
+  plan: RouteReplyPlan,
+  status: number,
+  ctx: EnrichedBoundedContextIR,
+): string {
+  const parts = [`description: ${JSON.stringify(successPhrase(status))}`];
+  const headers = plan.headers.map(
+    (hd) => `${JSON.stringify(hd.header)}: ${pathParamZod(hd.type, ctx)}`,
+  );
+  if (plan.attachment) headers.push(`"Content-Disposition": z.string()`);
+  if (headers.length > 0) parts.push(`headers: z.object({ ${headers.join(", ")} })`);
+  if (plan.rawBody)
+    parts.push(
+      `content: { ${JSON.stringify(plan.rawBody.mediaType)}: { schema: ${plan.rawBody.bytes ? `z.string().openapi({ format: "binary" })` : "z.string()"} } }`,
+    );
+  else if (plan.jsonFields.length > 0)
+    parts.push(
+      `content: { "application/json": { schema: z.object({ ${plan.jsonFields.map((f) => `${f.name}: ${zodForResponse(f.type, !!f.optional || f.type.kind === "optional")}`).join(", ")} }) } }`,
+    );
+  return `{ ${parts.join(", ")} }`;
+}
+
+function emitRouteHandlerBody(
   api: Pick<ApiIR, "name" | "routeStatuses">,
   route: RouteIR,
   h: Handler,
@@ -2062,6 +2135,7 @@ export function buildExplicitRoutesFile(
     /\bdomainFloorProblem\(/.test(bodyStr) ? "domainFloorProblem" : null,
     /\breadRawBody\(/.test(bodyStr) ? "readRawBody" : null,
     /\breadPart\(/.test(bodyStr) ? "readPart" : null,
+    /\breplyWith\(/.test(bodyStr) ? "replyWith" : null,
   ].filter((n): n is string => n !== null);
   imports.push(`import { ${problemNamed.join(", ")} } from "${NODE_MODULES.problemDetails}";`);
   if (hasSymbolRef("HTTPException"))

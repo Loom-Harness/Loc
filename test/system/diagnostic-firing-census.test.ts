@@ -4405,6 +4405,21 @@ system S {
   // domain-service operation and handler arms share the check.
   "loom.return-type-mismatch": orderOps('operation bad(): int { return "x" }'),
 
+  // A reply block on a route whose handler returns no declared record.
+  "loom.route-reply": `
+system S {
+  subdomain M { context C {
+    aggregate P { name: string }
+    query Q { a: string }
+    queryHandler OnQ(q: Q): string { return q.a }
+  } }
+  api A {
+    route GET "/q" send C.Q reply { a: raw body "text/plain" }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
+}`,
   // A binding block names a field the record does not declare.
   "loom.route-send-binding": `
 system S {

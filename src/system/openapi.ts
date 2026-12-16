@@ -103,9 +103,10 @@ import {
   routedPagedRun,
   routedParamBindings,
   routeFormBody,
+  routeReplyPlan,
 } from "../ir/util/routed-handler.js";
 import { sortableFields } from "../ir/util/sortable-fields.js";
-import { reasonPhrase } from "../ir/util/wire-policy.js";
+import { reasonPhrase, successPhrase } from "../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
   commandCreateResult,
@@ -795,6 +796,36 @@ function explicitRoutes(
         responses[success.status] = {
           description: success.status === 201 ? "Created" : "OK",
           content: json(ref(name)),
+        };
+      }
+      const reply = routeReplyPlan(route, h, ctx);
+      if (reply) {
+        // The reply block lays the result record on the response: its raw
+        // body or the JSON of the fields it leaves, and its headers.
+        delete responses[200];
+        const headers: Record<string, Schema> = {};
+        for (const hd of reply.headers)
+          headers[hd.header] = { schema: schemaFor(hd.type, "query", doc.used) };
+        if (reply.attachment) headers["Content-Disposition"] = { schema: { type: "string" } };
+        const optional = (n: string): boolean => {
+          const f = reply.record.fields.find((x) => x.name === n);
+          return !f || !!f.optional || f.type.kind === "optional";
+        };
+        const content: Record<string, Schema> | undefined = reply.rawBody
+          ? {
+              [reply.rawBody.mediaType]: {
+                schema: reply.rawBody.bytes
+                  ? { type: "string", format: "binary" }
+                  : { type: "string" },
+              },
+            }
+          : reply.jsonFields.length > 0
+            ? json(objectSchema(reply.jsonFields, (n) => !optional(n), "response", doc.used))
+            : undefined;
+        responses[success.status] = {
+          description: successPhrase(success.status),
+          ...(Object.keys(headers).length > 0 ? { headers } : {}),
+          ...(content ? { content } : {}),
         };
       }
       for (const st of routedErrorStatuses(route, h, ctx)) responses[st] ??= problem(st);

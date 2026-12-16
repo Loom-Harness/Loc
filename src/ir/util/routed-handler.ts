@@ -35,7 +35,9 @@ import type {
   BoundedContextIR,
   CommandHandlerIR,
   DeployableIR,
+  FieldIR,
   ParamIR,
+  PayloadIR,
   QueryHandlerIR,
   RouteBindIR,
   RouteIR,
@@ -43,6 +45,7 @@ import type {
 } from "../types/loom-ir.js";
 import { workflowCanAnswerNotFound } from "../types/queries.js";
 import { deriveContextOperations, explicitRouteSlot, routeSlot } from "./api-surface.js";
+import { bytesType } from "./bytes-type.js";
 import { requestRecordFor } from "./handler-contracts.js";
 import { routePathTokens } from "./route-path.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
@@ -420,4 +423,61 @@ export function routedErrorStatuses(
     ...(routeTakesRawBody(route) ? [RAW_BODY_TOO_LARGE] : []),
   ];
   return [...new Set(statuses)].sort((a, b) => a - b);
+}
+
+/** How a route's `reply { … }` block lays the handler's result record on the
+ *  response: the field that is the raw body (with its media type), the fields
+ *  that are headers, the attachment's file-name field, and the fields left on
+ *  the JSON body.  Undefined for a route with no reply block, or one whose
+ *  handler returns no declared record (refused by `loom.route-reply`).  The
+ *  reference document and every renderer read this one plan. */
+export interface RouteReplyPlan {
+  readonly record: PayloadIR;
+  readonly rawBody?: {
+    readonly field: string;
+    readonly mediaType: string;
+    readonly bytes: boolean;
+  };
+  readonly headers: readonly {
+    readonly field: string;
+    readonly header: string;
+    readonly type: TypeIR;
+  }[];
+  readonly attachment?: string;
+  /** The fields a JSON body carries; empty under a raw body. */
+  readonly jsonFields: readonly FieldIR[];
+}
+
+export function routeReplyPlan(
+  route: RouteIR,
+  h: CommandHandlerIR | QueryHandlerIR,
+  ctx: BoundedContextIR,
+): RouteReplyPlan | undefined {
+  if (route.binding.kind !== "send" || route.binding.reply.length === 0) return undefined;
+  const t = (h as QueryHandlerIR).returnType;
+  if (t?.kind !== "entity" || (t.declKind !== "response" && t.declKind !== "payload"))
+    return undefined;
+  const record = ctx.payloads.find((p) => p.name === t.name && !p.variants);
+  if (!record) return undefined;
+  const typeOf = (name: string): TypeIR | undefined =>
+    record.fields.find((f) => f.name === name)?.type;
+  let rawBody: RouteReplyPlan["rawBody"];
+  let attachment: string | undefined;
+  const headers: { field: string; header: string; type: TypeIR }[] = [];
+  for (const b of route.binding.reply) {
+    const type = typeOf(b.field);
+    if (!type) continue;
+    if (b.target === "raw-body")
+      rawBody = { field: b.field, mediaType: b.mediaType, bytes: !!bytesType(type) };
+    else if (b.target === "header") headers.push({ field: b.field, header: b.header, type });
+    else attachment = b.field;
+  }
+  const bound = new Set(route.binding.reply.map((b) => b.field));
+  return {
+    record,
+    ...(rawBody ? { rawBody } : {}),
+    headers,
+    ...(attachment ? { attachment } : {}),
+    jsonFields: rawBody ? [] : record.fields.filter((f) => !bound.has(f.name)),
+  };
 }

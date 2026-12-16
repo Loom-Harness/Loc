@@ -211,6 +211,96 @@ describe("route binding block", () => {
     }
   });
 
+  it("admits a reply block over the handler's result record", async () => {
+    expect(
+      await codes(
+        sys(
+          `response Csv { content: string  name: string }
+    query Export { since: string }
+    queryHandler OnExport(q: Export): Csv extern { requires true }
+    response Counted { total: int  note: string }
+    query Count { tag: string }
+    queryHandler OnCount(q: Count): Counted extern { requires true }`,
+          `route GET "/x.csv" send C.Export reply { content: raw body "text/csv", name: attachment }
+    route GET "/count" send C.Count reply { total: header "X-Total-Count" }`,
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("refuses each misuse of a reply block", async () => {
+    const REC = `response Out { content: string  name: string  n: int  tags: string[] }
+    query Q { a: string }`;
+    const cases: [string, string, string][] = [
+      [
+        `queryHandler OnQ(q: Q): string extern { requires true }`,
+        `reply { a: raw body "text/plain" }`,
+        "returns no declared record",
+      ],
+      [
+        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `reply { nope: header "X-A" }`,
+        "not a field of 'Out'",
+      ],
+      [
+        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `reply { content: raw body "csv", name: attachment, n: header "X-N", tags: header "X-T" }`,
+        "not a `type/subtype` media type",
+      ],
+      [
+        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `reply { n: raw body "text/plain" }`,
+        "neither `bytes(max: N)` nor `string`",
+      ],
+      [
+        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `reply { content: raw body "text/plain", name: attachment }`,
+        "no JSON remains to carry 'Out' field 'n', 'tags'",
+      ],
+      [
+        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `reply { name: header "Set-Cookie" }`,
+        "which the runtime writes itself",
+      ],
+      [
+        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `reply { tags: header "X-Tags" }`,
+        "one header carries one scalar",
+      ],
+      [
+        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `reply { n: attachment }`,
+        "is not a `string`",
+      ],
+      [
+        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `reply { content: header "X-A", name: header "x-a" }`,
+        "from more than one field",
+      ],
+    ];
+    for (const [handler, reply, want] of cases) {
+      const msgs = await messages(
+        sys(`${REC}\n    ${handler}`, `route GET "/q" send C.Q ${reply}`),
+        "loom.route-reply",
+      );
+      expect(msgs.join("\n"), reply).toContain(want);
+    }
+  });
+
+  it("refuses a reply block on a frozen backend", async () => {
+    const msgs = await messages(
+      sys(
+        `response Csv { content: string  name: string }
+    query Export { since: string }
+    queryHandler OnExport(q: Export): Csv extern { requires true }`,
+        `route GET "/x.csv" send C.Export reply { content: raw body "text/csv", name: attachment }`,
+        "python",
+      ),
+      "loom.target-frozen-unsupported",
+    );
+    expect(msgs.some((m) => m.includes("`reply { … }` block"))).toBe(true);
+  });
+
   it("is refused on a frozen backend", async () => {
     const msgs = await messages(
       sys(
