@@ -21,7 +21,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (platform = "node"): string => `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order { code: string  region: string }
       repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
@@ -31,7 +31,7 @@ system S {
       }
     }
   }
-  api A from Sales { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
+  api A with scaffoldApi(of: Sales) { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
@@ -101,11 +101,11 @@ describe("paged queryHandler — Hono emission", () => {
 const SYS_RETRIEVAL = (platform: string, aggHeader = "", extra = ""): string => `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order${aggHeader} { code: string  region: string }
       repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
-      retrieval RegionByCode(rgn: string) of Order { where: InRegion(rgn)  sort: [code desc] }
+      retrieval RegionByCode(rgn: string) of Order { where InRegion(rgn)  sort: [code desc] }
       queryHandler ListViaRetrieval(rgn: string): Order paged {
         ${extra}
         let r = Orders.all(RegionByCode(rgn))
@@ -113,7 +113,7 @@ system S {
       }
     }
   }
-  api A from Sales { route GET "/orders/via-retrieval" -> Orders.ListViaRetrieval }
+  api A with scaffoldApi(of: Sales) { route GET "/orders/via-retrieval" -> Orders.ListViaRetrieval }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }

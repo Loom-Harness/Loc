@@ -31,7 +31,7 @@ import { parseString } from "../_helpers/parse.js";
 const SYS = `
   system Shop {
     subdomain Sales {
-      context Orders with scaffoldGet(of: ByStatus) {
+      context Orders with scaffoldHandlers, scaffoldGet(of: ByStatus) {
         aggregate Order with crudish {
           code: string
           status: string
@@ -40,7 +40,7 @@ const SYS = `
         criterion ByStatus(status: string) of Order = this.status == status
       }
     }
-    api OrdersApi with scaffoldGetApi(of: ByStatus) from Sales
+    api OrdersApi with scaffoldApi(of: Sales), scaffoldGetApi(of: ByStatus)
     storage pg { type: postgres }
     resource s { for: Orders, kind: state, use: pg }
     deployable d {
@@ -139,7 +139,7 @@ describe("e2e `destroy` — the canonical DELETE route", () => {
     const named = `
       system Shop {
         subdomain Sales {
-          context Orders {
+          context Orders with scaffoldHandlers {
             aggregate Order {
               code: string
               create(newCode: string) { code := newCode }
@@ -150,7 +150,8 @@ describe("e2e `destroy` — the canonical DELETE route", () => {
         }
         storage pg { type: postgres }
         resource s { for: Orders, kind: state, use: pg }
-        deployable d { platform: node contexts: [Orders] dataSources: [s] port: 4000 }
+        deployable d { platform: node contexts: [Orders] dataSources: [s] port: 4000   serves: none
+}
         test e2e "delete it" against d {
           let a = api.orders.create({ code: "A" })
           api.orders.destroy(a)

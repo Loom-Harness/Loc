@@ -20,7 +20,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const source = (caller: string): string => `
 system Poly {
   subdomain D {
-    context Fleet {
+    context Fleet with scaffoldHandlers {
       abstract aggregate Vehicle inheritanceUsing: sharedTable { plate: string }
       aggregate Car extends Vehicle with crudish { seats: int }
       aggregate Truck extends Vehicle with crudish { payloadKg: int = 0 }
@@ -40,7 +40,7 @@ system Poly {
       repository Slots for Slot { }
     }
   }
-  api FleetApi from D
+  api FleetApi with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: pg }
   resource yardState  { for: Yard,  kind: state, use: pg }
@@ -50,6 +50,7 @@ system Poly {
   }
   deployable yardSvc {
     platform: ${platformSource(caller)} contexts: [Yard] dataSources: [yardState, fleet] port: 4001
+  serves: none
   }
 }
 `;

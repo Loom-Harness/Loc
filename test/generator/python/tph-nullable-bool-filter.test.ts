@@ -29,7 +29,7 @@ import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 const src = `
 system S {
   subdomain D {
-    context C {
+    context C with scaffoldHandlers {
       abstract aggregate ThingBase inheritanceUsing: sharedTable {
         note: string
       }
@@ -61,7 +61,7 @@ system S {
       repository Flats for Flat { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4000 }

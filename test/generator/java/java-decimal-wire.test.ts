@@ -25,10 +25,10 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Money {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
 
-      valueobject Rate { factor: decimal  label: string }
+      valueObject Rate { factor: decimal  label: string }
 
       event OrderRated { order: Order id, factor: decimal, at: datetime }
 
@@ -80,7 +80,7 @@ system Money {
       }
     }
   }
-  api SalesApi from Sales {
+  api SalesApi with scaffoldApi(of: Sales) {
     route GET "/orders/{orderId}/unit-factor" -> Orders.GetUnitFactor
   }
   storage pg { type: postgres }
@@ -96,7 +96,7 @@ system Money {
 const BROKER_SRC = `
 system Broker {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         factor: decimal
@@ -127,7 +127,8 @@ system Broker {
     dataSources: [ordersState, salesJobs]
     channels: [ratesBus]
     port: 5002
-  }
+    serves: none
+}
 }
 `;
 
@@ -137,7 +138,7 @@ system Broker {
 const API_SRC = `
 system Cross {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  factor: decimal }
       repository Orders for Order { }
     }
@@ -154,13 +155,14 @@ system Cross {
       }
     }
   }
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
   resource orders        { for: Shipping, kind: api,   use: OrdersApi }
   deployable ordersSvc   { platform: node contexts: [Orders]   dataSources: [ordersState] serves: OrdersApi port: 3000 }
-  deployable shippingSvc { platform: java contexts: [Shipping] dataSources: [shippingState, orders] port: 3001 }
+  deployable shippingSvc { platform: java contexts: [Shipping] dataSources: [shippingState, orders] port: 3001   serves: none
+}
 }
 `;
 

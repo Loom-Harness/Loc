@@ -139,7 +139,7 @@ function model(projection: string): string {
   return `
 system S {
   subdomain Ops {
-    context Ap {
+    context Ap with scaffoldHandlers {
       aggregate Claim with crudish {
         reference: string
         claimedTotal: money
@@ -149,7 +149,7 @@ system S {
 ${projection}
     }
   }
-  api ApApi from Ops
+  api ApApi with scaffoldApi(of: Ops)
   storage pg { type: postgres }
   resource apState { for: Ap, kind: state, use: pg }
   deployable api {

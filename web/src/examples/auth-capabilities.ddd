@@ -53,7 +53,7 @@ system Helpdesk {
     // (below): `auditable` co-locates the audit fields + stamps, `softDeletable`
     // the isDeleted/deletedAt state + read filter; `tenantScoped` (declared
     // above) is the user-defined multi-tenant filter.
-    context Support {
+    context Support with scaffoldHandlers {
 
       enum TicketStatus { Open, Pending, Closed }
 
@@ -97,7 +97,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource ticketsState { for: Support, kind: state, use: primary }
 
-  api SupportApi from Support
+  api SupportApi with scaffoldApi(of: Support)
   deployable api {
     platform: dotnet
     contexts: [Support]

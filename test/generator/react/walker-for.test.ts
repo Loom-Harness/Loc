@@ -13,7 +13,7 @@ async function emit(body: string, state = ""): Promise<string> {
       ui WebApp {
         page P { route: "/p" ${state} body: ${body} }
       }
-      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none }
       deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     }
   `);
@@ -109,8 +109,8 @@ describe("walker primitive — For (list comprehension)", () => {
 describe("For directly inside a QueryView data lambda", () => {
   const SRC = `
     system Demo {
-      subdomain Sd { context C { aggregate Item with crudish { name: string } repository Items for Item { } } }
-      api A from Sd
+      subdomain Sd { context C with scaffoldHandlers { aggregate Item with crudish { name: string } repository Items for Item { } } }
+      api A with scaffoldApi(of: Sd)
       ui Web {
         api Sd: A
         page P1 { route: "/p1" body: QueryView { of: Item.all, data: rows => For { each: rows, r => Text { r.name } } } }

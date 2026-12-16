@@ -6,7 +6,7 @@
 // be wrapped in `<%= %>`.
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order { status: string }
       repository Orders for Order { }
     }
@@ -28,6 +28,6 @@ system Shop {
       }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   deployable phoenixApp { platform: elixir design: coreComponents contexts: [Orders] dataSources: [st] ui: WebApp port: 4000 serves: SalesApi }
 }

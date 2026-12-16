@@ -20,14 +20,14 @@ async function filesFor(src: string, emitKubernetes: boolean): Promise<Map<strin
 const SRC = `
 system Shop {
   subdomain Catalog {
-    context Products {
+    context Products with scaffoldHandlers {
       aggregate Product { name: string  price: int }
       repository Products for Product { }
     }
   }
   storage primary { type: postgres }
   resource st { for: Products, kind: state, use: primary }
-  api ShopApi from Catalog
+  api ShopApi with scaffoldApi(of: Catalog)
   ui Storefront with scaffold(subdomains: [Catalog]) { }
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
   deployable web { platform: web design: mantine targets: api ui: Storefront port: 3000 }
@@ -134,14 +134,14 @@ describe("kubernetes / helm emitter", () => {
 const JAVA_SRC = `
 system Shop {
   subdomain Catalog {
-    context Products {
+    context Products with scaffoldHandlers {
       aggregate Product { name: string  price: int }
       repository Products for Product { }
     }
   }
   storage primary { type: postgres }
   resource st { for: Products, kind: state, use: primary }
-  api ShopApi from Catalog
+  api ShopApi with scaffoldApi(of: Catalog)
   deployable api { platform: java contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
 }`;
 
@@ -226,8 +226,10 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable salesApi { platform: node contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
-  deployable shipApi  { platform: node contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
+  deployable salesApi { platform: node contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000   serves: none
+}
+  deployable shipApi  { platform: node contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001   serves: none
+}
 }`;
 
 describe("kubernetes / helm — broker channel wiring (M-T4.4 slice 5b)", () => {
@@ -339,12 +341,12 @@ describe("kubernetes / helm — deploy-tier wiring", () => {
 describe("kubernetes / helm — inMemory by-id cache", () => {
   const cached = (storageType: string) => `
 system Shop {
-  subdomain Catalog { context Products { aggregate Product with crudish { name: string } } }
+  subdomain Catalog { context Products with scaffoldHandlers { aggregate Product with crudish { name: string } } }
   storage primary { type: postgres }
   storage hot { type: ${storageType} }
   resource st { for: Products, kind: state, use: primary }
   resource pc { for: Products, kind: cache, use: hot }
-  api ShopApi from Catalog
+  api ShopApi with scaffoldApi(of: Catalog)
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st, pc] port: 8080 }
 }`;
 

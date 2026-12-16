@@ -23,7 +23,7 @@ async function hits(source: string): Promise<LoomDiagnostic[]> {
 const sys = (header: string, body = "") => `
   system Bank {
     subdomain Banking {
-      context Ledger {
+      context Ledger with scaffoldHandlers {
         aggregate Account ${header} {
           number: string
           ${body}
@@ -31,7 +31,7 @@ const sys = (header: string, body = "") => `
         repository Accounts for Account { }
       }
     }
-    api LedgerApi from Banking
+    api LedgerApi with scaffoldApi(of: Banking)
     storage pg { type: postgres }
     resource st { for: Ledger, kind: state, use: pg }
     deployable api { platform: node  contexts: [Ledger]  dataSources: [st]  serves: LedgerApi  port: 3000 }

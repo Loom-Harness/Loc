@@ -38,7 +38,7 @@ import { javaFile } from "../_helpers/java-layout.js";
 const SHADOWED = `
 system Shop {
   subdomain Sales {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Product {
         name: string
         total: money
@@ -52,7 +52,7 @@ system Shop {
       repository Products for Product { }
     }
   }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: db }
   deployable honoApi   { platform: node   contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
@@ -145,7 +145,7 @@ describe("G3 — `this.` on the left of `:=`", () => {
     // with a value-object array).
     const src = `
       system S { subdomain D { context C {
-        valueobject LineItem { sku: string }
+        valueObject LineItem { sku: string }
         aggregate Order with crudish { reference: string  items: LineItem[] }
         repository Orders for Order { }
       } } }`;
@@ -232,7 +232,7 @@ describe("G3 — `this.` on the left of `:=`", () => {
 describe("G3 — a this-rooted call is never resolved as a free name", () => {
   const COLLIDING = `
   context Pricing {
-    valueobject Rate {
+    valueObject Rate {
       pct: decimal
       function scaled(n: int): decimal { return pct * n }
     }

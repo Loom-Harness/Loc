@@ -54,7 +54,7 @@
 system FieldOps {
   user { id: guid  role: string }
   subdomain Field {
-    context Work with scaffoldGet(of: MineTitled) {
+    context Work with scaffoldHandlers, scaffoldGet(of: MineTitled) {
       aggregate WorkOrder with crudish {
         technicianUserId: guid
         title: string
@@ -94,11 +94,11 @@ system FieldOps {
       // The same predicate on the RETRIEVAL path, which is a separate emitter
       // (its own module + `opts`-threaded actor) on the backend that broke.
       retrieval MyOpenWork() of WorkOrder {
-        where: this.technicianUserId == currentUser.id && this.done == false
+        where this.technicianUserId == currentUser.id && this.done == false
       }
     }
   }
-  api WorkApi with scaffoldGetApi(of: MineTitled) from Field {
+  api WorkApi with scaffoldApi(of: Field), scaffoldGetApi(of: MineTitled) {
     route GET "/mine_work_orders" -> Work.ListWorkOrdersMine
     route GET "/work_orders/mine_by_state/{d}" -> Work.ListWorkOrdersMineByState
     route GET "/work_orders/by_title/{t}" -> Work.ListWorkOrdersByTitle

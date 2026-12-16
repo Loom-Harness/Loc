@@ -188,7 +188,7 @@ function enrichSystem(
   rootPayloads: PayloadIR[] = [],
 ): EnrichedSystemIR {
   // Resolve each subdomain's lifecycle URL style from the api(s) that
-  // surface it (`api X from <subdomain>`).  An aggregate belongs to one
+  // surface it (`api X with scaffoldApi(of: <subdomain>)`).  An aggregate belongs to one
   // subdomain, so this uniquely determines its actions' route slugs.
   // First-declared api wins if two surface the same subdomain with
   // differing styles (the validator warns — see checkApiUrlStyle).
@@ -213,9 +213,9 @@ function enrichSystem(
   // The slots the explicit `route`s occupy, keyed by the subdomain of each
   // route's TARGET context — the auto-derived surface over that subdomain
   // yields them (D-EXPLICIT-ROUTE-WINS).  Keyed by target rather than by the
-  // api's `from` subdomain because an api built `with scaffoldApi(of: …)`
-  // declares no `from`, and its routes still sit beside the derived routes of
-  // the contexts they dispatch into.
+  // api's subdomain because a hand-written route can target any context, and
+  // its routes still sit beside the derived routes of the contexts they
+  // dispatch into.
   const subdomainOfContext = new Map<string, string>();
   for (const m of sys.subdomains)
     for (const c of m.contexts) subdomainOfContext.set(c.name, m.name);
@@ -862,7 +862,7 @@ export function enrichContext(
   // P4 (payload-transport-layer.md): monomorphize every distinct *anonymous*
   // union (`A or B`) reachable from a type position into a named
   // `PayloadIR` carrying `variants` — sibling to the generic monomorphization
-  // above.  Named unions (`payload Foo = A | B`) already carry `variants` from
+  // above.  Named unions (`payload Foo = A or B`) already carry `variants` from
   // lowering, so they pass through `withGenerics` and are skipped here by name.
   const unions = monomorphizeUnions(aggregates, valueObjects, withGenerics);
   const payloads = [...withGenerics, ...unions];
@@ -2010,6 +2010,7 @@ function associationsForAggregate(agg: AggregateIR): AssociationIR[] {
       joinTable: `${snake(agg.name)}_${snake(f.name)}`,
       ownerFk,
       targetFk,
+      ...(target.unchecked ? { unchecked: true as const } : {}),
     });
   }
   return out;

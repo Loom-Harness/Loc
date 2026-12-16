@@ -9,7 +9,7 @@ const sys = (members: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Addr { city: string }
+      valueObject Addr { city: string }
       aggregate R with crudish {
         name: string
         note: string?
@@ -102,12 +102,12 @@ describe("loom.nullable-receiver in a frontend body", () => {
 system Demo {
   subdomain S {
     context C {
-      valueobject Addr { city: string }
+      valueObject Addr { city: string }
       aggregate R with crudish { name: string  note: string?  addr: Addr? }
       repository Rs for R { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     api A: A
     page P(r: R) { route: "/p/:id" body: Stack { ${body} } }

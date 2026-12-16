@@ -17,7 +17,7 @@
 import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/index.js";
 
-const wrap = (members: string) => `system S { subdomain M { context C {
+const wrap = (members: string) => `system S { subdomain M { context C with scaffoldHandlers {
   ${members}
 }}}`;
 
@@ -141,7 +141,7 @@ describe("loom.unknown-name — unresolved bare identifier", () => {
   });
 
   it("accepts a value-object constructor (builder) call and a derived reference", async () => {
-    const e = await errs(`valueobject Cost { amount: int, currency: string }
+    const e = await errs(`valueObject Cost { amount: int, currency: string }
       aggregate Order { price: Cost
         derived doubled: int = price.amount
         operation reprice(a: int) { price := Cost { amount: a, currency: "USD" } } }`);
@@ -159,7 +159,7 @@ describe("loom.unknown-name — unresolved bare identifier", () => {
   it("does not fire in a `ui` page body (allowlisted zone)", async () => {
     const e = await errs(`aggregate Order { total: int }
       repository Orders for Order { }
-      api SalesApi from M
+      api SalesApi with scaffoldApi(of: M)
       ui Web { serves: SalesApi
         page Home { route: "/" body: Stack { Heading { "Hi" } } } }`);
     expect(unknownName(e), e.join("\n")).toHaveLength(0);

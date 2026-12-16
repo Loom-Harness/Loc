@@ -1,6 +1,6 @@
 # 3. Domain modeling
 
-The core building blocks of a bounded context: `aggregate` roots (and their header modifiers), `valueobject`s, nested `entity` parts joined via `contains`, `event`s, `enum`s, the field grammar — defaults, inline `check`s, access modifiers, and sensitivity tags — the set-level `unique (…)` invariant, and the application-layer `commandHandler` / `queryHandler` pair. Reach for this chapter when you need to know exactly what a declaration emits: which table, which DTO, which fields cross the wire.
+The core building blocks of a bounded context: `aggregate` roots (and their header modifiers), `valueObject`s, nested `entity` parts joined via `contains`, `event`s, `enum`s, the field grammar — defaults, inline `check`s, access modifiers, and sensitivity tags — the set-level `unique (…)` invariant, and the application-layer `commandHandler` / `queryHandler` pair. Reach for this chapter when you need to know exactly what a declaration emits: which table, which DTO, which fields cross the wire.
 
 > **Grammar:** `Aggregate`, `ValueObject`, `EntityPart`, `EventDecl`, `EnumDecl`, `Property`, `Containment`, `FieldAccess`, `SensitivityClause`, `Unique`, `CommandHandler`, `QueryHandler` · **Validators:** `loom.bare-aggregate-in-type`, `loom.cross-aggregate-entity-part`, `loom.entity-field-modifier`, `loom.entity-field-optional-collection`, `loom.token-nullable`, `loom.field-default-not-constant`, `loom.version-field-collision`, `loom.unique-unknown-field` / `-duplicate-column` / `-collection-field` / `-valueobject-field` / `-on-event-sourced` / `-missing-tenant-scope`, `loom.shape-on-event-sourced`, `loom.duplicate-field`, `loom.duplicate-enum-value`, `loom.valueobject-shadows-root`, `loom.enum-shadows-root`, `loom.query-handler-saves`, `loom.command-handler-multi-aggregate`, `loom.handler-missing-body` / `loom.extern-handler-has-body`, `loom.route-handler-unresolved` · scope provider in [`src/language/ddd-scope.ts`](../../src/language/ddd-scope.ts) · **Docs:** [`../language.md`](../language.md), [`../capabilities.md`](../capabilities.md)
 
@@ -99,9 +99,9 @@ CREATE TABLE "orders"."docs" (
 );
 ```
 
-## `valueobject`
+## `valueObject`
 
-A `valueobject` is an immutable record with no identity, no table, and no repository of its own. It persists *inside* its owning aggregate — relationally as flattened, prefixed columns (`total: Money` → `total_amount`, `total_currency`), and on the wire as a nested object. Members are `Property` / `derived` / `invariant` / `function` / a nested `test` — never operations (a VO has no lifecycle). A VO may not share a name with an aggregate in the same context (`loom.valueobject-shadows-root`).
+A `valueObject` is an immutable record with no identity, no table, and no repository of its own. It persists *inside* its owning aggregate — relationally as flattened, prefixed columns (`total: Money` → `total_amount`, `total_currency`), and on the wire as a nested object. Members are `Property` / `derived` / `invariant` / `function` / a nested `test` — never operations (a VO has no lifecycle). A VO may not share a name with an aggregate in the same context (`loom.valueobject-shadows-root`).
 
 ```ddd
 context Orders {
@@ -541,6 +541,26 @@ Every field carries an access modifier governing its role across three shapes: t
 
 The synthetic `id` and the implicit `rowVersion` are `token`; a `token` field must be non-nullable (`loom.token-nullable`). `managed` fields are server-seeded in the `create` factory (`datetime` → now, `int` → `0`); `secret` and `internal` are dropped from the read projection.
 
+### `unchecked` — a reference stored as given
+
+`X id unchecked` (also `X id? unchecked`, `X id[] unchecked`) on an aggregate or
+entity-part field opts the reference out of the guarantees a checked `X id`
+carries: the save runs no existence probe and the database holds no foreign
+key, so the row it names may be missing or deleted afterwards. The wire type is
+unchanged.
+
+```ddd
+aggregate Order with crudish {
+  product: Catalog.Product id            // checked: 422 if missing, blocks the delete (409)
+  legacy:  Catalog.Product id unchecked  // stored as given: no probe, no FK
+}
+```
+
+A same-context `unchecked` is a warning (`loom.unchecked-same-context`);
+`unchecked` on anything but an `X id` field is an error
+(`loom.unchecked-position`); a frozen target refuses it
+(`loom.target-frozen-unsupported`).
+
 **Every ✗ above is a WIRE fact.** `immutable` reads "absent from the update
 input", *not* "never changes" — nothing stops a domain operation from assigning
 an `immutable` field, on any backend. That makes it the modifier for a field
@@ -859,7 +879,7 @@ context Orders {
   }
 }
 // at system level:
-//   api OrdersApi from Sales { route POST "/orders/close" -> Orders.CloseOrder }
+//   api OrdersApi with scaffoldApi(of: Sales) { route POST "/orders/close" -> Orders.CloseOrder }
 ```
 
 ::: tabs backend

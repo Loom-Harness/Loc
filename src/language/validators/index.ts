@@ -61,6 +61,7 @@ export { checkPermissionImplies } from "./permissions.js";
 export { checkPolicyFns } from "./policy-fn.js";
 export { checkForeignInternal, checkPublished } from "./published.js";
 export { checkQueueStatsName } from "./queue-stats.js";
+export { checkRemovedForms } from "./removed-forms.js";
 export { checkRepoKeyLookups } from "./repo-key-lookup.js";
 export { checkRepoVerbs } from "./repo-verbs.js";
 export { checkReadGates } from "./repository.js";
@@ -91,6 +92,7 @@ export {
   checkIdTargets,
   checkSlotTypePosition,
   checkTypeReferences,
+  checkUncheckedPlacement,
   checkValueObject,
 } from "./structural.js";
 export { checkTemplateHoles } from "./template.js";

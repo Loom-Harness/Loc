@@ -47,7 +47,7 @@ function system(body: string): string {
   return `system Acme {
   user { id: string }
   subdomain Core {
-    context Ops {
+    context Ops with scaffoldHandlers {
       aggregate Tech with crudish { name: string }
       repository Techs for Tech
       aggregate WorkOrder with crudish {
@@ -58,7 +58,7 @@ function system(body: string): string {
 ${body}
     }
   }
-  api OpsApi from Core
+  api OpsApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable opsSvc {
@@ -78,7 +78,7 @@ describe("python retrieval reads the principal through require_current_user() (F
   it("a currentUser-scoped criterion in a retrieval binds no free name", async () => {
     const src =
       await repo(`      criterion MineAsTechnician() of WorkOrder = this.technicianUserId == currentUser.id
-      retrieval MyWorkOrders() of WorkOrder { where: MineAsTechnician()  sort: [title desc] }
+      retrieval MyWorkOrders() of WorkOrder { where MineAsTechnician()  sort: [title desc] }
       repository WorkOrders for WorkOrder`);
 
     // The F821 shape itself, asserted FIRST so a regression fails on the
@@ -106,8 +106,8 @@ describe("python lowers a null comparison to is_() / is_not() (F-007 cleanup)", 
   it("`!= null` becomes .is_not(None) and `== null` becomes .is_(None)", async () => {
     const src = await repo(`      criterion Assigned() of WorkOrder = this.technicianId != null
       criterion Unassigned() of WorkOrder = null == this.technicianId
-      retrieval AssignedOrders() of WorkOrder { where: Assigned() }
-      retrieval UnassignedOrders() of WorkOrder { where: Unassigned() }
+      retrieval AssignedOrders() of WorkOrder { where Assigned() }
+      retrieval UnassignedOrders() of WorkOrder { where Unassigned() }
       repository WorkOrders for WorkOrder`);
 
     expect(src).toContain("select(WorkOrderRow).where(WorkOrderRow.technician_id.is_not(None))");
@@ -120,9 +120,9 @@ describe("python lowers a null comparison to is_() / is_not() (F-007 cleanup)", 
     const src = await repo(`      criterion Titled(t: string) of WorkOrder = this.title == t
       criterion NotTitled(t: string) of WorkOrder = this.title != t
       criterion Assigned() of WorkOrder = this.technicianId != null
-      retrieval TitledOrders(t: string) of WorkOrder { where: Titled(t) }
-      retrieval NotTitledOrders(t: string) of WorkOrder { where: NotTitled(t) }
-      retrieval AssignedOrders() of WorkOrder { where: Assigned() }
+      retrieval TitledOrders(t: string) of WorkOrder { where Titled(t) }
+      retrieval NotTitledOrders(t: string) of WorkOrder { where NotTitled(t) }
+      retrieval AssignedOrders() of WorkOrder { where Assigned() }
       repository WorkOrders for WorkOrder`);
 
     expect(src).toContain("(WorkOrderRow.title == t)");

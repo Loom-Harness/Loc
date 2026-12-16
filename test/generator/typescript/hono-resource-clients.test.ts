@@ -24,7 +24,8 @@ system Sys {
     contexts: [Sales]
     dataSources: [salesState, salesFiles, salesJobs, salesApi]
     port: 3000
-  }
+    serves: none
+}
 }
 `;
 
@@ -65,7 +66,8 @@ system Sys {
   subdomain Sales { context Sales { aggregate Order { name: string } } }
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Sales], dataSources: [salesState], port: 3000 }
+  deployable api { platform: node, contexts: [Sales], dataSources: [salesState], port: 3000, serves: none
+}
 }
 `;
     const files = await generateSystemFiles(postgresOnly);

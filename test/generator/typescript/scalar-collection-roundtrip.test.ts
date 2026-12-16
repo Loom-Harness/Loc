@@ -3,7 +3,7 @@
 //
 // `money[]` / `decimal[]` persist as `numeric(19,4).array()`, and drizzle hands
 // back the ELEMENT column's runtime type per item — i.e. `string[]`.  The
-// hydrate had arms for optional / primitive / id / enum / valueobject and then
+// hydrate had arms for optional / primitive / id / enum / valueObject and then
 // fell through to the bare column, so a `money[]` reached `_rehydrate` (typed
 // `Decimal[]`) as raw strings: the read never produced `Decimal`s and every
 // downstream `.eq` / arithmetic on an element blew up.  The write half had the
@@ -20,7 +20,7 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SOURCE = `
 system M {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Cart with crudish {
         prices: money[]
         rates: decimal[]
@@ -31,7 +31,7 @@ system M {
       repository Carts for Cart { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

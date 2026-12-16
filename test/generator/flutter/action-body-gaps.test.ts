@@ -23,8 +23,8 @@ import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 
 const sys = (actionBody: string) => `
 system FlutterGaps {
-  api A from D
-  subdomain D { context C {
+  api A with scaffoldApi(of: D)
+  subdomain D { context C with scaffoldHandlers {
     error Rejected { reason: string }
     aggregate Order {
       code: string

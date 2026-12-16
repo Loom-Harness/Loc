@@ -14,7 +14,7 @@
 //     (409) is written after the order's UPDATE, and both roll back.
 system ObserveAppendSys {
   subdomain Shop {
-    context Orders {
+    context Orders with scaffoldHandlers {
       error Locked { }
 
       aggregate Ledger with appendOnly {
@@ -36,7 +36,7 @@ system ObserveAppendSys {
       repository Orders for Order { }
     }
   }
-  api ShopApi from Shop {
+  api ShopApi with scaffoldApi(of: Shop) {
     httpStatus Locked -> 409
   }
   storage pg { type: postgres }

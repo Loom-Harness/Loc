@@ -6,7 +6,7 @@
 // mismatch against the jsonb migration column).
 system FileUploadSys {
   subdomain Docs {
-    context Docs {
+    context Docs with scaffoldHandlers {
       aggregate Doc {
         title: string
         attachment: File
@@ -15,7 +15,7 @@ system FileUploadSys {
     }
   }
 
-  api DocsApi from Docs
+  api DocsApi with scaffoldApi(of: Docs)
 
   storage pg   { type: postgres }
   storage disk { type: localDisk }

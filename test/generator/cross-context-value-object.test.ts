@@ -51,20 +51,20 @@ import { parseValid } from "../_helpers/parse.js";
 const src = `
 system Shared {
   subdomain Left {
-    context Alpha {
-      published valueobject Cost { amount: decimal  currency: string }
+    context Alpha with scaffoldHandlers {
+      published valueObject Cost { amount: decimal  currency: string }
       aggregate Invoice with crudish { total: Cost }
       repository Invoices for Invoice { }
     }
   }
   subdomain Right {
-    context Beta {
+    context Beta with scaffoldHandlers {
       aggregate Payment with crudish { paid: Alpha.Cost }
       repository Payments for Payment { }
     }
   }
-  api LeftApi from Left
-  api RightApi from Right
+  api LeftApi with scaffoldApi(of: Left)
+  api RightApi with scaffoldApi(of: Right)
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaState  { for: Beta,  kind: state, use: pg }
@@ -87,15 +87,15 @@ system Shared {
 const sameContextSrc = `
 system Shared {
   subdomain Left {
-    context Alpha {
-      published valueobject Cost { amount: decimal  currency: string }
+    context Alpha with scaffoldHandlers {
+      published valueObject Cost { amount: decimal  currency: string }
       aggregate Invoice with crudish { total: Cost }
       aggregate Payment with crudish { paid: Cost }
       repository Invoices for Invoice { }
       repository Payments for Payment { }
     }
   }
-  api LeftApi from Left
+  api LeftApi with scaffoldApi(of: Left)
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
   deployable apiNet { platform: dotnet, contexts: [Alpha], dataSources: [alphaState], serves: LeftApi, port: 8080 }

@@ -10,16 +10,16 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const TEST_BODY = `let m = Cost { amount: 10.5, currency: "USD" }
                    expect(m.amount).toBe(10.5)`;
-const MONEY = `valueobject Cost { amount: decimal  currency: string  invariant amount >= 0.0 }`;
+const MONEY = `valueObject Cost { amount: decimal  currency: string  invariant amount >= 0.0 }`;
 
 const system = (p: { nested?: string; ctx?: string; root?: string }): string => `
 ${MONEY}
 system Shop {
-  subdomain Sales { context Orders {
+  subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order { code: string  ${p.nested ?? ""} }
     ${p.ctx ?? ""}
   } }
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: node contexts: [Orders] serves: OrdersApi dataSources: [st] port: 8080 }

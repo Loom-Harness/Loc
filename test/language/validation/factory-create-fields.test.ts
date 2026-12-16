@@ -12,7 +12,7 @@ import { parseString } from "../../_helpers/parse.js";
 const sys = (body: string) => `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       enum Status { Open, Done }
       aggregate Task with crudish {
         title: string
@@ -24,7 +24,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
 }`;
 
 async function codes(body: string): Promise<string[]> {
@@ -60,11 +60,11 @@ describe("loom.create-server-field / -unknown-field (factory input contract)", (
     const uiSys = `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Task with crudish { title: string }
     }
   }
-  api Api from S
+  api Api with scaffoldApi(of: S)
   ui Web {
     api Work: Api
     page Home {

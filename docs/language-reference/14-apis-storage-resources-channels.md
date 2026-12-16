@@ -27,10 +27,10 @@ HttpMethod: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 HandlerRef: context=[BoundedContext:ID] '.' handler=ID
 ```
 
-An `api` is a **derived contract**, not a hand-written one — it names a *subdomain*, and the operation/query/create/destroy declarations inside that subdomain's aggregates become its HTTP surface. The block is optional; the bare `api OrdersApi from Sales` form derives everything. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: `from <Subdomain>`, a `with` macro (`with scaffoldApi(of: Sales)`), or explicit `route` lines. An api with none of the three is refused with **`loom.api-no-surface`**.
+An `api` is a contract over a *subdomain*: `with scaffoldApi(of: Sales)` prints the routes for the operation/query/create/destroy declarations inside that subdomain's aggregates, and `with scaffoldHandlers` on each context prints the handlers and contract records they dispatch to. The block is optional; the bare `api OrdersApi with scaffoldApi(of: Sales)` form is a whole-subdomain api. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: a `with` macro (`with scaffoldApi(of: Sales)`) or explicit `route` lines. An api with neither is refused with **`loom.api-no-surface`**. The older `api X from <Subdomain>` form is refused with **`loom.api-from-removed`**.
 
 ```ddd
-api OrdersApi from Sales {
+api OrdersApi with scaffoldApi(of: Sales) {
   urlStyle: resource     // route segments use the plural noun (default: literal → the op name)
   httpStatus NotFound -> 404 // map an `error NotFound` variant to 404 (default for unmapped: 500)
 }
@@ -67,7 +67,7 @@ context Orders {
   queryHandler GetQuote(sku: string): string extern;
 }
 
-api OrdersApi from Sales {
+api OrdersApi with scaffoldApi(of: Sales) {
   route POST "/orders/place"          -> Orders.PlaceOrder
   route GET  "/orders/{orderId}/view" -> Orders.GetOrder
   route GET  "/quotes/{sku}"          -> Orders.GetQuote     // extern → scaffolded impl file
@@ -157,7 +157,7 @@ commandHandler ShipOrderHandler(cmd: ShipOrder) { let o = Orders.get(cmd.id)  o.
 query GetOrderCarrier { id: Order id  prefix: string }
 queryHandler GetOrderCarrierHandler(q: GetOrderCarrier): string { let o = Orders.get(q.id)  return q.prefix + o.carrier }
 
-api SalesApi from Sales {
+api SalesApi with scaffoldApi(of: Sales) {
   route POST "/orders/{id}/dispatch" send Ordering.ShipOrder        // id from the path, carrier from the body
   route GET  "/orders/{id}/carrier"  send Ordering.GetOrderCarrier  // id from the path, prefix from the query string
 }
@@ -190,7 +190,7 @@ A route at any other path to a record a workflow `create` catches starts that wo
 command OpenTab { acct: Account id, n: int }
 workflow Tab { create(cmd: OpenTab): int { send Credit { acct: cmd.acct, n: cmd.n }  return cmd.n * 10 } }
 
-api BankApi from Bank { route POST "/tabs" send Ledger.OpenTab }
+api BankApi with scaffoldApi(of: Bank) { route POST "/tabs" send Ledger.OpenTab }
 ```
 
 ```ts
@@ -213,7 +213,7 @@ An optional **binding block** after the record takes named fields from elsewhere
 command StripeEvent { payload: bytes(max: 64)  signature: string }
 commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature extern { requires true }
 
-api BillingApi from Billing {
+api BillingApi with scaffoldApi(of: Billing) {
   httpStatus InvalidSignature -> 401
   route POST "/hooks/stripe" send Billing.StripeEvent { payload: raw body, signature: header "Stripe-Signature" }
 }
@@ -258,10 +258,10 @@ On node the entry exists for a routed handler. A handler whose result is an expe
 
 A deployable mounts an api's routes only if it `serves:` that api — hosting a context never mounts its routes on its own. Every route of an api carries the api's name as its OpenAPI tag, and declares exactly the error statuses its handler can answer: `400` and `415` where it reads a JSON body, `404` where its body loads a row, `403` where a `requires` gate guards it, `409` where it reads `If-Match`, refuses an operation in the wrong state or deletes a referenced row, `422` where it parses a request part or runs a command. A route that takes no parameter (`operation confirm()`) reads no body and accepts any request, whatever its content type.
 
-A deployable must host what it serves. Serving an api whose `from` subdomain has **none** of its contexts in the deployable's `contexts:`, or one of whose explicit routes targets a context the deployable does not host, is refused with **`loom.serves-context-unhosted`**: that surface would not be mounted. Hosting **some** of the subdomain's contexts is fine — one api can be split across deployables, each serving the hosted part:
+A deployable must host what it serves. Serving an api whose `scaffoldApi(of: …)` subdomain has **none** of its contexts in the deployable's `contexts:`, or one of whose explicit routes targets a context the deployable does not host, is refused with **`loom.serves-context-unhosted`**: that surface would not be mounted. Hosting **some** of the subdomain's contexts is fine — one api can be split across deployables, each serving the hosted part:
 
 ```ddd
-api OrdersApi from Sales      // Sales = { Ordering, Shipping }
+api OrdersApi with scaffoldApi(of: Sales)      // Sales = { Ordering, Shipping }
 deployable ordersSvc { platform: node  contexts: [Ordering]  serves: OrdersApi  … }  // ok
 deployable shipSvc   { platform: node  contexts: [Shipping]  serves: OrdersApi  … }  // ok
 deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi  … }  // loom.serves-context-unhosted
@@ -557,8 +557,8 @@ A `channelSource` is inert until a deployable lists it: `channels: [lifecycleBus
 storage bus { type: rabbitmq }
 channelSource lifecycleBus { for: Lifecycle, use: bus }
 
-deployable ordersSvc { platform: node   contexts: [Orders]   channels: [lifecycleBus] … }
-deployable shipSvc   { platform: python contexts: [Shipping] channels: [lifecycleBus] … }
+deployable ordersSvc { platform: node   contexts: [Orders]   channels: [lifecycleBus] …  serves: none }
+deployable shipSvc   { platform: python contexts: [Shipping] channels: [lifecycleBus] …  serves: none }
 ```
 
 ```yaml

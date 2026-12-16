@@ -43,7 +43,8 @@ system Sys {
     contexts: [Orders]
     dataSources: [ordersState]
     port: 5000
-  }
+    serves: none
+}
 }
 `;
 

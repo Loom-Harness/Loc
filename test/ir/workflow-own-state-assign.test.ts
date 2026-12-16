@@ -36,7 +36,7 @@ function src(workflowBody: string): string {
           }
         }
       }
-      api A from C
+      api A with scaffoldApi(of: C)
       storage pg { type: postgres }
       resource sagaState { for: C, kind: state, use: pg }
       deployable d {
@@ -204,14 +204,14 @@ describe("workflow own-state assignment — validation", () => {
             repository Orders for Order {}
             event OrderPlaced { order: Order id, at: datetime }
             channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
-            workflow OrderFulfillment eventSourced {
+            workflow OrderFulfillment persistedAs: eventLog {
               orderId: Order id
               attempts: int
               create(p: OrderPlaced) by p.order { attempts := 1 }
             }
           }
         }
-        api A from C
+        api A with scaffoldApi(of: C)
         storage pg { type: postgres }
         resource sagaState { for: C, kind: state, use: pg }
         deployable d {

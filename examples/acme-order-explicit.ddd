@@ -24,10 +24,10 @@ system AcmeOrderExplicit {
         fontFamily: "Inter, system-ui, sans-serif"
     }
 
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
 
     subdomain Sales {
-        context Orders {
+        context Orders with scaffoldHandlers {
 
             enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 

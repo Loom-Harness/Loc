@@ -30,7 +30,7 @@ system Todo {
       tasksComplete
     }
 
-    context Work {
+    context Work with scaffoldHandlers {
 
       enum Status { Open, InProgress, Done }
       enum Priority { Low, Normal, High, Urgent }
@@ -104,7 +104,7 @@ system Todo {
       criterion TasksByProject(projectId: Project id) of Task = this.project == projectId
 
       retrieval OpenByPriority(projectId: Project id) of Task {
-        where: InProject(projectId) && this.status != Done
+        where InProject(projectId) && this.status != Done
         sort:  [priority desc]
       }
       // Who may found a tenant: the registry's create is the root-org create.
@@ -118,7 +118,7 @@ system Todo {
   resource appState { for: Work, kind: state, use: primary,
                       index: [Task.status, Task.project, Project.archived] }
 
-  api CoreApi from Core
+  api CoreApi with scaffoldApi(of: Core)
   deployable api {
     platform: node
     contexts: [Work]

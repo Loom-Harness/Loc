@@ -37,7 +37,8 @@ system FUp {
       }
     }
   }
-  deployable api { platform: node contexts: [C] port: 3000 }
+  deployable api { platform: node contexts: [C] port: 3000   serves: none
+}
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 `;
@@ -57,9 +58,9 @@ async function fsproj(): Promise<string> {
 // touched-error path and the plain path are both covered.
 const FORM_APP = `
 system Docs {
-  api DocsApi from Media
+  api DocsApi with scaffoldApi(of: Media)
   subdomain Media {
-    context Documents {
+    context Documents with scaffoldHandlers {
       aggregate Attachment with crudish {
         title: string
         attachment: File

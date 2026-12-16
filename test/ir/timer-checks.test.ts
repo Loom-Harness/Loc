@@ -32,12 +32,12 @@ async function timerDiags(source: string): Promise<LoomDiagnostic[]> {
 const VALID = `
 system Reaping {
   subdomain Ops {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Sweep { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       channel Ticks { carries: SweepTick }
-      workflow SweepRun eventSourced {
+      workflow SweepRun persistedAs: eventLog {
         sweep: Sweep id
         firedAt: datetime
         create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }
@@ -47,7 +47,7 @@ system Reaping {
   }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api A from Ops
+  api A with scaffoldApi(of: Ops)
   deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
   timerSource sweep { for: SweepTick, cron: "*/5 * * * *" }
 }
@@ -57,14 +57,14 @@ describe("timerSource IR lowering", () => {
   it("lowers cron and every cadences onto the system, discriminated", async () => {
     const loom = await buildLoomModel(`
       system S {
-        subdomain M { context C {
+        subdomain M { context C with scaffoldHandlers {
           aggregate A { n: string }
           event Tick { at: datetime }
           event Beat { at: datetime }
         }}
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        api Api from M
+        api Api with scaffoldApi(of: M)
         deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
         timerSource cronTs { for: Tick, cron: "0 2 * * *" }
         timerSource everyTs { for: Beat, every: 15s }
@@ -88,11 +88,11 @@ describe("timerSource IR validation", () => {
   it("loom.timer-event-shape: rejects a for-event emitted by domain logic", async () => {
     const src = `
       system S {
-        subdomain M { context C {
+        subdomain M { context C with scaffoldHandlers {
           aggregate A { n: string  create make() { emit Made { a: id } } }
           event Made { a: A id }
           channel Ch { carries: Made }
-          workflow W eventSourced {
+          workflow W persistedAs: eventLog {
             a: A id
             on(m: Made) by m.a { emit Made { a: m.a } }
             apply(m: Made) { a := m.a }
@@ -100,7 +100,7 @@ describe("timerSource IR validation", () => {
         }}
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        api Api from M
+        api Api with scaffoldApi(of: M)
         deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
         timerSource t { for: Made, cron: "*/5 * * * *" }
       }
@@ -114,13 +114,13 @@ describe("timerSource IR validation", () => {
   it("loom.timer-event-shape: warns when the tick has no `at: datetime`", async () => {
     const src = `
       system S {
-        subdomain M { context C {
+        subdomain M { context C with scaffoldHandlers {
           aggregate A { n: string }
           event NoAt { note: string }
         }}
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        api Api from M
+        api Api with scaffoldApi(of: M)
         deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
         timerSource t { for: NoAt, cron: "*/5 * * * *" }
       }
@@ -135,12 +135,12 @@ describe("timerSource IR validation", () => {
     // A react-only deployable hosts no context with a state resource → no owner.
     const src = `
       system S {
-        subdomain M { context C {
+        subdomain M { context C with scaffoldHandlers {
           aggregate A { n: string }
           event Tick { at: datetime }
         }}
         storage pg { type: postgres }
-        api Api from M
+        api Api with scaffoldApi(of: M)
         ui Web with scaffold(subdomains: [M]) { }
         deployable web { platform: web design: mantine, targets: Api, serves: Web, port: 3000 }
         timerSource t { for: Tick, cron: "*/5 * * * *" }
@@ -153,13 +153,13 @@ describe("timerSource IR validation", () => {
   it("loom.timer-source-unbound: warns when no workflow reacts to the tick", async () => {
     const src = `
       system S {
-        subdomain M { context C {
+        subdomain M { context C with scaffoldHandlers {
           aggregate A { n: string }
           event Orphan { at: datetime }
         }}
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        api Api from M
+        api Api with scaffoldApi(of: M)
         deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
         timerSource orphan { for: Orphan, cron: "@daily" }
       }
@@ -191,8 +191,8 @@ describe("timerSource IR validation", () => {
       resource billState { for: Billing, kind: state, use: pg }
       timerSource t { for: Tick, every: 30s }
       ${channel ? "channelSource tb { for: Ticks, use: bus }" : ""}
-      deployable up { platform: node contexts: [Clock] dataSources: [clockState] ${channel ? "channels: [tb]" : ""} port: 3000 }
-      deployable down { platform: python contexts: [Billing] dataSources: [billState] ${channel ? "channels: [tb]" : ""} port: 3001 }
+      deployable up { platform: node contexts: [Clock] dataSources: [clockState] ${channel ? "channels: [tb]" : ""} port: 3000  serves: none }
+      deployable down { platform: python contexts: [Billing] dataSources: [billState] ${channel ? "channels: [tb]" : ""} port: 3001  serves: none }
     }
   `;
 
@@ -212,10 +212,10 @@ describe("timerSource IR validation", () => {
   it("does not fire timer diagnostics on a timer-free system", async () => {
     const src = `
       system S {
-        subdomain M { context C { aggregate A { n: string } }}
+        subdomain M { context C with scaffoldHandlers { aggregate A { n: string } }}
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        api Api from M
+        api Api with scaffoldApi(of: M)
         deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
       }
     `;

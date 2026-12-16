@@ -19,12 +19,12 @@ system Probe {
         function siblings(): bool = tags.any(t => t == "a") && tags.any(t => t == "b")
       }
       repository Orders for Order {}
-      retrieval ByOff(offset: string) of Order { where: region == offset }
+      retrieval ByOff(offset: string) of Order { where region == offset }
       retrieval ByLim(limit: int, offset: string) of Order {
-        where: qty == limit && region == offset
+        where qty == limit && region == offset
         sort: [qty asc]
       }
-      retrieval Plain(r: string) of Order { where: region == r }
+      retrieval Plain(r: string) of Order { where region == r }
       criterion InReg(limit: string) of Order = region == limit
       retrieval Reified(offset: string) of Order = InReg(offset)
     }

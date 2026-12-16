@@ -284,7 +284,8 @@ system Acme {
     dataSources: [ordersState]
     port: 8080
     auth: required
-  }
+    serves: none
+}
 }
 ```
 
@@ -1361,7 +1362,7 @@ field (`loom.field-mask-on-value-object` — a value has no read boundary of its
 own; mask the field that holds it).
 
 A declared `response <Agg>Response` (or `<Part>Response`) record — the read
-contract `scaffoldHandlers` and `api X from <Subdomain>` splice, or one written
+contract `scaffoldHandlers` splices, or one written
 by hand — takes its masks from the aggregate: each record field the aggregate
 masks (a `mask unless` field, or a `derived` the taint marks) renders nullable
 and redacts under the same predicate, so a record can never drop a mask.  A
@@ -1826,7 +1827,8 @@ development login, never a production one.
 system Desk {
   user { id: string  role: string  permissions: string[] }
   // … no auth { oidc } block
-  deployable api { platform: dotnet  contexts: [Tickets]  dataSources: [ticketState]  port: 8080  auth: required }
+  deployable api { platform: dotnet  contexts: [Tickets]  dataSources: [ticketState]  port: 8080  auth: required   serves: none
+}
 }
 ```
 

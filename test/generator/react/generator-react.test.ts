@@ -325,7 +325,8 @@ describe("react generator", () => {
           ui WebApp with scaffold(subdomains: [M]) { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
-          deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+          deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+}
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
       `,
@@ -360,12 +361,12 @@ describe("react generator", () => {
     const buildSrc = (page: string): string => `
         system Acme {
           subdomain Sales {
-            context S {
+            context S with scaffoldHandlers {
               aggregate Order { name: string }
               repository Orders for Order { }
             }
           }
-          api SalesApi from Sales
+          api SalesApi with scaffoldApi(of: Sales)
           ui WebApp with scaffold(subdomains: [Sales]) {
             api Sales: SalesApi
             ${page}
@@ -468,7 +469,8 @@ describe("react generator", () => {
           ui WebApp with scaffold(subdomains: [M]) { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
-          deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080 }
+          deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: none
+}
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
       `,
@@ -706,7 +708,8 @@ describe("react generator", () => {
           ui WebApp with scaffold(subdomains: [M]) { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
-          deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080 }
+          deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: none
+}
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           test e2e "bad" against web {
             ui.workflows.doesNotExist({})
@@ -821,7 +824,8 @@ describe("react generator", () => {
             ui WebApp with scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
-            deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080 }
+            deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: none
+}
             deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }
         `,
@@ -849,7 +853,8 @@ describe("react generator", () => {
             ui WebApp with scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
-            deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080 }
+            deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: none
+}
             deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }
         `,
@@ -882,7 +887,8 @@ describe("react generator", () => {
             ui WebApp with scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource catalogState { for: Catalog, kind: state, use: loomDb }
-            deployable api { platform: dotnet, contexts: [Catalog], dataSources: [catalogState], port: 8080 }
+            deployable api { platform: dotnet, contexts: [Catalog], dataSources: [catalogState], port: 8080, serves: none
+}
             deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }
         `,
@@ -917,7 +923,8 @@ describe("react generator", () => {
             ui WebApp with scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource acctState { for: Acct, kind: state, use: loomDb }
-            deployable api { platform: dotnet, contexts: [Acct], dataSources: [acctState], port: 8080 }
+            deployable api { platform: dotnet, contexts: [Acct], dataSources: [acctState], port: 8080, serves: none
+}
             deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
           }
         `,

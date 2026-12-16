@@ -12,10 +12,10 @@ import { buildLoomModelUnchecked } from "../../_helpers/ir.js";
 
 const model = (storageType: string, deployables: string) => `
 system S {
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { label: string }
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   storage other { type: postgres }
   storage hot { type: ${storageType} }
@@ -35,7 +35,7 @@ async function cacheCodes(source: string): Promise<string[]> {
 const api = (ds: string) =>
   `deployable api { platform: node, contexts: [C], dataSources: [${ds}], serves: A, port: 3000 }`;
 const worker = (ds: string) =>
-  `deployable worker { platform: python, contexts: [C], dataSources: [${ds}], port: 3001 }`;
+  `deployable worker { platform: python, contexts: [C], dataSources: [${ds}], port: 3001, serves: none }`;
 
 describe("cache topology", () => {
   it("refuses a writer on the cache's database that does not list the cache", async () => {

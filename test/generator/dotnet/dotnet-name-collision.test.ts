@@ -38,7 +38,7 @@ function system(aggregateBody: string, platform = "dotnet", contextExtras = ""):
   return `
     system Coll {
       subdomain Core {
-        context Tracking {
+        context Tracking with scaffoldHandlers {
           ${contextExtras}
           aggregate Issue {
             ${aggregateBody}
@@ -46,7 +46,7 @@ function system(aggregateBody: string, platform = "dotnet", contextExtras = ""):
           repository Issues for Issue { }
         }
       }
-      api TrackingApi from Core
+      api TrackingApi with scaffoldApi(of: Core)
       storage primary { type: postgres }
       resource appState { for: Tracking, kind: state, use: primary }
       deployable api {
@@ -115,7 +115,7 @@ describe("loom.dotnet-name-collision", () => {
         }`,
         "dotnet",
         `enum Kind { Bug, Feature }
-         valueobject Cost { amount: int currency: string }`,
+         valueObject Cost { amount: int currency: string }`,
       ),
     );
     expect(diags).toEqual([]);
@@ -162,9 +162,9 @@ describe("loom.dotnet-name-collision", () => {
           emit Filed { amount: amount }
         }`,
         "dotnet",
-        `valueobject Amount { scale: int }
-         valueobject Total { n: int }
-         valueobject Scale { n: int }
+        `valueObject Amount { scale: int }
+         valueObject Total { n: int }
+         valueObject Scale { n: int }
          event Filed { amount: decimal }`,
       ),
     );
@@ -175,7 +175,7 @@ describe("loom.dotnet-name-collision", () => {
     const source = `
       system Coll {
         subdomain Core {
-          context Tracking {
+          context Tracking with scaffoldHandlers {
             aggregate Issue {
               title: string
               contains comments: Comment[]
@@ -187,7 +187,7 @@ describe("loom.dotnet-name-collision", () => {
             repository Issues for Issue { }
           }
         }
-        api TrackingApi from Core
+        api TrackingApi with scaffoldApi(of: Core)
         storage primary { type: postgres }
         resource appState { for: Tracking, kind: state, use: primary }
         deployable api {

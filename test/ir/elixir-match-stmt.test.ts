@@ -11,7 +11,7 @@ const CODE = "loom.elixir-match-stmt-unsupported";
 const shop = (members: string, platform = "elixir") => `
 system Shop {
   subdomain D {
-    context Sales {
+    context Sales with scaffoldHandlers {
       error Rejected { reason: string }
       payload Receipt { code: string }
       payload Paid { amount: int }
@@ -41,7 +41,7 @@ system Shop {
       ${members}
     }
   }
-  api A from D { httpStatus Rejected -> 409 }
+  api A with scaffoldApi(of: D) { httpStatus Rejected -> 409 }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
@@ -165,7 +165,7 @@ describe("loom.elixir-match-stmt-unsupported — the refused sub-shapes", () => 
     const src = shop(`
       event Tick { orderId: Order id, note: string? }
       event Ran { orderId: Order id }
-      workflow Run eventSourced {
+      workflow Run persistedAs: eventLog {
         orderId: Order id
         count: int
         create(t: Tick) by t.orderId {

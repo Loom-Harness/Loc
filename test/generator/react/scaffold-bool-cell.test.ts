@@ -17,7 +17,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Acme {
   subdomain People {
-    context P {
+    context P with scaffoldHandlers {
       aggregate Engineer {
         handle: string
         onCall: bool
@@ -25,7 +25,7 @@ system Acme {
       repository Engineers for Engineer { }
     }
   }
-  api PeopleApi from People
+  api PeopleApi with scaffoldApi(of: People)
   ui WebApp with scaffold(subdomains: [People]) {
     api People: PeopleApi
   }

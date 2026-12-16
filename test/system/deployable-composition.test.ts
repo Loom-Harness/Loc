@@ -29,12 +29,12 @@ async function parse(source: string) {
 
 const SALES_DOMAIN = `
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Customer { name: string }
       repository Customers for Customer { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
 `;
 
 describe("deployable composition (serves + ui-compose)", () => {
@@ -59,7 +59,7 @@ describe("deployable composition (serves + ui-compose)", () => {
         system S {
           ${SALES_DOMAIN}
           ui WebApp { page X { route: "/x" body: Heading { "hi" } } }
-          deployable api { platform: node, contexts: [Orders], port: 3000 }
+          deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
           deployable webApp {
             platform: web
             design: mantine
@@ -130,6 +130,7 @@ describe("deployable composition (serves + ui-compose)", () => {
             platform: node
             contexts: [Orders]
             port: 3000
+          serves: none
           }
           deployable webApp {
             platform: web
@@ -211,10 +212,10 @@ describe("deployable composition (serves + ui-compose)", () => {
     it("flags missing binding when only some params are bound", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context C { } }
-          subdomain Marketing { context C { } }
-          api SalesApi from Sales
-          api MktgApi from Marketing
+          subdomain Sales { context C with scaffoldHandlers { } }
+          subdomain Marketing { context C with scaffoldHandlers { } }
+          api SalesApi with scaffoldApi(of: Sales)
+          api MktgApi with scaffoldApi(of: Marketing)
           ui WebApp {
             api Sales: SalesApi
             api Mktg:  MktgApi
@@ -277,10 +278,10 @@ describe("deployable composition (serves + ui-compose)", () => {
     it("two params from two different backends — fully bound", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context Orders { aggregate Customer { name: string } } }
-          subdomain Marketing { context Campaigns { aggregate Campaign { name: string } } }
-          api SalesApi from Sales
-          api MktgApi from Marketing
+          subdomain Sales { context Orders with scaffoldHandlers { aggregate Customer { name: string } } }
+          subdomain Marketing { context Campaigns with scaffoldHandlers { aggregate Campaign { name: string } } }
+          api SalesApi with scaffoldApi(of: Sales)
+          api MktgApi with scaffoldApi(of: Marketing)
           ui WebApp {
             api Sales: SalesApi
             api Mktg:  MktgApi
@@ -315,7 +316,8 @@ describe("deployable composition (serves + ui-compose)", () => {
         system S {
           subdomain M { context C { } }
           ui WebApp { page X { route: "/x" body: Heading { "hi" } } }
-          deployable api { platform: node, contexts: [C], port: 3000 }
+          deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
           deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
         }
       `);

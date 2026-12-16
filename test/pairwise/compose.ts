@@ -256,7 +256,7 @@ export function composeSource(c: SourceCase): string {
   if (tenancy) L.push("  tenancy by user.tenantId of Org");
   L.push("  subdomain Core {");
   if (authz === "mask") L.push("    permissions { unmask }");
-  L.push("    context Main {");
+  L.push("    context Main with scaffoldHandlers {");
   if (shape === "eventLog") {
     L.push(
       "      event Opened { thing: Thing id, label: string }",
@@ -277,7 +277,7 @@ export function composeSource(c: SourceCase): string {
     // from the subject's — an event-sourced subject's context owns an
     // `eventLog` resource, and a registry is never event-sourced.
     L.push(
-      "    context Registry {",
+      "    context Registry with scaffoldHandlers {",
       `      aggregate Org with crudish {`,
       "        name: string",
       "      }",
@@ -288,7 +288,7 @@ export function composeSource(c: SourceCase): string {
     );
   }
   L.push("  }");
-  L.push("  api MainApi from Core");
+  L.push("  api MainApi with scaffoldApi(of: Core)");
   L.push("  storage primary { type: postgres }");
   L.push(`  resource mainState { for: Main, kind: ${truthKind}, use: primary }`);
   const baseState = needsBaseStateResource(shape, inh);

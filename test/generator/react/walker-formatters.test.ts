@@ -32,7 +32,8 @@ function pageWithBody(body: string): string {
       }
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
-      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+}
       deployable web {
         platform: web
         design: mantine
@@ -112,7 +113,8 @@ describe("formatter primitives", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -140,7 +142,7 @@ describe("formatter primitives", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Core {
-          context Shop {
+          context Shop with scaffoldHandlers {
             aggregate Invoice with crudish {
               label: string
               total: money
@@ -149,7 +151,7 @@ describe("formatter primitives", () => {
             repository Invoices for Invoice { }
           }
         }
-        api ShopApi from Core
+        api ShopApi with scaffoldApi(of: Core)
         ui WebApp with scaffold(aggregates: [Invoice]) {
           api Shop: ShopApi
         }
@@ -190,7 +192,8 @@ describe("formatter primitives", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine

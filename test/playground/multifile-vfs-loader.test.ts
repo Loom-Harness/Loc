@@ -48,11 +48,12 @@ describe("playground project loader (VFS-backed)", () => {
         import "./orders.ddd"
         system Shop {
           subdomain M { }
-          deployable api { platform: node, contexts: [Orders] }
+          deployable api { platform: node, contexts: [Orders], serves: none
+}
         }
       `,
       "/workspace/shared/money.ddd": `
-        valueobject Cost {
+        valueObject Cost {
           amount: decimal
           currency: string
         }
@@ -131,7 +132,7 @@ describe("playground project loader (VFS-backed)", () => {
         context B { }
       `,
       "/workspace/shared.ddd": `
-        valueobject Shared { v: int }
+        valueObject Shared { v: int }
       `,
     });
     const { all } = await loadProjectFromVfs("/workspace/main.ddd", services.shared, vfs);
@@ -148,7 +149,7 @@ describe("playground project loader (VFS-backed)", () => {
         context X { }
       `,
       "/workspace/shared.ddd": `
-        valueobject Cost { amount: decimal }
+        valueObject Cost { amount: decimal }
       `,
     });
     const { all } = await loadProjectFromVfs("/workspace/sub/main.ddd", services.shared, vfs);
@@ -178,7 +179,7 @@ describe("playground project loader (VFS-backed)", () => {
         import "./shared/money.ddd"
         system Tiny {
           subdomain M {
-            context Catalog {
+            context Catalog with scaffoldHandlers {
               aggregate Product {
                 sku: string
                 price: Cost
@@ -189,12 +190,12 @@ describe("playground project loader (VFS-backed)", () => {
           }
           storage pg { type: postgres }
           resource catalogState { for: Catalog, kind: state, use: pg }
-          api CatalogApi from M
+          api CatalogApi with scaffoldApi(of: M)
           deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: CatalogApi }
         }
       `,
       "/workspace/shared/money.ddd": `
-        valueobject Cost {
+        valueObject Cost {
           amount: decimal
           currency: string
         }

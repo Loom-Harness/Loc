@@ -160,7 +160,14 @@ export type TypeIR =
        *  Absent on a `bytes` the validator refuses for having none. */
       max?: number;
     }
-  | { kind: "id"; targetName: string }
+  | {
+      kind: "id";
+      targetName: string;
+      /** The field declared `unchecked`: no save-time existence check, no
+       *  foreign key, and following the id yields `X?`.  Carried on the type
+       *  so every consumer of the reference reads one answer. */
+      unchecked?: true;
+    }
   | { kind: "enum"; name: string }
   | { kind: "valueobject"; name: string }
   /** A named record: an aggregate, an entity part, a workflow's state, a
@@ -179,7 +186,7 @@ export type TypeIR =
    *  DTO; `provenanced` renders structurally. */
   | { kind: "genericInstance"; ctor: GenericCtorName; arg: TypeIR }
   /** Discriminated union (payload-transport-layer.md, P4) — both the named
-   *  form (`payload Foo = A | B`) and the anonymous `or` form (`A or B` in any
+   *  form (`payload Foo = A or B`) and the anonymous `or` form (`A or B` in any
    *  type position) lower to this.  `variants` is the source-order variant
    *  list, each a distinct carrier type; identity is structural on the
    *  variant *set* (associative-commutative — see `unionVariantKey`), so

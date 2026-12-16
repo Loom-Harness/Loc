@@ -26,7 +26,7 @@ system Ledger {
     repository Accounts for Account { }
     event Opened { account: Account id, ref: Owner id }
     event Paid { ref: Owner id, amount: int }
-    workflow Tally eventSourced {
+    workflow Tally persistedAs: eventLog {
       ownerId: Owner id
       count: int
       apply(paid: Paid) { ${wfApplier} }
@@ -35,7 +35,8 @@ system Ledger {
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
   resource st { for: Accounts, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Accounts]  dataSources: [accountsLog, st]  port: 4000 }
+  deployable d { platform: node  contexts: [Accounts]  dataSources: [accountsLog, st]  port: 4000   serves: none
+}
 }`;
 
 async function impure(source: string): Promise<string[]> {

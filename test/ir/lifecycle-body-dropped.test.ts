@@ -34,14 +34,14 @@ system P {
   subdomain D {
     context Orders {
       enum Priority { low  high }
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
 ${agg}
       repository Orders for Order
     }
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] auth: required port: 3000 }
+  deployable d { platform: node contexts: [Orders] dataSources: [st] auth: required port: 3000  serves: none }
 }
 `;
 
@@ -56,7 +56,7 @@ system P {
   subdomain D {
     context Orders {
       enum Priority { low  high }
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
 ${agg}
       repository Orders for Order
       policy { read Order requires true }
@@ -64,7 +64,7 @@ ${agg}
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] auth: required port: 3000 }
+  deployable d { platform: node contexts: [Orders] dataSources: [st] auth: required port: 3000  serves: none }
 }
 `;
 

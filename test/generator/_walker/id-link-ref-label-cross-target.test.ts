@@ -51,7 +51,7 @@ const displaySystem = (target: string): string => `
     ui WebApp with scaffold(subdomains: [Core]) { ${frameworkClause(target)} }
     storage primary { type: postgres }
     resource appState { for: Projects, kind: state, use: primary }
-    deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000 }
+    deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: none }
     deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp, port: 3001 }
   }
 `;
@@ -76,7 +76,7 @@ const noDisplaySystem = (target: string): string => `
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
     deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp, port: 3001 }
   }
 `;

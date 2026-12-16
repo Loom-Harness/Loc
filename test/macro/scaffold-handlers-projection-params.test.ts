@@ -18,7 +18,10 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const BASE = readFileSync("test/fixtures/corpus/projection-params.ddd", "utf8")
   .replace("__PLATFORM__", platformSource("node"))
   .replace("context Runs {", "context Runs with scaffoldHandlers {")
-  .replace("api RunsApi from Matching", "api RunsApi with scaffoldApi(of: Matching)");
+  .replace(
+    "api RunsApi with scaffoldApi(of: Matching)",
+    "api RunsApi with scaffoldApi(of: Matching)",
+  );
 
 // `Qualifying` as the fixture declares it names fields and a non-aggregate
 // `select`: the route answers rows while a body read of it is one row, so no

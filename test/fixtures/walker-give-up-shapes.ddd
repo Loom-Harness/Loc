@@ -57,7 +57,7 @@
 // something to fail to bind to, and nothing here varies with it.
 system WalkerGiveUpShapes {
   subdomain Work {
-    context Ops {
+    context Ops with scaffoldHandlers {
       aggregate Job with crudish {
         name: string
         note: string?
@@ -79,7 +79,7 @@ system WalkerGiveUpShapes {
     }
   }
 
-  api OpsApi from Work
+  api OpsApi with scaffoldApi(of: Work)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable d {

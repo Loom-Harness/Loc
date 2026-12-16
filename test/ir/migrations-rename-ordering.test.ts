@@ -14,12 +14,12 @@ import { recordChain } from "../_helpers/generate.js";
 // ---------------------------------------------------------------------------
 
 const V1 = `
-system Staffing { subdomain HR { context People {
+system Staffing { subdomain HR { context People with scaffoldHandlers {
   enum Grade { junior, senior }
-  valueobject Address { street: string  city: string }
+  valueObject Address { street: string  city: string }
   aggregate Employee with crudish { name: string  grade: Grade  home: Address?  tags: string[]?  unique (name) }
   repository Employees for Employee { } } }
-  api HrApi from HR  storage primary { type: postgres }
+  api HrApi with scaffoldApi(of: HR)  storage primary { type: postgres }
   resource peopleState { for: People, kind: state, use: primary }
   deployable dpy { platform: python contexts: [People] dataSources: [peopleState] serves: HrApi port: 4002 } }
 `;

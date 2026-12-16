@@ -13,7 +13,7 @@ const SRC = `
     aggregate Customer { active: bool  region: string  name: string }
     repository Customers for Customer { }
     criterion InRegion(rgn: string) of Customer = region == rgn
-    retrieval ByRegion(rgn: string) of Customer { where: InRegion(rgn) sort: [name asc] }
+    retrieval ByRegion(rgn: string) of Customer { where InRegion(rgn) sort: [name asc] }
   }
 `;
 
@@ -43,17 +43,17 @@ const PRINCIPAL_SYS = `
 system Tenancy {
   user { id: guid  tenantId: string }
   subdomain Core {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       aggregate Account {
         tenantId: string
         balance: int
       }
       repository Accounts for Account { }
       criterion MyTenant of Account = tenantId == currentUser.tenantId
-      retrieval MineRich(min: int) of Account { where: MyTenant sort: [balance desc] }
+      retrieval MineRich(min: int) of Account { where MyTenant sort: [balance desc] }
     }
   }
-  api LedgerApi from Core
+  api LedgerApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
   deployable api {

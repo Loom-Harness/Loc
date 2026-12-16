@@ -32,8 +32,8 @@ const CODE = "loom.unconstructible-server-field";
 const SYS = (field: string) => `
 system Acct {
   subdomain S {
-    context C {
-      valueobject Cost { amount: money  currency: string }
+    context C with scaffoldHandlers {
+      valueObject Cost { amount: money  currency: string }
       enum Tier { Free, Paid }
       aggregate Account with crudish {
         email: string
@@ -41,7 +41,7 @@ system Acct {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }

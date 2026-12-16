@@ -63,13 +63,13 @@ const PLATFORMS = [
 const SYS = (platform: string, aggHeader: string, projection: string, extra = "") => `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       ${aggHeader}
       repository Orders for Order { }
       ${projection}
     }
   }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   ${extra}
@@ -182,7 +182,7 @@ describe("column-less direct-table projection source", () => {
     const src = `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       abstract aggregate Payment inheritanceUsing: ownTable { amount: int }
       aggregate CardPayment extends Payment { last4: string }
       repository Payments for Payment { }
@@ -194,7 +194,7 @@ system S {
       }
     }
   }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
@@ -216,7 +216,7 @@ system S {
   user { id: guid  org: string }
   tenancy by user.org of Tenant
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Tenant with tenantRegistry, crudish { slug: string }
       aggregate Order shape: document, with tenantOwned, crudish { code: string  total: int }
       repository Tenants for Tenant { }
@@ -229,7 +229,7 @@ system S {
       policy { write Tenant requires currentUser.isSystem }
     }
   }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required }
@@ -251,7 +251,7 @@ system S {
     const src = `
 system S {
   subdomain Sales {
-    context Orders with scaffoldDashboard {
+    context Orders with scaffoldHandlers, scaffoldDashboard {
       event OrderPlaced { total: int }
       aggregate Relational { total: int  createdAt: datetime }
       aggregate Doc shape: document, with crudish { total: int  createdAt: datetime }
@@ -265,7 +265,7 @@ system S {
       repository Streameds for Streamed { }
     }
   }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   resource es { for: Orders, kind: eventLog, use: pg }

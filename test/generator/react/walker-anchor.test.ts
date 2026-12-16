@@ -27,7 +27,8 @@ describe("Anchor primitive", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -56,7 +57,8 @@ describe("Anchor primitive", () => {
             body:  Anchor { "Bare link" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -81,7 +83,8 @@ describe("Anchor primitive", () => {
             body:  Anchor { "Profile", to: slug }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine
@@ -114,7 +117,8 @@ describe("Anchor primitive", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web {
           platform: web
           design: mantine

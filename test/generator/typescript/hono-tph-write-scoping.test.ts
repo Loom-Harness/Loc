@@ -42,6 +42,7 @@ async function gen(contextSrc: string): Promise<Map<string, string>> {
         contexts: [Fleet]
         dataSources: [fleetState]
         port: 3000
+      serves: none
       }
     }
   `);

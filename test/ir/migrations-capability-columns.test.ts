@@ -32,7 +32,7 @@ system Bank {
       repository Accounts for Account { }
     }
   }
-  deployable api { platform: node, contexts: [Accounts], port: 3000${opts.tenancy || opts.auth ? ", auth: required" : ""} }
+  deployable api { platform: node, contexts: [Accounts], port: 3000${opts.tenancy || opts.auth ? ", auth: required" : ""}, serves: none }
 }
 `;
 }
@@ -79,7 +79,7 @@ describe("a capability added to a populated table", () => {
   it("softDeletable: a declared backfill block still wins over the capability default", async () => {
     const steps = await evolve(
       src("with crudish"),
-      `${src("with softDeletable, crudish")}\nmigration "soft" { Account.isDeleted = true }`,
+      `${src("with softDeletable, crudish")}\nmigration "soft" { Account.isDeleted := true }`,
     );
     // A constant block value rides the same add-WITH-DEFAULT pair, carrying the
     // block's value instead of the capability's.
@@ -130,7 +130,7 @@ describe("a capability added to a populated table", () => {
 const tph = (latheKey: boolean): string => `
 system Shop {
   subdomain Floor {
-    context Floor {
+    context Floor with scaffoldHandlers {
       abstract aggregate Machine inheritanceUsing: sharedTable {
         serial: string
         unique (serial)
@@ -144,7 +144,7 @@ system Shop {
       repository Presses for Press { }
     }
   }
-  api FloorApi from Floor
+  api FloorApi with scaffoldApi(of: Floor)
   storage pg { type: postgres }
   resource st { for: Floor, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents, contexts: [Floor], dataSources: [st], serves: FloorApi, port: 4000 }

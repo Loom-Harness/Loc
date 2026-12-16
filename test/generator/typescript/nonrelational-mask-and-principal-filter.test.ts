@@ -47,7 +47,7 @@ system MaskShape {
   user { id: string  role: string  permissions: string[] }
   subdomain Cms {
     permissions { unmask }
-    context Cms {
+    context Cms with scaffoldHandlers {
       aggregate Article ${shapeClause} {
         title: string
         secretNote: string mask unless currentUser.permissions.contains(permissions.unmask)
@@ -57,7 +57,7 @@ system MaskShape {
       repository Articles for Article { }
     }
   }
-  api CmsApi from Cms
+  api CmsApi with scaffoldApi(of: Cms)
   storage primary { type: postgres }
   resource cmsState { for: Cms, kind: __KIND__, use: primary }
   deployable d {
@@ -85,8 +85,8 @@ const EVENTLOG_SRC = maskSource(
 )
   .replace("__KIND__", "eventLog")
   .replace(
-    "    context Cms {",
-    `    context Cms {
+    "    context Cms with scaffoldHandlers {",
+    `    context Cms with scaffoldHandlers {
       event Opened { article: Article id, title: string, secretNote: string }
       event Bumped { article: Article id }`,
   );
@@ -97,7 +97,7 @@ const MIKRO_DOC_SRC = `
 system TenancyDocMikro {
   user { id: guid  tenantId: string }
   subdomain Core {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       aggregate Account shape: document, with crudish {
         tenantId: string
         balance: int
@@ -106,7 +106,7 @@ system TenancyDocMikro {
       repository Accounts for Account { }
     }
   }
-  api LedgerApi from Core
+  api LedgerApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
   deployable d {

@@ -21,7 +21,7 @@ import { buildLoomModel, generateSystemFilesOnBackends } from "../_helpers/index
 const FIXTURE = `
 system Demo {
   subdomain Projects {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate Project with crudish {
         name: string
         description: string?
@@ -31,7 +31,7 @@ system Demo {
       repository ProjectRepo for Project { }
     }
   }
-  api ProjectsApi from Projects
+  api ProjectsApi with scaffoldApi(of: Projects)
   deployable honoApi    { platform: node            contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 3000 }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }

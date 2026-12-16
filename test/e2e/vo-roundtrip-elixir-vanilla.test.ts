@@ -104,10 +104,10 @@ function isListening(raw: string): boolean {
 // an invariant, so its validating constructor runs over the canonical value.
 const FIXTURE_DDD = `system VoRoundTrip {
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
       enum Grade { Gold, Silver }
-      valueobject Cost { amount: int  currency: string }
-      valueobject Tag {
+      valueObject Cost { amount: int  currency: string }
+      valueObject Tag {
         label: string
         grade: Grade
         weight: decimal
@@ -126,7 +126,7 @@ const FIXTURE_DDD = `system VoRoundTrip {
       repository Invoices for Invoice { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {

@@ -19,11 +19,11 @@ import { parseString } from "../../_helpers/parse.js";
 const wrap = (body: string) => `
   system S {
     subdomain Sales {
-      context Cat {
+      context Cat with scaffoldHandlers {
         ${body}
       }
     }
-    api CatApi from Sales
+    api CatApi with scaffoldApi(of: Sales)
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
     deployable api { platform: node contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
@@ -67,7 +67,7 @@ describe("validation-message catalog — what it collects", () => {
 
   it("collects a value-object invariant (the `<Vo>Request` validator shape)", async () => {
     const catalog = await catalogOf(`
-      valueobject Sku {
+      valueObject Sku {
         code: string
         invariant skuCodeLength: code.length >= 3
       }

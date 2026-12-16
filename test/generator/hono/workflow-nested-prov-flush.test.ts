@@ -13,7 +13,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const model = `
 system OrderingSystem {
   subdomain Ordering {
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       aggregate Order {
         reference: string
         total: int provenanced
@@ -23,7 +23,7 @@ system OrderingSystem {
       repository Orders for Order
       criterion RefIs(r: string) of Order = reference == r
       retrieval ByRef(r: string) of Order {
-        where: RefIs(r)
+        where RefIs(r)
       }
       workflow repriceAll transactional {
         create(ref: string, price: int) {
@@ -44,7 +44,7 @@ system OrderingSystem {
       }
     }
   }
-  api OrderingApi from Ordering
+  api OrderingApi with scaffoldApi(of: Ordering)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable d { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 4000 serves: OrderingApi }

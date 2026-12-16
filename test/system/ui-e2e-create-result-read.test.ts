@@ -32,7 +32,7 @@ async function locatorErrors(source: string): Promise<string[]> {
 const src = (assertions: string): string => `
 system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       // \`with crudish\` is load-bearing, not decoration: without a canonical
       // create the backends mount no \`POST /api/orders\`, the scaffold's
       // \`dropNonConstructibleNewPages\` pass deletes the \`OrderNew\` page, and
@@ -49,7 +49,7 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui WebApp with scaffold(subdomains: [Sales]) {
@@ -122,7 +122,7 @@ describe("ui e2e — a create result is a readable row", () => {
     const unit = `
 system S {
   subdomain D { context C {
-    valueobject Tag { label: string }
+    valueObject Tag { label: string }
     aggregate Thing with crudish { name: string }
     repository Things for Thing { }
     test "agg" for Thing { expect("x").toHaveText("x") }

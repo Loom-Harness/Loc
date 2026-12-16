@@ -1,9 +1,9 @@
-// `api X from Module` declaration + UI `api X: Y`
+// `api X with scaffoldApi(of: Module)` declaration + UI `api X: Y`
 // parameter + walker auto-injection of React Query hooks per
 // body reference of the form `<paramName>.<aggregate>.<op>`.
 //
 // Architecture:
-//   1. system-level: `api SalesApi from Sales` declares a contract.
+//   1. system-level: `api SalesApi with scaffoldApi(of: Sales)` declares a contract.
 //   2. ui-scope:     `api Sales: SalesApi` declares a parameter with
 //                    a local handle.
 //   3. body refs:    `Sales.Customer.all.data`, `Sales.Customer.create.mutate(...)`.
@@ -32,12 +32,12 @@ describe("api binding + walker hook injection", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Sales {
-          context Orders {
+          context Orders with scaffoldHandlers {
             aggregate Customer { name: string }
             repository Customers for Customer
           }
         }
-        api SalesApi from Sales
+        api SalesApi with scaffoldApi(of: Sales)
         ui WebApp {
           api Sales: SalesApi
           page List {
@@ -67,12 +67,12 @@ describe("api binding + walker hook injection", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Sales {
-          context Orders {
+          context Orders with scaffoldHandlers {
             aggregate Customer { name: string }
             repository Customers for Customer
           }
         }
-        api SalesApi from Sales
+        api SalesApi with scaffoldApi(of: Sales)
         ui WebApp {
           api Sales: SalesApi
           page New {
@@ -103,12 +103,12 @@ describe("api binding + walker hook injection", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Sales {
-          context Orders {
+          context Orders with scaffoldHandlers {
             aggregate Customer { name: string }
             repository Customers for Customer
           }
         }
-        api SalesApi from Sales
+        api SalesApi with scaffoldApi(of: Sales)
         ui WebApp {
           api Sales: SalesApi
           page Detail(slug: string) {
@@ -138,12 +138,12 @@ describe("api binding + walker hook injection", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Sales {
-          context Orders {
+          context Orders with scaffoldHandlers {
             aggregate Customer { name: string }
             repository Customers for Customer
           }
         }
-        api SalesApi from Sales
+        api SalesApi with scaffoldApi(of: Sales)
         ui WebApp {
           api Sales: SalesApi
           page Detail {
@@ -172,12 +172,12 @@ describe("api binding + walker hook injection", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Sales {
-          context Orders {
+          context Orders with scaffoldHandlers {
             aggregate Customer { name: string }
             repository Customers for Customer
           }
         }
-        api SalesApi from Sales
+        api SalesApi with scaffoldApi(of: Sales)
         ui WebApp {
           api Sales: SalesApi
           page X {
@@ -209,12 +209,12 @@ describe("api binding + walker hook injection", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Sales {
-          context Orders {
+          context Orders with scaffoldHandlers {
             aggregate Customer { name: string }
             repository Customers for Customer
           }
         }
-        api SalesApi from Sales
+        api SalesApi with scaffoldApi(of: Sales)
         ui WebApp {
           api Sales: SalesApi
           page X {
@@ -248,13 +248,13 @@ describe("api binding + walker hook injection", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Sales {
-          context Orders with scaffoldPaged(of: WithEmail) {
+          context Orders with scaffoldHandlers, scaffoldPaged(of: WithEmail) {
             aggregate Customer { name: string  email: string }
             repository Customers for Customer
             criterion WithEmail(email: string) of Customer = this.email == email
           }
         }
-        api SalesApi with scaffoldPagedApi(of: WithEmail) from Sales
+        api SalesApi with scaffoldApi(of: Sales), scaffoldPagedApi(of: WithEmail)
         ui WebApp {
           api Sales: SalesApi
           page Lookup(email: string) {
@@ -286,13 +286,13 @@ describe("api binding + walker hook injection", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Sales {
-          context Orders with scaffoldPaged(of: Over) {
+          context Orders with scaffoldHandlers, scaffoldPaged(of: Over) {
             aggregate Customer { name: string  spend: money }
             repository Customers for Customer
             criterion Over(amount: money) of Customer = this.spend >= amount
           }
         }
-        api SalesApi with scaffoldPagedApi(of: Over) from Sales
+        api SalesApi with scaffoldApi(of: Sales), scaffoldPagedApi(of: Over)
         ui WebApp {
           api Sales: SalesApi
           page Big {
@@ -321,7 +321,8 @@ describe("api binding + walker hook injection", () => {
             body: Heading { "hi" }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
       }
     `);

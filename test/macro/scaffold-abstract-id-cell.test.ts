@@ -13,7 +13,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = (policyDecl: string) => `
   system R {
     subdomain S {
-      context C {
+      context C with scaffoldHandlers {
         ${policyDecl}
         aggregate AutoPolicy extends Policy with crudish { plate: string }
         aggregate Claim with crudish { policy: Policy id  amount: int }
@@ -21,7 +21,7 @@ const SRC = (policyDecl: string) => `
         repository AutoPolicies for AutoPolicy { }
       }
     }
-    api A from S
+    api A with scaffoldApi(of: S)
     ui W with scaffold(subdomains: [S]) { api S: A }
   }
 `;

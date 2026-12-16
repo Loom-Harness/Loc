@@ -97,14 +97,14 @@ describe("frontend read hooks target a served route", () => {
   const FIXTURE = (apiMacro: string): string => `
 system P {
   subdomain S {
-    context C with scaffoldPaged(of: MyThings) {
+    context C with scaffoldHandlers, scaffoldPaged(of: MyThings) {
       aggregate Thing with crudish { name: string  owner: string  rank: int }
       criterion OwnedBy(o: string) of Thing = owner == o
-      retrieval MyThings(o: string) of Thing { where: OwnedBy(o)  sort: [rank desc] }
+      retrieval MyThings(o: string) of Thing { where OwnedBy(o)  sort: [rank desc] }
       repository Things for Thing { }
     }
   }
-  api PApi${apiMacro} from S { }
+  api PApi with scaffoldApi(of: S)${apiMacro}
   ui WebApp with scaffold(subdomains: [S]) { }
   storage primary { type: postgres }
   resource s { for: C, kind: state, use: primary }
@@ -113,7 +113,7 @@ system P {
 }`;
 
   it("scaffoldPaged + scaffoldPagedApi: the paged hook calls the projections route", async () => {
-    const src = FIXTURE(" with scaffoldPagedApi(of: MyThings)");
+    const src = FIXTURE(", scaffoldPagedApi(of: MyThings)");
     const files = await generateSystemFiles(src);
     const hooks = hookGets(files, "web");
     expect(hooks).toContain("/api/things/projections/my_things");
@@ -169,7 +169,7 @@ system P {
   });
 
   it("the same read is accepted once scaffoldPagedApi routes it, or on LiveView", async () => {
-    expect(await unrouted(READING(" with scaffoldPagedApi(of: MyThings)"))).toEqual([]);
+    expect(await unrouted(READING(", scaffoldPagedApi(of: MyThings)"))).toEqual([]);
     expect(await unrouted(READING("", "elixir"))).toEqual([]);
   });
 

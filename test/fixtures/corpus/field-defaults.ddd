@@ -25,7 +25,7 @@
 // every OTHER field in this fixture and wrong only here.
 system Defaults {
   subdomain Catalog {
-    context Items {
+    context Items with scaffoldHandlers {
       aggregate Item with crudish {
         name: string
         qty: int = 1
@@ -61,7 +61,7 @@ system Defaults {
       repository Items for Item { }
     }
   }
-  api ItemsApi from Catalog
+  api ItemsApi with scaffoldApi(of: Catalog)
   storage primary { type: postgres }
   resource itemsState { for: Items, kind: state, use: primary }
   deployable d {

@@ -1,4 +1,5 @@
 import { type AstNode, AstUtils } from "langium";
+import { apiCoveredSubdomain } from "../../language/api-subdomain.js";
 import { builtinsFor, contextMembers } from "../../language/builtin-libraries.js";
 import type {
   Aggregate,
@@ -371,7 +372,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   //
   // ONLY aggregates.  Widening the value-object / enum / domainService halves
   // the same way makes a user declaration project-globally SHADOW a same-named
-  // page primitive — `valueobject Money` in any context would capture the
+  // page primitive — `valueObject Money` in any context would capture the
   // `Money` walker primitive in every page body, silently, on a model that
   // validated clean before.  That is a name-precedence ruling (which wins in a
   // ui body?), not a lookup fix, and it does not belong to this recursion.
@@ -537,7 +538,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
           const agg = owner;
           const context = AstUtils.getContainerOfType(agg, isBoundedContext)?.name ?? "";
           if (step.value !== undefined) {
-            // Backfill (`Agg.field = <expr>`, M-T2.3).  The expression lowers
+            // Backfill (`Agg.field := <expr>`, M-T2.3).  The expression lowers
             // in the aggregate's scope so sibling fields resolve as
             // `this-prop` refs — the SQL renderer's column references.
             backfillIntents.push({
@@ -861,7 +862,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
       const entries = (a.statuses ?? []).map((s) => [s.error, s.code] as const);
       return {
         name: a.name,
-        sourceModule: a.source?.$refText ?? scaffoldApiSubdomain(a),
+        sourceModule: scaffoldApiSubdomain(a),
         urlStyle: a.urlStyle === "resource" ? "resource" : "literal",
         errorStatuses: Object.fromEntries(entries.filter(([n]) => !sent.has(n))),
         routeStatuses: Object.fromEntries(entries.filter(([n]) => sent.has(n))),
@@ -1385,12 +1386,13 @@ function preLowerBoundApiOperations(
 }
 
 /** The contexts of the subdomain(s) a bound api serves — the AST twin of
- *  `apiSubdomains` (`src/ir/util/api-scope.ts`): `from S` names one; an api
- *  without `from` is scoped by its own routes' target contexts' subdomains.
+ *  `apiSubdomains` (`src/ir/util/api-scope.ts`): `scaffoldApi(of: S)` names
+ *  one; an api without it is scoped by its own routes' target contexts'
+ *  subdomains.
  *  A route a macro synthesised carries an unlinked context reference, so the
  *  context is found by name. */
 function boundApiContexts(api: Api, allMembers: readonly AstNode[]): BoundedContext[] {
-  const from = api.source?.ref;
+  const from = apiCoveredSubdomain(api);
   if (from) return [...from.contexts];
   const subdomains: Subdomain[] = [];
   const visit = (members: readonly AstNode[]): void => {
@@ -1687,7 +1689,7 @@ function lowerCriterion(c: Criterion, env: Env): CriterionIR {
   };
 }
 
-/** Lower a `retrieval <Name>(params) of <T> { where: … sort: … loads: … }`
+/** Lower a `retrieval <Name>(params) of <T> { where … sort: … loads: … }`
  *  declaration to RetrievalIR.  The `where` predicate is lowered in the
  *  retrieval's own scope exactly like a criterion body (aggregate
  *  candidate binds `this` + bare field names; parameters become `param`
@@ -1780,7 +1782,7 @@ function lowerEvent(e: EventDecl, env: Env): EventIR {
  *  unified `PayloadIR`.  Two forms (the grammar `kind` token doubles as the IR
  *  discriminator in both):
  *    - record:  `payload X { … }`  → `fields`, no `variants`.
- *    - named union (P4):  `payload Foo = A | B`  → `variants` (each arm lowered
+ *    - named union (P4):  `payload Foo = A or B`  → `variants` (each arm lowered
  *      as a type atom), empty `fields`.  The variant set is canonicalized only
  *      for identity/duplicate checks; the lowered list preserves source order. */
 function lowerPayload(p: PayloadDecl, env?: Env): PayloadIR {

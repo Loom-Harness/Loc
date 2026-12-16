@@ -145,7 +145,7 @@ describe("C3 — member-call statements are validated", () => {
 describe("C4 — a file-scope value object is not callable", () => {
   it("rejects `Price(1)` when `Price` is a file-scope valueobject", async () => {
     const { errors } = await parse(`
-      valueobject Price { amount: int }
+      valueObject Price { amount: int }
       context T {
         aggregate A {
           x: int
@@ -165,7 +165,7 @@ describe("C7 — hosts:-mounted uis get api-binding validation", () => {
   const withHostedUiApiParam = (mount: string) => `
     system S {
       subdomain M { context Sales { aggregate A { x: int } repository As for A { } } }
-      api SalesApi from Sales
+      api SalesApi with scaffoldApi(of: Sales)
       ui WebApp { framework: react  api Sales: SalesApi }
       storage pg { type: postgres }
       resource s { for: Sales, kind: state, use: pg }

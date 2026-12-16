@@ -17,7 +17,7 @@ import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends }
 const FIXTURE = `
 system NS {
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         note: string?
@@ -36,7 +36,7 @@ system NS {
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   deployable nodeApi { platform: node   contexts: [Shop] dataSources: [shopState] serves: A port: 4000 }
   storage loomDb { type: postgres }
   resource shopState { for: Shop, kind: state, use: loomDb }

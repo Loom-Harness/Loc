@@ -31,7 +31,7 @@ const isFeliz = (frontend: string): boolean => frontend === "feliz";
 const containmentSystem = (frontend: string): string => `
   system Field {
     subdomain Ops {
-      context Work {
+      context Work with scaffoldHandlers {
         aggregate Part with crudish {
           code: string
           derived display: string = code
@@ -52,7 +52,7 @@ const containmentSystem = (frontend: string): string => `
       }
     }
     ui Web with scaffold(subdomains: [Ops]) { ${isFeliz(frontend) ? "" : `framework: ${frontend} `}}
-    api OpsApi from Ops
+    api OpsApi with scaffoldApi(of: Ops)
     storage primary { type: postgres }
     resource workState { for: Work, kind: state, use: primary }
     deployable api {

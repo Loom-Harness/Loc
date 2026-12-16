@@ -22,8 +22,8 @@
 //
 system WireIngress {
   subdomain Shop {
-    context Shop {
-      valueobject Offer { price: money  note: string? }
+    context Shop with scaffoldHandlers {
+      valueObject Offer { price: money  note: string? }
       aggregate Product with crudish {
         name: string
         price: money
@@ -35,7 +35,7 @@ system WireIngress {
       repository Products for Product { }
     }
   }
-  api ShopApi from Shop
+  api ShopApi with scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable d {

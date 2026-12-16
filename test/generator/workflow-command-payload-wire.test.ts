@@ -41,7 +41,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string) => `
   system ClaimIntake {
     subdomain Claims {
-      context Claims {
+      context Claims with scaffoldHandlers {
         aggregate Cargo with crudish { code: string }
         repository Cargos for Cargo { }
         aggregate Claim with crudish {
@@ -69,7 +69,7 @@ const system = (platform: string) => `
         }
       }
     }
-    api ClaimsApi from Claims
+    api ClaimsApi with scaffoldApi(of: Claims)
     storage pg { type: postgres }
     resource claimsState { for: Claims, kind: state, use: pg }
     deployable d {
@@ -173,8 +173,8 @@ describe("a command-typed workflow create param carries a wire type (#2864 D7/T2
 const voFieldSystem = (platform: string) => `
   system VoField {
     subdomain S {
-      context S {
-        valueobject Money2 { amount: decimal  currency: string }
+      context S with scaffoldHandlers {
+        valueObject Money2 { amount: decimal  currency: string }
         aggregate Claim with crudish { total: Money2 }
         repository Claims for Claim { }
         command FileClaim { total: Money2 }
@@ -185,7 +185,7 @@ const voFieldSystem = (platform: string) => `
         }
       }
     }
-    api A from S
+    api A with scaffoldApi(of: S)
     storage pg { type: postgres }
     resource st { for: S, kind: state, use: pg }
     deployable d { platform: ${platformSource(platform)} contexts: [S] dataSources: [st] serves: A port: 4000 }

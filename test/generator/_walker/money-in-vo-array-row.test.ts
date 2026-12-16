@@ -1,4 +1,4 @@
-// A `money` cell inside a REPEATABLE ROW — `valueobject LineItem { sku: string
+// A `money` cell inside a REPEATABLE ROW — `valueObject LineItem { sku: string
 // price: money }` + `items: LineItem[]` on a form.
 //
 // A money row is a SECOND money renderer per pack: the flat field goes through
@@ -25,8 +25,8 @@ const PAGE_OF: Record<string, RegExp> = {
 const SYSTEM = (framework: string, design: string): string => `
 system S {
   subdomain D {
-    context C {
-      valueobject LineItem { sku: string  qty: int  price: money }
+    context C with scaffoldHandlers {
+      valueObject LineItem { sku: string  qty: int  price: money }
       aggregate Order with crudish {
         reference: string
         items: LineItem[]
@@ -34,7 +34,7 @@ system S {
       repository Orders for Order { }
     }
   }
-  api Api from D
+  api Api with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui W {

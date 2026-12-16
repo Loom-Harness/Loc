@@ -19,11 +19,11 @@ import { nodeFile } from "../_helpers/node-layout.js";
 const SRC = `
 system MC {
   subdomain S {
-    context Alpha {
+    context Alpha with scaffoldHandlers {
       aggregate Widget { name: string  operation rename(n: string) { name := n } }
       repository Widgets for Widget { }
     }
-    context Beta {
+    context Beta with scaffoldHandlers {
       aggregate Job persistedAs: eventLog {
         label: string
         create start() { emit Started { job: id } }
@@ -33,7 +33,7 @@ system MC {
       event Started { job: Job id }
       event Ticked { job: Job id, by: int }
       channel L { carries: [Started, Ticked]  delivery: broadcast  retention: ephemeral }
-      workflow Counter eventSourced {
+      workflow Counter persistedAs: eventLog {
         jobId: Job id
         total: int
         create(s: Started) by s.job { emit Ticked { job: s.job, by: 1 } }
@@ -42,7 +42,7 @@ system MC {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaLog { for: Beta, kind: eventLog, use: pg }

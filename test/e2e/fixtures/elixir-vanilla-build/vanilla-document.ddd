@@ -14,7 +14,7 @@
 // `mix compile --warnings-as-errors` against plain Ecto.
 system Carting {
   subdomain Sales {
-    context Carts {
+    context Carts with scaffoldHandlers {
       // A value object + an enum exercise the non-primitive (de)serialise path
       // through the jsonb blob.
       enum CartStatus { open, checkedOut }
@@ -68,7 +68,7 @@ system Carting {
       criterion CartsCheckedOutOnes of Cart = this.status == checkedOut
     }
   }
-  api CartsApi from Sales
+  api CartsApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource cartState { for: Carts, kind: state, use: pg }
   deployable api {

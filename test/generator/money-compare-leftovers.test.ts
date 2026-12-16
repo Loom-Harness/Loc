@@ -15,7 +15,7 @@ import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js"
 
 const BACKEND = (platform: string) => `
 system R {
-  subdomain S { context C {
+  subdomain S { context C with scaffoldHandlers {
     aggregate Quote {
       fee: money?
       qty: int?
@@ -59,7 +59,7 @@ system R {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000, serves: none }
 }
 `;
 
@@ -69,11 +69,11 @@ const isWeb = (framework: string): boolean => framework !== "feliz" && framework
 
 const FRONTEND = (framework: string) => `
 system U {
-  subdomain S { context C {
+  subdomain S { context C with scaffoldHandlers {
     aggregate Inv { subtotal: money }
     repository Invs for Inv { }
   } }
-  api CApi from S
+  api CApi with scaffoldApi(of: S)
   ui Web {
     ${isWeb(framework) ? `framework: ${framework}` : ""}
     page Cmp {

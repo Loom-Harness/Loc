@@ -10,7 +10,7 @@
 // placement codes are ABSENT rather than that the file is diagnostic-free.
 system AllowedPlacement {
   subdomain D {
-    context Shop {
+    context Shop with scaffoldHandlers {
       error NotAllowed { reason: string }
       aggregate Order with crudish {
         code: string
@@ -46,7 +46,7 @@ system AllowedPlacement {
         }
       }
       criterion ByCode(code: string) of Order = this.code == code
-      retrieval Coded(code: string) of Order { where: ByCode(code) }
+      retrieval Coded(code: string) of Order { where ByCode(code) }
       repository Orders for Order { }
 
       // `for` + `if let` in a workflow body — the `for-each` / `if-let`
@@ -77,7 +77,7 @@ system AllowedPlacement {
       }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
 

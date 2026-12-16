@@ -285,7 +285,7 @@ function detailFor(nd: AstNodeDescription): string | undefined {
     case "EntityPart":
       return "entity";
     case "ValueObject":
-      return "valueobject";
+      return "valueObject";
     case "EnumDecl":
       return "enum";
     case "EnumValue":

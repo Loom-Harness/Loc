@@ -46,7 +46,7 @@ system JavaReservedWords {
       // JSON wire and the stored column are not.
       enum Mode { native, plain }
 
-      valueobject Window {
+      valueObject Window {
         // A VO record component is a wire name twice over — Jackson serialises
         // it on a response, and Hibernate's JSON FormatMapper serialises the
         // record into a jsonb column on the `shape: embedded` / VO-array paths.

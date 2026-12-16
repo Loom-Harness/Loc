@@ -36,7 +36,7 @@ async function astErrors(source: string, code: string): Promise<string[]> {
 
 const PRELUDE = `
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order { code: string  derived display: string = code }
       repository Orders for Order { }
       workflow ship {
@@ -44,7 +44,7 @@ const PRELUDE = `
       }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
 `;
@@ -231,14 +231,14 @@ describe("loom.ui-page-slot-collision", () => {
       `
       system Multi {
         subdomain Sales {
-          context Orders {
+          context Orders with scaffoldHandlers {
             aggregate Product with crudish { name: string  price: money }
             aggregate Customer with crudish { name: string  email: string }
             repository Products for Product { }
             repository Customers for Customer { }
           }
         }
-        api ShopApi from Sales
+        api ShopApi with scaffoldApi(of: Sales)
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
         ui App with scaffold(aggregates: [Product, Customer]) { api Shop: ShopApi }

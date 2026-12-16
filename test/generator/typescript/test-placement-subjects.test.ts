@@ -10,8 +10,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const system = (p: { voTest?: string; svcTest?: string; ctx?: string }): string => `
 system Shop {
-  subdomain Sales { context Orders {
-    valueobject Cost { amount: decimal  currency: string  invariant amount >= 0.0  ${p.voTest ?? ""} }
+  subdomain Sales { context Orders with scaffoldHandlers {
+    valueObject Cost { amount: decimal  currency: string  invariant amount >= 0.0  ${p.voTest ?? ""} }
     aggregate Order { code: string  total: Cost }
     domainService Pricing {
       operation withTax(base: decimal): decimal { return base * 1.1 }
@@ -20,7 +20,7 @@ system Shop {
     ${p.ctx ?? ""}
     repository Orders for Order { }
   } }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }
   deployable api { platform: node contexts: [Orders] serves: ShopApi dataSources: [st] port: 8080 }

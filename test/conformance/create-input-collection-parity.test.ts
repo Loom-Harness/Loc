@@ -44,8 +44,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
  *  required one that must NOT move. */
 const FIXTURE = (platform: string) => `system S {
   subdomain D {
-    context C {
-      valueobject Leg { origin: string  dest: string }
+    context C with scaffoldHandlers {
+      valueObject Leg { origin: string  dest: string }
       aggregate Voyage with crudish {
         code: string
         legs: Leg[]
@@ -55,7 +55,7 @@ const FIXTURE = (platform: string) => `system S {
       repository Voyages for Voyage { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }

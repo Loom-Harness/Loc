@@ -41,8 +41,8 @@
 //     string ones compile.
 system OptionalValueObject {
   subdomain People {
-    context Directory {
-      valueobject Addr {
+    context Directory with scaffoldHandlers {
+      valueObject Addr {
         line1: string
         line2: string?
         city: string
@@ -60,7 +60,7 @@ system OptionalValueObject {
     }
   }
 
-  api DirectoryApi from People
+  api DirectoryApi with scaffoldApi(of: People)
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
 

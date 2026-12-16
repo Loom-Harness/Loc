@@ -255,11 +255,11 @@ describe("deny-by-default", async () => {
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
   }
   subdomain Core {
-    context Ops {
+    context Ops with scaffoldHandlers {
       aggregate Thing with crudish { name: string }
     }
   }
-  api OpsApi from Core
+  api OpsApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }
@@ -286,7 +286,7 @@ describe("an entry no caller passes", async () => {
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
   }
   subdomain Core {
-    context Ops {
+    context Ops with scaffoldHandlers {
       aggregate Thing {
         name: string
         create(name: string) { requires currentUser.role == "agent" }
@@ -294,7 +294,7 @@ describe("an entry no caller passes", async () => {
       repository Things for Thing { }
     }
   }
-  api OpsApi from Core
+  api OpsApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }

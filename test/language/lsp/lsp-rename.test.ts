@@ -176,12 +176,12 @@ describe("RenameProvider — cross-reference categories", () => {
   it("renames a value object referenced by name in a field type", async () => {
     const result = await renameAt(
       `context Sales {
-  valueobject <|>Cost { amount: int }
+  valueObject <|>Cost { amount: int }
   aggregate Order { price: Cost }
 }`,
       "Cash",
     );
-    expect(result).toContain("valueobject Cash {");
+    expect(result).toContain("valueObject Cash {");
     expect(result).toContain("price: Cash");
     expect(result).not.toMatch(/\bCost\b/);
   });
@@ -345,15 +345,16 @@ describe("RenameProvider — shadowing, prepareRename, multi-file", () => {
 });
 
 describe("RenameProvider — system-scoped declarations", () => {
-  // Deployables and subdomains (modules) are referenced through Langium
-  // cross-references (`targets:` / `against` for deployables; `api … from` for
-  // subdomains), so the index-driven default rename already rewrites every use
+  // Deployables are referenced through Langium cross-references (`targets:` /
+  // `against`), so the index-driven default rename already rewrites every use
   // site.  These pin that contract across a full `system` fixture — the one
-  // scope the member-access tests above don't reach.
+  // scope the member-access tests above don't reach.  A subdomain is named by
+  // macro arguments (`scaffoldApi(of: S)`), which are text, not references, so
+  // only its declaration renames.
   it("renames a deployable and its `targets:` + `against` references", async () => {
     const result = await renameAt(
       `system Acme {
-  subdomain Sales { context Orders { aggregate Order { total: int } } }
+  subdomain Sales { context Orders with scaffoldHandlers { aggregate Order { total: int } } }
   deployable <|>backend {
     platform: node
     contexts: [Orders]
@@ -377,16 +378,14 @@ describe("RenameProvider — system-scoped declarations", () => {
     expect(result).not.toMatch(/\bbackend\b/);
   });
 
-  it("renames a subdomain (module) and its `api … from` reference", async () => {
+  it("renames a subdomain (module) declaration", async () => {
     const result = await renameAt(
       `system Acme {
   subdomain <|>Sales { context Orders { aggregate Order { total: int } } }
-  api SalesApi from Sales
 }`,
       "Selling",
     );
     expect(result).toContain("subdomain Selling {");
-    expect(result).toContain("from Selling");
-    expect(result).not.toMatch(/\bfrom Sales\b/);
+    expect(result).not.toMatch(/\bsubdomain Sales\b/);
   });
 });

@@ -13,13 +13,13 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const WITH_TIMERS = `
 system Reaping {
   subdomain Ops {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Sweep { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       event HealthTick { at: datetime }
       channel Ticks { carries: SweepTick }
-      workflow SweepRun eventSourced {
+      workflow SweepRun persistedAs: eventLog {
         sweep: Sweep id
         firedAt: datetime
         create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }
@@ -29,7 +29,7 @@ system Reaping {
   }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api A from Ops
+  api A with scaffoldApi(of: Ops)
   deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
   timerSource sweep   { for: SweepTick, cron: "*/5 * * * *" }
   timerSource healthz { for: HealthTick, every: 15s }
@@ -38,10 +38,10 @@ system Reaping {
 
 const NO_TIMERS = `
 system Plain {
-  subdomain Ops { context Orders { aggregate Order { status: string } } }
+  subdomain Ops { context Orders with scaffoldHandlers { aggregate Order { status: string } } }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api A from Ops
+  api A with scaffoldApi(of: Ops)
   deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
 }
 `;
@@ -154,8 +154,10 @@ system T {
   resource billState { for: Billing, kind: state, use: pg }
   timerSource t { for: Tick, every: 30s }
   channelSource tb { for: Ticks, use: bus }
-  deployable up { platform: node contexts: [Clock] dataSources: [clockState] channels: [tb] port: 3000 }
-  deployable down { platform: node contexts: [Billing] dataSources: [billState] channels: [tb] port: 3001 }
+  deployable up { platform: node contexts: [Clock] dataSources: [clockState] channels: [tb] port: 3000   serves: none
+}
+  deployable down { platform: node contexts: [Billing] dataSources: [billState] channels: [tb] port: 3001   serves: none
+}
 }`;
     const files = await generateSystemFiles(src);
     const boot = files.get("up/host/boot.ts") ?? "";

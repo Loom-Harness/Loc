@@ -38,7 +38,7 @@ const BACKENDS = ["node", "python", "java", "dotnet", "elixir"] as const;
 const wrap = (ctxBody: string, platform: string, apiBody = ""): string => `
 system RP {
   subdomain D {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish {
         name: string
         operation place() { emit OrderPlaced { orderRef: id, label: name } }
@@ -49,7 +49,7 @@ system RP {
       ${ctxBody}
     }
   }
-  api A from D${apiBody ? ` {\n${apiBody}\n  }` : ""}
+  api A with scaffoldApi(of: D)${apiBody ? ` {\n${apiBody}\n  }` : ""}
   storage pg { type: postgres }
   storage files { type: s3, config: { bucket: "app-files" } }
   resource salesState { for: Sales, kind: state, use: pg }
@@ -283,11 +283,11 @@ describe("loom.resource-verb-invalid — raw verb on an in-system-bound api reso
   const apiSrc = (call: string) => `
 system AC {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string }
       repository Orders for Order { }
     }
-    context Shipping {
+    context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish { orderCode: string }
       repository Shipments for Shipment { }
       workflow fulfil {
@@ -298,13 +298,14 @@ system AC {
       }
     }
   }
-  api OrdersApi from D
+  api OrdersApi with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }
   resource orders        { for: Shipping, kind: api,   use: OrdersApi }
   deployable ordersSvc { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
-  deployable shippingSvc { platform: elixir design: coreComponents contexts: [Shipping] dataSources: [shippingState, orders] port: 4001 }
+  deployable shippingSvc { platform: elixir design: coreComponents contexts: [Shipping] dataSources: [shippingState, orders] port: 4001   serves: none
+}
 }`;
 
   it("refuses `orders.get(...)` once, naming the bound api", async () => {

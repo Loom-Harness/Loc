@@ -34,7 +34,7 @@ function sys(frontendPlatform: string, framework: string, bodyPrimitive: string)
   return `
 system FlutterGate {
   subdomain S {
-    context Shop {
+    context Shop with scaffoldHandlers {
       aggregate Product {
         name: string
         active: bool
@@ -42,7 +42,7 @@ system FlutterGate {
       repository Products for Product { }
     }
   }
-  api ShopApi from S
+  api ShopApi with scaffoldApi(of: S)
   ui MobileApp {
     framework: ${framework}
     api Shop: ShopApi

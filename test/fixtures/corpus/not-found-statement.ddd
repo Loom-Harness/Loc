@@ -13,7 +13,7 @@
 // `create` body.
 system NotFoundStatement {
   subdomain Help {
-    context Desk {
+    context Desk with scaffoldHandlers {
       aggregate Ticket with crudish {
         customer: string
         open: bool
@@ -55,7 +55,7 @@ system NotFoundStatement {
     }
   }
 
-  api DeskApi from Help {
+  api DeskApi with scaffoldApi(of: Help) {
     route POST "/customers/{customer}/escalations" -> Desk.EscalateOpen
     route POST "/customers/{customer}/closures" -> Desk.CloseOpen
   }

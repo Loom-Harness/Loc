@@ -68,11 +68,11 @@ describe("toolkit: generate", () => {
 const SYS_V1 = `system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  api SellingApi from Selling
+  api SellingApi with scaffoldApi(of: Selling)
   deployable api { platform: node, contexts: [Sales], serves: SellingApi, dataSources: [st] }
 
   subdomain Selling {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish {
         reference: string
         total: int
@@ -115,7 +115,7 @@ describe("toolkit: diff (evolution)", () => {
     const twoModules = (extra: string) => `system Shop {
   storage primary { type: postgres }
   subdomain Selling {
-    context Sales {
+    context Sales with scaffoldHandlers {
       aggregate Order with crudish { reference: string ${extra} }
       repository Orders for Order { }
     }
@@ -128,8 +128,8 @@ describe("toolkit: diff (evolution)", () => {
   }
   resource salesState { for: Sales, kind: state, use: primary }
   resource stockState { for: Stock, kind: state, use: primary }
-  deployable sales { platform: node, contexts: [Sales], dataSources: [salesState], port: 3000 }
-  deployable stock { platform: node, contexts: [Stock], dataSources: [stockState], port: 3001 }
+  deployable sales { platform: node, contexts: [Sales], dataSources: [salesState], port: 3000, serves: none }
+  deployable stock { platform: node, contexts: [Stock], dataSources: [stockState], port: 3001, serves: none }
 }
 `;
     const r = await diff(twoModules(""), twoModules("note: string?"));

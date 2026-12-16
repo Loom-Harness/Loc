@@ -15,7 +15,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system Shelf {
   subdomain S {
-    context Store {
+    context Store with scaffoldHandlers {
       aggregate Doc shape: document with crudish(updateOnly: true), softDeletable, softDelete {
         label: string
       }
@@ -37,7 +37,7 @@ system Shelf {
         return r
       }
     }
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       event Opened { entry: Entry id, label: string }
       aggregate Entry persistedAs: eventLog {
         label: string
@@ -52,7 +52,7 @@ system Shelf {
       }
     }
   }
-  api ShelfApi from S
+  api ShelfApi with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Store, kind: state, use: pg }
   resource ev { for: Ledger, kind: eventLog, use: pg }

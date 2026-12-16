@@ -18,8 +18,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
   system S {
-    subdomain Sub { context Sales {
-      valueobject Price { amount: money  currency: string }
+    subdomain Sub { context Sales with scaffoldHandlers {
+      valueObject Price { amount: money  currency: string }
       aggregate Order with crudish {
         total: money
         note: string
@@ -32,7 +32,7 @@ const SRC = `
       aggregate Tag with crudish { label: string }
       repository Tags for Tag { }
     } }
-    api SalesApi from Sub
+    api SalesApi with scaffoldApi(of: Sub)
     ui WebApp with scaffold(subdomains: [Sub]) { api Sub: SalesApi }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }

@@ -41,14 +41,14 @@ const REACT_PACKS = ["mantine", "chakra", "mui", "shadcn"] as const;
 const SOURCE = (design: string): string => `
 system Freight {
   subdomain Ops {
-    context Shipping {
+    context Shipping with scaffoldHandlers {
       aggregate Location with crudish { code: string  derived display: string = code }
       aggregate Voyage with crudish { ref: string  derived display: string = ref }
-      valueobject Leg { voyage: Voyage id  loadLocation: Location id  loadTime: datetime }
+      valueObject Leg { voyage: Voyage id  loadLocation: Location id  loadTime: datetime }
       aggregate Cargo with crudish { tracking: string  legs: Leg[] }
     }
   }
-  api OpsApi from Ops
+  api OpsApi with scaffoldApi(of: Ops)
   ui Web with scaffold(aggregates: [Cargo, Voyage, Location]) { }
   storage pg { type: postgres }
   resource st { for: Shipping, kind: state, use: pg }

@@ -59,7 +59,7 @@ const UI = `
 
 const DOMAIN = `
     subdomain S {
-      context C {
+      context C with scaffoldHandlers {
         aggregate Doc with crudish {
           name: string
           operation approve() { }
@@ -67,7 +67,7 @@ const DOMAIN = `
         repository Docs for Doc { }
       }
     }
-    api DemoApi from S`;
+    api DemoApi with scaffoldApi(of: S)`;
 
 /** The ui on `frontend`: the static-bundle frameworks host on `platform: web`
  *  with the ui naming its `framework:`; Feliz and Flutter are their own platform. */

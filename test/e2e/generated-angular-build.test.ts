@@ -62,7 +62,7 @@ const MINIMAL: Case = {
   source: `
     system Shop {
       subdomain Sales {
-        context Orders {
+        context Orders with scaffoldHandlers {
           aggregate Customer with crudish {
             name: string
             email: string
@@ -78,7 +78,7 @@ const MINIMAL: Case = {
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      api SalesApi from Sales
+      api SalesApi with scaffoldApi(of: Sales)
       deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
       deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
@@ -122,12 +122,12 @@ const SCAFFOLD: Case = {
   source: `
     system Shop {
       subdomain Sales {
-        context Orders {
+        context Orders with scaffoldHandlers {
           aggregate Customer with crudish {
             name: string
             email: string
           }
-          valueobject LineItem { sku: string  qty: int  price: money }
+          valueObject LineItem { sku: string  qty: int  price: money }
           aggregate Order with crudish {
             total: int
             items: LineItem[]
@@ -146,7 +146,7 @@ const SCAFFOLD: Case = {
       ui WebApp with scaffold(subdomains: [Sales]) { framework: angular }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      api SalesApi from Sales
+      api SalesApi with scaffoldApi(of: Sales)
       deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
       deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
@@ -185,9 +185,9 @@ const SHOWCASE: Case = {
   ],
   source: `
     system Shop {
-      api SalesApi from Sales
+      api SalesApi with scaffoldApi(of: Sales)
       subdomain Sales {
-        context Orders {
+        context Orders with scaffoldHandlers {
           enum OrderStatus { Draft, Confirmed, Shipped }
           aggregate Order with crudish {
             customerId: string
@@ -366,14 +366,14 @@ const STORE: Case = {
   source: `
     system StoreShowcase {
       subdomain Sales {
-        context Sales {
+        context Sales with scaffoldHandlers {
           aggregate Order with crudish {
             customerId: string
           }
           repository Orders for Order { }
         }
       }
-      api SalesApi from Sales
+      api SalesApi with scaffoldApi(of: Sales)
       ui WebApp {
         framework: angular
         api Sales: SalesApi
@@ -460,7 +460,7 @@ const FILE: Case = {
   angularDir: "web",
   source: `
     system AFileUp {
-      subdomain Media { context Docs {
+      subdomain Media { context Docs with scaffoldHandlers {
         aggregate Attachment with crudish { title: string  blob: File }
       } }
       ui WebApp {
@@ -471,7 +471,7 @@ const FILE: Case = {
           state { doc: File }
           body: Stack { FileUpload { "Doc", bind: doc } } }
       }
-      api DocsApi from Media
+      api DocsApi with scaffoldApi(of: Media)
       storage primary { type: postgres }
       storage uploads { type: localDisk }
       resource docsState { for: Docs, kind: state, use: primary }
@@ -501,7 +501,7 @@ const GRID: Case = {
   angularDir: "web",
   source: `
     system AGrid {
-      subdomain Sales { context Orders {
+      subdomain Sales { context Orders with scaffoldHandlers {
         enum Tier { Bronze, Silver, Gold }
         aggregate Customer {
           name: string
@@ -511,7 +511,7 @@ const GRID: Case = {
         }
         repository Customers for Customer { }
       } }
-      api SalesApi from Sales
+      api SalesApi with scaffoldApi(of: Sales)
       ui WebApp {
         framework: angular
         api Sales: SalesApi
@@ -583,7 +583,7 @@ const HISTORY: Case = {
   source: `
     system AuditShop {
       subdomain Sales {
-        context Orders {
+        context Orders with scaffoldHandlers {
           aggregate Order audited with crudish {
             reference: string
             quantity: int
@@ -594,7 +594,7 @@ const HISTORY: Case = {
       ui WebApp with scaffold(subdomains: [Sales]) { framework: angular }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      api SalesApi from Sales
+      api SalesApi with scaffoldApi(of: Sales)
       deployable api {
         platform: node
         contexts: [Orders] serves: SalesApi
@@ -634,8 +634,8 @@ const OPTIONAL: Case = {
   source: `
     system AOptFields {
       subdomain Core {
-        context Tracking {
-          valueobject Budget {
+        context Tracking with scaffoldHandlers {
+          valueObject Budget {
             amount: decimal
             currency: string
           }
@@ -653,7 +653,7 @@ const OPTIONAL: Case = {
           }
         }
       }
-      api TrackingApi from Core
+      api TrackingApi with scaffoldApi(of: Core)
       ui WebApp with scaffold(subdomains: [Core]) {
         framework: angular
         api Tracking: TrackingApi
@@ -700,10 +700,10 @@ const NESTED_VO: Case = {
   source: `
     system ANested {
       subdomain Core {
-        context Places {
-          valueobject Geo { lat: decimal  lng: decimal }
-          valueobject Address { street: string  geo: Geo  zone: string internal }
-          valueobject Stop { label: string  spot: Geo }
+        context Places with scaffoldHandlers {
+          valueObject Geo { lat: decimal  lng: decimal }
+          valueObject Address { street: string  geo: Geo  zone: string internal }
+          valueObject Stop { label: string  spot: Geo }
           aggregate Venue with crudish {
             name: string
             address: Address
@@ -712,7 +712,7 @@ const NESTED_VO: Case = {
           }
         }
       }
-      api PlacesApi from Core
+      api PlacesApi with scaffoldApi(of: Core)
       ui WebApp with scaffold(subdomains: [Core]) {
         framework: angular
         api Places: PlacesApi
@@ -752,10 +752,10 @@ const NESTED_ARRAY: Case = {
   source: `
     system AArrays {
       subdomain Core {
-        context Places {
-          valueobject Note { text: string  tags: string[] }
-          valueobject Stop { label: string  tags: string[] }
-          valueobject Route { name: string  tags: string[]  stops: Stop[] }
+        context Places with scaffoldHandlers {
+          valueObject Note { text: string  tags: string[] }
+          valueObject Stop { label: string  tags: string[] }
+          valueObject Route { name: string  tags: string[]  stops: Stop[] }
           aggregate Venue with crudish {
             name: string
             note: Note
@@ -764,7 +764,7 @@ const NESTED_ARRAY: Case = {
           repository Venues for Venue { }
         }
       }
-      api PlacesApi from Core
+      api PlacesApi with scaffoldApi(of: Core)
       ui WebApp {
         framework: angular
         api Places: PlacesApi
@@ -809,7 +809,7 @@ const I18N_TEXT: Case = {
   source: `
     system AI18n {
       subdomain S {
-        context Sales {
+        context Sales with scaffoldHandlers {
           aggregate Order with crudish { code: string  derived display: string = code }
           repository Orders for Order { }
           workflow PlaceOrder transactional {
@@ -819,7 +819,7 @@ const I18N_TEXT: Case = {
           }
         }
       }
-      api SalesApi from S
+      api SalesApi with scaffoldApi(of: S)
       ui WebApp {
         framework: angular
         api Sales: SalesApi
@@ -863,9 +863,9 @@ const OPTIONAL_VO_ENUM_REF: Case = {
   source: `
     system Cover {
       subdomain Cover {
-        context Cover {
+        context Cover with scaffoldHandlers {
           enum Usage { Private, Commercial }
-          valueobject Vehicle {
+          valueObject Vehicle {
             vin: string
             usage: Usage
           }
@@ -883,7 +883,7 @@ const OPTIONAL_VO_ENUM_REF: Case = {
           repository Policies for Policy { }
         }
       }
-      api CoverApi from Cover
+      api CoverApi with scaffoldApi(of: Cover)
       ui WebApp with scaffold(subdomains: [Cover]) { framework: angular }
       storage primary { type: postgres }
       resource coverState { for: Cover, kind: state, use: primary }

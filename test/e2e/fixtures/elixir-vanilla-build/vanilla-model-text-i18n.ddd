@@ -15,7 +15,7 @@ system Crud {
   subdomain Core {
     // `scaffoldPaged` exposes the named read below as a paged queryHandler,
     // ordered by the retrieval's `sort:` (unfold it to see the source).
-    context Projects with scaffoldPaged(of: TasksInProject) {
+    context Projects with scaffoldHandlers, scaffoldPaged(of: TasksInProject) {
       aggregate Project with crudish {
         name: string
         invariant name.length > 0
@@ -43,7 +43,7 @@ system Crud {
       // loom.list-find-removed).
       criterion InProject(p: Project id) of Task = project == p
       retrieval TasksInProject(p: Project id) of Task {
-        where: InProject(p)
+        where InProject(p)
         sort: [title asc]
       }
 
@@ -51,7 +51,7 @@ system Crud {
     }
   }
 
-  api TasksApi with scaffoldPagedApi(of: TasksInProject) from Core { }
+  api TasksApi with scaffoldApi(of: Core), scaffoldPagedApi(of: TasksInProject) { }
 
   ui WebApp with scaffold(subdomains: [Core]) {
   }

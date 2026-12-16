@@ -18,19 +18,19 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 const system = (call: string, frontend = "react") => `
 system S {
   subdomain Notes {
-    context NotesCtx {
+    context NotesCtx with scaffoldHandlers {
       aggregate Note with crudish { title: string }
       repository Notes for Note { }
     }
   }
   subdomain Tasks {
-    context TasksCtx {
+    context TasksCtx with scaffoldHandlers {
       aggregate Task with crudish { name: string }
       repository Tasks for Task { }
     }
   }
-  api NotesApi from Notes
-  api TasksApi from Tasks
+  api NotesApi with scaffoldApi(of: Notes)
+  api TasksApi with scaffoldApi(of: Tasks)
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   resource tasksState { for: TasksCtx, kind: state, use: db }
@@ -127,7 +127,7 @@ describe("an api operation named as an OperationForm operand", () => {
   const form = (body: string) => `
 system S {
   subdomain Sales {
-    context SalesCtx {
+    context SalesCtx with scaffoldHandlers {
       aggregate Order with crudish {
         status: string
         operation ship(carrier: string) { status := carrier }
@@ -135,7 +135,7 @@ system S {
       repository Orders for Order { }
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }

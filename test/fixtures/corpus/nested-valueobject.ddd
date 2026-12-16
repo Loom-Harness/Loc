@@ -54,13 +54,13 @@
 //     string subfield on a forgiving driver; on a numeric one it cannot.
 system NestedValueObject {
   subdomain People {
-    context Directory {
-      valueobject Geo {
+    context Directory with scaffoldHandlers {
+      valueObject Geo {
         lat: decimal
         lng: decimal
       }
 
-      valueobject Addr {
+      valueObject Addr {
         line1: string
         geo: Geo
       }
@@ -75,7 +75,7 @@ system NestedValueObject {
     }
   }
 
-  api DirectoryApi from People
+  api DirectoryApi with scaffoldApi(of: People)
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
 

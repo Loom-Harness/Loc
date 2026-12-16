@@ -6,8 +6,8 @@
 // create it.
 system TphLines {
   subdomain Registry {
-    context Parties {
-      valueobject Line { sku: string  qty: int }
+    context Parties with scaffoldHandlers {
+      valueObject Line { sku: string  qty: int }
       abstract aggregate Party inheritanceUsing: sharedTable { name: string }
       aggregate Customer extends Party with crudish { lines: Line[] }
       aggregate Sponsor extends Party { rating: int }
@@ -15,7 +15,7 @@ system TphLines {
       repository Sponsors for Sponsor { }
     }
   }
-  api PartiesApi from Registry
+  api PartiesApi with scaffoldApi(of: Registry)
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg }
   deployable d {

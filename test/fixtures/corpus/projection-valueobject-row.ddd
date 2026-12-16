@@ -26,14 +26,14 @@
 // are fixed separately; the key returns the day each one does.
 system ProjectionVoRow {
   subdomain Orders {
-    context Orders {
-      valueobject Stamp {
+    context Orders with scaffoldHandlers {
+      valueObject Stamp {
         atTime: datetime
         who: string
       }
 
       // A value object holding another value object — two levels of flattening.
-      valueobject Audit {
+      valueObject Audit {
         made: Stamp
         note: string?
       }
@@ -77,7 +77,7 @@ system ProjectionVoRow {
     }
   }
 
-  api OrdersApi from Orders
+  api OrdersApi with scaffoldApi(of: Orders)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {

@@ -17,10 +17,10 @@
 // no EF AppDbContext and no NotImplementedException on the Dapper deployable.
 
 system DapperOutbox {
-  api FulfillmentApi from Fulfillment
+  api FulfillmentApi with scaffoldApi(of: Fulfillment)
 
   subdomain Fulfillment {
-    context Fulfillment {
+    context Fulfillment with scaffoldHandlers {
       aggregate Order with crudish {
         customerId: string
         status: string
@@ -68,7 +68,7 @@ system DapperOutbox {
 
       // Event-sourced workflow — folds its own emitted events into state,
       // persisting as the shared `<ctx>_events` stream (no saga-state table).
-      workflow Reconcile eventSourced {
+      workflow Reconcile persistedAs: eventLog {
         orderId: Order id
         done: bool
         create(p: OrderPlaced) by p.order {

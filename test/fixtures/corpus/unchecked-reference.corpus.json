@@ -1,0 +1,14 @@
+{
+  "title": "an `X id unchecked` field is stored as given \u2014 no admission probe, no foreign key \u2014 while its checked sibling still refuses a missing target and blocks the delete of its target",
+  "doc": "migrations",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse `unchecked` (`loom.target-frozen-unsupported`)",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

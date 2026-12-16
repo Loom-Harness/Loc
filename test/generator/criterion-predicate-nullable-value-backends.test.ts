@@ -30,7 +30,7 @@ system X {
   user { id: string  technicianId: Technician id?  boss: Technician id }
   auth { enforcement: opt, oidc { issuer: env("I") clientId: env("C") } }
   subdomain S { context C {
-    valueobject Price { amount: decimal  currency: string }
+    valueObject Price { amount: decimal  currency: string }
     aggregate Technician with crudish { fullName: string  derived display: string = fullName }
     aggregate WorkOrder with crudish { technicianId: Technician id?  priority: int  cost: Price  derived display: string = "wo" }
     repository Technicians for Technician
@@ -55,7 +55,7 @@ system X {
   } }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], auth: required, port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], auth: required, port: 3000, serves: none }
 }
 `;
 

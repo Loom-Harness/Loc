@@ -10,8 +10,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SYS = `
 system TabCaption {
-  subdomain S { context Ops { aggregate Job { name: string } } }
-  api OpsApi from S
+  subdomain S { context Ops with scaffoldHandlers { aggregate Job { name: string } } }
+  api OpsApi with scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   ui App {

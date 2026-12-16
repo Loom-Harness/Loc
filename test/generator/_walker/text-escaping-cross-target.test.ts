@@ -248,14 +248,14 @@ const BODY = `Stack {\n${Object.values(TEXT_PRIMITIVE_CALLS)
 
 const frontendSystem = (framework: string): string => `
   system Demo {
-    subdomain S { context C { } }
+    subdomain S { context C with scaffoldHandlers { } }
     ui Web {
       framework: ${framework}
       page Landing { route: "/" body: ${BODY} }
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
     deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
   }
 `;
@@ -263,12 +263,12 @@ const frontendSystem = (framework: string): string => `
 const phoenixSystem = (): string => `
   system Demo {
     subdomain S {
-      context C {
+      context C with scaffoldHandlers {
         aggregate Doc { name: string  derived display: string = name }
         repository Docs for Doc { }
       }
     }
-    api DemoApi from S
+    api DemoApi with scaffoldApi(of: S)
     ui Web {
       page Landing { route: "/" body: ${BODY} }
     }
@@ -370,7 +370,7 @@ describe("attribute-escaping — quotes in testid / label attributes (F3)", () =
   const ATTR_HOSTILE_SRC = 'a \\" b & c < d';
   const attrSystem = (framework: string): string => `
     system Demo {
-      subdomain S { context C { } }
+      subdomain S { context C with scaffoldHandlers { } }
       ui Web {
         framework: ${framework}
         page Landing {
@@ -384,7 +384,7 @@ describe("attribute-escaping — quotes in testid / label attributes (F3)", () =
       }
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
-      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
       deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
     }
   `;
@@ -427,7 +427,7 @@ describe("attribute-escaping — quotes in testid / label attributes (F3)", () =
 describe("style-attribute merging — pack base declarations + author style (F2)", () => {
   const styleSystem = (framework: string, design: string): string => `
     system Demo {
-      subdomain S { context C { } }
+      subdomain S { context C with scaffoldHandlers { } }
       ui Web {
         framework: ${framework}
         page Landing {
@@ -445,7 +445,7 @@ describe("style-attribute merging — pack base declarations + author style (F2)
       }
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
-      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000 }
+      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
       deployable web { platform: web, targets: api, ui: Web, port: 3001, design: ${design} }
     }
   `;

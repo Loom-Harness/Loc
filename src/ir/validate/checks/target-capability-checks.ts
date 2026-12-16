@@ -511,7 +511,7 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
         if (!inner || inner.invariants.length === 0) continue;
         out.push({
           what: `value object '${vo.name}' field '${f.name}' (a '${inner.name}', which declares an invariant)`,
-          source: `${ctx.name}/valueobject ${vo.name}.${f.name}`,
+          source: `${ctx.name}/valueObject ${vo.name}.${f.name}`,
         });
       }
     }

@@ -51,8 +51,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string): string => `
 system S {
   subdomain D {
-    context C {
-      valueobject Cost { amount: decimal  currency: string }
+    context C with scaffoldHandlers {
+      valueObject Cost { amount: decimal  currency: string }
       aggregate Order with crudish {
         sku: string
         note: string?
@@ -63,7 +63,7 @@ system S {
       repository Orders for Order { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
@@ -76,8 +76,8 @@ system S {
 const withWorkflow = `
 system S {
   subdomain D {
-    context C {
-      valueobject Cost { amount: decimal  currency: string }
+    context C with scaffoldHandlers {
+      valueObject Cost { amount: decimal  currency: string }
       aggregate Order with crudish {
         sku: string
         placedAt: datetime
@@ -90,7 +90,7 @@ system S {
       }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: dotnet, contexts: [C], dataSources: [st], serves: A, port: 4000 }

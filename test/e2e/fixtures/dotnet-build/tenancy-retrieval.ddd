@@ -12,7 +12,7 @@ system DotnetTenancyRetrieval {
   user { id: guid  tenantId: string }
 
   subdomain Core {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       aggregate Account {
         tenantId: string
         balance: int
@@ -24,13 +24,13 @@ system DotnetTenancyRetrieval {
 
       // `where:` references currentUser → built inside the spec ctor.
       retrieval MineRich(min: int) of Account {
-        where: MyTenant
+        where MyTenant
         sort:  [balance desc]
       }
     }
   }
 
-  api LedgerApi from Core
+  api LedgerApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
   deployable api {

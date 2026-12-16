@@ -11,10 +11,10 @@
 // page → a `run<Name>` repository method, DEBT-17).
 
 system MikroNode {
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
 
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum Status { Draft, Confirmed, Shipped }
 
       aggregate Customer with crudish {
@@ -42,7 +42,7 @@ system MikroNode {
       // repository method on MikroORM (DEBT-17): where (enum + scalar compare)
       // + sort + call-site page.
       retrieval BulkOrders(min: int) of Order {
-        where: this.status == Status.Confirmed && this.quantity >= min
+        where this.status == Status.Confirmed && this.quantity >= min
         sort: [placedAt desc]
       }
     }

@@ -149,10 +149,10 @@ ${shapes
 function source(adapter: Adapter, position: Position, shapes: readonly number[]): string {
   return `
 system S {
-  api OrdersApi from M
+  api OrdersApi with scaffoldApi(of: M)
   subdomain M {
-    context C {
-      valueobject Flags { active: bool  label: string }
+    context C with scaffoldHandlers {
+      valueObject Flags { active: bool  label: string }
 ${bodyFor(position, shapes)}
     }
   }

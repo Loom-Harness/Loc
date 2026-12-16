@@ -16,7 +16,7 @@
 //   4. `toLower()` on both sides finds every casing.
 system SubstringFilter {
   subdomain Core {
-    context Notes {
+    context Notes with scaffoldHandlers {
       criterion NotArchived of Note = !this.title.contains("[archived]")
 
       aggregate Note with crudish {
@@ -38,7 +38,7 @@ system SubstringFilter {
       }
     }
   }
-  api NotesApi from Core {
+  api NotesApi with scaffoldApi(of: Core) {
     route GET "/notes/matching/{q}" -> Notes.ListNotesMatching
     route GET "/notes/matching-any-case/{q}" -> Notes.ListNotesMatchingAnyCase
   }

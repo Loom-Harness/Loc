@@ -31,8 +31,8 @@
 // (detail rows) and the WRITE side (op-form group) of the same field.
 system OptFields {
   subdomain Core {
-    context Tracking {
-      valueobject Budget {
+    context Tracking with scaffoldHandlers {
+      valueObject Budget {
         amount: decimal
         currency: string
         memo: string?
@@ -46,7 +46,7 @@ system OptFields {
       // seeded a fresh row with the string `"0"`, so `svelte-check` reported
       // "Type 'string' is not assignable to type 'Decimal'" on both the New
       // page's CreateForm and the Detail page's update OperationForm.
-      valueobject LineItem {
+      valueObject LineItem {
         sku: string
         qty: int
         price: money
@@ -74,7 +74,7 @@ system OptFields {
     }
   }
 
-  api TrackingApi from Core
+  api TrackingApi with scaffoldApi(of: Core)
 
   ui WebApp with scaffold(subdomains: [Core]) {
     framework: svelte

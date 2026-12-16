@@ -21,8 +21,8 @@ const MODEL = `
 // this fixture's golden.
 system MoneyOps {
   subdomain Billing {
-    context Billing {
-      valueobject Line { price: Money }
+    context Billing with scaffoldHandlers {
+      valueObject Line { price: Money }
 
       aggregate Invoice {
         subtotal: Money
@@ -85,7 +85,7 @@ system MoneyOps {
     }
   }
 
-  api BillingApi from Billing { }
+  api BillingApi with scaffoldApi(of: Billing) { }
   storage primary { type: postgres }
   resource billingState { for: Billing, kind: state, use: primary }
   deployable d {

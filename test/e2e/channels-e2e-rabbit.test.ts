@@ -68,7 +68,7 @@ const NAME_SUFFIX = PERSISTENCE ? `-${PERSISTENCE}` : "";
 const FIXTURE = `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         customerId: string
         status: string
@@ -88,14 +88,14 @@ system Acme {
     }
   }
   subdomain Fulfilment {
-    context Shipping {
+    context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish {
         orderRef: Orders.Order id
         status: string
       }
       repository Shipments for Shipment {}
       event Tracked { order: Orders.Order id }
-      workflow Track eventSourced {
+      workflow Track persistedAs: eventLog {
         orderId: Orders.Order id
         seen: int
         create(p: Orders.OrderPlaced) by p.order {
@@ -118,9 +118,9 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: shipping }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   deployable salesApi { platform: ${platformSource(PLATFORM)} contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
-  api FulfilmentApi from Fulfilment
+  api FulfilmentApi with scaffoldApi(of: Fulfilment)
   deployable shipApi  { platform: ${platformSource(PLATFORM)} contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
 }
 `;

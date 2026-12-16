@@ -24,8 +24,8 @@
 // coercion, and this fixture would not notice.
 system VoDecimalSys {
   subdomain Catalog {
-    context Catalog {
-      valueobject Dimensions {
+    context Catalog with scaffoldHandlers {
+      valueObject Dimensions {
         width: decimal
         height: decimal
       }
@@ -39,7 +39,7 @@ system VoDecimalSys {
       repository Products for Product { }
     }
   }
-  api CatalogApi from Catalog
+  api CatalogApi with scaffoldApi(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

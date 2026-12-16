@@ -48,9 +48,9 @@ async function emit(src: string): Promise<Map<string, string>> {
  *  shapes in one system, so one emit covers the whole surface. */
 const sys = (persistence: string) => `
 system M {
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order with crudish {
         code: string
@@ -104,9 +104,9 @@ system M {
  *  folded read-model Row instead of the saga-state one). */
 const wfSourced = (persistence: string, filtered = true) => `
 system M {
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         status: string
         operation place() {
@@ -318,9 +318,9 @@ describe("a projection filter outside the adapter's subset is refused, not dropp
   // both adapters, and the adapter code on neither.
   const unlowerableFilter = (persistence: string) => `
 system M {
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Tag with crudish { label: string }
       aggregate Order with crudish {
         owner: string
@@ -386,9 +386,9 @@ system M {
     // silent 500 instead of an honest error.
     const files = await emit(`
 system M2 {
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Tag with crudish { label: string }
       aggregate Order with crudish { owner: string  tags: Tag id[] }
       repository Tags for Tag { }

@@ -518,6 +518,7 @@ describe("frontend render degradation — the emitted page must not give up", ()
         dataSources: [st]
         port: 3000
         ${frontend === "phoenixLiveView" ? "ui: W" : ""}
+      serves: none
       }
       ${
         frontend === "phoenixLiveView"
@@ -591,12 +592,12 @@ describe("frontend render degradation — the emitted page must not give up", ()
   const readBearingComponent = (frontend: string): string => `
     system ReadInComponent {
       subdomain M {
-        context Sales {
+        context Sales with scaffoldHandlers {
           aggregate Order { customerId: string }
           repository Orders for Order { }
         }
       }
-      api SalesApi from M
+      api SalesApi with scaffoldApi(of: M)
       storage db { type: postgres }
       resource st { for: Sales, kind: state, use: db }
       ui W {
@@ -756,11 +757,11 @@ describe("frontend render degradation — the emitted page must not give up", ()
 
   const slotComponentSystem = (framework: string, platform: string) => `
 system S {
-  subdomain M { context Sales {
+  subdomain M { context Sales with scaffoldHandlers {
     aggregate Order with crudish { customerId: string }
     repository Orders for Order { }
   } }
-  api SalesApi from M
+  api SalesApi with scaffoldApi(of: M)
   ui WebApp {
     ${platform === "web" ? `framework: ${framework}` : ""}
     api Sales: SalesApi

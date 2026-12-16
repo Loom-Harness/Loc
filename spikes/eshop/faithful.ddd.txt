@@ -47,7 +47,7 @@ system EShop {
 
   // ═════════════════════════════ Catalog ═════════════════════════════
   subdomain Products {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       aggregate CatalogBrand with crudish {
         brand: string check brandIsRequired: brand.trim().length > 0
         derived display: string = brand
@@ -206,7 +206,7 @@ system EShop {
   // ═════════════════════════════ Ordering ═════════════════════════════
   subdomain Sales {
     sensitivity { cred }
-    context Ordering {
+    context Ordering with scaffoldHandlers {
       published enum OrderStatus { Submitted, AwaitingValidation, StockConfirmed, Paid, Shipped, Cancelled }
 
       valueobject Address {
@@ -632,7 +632,7 @@ system EShop {
 
   // ═════════════════════ Payment processor (simulated) ═════════════════════
   subdomain Payments {
-    context Payment {
+    context Payment with scaffoldHandlers {
       published event OrderPaymentSucceeded { orderId: Ordering.Order id }
       published event OrderPaymentFailed { orderId: Ordering.Order id }
       channel PaymentEvents {
@@ -660,7 +660,7 @@ system EShop {
   // redis storage and Loom serves HTTP+JSON only, so the basket is a postgres
   // row served over REST.
   subdomain Shopping {
-    context Basket {
+    context Basket with scaffoldHandlers {
       aggregate CustomerBasket {
         buyerId: string
         unique (buyerId)
@@ -737,7 +737,7 @@ system EShop {
   // ═════════════════════════════ Webhooks ═════════════════════════════
   subdomain Integrations {
     sensitivity { cred }
-    context Webhooks {
+    context Webhooks with scaffoldHandlers {
       enum WebhookType { CatalogItemPriceChange, OrderShipped, OrderPaid }
       aggregate WebhookSubscription {
         type: WebhookType
@@ -816,27 +816,27 @@ system EShop {
   }
 
   // ═════════════════════════════ Infrastructure ═════════════════════════════
-  api CatalogApi from Products {
+  api CatalogApi with scaffoldApi(of: Products) {
     route GET "/items/by" -> Catalog.GetItemsByIds
     route GET "/items/by/name" -> Catalog.GetItemsByName
     route GET "/items/type/{type}/brand/{brand}" -> Catalog.GetItemsByBrandAndType
     route GET "/items/type/all/brand/{brand}" -> Catalog.GetItemsByBrand
     route GET "/items/withsemanticrelevance" -> Catalog.GetItemsBySemanticRelevance
   }
-  api OrderingApi from Sales {
+  api OrderingApi with scaffoldApi(of: Sales) {
     route POST "/orders/create" send Ordering.CreateOrder { requestId: header "x-requestid" }
     route PUT "/orders/cancel" send Ordering.CancelOrder { requestId: header "x-requestid" }
     route PUT "/orders/ship" send Ordering.ShipOrder { requestId: header "x-requestid" }
     route POST "/orders/draft" -> Ordering.CreateOrderDraft
     route GET "/orders/buyer" -> Ordering.GetMyBuyer
   }
-  api PaymentApi from Payments { }
-  api BasketApi from Shopping {
+  api PaymentApi with scaffoldApi(of: Payments) { }
+  api BasketApi with scaffoldApi(of: Shopping) {
     route GET "/basket" -> Basket.GetBasket
     route PUT "/basket" -> Basket.UpdateBasket
     route DELETE "/basket" -> Basket.DeleteBasket
   }
-  api WebhooksApi from Integrations {
+  api WebhooksApi with scaffoldApi(of: Integrations) {
     route GET "/webhooks" -> Webhooks.ListSubscriptions
     route GET "/webhooks/{sid}" -> Webhooks.GetSubscription
     route DELETE "/webhooks/{sid}" -> Webhooks.Unsubscribe

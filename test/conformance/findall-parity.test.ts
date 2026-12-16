@@ -6,7 +6,7 @@
 // each backend already does for an author-declared `retrieval` + `Repo.run`.
 // That structural equivalence is the whole correctness argument — and the
 // strict build gates already compile the equivalent author-declared shape
-// (`dotnet-build/dapper.ddd`'s `retrieval … { where: NameIs(n) }`,
+// (`dotnet-build/dapper.ddd`'s `retrieval … { where NameIs(n) }`,
 // `java-build/retrieval.ddd`, `elixir-vanilla-build/vanilla-ref-collections.ddd`,
 // `python-build/domain.ddd`).  What no gate pinned was that the *desugar*
 // keeps producing that shape on every backend; if `synthesizeFindAllRetrievals`
@@ -29,7 +29,7 @@ function system(platform: string, ui: boolean): string {
   return `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum Status { Draft, Cancelled }
       aggregate Order { code: string  status: Status  region: string }
       repository Orders for Order { }
@@ -45,7 +45,7 @@ system S {
       }
     }
   }
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
   ${ui ? "ui A with scaffold(subdomains: [Sales]) { }" : ""}
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }

@@ -64,7 +64,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // carries `can` only where a permission query `can o.op()` lowered to it.
   "expr.ts": 36,
 
-  "members.ts": 12,
+  // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
+  // reads it to leave the target column without a foreign key.
+  "members.ts": 13,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -91,7 +93,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "traceability.ts": 12,
 
   // `TypeIR.primitive.max`: present only on a `bytes(max: N)`.
-  "types.ts": 3,
+  // Kept: `unchecked` on the `id` arm is absent on a checked reference.
+  "types.ts": 4,
 
   // `RouteIR.sends`: present only on a `send <Ctx>.<Record>` route;
   // `UiIR.frames`: absent when the ui declares no `frame:`; `FrameIR.markup`:

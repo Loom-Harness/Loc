@@ -115,7 +115,7 @@ function fencesOf(file: string): Fence[] {
 const TOP = /^(system|requirement|solution|testCase|import|macro|migration)\b/;
 const SUBDOMAIN_MEMBER = /^(context|permissions)\b/;
 const CONTEXT_MEMBER =
-  /^(abstract\s+)?(aggregate|valueobject|enum|event|repository|criterion|retrieval|workflow|commandHandler|queryHandler|error|command|query|response|payload|domainService|projection|policy|channel|filter|stamp|seed)\b/;
+  /^(abstract\s+)?(aggregate|valueObject|valueobject|enum|event|repository|criterion|retrieval|workflow|commandHandler|queryHandler|error|command|query|response|payload|domainService|projection|policy|channel|filter|stamp|seed)\b/;
 const AGGREGATE_MEMBER =
   /^(operation|invariant|private\s+invariant|derived|entity|contains|create|destroy|apply|unique|index|implements|[a-z]\w*\s*:(?!=))/;
 const UI_MEMBER = /^(page|component|area|menu|store)\b/;
@@ -211,7 +211,7 @@ function byKind(block: string): string {
         }}\n`
       : "";
   const ui = b.ui.length || page ? `ui DocUi {\n${join_(b.ui)}\n${page}}\n` : "";
-  const api = b.api.length ? `api DocApi from DocSub {\n${join_(b.api)}\n}\n` : "";
+  const api = b.api.length ? `api DocApi with scaffoldApi(of: DocSub) {\n${join_(b.api)}\n}\n` : "";
   return `${join_(b.top)}\nsystem DocSystem {\n${subdomain}${ui}${api}${join_(b.sys)}\n}\n`;
 }
 

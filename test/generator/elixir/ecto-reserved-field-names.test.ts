@@ -31,7 +31,7 @@ function system(body: string, platform = "elixir", contextExtras = ""): string {
   return `
 system E {
   subdomain D {
-    context Ec {
+    context Ec with scaffoldHandlers {
       ${contextExtras}
       aggregate Thing with crudish {
         ${body}
@@ -40,7 +40,7 @@ system E {
       repository Things for Thing { }
     }
   }
-  api EcApi from D
+  api EcApi with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource ecState { for: Ec, kind: state, use: pg }
   deployable api {
@@ -73,7 +73,7 @@ describe("loom.dunder-field-name", () => {
       system(
         "",
         "elixir",
-        `valueobject Box { __meta__: string }
+        `valueObject Box { __meta__: string }
       event Moved { __struct__: string }
       command Go { __meta__: string }`,
       ),

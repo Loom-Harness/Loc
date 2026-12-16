@@ -56,9 +56,9 @@ system Acme {
     }
 
     subdomain Catalog {
-        context Products {
+        context Products with scaffoldHandlers {
 
-            valueobject Cost {
+            valueObject Cost {
                 amount: decimal
                 currency: string
                 invariant amount >= 0
@@ -78,7 +78,7 @@ system Acme {
     }
 
     subdomain Sales {
-        context Orders {
+        context Orders with scaffoldHandlers {
 
             enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
@@ -181,7 +181,7 @@ system Acme {
     // explicitly opt out of the wire layers via `private invariant`.
     // ------------------------------------------------------------------
     subdomain CustomerMgmt {
-        context Customers {
+        context Customers with scaffoldHandlers {
 
             aggregate Customer with crudish {
 
@@ -237,7 +237,7 @@ system Acme {
     // ──────────────────────────────────────────────────────────────
     // Layered architecture (slices 11.24–11.27).
     //
-    // - `api X from M` declares a contract derived from a module.
+    // - `api X with scaffoldApi(of: M)` declares a contract derived from a module.
     // - `storage X { type: T }` declares a typed storage instance
     //   reusable across deployables.
     // - `ui WebApp { api X: Y }` declares the UI's api dependencies.
@@ -251,11 +251,11 @@ system Acme {
     // (e.g. `body: Sales.Customer.all.data`).
     // ──────────────────────────────────────────────────────────────
 
-    api CatalogApi      from Catalog
-    api SalesApi        from Sales {
+    api CatalogApi with scaffoldApi(of: Catalog)
+    api SalesApi with scaffoldApi(of: Sales) {
       route GET "/orders/by_customer/{customerId}" -> Orders.ListOrdersByCustomer
     }
-    api CustomerMgmtApi from CustomerMgmt
+    api CustomerMgmtApi with scaffoldApi(of: CustomerMgmt)
 
     storage primarySql { type: postgres }
     resource productsState  { for: Products, kind: state, use: primarySql }

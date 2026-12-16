@@ -17,7 +17,7 @@ import { parseErrorsOf, parseString } from "../../_helpers/parse.js";
 const SRC = `
   system Shop {
     subdomain Sales {
-      context Ordering {
+      context Ordering with scaffoldHandlers {
         aggregate Order {
           code: string
           status: string
@@ -35,7 +35,7 @@ const SRC = `
         }
       }
     }
-    api SalesApi from Sales {
+    api SalesApi with scaffoldApi(of: Sales) {
       route POST   "/orders/{id}/cancellations" -> Ordering.CancelOrder
       route GET    "/orders/{id}"               -> Ordering.GetOrder
     }
@@ -87,7 +87,7 @@ describe("explicit api handlers + routes — grammar surface", () => {
 const EXTERN_SRC = `
   system Shop {
     subdomain Sales {
-      context Ordering {
+      context Ordering with scaffoldHandlers {
         aggregate Order { code: string }
         repository Orders for Order { }
 
@@ -95,7 +95,7 @@ const EXTERN_SRC = `
         queryHandler   GetQuote(orderId: Order id): string extern;
       }
     }
-    api SalesApi from Sales {
+    api SalesApi with scaffoldApi(of: Sales) {
       route POST "/orders"                  -> Ordering.PlaceOrder
       route GET  "/orders/{orderId}/quote"  -> Ordering.GetQuote
     }

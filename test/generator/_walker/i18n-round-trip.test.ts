@@ -256,9 +256,9 @@ function uiBlock(t: FrontendTarget, menu: MenuShape): string {
 }
 
 const DOMAIN = `
-  api ShopApi from Catalog
+  api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat {
+    context Cat with scaffoldHandlers {
       enum Status { Active, Retired }
       aggregate Product with crudish {
         name: string
@@ -882,7 +882,7 @@ system Helpdesk {
   user { id: string  role: string }
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
-    context Tickets {
+    context Tickets with scaffoldHandlers {
       aggregate Ticket { subject: string }
       repository Tickets for Ticket
       policy { read Ticket requires true }
@@ -890,7 +890,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi from Support
+  api SupportApi with scaffoldApi(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: ${t.framework}
@@ -940,7 +940,7 @@ const JS_FRONTENDS = FRONTENDS.filter((t) =>
 
 const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string => `
   system Clinic {
-    subdomain S { context C {
+    subdomain S { context C with scaffoldHandlers {
       aggregate Appt {
         status: string
         qty: int
@@ -950,7 +950,7 @@ const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string => `
       }
       repository Appts for Appt { }
     } }
-    api A from S
+    api A with scaffoldApi(of: S)
     storage db { type: postgres }
     resource st { for: C, kind: state, use: db }
     ui W {
@@ -1039,7 +1039,7 @@ const RULES = {
 const backendSystem = (platform: string): string => `
   system S {
     subdomain Sales {
-      context Cat {
+      context Cat with scaffoldHandlers {
         aggregate Product {
           sku: string check ${RULES.check}: sku.length > 0
           name: string
@@ -1057,7 +1057,7 @@ const backendSystem = (platform: string): string => `
         repository Products for Product { }
       }
     }
-    api CatApi from Sales
+    api CatApi with scaffoldApi(of: Sales)
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
     deployable api { platform: ${platformSource(platform)} contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
@@ -1132,7 +1132,7 @@ const provSystem = (framework: string): string => `
     }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000 }
+    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: none }
     deployable web { platform: ${SELF_HOSTED.has(framework) ? framework : "web"}${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
   }`;
 

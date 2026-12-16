@@ -26,7 +26,7 @@ system F3 {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Books {
+    context Books with scaffoldHandlers {
       aggregate Ledger with tenantOwned, crudish {
         label: string
         hits: int = 0
@@ -82,7 +82,7 @@ system F3 {
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api BooksApi from Core {
+  api BooksApi with scaffoldApi(of: Core) {
     route POST "/ledgers/{lid}/touch-one" -> Books.TouchOne
   }
   storage primary { type: postgres }

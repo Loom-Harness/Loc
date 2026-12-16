@@ -11,16 +11,16 @@ function system(resources: string, deployables: string): string {
   return `
 system P {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { name: string }
       repository Orders for Order
     }
-    context Billing {
+    context Billing with scaffoldHandlers {
       aggregate Invoice with crudish { total: int }
       repository Invoices for Invoice
     }
   }
-  api OrdersApi from D
+  api OrdersApi with scaffoldApi(of: D)
   storage pg { type: postgres }
   storage pg2 { type: postgres }
   storage ev { type: kafka }
@@ -88,7 +88,7 @@ describe("loom.datasource-multiple-storages", () => {
         `  resource st { for: Orders, kind: state, use: pg }
   resource st2 { for: Billing, kind: state, use: pg2 }`,
         `  deployable api { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
-  deployable billing { platform: node contexts: [Billing] dataSources: [st2] port: 3001 }`,
+  deployable billing { platform: node contexts: [Billing] dataSources: [st2] port: 3001  serves: none }`,
       ),
     );
     expect(out).toEqual([]);

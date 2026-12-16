@@ -6,10 +6,10 @@
 // discriminator-literal INSERT, threading the shared `<Base>Id`.  Build under
 // `dotnet build /warnaserror`.
 system DapperTph {
-  api PartiesApi from Registry
+  api PartiesApi with scaffoldApi(of: Registry)
 
   subdomain Registry {
-    context Parties {
+    context Parties with scaffoldHandlers {
       abstract aggregate Party inheritanceUsing: sharedTable {
         name:  string
         email: string

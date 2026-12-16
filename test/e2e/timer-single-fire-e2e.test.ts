@@ -68,7 +68,7 @@ function fixture(platform: Backend): string {
   return `
 system Ticker {
   subdomain Ops {
-    context Clock {
+    context Clock with scaffoldHandlers {
       aggregate Sweep { note: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       workflow SweepRun {
@@ -80,7 +80,7 @@ system Ticker {
   }
   storage pg { type: postgres }
   resource clockState { for: Clock, kind: state, use: pg }
-  api A from Ops
+  api A with scaffoldApi(of: Ops)
   deployable d { platform: ${platformSource(platform)}, contexts: [Clock], dataSources: [clockState], serves: A, port: 4000 }
   timerSource sweep { for: SweepTick, every: 2s }
 }

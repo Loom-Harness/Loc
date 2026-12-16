@@ -21,8 +21,8 @@ async function parse(source: string) {
 
 const sys = (input: string) => `
 system S {
-  subdomain M { context C { aggregate Order { sku: string } repository Orders for Order { } } }
-  api SalesApi from M
+  subdomain M { context C with scaffoldHandlers { aggregate Order { sku: string } repository Orders for Order { } } }
+  api SalesApi with scaffoldApi(of: M)
   ui WebApp {
     page P {
       route: "/p"
@@ -30,7 +30,8 @@ system S {
       body: ${input}
     }
   }
-  deployable api { platform: node, contexts: [C], port: 3000 }
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
 }
 `;
 

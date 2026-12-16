@@ -15,7 +15,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const HEAD = `
 system SourceMapDemo {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order {
         customerName: string
         operation confirm() { }
@@ -26,7 +26,7 @@ system SourceMapDemo {
 
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   ui SalesUi with scaffold(subdomains: [Sales]) { }
 `;
 
@@ -43,7 +43,7 @@ const DEPLOYABLE: Record<Backend, string> = {
     "deployable pythonApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }",
   java: "deployable javaApi { platform: java contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8081 }",
   elixir:
-    "deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi port: 4000 }",
+    "deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi port: 4000  serves: none }",
 };
 
 const sourceOn = (platform: Backend): string => `${HEAD}\n  ${DEPLOYABLE[platform]}\n}\n`;

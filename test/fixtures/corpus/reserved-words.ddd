@@ -35,7 +35,7 @@
 // not change at all.
 system ReservedWords {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Ticket with crudish {
         // Every one of these is a Postgres reserved word.
         order: int
@@ -64,13 +64,13 @@ system ReservedWords {
       // because the repository is not where list queries accrete.
       criterion Live of Ticket as t = t.limit > 0
       retrieval OpenByOrder() of Ticket {
-        where: Live
+        where Live
         sort:  [order asc]
       }
     }
   }
 
-  api SalesApi from Sales {
+  api SalesApi with scaffoldApi(of: Sales) {
     route GET "/tickets/by_group/{g}" -> Orders.ListTicketsByGroup
   }
   storage pg { type: postgres }

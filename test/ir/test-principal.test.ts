@@ -25,13 +25,13 @@ const principalSys = (opts: {
 system P {
 ${opts.user ?? "  user { id: guid  role: string  tags: string[]  level: int  nick: string?  org: Org id }"}
 ${opts.extra ?? ""}
-  subdomain D { context C {
+  subdomain D { context C with scaffoldHandlers {
     aggregate Org with crudish { name: string }
     aggregate Note with crudish { text: string }
     repository Notes for Note
 ${opts.ctxTest ?? ""}
   } }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
@@ -121,7 +121,7 @@ describe("test principal: negative gates", () => {
     [
       "loom.test-principal-placement",
       principalSys({
-        ctxTest: `    valueobject Pin { label: string  test "unit" as { role: "x" } { expect(1).toBe(1) } }`,
+        ctxTest: `    valueObject Pin { label: string  test "unit" as { role: "x" } { expect(1).toBe(1) } }`,
       }),
     ],
     [

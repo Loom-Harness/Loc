@@ -117,7 +117,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Probes, kind: state, use: pg }
-  deployable api { platform: dotnet${persistence} contexts: [Probes] dataSources: [st] port: 3000 }
+  deployable api { platform: dotnet${persistence} contexts: [Probes] dataSources: [st] port: 3000  serves: none }
 }
 `);
       const key = dotnetPaths(files, "Domain/Probes/Probe.cs")[0];
@@ -152,7 +152,8 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Probes, kind: state, use: pg }
-  deployable api { platform: dotnet contexts: [Probes] dataSources: [st] port: 3000 }
+  deployable api { platform: dotnet contexts: [Probes] dataSources: [st] port: 3000   serves: none
+}
 }
 `);
     const key = dotnetPaths(files, "Domain/Probes/Probe.cs")[0];
@@ -169,13 +170,13 @@ system S {
   // in RowToEvent/ToData, CS1061 in an applier's `string(...)` conversion).
   it("an event-sourced workflow with a `System` state field pins its codec + appliers", async () => {
     const files = await generateSystemFiles(`
-system S { subdomain O { context O {
+system S { subdomain O { context O with scaffoldHandlers {
   aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   repository Orders for Order { }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
   channel L { carries: [OrderPlaced, PaymentRegistered]  delivery: broadcast  retention: ephemeral }
-  workflow Tally eventSourced {
+  workflow Tally persistedAs: eventLog {
     orderId: Order id
     total: int
     System: string
@@ -183,7 +184,7 @@ system S { subdomain O { context O {
     on(pr: PaymentRegistered) by pr.order { emit PaymentRegistered { order: pr.order, amount: total } }
     apply(pr: PaymentRegistered) { total := total + pr.amount  System := System + string(pr.amount) }
   }
-} } api A from O storage pg { type: postgres }
+} } api A with scaffoldApi(of: O) storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
   deployable api { platform: dotnet contexts: [O] serves: A dataSources: [oState] port: 8080 } }
 `);

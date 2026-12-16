@@ -71,7 +71,7 @@ describe("`X id` resolves only to an identity", () => {
   it.each([
     [
       "a value object",
-      "valueobject Pt { x: int }  aggregate R { p: Pt id }",
+      "valueObject Pt { x: int }  aggregate R { p: Pt id }",
       "Pt",
       "a value object",
       true,
@@ -118,7 +118,7 @@ describe("`X id` resolves only to an identity", () => {
 
   it("rejects the element of an id collection and an optional id", async () => {
     const { hits } = await idTargetDiags(
-      ctx("valueobject Pt { x: int }  aggregate R { ps: Pt id[]  q: Pt id? }"),
+      ctx("valueObject Pt { x: int }  aggregate R { ps: Pt id[]  q: Pt id? }"),
     );
     expect(hits).toHaveLength(2);
   });

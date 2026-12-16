@@ -14,12 +14,12 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const inContext = (members: string, platform = "node") => `
 system S {
-  subdomain Sub { context C {
+  subdomain Sub { context C with scaffoldHandlers {
     aggregate Holder with crudish { label: string }
     repository Holders for Holder
 ${members}
   } }
-  api A from Sub
+  api A with scaffoldApi(of: Sub)
   deployable d { platform: ${platformSource(platform)} contexts: [C] serves: A port: 4000 }
 }`;
 
@@ -39,7 +39,7 @@ describe("validator: loom.reserved-type-name", () => {
       (n) =>
         `    aggregate Owner { label: string\n      entity ${n} { v: string }\n      contains parts: ${n}[] }`,
     ],
-    ["valueobject", (n) => `    valueobject ${n} { v: string }`],
+    ["valueobject", (n) => `    valueObject ${n} { v: string }`],
     ["enum", (n) => `    enum ${n} { A, B }`],
     ["event", (n) => `    event ${n} { v: string }`],
     ["payload", (n) => `    payload ${n} { v: string }`],
@@ -64,7 +64,7 @@ describe("validator: loom.reserved-type-name", () => {
 
   it("refuses a root-level value object, payload and enum too", async () => {
     const msgs = await reservedCodes(`
-valueobject Promise { v: string }
+valueObject Promise { v: string }
 payload Ids { v: string }
 enum Record { A }
 ${inContext("")}`);
@@ -78,7 +78,7 @@ ${inContext("")}`);
   it("refuses identically on every platform — the model stays portable", async () => {
     for (const platform of ["node", "dotnet", "java", "python", "elixir"]) {
       const msgs = await reservedCodes(
-        inContext("    valueobject Promise { v: string }", platform),
+        inContext("    valueObject Promise { v: string }", platform),
       );
       expect(msgs, platform).toHaveLength(1);
     }
@@ -87,7 +87,7 @@ ${inContext("")}`);
   it("names every target and binder of the entry", async () => {
     const entry = RESERVED_TYPE_NAMES.find((e) => e.name === "DomainEvent");
     expect(entry?.bindings.length).toBeGreaterThan(1);
-    const [msg] = await reservedCodes(inContext("    valueobject DomainEvent { v: string }"));
+    const [msg] = await reservedCodes(inContext("    valueObject DomainEvent { v: string }"));
     for (const b of entry!.bindings) expect(msg).toContain(`${b.binder} (${b.target})`);
   });
 
@@ -95,9 +95,9 @@ ${inContext("")}`);
     const msgs = await reservedCodes(
       inContext(
         [
-          "    valueobject Map { v: string }",
-          "    valueobject Kernel { v: string }",
-          "    valueobject Column { v: string }",
+          "    valueObject Map { v: string }",
+          "    valueObject Kernel { v: string }",
+          "    valueObject Column { v: string }",
           "    enum Optional { Yes, No }",
           "    aggregate Page with crudish { label: string }",
           "    repository PageRepo for Page",
@@ -106,9 +106,9 @@ ${inContext("")}`);
           "    repository PagesRepo for Pages",
           "    aggregate Request with crudish { label: string }",
           "    repository RequestRepo for Request",
-          "    valueobject Depends { v: string }",
-          "    valueobject DateTime { v: string }",
-          "    valueobject HTTPException { v: string }",
+          "    valueObject Depends { v: string }",
+          "    valueObject DateTime { v: string }",
+          "    valueObject HTTPException { v: string }",
         ].join("\n"),
       ),
     );
@@ -118,7 +118,7 @@ ${inContext("")}`);
   it("refuses a context named `permissions` (ambiguous with `Ctx.permissions.x`)", async () => {
     const msgs = await reservedCodes(`
 system S {
-  subdomain Sub { context permissions {
+  subdomain Sub { context permissions with scaffoldHandlers {
     aggregate Holder with crudish { label: string }
     repository Holders for Holder
   } }
@@ -131,7 +131,7 @@ system S {
   it("does not refuse a field, operation or context of a reserved name", async () => {
     const msgs = await reservedCodes(`
 system S {
-  subdomain Sub { context Page {
+  subdomain Sub { context Page with scaffoldHandlers {
     aggregate Holder with crudish {
       Promise: string
       operation Request(Record: int) { label := "x" }

@@ -30,7 +30,7 @@ system Helpdesk {
     }
     sensitivity { pii }
 
-    context Support {
+    context Support with scaffoldHandlers {
       enum TicketStatus { Open, Pending, Closed }
 
       policy IsAgent(): bool = currentUser.role == "agent"
@@ -75,7 +75,7 @@ system Helpdesk {
 
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
-  api SupportApi from Support
+  api SupportApi with scaffoldApi(of: Support)
 
   deployable apiNode { platform: node contexts: [Support] dataSources: [supportState] serves: SupportApi port: 3000 auth: required }
   // … one deployable per backend in the real fixture
@@ -273,7 +273,8 @@ A system with `auth: required` and a `user` block but **no `auth { oidc }` block
 system Desk {
   user { id: string  role: string  permissions: string[] }
   // … no auth { oidc } block
-  deployable api { platform: node  contexts: [Tickets]  dataSources: [ticketState]  port: 3000  auth: required }
+  deployable api { platform: node  contexts: [Tickets]  dataSources: [ticketState]  port: 3000  auth: required   serves: none
+}
 }
 ```
 
@@ -969,7 +970,7 @@ A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audited` by conven
 ```ddd
 subdomain Support {
   sensitivity { pii }
-  context Desk {
+  context Desk with scaffoldHandlers {
     aggregate Ticket {
       subject: string
       ssn: string sensitive(pii) internal

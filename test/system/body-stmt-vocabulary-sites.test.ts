@@ -30,7 +30,7 @@ const allElixir = (files: Map<string, string>): string =>
 
 const ledger = (createBody: string, applyBody: string): string => `
 system Ledger {
-  subdomain Core { context Accounts {
+  subdomain Core { context Accounts with scaffoldHandlers {
     event Opened { account: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
       owner: string
@@ -39,7 +39,7 @@ system Ledger {
     }
     repository Accounts for Account { }
   } }
-  api LedgerApi from Core
+  api LedgerApi with scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
   deployable api { platform: elixir design: coreComponents contexts: [Accounts] dataSources: [accountsLog] serves: LedgerApi port: 4000 }
@@ -47,11 +47,11 @@ system Ledger {
 
 const sweep = (platform: string, applyBody: string): string => `
 system Reaping {
-  subdomain Ops { context Orders {
+  subdomain Ops { context Orders with scaffoldHandlers {
     aggregate Sweep with crudish { runId: string }
     event SweepTick { sweep: Sweep id, at: datetime, n: int }
     event SweepRan  { sweep: Sweep id, at: datetime, n: int }
-    workflow SweepRun eventSourced {
+    workflow SweepRun persistedAs: eventLog {
       sweep: Sweep id
       firedAt: datetime
       count: int
@@ -62,7 +62,7 @@ system Reaping {
   } }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api OrdersApi from Ops
+  api OrdersApi with scaffoldApi(of: Ops)
   deployable d { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [opsState] serves: OrdersApi port: 4000 }
 }`;
 
@@ -99,7 +99,7 @@ describe("event-sourced / workflow body vocabulary — the seven census sites", 
   it("fold-stmt-emit#renderFoldNewMap: a workflow fold constructing an entity part is refused", async () => {
     const src = `
 system WFN {
-  subdomain F { context F {
+  subdomain F { context F with scaffoldHandlers {
     aggregate Order {
       create(status: string) { }
       status: string
@@ -109,7 +109,7 @@ system WFN {
     repository Orders for Order { }
     event Started { order: Order id }
     event Added { order: Order id, sku: string }
-    workflow Track eventSourced {
+    workflow Track persistedAs: eventLog {
       orderId: Order id
       last: string
       create(p: Started) by p.order { emit Added { order: p.order, sku: "x" } }
@@ -119,7 +119,7 @@ system WFN {
       }
     }
   } }
-  api FApi from F
+  api FApi with scaffoldApi(of: F)
   storage pg { type: postgres }
   resource st { for: F, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents contexts: [F] serves: FApi dataSources: [st] port: 4000 }
@@ -130,7 +130,7 @@ system WFN {
   it("function-emit#renderFunctionBodyLines: a workflow `function` with an early return is refused on elixir", async () => {
     const src = `
 system WF {
-  subdomain S { context C {
+  subdomain S { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
     repository Things for Thing {}
     workflow make {
@@ -141,7 +141,7 @@ system WF {
       create(n: int) { let t = Thing.create(name: caption(n)) }
     }
   } }
-  api XApi from S
+  api XApi with scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: XApi port: 4000 }
@@ -193,7 +193,7 @@ system WF {
   it("dispatch-emit#renderStmt: `Orders.delete` / a resource verb / `if let` in an elixir reactor render", async () => {
     const src = `
 system R {
-  subdomain S { context C {
+  subdomain S { context C with scaffoldHandlers {
     aggregate Order with crudish {
       status: string
       operation place() { status := "Placed"  emit OrderPlaced { order: id } }
@@ -214,7 +214,7 @@ system R {
       }
     }
   } }
-  api RApi from S
+  api RApi with scaffoldApi(of: S)
   storage primary { type: postgres }
   storage mailServer { type: smtp, config: { from: "no-reply@s.test" } }
   resource st { for: C, kind: state, use: primary }

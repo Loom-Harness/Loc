@@ -9,7 +9,7 @@ const sys = (body: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Coin { amount: decimal  currency: string }
+      valueObject Coin { amount: decimal  currency: string }
       aggregate Order with crudish {
         price: Coin
         ${body}
@@ -18,7 +18,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
 }`;
 
 async function codes(body: string): Promise<string[]> {
@@ -59,7 +59,8 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+}
 }`;
     const errCodes = async (ret: string) =>
       lspCodes((await parseString(errSys(ret), { validate: true })).diagnostics);

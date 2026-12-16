@@ -123,7 +123,7 @@ queryHandler OrderTrail(orderId: Order id): AuditEntry[] {
   let h = Orders.history(orderId)
   return h
 }
-api OrderingApi from Ordering { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
+api OrderingApi with scaffoldApi(of: Ordering) { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
 ```
 
 ::: tabs backend
@@ -555,11 +555,11 @@ public static Specification<Order> HighValue(BigDecimal min) {
 
 ## `retrieval`
 
-A `retrieval` is a named query *bundle* — a `where` predicate plus the shaping a real query carries: `sort` ordering and (reserved) `loads` fetch paths. Its `where` is a selection position with the same queryable-subset contract as a find — a bare predicate, a criterion, or a composition of both (`loom.retrieval-where-not-queryable` / `-unknown-field` / `-column-column`; a `sort` on a non-field is `loom.retrieval-sort-unknown-field`). The block form carries `where:` / `sort:` / `loads:` slots; the single-line form `retrieval Name of Agg = <expr>` is the bare-predicate shorthand. A retrieval may not share its name with a `criterion` in the same context (`loom.criterion-retrieval-name-clash`, an error): `Repo.all(<Name>)`, `scaffoldPaged(of: <Name>)` and a `where: <Name>` each resolve the bare name, so a name that meant both would have to pick one silently.
+A `retrieval` is a named query *bundle* — a `where` predicate plus the shaping a real query carries: `sort` ordering and (reserved) `loads` fetch paths. Its `where` is a selection position with the same queryable-subset contract as a find — a bare predicate, a criterion, or a composition of both (`loom.retrieval-where-not-queryable` / `-unknown-field` / `-column-column`; a `sort` on a non-field is `loom.retrieval-sort-unknown-field`). The block form carries `where` / `sort:` / `loads:` slots; the single-line form `retrieval Name of Agg = <expr>` is the bare-predicate shorthand. A retrieval may not share its name with a `criterion` in the same context (`loom.criterion-retrieval-name-clash`, an error): `Repo.all(<Name>)`, `scaffoldPaged(of: <Name>)` and a `where <Name>` each resolve the bare name, so a name that meant both would have to pick one silently.
 
 ```ddd
 retrieval BigActive(min: money) of Order {
-  where: HighValue(min)
+  where HighValue(min)
   sort:  [total desc, ref asc]
 }
 ```
@@ -640,7 +640,7 @@ queryHandler ListOrders(): Order paged {
   let r = Orders.all()
   return r
 }
-api SalesApi from Sales { route GET "/reports/orders" -> Ordering.ListOrders }
+api SalesApi with scaffoldApi(of: Sales) { route GET "/reports/orders" -> Ordering.ListOrders }
 ```
 
 ::: tabs backend
@@ -672,7 +672,7 @@ queryHandler ListBig(min: money): Order paged {
   let r = Orders.all(HighValue(min))
   return r
 }
-api CatalogApi from Sales { route GET "/big" -> Catalog.ListBig }
+api CatalogApi with scaffoldApi(of: Sales) { route GET "/big" -> Catalog.ListBig }
 ```
 
 ::: tabs backend
@@ -1155,7 +1155,7 @@ Enum.map(rows, fn record -> %{orderId: record.order_id, attempts: record.attempt
 A projection reads only its own subdomain. A `from` or `join` naming a context of **another** subdomain is refused (`loom.projection-foreign-source`): other subdomains never join in the database, so the reader folds a local copy from the producer's published events, sends one of its queries, or reads its API. A sibling the projection's deployable does not host is refused too, with the same code: a read across deployables would go through the producer's API, which no target generates. The fix is to host both contexts in one deployable.
 
 ```ddd
-subdomain Sales { context Customers { aggregate Customer with crudish { name: string } } }
+subdomain Sales { context Customers with scaffoldHandlers { aggregate Customer with crudish { name: string } } }
 subdomain Ops {
   context Reports {
     projection Names { n: int  from Customers.Customer as c  select n = count() }

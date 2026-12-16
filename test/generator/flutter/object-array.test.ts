@@ -14,9 +14,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system S {
-  api A from D
-  subdomain D { context C {
-    valueobject LineItem { sku: string  qty: int }
+  api A with scaffoldApi(of: D)
+  subdomain D { context C with scaffoldHandlers {
+    valueObject LineItem { sku: string  qty: int }
     aggregate Order with crudish {
       ref: string
       lines: LineItem[]

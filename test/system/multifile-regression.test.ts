@@ -61,14 +61,14 @@ describe("multi-file regression — byte-identical with the single-file baseline
   // project with the VO at root in a separate file generates output
   // where the VO actually appears in the per-context emitted code.
   // This confirms the enrichment injection reaches backend emitters.
-  it("root-level valueobject in its own file emits into the consuming context", async () => {
+  it("root-level valueObject in its own file emits into the consuming context", async () => {
     writeProject(tmp, {
       "main.ddd": `
         import "./shared/money.ddd"
         import "./catalog.ddd"
         system Tiny {
           subdomain M {
-            context Catalog {
+            context Catalog with scaffoldHandlers {
               aggregate Product {
                 sku: string
                 price: Cost
@@ -79,12 +79,12 @@ describe("multi-file regression — byte-identical with the single-file baseline
           }
           storage pg { type: postgres }
           resource catalogState { for: Catalog, kind: state, use: pg }
-          api MApi from M
+          api MApi with scaffoldApi(of: M)
           deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: MApi }
         }
       `,
       "shared/money.ddd": `
-        valueobject Cost {
+        valueObject Cost {
           amount: decimal
           currency: string
         }

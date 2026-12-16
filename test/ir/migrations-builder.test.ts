@@ -53,7 +53,8 @@ system Shop {
       repository Customers for Customer { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+}
 }
 `;
 
@@ -94,7 +95,8 @@ describe("schemaFromModule", () => {
             }
           }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
       }`);
     const snap = schemaFromModule(loom.systems[0]!.subdomains[0]!);
     const wf = snap.tables.find((t) => t.name === "fulfillments");
@@ -129,7 +131,8 @@ describe("schemaFromModule", () => {
             repository Invoices for Invoice { }
           }
         }
-        deployable api { platform: node, contexts: [Cost], port: 3000 }
+        deployable api { platform: node, contexts: [Cost], port: 3000, serves: none
+}
       }
     `);
     const snap = schemaFromModule(loom.systems[0]!.subdomains[0]!);
@@ -172,7 +175,8 @@ describe("schemaFromModule", () => {
             repository Shipments for Shipment { }
           }
         }
-        deployable api { platform: node, contexts: [Orders, Shipping], port: 3000 }
+        deployable api { platform: node, contexts: [Orders, Shipping], port: 3000, serves: none
+}
       }
     `;
     const loom = await buildLoomModel(src);
@@ -730,7 +734,7 @@ system Shop {
         entity Line { sku: string }
       }
       aggregate Tag { label: string }
-      valueobject Cost {
+      valueObject Cost {
         amount: int
         currency: string
       }
@@ -738,7 +742,8 @@ system Shop {
       repository Tags for Tag { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+}
 }`;
 
   const buildBaselineAndNext = async () => {
@@ -833,8 +838,10 @@ system Shop {
       repository Shipments for Shipment { }
     }
   }
-  deployable sales { platform: node, contexts: [Orders], port: 3000 }
-  deployable ship { platform: node, contexts: [Shipping], port: 3001 }
+  deployable sales { platform: node, contexts: [Orders], port: 3000, serves: none
+}
+  deployable ship { platform: node, contexts: [Shipping], port: 3001, serves: none
+}
 }`;
 
   const build = async () => {
@@ -908,7 +915,8 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+}
 }
 migration "rename-qty" { Order.qty -> quantity }
 `;
@@ -964,7 +972,8 @@ system Reg {
       repository Customers for Customer { }
     }
   }
-  deployable api { platform: node, contexts: [Parties], port: 3000 }
+  deployable api { platform: node, contexts: [Parties], port: 3000, serves: none
+}
 }
 migration "rename-credit" { Customer.creditLimit -> creditCap }
 `;
@@ -1041,7 +1050,8 @@ describe("buildMigrations", () => {
 system Twin {
   subdomain A { context Ca { aggregate X { n: int } } }
   subdomain B { context Cb { aggregate Y { n: int } } }
-  deployable api { platform: node, contexts: [Ca], port: 3000 }
+  deployable api { platform: node, contexts: [Ca], port: 3000, serves: none
+}
 }
 `);
     const out = buildMigrations(loom.systems[0]!, memorySnapshotStore());
@@ -1065,12 +1075,12 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
 
   // A context body with an event-sourced (`_events`) and a correlation-state
   // (`tallies`) saga workflow; `BIND` sets the state resource (or nothing).
-  const src = (bind: string) => `system S { subdomain M { context Ord {
+  const src = (bind: string) => `system S { subdomain M { context Ord with scaffoldHandlers {
   aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   repository Orders for Order { }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
-  workflow Tally eventSourced {
+  workflow Tally persistedAs: eventLog {
     orderId: Order id
     total: int
     create(p: OrderPlaced) by p.order { emit PaymentRegistered { order: p.order, amount: 0 } }
@@ -1081,7 +1091,7 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
     seen: int
     create(p: OrderPlaced) by p.order { }
   }
-} } api A from M storage pg { type: postgres }
+} } api A with scaffoldApi(of: M) storage pg { type: postgres }
   ${bind}
   deployable api { platform: node contexts: [Ord] serves: A ${bind ? "dataSources: [ordState] " : ""}port: 3000 } }`;
 
@@ -1125,10 +1135,12 @@ describe("migrationsOwner enrichment", () => {
   it("D-STORAGE-SPLIT: migrationsOwner picks the first needsDb deployable hosting the subdomain's contexts", async () => {
     const loom = await buildLoomModel(`
 system S {
-  subdomain M { context C { aggregate X { n: int } } }
+  subdomain M { context C with scaffoldHandlers { aggregate X { n: int } } }
   storage pg { type: postgres }
-  deployable first { platform: node, contexts: [C], port: 3000 }
-  deployable second { platform: dotnet, contexts: [C], port: 3001 }
+  deployable first { platform: node, contexts: [C], port: 3000, serves: none
+}
+  deployable second { platform: dotnet, contexts: [C], port: 3001, serves: none
+}
 }
 `);
     // Both deployables host C and both needsDb; declaration order wins.
@@ -1173,7 +1185,8 @@ system Shop {
       repository Customers for Customer { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+}
 }
 `;
 
@@ -1222,7 +1235,8 @@ system Shop {
       repository Customers for Customer { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+}
 }
 `;
 
@@ -1259,7 +1273,8 @@ system Shop {
   }
   storage pg { type: postgres }
   resource cartsState { for: Orders, kind: state, use: pg, shape: document }
-  deployable api { platform: dotnet, contexts: [Orders], dataSources: [cartsState], port: 5000 }
+  deployable api { platform: dotnet, contexts: [Orders], dataSources: [cartsState], port: 5000, serves: none
+}
 }
 `);
     const sys = loom.systems[0]!;
@@ -1307,7 +1322,8 @@ system Shop {
       repository BillingOrders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Sales, Billing], port: 3000 }
+  deployable api { platform: node, contexts: [Sales, Billing], port: 3000, serves: none
+}
 }
 `);
     const diags = validateLoomModel(loom);
@@ -1334,8 +1350,8 @@ system Shop {
   resource billingState { for: Billing, kind: state, use: pg, schema: "billing" }
   deployable api {
     platform: node, contexts: [Sales, Billing],
-    dataSources: [salesState, billingState], port: 3000
-  }
+    dataSources: [salesState, billingState], port: 3000, serves: none
+}
 }
 `);
     const diags = validateLoomModel(loom);
@@ -1844,9 +1860,10 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
-migration "add-status" { Order.status = quantity > 0 ? "open" : "pending" }
+}
+migration "add-status" { Order.status := quantity > 0 ? "open" : "pending" }
 `;
 
   it("weaves a declared expression backfill into a NOT-NULL add — no --allow-destructive needed", async () => {
@@ -1962,7 +1979,8 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+}
 }
 migration "fixup" { sql "UPDATE orders SET status = 'x' WHERE status IS NULL" }
 `;
@@ -2006,7 +2024,8 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+}
 }
 `;
   const V2 = `
@@ -2017,12 +2036,13 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+}
 }
 migration "evolve" {
   Order.status -> state
-  Order.note = ""
-  Order.placedAt = now()
+  Order.note := ""
+  Order.placedAt := now()
   sql "UPDATE orders SET state = lower(state)"
 }
 `;
@@ -2085,7 +2105,7 @@ migration "evolve" {
     // The column is already in the baseline, so "the column exists" alone
     // would call this block spent while its UPDATE is in this very migration.
     const FLIP = V1.replace("note: string?", "note: string").concat(
-      `migration "flip" { Order.note = "" }\n`,
+      `migration "flip" { Order.note := "" }\n`,
     );
     const g1 = await gen(FLIP, await v1Baseline());
     expect(g1.out.steps.map((s) => s.op)).toEqual(["backfillColumn"]);
@@ -2112,7 +2132,8 @@ system Fleet {
       repository Sponsors for Sponsor { }
     }
   }
-  deployable api { platform: node, contexts: [Reg], port: 3000 }
+  deployable api { platform: node, contexts: [Reg], port: 3000, serves: none
+}
 }
 migration "vendor-to-sponsor" { Vendor -> Sponsor }
 `;
@@ -2178,7 +2199,8 @@ system Fleet {
       repository Trucks for Truck { }
     }
   }
-  deployable api { platform: node, contexts: [Reg], port: 3000 }
+  deployable api { platform: node, contexts: [Reg], port: 3000, serves: none
+}
 }`;
     const mig = await buildRename(TPC, "Car", "Sedan");
     expect(
@@ -2201,7 +2223,8 @@ system Shop {
       repository Customers for Customer { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+}
 }`;
     const mig = await buildRename(DOC, "Cart", "Basket");
     expect(
@@ -2227,7 +2250,8 @@ system Shop {
       repository Customers for Customer { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
+}
 }`;
     const mig = await buildRename(EMB, "Cart", "Basket");
     expect(
@@ -2261,7 +2285,8 @@ system Tally {
   storage pg { type: postgres }
   resource coreLog { for: Core, kind: eventLog, use: pg }
   resource coreState { for: Core, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Core], dataSources: [coreLog, coreState], port: 4000 }
+  deployable api { platform: node, contexts: [Core], dataSources: [coreLog, coreState], port: 4000, serves: none
+}
 }`;
     const oldLoom = await buildLoomModel(ES("Counter"));
     const baseline: SchemaSnapshot = {
@@ -2313,7 +2338,7 @@ system Shop {
       repository Customers for Customer { }
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
 }`;
 
   const baselineFor = async (shape: string): Promise<SchemaSnapshot> => {
@@ -2406,7 +2431,7 @@ system Fleet {
       repository Sponsors for Sponsor { }
     }
   }
-  deployable api { platform: node, contexts: [Reg], port: 3000 }
+  deployable api { platform: node, contexts: [Reg], port: 3000, serves: none }
 }`;
     const tph = await buildLoomModel(HIER("sharedTable"));
     const baseline: SchemaSnapshot = {
@@ -2441,7 +2466,7 @@ system Fleet {
 system Shop {
   subdomain Sales {
     context Orders {
-      valueobject Line { sku: string  qty: int }
+      valueObject Line { sku: string  qty: int }
       aggregate Cart shape: ${shape} {
         owner: string
         lines: Line[]
@@ -2452,7 +2477,7 @@ system Shop {
       ${extra}
     }
   }
-  deployable api { platform: node, contexts: [Orders], port: 3000 }
+  deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
 }`;
   const ORDER = "aggregate Order { cart: Cart id }\n      repository Orders for Order { }";
 
@@ -2691,12 +2716,13 @@ describe("diffSchema — value-object collection fields (M-T2.15)", () => {
 system P {
   subdomain Ordering {
     context Ord {
-      valueobject LineVO { sku: string  qty: int }
+      valueObject LineVO { sku: string  qty: int }
       aggregate Order { note: string }
       repository Orders for Order { }
     }
   }
-  deployable api { platform: node, contexts: [Ord], port: 3000 }
+  deployable api { platform: node, contexts: [Ord], port: 3000, serves: none
+}
 }
 `;
   const VC_EVOLVED = VC_BASE.replace(
@@ -2769,7 +2795,7 @@ system P {
 // DEFAULT anywhere, so the obvious way to add a required column to a live table
 // tripped the destructive gate: the author had to pass --allow-destructive and
 // hand-fill the `-- TODO backfill` comment, or restate the same value in a
-// `migration "…" { A.status = "pending" }` block.
+// `migration "…" { A.status := "pending" }` block.
 //
 // D-3 rejects a persistent column default — it would be a second source of
 // truth for a value the domain layer owns, and rows written outside the app
@@ -2795,7 +2821,7 @@ system P {
       repository As for A { }
     }
   }
-  deployable api { platform: node, contexts: [C], port: 3000 }
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none }
 }
 ${extra}
 `;
@@ -2974,7 +3000,10 @@ ${extra}
     // nullable → UPDATE → SET NOT NULL sequence.  Through `buildMigrations`,
     // since that is what resolves the block.
     const loom = await buildLoomModel(
-      src('name: string  status: string = "pending"', 'migration "m1" { A.status = "from-block" }'),
+      src(
+        'name: string  status: string = "pending"',
+        'migration "m1" { A.status := "from-block" }',
+      ),
     );
     const sys = loom.systems[0]!;
     const baseline: SchemaSnapshot = {
@@ -2991,7 +3020,7 @@ ${extra}
       `ALTER TABLE "as" ALTER COLUMN "status" SET DEFAULT 'pending';`,
     ]);
     const expr = await buildLoomModel(
-      src('name: string  status: string = "pending"', 'migration "m1" { A.status = name }'),
+      src('name: string  status: string = "pending"', 'migration "m1" { A.status := name }'),
     );
     const exprSteps = contextDeltas(
       expr.systems[0]!,
@@ -3037,7 +3066,7 @@ system P {
       repository As for A { }
     }
   }
-  deployable api { platform: node, contexts: [C], port: 3000 }
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none }
 }
 `;
     const prev = await snapOf(withPart("", ""));
@@ -3353,7 +3382,7 @@ describe("applyDestructivePolicy — discarded-backfill invariant (F-018 §4)", 
 
 describe("buildMigrations — the F-018 repro (drop binCode, add backfilled supplierRef)", () => {
   const V2_SRC = `
-migration "add-supplier-ref" { Part.supplierRef = "NO-SUPPLIER" }
+migration "add-supplier-ref" { Part.supplierRef := "NO-SUPPLIER" }
 
 system M {
   subdomain S {
@@ -3362,7 +3391,7 @@ system M {
       repository Parts for Part { }
     }
   }
-  deployable api { platform: node, contexts: [C], port: 3000 }
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none }
 }
 `;
 
@@ -3581,7 +3610,8 @@ system M {
       repository Parts for Part { }
     }
   }
-  deployable api { platform: node, contexts: [C], port: 3000 }
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
 }
 `;
 

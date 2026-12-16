@@ -9,20 +9,20 @@ import { codeLayout, sharedPlace } from "../../../src/ir/plan/code-layout.js";
 import { parseValid } from "../../_helpers/parse.js";
 
 const SRC = `
-valueobject Cost { amount: decimal  currency: string }
+valueObject Cost { amount: decimal  currency: string }
 enum Region { North, South }
 error Overdrawn { reason: string }
 system S {
   subdomain Catalog {
     context Products {
       enum Tier { Basic, Premium }
-      valueobject Dimensions { width: int  height: int }
+      valueObject Dimensions { width: int  height: int }
       aggregate Product with crudish { name: string  price: Cost  tier: Tier }
       repository Products for Product
     }
   }
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       published event OrderPlaced { order: Order id }
       aggregate Order with crudish {
         product: Products.Product id
@@ -37,7 +37,7 @@ system S {
     aggregate Note with crudish { text: string }
     repository Notes for Note
   }
-  deployable api { platform: node contexts: [Orders, Products, Loose] port: 3000 }
+  deployable api { platform: node contexts: [Orders, Products, Loose] port: 3000  serves: none }
 }
 `;
 
@@ -126,9 +126,9 @@ describe("codeLayout", () => {
 const GROUPS = `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       published enum Priority { Low, High }
-      published valueobject Stamp { by: string  tier: Tier }
+      published valueObject Stamp { by: string  tier: Tier }
       published enum Tier { A, B }
       enum Internal { X, Y }
       published event OrderPlaced { order: Order id, customer: Customers.Customer id, priority: Priority, stamp: Stamp }
@@ -136,33 +136,33 @@ system S {
       aggregate Order with crudish { note: string }
       repository Orders for Order
     }
-    context Customers {
+    context Customers with scaffoldHandlers {
       published event CustomerFlagged { customer: Customer id, lastOrder: Orders.Order id }
       aggregate Customer with crudish { name: string }
       repository Customers for Customer
     }
-    context Billing {
+    context Billing with scaffoldHandlers {
       published event Billed { invoice: Invoice id, ledger: Ledger.Entry id }
       aggregate Invoice with crudish { total: int }
       repository Invoices for Invoice
     }
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       published event Posted { entry: Entry id, shipment: Shipping.Shipment id }
       aggregate Entry with crudish { amount: int }
       repository Entries for Entry
     }
-    context Shipping {
+    context Shipping with scaffoldHandlers {
       published event Shipped { shipment: Shipment id, invoice: Billing.Invoice id }
       aggregate Shipment with crudish { ref: string }
       repository Shipments for Shipment
     }
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       published event Listed { order: Orders.Order id }
       aggregate Item with crudish { sku: string }
       repository Items for Item
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   deployable d {
     platform: node
     contexts: [Orders, Customers, Billing, Ledger, Shipping, Catalog]

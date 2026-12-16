@@ -20,13 +20,13 @@ const system = (opts: { platform?: string; ctx?: string; top?: string } = {}) =>
 system S {
   ${opts.top ?? ""}
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Order with crudish { n: string }
       repository Orders for Order { }
       ${opts.ctx ?? "policy { read AuditEntry requires true }"}
     }
   }
-  api A from M
+  api A with scaffoldApi(of: M)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(opts.platform ?? "node")} contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -112,7 +112,7 @@ describe("built-in AuditEntry", () => {
 
   it("reserves its names", async () => {
     for (const name of ["AuditEntries", "AuditEntryResponse", "AuditKind"]) {
-      const { diagnostics } = await parseString(`context X { valueobject ${name} { v: int } }`);
+      const { diagnostics } = await parseString(`context X { valueObject ${name} { v: int } }`);
       expect(diagnostics.map((d) => d.message).join("\n"), name).toMatch(
         /is a Loom keyword|reserved/,
       );

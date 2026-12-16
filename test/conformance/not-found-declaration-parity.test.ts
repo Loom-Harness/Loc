@@ -48,7 +48,7 @@ import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
 const SRC = `
 system NotFoundDecl {
   subdomain N {
-    context N with scaffoldGet(of: Wallet, key: "ownerRef"), scaffoldGet(of: WalletsMaybeByRef) {
+    context N with scaffoldHandlers, scaffoldGet(of: Wallet, key: "ownerRef"), scaffoldGet(of: WalletsMaybeByRef) {
       aggregate Wallet {
         ownerRef: string
         balance: decimal
@@ -87,7 +87,7 @@ system NotFoundDecl {
       }
     }
   }
-  api NApi with scaffoldGetApi(of: Wallet, key: "ownerRef"), scaffoldGetApi(of: WalletsMaybeByRef) from N
+  api NApi with scaffoldApi(of: N), scaffoldGetApi(of: Wallet, key: "ownerRef"), scaffoldGetApi(of: WalletsMaybeByRef)
   storage pg { type: postgres }
   resource st { for: N, kind: state, use: pg }
   deployable nodeApi { platform: node, contexts: [N], dataSources: [st], serves: NApi, port: 3000 }

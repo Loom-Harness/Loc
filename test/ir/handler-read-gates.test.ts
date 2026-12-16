@@ -22,7 +22,7 @@ const SRC = (
   system Shop {
     user { id: guid  role: string }
     subdomain Sales {
-      context Shop {
+      context Shop with scaffoldHandlers {
         aggregate Order with ${opts.orderWith ?? "crudish"} { code: string }
         aggregate Note with crudish { text: string }
         repository Orders for Order
@@ -39,7 +39,7 @@ const SRC = (
         ${opts.extra ?? ""}
       }
     }
-    api A from Sales {
+    api A with scaffoldApi(of: Sales) {
       route GET "/orders/by_code" -> Shop.GetOrderByCode
       route GET "/notes/one" -> Shop.GetNote
     }
@@ -146,7 +146,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
   it("gates a paged retrieval read (`Repo.all(<Retrieval>)`)", async () => {
     const { ctx } = await ctxIR(
       SRC("node", {
-        extra: `retrieval Everything() of Order { where: this.code != "" }
+        extra: `retrieval Everything() of Order { where this.code != "" }
         queryHandler ListOrders(): Order paged {
           let r = Orders.all(Everything())
           return r

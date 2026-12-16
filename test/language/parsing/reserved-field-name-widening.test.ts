@@ -125,7 +125,7 @@ const SYSTEM_SYNTAX = `context C {
   command PlaceCmd { code: string }
   commandHandler place(cmd: PlaceCmd) { }
 }
-api OrdApi from C {
+api OrdApi with scaffoldApi(of: C) {
   route POST "/place" -> C.place
 }
 system S {
@@ -142,7 +142,7 @@ system S {
       body: Text { "hi" }
     }
   }
-  deployable api { platform: node, contexts: [C], port: 3000 }
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none }
   deployable web { platform: web, targets: api, ui: Web, port: 3001 }
 }`;
 
@@ -220,7 +220,7 @@ system S {
   criterion Small of Order = this.total < 2
   retrieval Recent() of Order = Big()
   retrieval Ranked(floor: int) of Order {
-    where: this.total > floor
+    where this.total > floor
     sort: [total desc]
   }
 }
@@ -253,7 +253,8 @@ system S {
     platform: node {
       persistence: memory
     }
-  }
+    serves: none
+}
 }`,
   },
   // ---- Batch 2 (the freight-domain evaluation).  Same house rule, same two
@@ -270,7 +271,7 @@ system S {
   command PlaceCmd { code: string }
   commandHandler place(cmd: PlaceCmd) { }
 }
-api OrdApi from C {
+api OrdApi with scaffoldApi(of: C) {
   route POST "/place" -> C.place
 }
 ui U {
@@ -404,7 +405,7 @@ describe("reserved-field-name widening (audit D4)", () => {
         for (const src of [
           `context C { aggregate A { ${word}: string } }`,
           `context C { aggregate A { title: string\n ${word}: string } }`,
-          `context C { valueobject V { ${word}: string } }`,
+          `context C { valueObject V { ${word}: string } }`,
           `context C { event E { ${word}: string } }`,
           `context C { payload P { title: string\n ${word}: string } }`,
         ]) {
@@ -515,7 +516,7 @@ describe("reserved-field-name widening (audit D4)", () => {
         word: "persistence",
         src: `context C { aggregate Claim { title: string  persistence: string } }
 system S {
-  deployable Api { platform: node { persistence: memory } }
+  deployable Api { platform: node { persistence: memory }  serves: none }
 }`,
         expect: [`{"$type":"Property","name":"persistence"`, `"persistence":"memory"`],
       },

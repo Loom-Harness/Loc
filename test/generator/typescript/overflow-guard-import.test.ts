@@ -7,7 +7,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = `
 system S {
   subdomain D {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Counter {
         count: int
         create(count: int) { }
@@ -16,7 +16,7 @@ system S {
       repository Counters for Counter { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }

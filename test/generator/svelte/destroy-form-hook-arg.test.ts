@@ -27,7 +27,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
   system S {
-    subdomain Sales { context Sales {
+    subdomain Sales { context Sales with scaffoldHandlers {
       aggregate Order with crudish {
         customer: string
         derived display: string = this.customer
@@ -35,7 +35,7 @@ const SRC = `
       }
       repository Orders for Order { }
     } }
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
     ui WebApp {
       framework: svelte
       api Sales: SalesApi

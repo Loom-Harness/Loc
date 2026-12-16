@@ -51,7 +51,8 @@ system Acme {
   storage s { type: postgres }
   resource orders { for: Orders, kind: state, use: s }
   resource billing { for: Billing, kind: state, use: s }
-  deployable d { platform: node contexts: [Orders, Billing] dataSources: [orders, billing] port: 3000 }
+  deployable d { platform: node contexts: [Orders, Billing] dataSources: [orders, billing] port: 3000   serves: none
+}
 }
 `;
 
@@ -84,7 +85,8 @@ system SagaRedelivery {
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
   resource adminState { for: AdminFeed, kind: state, use: pg }
-  deployable d { platform: node contexts: [Catalog, AdminFeed] dataSources: [catalogState, adminState] port: 4000 }
+  deployable d { platform: node contexts: [Catalog, AdminFeed] dataSources: [catalogState, adminState] port: 4000   serves: none
+}
 }
 `;
 

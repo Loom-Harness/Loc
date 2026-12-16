@@ -37,19 +37,19 @@ import { buildLoomModel, generateSystemFilesOnBackends } from "../_helpers/index
 const FIXTURE = `
 system VO {
   subdomain S {
-    context C {
-      valueobject Geo { lat: decimal currency: string }
-      valueobject Region { code: string name: string }
-      valueobject Addr {
+    context C with scaffoldHandlers {
+      valueObject Geo { lat: decimal currency: string }
+      valueObject Region { code: string name: string }
+      valueObject Addr {
         line1: string
         line2: string?
         city: string
         geo: Geo?
         region: Region
       }
-      valueobject Amount { value: decimal currency: string }
-      valueobject Note { body: string }
-      valueobject Span { lo: int? hi: int? }
+      valueObject Amount { value: decimal currency: string }
+      valueObject Note { body: string }
+      valueObject Span { lo: int? hi: int? }
       aggregate Order with crudish {
         code: string
         shipTo: Addr?
@@ -62,7 +62,7 @@ system VO {
       repository Orders for Order { }
     }
   }
-  api SApi from S
+  api SApi with scaffoldApi(of: S)
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable h { platform: node   contexts: [C] dataSources: [cState] serves: SApi port: 3000 }

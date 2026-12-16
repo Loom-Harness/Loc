@@ -13,7 +13,7 @@
 system SalesBackend {
 
   subdomain Sales {
-    context Sales {
+    context Sales with scaffoldHandlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
@@ -98,7 +98,7 @@ system SalesBackend {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   deployable api {
     platform: dotnet
     contexts: [Sales]

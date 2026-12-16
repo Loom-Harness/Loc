@@ -135,7 +135,7 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
       system KwTable {
         subdomain S {
           context C {
-            valueobject V { ${accepted.map((k) => `${k}: int`).join("\n")} }
+            valueObject V { ${accepted.map((k) => `${k}: int`).join("\n")} }
             aggregate A with crudish {
               ${accepted.map((k) => `${k}: int`).join("\n")}
               v: V
@@ -151,7 +151,7 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
         }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: python contexts: [C] dataSources: [st] port: 3000 }
+        deployable d { platform: python contexts: [C] dataSources: [st] serves: none port: 3000 }
       }
     `;
     expect(pyCompileAll(await generateSystemFiles(src))).toEqual([]);
@@ -180,7 +180,8 @@ describe("python: a keyword-named repository read by a handler", () => {
         }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: python contexts: [C] dataSources: [st] port: 3000 }
+        deployable d { platform: python contexts: [C] dataSources: [st] port: 3000   serves: none
+}
       }
     `);
     const handler = [...files].find(([k]) => k.endsWith("app/application/list_by_n.py"))![1];
@@ -307,7 +308,7 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
       }
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
-      deployable d { platform: ${platformSource(p)} contexts: [C] dataSources: [st] port: 3000 }
+      deployable d { platform: ${platformSource(p)} contexts: [C] dataSources: [st] serves: none port: 3000 }
     }
   `;
   it("python / .NET / node", async () => {
@@ -348,8 +349,8 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
 const TS_RESERVED_SRC = `
   system TsReserved {
     subdomain Core {
-      context Things {
-        valueobject Span {
+      context Things with scaffoldHandlers {
+        valueObject Span {
           yield: int
           label: string
           function within(new: int, default: int): bool = new <= yield && default >= 0
@@ -406,7 +407,7 @@ const TS_RESERVED_SRC = `
       }
     }
 
-    api CoreApi from Core
+    api CoreApi with scaffoldApi(of: Core)
     ui Web with scaffold(subdomains: [Core]) { }
     storage pg { type: postgres }
     resource thingState { for: Things, kind: state, use: pg }
@@ -534,7 +535,8 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
         }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: node contexts: [C] dataSources: [st] port: 3000 }
+        deployable d { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+}
       }
     `);
     const find = (suffix: string) => [...files].find(([k]) => k.endsWith(suffix))![1];

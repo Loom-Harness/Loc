@@ -25,7 +25,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const source = (platform: string, shape = ""): string => `system Desk {
   user { id: string  role: string }
   subdomain S {
-    context Support {
+    context Support with scaffoldHandlers {
       enum Priority { Low, Urgent }
       aggregate Note with crudish {
         body: string
@@ -44,7 +44,7 @@ const source = (platform: string, shape = ""): string => `system Desk {
       repository Tickets for Ticket { }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: Support, kind: state, use: primary }
   deployable api1 {

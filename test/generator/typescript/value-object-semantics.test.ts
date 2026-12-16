@@ -19,12 +19,12 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SYSTEM = `
 system PS {
   subdomain D {
-    context Shop {
-      valueobject Coordinates {
+    context Shop with scaffoldHandlers {
+      valueObject Coordinates {
         lat: decimal
         lon: decimal
       }
-      valueobject Listing {
+      valueObject Listing {
         title: string
         price: money
         location: Coordinates
@@ -39,7 +39,7 @@ system PS {
       repository Ads for Ad { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }

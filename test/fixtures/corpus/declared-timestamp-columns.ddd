@@ -5,7 +5,7 @@
 // ordinary fields.
 system DeclaredTimestamps {
   subdomain Shop {
-    context Carts {
+    context Carts with scaffoldHandlers {
       aggregate Cart with crudish {
         name: string
         insertedAt: datetime
@@ -23,7 +23,7 @@ system DeclaredTimestamps {
     }
   }
 
-  api CartsApi from Shop
+  api CartsApi with scaffoldApi(of: Shop)
   storage pg { type: postgres }
   resource cartsState { for: Carts, kind: state, use: pg }
 

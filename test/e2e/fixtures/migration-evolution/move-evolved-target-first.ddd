@@ -22,12 +22,12 @@ system MoveEvo {
     }
   }
   subdomain Notes {
-    context A {
+    context A with scaffoldHandlers {
       aggregate Keep with crudish { name: string }
       repository Keeps for Keep { }
     }
   }
-  api NotesApi from Notes
+  api NotesApi with scaffoldApi(of: Notes)
   storage primary { type: postgres }
   resource aState { for: A, kind: state, use: primary }
   resource bState { for: B, kind: state, use: primary }

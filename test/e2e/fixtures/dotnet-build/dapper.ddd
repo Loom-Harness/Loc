@@ -9,10 +9,10 @@
 // find predicates.
 
 system DapperNet {
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
 
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum Status { Draft, Confirmed, Shipped }
 
       aggregate Customer with crudish {
@@ -51,7 +51,7 @@ system DapperNet {
       // (where + sort + paging), exercising the criterion `this-prop` → column
       // rendering under the dapper-build `/warnaserror` gate.
       criterion NameIs(n: string) of Customer = name == n
-      retrieval ByNameSorted(n: string) of Customer { where: NameIs(n) sort: [name asc] }
+      retrieval ByNameSorted(n: string) of Customer { where NameIs(n) sort: [name asc] }
 
       // First-boot seed data on Dapper (database-seeding.md) — the Dapper
       // seeder frames the marker table + idempotency on Npgsql+Dapper and

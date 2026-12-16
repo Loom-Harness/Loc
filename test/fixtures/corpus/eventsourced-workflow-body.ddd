@@ -6,7 +6,7 @@
 // nor an appended event (workflow.md § Reactor failures).
 system EsWorkflowBody {
   subdomain Billing {
-    context Billing {
+    context Billing with scaffoldHandlers {
       event OrderPlaced { order: Order id, note: string? }
       event Billed { order: Order id, amount: int }
       event Noted { order: Order id }
@@ -37,7 +37,7 @@ system EsWorkflowBody {
       // folds the billed amount from its own event, and records a note only
       // when the order carries one.  An order over the
       // limit is refused AFTER it was marked.
-      workflow Billing eventSourced {
+      workflow Billing persistedAs: eventLog {
         orderId: Order id
         billed: int
         noted: bool
@@ -58,7 +58,7 @@ system EsWorkflowBody {
     }
   }
 
-  api BillingApi from Billing
+  api BillingApi with scaffoldApi(of: Billing)
   storage pg { type: postgres }
   resource billingState { for: Billing, kind: state, use: pg }
   deployable d {

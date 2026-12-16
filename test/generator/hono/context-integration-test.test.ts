@@ -11,7 +11,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
 system Shop {
-  subdomain Sales { context Ordering {
+  subdomain Sales { context Ordering with scaffoldHandlers {
     aggregate Order { code: string  qty: int }
     repository Orders for Order { }
     test "persists and reads back an order" {
@@ -20,7 +20,7 @@ system Shop {
       expect(found.qty).toBe(2)
     }
   } }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
@@ -61,7 +61,7 @@ describe("Hono: context integration test emission (Phase 3a)", () => {
   it("wires the SYNCHRONOUS in-process dispatcher when the context runs workflows", async () => {
     const withWorkflow = `
 system Ship {
-  subdomain F { context Fulfillment {
+  subdomain F { context Fulfillment with scaffoldHandlers {
     aggregate Order {
       customerId: string  status: string
       operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id, at: now() } }
@@ -82,7 +82,7 @@ system Ship {
       expect(found.status).toBe("Placed")
     }
   } }
-  api FApi from F
+  api FApi with scaffoldApi(of: F)
   storage pg { type: postgres }
   resource st { for: Fulfillment, kind: state, use: pg }
   deployable d { platform: node contexts: [Fulfillment] serves: FApi dataSources: [st] port: 4000 }
@@ -108,7 +108,7 @@ system Ship {
   it("a workflow with no event subscription uses the no-op dispatcher (no factory is emitted)", async () => {
     const noReactor = `
 system Shop {
-  subdomain Sales { context Ordering {
+  subdomain Sales { context Ordering with scaffoldHandlers {
     aggregate Order {
       code: string  qty: int
       operation bump() { qty := qty + 1  emit OrderBumped { order: id } }
@@ -124,7 +124,7 @@ system Shop {
       expect(found.qty).toBe(2)
     }
   } }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
@@ -146,10 +146,10 @@ system Shop {
 // neither imports neither, so the header stays unused-import clean.
 const DOCKING = (body: string) => `
 system Ports {
-  subdomain Harbour { context Docking {
+  subdomain Harbour { context Docking with scaffoldHandlers {
     enum Size { Small, Large }
     aggregate Ship with crudish { name: string  size: Size }
-    valueobject Berth { ship: Ship id  position: int }
+    valueObject Berth { ship: Ship id  position: int }
     aggregate Dock with crudish { name: string  berth: Berth }
     repository Ships for Ship { }
     repository Docks for Dock { }
@@ -159,7 +159,7 @@ system Ports {
 ${body}
     }
   } }
-  api DockingApi from Harbour
+  api DockingApi with scaffoldApi(of: Harbour)
   storage primary { type: postgres }
   resource dState { for: Docking, kind: state, use: primary }
   deployable d { platform: node contexts: [Docking] dataSources: [dState] serves: DockingApi port: 4000 }

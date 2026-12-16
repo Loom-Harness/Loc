@@ -56,7 +56,7 @@ system S {
     context C {
       aggregate Order with crudish { code: string  archived: bool }
       criterion Active of Order = !this.archived
-      retrieval ActiveOrders() of Order { where: Active  sort: [code asc] }
+      retrieval ActiveOrders() of Order { where Active  sort: [code asc] }
       repository Orders for Order
 ${extraMembers}
       domainService Probe reading {
@@ -169,7 +169,7 @@ describe("classifyRepoArg — a criterion vs a retrieval vs an id", () => {
     const { expr, names } = await exprOf(
       `Orders.all(Dual)`,
       `      criterion Dual of Order = !this.archived
-      retrieval Dual() of Order { where: Active  sort: [code asc] }`,
+      retrieval Dual() of Order { where Active  sort: [code asc] }`,
     );
     expect(classifyRepoArg(argOf(expr), names)).toBe("retrieval");
   });

@@ -54,7 +54,7 @@ system S {
   tenancy by user.tenantId of Org
   subdomain M {
     sensitivity { pii }
-    context C {
+    context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       ${
         membership
@@ -69,7 +69,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api A from M
+  api A with scaffoldApi(of: M)
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
 }
 `;

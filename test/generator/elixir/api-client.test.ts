@@ -26,7 +26,7 @@ function system(paramType: string): string {
   return `
 system Acme {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  status: string }
       repository Orders for Order { }
     }
@@ -43,7 +43,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
@@ -53,7 +53,8 @@ system Acme {
   }
   deployable shippingSvc {
     platform: elixir design: coreComponents contexts: [Shipping] dataSources: [shippingState, orders] port: 3001
-  }
+    serves: none
+}
 }
 `;
 }

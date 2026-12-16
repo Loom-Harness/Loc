@@ -54,7 +54,7 @@ const BODY = `let m = Cost { amount: 10.5, currency: "USD" }
               expect(m.amount).toBe(10.5)
               expect(m.currency).toBe("USD")`;
 
-const money = `valueobject Cost { amount: decimal  currency: string  invariant amount >= 0.0 }`;
+const money = `valueObject Cost { amount: decimal  currency: string  invariant amount >= 0.0 }`;
 
 const nestedSrc = `
   system S { subdomain M { context C {

@@ -27,7 +27,7 @@ system TenancyShop {
   }
 
   subdomain Core {
-    context Ledger {
+    context Ledger with scaffoldHandlers {
       aggregate Account {
         tenantId: string
         balance: int
@@ -39,14 +39,14 @@ system TenancyShop {
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
 
       // A retrieval (workflow-internal; fail-closed when no actor is threaded).
-      retrieval RichAccounts(min: int) of Account { where: balance >= min  sort: [balance desc] }
+      retrieval RichAccounts(min: int) of Account { where balance >= min  sort: [balance desc] }
     }
   }
 
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
 
-  api LedgerApi from Core
+  api LedgerApi with scaffoldApi(of: Core)
   deployable api {
     platform: elixir
     design: coreComponents

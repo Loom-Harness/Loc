@@ -39,7 +39,7 @@ import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/index.js";
 
 const wrap = (body: string, extra = "") => `system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     ${body}
     ${extra}
   } }
@@ -182,11 +182,11 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
   // Measured on `main` before this split was drawn.
   const uiSystem = (memberRead: string) => `
 system S {
-  subdomain M { context C {
+  subdomain M { context C with scaffoldHandlers {
     aggregate A with crudish { attachment: File }
     repository As for A { }
   } }
-  api Api from M
+  api Api with scaffoldApi(of: M)
   ui Web {
     component Brochure(doc: File) { body: Text { ${memberRead} } }
   }
@@ -332,7 +332,7 @@ system S {
   });
 
   it("does not touch a value-object member read", async () => {
-    const e = await errs(`valueobject Cost2 { amount: money  currency: string }
+    const e = await errs(`valueObject Cost2 { amount: money  currency: string }
       aggregate A with crudish {
         price: Cost2
         derived amt: money = price.amount

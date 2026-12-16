@@ -29,7 +29,7 @@ import { pyFile } from "../../_helpers/python-layout.js";
 const SOURCE = `
 system P {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       error Missing { resource: string }
       aggregate Order with crudish {
         code: string
@@ -45,7 +45,7 @@ system P {
   user { id: string  role: string }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  api DApi from D
+  api DApi with scaffoldApi(of: D)
   deployable d {
     platform: python
     contexts: [Orders]

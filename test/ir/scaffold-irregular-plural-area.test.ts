@@ -21,12 +21,12 @@ import { buildLoomModel } from "../_helpers/index.js";
 const DDD = (agg: string, field: string) => `
   system Demo {
     subdomain Sales {
-      context Store {
+      context Store with scaffoldHandlers {
         aggregate ${agg} { ${field}: string derived display: string = ${field} }
         repository ${agg}s for ${agg} {}
       }
     }
-    api StoreApi from Sales
+    api StoreApi with scaffoldApi(of: Sales)
     ui App with scaffold(aggregates: [${agg}]) {
       api Store: StoreApi
     }

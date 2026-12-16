@@ -31,7 +31,7 @@ const SYSTEM = (
 system Shop {
   user { role: string }
   subdomain Sales {
-    context Orders with scaffoldDashboard {
+    context Orders with scaffoldHandlers, scaffoldDashboard {
       aggregate Order {
         code: string
         total: money
@@ -41,7 +41,7 @@ system Shop {
       ${opts.policy ?? POLICY}${opts.extra ?? ""}
     }
   }
-  api SalesApi from Sales
+  api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   auth { enforcement: ${opts.enforcement ?? "denyByDefault"} oidc { issuer: "https://issuer.example", clientId: "web" } }

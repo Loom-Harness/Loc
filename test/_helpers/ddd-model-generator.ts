@@ -195,11 +195,11 @@ function genShallowModel(seed: number): string {
   }
   return `system Fuzz${seed} {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
 ${enumDecl}${parts.join("\n")}
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: __PLATFORM__ contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -368,7 +368,7 @@ const lowerFirst = (s: string): string => `${s[0]?.toLowerCase() ?? ""}${s.slice
 function emitVo(vo: VoSpec): string {
   const fields = vo.fields.map((f) => `        ${f.name}: ${f.type}`).join("\n");
   const invs = vo.invariants.map((i) => `\n        invariant ${i}`).join("");
-  return `      valueobject ${vo.name} {\n${fields}${invs}\n      }`;
+  return `      valueObject ${vo.name} {\n${fields}${invs}\n      }`;
 }
 
 function emitAgg(agg: AggSpec): string {
@@ -518,11 +518,11 @@ export function emitModel(spec: ModelSpec): string {
   ].filter((s) => s !== "");
   return `system Fuzz${spec.seed} {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
 ${decls.join("\n")}
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable ${spec.deployName} { platform: __PLATFORM__ contexts: [C] dataSources: [st] serves: A port: 4000 }

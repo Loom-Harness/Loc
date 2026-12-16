@@ -19,7 +19,7 @@ const system = (
 ) => `
 system S {
   subdomain M {
-    context C {
+    context C with scaffoldHandlers {
       aggregate Order with crudish { n: string  operation place() { emit Placed { order: id } } }
       repository Orders for Order { }
       event Placed { order: Order id }
@@ -28,7 +28,7 @@ system S {
     }
   }
   ${opts.top ?? ""}
-  api A from M
+  api A with scaffoldApi(of: M)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(opts.platform ?? "node")} contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -92,14 +92,14 @@ describe("built-in aggregates", () => {
     // channel of its own.  Only node's output names the built-in.
     const src = system({
       top: `subdomain N {
-    context E {
+    context E with scaffoldHandlers {
       aggregate Ticket with crudish { n: string  operation open() { emit Opened { ticket: id } } }
       repository Tickets for Ticket { }
       event Opened { ticket: Ticket id }
       channel K { carries: Opened  delivery: queue  retention: work }
     }
   }
-  api B from N
+  api B with scaffoldApi(of: N)
   resource et { for: E, kind: state, use: pg }
   deployable e { platform: elixir design: coreComponents contexts: [E] dataSources: [et] serves: B port: 4001 }`,
     });
@@ -139,7 +139,7 @@ describe("built-in aggregates", () => {
 
   it("reserves the names everywhere", async () => {
     for (const name of ["DeadLetter", "DeadLetters", "DeadLetterResponse"]) {
-      const { diagnostics } = await parseString(`context X { valueobject ${name} { v: int } }`);
+      const { diagnostics } = await parseString(`context X { valueObject ${name} { v: int } }`);
       expect(diagnostics.map((d) => d.message).join("\n"), name).toMatch(
         /is a Loom keyword|reserved/,
       );

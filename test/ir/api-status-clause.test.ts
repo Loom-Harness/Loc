@@ -12,7 +12,7 @@ import { parseErrorsOf, parseString } from "../_helpers/parse.js";
 const SYS = (apiBody: string) => `
   system Shop {
     subdomain Sales {
-      context Shop {
+      context Shop with scaffoldHandlers {
         error OutOfStock { sku: string }
         aggregate Order {
           code: string
@@ -22,7 +22,7 @@ const SYS = (apiBody: string) => `
         }
       }
     }
-    api SalesApi from Sales ${apiBody}
+    api SalesApi with scaffoldApi(of: Sales) ${apiBody}
     storage pg { type: postgres }
     resource shopState { for: Shop, kind: state, use: pg }
     deployable api { platform: node, contexts: [Shop], dataSources: [shopState], port: 4000, serves: SalesApi }

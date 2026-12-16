@@ -97,7 +97,7 @@ system DashGap {
   ui Web with scaffold(subdomains: [S]) { ${own ? "" : `framework: ${frontend}`} }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
   deployable web {
     platform: ${platformSource(own ? frontend : "web")} targets: api ui: Web port: 3001${design ? ` design: ${design}` : designClauseFor(own ? frontend : "web")}
   }

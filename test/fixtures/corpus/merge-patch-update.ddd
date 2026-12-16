@@ -22,9 +22,9 @@
 // that leaves `title` out.
 system MergePatchUpdate {
   subdomain Work {
-    context Desk {
+    context Desk with scaffoldHandlers {
       enum Priority { Low, High }
-      valueobject Span {
+      valueObject Span {
         start: int
         end: int
       }
@@ -44,7 +44,7 @@ system MergePatchUpdate {
       repository Memos for Memo { }
     }
   }
-  api DeskApi from Work
+  api DeskApi with scaffoldApi(of: Work)
   storage primary { type: postgres }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {

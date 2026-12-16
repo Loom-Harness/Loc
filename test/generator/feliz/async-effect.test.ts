@@ -14,7 +14,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SYS = `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       error OrderMissing { missingRef: string }
       aggregate Order with crudish {
         customerId: string
@@ -24,7 +24,7 @@ system Demo {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     api C: A
     page Orders {
@@ -131,7 +131,7 @@ describe("feliz async effect — `match await` (M-T6.15)", () => {
 const HARD = `
 system Demo {
   subdomain S {
-    context C {
+    context C with scaffoldHandlers {
       error Rejected { reason: string }
       error Blocked { until: string }
       aggregate Order with crudish {
@@ -142,7 +142,7 @@ system Demo {
       }
     }
   }
-  api A from S
+  api A with scaffoldApi(of: S)
   ui Web {
     api C: A
     page Detail(id: Order id) {

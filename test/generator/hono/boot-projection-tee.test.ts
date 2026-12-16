@@ -13,7 +13,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = `
 system S {
   subdomain M {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish {
         code: string
         operation place() { emit OrderPlaced { order: id } }
@@ -34,7 +34,7 @@ system S {
       }
     }
   }
-  api A from M
+  api A with scaffoldApi(of: M)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: node contexts: [Orders] dataSources: [st] serves: A port: 3000 }

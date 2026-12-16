@@ -6,11 +6,11 @@ system SvelteShop {
     }
 
     subdomain Sales {
-        context Orders {
+        context Orders with scaffoldHandlers {
 
             enum OrderStatus { Draft, Confirmed, Cancelled }
 
-            valueobject ContactTag { label: string  weight: int }
+            valueObject ContactTag { label: string  weight: int }
 
             aggregate Customer with crudish {
                 name: string
@@ -86,7 +86,7 @@ system SvelteShop {
         }
     }
 
-    api SalesApi from Sales
+    api SalesApi with scaffoldApi(of: Sales)
 
     storage primarySql { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primarySql }

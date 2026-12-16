@@ -37,7 +37,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system Obs {
   subdomain Ops {
-    context Ops {
+    context Ops with scaffoldHandlers {
       aggregate Item {
         label: string
         create(label: string) { }
@@ -46,7 +46,7 @@ system Obs {
       repository Items for Item { }
       event ItemTagged { item: Item id }
       event ItemCounted { item: Item id, n: int }
-      workflow tracker eventSourced {
+      workflow tracker persistedAs: eventLog {
         item: Item id
         seen: int
         create(t: ItemTagged) by t.item {
@@ -56,7 +56,7 @@ system Obs {
       }
     }
   }
-  api OpsApi from Ops
+  api OpsApi with scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable api {

@@ -10,8 +10,8 @@
 // the rule's identity-key `code` and the same text on every backend.
 system VoParamInvariant {
   subdomain Shop {
-    context Lots {
-      valueobject Span {
+    context Lots with scaffoldHandlers {
+      valueObject Span {
         low: int
         high: int
         invariant lowNonNegative: low >= 0
@@ -34,7 +34,7 @@ system VoParamInvariant {
       }
     }
   }
-  api ShopApi from Shop
+  api ShopApi with scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource lotState { for: Lots, kind: state, use: primary }
   deployable d {

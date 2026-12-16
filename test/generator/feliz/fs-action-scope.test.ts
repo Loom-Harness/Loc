@@ -25,7 +25,7 @@ import {
 
 const sys = (tagCalls: string) => `
 system Shop {
-  subdomain Sales { context Orders {
+  subdomain Sales { context Orders with scaffoldHandlers {
     error Rejected { reason: string }
     aggregate Order with crudish {
       code: string
@@ -33,7 +33,7 @@ system Shop {
     }
     repository Orders for Order { }
   } }
-  api ShopApi from Sales
+  api ShopApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {

@@ -376,9 +376,9 @@ const TRANSLATION_WAIVERS: Readonly<Record<string, string>> = {
  *  separate frontend host, so the two-deployable shape below doesn't apply. */
 const phoenixSystem = (t: Target, body: string, state: string): string => `
   system Shop {
-    api ShopApi from Catalog
+    api ShopApi with scaffoldApi(of: Catalog)
     subdomain Catalog {
-      context Cat {
+      context Cat with scaffoldHandlers {
         aggregate Product { name: string }
         repository Products for Product { }
       }
@@ -404,9 +404,9 @@ const phoenixSystem = (t: Target, body: string, state: string): string => `
 
 const system = (t: Target, body: string, state: string): string => `
   system Shop {
-    api ShopApi from Catalog
+    api ShopApi with scaffoldApi(of: Catalog)
     subdomain Catalog {
-      context Cat {
+      context Cat with scaffoldHandlers {
         aggregate Product { name: string }
         repository Products for Product { }
       }

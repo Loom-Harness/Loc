@@ -1,6 +1,6 @@
 system CF {
   subdomain D {
-    context Docs {
+    context Docs with scaffoldHandlers {
       aggregate Doc {
         title: string
         isDeleted: bool
@@ -10,7 +10,7 @@ system CF {
       repository Docs for Doc { }
     }
   }
-  api A from D
+  api A with scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Docs, kind: state, use: primary }
   deployable cfApi {

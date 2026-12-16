@@ -6,7 +6,7 @@
 // paged repository run.
 system Roster {
   subdomain Roster {
-    context Roster {
+    context Roster with scaffoldHandlers {
       aggregate Pokemon {
         species: string
         derived display: string = species
@@ -40,7 +40,7 @@ system Roster {
       criterion TrainersHoldingInParty(pokemon: Pokemon id) of Trainer = this.party.contains(pokemon)
       criterion NamedLike(needle: string) of Trainer = name == needle
       retrieval ByName(needle: string) of Trainer {
-        where: NamedLike(needle)
+        where NamedLike(needle)
         sort:  [name asc]
       }
       workflow verifyByName {
@@ -53,7 +53,7 @@ system Roster {
       }
     }
   }
-  api RosterApi from Roster
+  api RosterApi with scaffoldApi(of: Roster)
   storage primary { type: postgres }
   resource rosterState { for: Roster, kind: state, use: primary }
   deployable api {

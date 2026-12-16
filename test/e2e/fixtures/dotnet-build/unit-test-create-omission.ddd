@@ -27,11 +27,11 @@
 // `<Compile Remove="Tests/**" />`.
 system UnitTestOmission {
   subdomain Support {
-    context Desk {
+    context Desk with scaffoldHandlers {
 
       enum Severity { Low, Normal, High }
 
-      valueobject Window {
+      valueObject Window {
         hours: int
         invariant hours > 0
 
@@ -101,7 +101,7 @@ system UnitTestOmission {
     }
   }
 
-  api DeskApi from Support
+  api DeskApi with scaffoldApi(of: Support)
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
   // A mailer puts MailKit in the API csproj.  NuGet audits the test project's

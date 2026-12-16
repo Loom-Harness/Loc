@@ -17,19 +17,19 @@ import { printStructural } from "../../src/language/print/print-structural.js";
 const sys = (deployables: string): string => `
 system P {
   subdomain D {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish { name: string  at: datetime }
       repository Orders for Order
     }
   }
   subdomain E {
-    context Billing {
+    context Billing with scaffoldHandlers {
       aggregate Invoice with crudish { code: string }
       repository Invoices for Invoice
     }
   }
-  api OrdersApi from D
-  api BillingApi from E
+  api OrdersApi with scaffoldApi(of: D)
+  api BillingApi with scaffoldApi(of: E)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   resource bt { for: Billing, kind: state, use: pg }
@@ -184,7 +184,7 @@ describe("gateway — the clause's shape (AST)", () => {
 
   it("loom.gateway-apps-misplaced: `apps` on a non-gateway", async () => {
     const src = sys(`${PARTS}
-  deployable api3 { platform: node contexts: [Orders] dataSources: [st] port: 3010 apps { app backoffice label "Back office" } }`);
+  deployable api3 { platform: node contexts: [Orders] dataSources: [st] port: 3010 apps { app backoffice label "Back office" }  serves: none }`);
     expect(await codes(src)).toContain("loom.gateway-apps-misplaced");
   });
 

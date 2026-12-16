@@ -59,11 +59,11 @@ function elixirSystem(members: string): string {
   return `
 system S {
   subdomain Sales {
-    context Selling {
+    context Selling with scaffoldHandlers {
 ${members}
     }
   }
-  api A from Sales
+  api A with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Selling, kind: state, use: pg }
   deployable d {
@@ -87,7 +87,7 @@ describe("vanilla Elixir domain-test emitter — no silent skips", () => {
   it("full-ports the breadth of the domain-test idiom (inline corpus)", async () => {
     const files = await generateSystemFiles(
       elixirSystem(`
-      valueobject Cost { amount: money  currency: string  invariant amount >= 0.0 }
+      valueObject Cost { amount: money  currency: string  invariant amount >= 0.0 }
       aggregate Order {
         customer: string
         total: money

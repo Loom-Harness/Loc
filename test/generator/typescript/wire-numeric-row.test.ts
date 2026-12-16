@@ -27,7 +27,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SOURCE = `
 system WireDemo {
-  subdomain Billing { context Billing {
+  subdomain Billing { context Billing with scaffoldHandlers {
     aggregate Invoice with crudish {
       amount: money
       taxRate: decimal
@@ -39,7 +39,7 @@ system WireDemo {
     }
     repository Invoices for Invoice { }
   } }
-  api BillingApi from Billing
+  api BillingApi with scaffoldApi(of: Billing)
   storage db { type: postgres }
   resource billingState { for: Billing, kind: state, use: db }
   deployable api { platform: node, contexts: [Billing], dataSources: [billingState], serves: BillingApi, port: 3000 }

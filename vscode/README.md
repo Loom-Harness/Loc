@@ -4,7 +4,7 @@ Language support for Loom DDD `.ddd` files.  Bundles the Loom language
 server so these editor features work out of the box:
 
 - **Syntax highlighting** for keywords (`aggregate`, `entity`,
-  `valueobject`, `event`, `repository`, `find`, `operation`, ...),
+  `valueObject`, `event`, `repository`, `find`, `operation`, ...),
   primitive types, and comments, plus semantic tokens from the
   language server and the contributed **Loom Dark** color theme.
 - **Hover** showing inferred types on every expression / cross-
@@ -17,7 +17,7 @@ server so these editor features work out of the box:
 - **Completion** that's type-driven on member access (typing `.`
   on a typed receiver suggests the right members) and shows a
   `detail` label for cross-reference candidates ("aggregate",
-  "valueobject", "enum", "event", "subdomain", "deployable", ...).
+  "valueObject", "enum", "event", "subdomain", "deployable", ...).
 - **Signature help** for calls.
 - **Code actions**: quick fixes for diagnostics that carry a fix hint,
   and "Unfold macro", which rewrites a `with X(...)` clause into its

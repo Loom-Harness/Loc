@@ -28,12 +28,12 @@ const emit = generateSystemFiles;
 const SRC = (caps: string) => `
 system Acme {
   subdomain Core {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Order with crudish${caps} { code: string  status: string }
       repository Orders for Order { }
     }
   }
-  api OrdersApi from Core
+  api OrdersApi with scaffoldApi(of: Core)
   ui Console with scaffold(aggregates: [Order]) {
   }
   storage primary { type: postgres }
@@ -59,7 +59,7 @@ system Acme {
 const ES_SRC = `
 system Ledger {
   subdomain Core {
-    context Accounts {
+    context Accounts with scaffoldHandlers {
       event Renamed { account: Account id, code: string }
       aggregate Account persistedAs: eventLog {
         code: string
@@ -70,7 +70,7 @@ system Ledger {
       repository Accounts for Account { }
     }
   }
-  api AccountsApi from Core
+  api AccountsApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: primary }
   deployable api {

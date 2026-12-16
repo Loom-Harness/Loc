@@ -11,10 +11,10 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const page = (table: string) => `
   system S {
-    api CatalogApi from Catalog
+    api CatalogApi with scaffoldApi(of: Catalog)
     subdomain Catalog {
-      context C {
-        valueobject PriceBreak { minQty: int  price: money }
+      context C with scaffoldHandlers {
+        valueObject PriceBreak { minQty: int  price: money }
         aggregate Product {
           name: string
           breaks: PriceBreak[]

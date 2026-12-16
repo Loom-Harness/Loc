@@ -17,8 +17,8 @@ const SRC = `
 
   system P {
     subdomain S {
-      context C {
-        valueobject Price {
+      context C with scaffoldHandlers {
+        valueObject Price {
           amount: decimal
           invariant amount >= 0
           test "negative price is rejected" verifies TC-1 {
@@ -41,7 +41,7 @@ const SRC = `
         }
       }
     }
-    api A from S
+    api A with scaffoldApi(of: S)
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
     deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }

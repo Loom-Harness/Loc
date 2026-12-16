@@ -13,7 +13,7 @@ const SOURCE = `
   system Shop {
     subdomain Sales {
       context Orders {
-        valueobject Cost {
+        valueObject Cost {
           amount: int
           currency: string
         }
@@ -28,7 +28,8 @@ const SOURCE = `
         repository Orders for Order { }
       }
     }
-    deployable Api { platform: node  contexts: [Orders] }
+    deployable Api { platform: node  contexts: [Orders]   serves: none
+}
   }
 `;
 
@@ -79,7 +80,7 @@ describe("origin spine — source capture at lowering", () => {
     const vo = ctx.valueObjects.find((v) => v.name === "Cost")!;
     expect(vo.origin?.kind).toBe("source");
     if (vo.origin?.kind === "source") {
-      expect(SOURCE.slice(vo.origin.span.start, vo.origin.span.end)).toContain("valueobject Cost");
+      expect(SOURCE.slice(vo.origin.span.start, vo.origin.span.end)).toContain("valueObject Cost");
     }
 
     // EventIR
@@ -125,7 +126,8 @@ describe("statement origins", () => {
           repository Orders for Order { }
         }
       }
-      deployable Api { platform: node  contexts: [Orders] }
+      deployable Api { platform: node  contexts: [Orders]   serves: none
+}
     }
   `;
   // Distinctive token per statement, in source order — used to assert each
@@ -230,7 +232,8 @@ describe("expression origins", () => {
           repository Orders for Order { }
         }
       }
-      deployable Api { platform: node  contexts: [Orders] }
+      deployable Api { platform: node  contexts: [Orders]   serves: none
+}
     }
   `;
 
@@ -300,7 +303,8 @@ describe("origin spine — macro-synthesized pages", () => {
           repository Orders for Order { }
         }
       }
-      deployable Api { platform: node  contexts: [Orders] }
+      deployable Api { platform: node  contexts: [Orders]   serves: none
+}
       ui App with scaffold(subdomains: [Sales]) { }
     }
   `;

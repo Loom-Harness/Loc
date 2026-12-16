@@ -10,9 +10,9 @@ import { validate } from "../../src/api/index.js";
 const wrap = (inner: string): string => `
 system S {
   subdomain P {
-    context T {
+    context T with scaffoldHandlers {
       event Pinged { n: int }
-      valueobject Qty {
+      valueObject Qty {
         n: int
         invariant n >= 0
 ${inner.includes("@vo") ? inner.replace("@vo", "") : ""}
@@ -22,7 +22,7 @@ ${inner.includes("@vo") ? inner.replace("@vo", "") : ""}
 ${inner.includes("@ctx") ? inner.replace("@ctx", "") : ""}
     }
   }
-  api TA from P
+  api TA with scaffoldApi(of: P)
   storage primary { type: postgres }
   resource st { for: T, kind: state, use: primary }
   deployable api { platform: node contexts: [T] dataSources: [st] serves: TA port: 4000 }

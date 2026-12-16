@@ -475,7 +475,7 @@ export const messages = {
   // A declaration of a built-in library type: the model already sees the
   // built-in, so the fix is deleting the declaration, not renaming it.
   "loom.parse-error#builtin-money": (p: { found: unknown }) =>
-    `'${p.found}' is a built-in type (\`valueobject Money { amount: money  currency: Currency }\`, ` +
+    `'${p.found}' is a built-in type (\`valueObject Money { amount: money  currency: Currency }\`, ` +
     `\`Currency\` the ISO 4217 codes written bare, e.g. \`currency: EUR\`), so it cannot be declared. ` +
     `Delete this declaration and use the built-in.`,
   // The ASYMMETRIC half of the reserved-word case: a keyword the grammar

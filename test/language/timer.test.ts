@@ -14,12 +14,12 @@ import { parseString } from "../_helpers/parse.js";
 const VALID = `
 system Reaping {
   subdomain Ops {
-    context Orders {
+    context Orders with scaffoldHandlers {
       aggregate Sweep { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       event HealthTick { at: datetime }
       channel Ticks { carries: SweepTick }
-      workflow SweepRun eventSourced {
+      workflow SweepRun persistedAs: eventLog {
         sweep: Sweep id
         create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }
         apply(r: SweepRan) { sweep := r.sweep }
@@ -29,7 +29,7 @@ system Reaping {
   }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api A from Ops
+  api A with scaffoldApi(of: Ops)
   deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
   timerSource sweep   { for: SweepTick, cron: "*/5 * * * *" }
   timerSource healthz { for: HealthTick, every: 15s }
@@ -84,13 +84,13 @@ describe("timerSource — parse + cadence validation", () => {
 function cadence(clause: string): string {
   return `
     system S {
-      subdomain M { context C {
+      subdomain M { context C with scaffoldHandlers {
         aggregate A { n: string }
         event Tick { at: datetime }
       }}
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
-      api Api from M
+      api Api with scaffoldApi(of: M)
       deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
       timerSource t { for: Tick${clause ? `, ${clause}` : ""} }
     }

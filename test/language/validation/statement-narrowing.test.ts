@@ -11,7 +11,7 @@ const sys = (members: string) => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Addr { city: string }
+      valueObject Addr { city: string }
       aggregate R with crudish {
         name: string
         note: string?

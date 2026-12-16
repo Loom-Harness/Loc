@@ -1,7 +1,7 @@
 // Where a type form may be written — the one table.
 //
 // A type FORM is a shape the author writes (`A or B`, `T paged`, a named
-// `payload U = A | B`, an `event` / payload record, `slot`, `action`).  A
+// `payload U = A or B`, an `event` / payload record, `slot`, `action`).  A
 // POSITION is where the type sits (an aggregate field, an operation return, a
 // `queryHandler` param, a union variant, …).  Every form × position pair is
 // either allowed, allowed only when the union carries an `error` variant, or
@@ -149,11 +149,11 @@ const ROWS: Readonly<Record<TypeForm, FormRow>> = {
     // `or` binds loosest, so a union variant is never itself an `or`.
     unwritable: ["union-variant"],
   },
-  // `payload U = A | B` named as a type.  A value of it is always one of its
+  // `payload U = A or B` named as a type.  A value of it is always one of its
   // variants, so a return declared as the union itself cannot be answered, and
   // no backend renders it as a field or a domain parameter.
   "named-union": {
-    label: "named union `payload U = A | B`",
+    label: "named union `payload U = A or B`",
     admits: {
       "create-param": "allowed",
       "command-handler-param": "allowed",

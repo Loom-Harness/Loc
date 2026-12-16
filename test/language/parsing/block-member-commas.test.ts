@@ -36,7 +36,7 @@ system Shop {
 
   subdomain Sales {
     context Orders {
-      valueobject Address {
+      valueObject Address {
         street: string${sep}
         city: string${sep}
         invariant street != ""
@@ -70,7 +70,7 @@ system Shop {
     contexts: [Orders],
     dataSources: [st],
     port: 3000,
-    auth: required
+    auth: required, serves: none
   }
 }
 `;
@@ -91,7 +91,7 @@ describe("G4 — comma separators between block members", () => {
 system S {
   user { id: string, role: string, }
   subdomain D { context C {
-    valueobject Money2 { amount: int, currency: string, }
+    valueObject Money2 { amount: int, currency: string, }
     aggregate Thing {
       name: string,
       entity Part { code: string, },
@@ -99,7 +99,8 @@ system S {
     }
     repository Things for Thing { }
   } }
-  deployable api { platform: node, contexts: [C], port: 3000, auth: required }
+  deployable api { platform: node, contexts: [C], port: 3000, auth: required, serves: none
+}
 }
 `;
     const { errors } = await parseString(src, { validate: true });
@@ -118,7 +119,8 @@ system S {
     }
     repository Things for Thing { }
   } }
-  deployable api { platform: node, contexts: [C], port: 3000 }
+  deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
 }
 `;
     const { errors } = await parseString(src, { validate: true });

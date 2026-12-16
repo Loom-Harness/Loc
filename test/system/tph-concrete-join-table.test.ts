@@ -14,7 +14,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SRC = `
 system Tj {
   subdomain Registry {
-    context Parties {
+    context Parties with scaffoldHandlers {
       aggregate Tag with crudish { label: string }
       abstract aggregate Party inheritanceUsing: sharedTable { name: string }
       aggregate Customer extends Party with crudish { tags: Tag id[] }
@@ -22,7 +22,7 @@ system Tj {
       repository Tags for Tag { }
     }
   }
-  api A from Registry
+  api A with scaffoldApi(of: Registry)
   storage pg { type: postgres }
   resource s { for: Parties, kind: state, use: pg }
   deployable d {

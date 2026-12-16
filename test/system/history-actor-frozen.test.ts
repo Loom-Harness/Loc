@@ -16,7 +16,7 @@ system Mem {
   tenancy by user.tenantId of Org
   subdomain Core {
     sensitivity { pii }
-    context People {
+    context People with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       ${
         membership
@@ -30,7 +30,7 @@ system Mem {
       repository Looses for Loose { }
     }
   }
-  api MemApi from Core
+  api MemApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {

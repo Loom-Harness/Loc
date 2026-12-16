@@ -30,7 +30,7 @@
 // The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
 system SeedValues {
   subdomain Catalog {
-    context Catalog {
+    context Catalog with scaffoldHandlers {
       enum Tier { Free, Pro }
       // Deliberately NOT named `Widget`: this is a separate system, and reusing
       // the sibling's aggregate names would make the two fixtures' emitted
@@ -53,7 +53,7 @@ system SeedValues {
       // omitted OPTIONAL member filled as null so the positional constructor
       // stays aligned.  Each backend pinned its own spelling of that; the
       // value that reaches the wire is the same claim on all of them.
-      valueobject Venue {
+      valueObject Venue {
         line1: string
         line2: string?
         city: string
@@ -87,7 +87,7 @@ system SeedValues {
       }
     }
   }
-  api CatalogApi from Catalog
+  api CatalogApi with scaffoldApi(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

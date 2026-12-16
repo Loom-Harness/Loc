@@ -30,13 +30,13 @@ function system(platform: string): string {
   return `
 system S {
   subdomain Sales {
-    context Orders {
+    context Orders with scaffoldHandlers {
       enum OrderStatus { Draft, Confirmed, Cancelled }
       aggregate Order { code: string  status: OrderStatus }
       repository Orders for Order { }
     }
   }
-  api OrdersApi from Sales
+  api OrdersApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d {

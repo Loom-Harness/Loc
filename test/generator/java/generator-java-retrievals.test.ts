@@ -15,7 +15,7 @@ import { javaFile } from "../../_helpers/java-layout.js";
 const SRC = `
 system RetrievalShop {
   subdomain Sales {
-    context Crm {
+    context Crm with scaffoldHandlers {
       aggregate Customer {
         active: bool
         region: string
@@ -32,11 +32,11 @@ system RetrievalShop {
       criterion HighScore(min: int) of Customer = score >= min
 
       retrieval ByRegion(rgn: string) of Customer {
-        where: InRegion(rgn)
+        where InRegion(rgn)
         sort:  [name asc]
       }
       retrieval ActiveHighScorers(min: int) of Customer {
-        where: ActiveCustomer && HighScore(min)
+        where ActiveCustomer && HighScore(min)
         sort:  [score desc, name asc]
       }
 
@@ -60,7 +60,7 @@ system RetrievalShop {
       }
     }
   }
-  api CrmApi from Sales
+  api CrmApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource crmState { for: Crm, kind: state, use: primary }
   deployable crmApi {

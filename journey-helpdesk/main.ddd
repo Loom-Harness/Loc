@@ -29,7 +29,7 @@ system Helpdesk {
   // ^ disabled for local dev: with an oidc block there is no dev-stub verifier.
 
   subdomain Support {
-    context Ticketing {
+    context Ticketing with scaffoldHandlers {
 
       policy AgentOnly(): bool = currentUser.role == "agent"
 
@@ -255,11 +255,11 @@ system Helpdesk {
 
       criterion OpenFor(a: Agent id) of Ticket = assignee == a && status != Resolved && status != Closed
       retrieval AgentQueue(a: Agent id) of Ticket {
-        where: OpenFor(a)
+        where OpenFor(a)
         sort: [priority desc, createdAt asc]
       }
       retrieval Unassigned of Ticket {
-        where: assignee == null && status == Open
+        where assignee == null && status == Open
         sort: [createdAt asc]
       }
 
@@ -292,7 +292,7 @@ system Helpdesk {
   resource mail { for: Ticketing, kind: mailer, use: mailServer }
   timerSource sla { for: SlaTick, every: 30s }
 
-  api SupportApi from Support
+  api SupportApi with scaffoldApi(of: Support)
   deployable api {
     platform: node,
     contexts: [Ticketing],
@@ -314,11 +314,11 @@ system Helpdesk {
 
 migration "opened-at-becomes-created-at" {
   Ticket.openedAt -> createdAt
-  Ticket.updatedAt = createdAt
-  Ticket.createdBy = "system"
-  Ticket.updatedBy = "system"
+  Ticket.updatedAt := createdAt
+  Ticket.createdBy := "system"
+  Ticket.updatedBy := "system"
 }
 
 migration "stored-sla-deadline" {
-  Ticket.dueAt = createdAt + hours(24)
+  Ticket.dueAt := createdAt + hours(24)
 }

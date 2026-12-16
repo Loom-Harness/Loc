@@ -37,7 +37,8 @@ const V1 = `subdomain Sales {
 system Shop {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
-  deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000 }
+  deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000   serves: none
+}
 }`;
 
 const V2_ADDED = V1.replace("email: string", "email: string phone: string?");
