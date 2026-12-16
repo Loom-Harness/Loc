@@ -11,6 +11,7 @@ import {
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lowerFirst, snake } from "../../../util/naming.js";
 import { platformBackendOwnedBy } from "../../../util/target-capabilities.js";
+import { gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -23,6 +24,7 @@ import type {
   StmtIR,
   SystemIR,
 } from "../../types/loom-ir.js";
+import { DATABASE_RESOURCE_KINDS, databasesOf } from "../../util/databases.js";
 import { aggregateFileField } from "../../util/file-field.js";
 import { opHasProvSite } from "../../util/prov-id.js";
 import {
@@ -131,16 +133,16 @@ export function validateDataSourceCoverage(sys: SystemIR, diags: LoomDiagnostic[
 }
 
 // ---------------------------------------------------------------------------
-// One database connection per storage type.  A backend deployable connects to
-// one database of each storage type, chosen from its first `state` resource
-// (src/ir/util/databases.ts); a `state`, `snapshot` or
-// `eventLog` resource bound to a SECOND storage of the same type would be
-// generated against the first storage's database and its own storage never
-// created.  The deployable is refused until a deployable can span databases.
+// One connection per storage type, except Postgres.  A deployable keeps state
+// in one database per Postgres storage it binds (`databasesOf`,
+// `src/ir/util/databases.ts`; a frozen target refuses a second one through
+// `storage:severalDatabases@deployable`).  Any other storage type is reached
+// through one connection, so a `state`, `snapshot` or `eventLog` resource
+// bound to a SECOND storage of that type would be generated against the first
+// one's and its own storage never used: the deployable is refused.  A context
+// lives in one database, so its own state, snapshot and eventLog resources
+// bind one Postgres storage.
 // ---------------------------------------------------------------------------
-
-/** The resource kinds that live in the deployable's database. */
-const DATABASE_RESOURCE_KINDS: ReadonlySet<string> = new Set(["state", "snapshot", "eventLog"]);
 
 export function validateSingleStoragePerType(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const dsByName = new Map<string, DataSourceIR>();
@@ -150,13 +152,40 @@ export function validateSingleStoragePerType(sys: SystemIR, diags: LoomDiagnosti
   for (const dep of sys.deployables) {
     if (!platformOwnsBackend(dep.platform)) continue;
     const byType = new Map<string, Map<string, string[]>>();
+    /** Context → Postgres storage → the resources binding it there. */
+    const byContext = new Map<string, Map<string, string[]>>();
     for (const dsName of dep.dataSourceNames ?? []) {
       const ds = dsByName.get(dsName);
       const type = ds ? typeOf.get(ds.storageName) : undefined;
       if (!ds || type === undefined || !DATABASE_RESOURCE_KINDS.has(ds.kind)) continue;
+      if (type === "postgres") {
+        const own = byContext.get(ds.contextName) ?? new Map<string, string[]>();
+        own.set(ds.storageName, [...(own.get(ds.storageName) ?? []), ds.name]);
+        byContext.set(ds.contextName, own);
+        continue;
+      }
       const storages = byType.get(type) ?? new Map<string, string[]>();
       storages.set(ds.storageName, [...(storages.get(ds.storageName) ?? []), ds.name]);
       byType.set(type, storages);
+    }
+    // A context lives in one database: its state, snapshot and eventLog
+    // tables are in its one migration chain.
+    for (const [context, storages] of byContext) {
+      if (storages.size < 2) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.datasource-multiple-storages",
+        message: diagMessage("loom.datasource-multiple-storages#context", {
+          name: dep.name,
+          context,
+          storages: [...storages.keys()].map((n) => `'${n}'`).join(" and "),
+          resources: [...storages.values()]
+            .map((rs) => rs.map((r) => `'${r}'`).join(", "))
+            .join(" and "),
+        }),
+        source: `${sys.name}/${dep.name}`,
+        origin: dep.origin,
+      });
     }
     for (const [type, storages] of byType) {
       if (storages.size < 2) continue;
@@ -717,4 +746,56 @@ function coverageGapReason(kind: string, ctx: BoundedContextIR): string | undefi
   // cache / replica only require at least one aggregate, already
   // checked above.
   return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// A deployable that keeps state in several databases (`databasesOf`) is built
+// on node's default persistence with no seed data, and reads another
+// database's context through events: the MikroORM adapter opens one
+// connection, seed data is applied to one database, and a projection's read of
+// another database's context needs the producer's read port, none of which is
+// generated yet.
+// ---------------------------------------------------------------------------
+
+export function validateSeveralDatabases(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+  const subdomainOf = subdomainLookup(sys);
+  for (const dep of sys.deployables) {
+    const dbs = databasesOf(sys, dep);
+    if (dbs.length < 2) continue;
+    const databases = dbs.map((db) => `'${db.name}'`).join(", ");
+    const at = { source: `${sys.name}/${dep.name}`, origin: dep.origin };
+    if (dep.persistence === "mikroorm") {
+      diags.push({
+        severity: "error",
+        code: "loom.datasource-several-databases-unsupported",
+        message: diagMessage("loom.datasource-several-databases-unsupported#mikroorm", {
+          name: dep.name,
+          databases,
+        }),
+        ...at,
+      });
+    }
+    for (const ctxName of dep.contextNames) {
+      const ctx = contexts.find((c) => c.name === ctxName);
+      if (!ctx) continue;
+      for (const p of ctx.projections ?? []) {
+        for (const s of gatheredRead(p, ctx, { contexts, subdomainOf, deployment: { sys, dep } })) {
+          if (s.form !== "readPort") continue;
+          diags.push({
+            severity: "error",
+            code: "loom.datasource-several-databases-unsupported",
+            message: diagMessage("loom.datasource-several-databases-unsupported#projection", {
+              projection: `${ctx.name}.${p.name}`,
+              source: s.aggregate.name,
+              producer: s.context,
+              name: dep.name,
+            }),
+            source: `${ctx.name}/${p.name}`,
+            origin: p.origin,
+          });
+        }
+      }
+    }
+  }
 }

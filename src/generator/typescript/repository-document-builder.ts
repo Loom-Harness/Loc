@@ -38,6 +38,7 @@ import {
 import { inMemoryRunMethod, type RunLocals } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
+import { ownHandle } from "./own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { renderTsExpr, renderTsType } from "./render-expr.js";
@@ -85,6 +86,8 @@ export function buildDocumentRepositoryFile(
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
   _emitTrace = false,
+  /** The context's database, on a deployable with several (`ownHandle`). */
+  database?: string,
 ): string {
   const tableName = N.stem(plural(agg.name));
   const idVar = `${TT.Ids}.${agg.name}Id`;
@@ -155,7 +158,7 @@ export function buildDocumentRepositoryFile(
     `    db: Db,`,
     `    events: ${TT.DomainEventDispatcher},`,
     `  ) {`,
-    `    this.db = db;`,
+    `    this.db = ${ownHandle(database)};`,
     `    this.events = events;`,
     `  }`,
     "",

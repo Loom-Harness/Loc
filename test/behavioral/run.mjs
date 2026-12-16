@@ -36,7 +36,13 @@ import { HARNESS_WAITS } from "./registers.mjs";
 const { OUTBOX_PENDING_PREDICATE } = await import(new URL("../../out/util/channels.js", import.meta.url).href);
 import { authzLadderTail, makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
-import { MIGRATOR_IMPORT, SCHEMA_AGREEMENT_IMPORT, applyMigrationsStmt, schemaAgreementStmt } from "./emitted-schema.mjs";
+import {
+  MIGRATOR_IMPORT,
+  SCHEMA_AGREEMENT_IMPORT,
+  applyMigrationsStmt,
+  databasesOfDeployable,
+  schemaAgreementStmt,
+} from "./emitted-schema.mjs";
 import { optInTestReset } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
@@ -103,6 +109,9 @@ function findNodeDeployable(genDir) {
 
 /** Synthesise the per-case boot+run entry (bundled by esbuild). */
 function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken, authzLadder, seedFile, mountsFiles, channelBoot, outboxDrain }) {
+  // The databases of a deployable that keeps state in several (empty for one).
+  const dbNames = databasesOfDeployable(deplDir);
+  const extraDbs = dbNames.slice(1).map((name, i) => ({ name, pg: `__pg${i + 1}`, db: `__db${i + 1}` }));
   const J = JSON.stringify;
   // When the deployable is `auth: required` the generated boot module
   // (host/index.ts) registers a verifier before serving — but we boot via
@@ -174,7 +183,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   // masks the defect.
   const settleMs = HARNESS_WAITS["#5712"]?.ms ?? 0;
   const appBoot = channelBoot
-    ? `\n  booted = await bootApp(db);${settleMs ? `\n  await new Promise((r) => setTimeout(r, ${settleMs}));` : ""}\n  const app = booted.app;`
+    ? `\n  booted = await bootApp(db${dbNames.length > 1 ? `, { databases: { ${dbNames.slice(1).map((n, i) => `${J(n)}: __db${i + 1}`).join(", ")} } }` : ""});${settleMs ? `\n  await new Promise((r) => setTimeout(r, ${settleMs}));` : ""}\n  const app = booted.app;`
     : "";
   const appCreate = channelBoot ? "" : "\n  const app = createApp(db);";
   // A durable event leaves through the outbox relay, on its own poll; the
@@ -182,7 +191,7 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   // as soon as its requests do.  So before stopping, it waits (bounded) until
   // no outbox row is pending, as a running server would have let it.
   const drain = outboxDrain
-    ? `\n    if (booted) { const __until = Date.now() + 15000; for (;;) { const __r = await pglite.query(${J(`SELECT count(*)::int AS n FROM ${outboxDrain.table} WHERE ${outboxDrain.predicate}`)}); if (__r.rows[0].n === 0 || Date.now() > __until) break; await new Promise((r) => setTimeout(r, 100)); } }`
+    ? `\n    if (booted) { const __until = Date.now() + 15000; for (;;) { let __n = 0; for (const __pg of [pglite${extraDbs.map((x) => `, ${x.pg}`).join("")}]) __n += (await __pg.query(${J(`SELECT count(*)::int AS n FROM ${outboxDrain.table} WHERE ${outboxDrain.predicate}`)})).rows[0].n; if (__n === 0 || Date.now() > __until) break; await new Promise((r) => setTimeout(r, 100)); } }`
     : "";
   const appStop = channelBoot ? `${drain}\n    await booted?.stop();` : "";
   // The HTTP reply does not wait for listeners; the test language's \`settle\`
@@ -191,8 +200,25 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
   // (bounded) until no deliverable row is left, so the next statement reads
   // what the listeners wrote.
   const settle = outboxDrain?.settle
-    ? `\n    { const __until = Date.now() + 15000; for (;;) { const __r = await pglite.query(${J(`SELECT count(*)::int AS n FROM ${outboxDrain.table} WHERE ${outboxDrain.predicate}`)}); if (__r.rows[0].n === 0 || Date.now() > __until) break; await new Promise((r) => setTimeout(r, 20)); } }`
+    ? `\n    { const __until = Date.now() + 15000; for (;;) { let __n = 0; for (const __pg of [pglite${extraDbs.map((x) => `, ${x.pg}`).join("")}]) __n += (await __pg.query(${J(`SELECT count(*)::int AS n FROM ${outboxDrain.table} WHERE ${outboxDrain.predicate}`)})).rows[0].n; if (__n === 0 || Date.now() > __until) break; await new Promise((r) => setTimeout(r, 20)); } }`
     : "";
+  // A deployable that keeps state in several databases gets one PGlite each,
+  // migrated with the chains that go in it, and registers each connection
+  // (platform/databases.ts) as its boot does; `bootApp` takes the rest.
+  const extraOpen = extraDbs
+    .map((x) => `\n  const ${x.db} = drizzle(${x.pg}, { schema });\n  ${applyMigrationsStmt(deplDir, x.pg, x.name)}\n  ${schemaAgreementStmt("schema", x.pg)}`)
+    .join("");
+  // Opened beside the first one, outside the \`try\`, so its \`finally\` closes them.
+  const extraPglites = extraDbs.map((x) => `\n  const ${x.pg} = new PGlite();`).join("");
+  const registerImport =
+    dbNames.length > 1 && !channelBoot
+      ? `import { registerDatabase } from ${J(join(deplDir, "platform/databases.ts"))};`
+      : "";
+  const registerRun =
+    dbNames.length > 1 && !channelBoot
+      ? [`registerDatabase(${J(dbNames[0])}, db);`, ...extraDbs.map((x) => `registerDatabase(${J(x.name)}, ${x.db});`)].join("\n  ")
+      : "";
+  const extraClose = extraDbs.map((x) => `\n    await ${x.pg}.close?.();`).join("");
   return `
 ${recorderPreamble()}
 ${MIGRATOR_IMPORT}
@@ -205,6 +231,7 @@ import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 ${authImport}
 ${authMode === "oidc" ? `import { probeCodeFlow } from ${J(join(REPO, "test/support/oidc-code-flow.mjs"))};` : ""}
 ${seedImport}
+${registerImport}
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import { build as esbuildBuild, transform as esbuildTransform } from "esbuild";
@@ -222,13 +249,14 @@ const SERVICE_SLUGS = ${J(serviceSlugs)};
 const SHIM = ${J(SHIM)};
 
 export async function run() {
-  const pglite = new PGlite();
+  const pglite = new PGlite();${extraPglites}
   const out = [];${bootedDecl}
   // try/finally: a case that throws must still release its WASM Postgres.
   try {
   const db = drizzle(pglite, { schema });
-  ${applyMigrationsStmt(deplDir)}
-  ${schemaAgreementStmt()}
+  ${applyMigrationsStmt(deplDir, "pglite", dbNames[0])}
+  ${schemaAgreementStmt()}${extraOpen}
+  ${registerRun}
   ${seedRun}${appBoot}
   ${authRegister}${appCreate}
 
@@ -274,7 +302,7 @@ export async function run() {
   }
   } finally {${appStop}
     __releaseDispatch();
-    await pglite.close?.();
+    await pglite.close?.();${extraClose}
   }
 
   // Definition-of-Done rollup: join these outcomes onto the generated
@@ -422,7 +450,7 @@ async function runCase(c) {
     // entrySource): the transports exist only there.
     const channelsPath = join(deplDir, "host", "channels.ts");
     const bootPath = join(deplDir, "host/boot.ts");
-    const relayBoot = existsSync(bootPath) && /\bstartOutboxRelay\(db, \(handle\)/.test(readFileSync(bootPath, "utf8"));
+    const relayBoot = existsSync(bootPath) && /\bstartOutboxRelay\((?:db|databaseHandle\(name\)), \(handle\)/.test(readFileSync(bootPath, "utf8"));
     const channelBoot =
       (existsSync(channelsPath) &&
         /export function createChannelTransports\b/.test(readFileSync(channelsPath, "utf8")) &&

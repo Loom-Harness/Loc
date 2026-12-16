@@ -1546,8 +1546,28 @@ system P {
   storage pg { type: postgres }
   storage pg2 { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
+  resource log { for: Orders, kind: eventLog, use: pg2 }
+  resource st2 { for: Billing, kind: state, use: pg }
+  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, log, st2] serves: OrdersApi port: 3000 }
+}`,
+  "loom.datasource-several-databases-unsupported": `
+system P {
+  subdomain D {
+    context Orders with scaffoldHandlers {
+      aggregate Order with crudish { name: string }
+      repository Orders for Order
+    }
+    context Billing with scaffoldHandlers {
+      aggregate Invoice with crudish { total: int }
+      repository Invoices for Invoice
+    }
+  }
+  api OrdersApi with scaffoldApi(of: D)
+  storage pg { type: postgres }
+  storage pg2 { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
   resource st2 { for: Billing, kind: state, use: pg2 }
-  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
+  deployable api { platform: node { persistence: mikroorm } contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
 }`,
 
   "loom.default-deny-by-id-ungated": `
@@ -6693,6 +6713,10 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // which `validate()` of one source never sees.  The pointed-at file drives
   // it through `chainHistories` and asserts the code.
   "loom.migration-move-cycle": "test/ir/plan/migration-history.test.ts",
+  // Phase ⑨: whether a context changed database is judged against its chain's
+  // RECORDED head, which `validate()` of one source never sees.  The
+  // pointed-at file records a chain and drives the refusal.
+  "loom.migration-context-changes-database": "test/system/migration-context-database.test.ts",
   // Phase ⑨, and not reachable from a `.ddd` at all: the discarded-backfill
   // invariant (F-018 §4) needs a BASELINE SNAPSHOT to diff against — one
   // generation's schema plus a second source that adds the backfilled column.

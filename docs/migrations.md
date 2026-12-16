@@ -1226,10 +1226,22 @@ unparseable JSON (an unresolved merge conflict).
 
 ## Databases and who migrates them
 
-Every `needsDb` deployable owns one database, named after itself
+Every `needsDb` deployable owns one database per Postgres storage its
+database resources bind, the first named after itself and each further one
+after itself and its storage (`orders_svc_ledger`)
 ([`src/ir/util/databases.ts`](../src/ir/util/databases.ts)). A `storage`
 names the Postgres server, not the database: the compose stack runs one `db`
-service, and `db-init` creates one database per backend deployable.
+service, and `db-init` creates every database of every backend deployable.
+A context's chain is applied in its context's database, and the deployable
+chain in every database of its deployable, so each database has its own
+outbox, inbox and ledger.  A context chain records the database it lives in,
+and a model that later puts the context in another database of the same
+deployable — its state resource moved to another storage, or the storages
+reordered — is refused (`loom.migration-context-changes-database`): add a
+new context in the target database, copy the rows, and drop the old one in
+a later release.
+
+<!-- gate: `test/ir/databases.test.ts`, `test/system/migration-context-database.test.ts` -->
 
 - A deployable's database holds its deployable chain's tables and the tables
   of every context it hosts. Every context is hosted by exactly one backend

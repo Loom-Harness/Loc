@@ -63,6 +63,7 @@ import {
   mikroWorkflowRowClass,
 } from "../../../generator/typescript/emit/mikroorm.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
   RAW_INSTANT_FN,
   rawInstantFields,
@@ -472,6 +473,9 @@ export function buildWorkflowsFile(
   /** The workflow starts a send or a route reaches (`workflowStartFor`),
    *  each rendered as its record's `dispatch<Record>`. */
   starts: readonly WorkflowStart[] = [],
+  /** The database a workflow's code runs on, on a deployable keeping state in
+   *  several (`ownHandle`); absent with one. */
+  databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
 ): string {
   if (ctx.workflows.length === 0)
     return buildProducerOutboxFile(ctx, tables, usingMikro, carriesOrigin, delivery, durable);
@@ -664,7 +668,7 @@ export function buildWorkflowsFile(
   // query handler's `W.instances()` / `W.instance(k)` read through one body.
   for (const wf of ctx.workflows) {
     if (!wf.instanceWireShape) continue;
-    body.push(...emitInstanceReaders(wf, usingMikro), "");
+    body.push(...emitInstanceReaders(wf, usingMikro, databaseOf(wf)), "");
   }
 
   // A derived workflow route is mounted only where the deployable serves it
@@ -710,6 +714,7 @@ export function buildWorkflowsFile(
           usesUser: sent.usesUser,
           answer: startAnswer(start),
         },
+        databaseOf(start.body),
       ),
       "",
     );
@@ -725,18 +730,25 @@ export function buildWorkflowsFile(
 
   for (const wf of ctx.workflows) {
     if (!commandRouted(wf)) continue;
+    const route = emitWorkflowRoute(
+      wf,
+      ctx,
+      reqNameFor({ kind: "workflow", workflow: wf.name }),
+      opFragments,
+      usingMikro,
+      resolveIsolation,
+      sentRecords,
+      (agg) => resolveStreamContext?.(agg) ?? ctx.name,
+      durable,
+    ).map((l) => `  ${l}`);
+    const database = databaseOf(wf);
+    // On a deployable with several databases the route runs on its workflow's
+    // own: its handle parameter shadows the router's, taken through
+    // `onDatabase`.
     body.push(
-      ...emitWorkflowRoute(
-        wf,
-        ctx,
-        reqNameFor({ kind: "workflow", workflow: wf.name }),
-        opFragments,
-        usingMikro,
-        resolveIsolation,
-        sentRecords,
-        (agg) => resolveStreamContext?.(agg) ?? ctx.name,
-        durable,
-      ).map((l) => `  ${l}`),
+      ...(database === undefined
+        ? route
+        : [`  ((db) => {`, ...route.map((l) => `  ${l}`), `  })(${ownHandle(database, "db")});`]),
     );
     body.push("");
   }
@@ -924,6 +936,7 @@ export function buildWorkflowsFile(
         sentRecords,
         delivery,
         durable,
+        databaseOf,
       ),
     );
   } else if (durable.size > 0) {
@@ -1335,12 +1348,16 @@ function emitWorkflowRoute(
   /** Render the body as the `dispatch<Record>` function a record whose one
    *  catcher is this create starts the workflow through, not as the route. */
   dispatch?: StartDispatch,
+  /** The workflow's database, on a deployable with several: a dispatch takes
+   *  its handle through `onDatabase` at entry. */
+  database?: string,
 ): string[] {
   const out: string[] = [];
   if (dispatch) {
     out.push(
-      `export async function ${dispatch.fn}(db: ${wfDbType(usingMikro)}, events: ${TT.DomainEventDispatcher}, __record: ${dispatch.recordTs}${dispatch.usesUser ? `, __currentUser?: import("${authModule("user-types")}").User` : ""}): Promise<unknown> {`,
+      `export async function ${dispatch.fn}(${database === undefined ? "db" : "__given"}: ${wfDbType(usingMikro)}, events: ${TT.DomainEventDispatcher}, __record: ${dispatch.recordTs}${dispatch.usesUser ? `, __currentUser?: import("${authModule("user-types")}").User` : ""}): Promise<unknown> {`,
     );
+    if (database !== undefined) out.push(`  const db = ${ownHandle(database, "__given")};`);
   }
   // `create(…): T { … return <expr> }` — the route answers 200 with the value
   // (the commandHandler twin); no declared result keeps the 204, byte-identical.
@@ -1955,13 +1972,17 @@ export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
  *  table; an event-sourced one folds its per-correlation stream.  RS-4: an
  *  instance row goes out raw (no repository `toWire`), so a `datetime` state
  *  column is rewritten to the canonical instant spelling. */
-function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean): string[] {
+function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: string): string[] {
   const table = `schema.${DOMAIN_NAMES.ts.stem(plural(wf.name))}`;
   const rowClass = mikroWorkflowRowClass(wf);
   const corr = wf.correlationField as string;
   const helpers = esHelperNames(wf);
   const instants = rawInstantFields(wf.instanceWireShape);
   const db = wfDbType(usingMikro);
+  // On a deployable with several databases a reader takes its handle through
+  // `onDatabase` before it reads.
+  const param = database === undefined ? "db" : "__given";
+  const swap = database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`];
   const list = wf.eventSourced
     ? `  const rows = await ${helpers.loadAll}(db);`
     : usingMikro
@@ -1986,12 +2007,14 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean): string[] {
           `  if (!row) return null;`,
         ];
   return [
-    `export async function ${instancesReaderName(wf)}(db: ${db}): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>> {`,
+    `export async function ${instancesReaderName(wf)}(${param}: ${db}): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>> {`,
+    ...swap,
     list,
     `  return ${rowsExpr} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>;`,
     `}`,
     ``,
-    `export async function ${instanceReaderName(wf)}(db: ${db}, id: string): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}> | null> {`,
+    `export async function ${instanceReaderName(wf)}(${param}: ${db}, id: string): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}> | null> {`,
+    ...swap,
     ...one,
     `  return ${rawRowWireExpr("row", instants)} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>;`,
     `}`,
@@ -2148,6 +2171,8 @@ function emitSubscriptionHandlers(
   records: ReadonlyMap<string, SentRecord> = new Map(),
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
   durable: ReadonlySet<string> = durableEventTypes(ctx),
+  /** The database a workflow's reactors run on, on a deployable with several. */
+  databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
 ): string[] {
   const subs = ctx.eventSubscriptions;
   const out: string[] = [];
@@ -2211,6 +2236,7 @@ function emitSubscriptionHandlers(
             records,
             isolation,
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
+            databaseOf(wf),
           )
         : emitHandlerFn(
             fn,
@@ -2231,6 +2257,7 @@ function emitSubscriptionHandlers(
             records,
             isolation,
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
+            databaseOf(wf),
           )),
     );
     out.push("");
@@ -3060,14 +3087,19 @@ function emitReactionWrapper(
   usingMikro: boolean,
   /** The level the reaction's transaction pins (`bodyIsolation`). */
   isolation?: IsolationLevel,
+  /** The workflow's database, on a deployable with several: the reaction takes
+   *  its handle through `onDatabase` at entry, so the inbox claim and the body
+   *  run on it. */
+  database?: string,
 ): string[] {
   const txOpts = reactionTxOpts(isolation, usingMikro);
   const out = [
     `export async function ${fn}(`,
-    `  db: ${wfDbType(usingMikro)},`,
+    `  ${database === undefined ? "db" : "__given"}: ${wfDbType(usingMikro)},`,
     `  events: ${TT.DomainEventDispatcher},`,
     `  ${paramName}: Events.${eventName},`,
     `): Promise<void> {`,
+    ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
   ];
   if (consumerKey !== undefined) {
     out.push(
@@ -3144,6 +3176,8 @@ function emitHandlerFn(
   /** The level the reaction's transaction pins (`bodyIsolation`). */
   isolation?: IsolationLevel,
   historyContextOf: HistoryContextOf = () => ctx.name,
+  /** The workflow's database, on a deployable with several. */
+  database?: string,
 ): string[] {
   const out: string[] = [];
   // A durably delivered event is claimed in the consumer inbox in the same
@@ -3153,7 +3187,16 @@ function emitHandlerFn(
   // A body's sends join the reaction's transaction: its own `db` / `events`.
   const sendsOfBody = bodySends(statements, { handle: "db", events: "events" }, records);
   out.push(
-    ...emitReactionWrapper(fn, tables, consumerKey, eventName, paramName, usingMikro, isolation),
+    ...emitReactionWrapper(
+      fn,
+      tables,
+      consumerKey,
+      eventName,
+      paramName,
+      usingMikro,
+      isolation,
+      database,
+    ),
   );
   out.push(`async function ${fn}Apply(`);
   out.push(`  db: ${wfDbType(usingMikro)},`);
@@ -3312,13 +3355,24 @@ function emitEventSourcedHandlerFn(
   /** The level the reaction's transaction pins (`bodyIsolation`). */
   isolation?: IsolationLevel,
   historyContextOf: HistoryContextOf = () => ctx.name,
+  /** The workflow's database, on a deployable with several. */
+  database?: string,
 ): string[] {
   const out: string[] = [];
   const helpers = esHelperNames(wf);
   // A body's sends join the reaction's transaction: its own `db` / `events`.
   const sendsOfBody = bodySends(statements, { handle: "db", events: "events" }, records);
   out.push(
-    ...emitReactionWrapper(fn, tables, consumerKey, eventName, paramName, usingMikro, isolation),
+    ...emitReactionWrapper(
+      fn,
+      tables,
+      consumerKey,
+      eventName,
+      paramName,
+      usingMikro,
+      isolation,
+      database,
+    ),
   );
   out.push(`async function ${fn}Apply(`);
   out.push(`  db: ${wfDbType(usingMikro)},`);

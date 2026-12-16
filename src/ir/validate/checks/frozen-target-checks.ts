@@ -52,6 +52,7 @@ import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
+import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
@@ -397,6 +398,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         uses.push({ what: `context '${ctx.name}' (its ${kind} history)`, source: ctx.name });
       }
       return uses;
+    },
+  },
+  "storage:severalDatabases@deployable": {
+    label: "a deployable that keeps state in more than one Postgres database",
+    backend: (ctx, sys, d) => {
+      const own = contextDatabase(sys, d, ctx.name);
+      return databasesOf(sys, d).length < 2 || !own || own.primary
+        ? []
+        : [{ what: `context '${ctx.name}' (in database '${own.name}')`, source: ctx.name }];
     },
   },
   "read:afterDelete@workflow": {

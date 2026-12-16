@@ -20,6 +20,7 @@ import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { aggregateIsAudited, stampImportLine } from "./emit/audit-stamp.js";
 import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
+import { ownHandle } from "./own-handle.js";
 import { synthProjectionFinds } from "./projection-finds.js";
 import { admittedTargets, type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
 import {
@@ -74,6 +75,8 @@ export function buildRepositoryFile(
   emitTrace = false,
   /** The references into other contexts the save checks. */
   foreign: readonly ForeignProbe[] = [],
+  /** The context's database, on a deployable with several (`ownHandle`). */
+  database?: string,
 ): string {
   // The `drizzle-orm` import is derived from the RENDERED BODY at the bottom of
   // this function (`drizzleImportLine`), not from a candidate walk up here.
@@ -202,7 +205,7 @@ export function buildRepositoryFile(
     `    db: Db,`,
     `    events: ${TT.DomainEventDispatcher},`,
     `  ) {`,
-    `    this.db = db;`,
+    `    this.db = ${ownHandle(database)};`,
     `    this.events = events;`,
     `  }`,
     "",

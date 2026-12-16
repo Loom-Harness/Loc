@@ -137,6 +137,16 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#7261",
   },
   {
+    code: "loom.datasource-several-databases-unsupported",
+    kind: "gap",
+    site: "src/ir/validate/checks/datasource-checks.ts#validateSeveralDatabases",
+    what:
+      "a node deployable that keeps state in several databases, with `persistence: mikroorm` " +
+      "(one connection), or a projection reading a context of another database (the producer's " +
+      "read port is not generated)",
+    mission: "#7514",
+  },
+  {
     code: "loom.workflow-send-outbox-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",

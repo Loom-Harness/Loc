@@ -522,8 +522,13 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  binding block binds the raw body to a `bytes(max: N)` field and a header to
  *  a `string` field on the reference backend; a frozen backend refuses it as
  *  `loom.target-frozen-unsupported`.
+ *
+ *  13 -> 14: `loom.datasource-several-databases-unsupported` joined.  A node
+ *  deployable keeps state in several databases; seed data, `persistence:
+ *  mikroorm` and a projection reading another database's context are refused
+ *  there until each one renders (#7514).
  */
-const MAX_OPEN_GAPS = 13;
+const MAX_OPEN_GAPS = 14;
 
 /** Exact count of `seam` rows.  Changes only for a reviewed reason: a gate
  *  deleted (down), a new target registered that turns a seam back into a live

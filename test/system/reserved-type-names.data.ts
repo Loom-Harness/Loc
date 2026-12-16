@@ -25,6 +25,10 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "MiddlewareHandler",
     "RequestLogger",
     "SERVICE_NAME",
+    // The database registry (`platform/databases.ts`) binds no model name; a
+    // domain type of either name is imported under an alias beside it.
+    "DATABASES",
+    "DatabaseName",
     "SpanKind",
     "ATTR_SERVICE_NAME",
     "AdapterNotImplementedError",

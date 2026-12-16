@@ -83,6 +83,9 @@ export interface ChainEntry {
   /** The deployable that rendered the chain when this entry was recorded
    *  (context chains).  The host a removed context's drop is rendered by. */
   host?: string;
+  /** The database of its host the entry was recorded in, when the host keeps
+   *  state in several (context chains); absent, the host's first database. */
+  database?: string;
   /** Present when `migrate add --allow-destructive` let a destructive step
    *  into this generation. */
   allowDestructive?: true;
@@ -117,6 +120,24 @@ export class MigrationMoveCycleError extends Error {
   ) {
     super(diagMessage("loom.migration-move-cycle", { first, second }));
     this.name = "MigrationMoveCycleError";
+  }
+}
+
+/** Raised when a context's chain was recorded in one database of its
+ *  deployable and the model now puts the context in another: the chain would
+ *  start over in an empty database and leave the rows behind. */
+export class MigrationContextChangesDatabaseError extends Error {
+  readonly code = "loom.migration-context-changes-database";
+  constructor(
+    readonly context: string,
+    readonly deployable: string,
+    readonly from: string,
+    readonly to: string,
+  ) {
+    super(
+      diagMessage("loom.migration-context-changes-database", { context, deployable, from, to }),
+    );
+    this.name = "MigrationContextChangesDatabaseError";
   }
 }
 
@@ -165,6 +186,7 @@ export function serializeEntry(e: ChainEntry): string {
     name: e.name,
     storageName: e.storageName,
     ...(e.host ? { host: e.host } : {}),
+    ...(e.database ? { database: e.database } : {}),
     ...(e.allowDestructive ? { allowDestructive: true as const } : {}),
     steps: e.steps,
     schema: canonicalSnapshot(e.schema),
@@ -462,6 +484,7 @@ export function chainMigrations(chain: MigrationChain): MigrationsIR[] {
       module: e.module,
       storageName: e.storageName,
       ...(e.host ? { host: e.host } : {}),
+      ...(e.database ? { database: e.database } : {}),
       baseline,
       next: e.schema,
       steps: e.steps,
@@ -532,6 +555,7 @@ export function recordGeneration(
       name,
       storageName: d.storageName,
       ...(d.host ? { host: d.host } : {}),
+      ...(d.database ? { database: d.database } : {}),
       ...(opts.allowDestructive ? { allowDestructive: true as const } : {}),
       steps: d.steps,
       schema: d.next,

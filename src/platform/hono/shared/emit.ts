@@ -199,6 +199,12 @@ import {
 import { apiResourceBindings } from "../../../ir/util/api-resource-binding.js";
 import { contextHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
+import {
+  contextDatabase,
+  type DatabaseBinding,
+  databaseEnvs,
+  databasesOf,
+} from "../../../ir/util/databases.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../../ir/util/denial-detail.js";
 import { aggregateHasFileField } from "../../../ir/util/file-field.js";
 import {
@@ -265,6 +271,7 @@ import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { emitAuthFiles } from "./auth-emit.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
+import { renderDatabasesModule } from "./databases-builder.js";
 import { raisesNotImplemented } from "./error-ladder.js";
 import {
   buildContextBusFile,
@@ -1322,6 +1329,20 @@ export function generateTypeScriptForContexts(
   // gates mikroorm to the supported subset, so the drizzle-only branches below
   // stay byte-identical for the default `drizzle`.
   const usingMikro = system.deployable.persistence === "mikroorm";
+  // A deployable keeping state in several databases opens one connection
+  // each (`platform/databases.ts`); with one, its one handle goes everywhere.
+  const allDatabases = databasesOf(system.sys, system.deployable);
+  const databases = !usingMikro && allDatabases.length > 1 ? allDatabases : undefined;
+  /** The database context `name`'s code runs on, on a deployable with several. */
+  const databaseOfContext = (name: string | undefined): string | undefined =>
+    databases && name !== undefined
+      ? contextDatabase(system.sys, system.deployable, name)?.name
+      : undefined;
+  /** The name of the context declaring the item `name` of a kind. */
+  const owningContextOf = (
+    items: (c: (typeof contexts)[number]) => readonly { name: string }[],
+    name: string,
+  ): string | undefined => contexts.find((c) => items(c).some((i) => i.name === name))?.name;
   // The rows each durable event's commit writes (`deliveryRows`), by event —
   // the outbox capture, the relay and each listener's destination guard read
   // this one table.  Drizzle only: the mikroorm relay delivers per event.
@@ -1450,7 +1471,14 @@ export function generateTypeScriptForContexts(
   // whose `send` dispatches through these entries.
   const dispatchFiles = contexts.map((ctx) => ({
     ctx,
-    dispatch: buildContextDispatchFile(ctx, contexts, resourceSourceTypes, usingMikro, hatchHost),
+    dispatch: buildContextDispatchFile(
+      ctx,
+      contexts,
+      resourceSourceTypes,
+      usingMikro,
+      hatchHost,
+      databaseOfContext(ctx.name),
+    ),
   }));
   const sentRecords = new Map<string, SentRecord>();
   for (const { ctx, dispatch } of dispatchFiles) {
@@ -1528,6 +1556,7 @@ export function generateTypeScriptForContexts(
       delivery,
       chPlan.hostedDurable,
       workflowStarts,
+      (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
     );
     out.set(NODE_FILES.workflows, workflowsContent);
     if (sourcemap && workflowOpFragments) {
@@ -1551,6 +1580,7 @@ export function generateTypeScriptForContexts(
         chPlan.receivesDurable,
         system.sys,
         delivery,
+        (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
       ),
     );
   }
@@ -1579,7 +1609,12 @@ export function generateTypeScriptForContexts(
           })
         : [];
     };
-    out.set(NODE_FILES.queryProjections, buildQueryProjectionsFile(merged, usingMikro, readsOf));
+    out.set(
+      NODE_FILES.queryProjections,
+      buildQueryProjectionsFile(merged, usingMikro, readsOf, (p) =>
+        databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
+      ),
+    );
   }
   // Explicit transport layer (unfoldable-api-derivation.md, A2): one router
   // file per served api whose `route <M> <p> -> <Ctx>.<Handler>` list resolves
@@ -1650,6 +1685,7 @@ export function generateTypeScriptForContexts(
     NODE_FILES.hostApp,
     renderHttpIndex(merged, {
       systemTables,
+      ...(databases ? { severalDatabases: true } : {}),
       byIdCache: byIdCacheModule !== null,
       authRequired,
       persistence: usingMikro ? "mikroorm" : "drizzle",
@@ -1856,12 +1892,20 @@ export function generateTypeScriptForContexts(
               ctx,
               emitTrace,
               raisesDurableEvents(ctx, chPlan),
+              databaseOfContext(ctx.name),
             )
           : shape === "document"
-            ? buildDocumentRepositoryFile(agg, repo, ctx, emitTrace)
+            ? buildDocumentRepositoryFile(agg, repo, ctx, emitTrace, databaseOfContext(ctx.name))
             : shape === "embedded"
-              ? buildEmbeddedRepositoryFile(agg, repo, ctx, emitTrace)
-              : buildRepositoryFile(agg, repo, ctx, emitTrace, foreignProbesFor(agg, ctx));
+              ? buildEmbeddedRepositoryFile(agg, repo, ctx, emitTrace, databaseOfContext(ctx.name))
+              : buildRepositoryFile(
+                  agg,
+                  repo,
+                  ctx,
+                  emitTrace,
+                  foreignProbesFor(agg, ctx),
+                  databaseOfContext(ctx.name),
+                );
       place(
         ctx.name,
         "drizzle-repository",
@@ -1963,7 +2007,7 @@ export function generateTypeScriptForContexts(
         base.name,
         usingMikro
           ? buildMikroBaseReaderFile(base, concretes, ctx, read, masked)
-          : buildBaseReaderFile(base, concretes, ctx, read, masked),
+          : buildBaseReaderFile(base, concretes, ctx, read, masked, databaseOfContext(ctx.name)),
         base.origin,
         baseConstruct,
       );
@@ -2134,7 +2178,7 @@ export function generateTypeScriptForContexts(
     // creates them itself, so its raw INSERT stays unqualified (see
     // `emitMikroSeeds`).
     if (usingMikro) emitMikroSeeds(merged, out, systemTables);
-    else emitTypescriptSeeds(merged, out, systemTables, seedSchemaFor);
+    else emitTypescriptSeeds(merged, out, systemTables, seedSchemaFor, databaseOfContext);
   }
   const hasSeeds = out.has(NODE_FILES.seed);
   // decimal.js is conditional: only depended on when at least one
@@ -2334,7 +2378,9 @@ export function generateTypeScriptForContexts(
     accessRecordTable: authRequired
       ? hostedAccessRecordTable(system.sys, system.deployable)
       : undefined,
+    ...(databases ? { databases } : {}),
   };
+  if (databases) out.set(NODE_FILES.databases, renderDatabasesModule(databases));
   out.set(NODE_FILES.hostBoot, renderProjectBootTs(entryConfig));
   out.set(NODE_FILES.hostIndex, renderProjectIndexTs(entryConfig));
   // Exact-`decimal` arithmetic precision: configured once at boot (and in the
@@ -2747,8 +2793,25 @@ export default defineConfig({
  *  migration whose SQL fails logs `migration_failed` — carrying every link of
  *  that chain with the driver's Postgres `code`/`detail`/`constraint` — and
  *  aborts boot at once. */
-function renderHonoBootMigrate(tables: SystemTables, usingMikro: boolean): string {
+function renderHonoBootMigrate(
+  tables: SystemTables,
+  usingMikro: boolean,
+  databases?: readonly DatabaseBinding[],
+): string {
   const { maxAttempts, baseDelayMs, maxDelayMs } = BOOT_DB_RETRY;
+  const folder = `"./${NODE_FILES.migrations}"`;
+  // On a deployable with several databases each one gets the chains that go in
+  // it, as its own migrator.
+  const migrateCalls = usingMikro
+    ? [`    await ${T.migrate}(db, { migrationsFolder: ${folder} });`]
+    : databases === undefined
+      ? [
+          `    await ${T.asMigrator}(db, (owner) => ${T.migrate}(owner, { migrationsFolder: "./${NODE_FILES.migrations}" }));`,
+        ]
+      : databases.map(
+          (dbase, i) =>
+            `    await ${T.asMigrator}(${i === 0 ? "db" : `db${i}`}, (owner) => ${T.migrate}(owner, { migrationsFolder: ${folder}, database: ${JSON.stringify(dbase.name)} }), ${JSON.stringify(databaseEnvs(dbase).migratorUrl)});`,
+        );
   return lines(
     "",
     "// Apply pending schema migrations before serving traffic.  The runtime",
@@ -2802,9 +2865,7 @@ function renderHonoBootMigrate(tables: SystemTables, usingMikro: boolean): strin
     renderHonoBaseLogCall("migrationsStarting"),
     `for (let attempt = 1, maxAttempts = ${maxAttempts}; ; attempt++) {`,
     "  try {",
-    usingMikro
-      ? `    await ${T.migrate}(db, { migrationsFolder: "./${NODE_FILES.migrations}" });`
-      : `    await ${T.asMigrator}(db, (owner) => ${T.migrate}(owner, { migrationsFolder: "./${NODE_FILES.migrations}" }));`,
+    ...migrateCalls,
     `    ${renderHonoBaseLogCall("migrationsComplete")}`,
     "    break;",
     "  } catch (err) {",
@@ -2861,6 +2922,10 @@ interface ProjectEntryConfig {
   /** The quoted, schema-qualified access-record table, when the switch gate
    *  records a switch away from the home org: boot binds the write. */
   readonly accessRecordTable?: string;
+  /** Every database, first one first, when the deployable keeps state in
+   *  more than one (`databasesOf`): one connection and one migration run
+   *  each, registered in `platform/databases.ts`. */
+  readonly databases?: readonly DatabaseBinding[];
 }
 
 /** The access-record table the switch gate writes — present only where the gate
@@ -2929,8 +2994,20 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     inProcessDispatcherEmitted,
     projectionTeeEmitted,
   } = cfg;
+  // On a deployable with several databases each database seeds its own
+  // contexts' datasets, as its own migrator, with its own marker.
+  const seedRun = usingMikro
+    ? `await ${T.runSeeds}(db);`
+    : cfg.databases === undefined
+      ? `await ${T.asMigrator}(db, ${T.runSeeds});`
+      : cfg.databases
+          .map(
+            (dbase) =>
+              `await ${T.asMigrator}(${T.databaseHandle}(${JSON.stringify(dbase.name)}), (owner) => ${T.runSeeds}(owner, ${JSON.stringify(dbase.name)}), ${JSON.stringify(databaseEnvs(dbase).migratorUrl)});`,
+          )
+          .join("\n");
   const seedCall = runSeedsAtBoot
-    ? `\n// Apply first-boot seed data after migrations (database-seeding.md).\n// Ship-once per dataset via the ${cfg.systemTables.name.seed} marker; idempotent across boots.\nawait ${usingMikro ? `${T.runSeeds}(db)` : `${T.asMigrator}(db, ${T.runSeeds})`};\n`
+    ? `\n// Apply first-boot seed data after migrations (database-seeding.md).\n// Ship-once per dataset via the ${cfg.systemTables.name.seed} marker; idempotent across boots.\n${seedRun}\n`
     : "";
   // Boot asserts a verifier is registered (below) when auth is required.
   // With an `auth { oidc }` block (D-AUTH-OIDC) we register the generated
@@ -3157,9 +3234,19 @@ const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
             : `(handle) => ${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`
         });
 `
-      : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
-          usingMikro ? "inProcessEvents" : `(handle) => ${inProcessChain("handle")}`
-        });\n`
+      : cfg.databases
+        ? `// One relay per database, each draining that database's outbox.  A
+// relayed event reaches a context of another database on that context's own
+// connection (\`onDatabase\`).
+const relayStops = ${T.DATABASES}.map(({ name }) =>
+  ${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${inProcessChain(`${T.ownedBy}(name, handle)`)}),
+);
+const stopOutboxRelay = (): void => {
+  for (const stopRelay of relayStops) stopRelay();
+};\n`
+        : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
+            usingMikro ? "inProcessEvents" : `(handle) => ${inProcessChain("handle")}`
+          });\n`
     : ""
 }${
   hasTimers
@@ -3199,11 +3286,31 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
   const authAssert = userShape
     ? `${T.assertUserVerifierRegistered}();\n${renderHonoBaseLogCall("authEnabled", "required: true")}\n`
     : "";
-  const preamble = `${seedCall}${authStubCall}${authAssert}${orgRegistryRegistration}`.replace(
-    /^\n/,
-    "",
-  );
-  const purge = inboxPurge ? `const stopInboxPurge = ${T.startInboxPurge}(db);\n` : "";
+  // Each database's connection, registered before anything runs on one: the
+  // first is \`db\`, each further one the host passes.
+  const registration = cfg.databases
+    ? lines(
+        "// The connection of each database (platform/databases.ts): the first is",
+        "// `db`, the host passes the rest.",
+        `${T.registerDatabase}(${T.DATABASES}[0].name, db);`,
+        `for (const { name } of ${T.DATABASES}.slice(1)) {`,
+        "  const handle = opts.databases?.[name];",
+        "  if (!handle) throw new Error(`database '${name}' has no connection`);",
+        `  ${T.registerDatabase}(name, handle);`,
+        "}",
+        "",
+      )
+    : "";
+  const preamble =
+    `${registration}${seedCall}${authStubCall}${authAssert}${orgRegistryRegistration}`.replace(
+      /^\n/,
+      "",
+    );
+  const purge = !inboxPurge
+    ? ""
+    : cfg.databases
+      ? `const purgeStops = ${T.DATABASES}.map(({ name }) => ${T.startInboxPurge}(${T.databaseHandle}(name)));\nconst stopInboxPurge = (): void => {\n  for (const stopPurge of purgeStops) stopPurge();\n};\n`
+      : `const stopInboxPurge = ${T.startInboxPurge}(db);\n`;
   const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}return {\n  app,\n${stopBody}};\n`;
   // A deployable that wires nothing option-driven (no auth, no channels, no
   // timers) never reads `opts`.
@@ -3228,6 +3335,12 @@ export interface BootOptions {
    *  every channel binding and an in-process \`cron:\` loop — no durability,
    *  no retry, no cross-replica single-fire. */
   infra?: "external" | "in-process";${
+    cfg.databases
+      ? `
+  /** The connection of each database after the first, by name. */
+  databases?: Partial<Record<${TT.DatabaseName}, Parameters<typeof createApp>[0]>>;`
+      : ""
+  }${
     hasChannels
       ? `
   /** The transport behind each channel binding, overriding both of the above
@@ -3264,7 +3377,37 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
   // `db/migrate.ts` — Drizzle's migrator plus the non-transactional files a
   // `CREATE INDEX CONCURRENTLY` needs (`emitTypescriptMigrations`).
   const migImport = `${tsImportSlot(NODE_MODULES.migrate)}\n`;
-  const migCall = runMigrationsAtBoot ? renderHonoBootMigrate(cfg.systemTables, usingMikro) : "";
+  const migCall = runMigrationsAtBoot
+    ? renderHonoBootMigrate(cfg.systemTables, usingMikro, cfg.databases)
+    : "";
+  const extra = (cfg.databases ?? []).slice(1);
+  const extraConnections = extra
+    .map((dbase, i) => {
+      const env = databaseEnvs(dbase).url;
+      return lines(
+        "",
+        `// Database '${dbase.name}': its own pool, for the contexts that keep state there.`,
+        `if (!process.env.${env}) {`,
+        `  throw new Error("${env} is required: the connection of database '${dbase.name}'.");`,
+        "}",
+        `const pool${i + 1} = new pg.Pool({ connectionString: process.env.${env} });`,
+        `pool${i + 1}.on("error", (err) => {`,
+        "  baseLogger.warn({",
+        '    event: "db_disconnected",',
+        "    reason: err instanceof Error ? err.message : String(err),",
+        "  });",
+        "});",
+        `const db${i + 1} = drizzle(pool${i + 1}, { schema });`,
+      );
+    })
+    .join("");
+  const bootArgs =
+    extra.length === 0
+      ? "db"
+      : `db, { databases: { ${extra.map((dbase, i) => `${JSON.stringify(dbase.name)}: db${i + 1}`).join(", ")} } }`;
+  const endPools = ["await pool.end();", ...extra.map((_, i) => `await pool${i + 1}.end();`)].join(
+    "\n  ",
+  );
   // Persistence wiring (D-REALIZATION-AXES `persistence:`) — drizzle (pg pool +
   // boot-time migrate) vs mikroorm (MikroORM.init + the same boot-time migrate).
   const importHeader = usingMikro
@@ -3286,14 +3429,14 @@ import { shutdownTracing } from "${obsModule("tracing")}";`;
   return `// Auto-generated.
 ${importHeader}
 ${resourceImportBlock}
-${connectionBlock}
+${connectionBlock}${extraConnections}
 
 const port = Number(process.env.PORT ?? ${nativePort});
 baseLogger.info({ event: "server_starting", port, env: process.env.NODE_ENV ?? "development" });
 ${migCall}
 // Start-up sequence (boot.ts): seeds, verifier, dispatchers, channel
 // consumers, outbox relay, timers — resolved before the port opens.
-const { app, stop } = await bootApp(db);
+const { app, stop } = await bootApp(${bootArgs});
 const server = serve({ fetch: app.fetch, port });
 baseLogger.info({ event: "server_listening", port });
 
@@ -3309,7 +3452,7 @@ async function shutdown(signal: string): Promise<void> {
   // Flush buffered OTel spans to the collector before exit (no-op when no
   // OTLP endpoint is configured).
   await shutdownTracing();
-  ${usingMikro ? "await orm.close();" : "await pool.end();"}
+  ${usingMikro ? "await orm.close();" : endPools}
   process.exit(0);
 }
 process.on("SIGTERM", () => void shutdown("SIGTERM"));

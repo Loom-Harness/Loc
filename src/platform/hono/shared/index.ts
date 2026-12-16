@@ -1,5 +1,5 @@
 import { NODE_FILES } from "../../../generator/typescript/layout.js";
-import { databaseOf } from "../../../ir/util/databases.js";
+import { databaseEnvs, databaseOf, databasesOf } from "../../../ir/util/databases.js";
 // ---------------------------------------------------------------------------
 // The shared Hono backend surface.  `makeHonoPlatform(pins)` builds the
 // `PlatformSurface` over the TypeScript/Hono emitter in this directory;
@@ -105,6 +105,17 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
             ["DATABASE_URL", `postgres://${runtimeRole}:${runtimeRole}@db:5432/${database}`],
             ["MIGRATOR_DATABASE_URL", `postgres://postgres:postgres@db:5432/${database}`],
             ["RUNTIME_DB_ROLE", runtimeRole],
+            // Each further database the deployable keeps state in, with the
+            // same two roles.
+            ...databasesOf(sys, deployable)
+              .slice(1)
+              .flatMap((extra): Array<[string, string]> => {
+                const env = databaseEnvs(extra);
+                return [
+                  [env.url, `postgres://${runtimeRole}:${runtimeRole}@db:5432/${extra.name}`],
+                  [env.migratorUrl, `postgres://postgres:postgres@db:5432/${extra.name}`],
+                ];
+              }),
           ]
         : [["DATABASE_URL", `postgres://postgres:postgres@db:5432/${database}`]];
       return {
