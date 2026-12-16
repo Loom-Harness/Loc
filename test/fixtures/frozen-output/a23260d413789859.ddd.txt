@@ -3,7 +3,7 @@ system Sales {
   api SalesApi with scaffoldApi(of: Sales)
   subdomain Sales {
     context Sales with scaffoldHandlers {
-      valueobject Cost { amount: decimal  currency: string }
+      valueObject Cost { amount: decimal  currency: string }
       aggregate Customer with crudish { name: string  derived display: string = name }
       aggregate Product with crudish { sku: string  price: Cost  derived display: string = sku }
       aggregate Order with crudish {

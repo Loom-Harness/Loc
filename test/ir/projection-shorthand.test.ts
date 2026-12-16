@@ -35,7 +35,7 @@ system S {
   }}
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
-  deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st] }
+  deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: none }
 }
 `;
 

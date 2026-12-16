@@ -43,7 +43,7 @@ async function formPage(pack: string, framework: string, page: string): Promise<
           body: Field { "Your name", bind: name, error: name == "" ? "Required" : "" }
         }
       }
-      deployable api { platform: node, contexts: [C], port: 3000 }
+      deployable api { platform: node, contexts: [C], port: 3000, serves: none }
       deployable web {
         platform: web
         design: "${pack}"
@@ -95,7 +95,8 @@ describe("Field error announces itself (aria-invalid + aria-describedby)", () =>
           framework: angular
           page Form { route: "/form" body: Field { "Bare" } }
         }
-        deployable api { platform: node, contexts: [C], port: 3000 }
+        deployable api { platform: node, contexts: [C], port: 3000, serves: none
+}
         deployable web { platform: web, design: "primeng", targets: api, ui: WebApp, port: 3001 }
       }
     `);

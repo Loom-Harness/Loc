@@ -12,7 +12,7 @@ const sys = (body: string, params = "b: bool, xs: int[]") => `
 system Demo {
   subdomain S {
     context C {
-      valueobject Coin { amount: int }
+      valueObject Coin { amount: int }
       aggregate Account with crudish {
         n: int
         tags: string[]

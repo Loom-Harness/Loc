@@ -45,7 +45,7 @@ const workflowVoDdd = (platform: string): string => `
 system S {
   subdomain Sales {
     context Orders with scaffoldHandlers {
-      valueobject Cost {
+      valueObject Cost {
         amount: int
         currency: string
       }
@@ -73,7 +73,7 @@ const projectionVoDdd = (platform: string): string => `
 system S {
   subdomain Sales {
     context Orders with scaffoldHandlers {
-      valueobject Cost {
+      valueObject Cost {
         amount: int
         currency: string
       }

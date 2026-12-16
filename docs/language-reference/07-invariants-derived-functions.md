@@ -209,7 +209,7 @@ Two rules of the same owner declare the same name. The name is the rule's i18n k
 A construction expression (`V { a: 1, b: 2 }` for a value object or entity part) is validated statically, so the domain floor only ever sees complete, well-typed input: every required field must be supplied (`loom.construction-missing-field`), each value must match its declared type (`loom.construction-field-type`), and an unknown name is `loom.unknown-construction-field` (with the declared-field list as a hint).
 
 ```ddd
-valueobject V { a: int  b: int }
+valueObject V { a: int  b: int }
 aggregate A {
   v: V
   function f(): V = V { a: "x", zz: 2 }
@@ -224,7 +224,7 @@ aggregate A {
 A value object runs its invariants when it is built.  In a request body that is the wire layer (below) and answers the §3.2 422 with a pointer to the offending field.  A value object a **body** builds — an operation, a workflow step, a handler — refuses at its constructor instead, and answers the domain-floor status with **one** `errors[]` entry: the rule's message, its `code` (the rule's identity key) when the rule is named, and the pointer `""` (the whole request — the body computed the value, so it names no member of the request).
 
 ```ddd
-valueobject Qty { value: int  invariant quantityPositive: value > 0 }
+valueObject Qty { value: int  invariant quantityPositive: value > 0 }
 aggregate Order with crudish {
   qty: Qty
   operation resize(n: int) { qty := Qty { value: n } }
@@ -742,7 +742,7 @@ aggregate Order {
   }
 }
 
-valueobject Price {
+valueObject Price {
   amount: decimal
   currency: string
   function withTax(rate: decimal): decimal = amount * (1 + rate)

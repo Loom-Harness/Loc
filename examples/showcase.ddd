@@ -111,7 +111,7 @@ system DevPlatform {
 
             enum Visibility { Private, Internal, Public }
 
-            valueobject Slug {
+            valueObject Slug {
                 value: string
                 invariant slugIsRequired: value.length > 0
                 invariant slugMustBeLowercaseLettersDigitsOrDashes: value.matches("^[a-z][a-z0-9-]*$")
@@ -140,7 +140,7 @@ system DevPlatform {
 
             // Named-union payload (PayloadDecl union form + TypeAtom arms) —
             // the reusable twin of an inline `A or B`.
-            payload ProjectOutcome = ProjectCard | ProjectNotFound
+            payload ProjectOutcome = ProjectCard or ProjectNotFound
 
             // Query cluster — reusable predicate + named retrieval bundle.
             // (Explicit `loads:` is intentionally omitted: it's gated at IR
@@ -148,7 +148,7 @@ system DevPlatform {
             criterion ActiveNamed(needle: string) of Project = this.active == true && this.name == needle
 
             retrieval ByActiveName(needle: string) of Project {
-                where: ActiveNamed(needle)
+                where ActiveNamed(needle)
                 sort:  [name asc, sequence desc]
             }
 
@@ -323,7 +323,7 @@ system DevPlatform {
             }
 
             // Event-sourced saga — OnDecl + Apply + create-by-correlation.
-            workflow ArchivalTracker eventSourced {
+            workflow ArchivalTracker persistedAs: eventLog {
                 project: Project id      // correlation field → stream key
                 archivedCount: int       // folded state
 
@@ -377,7 +377,7 @@ system DevPlatform {
 
             enum BuildState { Queued, Running, Passed, Failed }
 
-            valueobject Duration {
+            valueObject Duration {
                 seconds: int
                 invariant durationCannotBeNegative: seconds >= 0
             }
@@ -1037,11 +1037,11 @@ migration "2026-07-build-columns" {
     // Derives a `renameTable` for the root + owned-child cascade instead of a
     // destructive drop+recreate.  See docs/migrations.md (M-T2.1).
     LegacyBuild -> Build
-    // M-T2.3 — data steps.  A keyword-free backfill (`Agg.field = <expr>`)
+    // M-T2.3 — data steps.  A keyword-free backfill (`Agg.field := <expr>`)
     // makes a NOT-NULL add / NULL→NOT-NULL flip non-destructive (add-nullable
     // → UPDATE … WHERE … IS NULL → SET NOT NULL, no --allow-destructive);
     // naturally inert once the column is baked into the baseline.
-    Build.total = 0
+    Build.total := 0
     // Raw one-shot DML escape hatch — emitted exactly once (the snapshot's
     // `appliedDataMigrations` ledger records "<block>#<index>"), after the
     // generation's structural steps.  Raw SQL is verbatim: schema-qualify the

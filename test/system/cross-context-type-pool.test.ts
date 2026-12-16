@@ -40,7 +40,7 @@ const SRC = `
 system VoXCtx {
   subdomain S1 {
     context Owner {
-      published valueobject Code { value: string }
+      published valueObject Code { value: string }
       published enum Grade { A, B }
       aggregate Home with crudish { spot: Code  g: Grade }
       repository RH for Home { }
@@ -60,7 +60,8 @@ system VoXCtx {
     contexts: [Owner, Consumer]
     dataSources: [s1, s2]
     port: 3000
-  }
+    serves: none
+}
 }
 `;
 
@@ -159,7 +160,8 @@ system EnumXCtx {
     contexts: [Owner, Consumer]
     dataSources: [s1, s2]
     port: 3000
-  }
+    serves: none
+}
 }
 `;
 

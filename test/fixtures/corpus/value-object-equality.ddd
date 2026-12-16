@@ -9,7 +9,7 @@
 system ValueObjectEquality {
   subdomain People {
     context People with scaffoldHandlers {
-      valueobject Address {
+      valueObject Address {
         street: string
         zip: int
       }

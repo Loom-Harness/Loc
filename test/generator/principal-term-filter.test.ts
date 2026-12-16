@@ -36,14 +36,14 @@ system Desk {
         filter currentUser.role == "agent" || currentUser.tier == Gold || (currentUser.customerId != null && this.customer == currentUser.customerId)
       }
       criterion HasSubject of Ticket = subject != ""
-      retrieval Recent of Ticket { where: HasSubject }
+      retrieval Recent of Ticket { where HasSubject }
       repository Tickets for Ticket
       repository Customers for Customer
     }
   }
   storage primary { type: postgres }
   resource st { for: T, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [T], dataSources: [st], auth: required, port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [T], dataSources: [st], auth: required, port: 3000, serves: none }
 }
 `;
 

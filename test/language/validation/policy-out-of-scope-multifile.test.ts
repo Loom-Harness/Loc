@@ -47,7 +47,7 @@ system Shop {
   }
   storage s { type: postgres }
   resource st { for: Fulfilment, kind: state, use: s }
-  deployable api { platform: node  contexts: [Fulfilment]  dataSources: [st]  port: 8080  auth: required }
+  deployable api { platform: node  contexts: [Fulfilment]  dataSources: [st]  port: 8080  auth: required  serves: none }
 }
 `;
 
@@ -166,7 +166,7 @@ describe("loom.policy-out-of-scope — the same-file controls", () => {
       storage s { type: postgres }
       resource st { for: Orders, kind: state, use: s }
       resource st2 { for: Billing, kind: state, use: s }
-      deployable api { platform: node  contexts: [Orders, Billing]  dataSources: [st, st2]  port: 8080  auth: required }
+      deployable api { platform: node  contexts: [Orders, Billing]  dataSources: [st, st2]  port: 8080  auth: required  serves: none }
     }
   `;
 

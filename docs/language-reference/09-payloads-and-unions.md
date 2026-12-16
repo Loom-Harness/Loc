@@ -1,6 +1,6 @@
 # 9. Payloads, records & unions
 
-Loom's **transport layer** — the structurally-typed records that cross a boundary (HTTP, queue, internal call) rather than living as durable aggregate state. This chapter covers the five-keyword record family (`payload`/`command`/`query`/`response`/`error`), where a record is admitted as a type, discriminated unions in both surfaces (anonymous `A or B`, named `payload Foo = A | B`), the tagged `type` wire an operation return puts on the network, the *untagged* absence shape a union **find** uses instead, and how an `error` variant becomes an RFC-7807 ProblemDetails HTTP response. Reach for it when you need to know what JSON a union puts on the wire, why all five record keywords are interchangeable, or what status code an `error` maps to.
+Loom's **transport layer** — the structurally-typed records that cross a boundary (HTTP, queue, internal call) rather than living as durable aggregate state. This chapter covers the five-keyword record family (`payload`/`command`/`query`/`response`/`error`), where a record is admitted as a type, discriminated unions in both surfaces (anonymous `A or B`or`A or B`, named `payload Foo = A or`A or B`), the tagged `type` wire an operation return puts on the network, the *untagged* absence shape a union **find** uses instead, and how an `error` variant becomes an RFC-7807 ProblemDetails HTTP response. Reach for it when you need to know what JSON a union puts on the wire, why all five record keywords are interchangeable, or what status code an `error` maps to.
 
 > **Grammar:** `PayloadDecl` (`kind=PayloadKind name=ID …`), `PayloadKind` (`payload`/`command`/`query`/`response`/`error`), `ApiStatus` (`httpStatus <Error> -> <code>`) · **Validators:** `loom.union-position`, `loom.union-duplicate-variant`, `loom.union-variant-not-carrier`, `loom.union-return-match-nonexhaustive`, `loom.union-find-shape-unsupported`, `loom.generic-arg-not-carrier`, `loom.generic-position`, `loom.payload-name-conflict`, `loom.payload-duplicate-field`, `loom.unmapped-error-status`, `loom.reserved-structural-error-name` · **Docs:** [`../payloads.md`](../payloads.md), [generic carriers](04-type-system.md#generic-carriers--paged), [handlers](03-domain-modeling.md#commandhandler--queryhandler)
 
@@ -137,7 +137,7 @@ An aggregate's or part's read wire is its declared `response <Agg>Response` reco
 
 ## Anonymous union — `A or B`
 
-A union is a value that is **one of several distinct variants**. The inline form needs no declaration — write `A or B` directly in a transport position: an `operation` or `domainService` operation return, or — with at least one `error` variant — the result of a workflow `create`, a `commandHandler` or a `queryHandler`. `A or B or C` flattens to one variant set; `or` is associative-commutative, so an anonymous union is **structural on its variants** (`A or B` ≡ `B or A`). An inline `or` anywhere else (an aggregate field, say) is rejected with `loom.union-position` — a payload field too, because no backend renders a tagged union nested inside a record (return the union from the operation, or give the payload one optional field per variant); a repeated variant (`A or A`) with `loom.union-duplicate-variant`; a non-carrier variant (a `slot`) with `loom.union-variant-not-carrier`.
+A union is a value that is **one of several distinct variants**. The inline form needs no declaration — write `A or B`or`A or B` directly in a transport position: an `operation` or `domainService` operation return, or — with at least one `error` variant — the result of a workflow `create`, a `commandHandler` or a `queryHandler`. `A or B`or B or C` flattens to one variant set; `or` is associative-commutative, so an anonymous union is **structural on its variants** (`A or B`or`A or B` ≡ `B or A`). An inline `or` anywhere else (an aggregate field, say) is rejected with `loom.union-position` — a payload field too, because no backend renders a tagged union nested inside a record (return the union from the operation, or give the payload one optional field per variant); a repeated variant (`A or B`or A`) with `loom.union-duplicate-variant`; a non-carrier variant (a `slot`) with `loom.union-variant-not-carrier`.
 
 An **operation return** is the tagged case — the producer picks the variant, so the wire carries a **`type` discriminator**. A record variant (an aggregate → its `<Agg>Response` record, a payload/event → its fields) flattens its fields alongside `type`; a scalar variant is wrapped as `{ type, value }`; the tag is the variant type's name:
 
@@ -233,15 +233,15 @@ operation decide(kind: string): Repaired or Rejected {
 }
 ```
 
-## Named union — `payload Foo = A | B`
+## Named union — `payload Foo = A or B`
 
 The named form declares the variant set up front with identity **by name** (nominal — unlike the structural anonymous form). Use `=` and `|` (the `PayloadDecl` `'=' variants+=TypeAtom ('|' variants+=TypeAtom)*` arm):
 
 ```ddd
-payload OrderEvent = OrderPlaced | OrderCancelled
+payload OrderEvent = OrderPlaced or OrderCancelled
 ```
 
-It lowers to one `PayloadIR` with `variants` (no fields) and rides the same union machinery as `A or B`, so a consumer that receives it sees the identical tagged wire (`{ "type": "OrderPlaced", … }`). A repeated variant (`payload F = A | A`) is `loom.union-duplicate-variant`. A value of a named union is always one of its variants, so a return declared as the union itself cannot be answered: a named union is admitted as a **variant of an inline union** (`OrderEvent or string`) and as a workflow `create` or handler **parameter**, and refused everywhere else — a field, an `operation` parameter, any return — with `loom.union-position`, naming the position. Where a value is one of the variants, write the inline `A or B` in a return that admits it. Like any unreferenced record it emits no DTO until a transport position names it.
+It lowers to one `PayloadIR` with `variants` (no fields) and rides the same union machinery as `A or B`or`A or B`, so a consumer that receives it sees the identical tagged wire (`{ "type": "OrderPlaced", … }`). A repeated variant (`payload F = A or A`) is `loom.union-duplicate-variant`. A value of a named union is always one of its variants, so a return declared as the union itself cannot be answered: a named union is admitted as a **variant of an inline union** (`OrderEvent or string`) and as a workflow `create` or handler **parameter**, and refused everywhere else — a field, an `operation` parameter, any return — with `loom.union-position`, naming the position. Where a value is one of the variants, write the inline `A or B`or`A or B` in a return that admits it. Like any unreferenced record it emits no DTO until a transport position names it.
 
 ### `T or none` is `T?`
 

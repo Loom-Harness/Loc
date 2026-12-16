@@ -16,7 +16,7 @@ system RU {
       // ISO string, the value object as its `<VO>Response`, which must be
       // emitted although no field names the VO).  A domain service's union
       // records are domain-typed and take the values as they are.
-      valueobject Amount { v: money }
+      valueObject Amount { v: money }
       response Quote { price: money, at: datetime, amt: Amount }
       domainService Pricing {
         operation pick(a: Amount): Quote or NotFound {

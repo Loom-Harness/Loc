@@ -72,14 +72,14 @@ export type { PayloadKind } from "./types.js";
 
 /** A structured-data carrier crossing a boundary (payload-transport-layer.md,
  *  P1).  Either a **record** (structurally typed field list — the P1+P2 shape)
- *  or a **named discriminated union** (`payload Foo = A | B`, P4) when
+ *  or a **named discriminated union** (`payload Foo = A or B`, P4) when
  *  `variants` is set.  The two forms are mutually exclusive: a union payload
  *  carries `variants` and an empty `fields`. */
 export interface PayloadIR {
   name: string;
   kind: PayloadKind;
   fields: FieldIR[];
-  /** Set for a named union (`payload Foo = A | B | C`, P4) — the source-order
+  /** Set for a named union (`payload Foo = A or B or C`, P4) — the source-order
    *  variant types.  Absent on record payloads.  Identity is by the payload's
    *  name; the variant set is canonicalized for duplicate detection via
    *  `unionVariantKey`.  The anonymous `A or B` form produces a `union` TypeIR
@@ -405,7 +405,7 @@ export interface BoundedContextIR extends Sourced {
    *  pool an emitter needs to look up a `valueobject` this context merely
    *  REFERENCES.  A cross-context VO reference is legal and resolves at
    *  lowering (`aggregate Payment { paid: Money }` in context Beta against
-   *  `valueobject Money` in context Alpha — the README's own Quick Example
+   *  `valueObject Money` in context Alpha — the README's own Quick Example
    *  shape), but the declaration stays in its own context, so
    *  `ctx.valueObjects` alone cannot answer "what does this file have to
    *  declare".  Emitters that materialise a per-file copy of each referenced

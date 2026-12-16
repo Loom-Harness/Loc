@@ -284,7 +284,8 @@ system Acme {
     dataSources: [ordersState]
     port: 8080
     auth: required
-  }
+    serves: none
+}
 }
 ```
 
@@ -1826,7 +1827,8 @@ development login, never a production one.
 system Desk {
   user { id: string  role: string  permissions: string[] }
   // … no auth { oidc } block
-  deployable api { platform: dotnet  contexts: [Tickets]  dataSources: [ticketState]  port: 8080  auth: required }
+  deployable api { platform: dotnet  contexts: [Tickets]  dataSources: [ticketState]  port: 8080  auth: required   serves: none
+}
 }
 ```
 

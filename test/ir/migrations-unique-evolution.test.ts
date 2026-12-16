@@ -39,7 +39,7 @@ system Bank {
       repository Accounts for Account { }
     }
   }
-  deployable api { platform: node, contexts: [Accounts], port: 3000 }
+  deployable api { platform: node, contexts: [Accounts], port: 3000, serves: none }
 }
 ${migration}
 `;
@@ -47,7 +47,7 @@ ${migration}
 
 // Adding `softDeletable` to a populated table needs its NOT NULL `is_deleted`
 // filled — the backfill makes the add non-destructive.
-const BACKFILL = `migration "soft" { Account.isDeleted = false }`;
+const BACKFILL = `migration "soft" { Account.isDeleted := false }`;
 
 async function baseline(softDelete: boolean): Promise<SchemaSnapshot> {
   const loom = await buildLoomModel(src(softDelete));

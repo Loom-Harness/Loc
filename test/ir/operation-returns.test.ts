@@ -76,7 +76,7 @@ describe("operation returns — accepted on every backend (no per-backend gate)"
       }
       storage pg { type: postgres }
       resource shopState { for: Shop, kind: state, use: pg }
-      deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], port: 4000 }
+      deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none }
     }`;
 
   const gateDiags = async (platform: string): Promise<string[]> => {
@@ -115,7 +115,8 @@ describe("operation returns — accepted on every backend (no per-backend gate)"
         }
         storage pg { type: postgres }
         resource shopState { for: Shop, kind: state, use: pg }
-        deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+        deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
       }`;
     const { model } = await parseString(sys, { validate: false });
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
@@ -140,7 +141,8 @@ describe("operation returns — accepted on every backend (no per-backend gate)"
         }
         storage pg { type: postgres }
         resource shopState { for: Shop, kind: state, use: pg }
-        deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+        deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
       }`;
     const { model } = await parseString(sys, { validate: false });
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
@@ -164,7 +166,8 @@ describe("operation returns — accepted on every backend (no per-backend gate)"
         }
         storage pg { type: postgres }
         resource shopState { for: Shop, kind: state, use: pg }
-        deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000 }
+        deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
       }`;
     const { model } = await parseString(sys, { validate: false });
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
@@ -205,7 +208,8 @@ describe("operation returns — scalar (non-union) returns stay valid (BUG-003 n
       }
       storage pg { type: postgres }
       resource shopState { for: Shop, kind: state, use: pg }
-      deployable api { platform: node, contexts: [Shop], dataSources: [shopState], port: 4000 }
+      deployable api { platform: node, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
     }`;
 
   it("does NOT reject a bare scalar operation return", async () => {
@@ -230,7 +234,8 @@ describe("operation returns — scalar (non-union) returns stay valid (BUG-003 n
         }
         storage pg { type: postgres }
         resource shopState { for: Shop, kind: state, use: pg }
-        deployable api { platform: node, contexts: [Shop], dataSources: [shopState], port: 4000 }
+        deployable api { platform: node, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+}
       }`,
       { validate: false },
     );

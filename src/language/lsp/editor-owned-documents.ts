@@ -15,7 +15,7 @@ import {
  *  no existence anywhere else, yet the default keeps it in `LangiumDocuments`
  *  and the index forever. Every file the playground ever opened then stays
  *  in global scope, so a later workspace that declares the same names (two
- *  examples that both declare `valueobject Money`) links some references to
+ *  examples that both declare `valueObject Money`) links some references to
  *  the stale copy and reports `Cannot assign 'Money' to 'Money'`.
  *
  *  Here a close is a delete: the document leaves the workspace and every

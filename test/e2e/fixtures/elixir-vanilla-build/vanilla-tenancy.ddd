@@ -39,7 +39,7 @@ system TenancyShop {
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
 
       // A retrieval (workflow-internal; fail-closed when no actor is threaded).
-      retrieval RichAccounts(min: int) of Account { where: balance >= min  sort: [balance desc] }
+      retrieval RichAccounts(min: int) of Account { where balance >= min  sort: [balance desc] }
     }
   }
 

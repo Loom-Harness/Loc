@@ -56,7 +56,8 @@ system Acme {
   }
   deployable shippingSvc {
     platform: dotnet contexts: [Shipping] dataSources: [shippingState, orders] port: 3001
-  }
+    serves: none
+}
 }
 `;
 }

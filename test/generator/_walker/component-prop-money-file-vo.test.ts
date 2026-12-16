@@ -38,7 +38,7 @@ const propSystem = (framework: string): string => `
   system Props {
     subdomain Shop {
       context Shop with scaffoldHandlers {
-        valueobject Address {
+        valueObject Address {
           street: string
           zip: string
         }

@@ -19,7 +19,7 @@ const SRC = `
 system Banking {
   subdomain Accounts {
     context Accounts {
-      valueobject Cost {
+      valueObject Cost {
         amount: decimal
         currency: string
         invariant amount >= 0
@@ -57,7 +57,8 @@ system Banking {
     contexts: [Accounts]
     dataSources: [accountsState]
     port: 8080
-  }
+    serves: none
+}
 }
 `;
 

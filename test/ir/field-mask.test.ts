@@ -24,7 +24,7 @@ const sys = (fieldClause: string, plat = "node") => `system S {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: ${platformSource(plat)}  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  deployable api { platform: ${platformSource(plat)}  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
 }`;
 
 async function diags(fieldClause: string, plat = "node"): Promise<string[]> {
@@ -89,7 +89,8 @@ describe("field mask — IR gates", () => {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required   serves: none
+}
 }`;
     const { model } = await parseString(src, { validate: false });
     const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code ?? "");
@@ -143,7 +144,7 @@ describe("field mask — IR gates", () => {
   }
   storage db { type: postgres }
   ${resources}
-  deployable api { platform: ${platformSource(opts.plat ?? "node")}  contexts: ${hosted}  dataSources: [${opts.sibling ? "crm, st" : "st"}]  port: 8080  auth: required }
+  deployable api { platform: ${platformSource(opts.plat ?? "node")}  contexts: ${hosted}  dataSources: [${opts.sibling ? "crm, st" : "st"}]  port: 8080  auth: required  serves: none }
 }`;
   };
 
@@ -222,7 +223,7 @@ describe("field mask — IR gates", () => {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
 }`;
 
   async function foldDiags(emitFields: string) {

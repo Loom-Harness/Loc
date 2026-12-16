@@ -50,7 +50,7 @@ not needed.
 loses its workflow-`handle` clause and keeps the handler-vs-handler arm.  A
 continuation is a `commandHandler` written after its workflow, or an aggregate
 `operation` where it reads the workflow's own state or helpers, belongs to an
-`eventSourced` workflow, or needs a `requires` gate (a `commandHandler` takes
+`persistedAs: eventLog` workflow, or needs a `requires` gate (a `commandHandler` takes
 none); `docs/workflow.md` § "There is no `handle`" states the rule.  No correlation-addressed continuation
 (`handle f(…) by <expr>`) will be designed.
 
