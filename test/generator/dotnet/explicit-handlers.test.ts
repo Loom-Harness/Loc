@@ -198,6 +198,7 @@ const routedReadSrc = (field: string, auth = false) => `
 system S {
   ${auth ? "user { id: string  permissions: string[] }" : ""}
   subdomain Sales {
+    permissions { unmask }
     context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
       aggregate Order with crudish { code: string  ${field} }
       repository Orders for Order
@@ -226,10 +227,7 @@ describe("dotnet — routed read controller imports what its projection names", 
   it("a masked field's RequestContext read brings in Domain.Common", async () => {
     const ctrl = fileEndingWith(
       await generateSystemFiles(
-        routedReadSrc(
-          'secret: string mask unless currentUser.permissions.contains("orders.unmask")',
-          true,
-        ),
+        routedReadSrc("secret: string mask unless currentUser.permissions.contains(unmask)", true),
       ),
       "Api/ARoutesController.cs",
     );

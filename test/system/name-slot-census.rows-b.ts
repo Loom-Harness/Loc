@@ -165,6 +165,23 @@ system S {
       "nope",
     ),
   },
+  "RoleDecl.grants": {
+    resolves: "loom.role-grant-unknown",
+    fixture: fx(
+      `
+system S {
+  roles { admin grants [nope] }
+  subdomain D {
+    permissions { edit }
+    context C with scaffoldHandlers {
+      aggregate Thing with crudish { name: string }
+      repository Things for Thing
+    }
+  }
+}`,
+      "nope",
+    ),
+  },
   "PolicyReadRule.effect": {
     resolves: "loom.policy-unknown-rule",
     fixture: fx(

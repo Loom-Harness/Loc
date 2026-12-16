@@ -99,6 +99,7 @@ describe("filter-capability selectability validation", () => {
   const ROLE_USER = `user { id: string  role: string  tier: Tier?  age: int  customerId: Customer id? }`;
   const roleModel = (filter: string) => `
     system Demo {
+      roles { agent }
       ${ROLE_USER}
       subdomain M { context C {
         enum Tier { Gold, Basic }

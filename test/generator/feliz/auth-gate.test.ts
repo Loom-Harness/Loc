@@ -15,6 +15,7 @@ system Storefront {
   user { id: string  role: string  permissions: string[] }
   api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
+    permissions { ops }
     context Cat with scaffoldHandlers {
       aggregate Product { name: string  price: money }
       repository Products for Product { }
@@ -95,12 +96,12 @@ describe("feliz UI auth gate", () => {
       BASE(`    page Home { route: "/"  body: Heading { "Home", level: 1 } }
     page Ops {
       route: "/ops"
-      requires currentUser.permissions.contains("ops") && currentUser.role != guest
+      requires currentUser.permissions.contains(ops) && currentUser.role != guest
       body: Heading { "Ops", level: 1 }
     }`),
     );
     // `.contains` → F# membership (item-first); `!=` → `<>`.
-    expect(app).toContain('(List.contains "ops" currentUser.Permissions)');
+    expect(app).toContain('(List.contains "catalog.ops" currentUser.Permissions)');
     expect(app).toContain('currentUser.Role <> "guest"');
   });
 
@@ -114,6 +115,7 @@ system Storefront {
   user { id: string  role: string  seats: long }
   api ShopApi with scaffoldApi(of: Catalog)
   subdomain Catalog {
+    permissions { ops }
     context Cat with scaffoldHandlers {
       aggregate Product { name: string  price: money }
       repository Products for Product { }

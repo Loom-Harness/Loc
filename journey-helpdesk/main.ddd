@@ -170,13 +170,13 @@ system Helpdesk {
           requires currentUser.role == agent
         }
 
-        operation assign(agent: Agent id) when isOpen {
+        operation assign(to: Agent id) when isOpen {
           requires currentUser.role == agent
-          assignee := agent
+          assignee := to
           if status == Open {
             status := InProgress
           }
-          emit TicketAssigned { ticket: id, agent: agent }
+          emit TicketAssigned { ticket: id, agent: to }
         }
 
         operation comment(body: string) when status != Closed {

@@ -27,6 +27,7 @@ function system(opts: { auth: boolean; gate?: string }): string {
   const gateClause = opts.gate ?? "requires currentUser.role == manager";
   return `
 system Acme {
+  roles { manager }
 ${authBits}  subdomain Sales {
     context Sales with scaffoldHandlers {
       aggregate Customer {

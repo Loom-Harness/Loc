@@ -379,7 +379,7 @@ roles {
 policy { read Order requires currentUser.role == clerk || currentUser.role == admin }
 ```
 
-A bare name is checked against the catalogues: `currentUser.role == clerk` and `currentUser.roles.contains(clerk)` against `roles { }`, `currentUser.permissions.contains(ordersRead)` against the enclosing subdomain's `permissions { }` (`Sales.permissions.ordersRead` from another subdomain). A role lowers to the string of its name and a permission to `<lowercase-subdomain>.<name>`, so the runtime comparison is the same string test on every backend. An unknown name is `loom.role-unknown` / `loom.permission-unknown`; a string role or permission (`currentUser.role == "clerk"`) is `loom.removed-string-role` / `loom.removed-string-permission`; a duplicate role, a second `roles { }` block, and a `grants` entry that names no permission (or a name more than one subdomain declares) are `loom.role-duplicate`, `loom.roles-duplicate-block`, `loom.role-grant-unknown`, `loom.role-grant-ambiguous`. The reference is [`language-reference/17-auth.md`](language-reference/17-auth.md#roles--the-role-catalogue).
+A bare name is checked against the catalogues: `currentUser.role == clerk` and `currentUser.roles.contains(clerk)` against `roles { }`, `currentUser.permissions.contains(ordersRead)` against the enclosing subdomain's `permissions { }` (`Sales.permissions.ordersRead` from another subdomain). A role lowers to the string of its name and a permission to `<lowercase-subdomain>.<name>`, so the server runs a plain string comparison. An unknown name is `loom.role-unknown` / `loom.permission-unknown`; a string role or permission (`currentUser.role == "clerk"`) is `loom.removed-string-role` / `loom.removed-string-permission`; a duplicate role, a second `roles { }` block, and a `grants` entry that names no permission (or a name more than one subdomain declares) are `loom.role-duplicate`, `loom.roles-duplicate-block`, `loom.role-grant-unknown`, `loom.role-grant-ambiguous`. The reference is [`language-reference/17-auth.md`](language-reference/17-auth.md#roles--the-role-catalogue).
 
 ### Permissions surface
 
@@ -585,7 +585,7 @@ too.  The order is:
 
 ```ddd
 policy { read Item requires currentUser.role == manager }
-aggregate Item { operation bump() requires currentUser.role == clerk || currentUser.role == manager { … } }
+aggregate Item { operation bump() requires (currentUser.role == clerk || currentUser.role == manager) { … } }
 ```
 ```
 POST /api/items/<id>/bump   (role: "clerk")    → 403   the read gate refuses; bump's gate never runs

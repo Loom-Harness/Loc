@@ -22,6 +22,7 @@ system Acme {
   user { id: guid  tenantId: string  permissions: string[] }
   tenancy by user.tenantId of Organization
   subdomain Sales {
+    permissions { found }
     context Orders {
       aggregate Order with tenantOwned, crudish {
         status: string
@@ -40,7 +41,7 @@ system Acme {
     }
     context Accounts {
       aggregate Organization with crudish { name: string }
-      policy { write Organization requires currentUser.permissions.contains("tenants.found") }
+      policy { write Organization requires currentUser.permissions.contains(found) }
     }
   }
   subdomain Fulfilment {
@@ -83,7 +84,7 @@ const authless = (platform: string): string =>
     .replaceAll("with tenantOwned, crudish", "with crudish")
     .replace("          requires currentUser.isSystem\n", "")
     .replace(
-      '      policy { write Organization requires currentUser.permissions.contains("tenants.found") }\n',
+      "      policy { write Organization requires currentUser.permissions.contains(found) }\n",
       "",
     );
 

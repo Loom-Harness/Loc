@@ -18,6 +18,7 @@ system Helpdesk {
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
   }
   subdomain Support {
+    permissions { read }
     context Tickets with scaffoldHandlers {
       aggregate Ticket with crudish { subject: string }
       repository Tickets for Ticket { }
@@ -53,7 +54,7 @@ describe("angular menu-link gate", () => {
       await generateSystemFiles(
         SYS({
           authUi: true,
-          gate: 'requires currentUser.permissions.contains("tickets.read")\n      ',
+          gate: "requires currentUser.permissions.contains(read)\n      ",
         }),
       ),
       "src/app/app.component.ts",
@@ -64,7 +65,7 @@ describe("angular menu-link gate", () => {
       new Function("session", "currentUser", `return ${cond};`)({ user: () => user }, user ?? {});
     // Before `/auth/me` resolves the shell's `currentUser` is `{}`.
     expect(run(null)).toBe(false);
-    expect(run({ permissions: ["tickets.read"] })).toBe(true);
+    expect(run({ permissions: ["support.read"] })).toBe(true);
     expect(run({ permissions: [] })).toBe(false);
   });
 

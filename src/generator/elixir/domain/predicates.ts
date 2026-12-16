@@ -9,7 +9,7 @@ import { type ExprIR, exprUsesCurrentUser, type StmtIR } from "../../../ir/types
 import { walkExprDeep, walkStmtsDeep } from "../../../ir/util/walk.js";
 
 /** True when statement `s` references `currentUser` anywhere in its expr(s) —
- *  e.g. a `requires currentUser.role == admin` guard or a `field :=
+ *  e.g. a `requires currentUser.role == "admin"` guard or a `field :=
  *  currentUser.id` assign.  The context function then threads `current_user`
  *  in (mirroring the auditable/stamp principal path) and the controller passes
  *  `conn.assigns[:current_user]`. */

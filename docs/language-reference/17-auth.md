@@ -401,6 +401,8 @@ system Acme {
 
 A bare name resolves against the catalogues by where it stands. Beside `currentUser.role` (`==`, `!=`) and inside `currentUser.roles.contains(…)` it is a role of the system's `roles { }`; inside `currentUser.permissions.contains(…)` it is a permission of the enclosing subdomain's `permissions { }` (outside a subdomain, the one subdomain that declares the name; `Sub.permissions.name` names another subdomain's). A role lowers to the string of its name, a permission to `<lowercase-subdomain>.<name>`, so the wire and every backend's output are those strings. A local binding or enum value of the same name shadows the catalogue entry.
 
+A bare name followed directly by an empty `{ }` body reads as a builder call (`agent { }`), so a gate that ends in a role name before an empty body is parenthesised: `requires (currentUser.role == agent) { }`.
+
 A name that no catalogue holds is `loom.role-unknown` / `loom.permission-unknown`. A string where a role or permission belongs — `currentUser.role == "clerk"`, `contains("ordersRead")` — is `loom.removed-string-role` / `loom.removed-string-permission`; the message names the bare spelling.
 
 ## `requires` — the authorization gate (HTTP 403)
@@ -418,8 +420,8 @@ It is admissible in five positions, all of them **declaration headers** or a lea
 operation close() requires IsAgent() || CanClose(priority) { … }   // header (post-load: sees `this` + params)
 operation reassign(to: string) { requires currentUser.permissions.contains(permissions.ticketsReassign)  … }
 policy { read Ticket requires currentUser.role == agent }      // every read of Ticket (see below)
-projection Backlog requires currentUser.role == agent { … }
-workflow Fulfil requires currentUser.role == ops { create open(...) requires … { … } }
+projection Backlog requires (currentUser.role == agent) { … }
+workflow Fulfil requires (currentUser.role == ops) { create open(...) requires … { … } }
 page Admin { requires currentUser.role == admin  … }            // client-side guard, see ch. 15
 ```
 

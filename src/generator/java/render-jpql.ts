@@ -361,7 +361,7 @@ const ENUM_NAME_BIND = "enumName:";
 const PRINCIPAL_TERM_BIND = "principalTerm:";
 const PRINCIPAL_VAR_HOLE = "__loomPrincipal__";
 
-/** A principal term (`currentUser.role == agent`) as a Java boolean over the
+/** A principal term (`currentUser.role == "agent"`) as a Java boolean over the
  *  nullable principal `base` — false when there is no principal, so the term
  *  fails closed.  Shared by the JPQL EntityManager binding and the Criteria
  *  `tenantScope` factory; `enumRef` spells an enum value for the call site. */

@@ -86,7 +86,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // endpoints a preset may leave unset, the auth preset name, the principal's
   // tenancy registry, a timer's inert clauses, and a storage's instance /
   // connection (absent = derived by the orchestrator).
-  "system.ts": 25,
+  "system.ts": 26,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.

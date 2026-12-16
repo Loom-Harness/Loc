@@ -35,6 +35,7 @@ import {
   isIdType,
   isModel,
   isNamedType,
+  isNameRef,
   isOperation,
   isPayloadDecl,
   isPrimitiveType,
@@ -780,9 +781,8 @@ export function cstText(node: AstNode | undefined): string {
 function withCatalogueStrings(node: AstNode, text: string, offset: number): string {
   const edits: { at: number; len: number; to: string }[] = [];
   const visit = (n: AstNode): void => {
-    if (n.$type !== "NameRef") return;
-    const name = (n as unknown as { name: string }).name;
-    const entry = catalogueEntry(name, n);
+    if (!isNameRef(n)) return;
+    const entry = catalogueEntry(n.name, n);
     const cst = (n as { $cstNode?: { offset: number; length: number } }).$cstNode;
     if (!entry || !cst) return;
     const wire =

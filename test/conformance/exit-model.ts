@@ -54,5 +54,8 @@ export function exitGateSource(): string {
   if (!base.includes(tenancy) || !base.includes(billing)) {
     throw new Error("tenancy-gated changed shape: update test/conformance/exit-model.ts");
   }
-  return base.replace(tenancy, tenancy + AUTH).replace(billing, billing + BILLING_ADDITIONS);
+  return base
+    .replace("roles { agent }", "roles { agent clerk }")
+    .replace(tenancy, tenancy + AUTH)
+    .replace(billing, billing + BILLING_ADDITIONS);
 }

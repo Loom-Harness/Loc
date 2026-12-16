@@ -9,11 +9,18 @@
 
 import { type AstNode, AstUtils } from "langium";
 import {
+  type Expression,
+  isBinaryChain,
+  isCallArg,
+  isMemberSuffix,
+  isNameRef,
   isPermissionsBlock,
+  isPostfixChain,
   isRolesBlock,
   isSubdomain,
   isSystem,
   type PermissionDecl,
+  type PostfixChain,
   type RoleDecl,
   type Subdomain,
   type System,
@@ -98,30 +105,49 @@ export function grantedPermission(
   return hits.length === 1 ? hits[0] : undefined;
 }
 
-/** True when `e` is the member chain `currentUser.<member>`. */
-export function isCurrentUserMember(e: AstNode | undefined, member: string): boolean {
-  if (e?.$type !== "PostfixChain") return false;
-  const chain = e as unknown as { head: AstNode; suffixes: AstNode[] };
-  const head = chain.head as unknown as { name?: string };
-  const first = chain.suffixes[0] as unknown as { member?: string; call?: boolean } | undefined;
+/** `currentUser.<member>` — a bare member read of the principal. */
+function isCurrentUserMember(e: AstNode | undefined, member: string): boolean {
+  if (!e || !isPostfixChain(e)) return false;
+  const first = e.suffixes[0];
   return (
-    chain.head.$type === "NameRef" &&
-    head.name === "currentUser" &&
-    chain.suffixes.length === 1 &&
-    first?.member === member &&
+    isNameRef(e.head) &&
+    e.head.name === "currentUser" &&
+    e.suffixes.length === 1 &&
+    first !== undefined &&
+    isMemberSuffix(first) &&
+    first.member === member &&
     !first.call
   );
+}
+
+/** The arguments of `currentUser.<claim>.contains(…)`. */
+function claimContainsArgs(chain: PostfixChain, claim: string): Expression[] {
+  const [claimSuffix, call] = chain.suffixes;
+  if (
+    !isNameRef(chain.head) ||
+    chain.head.name !== "currentUser" ||
+    chain.suffixes.length !== 2 ||
+    !claimSuffix ||
+    !call ||
+    !isMemberSuffix(claimSuffix) ||
+    claimSuffix.member !== claim ||
+    claimSuffix.call ||
+    !isMemberSuffix(call) ||
+    call.member !== "contains" ||
+    !call.call
+  )
+    return [];
+  return call.args.map((a) => a.value);
 }
 
 /** The operands that stand where a role name belongs: the other side of
  *  `currentUser.role ==` / `!=`, and the argument of
  *  `currentUser.roles.contains(…)`. */
-export function roleOperands(chainOrCall: AstNode): AstNode[] {
-  if (chainOrCall.$type === "BinaryChain") {
-    const bc = chainOrCall as unknown as { head: AstNode; ops: string[]; rest: AstNode[] };
-    const operands = [bc.head, ...bc.rest];
+export function roleOperands(node: AstNode): AstNode[] {
+  if (isBinaryChain(node)) {
+    const operands = [node.head, ...node.rest];
     const out: AstNode[] = [];
-    bc.ops.forEach((op, i) => {
+    node.ops.forEach((op, i) => {
       if (op !== "==" && op !== "!=") return;
       const l = operands[i]!;
       const r = operands[i + 1]!;
@@ -130,67 +156,27 @@ export function roleOperands(chainOrCall: AstNode): AstNode[] {
     });
     return out;
   }
-  if (chainOrCall.$type === "PostfixChain") {
-    const chain = chainOrCall as unknown as { head: AstNode; suffixes: AstNode[] };
-    const head = chain.head as unknown as { name?: string };
-    const s = chain.suffixes as unknown as {
-      member?: string;
-      call?: boolean;
-      args?: { value: AstNode }[];
-    }[];
-    if (
-      chain.head.$type === "NameRef" &&
-      head.name === "currentUser" &&
-      s.length === 2 &&
-      s[0]!.member === "roles" &&
-      s[1]!.member === "contains" &&
-      s[1]!.call
-    )
-      return (s[1]!.args ?? []).map((a) => a.value);
-  }
-  return [];
+  return isPostfixChain(node) ? claimContainsArgs(node, "roles") : [];
 }
 
 /** The operands of a permission test `currentUser.permissions.contains(…)`. */
-export function permissionOperands(chain: AstNode): AstNode[] {
-  if (chain.$type !== "PostfixChain") return [];
-  const c = chain as unknown as { head: AstNode; suffixes: AstNode[] };
-  const head = c.head as unknown as { name?: string };
-  const s = c.suffixes as unknown as {
-    member?: string;
-    call?: boolean;
-    args?: { value: AstNode }[];
-  }[];
-  if (
-    c.head.$type === "NameRef" &&
-    head.name === "currentUser" &&
-    s.length === 2 &&
-    s[0]!.member === "permissions" &&
-    s[1]!.member === "contains" &&
-    s[1]!.call
-  )
-    return (s[1]!.args ?? []).map((a) => a.value);
-  return [];
+export function permissionOperands(node: AstNode): AstNode[] {
+  return isPostfixChain(node) ? claimContainsArgs(node, "permissions") : [];
 }
 
 /** True when the bare name `node` stands where a role name belongs. */
-export function isRolePosition(node: AstNode): boolean {
+function isRolePosition(node: AstNode): boolean {
   const p = node.$container;
-  if (!p) return false;
-  if (p.$type === "BinaryChain") return roleOperands(p).includes(node);
-  if (p.$type === "CallArg" && p.$container?.$type === "MemberSuffix") {
-    const chain = p.$container.$container;
-    return !!chain && roleOperands(chain).includes(node);
-  }
-  return false;
+  if (p && isBinaryChain(p)) return roleOperands(p).includes(node);
+  const chain = p?.$container?.$container;
+  return !!p && isCallArg(p) && !!chain && roleOperands(chain).includes(node);
 }
 
 /** True when the bare name `node` stands where a permission name belongs. */
 export function isPermissionPosition(node: AstNode): boolean {
   const p = node.$container;
-  if (p?.$type !== "CallArg" || p.$container?.$type !== "MemberSuffix") return false;
-  const chain = p.$container.$container;
-  return !!chain && permissionOperands(chain).includes(node);
+  const chain = p?.$container?.$container;
+  return !!p && isCallArg(p) && !!chain && permissionOperands(chain).includes(node);
 }
 
 export type CatalogueEntry =

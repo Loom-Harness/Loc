@@ -24,7 +24,7 @@ import { parseString } from "../_helpers/parse.js";
 
 const SYSTEM = (opts: { gate?: string; enforcement?: string; stateless?: boolean }): string => `
 system Shop {
-  roles { clerk }
+  roles { clerk supervisor }
   user { id: string  role: string }
   ${opts.enforcement ? `auth { enforcement: ${opts.enforcement} }` : ""}
   subdomain Sales {

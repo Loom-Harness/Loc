@@ -31,7 +31,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const READ_GATE = " requires currentUser.role == supervisor";
 
 const system = (platform: string, gate: string) => `system Shop {
-  roles { clerk }
+  roles { clerk supervisor }
   user { id: string role: string }
   subdomain Sales {
     context Orders with scaffoldHandlers {

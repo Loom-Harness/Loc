@@ -205,7 +205,9 @@ UserFieldName returns string:
     // soft in field-name position so a domain field named `migration` parses.
     | 'migration'
     // The model-text intrinsics' words: a claim may still be called `label`.
-    | 'label' | 'plural';
+    | 'label' | 'plural'
+    // The catalogue words: a claim may still be called `roles`.
+    | 'roles' | 'grants';
 
 // System-level OIDC authentication config.  Sibling to `user { … }`: the
 // user block declares the claim SHAPE, this block declares WHO issues the

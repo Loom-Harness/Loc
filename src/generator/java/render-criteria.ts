@@ -243,7 +243,7 @@ function criteriaPathExpr(e: ExprIR, ctx: CriteriaCtx): string | null {
 function binary(e: Extract<ExprIR, { kind: "binary" }>, ctx: CriteriaCtx): string {
   if (e.op === "&&") return `cb.and(${bool(e.left, ctx)}, ${bool(e.right, ctx)})`;
   if (e.op === "||") return `cb.or(${bool(e.left, ctx)}, ${bool(e.right, ctx)})`;
-  // A principal term (`currentUser.role == agent`) reads no path: decided in
+  // A principal term (`currentUser.role == "agent"`) reads no path: decided in
   // Java against the factory's `currentUser` (false without one), it becomes
   // the always-true / always-false Criteria predicate.
   {

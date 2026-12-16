@@ -201,7 +201,7 @@ export function opActionGate(gates: readonly ExprIR[] | undefined): string | nul
 function renderGateLiteral(lit: string, value: string): string {
   switch (lit) {
     case "string":
-      // A `.ddd`-authored literal (`requires currentUser.role == admin`) —
+      // A `.ddd`-authored literal (`requires currentUser.role == "admin"`) —
       // route through the funnel every F# string-literal site shares
       // (Wave 2 packet 2.2), rather than a second `JSON.stringify` copy.
       return fsString(value);
