@@ -8,8 +8,11 @@ import { diff } from "../../src/api/evolve.js";
 
 const checked = readFileSync("test/fixtures/corpus/cross-context-fk.ddd", "utf8")
   .replace(/__PLATFORM__/g, "node")
-  .replace(/\n  test e2e[\s\S]*\n  }\n(?=})/, "\n");
-const unchecked = checked.replace("product: Catalog.Product id\n", "product: Catalog.Product id unchecked\n");
+  .replace(/\n {2}test e2e[\s\S]*\n {2}}\n(?=})/, "\n");
+const unchecked = checked.replace(
+  "product: Catalog.Product id\n",
+  "product: Catalog.Product id unchecked\n",
+);
 
 describe("ddd diff on a dropped foreign key", () => {
   it("notes the drop as compatible, and only the drop", async () => {
