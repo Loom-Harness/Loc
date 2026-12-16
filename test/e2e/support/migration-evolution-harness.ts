@@ -1298,7 +1298,10 @@ export async function runFkToggleGate(): Promise<void> {
     );
   const record = (name: string, src: string, flags = ""): string => {
     const dddPath = path.join(tree, "app.ddd");
-    fs.writeFileSync(dddPath, src.replaceAll("__PLATFORM__", platformSource(platformClause("node"))));
+    fs.writeFileSync(
+      dddPath,
+      src.replaceAll("__PLATFORM__", platformSource(platformClause("node"))),
+    );
     execSync(`node ${cli} migrate add ${name} ${dddPath} ${flags}`, {
       stdio: "pipe",
       cwd: repoRoot,
@@ -1321,7 +1324,10 @@ export async function runFkToggleGate(): Promise<void> {
   try {
     generate(checked, "node", tree);
     const migDir = path.join(tree, "d", "migrations");
-    const sqlFiles = (): string[] => migrationEntries(migDir).filter((f) => f.endsWith(".sql")).sort();
+    const sqlFiles = (): string[] =>
+      migrationEntries(migDir)
+        .filter((f) => f.endsWith(".sql"))
+        .sort();
     const pg = await startPgServer();
     server = pg;
     resetDatabase(pg, "fktoggle");
