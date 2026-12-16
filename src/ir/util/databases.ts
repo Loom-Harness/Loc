@@ -39,10 +39,7 @@ type Topology = Pick<SystemIR, "deployables">;
 type Bindings = Pick<SystemIR, "dataSources" | "storages">;
 
 /** The resource kinds whose rows live in a deployable's database. */
-export const DATABASE_RESOURCE_KINDS: ReadonlySet<string> = new Set([
-  "state",
-  "eventLog",
-]);
+export const DATABASE_RESOURCE_KINDS: ReadonlySet<string> = new Set(["state", "eventLog"]);
 
 /** One database of a deployable. */
 export interface DatabaseBinding {

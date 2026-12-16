@@ -144,7 +144,6 @@ export function validateDataSourceCoverage(sys: SystemIR, diags: LoomDiagnostic[
 // bind one Postgres storage.
 // ---------------------------------------------------------------------------
 
-
 export function validateSingleStoragePerType(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const dsByName = new Map<string, DataSourceIR>();
   for (const d of sys.dataSources) dsByName.set(d.name, d);

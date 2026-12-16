@@ -118,6 +118,8 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   // one string (`crudish(updateOnly: true)`, `scaffoldGet(of: X, key: "k")`), so
   // the int arm of `MacroArgValue` has never been parsed from a fixture.
   MacroArgInt: "no fixture passes an INT macro argument (`with m(n: 2)`)",
+  Repository:
+    "the removed `repository` declaration still parses so it can be refused (`loom.removed-repository`); no corpus fixture writes one",
   // A storage `connection:` clause parses but no backend reads it, so every
   // authored form is refused (`loom.reserved-not-emitted`, an error).
   EnvConnectionSource: "storage `connection: env(…)` is reserved and not emitted",

@@ -97,6 +97,6 @@ describe("create body that reads currentUser (node)", () => {
     const files = await generateSystemFiles(SRC);
     const plain = file(files, "/plain.ts");
     expect(plain).not.toContain("currentUser");
-    expect(file(files, "/plain.routes.ts")).toMatch(/Plain\.create\(\{[^}]*\}\);/);
+    expect(file(files, "/dispatch.ts")).toMatch(/Plain\.create\(\{[^}]*\}\);/);
   });
 });

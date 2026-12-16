@@ -43,8 +43,8 @@ const withoutMoneyFind = withMoneyFind
     "criterion ProductsByName(q: string) of Product = this.name == q",
   )
   .replace(
-    "ListByFloorPrice(whole: money): Product[] {\n        let r = Products.all(ProductsByFloorPrice(whole))",
-    "ListByName(q: string): Product[] {\n        let r = Products.all(ProductsByName(q))",
+    "ListByFloorPrice(whole: money): Product[] {\n        let r = Product.all(ProductsByFloorPrice(whole))",
+    "ListByName(q: string): Product[] {\n        let r = Product.all(ProductsByName(q))",
   );
 
 function portsFile(files: Map<string, string>): string {

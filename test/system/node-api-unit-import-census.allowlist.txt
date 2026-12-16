@@ -127,18 +127,24 @@ cache-by-id-redis.ddd d/catalog-api/note.routes.ts repository catalog/note.repos
 cache-by-id-redis.ddd d/catalog-api/org.routes.ts repository catalog/org.repository
 cache-by-id-redis.ddd d/catalog-api/routes.ts host-schema host/schema
 cache-by-id-redis.ddd d/catalog-api/routes.ts repository catalog/item.repository
+cache-by-id-redis.ddd d/catalog-api/routes.ts repository catalog/note.repository
+cache-by-id-redis.ddd d/catalog-api/routes.ts repository catalog/org.repository
 cache-by-id-scaffolded.ddd d/catalog-api/item.routes.ts repository catalog/item.repository
 cache-by-id-scaffolded.ddd d/catalog-api/note.routes.ts aggregate catalog/note
 cache-by-id-scaffolded.ddd d/catalog-api/note.routes.ts repository catalog/note.repository
 cache-by-id-scaffolded.ddd d/catalog-api/org.routes.ts repository catalog/org.repository
 cache-by-id-scaffolded.ddd d/catalog-api/routes.ts host-schema host/schema
 cache-by-id-scaffolded.ddd d/catalog-api/routes.ts repository catalog/item.repository
+cache-by-id-scaffolded.ddd d/catalog-api/routes.ts repository catalog/note.repository
+cache-by-id-scaffolded.ddd d/catalog-api/routes.ts repository catalog/org.repository
 cache-by-id.ddd d/catalog-api/item.routes.ts repository catalog/item.repository
 cache-by-id.ddd d/catalog-api/note.routes.ts aggregate catalog/note
 cache-by-id.ddd d/catalog-api/note.routes.ts repository catalog/note.repository
 cache-by-id.ddd d/catalog-api/org.routes.ts repository catalog/org.repository
 cache-by-id.ddd d/catalog-api/routes.ts host-schema host/schema
 cache-by-id.ddd d/catalog-api/routes.ts repository catalog/item.repository
+cache-by-id.ddd d/catalog-api/routes.ts repository catalog/note.repository
+cache-by-id.ddd d/catalog-api/routes.ts repository catalog/org.repository
 can-derived-gate.ddd d/desk-api/routes.ts host-schema host/schema
 can-derived-gate.ddd d/desk-api/routes.ts repository support/ticket.repository
 can-derived-gate.ddd d/desk-api/ticket.routes.ts repository support/ticket.repository
@@ -248,6 +254,9 @@ cross-tenant-rung.ddd d/sales-api/customer.routes.ts repository sales/customer.r
 cross-tenant-rung.ddd d/sales-api/org.routes.ts aggregate sales/org
 cross-tenant-rung.ddd d/sales-api/org.routes.ts repository sales/org.repository
 cross-tenant-rung.ddd d/sales-api/routes.ts host-schema host/schema
+cross-tenant-rung.ddd d/sales-api/routes.ts repository sales/account.repository
+cross-tenant-rung.ddd d/sales-api/routes.ts repository sales/customer.repository
+cross-tenant-rung.ddd d/sales-api/routes.ts repository sales/org.repository
 date-calendar.ddd d/terms-api/routes.ts host-schema host/schema
 date-calendar.ddd d/terms-api/routes.ts repository terms/term.repository
 date-calendar.ddd d/terms-api/term.routes.ts repository terms/term.repository
@@ -264,6 +273,7 @@ datetime-wire.ddd d/booking-api/venue.routes.ts repository booking/venue.reposit
 decimal-call-reductions.ddd d/matching-api/provider.routes.ts repository matching/provider.repository
 decimal-call-reductions.ddd d/matching-api/routes.ts host-schema host/schema
 decimal-call-reductions.ddd d/matching-api/routes.ts repository matching/provider.repository
+decimal-call-reductions.ddd d/matching-api/routes.ts repository matching/scoreCard.repository
 decimal-call-reductions.ddd d/matching-api/scoreCard.routes.ts repository matching/scoreCard.repository
 decimal-exact.ddd d/lab-api/routes.ts host-schema host/schema
 decimal-exact.ddd d/lab-api/routes.ts repository lab/sample.repository
@@ -317,6 +327,7 @@ embedded.ddd d/shop-api/routes.ts repository shop/order.repository
 empty-list-ternary.ddd d/matching-api/provider.routes.ts repository matching/provider.repository
 empty-list-ternary.ddd d/matching-api/routes.ts host-schema host/schema
 empty-list-ternary.ddd d/matching-api/routes.ts repository matching/provider.repository
+empty-list-ternary.ddd d/matching-api/routes.ts repository matching/score.repository
 empty-list-ternary.ddd d/matching-api/score.routes.ts repository matching/score.repository
 enum-collection.ddd d/dispatch-api/routes.ts host-schema host/schema
 enum-collection.ddd d/dispatch-api/routes.ts repository dispatch/tech.repository
@@ -361,8 +372,11 @@ exists-quantifier.ddd d/shop-api/product.routes.ts repository shop/product.repos
 exists-quantifier.ddd d/shop-api/rack.routes.ts host-schema host/schema
 exists-quantifier.ddd d/shop-api/rack.routes.ts repository shop/rack.repository
 exists-quantifier.ddd d/shop-api/routes.ts host-schema host/schema
+exists-quantifier.ddd d/shop-api/routes.ts repository shop/category.repository
+exists-quantifier.ddd d/shop-api/routes.ts repository shop/categoryShare.repository
 exists-quantifier.ddd d/shop-api/routes.ts repository shop/product.repository
 exists-quantifier.ddd d/shop-api/routes.ts repository shop/rack.repository
+exists-quantifier.ddd d/shop-api/routes.ts repository shop/seal.repository
 exists-quantifier.ddd d/shop-api/seal.routes.ts aggregate shop/seal
 exists-quantifier.ddd d/shop-api/seal.routes.ts repository shop/seal.repository
 extern-501-scaffolded.ddd d/post-api/parcel.routes.ts repository post/parcel.repository
@@ -402,6 +416,7 @@ find-bypass.ddd d/orders-api/note.routes.ts repository orders/note.repository
 find-bypass.ddd d/orders-api/order.routes.ts repository orders/order.repository
 find-bypass.ddd d/orders-api/organization.routes.ts repository accounts/organization.repository
 find-bypass.ddd d/orders-api/routes.ts host-schema host/schema
+find-bypass.ddd d/orders-api/routes.ts repository accounts/organization.repository
 find-bypass.ddd d/orders-api/routes.ts repository orders/note.repository
 find-bypass.ddd d/orders-api/routes.ts repository orders/order.repository
 foreign-id-check.ddd d/sales-api/customer.routes.ts repository customers/customer.repository
@@ -409,6 +424,7 @@ foreign-id-check.ddd d/sales-api/order.routes.ts repository orders/order.reposit
 foreign-id-check.ddd d/sales-api/org.routes.ts repository accounts/org.repository
 foreign-id-check.ddd d/sales-api/region.routes.ts repository customers/region.repository
 foreign-id-check.ddd d/sales-api/routes.ts host-schema host/schema
+foreign-id-check.ddd d/sales-api/routes.ts repository accounts/org.repository
 foreign-id-check.ddd d/sales-api/routes.ts repository customers/customer.repository
 foreign-id-check.ddd d/sales-api/routes.ts repository customers/region.repository
 foreign-id-check.ddd d/sales-api/routes.ts repository customers/vault.repository
@@ -489,6 +505,7 @@ inheritance-read-restrictions.ddd d/fleet-api/dispatcher.routes.ts repository fl
 inheritance-read-restrictions.ddd d/fleet-api/driver.routes.ts repository fleet/driver.repository
 inheritance-read-restrictions.ddd d/fleet-api/organization.routes.ts repository accounts/organization.repository
 inheritance-read-restrictions.ddd d/fleet-api/routes.ts host-schema host/schema
+inheritance-read-restrictions.ddd d/fleet-api/routes.ts repository accounts/organization.repository
 inheritance-read-restrictions.ddd d/fleet-api/routes.ts repository fleet/car.repository
 inheritance-read-restrictions.ddd d/fleet-api/routes.ts repository fleet/driver.repository
 inheritance-read-restrictions.ddd d/fleet-api/truck.routes.ts repository fleet/truck.repository
@@ -637,6 +654,7 @@ org-context.ddd d/books-api/accessRecord.routes.ts repository books/accessRecord
 org-context.ddd d/books-api/account.routes.ts repository books/account.repository
 org-context.ddd d/books-api/org.routes.ts repository books/org.repository
 org-context.ddd d/books-api/routes.ts host-schema host/schema
+org-context.ddd d/books-api/routes.ts repository books/accessRecord.repository
 org-context.ddd d/books-api/routes.ts repository books/account.repository
 org-context.ddd d/books-api/routes.ts repository books/org.repository
 outbox.ddd d/fulfillment-api/deadLetter.routes.ts repository fulfillment/deadLetter.repository
@@ -684,6 +702,9 @@ policy-read-before-write.ddd d/direct-api/item.routes.ts aggregate direct/item
 policy-read-before-write.ddd d/direct-api/item.routes.ts repository direct/item.repository
 policy-read-before-write.ddd d/direct-api/org.routes.ts aggregate direct/org
 policy-read-before-write.ddd d/direct-api/org.routes.ts repository direct/org.repository
+policy-read-before-write.ddd d/direct-api/routes.ts host-schema host/schema
+policy-read-before-write.ddd d/direct-api/routes.ts repository direct/item.repository
+policy-read-before-write.ddd d/direct-api/routes.ts repository direct/org.repository
 policy-read-before-write.ddd d/handled-api/routes.ts host-schema host/schema
 policy-read-before-write.ddd d/handled-api/routes.ts repository scaffolded/task.repository
 policy-read-before-write.ddd d/handled-api/task.routes.ts repository scaffolded/task.repository
@@ -723,6 +744,10 @@ principal-copy.ddd d/notes-api/org.routes.ts repository notes/org.repository
 principal-copy.ddd d/notes-api/receipt.routes.ts aggregate notes/receipt
 principal-copy.ddd d/notes-api/receipt.routes.ts repository notes/receipt.repository
 principal-copy.ddd d/notes-api/routes.ts host-schema host/schema
+principal-copy.ddd d/notes-api/routes.ts repository notes/note.repository
+principal-copy.ddd d/notes-api/routes.ts repository notes/org.repository
+principal-copy.ddd d/notes-api/routes.ts repository notes/receipt.repository
+principal-copy.ddd d/notes-api/routes.ts repository notes/topic.repository
 principal-copy.ddd d/notes-api/topic.routes.ts aggregate notes/topic
 principal-copy.ddd d/notes-api/topic.routes.ts repository notes/topic.repository
 principal-named-aggregate.ddd d/accounts-api/routes.ts host-schema host/schema
@@ -735,6 +760,7 @@ projection-agg-filters.ddd d/orders-api/order.routes.ts repository orders/order.
 projection-agg-filters.ddd d/orders-api/organization.routes.ts aggregate accounts/organization
 projection-agg-filters.ddd d/orders-api/organization.routes.ts repository accounts/organization.repository
 projection-agg-filters.ddd d/orders-api/routes.ts host-schema host/schema
+projection-agg-filters.ddd d/orders-api/routes.ts repository accounts/organization.repository
 projection-agg-filters.ddd d/orders-api/routes.ts repository orders/order.repository
 projection-aggregation.ddd d/orders-api/order.routes.ts repository orders/order.repository
 projection-aggregation.ddd d/orders-api/routes.ts host-schema host/schema
@@ -825,7 +851,9 @@ read-gates.ddd d/sales-api/routes.ts repository orders/order.repository
 ref-collection-service.ddd d/matching-api/match.routes.ts repository matching/match.repository
 ref-collection-service.ddd d/matching-api/provider.routes.ts repository matching/provider.repository
 ref-collection-service.ddd d/matching-api/routes.ts host-schema host/schema
+ref-collection-service.ddd d/matching-api/routes.ts repository matching/match.repository
 ref-collection-service.ddd d/matching-api/routes.ts repository matching/provider.repository
+ref-collection-service.ddd d/matching-api/routes.ts repository matching/speciality.repository
 ref-collection-service.ddd d/matching-api/speciality.routes.ts aggregate matching/speciality
 ref-collection-service.ddd d/matching-api/speciality.routes.ts repository matching/speciality.repository
 referenced-delete-scaffolded.ddd d/library-api/book.routes.ts repository stacks/book.repository
@@ -970,6 +998,7 @@ sibling-read-policy.ddd d/sales-api/customer.routes.ts repository customers/cust
 sibling-read-policy.ddd d/sales-api/order.routes.ts repository orders/order.repository
 sibling-read-policy.ddd d/sales-api/org.routes.ts repository accounts/org.repository
 sibling-read-policy.ddd d/sales-api/routes.ts host-schema host/schema
+sibling-read-policy.ddd d/sales-api/routes.ts repository accounts/org.repository
 sibling-read-policy.ddd d/sales-api/routes.ts repository customers/customer.repository
 sibling-read-policy.ddd d/sales-api/routes.ts repository customers/vault.repository
 sibling-read-policy.ddd d/sales-api/routes.ts repository orders/order.repository
@@ -979,6 +1008,8 @@ single-containment.ddd d/a/routes.ts host-schema host/schema
 single-containment.ddd d/a/routes.ts repository shop/order.repository
 snapshot-changes.ddd d/care-api/patient.routes.ts aggregate clinic/patient
 snapshot-changes.ddd d/care-api/patient.routes.ts repository clinic/patient.repository
+snapshot-changes.ddd d/care-api/routes.ts host-schema host/schema
+snapshot-changes.ddd d/care-api/routes.ts repository clinic/patient.repository
 sort-order.ddd d/shop-api/card.routes.ts repository shelves/card.repository
 sort-order.ddd d/shop-api/note.routes.ts repository shelves/note.repository
 sort-order.ddd d/shop-api/rack.routes.ts repository shelves/rack.repository
@@ -1017,6 +1048,7 @@ tenancy-claim-name.ddd d/billing-api/invoice.routes.ts repository billing/invoic
 tenancy-claim-name.ddd d/billing-api/organization.routes.ts aggregate accounts/organization
 tenancy-claim-name.ddd d/billing-api/organization.routes.ts repository accounts/organization.repository
 tenancy-claim-name.ddd d/billing-api/routes.ts host-schema host/schema
+tenancy-claim-name.ddd d/billing-api/routes.ts repository accounts/organization.repository
 tenancy-claim-name.ddd d/billing-api/routes.ts repository billing/invoice.repository
 tenancy-filter.ddd d/ledger-api/account.routes.ts repository ledger/account.repository
 tenancy-filter.ddd d/ledger-api/routes.ts host-schema host/schema
@@ -1028,8 +1060,10 @@ tenancy-gated.ddd d/billing-api/payment.routes.ts repository billing/payment.rep
 tenancy-gated.ddd d/billing-api/plan.routes.ts aggregate billing/plan
 tenancy-gated.ddd d/billing-api/plan.routes.ts repository billing/plan.repository
 tenancy-gated.ddd d/billing-api/routes.ts host-schema host/schema
+tenancy-gated.ddd d/billing-api/routes.ts repository accounts/organization.repository
 tenancy-gated.ddd d/billing-api/routes.ts repository billing/invoice.repository
 tenancy-gated.ddd d/billing-api/routes.ts repository billing/payment.repository
+tenancy-gated.ddd d/billing-api/routes.ts repository billing/plan.repository
 tenancy-hierarchy.ddd d/books-api/account.routes.ts repository books/account.repository
 tenancy-hierarchy.ddd d/books-api/entry.routes.ts repository books/entry.repository
 tenancy-hierarchy.ddd d/books-api/memo.routes.ts repository books/memo.repository
@@ -1048,8 +1082,10 @@ tenancy-owned.ddd d/billing-api/payment.routes.ts repository billing/payment.rep
 tenancy-owned.ddd d/billing-api/plan.routes.ts aggregate billing/plan
 tenancy-owned.ddd d/billing-api/plan.routes.ts repository billing/plan.repository
 tenancy-owned.ddd d/billing-api/routes.ts host-schema host/schema
+tenancy-owned.ddd d/billing-api/routes.ts repository accounts/organization.repository
 tenancy-owned.ddd d/billing-api/routes.ts repository billing/invoice.repository
 tenancy-owned.ddd d/billing-api/routes.ts repository billing/payment.repository
+tenancy-owned.ddd d/billing-api/routes.ts repository billing/plan.repository
 tenancy-registry-split.ddd catalog/shop-api/product.routes.ts repository catalog/product.repository
 tenancy-registry-split.ddd catalog/shop-api/routes.ts host-schema host/schema
 tenancy-registry-split.ddd catalog/shop-api/routes.ts repository catalog/product.repository
@@ -1065,6 +1101,7 @@ tenant-membership.ddd d/mem-api/org.routes.ts aggregate people/org
 tenant-membership.ddd d/mem-api/org.routes.ts repository people/org.repository
 tenant-membership.ddd d/mem-api/routes.ts host-schema host/schema
 tenant-membership.ddd d/mem-api/routes.ts repository people/member.repository
+tenant-membership.ddd d/mem-api/routes.ts repository people/org.repository
 tenant-scope.ddd d/core-api/invoice.routes.ts repository billing/invoice.repository
 tenant-scope.ddd d/core-api/org.routes.ts aggregate billing/org
 tenant-scope.ddd d/core-api/org.routes.ts repository billing/org.repository
@@ -1074,6 +1111,9 @@ tenant-scope.ddd d/core-api/reminder.routes.ts aggregate billing/reminder
 tenant-scope.ddd d/core-api/reminder.routes.ts repository billing/reminder.repository
 tenant-scope.ddd d/core-api/routes.ts host-schema host/schema
 tenant-scope.ddd d/core-api/routes.ts repository billing/invoice.repository
+tenant-scope.ddd d/core-api/routes.ts repository billing/org.repository
+tenant-scope.ddd d/core-api/routes.ts repository billing/plan.repository
+tenant-scope.ddd d/core-api/routes.ts repository billing/reminder.repository
 test-assertions.ddd d/selling-api/customer.routes.ts repository selling/customer.repository
 test-assertions.ddd d/selling-api/order.routes.ts repository selling/order.repository
 test-assertions.ddd d/selling-api/routes.ts host-schema host/schema

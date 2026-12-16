@@ -118,7 +118,10 @@ describe("`with tenantMembership` macro", () => {
       // The host's members are the same set; `tenantOwned` splices its own
       // (tenantId, its stamp and filter) ahead of the macro's, where a hand-written
       // body would hold them after.
-      const norm = (t: string): string => (key === "Aggregate Member" ? sorted(t) : t);
+      // A hand-written read prints as authored (`Member.all`); the macro builds the
+      // repository spelling directly (`Members.all`) — the same read.
+      const spelled = (t: string): string => t.replaceAll("Members.all(", "Member.all(");
+      const norm = (t: string): string => spelled(key === "Aggregate Member" ? sorted(t) : t);
       expect(norm(got), key).toEqual(norm(text));
     }
   });

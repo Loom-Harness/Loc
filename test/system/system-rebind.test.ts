@@ -35,11 +35,11 @@ function* walk(node: { $type: string }): Generator<{ $type: string }> {
 describe("System builder — rebind a construct's reference", () => {
   it("rebinds a repository's target aggregate", () => {
     const out = rebindReference(sales, "repository", "Orders", "Customer");
-    expect(out).toMatch(/\b/);
+    expect(out).toMatch(/repository Orders for Customer\b/);
     // Only the `for` reference token moved: the empty body stays, and the
     // criterion over `Order` beside it (its `Customer id` param included) is
     // untouched.
-    expect(out).toMatch(/ \{ \}/);
+    expect(out).toMatch(/repository Orders for Customer \{ \}/);
     expect(out).toMatch(
       /criterion OrdersByCustomer\(customerId: Customer id\) of Order = this\.customerId == customerId/,
     );
