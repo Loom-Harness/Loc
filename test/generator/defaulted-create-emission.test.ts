@@ -43,7 +43,6 @@ system Demo {
         label: string = "untitled"
         operation bump() { count := count + 1 }
       }
-      repository Counters for Counter { }
     }
   }
   api ShopApi with scaffoldApi(of: Shop)
@@ -65,7 +64,6 @@ system Demo {
         label: string = "untitled"
         operation bump() { count := count + 1 }
       }
-      repository Counters for Counter { }
     }
   }
   api ShopApi with scaffoldApi(of: Shop)
@@ -205,7 +203,6 @@ system Flags {
           plain := plain
         }
       }
-      repository Toggles for Toggle { }
     }
   }
   api SettingsApi with scaffoldApi(of: D)
@@ -261,7 +258,6 @@ system Shop {
         label: string
         total: money = 0.00
       }
-      repository CartRepo for Cart { }
     }
   }
   api CartApi with scaffoldApi(of: D)

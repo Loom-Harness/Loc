@@ -35,7 +35,6 @@ system ListEquality {
           tagsDiffer := tags != t
         }
       }
-      repository Bags for Bag { }
     }
   }
 

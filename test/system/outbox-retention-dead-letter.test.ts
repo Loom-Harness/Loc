@@ -22,7 +22,6 @@ system Acme {
         status: string
         operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id } }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: log }
       workflow Fulfil {
@@ -49,7 +48,6 @@ system Acme {
         status: string
         operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id } }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
     }
@@ -60,7 +58,6 @@ system Acme {
         orderRef: Orders.Order id
         status: string
       }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {

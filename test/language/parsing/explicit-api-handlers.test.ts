@@ -23,14 +23,13 @@ const SRC = `
           status: string
           operation abandon() { status := "cancelled" }
         }
-        repository Orders for Order { }
 
         commandHandler CancelOrder(id: Order id) {
-          let o = Orders.get(id)
+          let o = Order.get(id)
           o.abandon()
         }
         queryHandler GetOrder(id: Order id): Order {
-          let o = Orders.get(id)
+          let o = Order.get(id)
           return o
         }
       }
@@ -89,7 +88,6 @@ const EXTERN_SRC = `
     subdomain Sales {
       context Ordering with scaffoldHandlers {
         aggregate Order { code: string }
-        repository Orders for Order { }
 
         commandHandler PlaceOrder(code: string): Order id extern;
         queryHandler   GetQuote(orderId: Order id): string extern;

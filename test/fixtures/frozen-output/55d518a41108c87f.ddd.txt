@@ -7,7 +7,6 @@ system EsSeed {
           create open(owner: string) { emit Opened { account: id, owner: owner } }
           apply(e: Opened) { owner := e.owner  balance := 0 }
         }
-        repository Accounts for Account { }
         seed default { Account { owner: "seeded-alice" } }
       } }
       api A with scaffoldApi(of: Bank)

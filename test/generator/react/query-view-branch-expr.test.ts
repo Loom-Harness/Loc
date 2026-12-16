@@ -34,7 +34,6 @@ async function pageFor(framework: string, body: string): Promise<string> {
       subdomain S {
         context C with scaffoldHandlers {
           aggregate Item { name: string }
-          repository Items for Item { }
         }
       }
       api Api with scaffoldApi(of: S)

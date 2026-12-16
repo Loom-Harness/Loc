@@ -18,8 +18,6 @@ system Tj {
       aggregate Tag with crudish { label: string }
       abstract aggregate Party inheritanceUsing: sharedTable { name: string }
       aggregate Customer extends Party with crudish { tags: Tag id[] }
-      repository Customers for Customer { }
-      repository Tags for Tag { }
     }
   }
   api A with scaffoldApi(of: Registry)

@@ -422,7 +422,6 @@ dispatch calls it, preserving your implementation across regenerations.
 subdomain Sales {
   context Ordering with scaffoldHandlers {
     aggregate Order { code: string }
-    repository Orders for Order { }
 
     // The signature is the contract; the impl is yours.  The body, when
     // there is one, holds only the `requires` gates checked before it runs.

@@ -90,7 +90,6 @@ describe("typescript generator", () => {
             expect(order.lines.count).toBe(1)
           }
         }
-        repository Orders for Order { }
       }
       `;
     const files = await generateBackendFromSource(src, "node");
@@ -118,7 +117,6 @@ describe("typescript generator", () => {
           }
           operation touch() { precondition lineTotal() >= 0 }
         }
-        repository Carts for Cart { }
       }
       `;
     const files = await generateBackendFromSource(src, "node");
@@ -462,13 +460,12 @@ describe("typescript generator", () => {
       const src = `
         context Sales {
           aggregate Order { code: string  unique (code) }
-          repository Orders for Order { }
           criterion OrdersByCode(c: string) of Order = this.code == c
           queryHandler GetOrder(code: string): Order {
-            if let x = Orders.findBy(code: code) { return x } else { notFound "not_found" }
+            if let x = Order.findBy(code: code) { return x } else { notFound "not_found" }
           }
           queryHandler ListByCode(c: string): Order[] {
-            let r = Orders.all(OrdersByCode(c))
+            let r = Order.all(OrdersByCode(c))
             return r
           }
         }
@@ -676,12 +673,12 @@ describe("typescript generator", () => {
   it("lowers `where` filter expressions to Drizzle operators (not a TODO comment)", async () => {
     // sales.ddd declares the criterion; a handler reading it emits its query.
     const withRead = readFileSync(path.join(repoRoot, "examples/sales.ddd"), "utf8").replace(
-      "  repository Orders for Order { }",
-      `  repository Orders for Order { }
-  queryHandler ListActiveForCustomer(c: Customer id): Order[] {
-    let r = Orders.all(OrdersActiveForCustomer(c))
+      "  criterion OrdersActiveForCustomer(",
+      `  queryHandler ListActiveForCustomer(c: Customer id): Order[] {
+    let r = Order.all(OrdersActiveForCustomer(c))
     return r
-  }`,
+  }
+  criterion OrdersActiveForCustomer(`,
     );
     const files = await generateBackendFromSource(withRead, "node");
     const repo = nodeFile(files, "db/repositories/order-repository.ts")!;
@@ -747,7 +744,6 @@ describe("typescript generator", () => {
             precondition isMutable()
           }
         }
-        repository Orders for Order { }
       }
     `;
     const files = await generateBackendFromSource(src, "node");
@@ -828,7 +824,6 @@ describe("typescript generator", () => {
               precondition isMutable()
             }
           }
-          repository Orders for Order { }
         }
       `;
       const files = await generateBackendFromSource(src, "node");
@@ -871,10 +866,9 @@ describe("typescript generator", () => {
             function isMutable(): bool = status == Draft
             operation confirm() extern { precondition isMutable() }
           }
-          repository Orders for Order { }
           workflow confirmOne {
       create(orderId: Order id) {
-            let order = Orders.get(orderId)
+            let order = Order.get(orderId)
             order.confirm()
           }
     }
@@ -910,13 +904,11 @@ describe("typescript generator", () => {
           status: OrderStatus
           placedAt: datetime
         }
-        repository Customers for Customer { }
-        repository Orders for Order { }
         event OrderPlaced { order: Order id, at: datetime }
         workflow placeOrder {
       create(customerId: Customer id, amount: decimal, placedAt: datetime) {
           precondition amount > 0
-          let customer = Customers.get(customerId)
+          let customer = Customer.get(customerId)
           customer.deductCredit(amount)
           let order = Order.create(
             customerId: customerId,
@@ -980,11 +972,10 @@ describe("typescript generator", () => {
             creditLimit := creditLimit + amount
           }
         }
-        repository Customers for Customer { }
         workflow topUp transactional {
       create(customerId: Customer id, amount: decimal) {
           precondition amount > 0
-          let target = Customers.get(customerId)
+          let target = Customer.get(customerId)
           target.addCredit(amount)
         }
     }
@@ -1013,10 +1004,9 @@ describe("typescript generator", () => {
           function isMutable(): bool = status == Draft
           operation confirm() extern { precondition isMutable() }
         }
-        repository Orders for Order { }
         workflow placeAndConfirm {
       create(orderId: Order id) {
-          let order = Orders.get(orderId)
+          let order = Order.get(orderId)
           order.confirm()
         }
     }
@@ -1045,10 +1035,9 @@ describe("typescript generator", () => {
             precondition amount > 0
           }
         }
-        repository Orders for Order { }
         workflow chargeOrder {
       create(orderId: Order id, amount: decimal) {
-          let order = Orders.get(orderId)
+          let order = Order.get(orderId)
           order.deduct(amount)
         }
     }
@@ -1093,15 +1082,14 @@ describe("typescript generator", () => {
             balance := Cost { amount: balance.amount - amount.amount, currency: balance.currency }
           }
         }
-        repository Accounts for Account { }
         workflow transferFunds transactional {
       create(
           fromAccount: Account id,
           toAccount: Account id,
           amount: Cost
         ) {
-          let source = Accounts.get(fromAccount)
-          let to = Accounts.get(toAccount)
+          let source = Account.get(fromAccount)
+          let to = Account.get(toAccount)
           source.withdraw(amount)
           to.deposit(amount)
         }
@@ -1140,34 +1128,33 @@ describe("typescript generator", () => {
             creditLimit := creditLimit + amount
           }
         }
-        repository Customers for Customer { }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
@@ -1244,7 +1231,6 @@ describe("typescript generator", () => {
                 status := "cancelled"
               }
             }
-            repository Orders for Order { }
           }
         }
         api SalesApi with scaffoldApi(of: Sales)
@@ -1264,7 +1250,6 @@ describe("typescript generator", () => {
         subdomain Sales {
           context Orders with scaffoldHandlers {
             aggregate Order { customerId: string }
-            repository Orders for Order { }
           }
         }
         api SalesApi with scaffoldApi(of: Sales)
@@ -1372,7 +1357,6 @@ describe("typescript generator", () => {
               customerId: string
               status: string
             }
-            repository Orders for Order { }
             workflow archiveAll {
       create(tag: string) {
               requires currentUser.role == "admin"
@@ -1448,7 +1432,6 @@ describe("typescript generator", () => {
                   status := "nudged"
                 }
               }
-              repository Orders for Order { }
             }
           }
           api SalesApi with scaffoldApi(of: Sales)
@@ -1484,7 +1467,6 @@ describe("typescript generator", () => {
                 status := "cancelled"
               }
             }
-            repository Orders for Order { }
           }
         }
         api SalesApi with scaffoldApi(of: Sales)
@@ -1549,7 +1531,6 @@ describe("typescript generator", () => {
                   status := "cancelled"
                 }
             }
-            repository Orders for Order { }
           }
         }
         api SalesApi with scaffoldApi(of: Sales)
@@ -1603,10 +1584,9 @@ describe("typescript generator", () => {
                 status := "cancelled"
               }
             }
-            repository Orders for Order { }
             workflow Sweep {
               create run(orderId: Order id, reason: string) {
-                let o = Orders.get(orderId)
+                let o = Order.get(orderId)
                 o.abandon(reason)
               }
             }
@@ -1750,7 +1730,6 @@ describe("typescript generator", () => {
               invariant email.matches("^[^@]+@.+$")
               create(email: string) { email := email }
             }
-            repository Users for User { }
           }
         `;
       const files = await generateBackendFromSource(src, "node");
@@ -1768,7 +1747,6 @@ describe("typescript generator", () => {
               derived display: string = email
               invariant email.matches("^[^@]+@.+$")
             }
-            repository Users for User { }
           }
         `;
       const files = await generateBackendFromSource(src, "node");
@@ -1787,7 +1765,6 @@ describe("typescript generator", () => {
               invariant fromTime < toTime
               create(fromTime: int, toTime: int) { fromTime := fromTime  toTime := toTime }
             }
-            repository Reservations for Reservation { }
           }
         `;
       const files = await generateBackendFromSource(src, "node");

@@ -69,8 +69,6 @@ system Ports {
         }
       }
 
-      repository Ships for Ship { }
-      repository Docks for Dock { }
     }
   }
 

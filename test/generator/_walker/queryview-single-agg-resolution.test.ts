@@ -38,7 +38,6 @@ system QvSingle {
         active: bool
         operation activate(reason: string) { active := true }
       }
-      repository Items for Item { }
     }
   }
   ui App {
@@ -142,7 +141,6 @@ system VerbName {
         name: string
         operation touch() { name := name }
       }
-      repository Alls for All { }
     }
   }
   ui App {

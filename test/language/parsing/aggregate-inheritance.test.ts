@@ -191,7 +191,7 @@ describe("aggregate inheritance — validator (I1)", () => {
     expect(codes(errors)).not.toContain("loom.abstract-aggregate-contains");
   });
 
-  it("rejects a repository for an abstract base (loom.abstract-repository)", async () => {
+  it("refuses a hand-written repository for an abstract base (loom.removed-repository)", async () => {
     const { errors } = await parse(`
       context T {
         abstract aggregate Party { name: string }
@@ -199,7 +199,7 @@ describe("aggregate inheritance — validator (I1)", () => {
         repository Parties for Party { }
       }
     `);
-    expect(codes(errors)).toContain("loom.abstract-repository");
+    expect(codes(errors)).toContain("loom.removed-repository");
   });
 
   it("forces ownTable for an eventLog concrete of a sharedTable base (loom.es-tph-forced-own-table)", async () => {

@@ -2,7 +2,6 @@
 system Fl {
   subdomain S { context C {
     aggregate Thing with crudish { name: string }
-    repository Things for Thing { }
   } }
   ui App {
     framework: flutter

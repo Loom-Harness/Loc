@@ -36,7 +36,6 @@ system Ordering {
           total := total - amount
         }
       }
-      repository Orders for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)

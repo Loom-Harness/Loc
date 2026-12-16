@@ -60,12 +60,10 @@ const model = (criterionBody: string, platform = "dotnet"): string => `
         aggregate Car extends Vehicle { doors: int  filter Live }
         aggregate Truck extends Vehicle { payloadKg: int }
         criterion EveryCar of Car = this.doors >= 0
-        repository Cars for Car
-        repository Trucks for Truck
         workflow Sweep {
           create(x: int) {
-            if let c = Cars.find(EveryCar()) ignoring * { }
-            let cs = Cars.all(EveryCar()) ignoring *
+            if let c = Car.find(EveryCar()) ignoring * { }
+            let cs = Car.all(EveryCar()) ignoring *
             for e in cs { }
           }
         }
@@ -131,7 +129,6 @@ describe(".NET TPH × capability filter", () => {
           context Fleet {
             abstract aggregate Vehicle with softDeletable { name: string }
             aggregate Car extends Vehicle with crudish { doors: int }
-            repository Cars for Car { }
           }
         }
         storage primary { type: postgres }
@@ -162,11 +159,9 @@ describe(".NET TPH × capability filter", () => {
             aggregate Car extends Vehicle with softDeletable, crudish { doors: int }
             aggregate Truck extends Vehicle with crudish { payloadKg: int }
             criterion WithDeleted of Car = this.doors >= 0
-            repository Cars for Car
-            repository Trucks for Truck
             workflow Sweep {
               create(x: int) {
-                if let c = Cars.find(WithDeleted()) ignoring softDeletable { }
+                if let c = Car.find(WithDeleted()) ignoring softDeletable { }
               }
             }
           }
@@ -203,8 +198,6 @@ describe(".NET TPH × capability filter", () => {
             abstract aggregate Vehicle { name: string  ownerId: string }
             aggregate Car extends Vehicle { doors: int  filter this.ownerId == currentUser.tenantId }
             aggregate Truck extends Vehicle { payloadKg: int  filter this.ownerId == currentUser.tenantId }
-            repository Cars for Car { }
-            repository Trucks for Truck { }
           }
         }
         storage primary { type: postgres }
@@ -243,12 +236,10 @@ describe(".NET TPH × capability filter", () => {
             abstract aggregate Vehicle with tenantOwned { name: string }
             aggregate Car extends Vehicle with tenantOwned { doors: int }
             aggregate Truck extends Vehicle { payloadKg: int }
-            repository Cars for Car
-            repository Trucks for Truck
             criterion TrucksAnyTenant of Truck = this.payloadKg > 0
             workflow Sweep {
               create(x: int) {
-                if let t = Trucks.find(TrucksAnyTenant()) ignoring tenantOwned { }
+                if let t = Truck.find(TrucksAnyTenant()) ignoring tenantOwned { }
               }
             }
           }

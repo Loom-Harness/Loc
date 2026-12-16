@@ -27,7 +27,6 @@ describe("unknown-type hint candidates are declared types, not every named node"
     const { errors } = await parseString(`
       context C {
         aggregate A with crudish { occurredOn: moment }
-        repository As for A { }
       }
     `);
     const msg = hintFor(errors);
@@ -42,7 +41,6 @@ describe("unknown-type hint candidates are declared types, not every named node"
       system S {
         context C {
           aggregate A with crudish { occurredOn: moment  name: string }
-          repository As for A { }
         }
         ui U with scaffold(contexts: [C]) { }
         storage primary { type: postgres }
@@ -61,7 +59,6 @@ describe("unknown-type hint candidates are declared types, not every named node"
       context C {
         valueObject Cost { amount: decimal }
         aggregate A with crudish { m: Cosst  name: string }
-        repository As for A { }
       }
     `);
     expect(hintFor(errors)).toContain("Did you mean 'Cost'");
@@ -72,7 +69,6 @@ describe("unknown-type hint candidates are declared types, not every named node"
       context C {
         enum Status { Open, Closed }
         aggregate A with crudish { s: Staus  name: string }
-        repository As for A { }
       }
     `);
     expect(hintFor(errors)).toContain("Did you mean 'Status'");
@@ -82,7 +78,6 @@ describe("unknown-type hint candidates are declared types, not every named node"
     const { errors } = await parseString(`
       context C {
         aggregate A with crudish { n: strng  name: string }
-        repository As for A { }
       }
     `);
     expect(hintFor(errors)).toContain("Did you mean 'string'");

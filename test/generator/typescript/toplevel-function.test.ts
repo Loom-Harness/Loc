@@ -20,7 +20,6 @@ const SRC = `
       invariant !isBlank(customerName)
       derived gross: decimal = taxed(net, 20)
     }
-    repository Invoices for Invoice { }
   }
 `;
 
@@ -40,7 +39,6 @@ const SYSTEM = `
           invariant !isBlank(customerName)
           derived gross: decimal = taxed(net, 20)
         }
-        repository Invoices for Invoice { }
       }
     }
     api A with scaffoldApi(of: S)

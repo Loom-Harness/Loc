@@ -84,9 +84,6 @@ system S {
           quantity: int
         }
       }
-      repository Customers for Customer { }
-      repository Products for Product { }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)
@@ -105,7 +102,6 @@ system S {
       aggregate Customer with crudish {
         name: string
       }
-      repository Customers for Customer { }
     }
   }
   api A with scaffoldApi(of: D)

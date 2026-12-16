@@ -10,7 +10,6 @@ system ApiCallSteps {
         code: string
         status: string
       }
-      repository Orders for Order
     }
   }
   subdomain Shipping {
@@ -19,7 +18,6 @@ system ApiCallSteps {
         orderCode: string
         status: string
       }
-      repository Shipments for Shipment { }
       event ShipmentRequested { code: string }
       channel Requests { carries: ShipmentRequested  delivery: queue  retention: work }
       workflow fulfil {

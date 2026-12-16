@@ -43,7 +43,6 @@ system Acme {
           }
         }
       }
-      repository Orders for Order {}
       published event OrderPlaced {
         order: Order id
         at: datetime
@@ -59,7 +58,6 @@ system Acme {
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish { orderRef: Orders.Order id  status: string }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {

@@ -19,7 +19,6 @@ system FoldIsolationSys {
           emit Charged { account: id, amount: amount }
         }
       }
-      repository Accounts for Account { }
 
       event Charged { account: Account id, amount: money }
 

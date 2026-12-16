@@ -45,7 +45,6 @@ system HeexUnresolved {
         st: St
         derived display: string = name
       }
-      repository Items for Item { }
       criterion LiveItems of Item = st == Live
     }
   }

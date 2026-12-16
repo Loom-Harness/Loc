@@ -47,7 +47,6 @@ system M {
           emit OrderPlaced { orderRef: id, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id, at: datetime }
       channel Live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
       projection Board keyed by orderRef {

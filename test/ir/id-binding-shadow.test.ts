@@ -80,10 +80,9 @@ context Work {
     done: bool
     operation close() { done := true }
   }
-  repository WorkOrders for WorkOrder { }
   workflow closeOrder {
     create(id: WorkOrder id) {
-      let wo = WorkOrders.get(id)
+      let wo = WorkOrder.get(id)
       wo.close()
     }
   }
@@ -110,7 +109,6 @@ context Work {
     trace: string
     operation record(id: string) { trace := id }
   }
-  repository WorkOrders for WorkOrder { }
 }
 `);
     const agg = model.contexts.flatMap((c) => c.aggregates).find((a) => a.name === "WorkOrder");
@@ -129,7 +127,6 @@ context Work {
     trace: string
     operation mark() { trace := string(id) }
   }
-  repository WorkOrders for WorkOrder { }
 }
 `);
     const agg = model.contexts.flatMap((c) => c.aggregates).find((a) => a.name === "WorkOrder");
@@ -147,7 +144,6 @@ context Work {
     trace: string
     operation retitle(title: string) { trace := title }
   }
-  repository WorkOrders for WorkOrder { }
 }
 `);
     const agg = model.contexts.flatMap((c) => c.aggregates).find((a) => a.name === "WorkOrder");
@@ -177,7 +173,6 @@ context Work {
     operation close() { emit Closed { label: "x" } }
     apply(id: Closed) { trace := id.label }
   }
-  repository WorkOrders for WorkOrder { }
 }
 `);
     const agg = model.contexts.flatMap((c) => c.aggregates).find((a) => a.name === "WorkOrder");
@@ -202,10 +197,9 @@ system FindShadow {
         title: string
         done: bool
       }
-      repository WorkOrders for WorkOrder { }
       criterion WorkOrdersByTrace(id: string) of WorkOrder = this.title == id
       queryHandler ListByTrace(t: string): WorkOrder[] {
-        let r = WorkOrders.all(WorkOrdersByTrace(t))
+        let r = WorkOrder.all(WorkOrdersByTrace(t))
         return r
       }
     }
@@ -238,10 +232,9 @@ system IdShadow {
         done: bool
         operation close() { done := true }
       }
-      repository WorkOrders for WorkOrder { }
       workflow closeOrder {
         create(id: WorkOrder id) {
-          let wo = WorkOrders.get(id)
+          let wo = WorkOrder.get(id)
           wo.close()
         }
       }
@@ -270,7 +263,7 @@ const UNBOUND_RECEIVER = /this\._id|self\._id|\b(?:this|self|record)\.(?:_?id|_?
 /** One entry per backend the one deployable of `FIVE_BACKENDS` is generated
  *  on: the emitted directory prefix (`serviceSlug` of that variant's deployable name)
  *  and how THAT backend renders the one
- *  statement under test — `let wo = WorkOrders.get(id)`.
+ *  statement under test — `let wo = WorkOrder.get(id)`.
  *
  *  Spelled per backend rather than as one loose pattern because the two loose
  *  attempts each went blind on a different backend.  Matching `getById(` /

@@ -223,9 +223,7 @@ const DOMAIN = `
         operation activate() { tier := Gold }
         derived display: string = name
       }
-      repository Customers for Customer { }
       aggregate Lead with crudish { name: string }
-      repository Leads for Lead { }
       projection ByName {
         name: string
         n: int

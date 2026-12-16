@@ -23,7 +23,6 @@ system X {
   subdomain S {
     context C {
 ${body}
-      repository Node1s for Node1 { }
     }
   }
   storage p { type: postgres }

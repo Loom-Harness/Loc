@@ -158,12 +158,14 @@ describe("correspondence — `.ddd` position → generated files (across targets
     const at = correspondenceAt(map, dddPath, lineOf(source, "aggregate Product"), source);
     expect(at).not.toBeNull();
 
-    // sales-system deploys one Hono backend.  The repository file is
-    // deliberately NOT expected: its region's origin is the `repository`
-    // declaration, not the aggregate — the map says what each file came
-    // from, and this test does not paper over that.
+    // sales-system deploys one Hono backend; the aggregate's own repository
+    // (its read surface) is generated from the aggregate declaration.
     const paths = at!.files.map((f) => f.file);
-    expect(paths).toEqual(["api/sales-api/product.routes.ts", "api/sales/product.ts"]);
+    expect(paths).toEqual([
+      "api/sales-api/product.routes.ts",
+      "api/sales/product.repository.ts",
+      "api/sales/product.ts",
+    ]);
 
     const routes = at!.files.find((f) => f.file === "api/sales-api/product.routes.ts")!;
     const lines = files.get("api/sales-api/product.routes.ts")!.split("\n").length;

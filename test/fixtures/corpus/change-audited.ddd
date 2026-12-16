@@ -34,7 +34,6 @@ system ChangeAuditedSys {
           emit Bumped { order: id }
         }
       }
-      repository Orders for Order { }
 
       workflow Restock {
         create(title: string) {

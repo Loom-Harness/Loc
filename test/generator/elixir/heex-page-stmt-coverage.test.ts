@@ -30,7 +30,6 @@ async function landingHeex(uiBody: string, extra = ""): Promise<string> {
       subdomain M {
         context C with scaffoldHandlers {
           aggregate Doc { name: string  derived display: string = name }
-          repository Docs for Doc { }
         }
       }
       api DemoApi with scaffoldApi(of: M)

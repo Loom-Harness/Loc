@@ -29,7 +29,7 @@ const sorted = (s: Iterable<string>) => [...s].sort();
 
 function systemSrc(uiFramework: string): string {
   return `system HostMix {
-  subdomain D { context Shop with scaffoldHandlers { aggregate Order { code: string } repository Orders for Order { } } }
+  subdomain D { context Shop with scaffoldHandlers { aggregate Order { code: string } } }
   ui WebApp with scaffold(subdomains: [D]) { framework: ${uiFramework} }
   api A with scaffoldApi(of: D)
   storage primary { type: postgres }

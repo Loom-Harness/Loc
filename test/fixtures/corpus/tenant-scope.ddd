@@ -35,13 +35,12 @@ system TenantScope {
       }
       event PlanRepriced crossTenant { plan: Plan id }
 
-      repository Invoices for Invoice { }
       criterion Owing of Invoice = this.amountDue > 0
 
       workflow remind {
         plan: Plan id
         create(e: PlanRepriced) by e.plan {
-          let owing = Invoices.all(Owing) ignoring tenantOwned
+          let owing = Invoice.all(Owing) ignoring tenantOwned
           for o in owing {
             as tenant o {
               let reminder = Reminder.create(invoice: o.number, note: "repriced")

@@ -3,7 +3,6 @@ system InputsDemo {
   subdomain S {
     context Shop with scaffoldHandlers {
       aggregate Product { name: string  active: bool }
-      repository Products for Product { }
     }
   }
   api ShopApi with scaffoldApi(of: S)

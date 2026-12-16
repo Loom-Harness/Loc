@@ -12,8 +12,6 @@ system SG {
         sku: string
         unique (sku)
       }
-      repository Orders for Order { }
-      repository Items for Item { }
       criterion ByCode(code: string) of Order = this.code == code
     }
   }

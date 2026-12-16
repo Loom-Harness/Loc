@@ -12,10 +12,9 @@ system Crit {
         filter Active
         filter InRegion("EU")
       }
-      repository Orders for Order { }
       criterion OrdersRecent of Order = this.archived == false
       queryHandler ListOrdersRecent(): Order[] {
-        let r = Orders.all(OrdersRecent())
+        let r = Order.all(OrdersRecent())
         return r
       }
     }

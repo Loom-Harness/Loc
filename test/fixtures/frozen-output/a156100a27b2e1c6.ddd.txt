@@ -19,7 +19,6 @@ system S {
           expect(t.name).toBe("b")
         }
       }
-      repository Things for Thing { }
     }
   }
   api A with scaffoldApi(of: Sales)

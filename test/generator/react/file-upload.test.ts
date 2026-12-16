@@ -19,7 +19,6 @@ system Docs {
         title: string
         attachment: File
       }
-      repository Attachments for Attachment { }
     }
   }
   storage db { type: postgres }

@@ -31,7 +31,6 @@ describe("loom.unique-valueobject-field", () => {
               price: Cost
               unique (price)
             }
-            repository Products for Product { }
           }
         }
       }
@@ -50,7 +49,6 @@ describe("loom.unique-valueobject-field", () => {
               sku: string
               unique (sku)
             }
-            repository Products for Product { }
           }
         }
       }
@@ -68,7 +66,6 @@ describe("loom.unique-missing-tenant-scope", () => {
         context Accounts {
           aggregate Organization { name: string }
           ${agg}
-          repository Invoices for Invoice { }
         }
       }
     }

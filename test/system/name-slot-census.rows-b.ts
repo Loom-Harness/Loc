@@ -5,7 +5,6 @@ const thing = (agg = "aggregate Thing with crudish { name: string }", extra = ""
 system S {
   subdomain D { context C with scaffoldHandlers {
     ${agg}
-    repository Things for Thing
 ${extra}
   } }
 }`;
@@ -15,7 +14,6 @@ const ui = (body: string): string => `
 system S {
   subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
-    repository Things for Thing
   } }
   api A with scaffoldApi(of: D)
   storage pg { type: postgres }
@@ -105,7 +103,6 @@ system Shop {
   subdomain Sales {
     context Sales with scaffoldGet(of: Item, key: "nope") {
       aggregate Item { sku: string  unique (sku) }
-      repository Items for Item { }
     }
   }
 }`,
@@ -140,7 +137,6 @@ ${thing()}`,
 system S {
   subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
-    repository Things for Thing
   } }
   api A with scaffoldApi(of: D) { route GET "/x" send C.Nope }
 }`,
@@ -157,7 +153,6 @@ system S {
     permissions { edit implies nope }
     context C with scaffoldHandlers {
       aggregate Thing with crudish { name: string }
-      repository Things for Thing
     }
   }
 }`,
@@ -172,7 +167,6 @@ system S {
   user { id: guid  role: string }
   subdomain D { context Vault with scaffoldHandlers {
     aggregate Secret { body: string }
-    repository Secrets for Secret
     policy { view Secret requires true }
   } }
 }`,

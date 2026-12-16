@@ -20,12 +20,11 @@ system Banking {
         unique (holder)
       }
 
-      repository Accounts for Account
 
       // ── reading tier ── read-only repo query, orchestrated by a workflow.
       domainService Registration {
         operation isEmailAvailable(holder: string): bool {
-          return Accounts.findBy(holder: holder) == null
+          return Account.findBy(holder: holder) == null
         }
       }
 

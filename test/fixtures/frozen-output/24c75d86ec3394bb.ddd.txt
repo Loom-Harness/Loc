@@ -127,8 +127,6 @@ system TestAssertions {
           expect(p.checkOpen()).not.toBe(Closed)
         }
       }
-      repository Customers for Customer { }
-      repository Orders for Order { }
     }
   }
 

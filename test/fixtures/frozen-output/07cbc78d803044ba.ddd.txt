@@ -32,10 +32,9 @@ system CacheByIdRedis {
       aggregate Note with tenantOwned, auditable, crudish {
         body: string
       }
-      repository Items for Item
       workflow relabel {
         create(item: Item id, to: string) {
-          let i = Items.get(item)
+          let i = Item.get(item)
           i.rename(to)
         }
       }

@@ -230,7 +230,6 @@ system P {
   subdomain S { context C with scaffoldHandlers {
     aggregate Org with crudish { name: string }
     aggregate Note with tenantOwned, crudish { text: string }
-    repository Notes for Note { }
 
     test "a note reads back" {                       // the test principal
       let n = Note.create(text: "hi")

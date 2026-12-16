@@ -576,15 +576,6 @@ system MyMeetings {
         }
       }
 
-      repository Members for Member { }
-      repository MeetingGroupProposals for MeetingGroupProposal { }
-      repository MeetingGroups for MeetingGroup { }
-      repository MeetingGroupMembers for MeetingGroupMember { }
-      repository Meetings for Meeting { }
-      repository CommentingConfigurations for MeetingCommentingConfiguration { }
-      repository MeetingComments for MeetingComment { }
-      repository CommentLikes for MeetingMemberCommentLike { }
-      repository MemberSubscriptions for MemberSubscription { }
 
       criterion ActiveMembership(g: MeetingGroup id, m: Member id) of MeetingGroupMember = this.group == g && this.member == m && this.isActive
       criterion SubscriptionOf(m: Member id) of MemberSubscription = this.member == m
@@ -598,7 +589,7 @@ system MyMeetings {
       workflow AcceptProposal {
         proposal: MeetingGroupProposal id
         create(e: Administration.MeetingGroupProposalAccepted) by e.proposal {
-          let p = MeetingGroupProposals.get(e.proposal)
+          let p = MeetingGroupProposal.get(e.proposal)
           p.accept()
           let g = MeetingGroup.create(proposal: p.id, name: p.name, description: p.description, location: p.location, creator: p.proposalMember)
           let gm = MeetingGroupMember.create(group: g.id, member: p.proposalMember)
@@ -611,7 +602,7 @@ system MyMeetings {
       workflow createMeeting {
         create(meetingGroup: MeetingGroup id, title: string, term: MeetingTerm, description: string,
                location: MeetingLocation, limits: MeetingLimits, rsvpTerm: Term, eventFee: Money?): Meeting id {
-          let g = MeetingGroups.get(meetingGroup)
+          let g = MeetingGroup.get(meetingGroup)
           // MeetingCanBeOrganizedOnlyByPayedGroupRule
           precondition meetingCanBeOrganizedOnlyByPayedGroup: g.paymentDateTo != null && g.paymentDateTo >= now()
           // MeetingHostMustBeAMeetingGroupMemberRule, creator case.  Upstream also
@@ -619,7 +610,7 @@ system MyMeetings {
           // need not be one).  A list parameter cannot be iterated nor used as
           // an IN filter today, so further hosts are seated one by one through
           // Meeting.seatHost, which checks membership per host.
-          let me = MeetingGroupMembers.find(ActiveMembership(meetingGroup, currentUser.memberId))
+          let me = MeetingGroupMember.find(ActiveMembership(meetingGroup, currentUser.memberId))
           precondition meetingHostMustBeAMeetingGroupMember: me != null
           let m = Meeting.create(meetingGroup: meetingGroup, title: title, term: term, description: description,
                                  location: location, limits: limits, rsvpTerm: rsvpTerm, eventFee: eventFee, creator: currentUser.memberId)
@@ -635,7 +626,7 @@ system MyMeetings {
       // member's local subscription copy.
       workflow SubscriptionExpiryChanged {
         on(e: Payments.SubscriptionExpirationDateChanged) {
-          if let s = MemberSubscriptions.find(SubscriptionOf(e.member)) {
+          if let s = MemberSubscription.find(SubscriptionOf(e.member)) {
             s.changeExpirationDate(e.expirationDate)
           } else {
             let n = MemberSubscription.create(member: e.member, expirationDate: e.expirationDate)
@@ -648,9 +639,9 @@ system MyMeetings {
       // takes the new payment date.
       workflow PropagateSubscriptionToGroups {
         on(e: MemberSubscriptionExpirationDateChanged) {
-          let roles = MeetingGroupMembers.all(OrganizerRoles(e.member))
+          let roles = MeetingGroupMember.all(OrganizerRoles(e.member))
           for r in roles {
-            let g = MeetingGroups.get(r.group)
+            let g = MeetingGroup.get(r.group)
             g.setExpirationDate(e.expirationDate)
           }
         }
@@ -707,7 +698,6 @@ system MyMeetings {
           emit MeetingGroupProposalRejected { proposal: proposal }
         }
       }
-      repository AdminProposals for AdminMeetingGroupProposal { }
 
       workflow RequestVerification {
         proposal: Meetings.MeetingGroupProposal id
@@ -781,8 +771,6 @@ system MyMeetings {
         }
         apply(e: SubscriptionExpired) { status := Expired }
       }
-      repository Payers for Payer { }
-      repository Subscriptions for Subscription { }
 
       workflow RegisterPayer {
         on(e: Meetings.MemberCreated) {
@@ -794,11 +782,11 @@ system MyMeetings {
       // SubscriptionExpirationDateChangedIntegrationEvent.
       workflow PublishSubscriptionExpiry {
         on(e: SubscriptionCreated) {
-          let p = Payers.get(e.payer)
+          let p = Payer.get(e.payer)
           emit SubscriptionExpirationDateChanged { member: p.member, expirationDate: e.expirationDate }
         }
         on(e: SubscriptionRenewed) {
-          let p = Payers.get(e.payer)
+          let p = Payer.get(e.payer)
           emit SubscriptionExpirationDateChanged { member: p.member, expirationDate: e.expirationDate }
         }
       }

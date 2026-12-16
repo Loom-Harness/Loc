@@ -20,7 +20,6 @@ system PhoenixEmbedReact {
           precondition to > 0
         }
       }
-      repository Products for Product { }
     }
   }
 

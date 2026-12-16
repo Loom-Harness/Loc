@@ -30,7 +30,6 @@ system SmokeMap {
           emit OrderPlaced { order: id }
         }
       }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }

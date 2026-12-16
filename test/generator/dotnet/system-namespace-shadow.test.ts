@@ -112,7 +112,6 @@ system S {
 
         derived summary: string = System + string(check) + string(cost)
       }
-      repository Probes for Probe { }
     }
   }
   storage pg { type: postgres }
@@ -147,7 +146,6 @@ system S {
         check: int
         derived summary: string = name + string(check)
       }
-      repository Probes for Probe { }
     }
   }
   storage pg { type: postgres }
@@ -172,7 +170,6 @@ system S {
     const files = await generateSystemFiles(`
 system S { subdomain O { context O with scaffoldHandlers {
   aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
-  repository Orders for Order { }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
   channel L { carries: [OrderPlaced, PaymentRegistered]  delivery: broadcast  retention: ephemeral }

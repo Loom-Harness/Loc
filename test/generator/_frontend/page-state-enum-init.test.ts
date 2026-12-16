@@ -32,7 +32,6 @@ async function pageSource(framework: string): Promise<string> {
         context C with scaffoldHandlers {
           enum Status { draft, live }
           aggregate Item { name: string  status: Status }
-          repository Items for Item { }
         }
       }
       api Api with scaffoldApi(of: S)

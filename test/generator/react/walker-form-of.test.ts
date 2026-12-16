@@ -39,7 +39,6 @@ const baseOrderSystem = (body: string) => `
           derived display: string = customerId
           quantity:   int
         }
-        repository Orders for Order { }
       }
     }
     ui WebApp {
@@ -92,7 +91,6 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
               derived display: string = customerId
               note:       string?
             }
-            repository Orders for Order { }
           }
         }
         ui WebApp {
@@ -122,12 +120,10 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
               name: string
               derived display: string = name
             }
-            repository Customers for Customer { }
             aggregate Order with crudish {
               customerId: Customer id
               quantity:   int
             }
-            repository Orders for Order { }
           }
         }
         ui WebApp {
@@ -165,12 +161,10 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
               lastName: string
               derived display: string = firstName + " " + lastName
             }
-            repository Customers for Customer { }
             aggregate Order with crudish {
               customerId: Customer id
               quantity:   int
             }
-            repository Orders for Order { }
           }
         }
         ui WebApp {
@@ -261,7 +255,6 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
               createdByRole: string
               stamp onCreate { createdByRole := currentUser.role }
             }
-            repository Orders for Order { }
           }
         }
         ui WebApp {
@@ -307,7 +300,6 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
               active:     bool     = true
               priority:   Priority = High
             }
-            repository Orders for Order { }
           }
         }
         ui WebApp {
@@ -348,7 +340,6 @@ describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
               derived display: string = customerId
               tags:       string[]
             }
-            repository Orders for Order { }
           }
         }
         ui WebApp {

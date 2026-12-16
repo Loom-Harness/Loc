@@ -56,7 +56,6 @@ system Shop {
       name: string
       dueDate: datetime
     }
-    repository Customers for Customer
     ${read(find).members}
   } }
   api SalesApi with scaffoldApi(of: S)

@@ -532,11 +532,9 @@ system Acme {
   subdomain Core {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  status: string }
-      repository Orders for Order { }
     }
     context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish { orderCode: string  status: string }
-      repository Shipments for Shipment { }
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)     // typed in-system call

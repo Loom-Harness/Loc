@@ -113,25 +113,23 @@ const LEAK_SHAPES = `system LeakShapes {
       // Single-row widened reads: each \`find(C) ignoring …\` derives a
       // repository method of its own carrying the stance, beside the
       // unwidened read of the same criterion.
-      repository Secrets for Secret
       criterion SecretsEverything(c: string) of Secret = this.code == c
       criterion SecretsByCode(c: string) of Secret = this.code == c
       criterion SecretsAnyTenant(c: string) of Secret = this.code == c
 
-      repository Orders for Order
       criterion OrdersAllTenants(c: string) of Order = this.code == c
 
       queryHandler Everything(c: string): Secret {
-        if let x = Secrets.find(SecretsEverything(c)) ignoring * { return x } else { notFound "not_found" }
+        if let x = Secret.find(SecretsEverything(c)) ignoring * { return x } else { notFound "not_found" }
       }
       queryHandler ByCode(c: string): Secret {
-        if let x = Secrets.find(SecretsByCode(c)) { return x } else { notFound "not_found" }
+        if let x = Secret.find(SecretsByCode(c)) { return x } else { notFound "not_found" }
       }
       queryHandler AnyTenant(c: string): Secret {
-        if let x = Secrets.find(SecretsAnyTenant(c)) ignoring tenantOwned { return x } else { notFound "not_found" }
+        if let x = Secret.find(SecretsAnyTenant(c)) ignoring tenantOwned { return x } else { notFound "not_found" }
       }
       queryHandler AllTenants(c: string): Order {
-        if let x = Orders.find(OrdersAllTenants(c)) ignoring tenantOwned { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersAllTenants(c)) ignoring tenantOwned { return x } else { notFound "not_found" }
       }
 
       projection OrderVolume {
@@ -205,7 +203,6 @@ const GATE_SHAPES = `system GateShapes {
           open := true
         }
       }
-      repository Tickets for Ticket
       criterion TicketsOpenOnes of Ticket = this.open == true
       policy { read Ticket requires currentUser.role == "auditor" }
       projection OpenCount requires currentUser.role == "lead" {

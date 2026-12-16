@@ -156,7 +156,7 @@ system DevPlatform {
             // without mutation/commit (DomainService + DomainServiceOperation).
             domainService ProjectQueries {
                 operation nameTaken(name: string): bool {
-                    return Projects.findBy(name: name) != null
+                    return Project.findBy(name: name) != null
                 }
             }
 
@@ -275,7 +275,6 @@ system DevPlatform {
                 derived display: string = name
             }
 
-            repository Projects for Project
 
             // Non-transactional workflow.  The guard references the module
             // permission catalogue (permissions.manageProjects → the runtime
@@ -303,7 +302,7 @@ system DevPlatform {
             // and the `else` answers the miss as a 404.
             workflow resolveProject {
               create(name: string) {
-                  if let p = Projects.findBy(name: name) {
+                  if let p = Project.findBy(name: name) {
                       p.addPipeline("resolved")
                   } else {
                       notFound
@@ -314,11 +313,11 @@ system DevPlatform {
             // ForStmt + Repo.run (named retrieval) + RetrievalLiteral (inline).
             workflow scanProjects {
               create(needle: string) {
-                  let matched = Projects.all(ByActiveName(needle), page: { offset: 0, limit: 100 })
+                  let matched = Project.all(ByActiveName(needle), page: { offset: 0, limit: 100 })
                   for p in matched {
                       p.addPipeline("scan")
                   }
-                  let adhoc = Projects.all(ActiveNamed(needle), sort: [sequence desc], page: { offset: 0, limit: 100 })  for q in adhoc { q.addPipeline("adhoc") }
+                  let adhoc = Project.all(ActiveNamed(needle), sort: [sequence desc], page: { offset: 0, limit: 100 })  for q in adhoc { q.addPipeline("adhoc") }
               }
             }
 
@@ -353,7 +352,7 @@ system DevPlatform {
             // NotFoundStmt — the `else` answers the standard 404.
             workflow touchActive {
               create(needle: string) {
-                  if let p = Projects.find(ActiveNamed(needle)) {
+                  if let p = Project.find(ActiveNamed(needle)) {
                       p.addPipeline("found")
                   } else {
                       notFound "no active project"
@@ -411,7 +410,6 @@ system DevPlatform {
                 derived display: string = commitSha
             }
 
-            repository Builds for Build { }
             criterion BySha(commitSha: string) of Build = this.commitSha == commitSha
 
             // TestPrincipal — a context integration test runs as the dev-stub
@@ -428,7 +426,7 @@ system DevPlatform {
             workflow promoteToProduction transactional(serializable) {
               create(buildId: Build id) {
                 requires currentUser.role == "admin"
-                  let b = Builds.get(buildId)
+                  let b = Build.get(buildId)
                   b.promote("production")
               }
             }
@@ -471,8 +469,6 @@ system DevPlatform {
                 derived display: string = name
             }
 
-            repository Engineers for Engineer { }
-            repository Squads for Squad { }
             criterion ByHandle(handle: string) of Engineer = this.handle == handle
             // ExistsExpr — an engineer on call whose handle names a live squad:
             // a correlated EXISTS that carries Squad's own softDeletable scope.

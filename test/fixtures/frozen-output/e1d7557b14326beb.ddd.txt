@@ -3,13 +3,11 @@ system Cross {
   subdomain Core {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  factor: decimal }
-      repository Orders for Order { }
     }
   }
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string }
-      repository Shipments for Shipment { }
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)

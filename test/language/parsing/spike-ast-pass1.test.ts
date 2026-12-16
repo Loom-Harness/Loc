@@ -70,7 +70,6 @@ describe("spike — AST-to-AST scaffold expansion", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
         ui WebApp with scaffold(aggregates: [Order]) {
@@ -92,11 +91,9 @@ describe("spike — AST-to-AST scaffold expansion", () => {
         subdomain M {
           context A {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
           context B {
             aggregate Customer { name: string }
-            repository Customers for Customer { }
           }
         }
         ui WebApp with scaffold(subdomains: [M]) {
@@ -119,7 +116,6 @@ describe("spike — AST-to-AST scaffold expansion", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
             workflow placeOrder {
       create() { let o = Order.create() }
     }
@@ -142,7 +138,6 @@ describe("spike — AST-to-AST scaffold expansion", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
         ui WebApp with scaffold(aggregates: [Order]) {
@@ -193,7 +188,6 @@ describe("spike — AST-to-AST scaffold expansion", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
         ui WebApp with scaffold(aggregates: [Order]) {

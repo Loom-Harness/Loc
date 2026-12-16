@@ -43,7 +43,6 @@ system RtQueue {
   subdomain Sales {
     context Sales with scaffoldHandlers {
       aggregate Order { customerId: string  status: string }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: ephemeral }
     }
@@ -71,7 +70,6 @@ system RtShop {
         customerId: string
         status: string
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime${extraFields} }
       ${channel}
     }
@@ -112,12 +110,10 @@ system RtTenant {
   subdomain Sales {
     context Sales with scaffoldHandlers {
       aggregate Tenant with tenantRegistry { name: string }
-      repository Tenants for Tenant { }
       aggregate Order with tenantOwned {
         customerId: string
         status: string
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, customerId: string, status: string }
       ${BROADCAST}
     }
@@ -150,7 +146,6 @@ system RtAuth {
         customerId: string
         status: string
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, customerId: string, status: string }
       ${BROADCAST}
     }

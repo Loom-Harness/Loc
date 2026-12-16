@@ -58,12 +58,8 @@ system Helpdesk {
       aggregate Plan crossTenant with crudish { name: string }
       aggregate Organization with crudish { name: string  implements tenantRegistry }
 
-      repository Tickets for Ticket { }
       criterion TicketsMine of Ticket = assignee == currentUser.id
       criterion TicketsOpen of Ticket = status == Open
-      repository Secrets for Secret { }
-      repository Plans for Plan { }
-      repository Organizations for Organization { }
 
       policy {
         allow local on Ticket
@@ -691,7 +687,6 @@ An active membership also admits the operating-org switch: a caller whose `x-org
 The same block holds each aggregate's **read gate**: one `read <Aggregate> requires <expr>` line that covers every read of it — the list `GET /<plural>`, the by-id `GET /<plural>/{id}`, each repository find's route, the audit history read, the scaffolded List page, and every `queryHandler` / `commandHandler` whose body reads the aggregate (a hand-written routed handler gets the gate as a leading `requires`, so it answers the same 403 as the derived routes; a handler reading several gated aggregates carries one gate per aggregate, in first-read order). It is evaluated **before** the load (403, so `/{id}` answers the same for an existing and a missing id — no existence oracle) and may read only `currentUser` and constants. An exposure gate (`scaffoldPaged(requires:)`, a route / handler `requires`) still ANDs on top. A repository `find` carries no `requires` of its own.
 
 ```ddd
-repository Orders for Order { }
 policy {
   read Order requires currentUser.role == "clerk"
   read Product requires true          // intentionally public
@@ -789,7 +784,6 @@ Two more gates guard the read paths a mask cannot reach: `loom.field-mask-projec
 `currentUser` is a magic identifier resolving to the typed principal, in scope wherever an expression evaluates **per request**: operation and workflow bodies, `requires` gates, `mask unless` predicates, aggregate `test` bodies, and query filters (a `criterion` body, a repository `find`'s `where`). It is a compile error (`loom.currentuser-not-in-request-scope`) in an invariant, a derived property, or a `function` body — those can run outside a request.
 
 ```ddd
-repository Tickets for Ticket { }
 criterion TicketsMine of Ticket = assignee == currentUser.id
 ```
 

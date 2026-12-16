@@ -7,6 +7,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import {
   isColumnStep,
   isPayloadDecl,
+  isRepository,
   isRetrieval,
   isValueObject,
   isWorkflow,
@@ -21,6 +22,16 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         node,
         keyword: "valueobject",
         code: "loom.removed-valueobject",
+      });
+    }
+    // An aggregate's own repository node is spliced in by the macro layer
+    // (`macros/stdlib/aggregate-repositories.ts`) and carries no source text; one
+    // an author wrote does.
+    if (isRepository(node) && node.$cstNode) {
+      accept("error", diagMessage("loom.removed-repository", { name: node.name }), {
+        node,
+        property: "name",
+        code: "loom.removed-repository",
       });
     }
     if (isWorkflow(node) && node.legacyEventSourced) {

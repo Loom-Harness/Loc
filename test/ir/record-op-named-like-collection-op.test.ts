@@ -44,7 +44,6 @@ ${NAMES.map((n) => `        expect(o.${n}(0)).toThrow()`).join("\n")}
         expect(o.tags.take(1).count).toBe(1)
       }
     }
-    repository Orders for Order { }
   }
 `;
 

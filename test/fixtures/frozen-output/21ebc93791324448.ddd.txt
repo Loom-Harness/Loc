@@ -13,7 +13,6 @@ system ExternHandlerSys {
         customerId: string
         status: string
       }
-      repository Orders for Order { }
       commandHandler PlaceOrder(customerId: string): Order id extern;
       queryHandler   GetQuote(sku: string): string extern;
     }

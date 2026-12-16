@@ -25,13 +25,12 @@ system S {
   subdomain D {
     context C with scaffoldHandlers {
       aggregate Account with crudish { holder: string  balance: int }
-      repository Accounts for Account { }
       criterion AccountsByHolder(holder: string) of Account = this.holder == holder
 
       // reading tier — takes a read port.
       domainService Registration {
         operation isHolderFree(holder: string): bool {
-          return Accounts.find(AccountsByHolder(holder)) == null
+          return Account.find(AccountsByHolder(holder)) == null
         }
       }
       // pure tier — takes none, so it must stay byte-identical (no await,

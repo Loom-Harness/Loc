@@ -9,7 +9,6 @@ system EmbSys {
   subdomain Shop {
     context Shop with scaffoldHandlers {
       aggregate Tag { label: string }
-      repository Tags for Tag {}
 
       aggregate Order shape: embedded {
         customer: string
@@ -24,7 +23,6 @@ system EmbSys {
         }
         operation retotal(amount: money) { total := amount }
       }
-      repository Orders for Order { }
       criterion OrdersByCustomer(name: string) of Order = this.customer == name
     }
   }

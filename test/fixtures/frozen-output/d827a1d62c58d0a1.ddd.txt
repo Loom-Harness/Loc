@@ -19,7 +19,6 @@ system ScaffoldHandlersMergePatch {
         note: string?
         invariant estimateCannotNegative: estimate == null || estimate >= 0
       }
-      repository Tickets for Ticket { }
     }
   }
   api TrackingApi with scaffoldApi(of: Work)

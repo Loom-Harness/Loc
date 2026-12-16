@@ -98,9 +98,9 @@ function reportNotARepository(
   if (!where) return;
   const t = typingFor(chain).typeAt(s);
   if (t?.kind !== "unknown") return;
-  const repos = where.ctx.members.filter(isRepository);
-  const declared = repos.length
-    ? ` Its repositories are: ${repos.map((r) => `'${r.name}'`).join(", ")}.`
+  const aggregates = where.ctx.members.filter(isAggregate);
+  const declared = aggregates.length
+    ? ` Its aggregates are: ${aggregates.map((a) => `'${a.name}'`).join(", ")}.`
     : "";
   if (t.cause === "unresolved-name") {
     const agg = where.ctx.members.find((m) => isAggregate(m) && plural(m.name) === receiver);
@@ -119,18 +119,10 @@ function reportNotARepository(
   }
   const agg = where.ctx.members.find((m) => isAggregate(m) && m.name === receiver);
   if (t.cause !== "not-a-value" || !agg) return;
-  const own = repos.find((r) => r.aggregate?.ref === agg || r.aggregate?.$refText === receiver);
-  accept(
-    "error",
-    own
-      ? diagMessage("loom.repository-unknown#aggregate", { receiver, verb, repo: own.name })
-      : diagMessage("loom.repository-unknown#aggregate-no-repository", {
-          receiver,
-          verb,
-          repo: plural(receiver),
-        }),
-    { node: chain, code: "loom.repository-unknown" },
-  );
+  accept("error", diagMessage("loom.repository-unknown#aggregate", { receiver, verb }), {
+    node: chain,
+    code: "loom.repository-unknown",
+  });
 }
 
 /** The shape rules over one `<Repo>.<verb>(…)` member call. */

@@ -20,14 +20,13 @@ system WorkflowTwoHandlesContainment {
         operation addLine(sku: string, qty: int) { lines += Line { sku: sku, qty: qty } }
         operation drop(sku: string) { lines -= lines.where(l => l.sku == sku).first() }
       }
-      repository Carts for Cart { }
 
       // Only the SECOND handle is touched: its save carries the version it
       // read, so it commits — and its child insert must land exactly once.
       workflow addViaSecond {
         create(c: Cart id, sku: string) {
-          let first = Carts.get(c)
-          let second = Carts.get(c)
+          let first = Cart.get(c)
+          let second = Cart.get(c)
           second.addLine(sku, 1)
         }
       }
@@ -35,8 +34,8 @@ system WorkflowTwoHandlesContainment {
       // The same through a child DELETE.
       workflow dropViaSecond {
         create(c: Cart id, sku: string) {
-          let first = Carts.get(c)
-          let second = Carts.get(c)
+          let first = Cart.get(c)
+          let second = Cart.get(c)
           second.drop(sku)
         }
       }
@@ -45,8 +44,8 @@ system WorkflowTwoHandlesContainment {
       // transactional workflow persists neither line.
       workflow addTwice transactional {
         create(c: Cart id) {
-          let first = Carts.get(c)
-          let second = Carts.get(c)
+          let first = Cart.get(c)
+          let second = Cart.get(c)
           first.addLine("A", 1)
           second.addLine("B", 1)
         }

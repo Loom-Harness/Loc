@@ -33,13 +33,10 @@ system LintResidue {
           expect(wo.status).toBe(Completed)
         }
       }
-      repository Techs for Tech { }
-      repository Jobs for Job { }
-      repository WorkOrders for WorkOrder { }
       workflow assign {
         create(job: Job id, tech: Tech id) {
-          let j = Jobs.get(job)
-          let t = Techs.get(tech)
+          let j = Job.get(job)
+          let t = Tech.get(tech)
           j.mark("x")
         }
       }

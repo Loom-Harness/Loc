@@ -80,14 +80,13 @@ system FulfillmentSystem {
         sort:  [placedAt asc]
       }
 
-      repository Orders for Order { }
 
       // Workflow consuming the retrieval: `Repo.all` returns the page,
       // the `for … in` loop escalates each row (the per-iteration save
       // persists the mutation).
       workflow escalateBacklog {
         create(p: Priority) {
-          let batch = Orders.all(PendingByPriority(p), page: { offset: 0, limit: 50 })
+          let batch = Order.all(PendingByPriority(p), page: { offset: 0, limit: 50 })
           for o in batch {
             o.escalate()
           }

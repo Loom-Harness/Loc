@@ -47,7 +47,6 @@ system Demo {
       aggregate Project ${opts.crudish} {
         name: string
       }
-      repository Projects for Project
       policy { read Project requires true }
     }
   }
@@ -217,7 +216,6 @@ system Demo {
       aggregate Project ${withClause} {
         name: string
       }
-      repository Projects for Project
       policy { read Project requires true }
     }
   }
@@ -264,9 +262,7 @@ system Demo {
       ${MANAGER}
       aggregate Project { name: string }
       aggregate Note { text: string }
-      repository Projects for Project
       policy { read Project requires true }
-      repository Notes for Note
       policy { read Note requires true }
     }
   }

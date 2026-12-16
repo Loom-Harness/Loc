@@ -78,14 +78,13 @@ const SRC = `
       // these on main, so whatever this column reports is the correct answer
       // the service column must match.
       operation inAggregate(t: string, oid: Owner id) {
-        let arr = Owners.all(OwnersByTier(t))
-        let maybeOwner = Owners.find(OwnersByLabel(t))
-        let one = Owners.get(oid)
+        let arr = Owner.all(OwnersByTier(t))
+        let maybeOwner = Owner.find(OwnersByLabel(t))
+        let one = Owner.get(oid)
         label := t
       }
     }
 
-    repository Owners for Owner { }
     criterion OwnersByLabel(label: string) of Owner = this.label == label
     criterion OwnersByTier(tier: string) of Owner = this.tier == tier
 
@@ -93,9 +92,9 @@ const SRC = `
       // THE SUBJECT.  Byte-for-byte the same params and lets, in a
       // 'domainService' operation instead.
       operation inService(t: string, oid: Owner id): bool {
-        let arr = Owners.all(OwnersByTier(t))
-        let maybeOwner = Owners.find(OwnersByLabel(t))
-        let one = Owners.get(oid)
+        let arr = Owner.all(OwnersByTier(t))
+        let maybeOwner = Owner.find(OwnersByLabel(t))
+        let one = Owner.get(oid)
         return t != null
       }
     }
@@ -173,7 +172,7 @@ describe("domainService operation body: the typing environment (F1, language hal
 // ---------------------------------------------------------------------------
 
 function twoPositionSrc(expr: string): { agg: string; svc: string } {
-  const body = `let one = Owners.get(oid)`;
+  const body = `let one = Owner.get(oid)`;
   const mk = (aggStmt: string, svcStmt: string) => `
   context Fleet {
     aggregate Owner with crudish {
@@ -181,7 +180,6 @@ function twoPositionSrc(expr: string): { agg: string; svc: string } {
       label: string
       operation probe(oid: Owner id) { ${body}  ${aggStmt} }
     }
-    repository Owners for Owner { }
     criterion OwnersByTier(tier: string) of Owner = this.tier == tier
     domainService Probe {
       operation probe(oid: Owner id): bool { ${body}  ${svcStmt} }

@@ -16,7 +16,6 @@ system Billing {
         lineItems: Money[]
         surcharges: Money[]?
       }
-      repository Invoices for Invoice { }
     }
   }
   api InvoicingApi with scaffoldApi(of: Sales)

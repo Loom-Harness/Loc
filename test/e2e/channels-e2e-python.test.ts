@@ -35,7 +35,6 @@ system Acme {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced }
     }
@@ -46,7 +45,6 @@ system Acme {
         orderRef: Orders.Order id
         status: string
       }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {

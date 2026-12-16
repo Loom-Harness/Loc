@@ -27,7 +27,6 @@ system S {
         create(org: Org id) { org := org  emit Kicked { org: org } }
       }
       event Kicked crossTenant { org: Org id }
-      repository Orgs for Org { }
       aggregate Plain with tenantOwned {
         label: string
         create(label: string) { label := label }
@@ -40,7 +39,7 @@ system S {
       workflow Founding {
         org: Org id
         create(e: Kicked) by e.org {
-          let os = Orgs.all(OrgWithId(e.org)) ignoring *
+          let os = Org.all(OrgWithId(e.org)) ignoring *
           for o in os {
             as tenant o { let s = Stamp.create(label: "first") }
           }

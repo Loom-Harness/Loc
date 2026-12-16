@@ -47,7 +47,6 @@ const SYSTEM = (frontend: string, design: string, body: string) => `
     subdomain Sales {
       context Sales with scaffoldHandlers {
         aggregate Order with crudish { status: string }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -567,7 +566,6 @@ describe("pack-chrome i18n — select placeholder", () => {
             derived display: string = this.name
           }
           aggregate Order with crudish { customer: Customer id  tier: Tier }
-          repository Orders for Order { }
         }
       }
       api SalesApi with scaffoldApi(of: Sales)
@@ -658,7 +656,6 @@ const PAGED_TABLE = (frontend: string, design: string, extra = "") => `
     subdomain Sales {
       context Orders with scaffoldHandlers {
         aggregate Customer shape: document { name: string }
-        repository Customers for Customer
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -755,7 +752,6 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
       subdomain Sales {
         context Sales with scaffoldHandlers {
           aggregate Order with crudish { status: string }
-          repository Orders for Order { }
         }
       }
       api SalesApi with scaffoldApi(of: Sales)

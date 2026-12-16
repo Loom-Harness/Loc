@@ -36,7 +36,6 @@ system Demo {
       aggregate Customer { name: string  status: Status
         operation rename(to: string) { name := to }
       }
-      repository Customers for Customer { }
     }
   }
   api A with scaffoldApi(of: S)

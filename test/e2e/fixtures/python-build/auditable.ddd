@@ -12,7 +12,6 @@ system PS {
       aggregate Order with auditable {
         code: string
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

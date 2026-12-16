@@ -63,7 +63,6 @@ system S {
           : ""
       }
       aggregate Note audited with tenantOwned, crudish { body: string }
-      repository Notes for Note { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }

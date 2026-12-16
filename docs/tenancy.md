@@ -583,12 +583,11 @@ tenantOwned` (`Repo.all(C) ignoring tenantOwned`, `Repo.getBy(…) ignoring
 tenantOwned`), or `loom.timer-tenant-read` (error) refuses it.
 
 ```ddd
-repository Jobs for Job
 criterion ByCode(c: string) of Job = this.code == c
 workflow sweepRun {
   sweep: Sweep id
   create(t: SweepTick) by t.sweep {
-    let js = Jobs.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
+    let js = Job.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
     for j in js { j.close() }
   }
 }

@@ -49,7 +49,6 @@ system OrderingSystem {
         derived display: string = reference
       }
 
-      repository Orders for Order { }
       criterion OrdersByReference(reference: string) of Order = this.reference == reference
     }
   }

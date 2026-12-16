@@ -100,18 +100,17 @@ describe("cached handler reads", () => {
   // The scaffolded twin of `cache-by-id`, plus hand-written query handlers that
   // load the same row but answer something the by-id read does not.
   const HANDLERS = `
-      repository Notes for Note
       queryHandler NoteOf(id: Note id): Note {
-        let o = Notes.get(id)
+        let o = Note.get(id)
         return o
       }
       queryHandler GatedNote(id: Note id): Note {
         requires currentUser.role == "manager"
-        let o = Notes.get(id)
+        let o = Note.get(id)
         return o
       }
       queryHandler NoteBody(id: Note id): string {
-        let o = Notes.get(id)
+        let o = Note.get(id)
         return o.body
       }`;
 
@@ -121,7 +120,10 @@ describe("cached handler reads", () => {
       "utf8",
     )
       .replace("__PLATFORM__", "node")
-      .replace("      repository Items for Item", `      repository Items for Item${HANDLERS}`);
+      .replace(
+        "    context Catalog with scaffoldHandlers {",
+        `    context Catalog with scaffoldHandlers {${HANDLERS}`,
+      );
     const loom = await buildLoomModel(src);
     const sys = loom.systems[0]!;
     const ctx = sys.subdomains[0]!.contexts[0]!;

@@ -2,7 +2,6 @@ system PagedShop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string  region: string }
-      repository Orders for Order
       criterion OrdersInRegion(region: string) of Order = this.region == region
     }
   }

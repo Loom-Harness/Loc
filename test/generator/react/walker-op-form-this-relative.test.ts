@@ -17,7 +17,6 @@ const SRC = `
           derived display: string = customerId
           operation confirm(memo: string = this.customerId) { note := memo }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -67,7 +66,6 @@ describe("this-relative op-form seeding (mantine)", () => {
             derived display: string = customerId
             operation confirm(memo: string = this.customerId) { note := memo }
           }
-          repository Orders for Order { }
         }
       }
       api SalesApi with scaffoldApi(of: Sales)

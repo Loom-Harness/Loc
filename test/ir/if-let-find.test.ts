@@ -25,7 +25,6 @@ system S {
         code: string  status: Status  region: string
         operation cancel() { status := Cancelled }
       }
-      repository Orders for Order { }
       criterion ActiveOrder of Order = status != Cancelled
       criterion InRegion(rgn: string) of Order = region == rgn
       criterion AmbientOk of bool = true
@@ -61,7 +60,7 @@ async function irCodes(body: string): Promise<string[]> {
 
 describe("if let — Repo.find(<Criterion>) option handling", () => {
   it("lowers to an if-let riding the shared findAllBy<Criterion> retrieval", async () => {
-    const ctx = await ctxOf(`if let o = Orders.find(ActiveOrder) { o.cancel() }`);
+    const ctx = await ctxOf(`if let o = Order.find(ActiveOrder) { o.cancel() }`);
     const il = firstIfLet(ctx);
     expect(il.synthCriterion).toEqual({ name: "ActiveOrder" });
     expect(il.retrievalName).toBe("findAllByActiveOrder");
@@ -74,7 +73,7 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
   it("captures the else branch when present", async () => {
     const il = firstIfLet(
       await ctxOf(
-        `if let o = Orders.find(ActiveOrder) { o.cancel() } else { emit OrderMissing { code: c.region } }`,
+        `if let o = Order.find(ActiveOrder) { o.cancel() } else { emit OrderMissing { code: c.region } }`,
       ),
     );
     expect(il.thenBody.map((s) => s.kind)).toContain("op-call");
@@ -84,7 +83,7 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
   it("emits a limit:1 run + first-or-null branch on Hono", async () => {
     const files = await generateSystemFiles(
       SYS(
-        `if let o = Orders.find(ActiveOrder) { o.cancel() } else { emit OrderMissing { code: c.region } }`,
+        `if let o = Order.find(ActiveOrder) { o.cancel() } else { emit OrderMissing { code: c.region } }`,
       ),
     );
     const wf = [...files].find(([k]) => /workflows\.ts$/.test(k))?.[1] ?? "";
@@ -97,7 +96,7 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
 
   it("threads a parameterised criterion's call-site arg through", async () => {
     const files = await generateSystemFiles(
-      SYS(`if let o = Orders.find(InRegion(c.region)) { o.cancel() }`),
+      SYS(`if let o = Order.find(InRegion(c.region)) { o.cancel() }`),
     );
     const wf = [...files].find(([k]) => /workflows\.ts$/.test(k))?.[1] ?? "";
     expect(wf).toContain("runFindAllByInRegion(c.region, { limit: 1 })");
@@ -105,27 +104,27 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
 
   it("dedupes the retrieval with a findAll over the same criterion", async () => {
     const ctx = await ctxOf(
-      `let xs = Orders.all(ActiveOrder)
+      `let xs = Order.all(ActiveOrder)
        for x in xs { }
-       if let a = Orders.find(ActiveOrder) { a.cancel() }`,
+       if let a = Order.find(ActiveOrder) { a.cancel() }`,
     );
     expect(ctx.retrievals.filter((r) => r.name === "findAllByActiveOrder")).toHaveLength(1);
   });
 
   it("rejects a non-find source, a non-aggregate criterion, and bad arity", async () => {
-    expect(await irCodes(`if let o = Orders.get("x") { o.cancel() }`)).toContain(
+    expect(await irCodes(`if let o = Order.get("x") { o.cancel() }`)).toContain(
       "loom.iflet-bad-source",
     );
-    expect(await irCodes(`if let o = Orders.find(AmbientOk) { o.cancel() }`)).toContain(
+    expect(await irCodes(`if let o = Order.find(AmbientOk) { o.cancel() }`)).toContain(
       "loom.findall-criterion-mismatch",
     );
-    expect(await irCodes(`if let o = Orders.find(InRegion()) { o.cancel() }`)).toContain(
+    expect(await irCodes(`if let o = Order.find(InRegion()) { o.cancel() }`)).toContain(
       "loom.findall-criterion-arity",
     );
   });
 
   it("accepts a well-formed if-let with no diagnostics", async () => {
-    const codes = await irCodes(`if let o = Orders.find(ActiveOrder) { o.cancel() }`);
+    const codes = await irCodes(`if let o = Order.find(ActiveOrder) { o.cancel() }`);
     expect(codes.filter((c) => c.startsWith("loom.iflet") || c.startsWith("loom.findall"))).toEqual(
       [],
     );
@@ -134,7 +133,7 @@ describe("if let — Repo.find(<Criterion>) option handling", () => {
   // Cross-backend smoke: each backend's `ifLet` target emits the shared
   // criterion-query method + its branch idiom without throwing.  (Full
   // compile is gated by the per-backend LOOM_*_BUILD CI suites.)
-  const BODY = `if let o = Orders.find(ActiveOrder) { o.cancel() } else { emit OrderMissing { code: c.region } }`;
+  const BODY = `if let o = Order.find(ActiveOrder) { o.cancel() } else { emit OrderMissing { code: c.region } }`;
   it.each([
     ["dotnet", "RunFindAllByActiveOrderAsync", "is not null"],
     ["java", "runFindAllByActiveOrder", "!= null"],

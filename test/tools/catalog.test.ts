@@ -157,7 +157,6 @@ describe("agent-tool catalog", () => {
 }
   subdomain Selling { context Sales {
     aggregate Order with crudish { reference: string }
-    repository Orders for Order { }
   } }
 }
 `;
@@ -183,7 +182,6 @@ describe("agent-tool catalog", () => {
 }
   subdomain Selling { context Sales {
     aggregate Order with crudish { reference: string }
-    repository Orders for Order { }
   } }
 }
 `;
@@ -202,7 +200,6 @@ describe("agent-tool catalog", () => {
 }
   subdomain Selling { context Sales {
     aggregate Order with crudish { reference: string }
-    repository Orders for Order { }
   } }
 }
 `;
@@ -232,7 +229,6 @@ describe("agent-tool catalog", () => {
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none }
   subdomain Selling { context Sales {
     aggregate Order with crudish { ${fields} }
-    repository Orders for Order { }
   } }
 }
 `;

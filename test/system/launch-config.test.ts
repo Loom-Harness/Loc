@@ -28,7 +28,6 @@ system Debug {
       aggregate Order {
         code: string
       }
-      repository Orders for Order {}
     }
   }
   subdomain Finance {
@@ -36,7 +35,6 @@ system Debug {
       aggregate Invoice {
         code: string
       }
-      repository Invoices for Invoice {}
     }
   }
   subdomain Logistics {
@@ -44,7 +42,6 @@ system Debug {
       aggregate Parcel {
         code: string
       }
-      repository Parcels for Parcel {}
     }
   }
   storage pg { type: postgres }
@@ -67,7 +64,6 @@ system Debug2 {
       aggregate Order {
         code: string
       }
-      repository Orders for Order {}
     }
   }
   subdomain Finance {
@@ -75,7 +71,6 @@ system Debug2 {
       aggregate Invoice {
         code: string
       }
-      repository Invoices for Invoice {}
     }
   }
   storage pg { type: postgres }

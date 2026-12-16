@@ -35,8 +35,6 @@ system Acme {
           expect(Ticket.create(code: "")).toThrow()
         }
       }
-      repository Agents for Agent { }
-      repository Tickets for Ticket { }
     }
   }
   api DeskApi with scaffoldApi(of: Support)

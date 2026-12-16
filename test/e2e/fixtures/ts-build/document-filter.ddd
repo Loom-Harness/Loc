@@ -15,7 +15,6 @@ system DocumentFilter {
         filter !this.isDeleted
         operation softDelete() { isDeleted := true }
       }
-      repository Carts for Cart { }
       criterion CartsFirst(l: string) of Cart = label == l
       criterion CartsByLabel(l: string) of Cart = label == l
 
@@ -28,7 +27,6 @@ system DocumentFilter {
         operation archive() { archived := true }
         entity WishItem { sku: string }
       }
-      repository Wishlists for Wishlist { }
       criterion WishlistsByLabel(l: string) of Wishlist = label == l
     }
   }

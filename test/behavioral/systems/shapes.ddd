@@ -83,9 +83,6 @@ system Shapes {
         }
       }
 
-      repository Customers for Customer { }
-      repository Carts for Cart { }
-      repository Wishlists for Wishlist { }
     }
   }
 

@@ -16,7 +16,6 @@ system TenancyRegistrySplit {
         name: string
         implements tenantRegistry
       }
-      repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.role == "admin" }
     }
@@ -26,7 +25,6 @@ system TenancyRegistrySplit {
       aggregate Product crossTenant with crudish {
         title: string
       }
-      repository Products for Product { }
     }
   }
   api NetApi with scaffoldApi(of: Net)

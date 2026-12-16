@@ -45,46 +45,42 @@ system PagedLocals {
       aggregate Order with crudish {
         code: string  region: string  offset: int  total: int  totalPages: int  items: int
       }
-      repository Orders for Order { }
       criterion OrderPlain(region: string) of Order = this.region == region
-      queryHandler PageOrderPlain(region: string): Order paged { let r = Orders.all(OrderPlain(region))  return r }
+      queryHandler PageOrderPlain(region: string): Order paged { let r = Order.all(OrderPlain(region))  return r }
       criterion OrderByOffset(offset: int) of Order = this.offset == offset
-      queryHandler PageOrderByOffset(offset: int): Order paged { let r = Orders.all(OrderByOffset(offset))  return r }
+      queryHandler PageOrderByOffset(offset: int): Order paged { let r = Order.all(OrderByOffset(offset))  return r }
       criterion OrderByTotal(total: int, totalPages: int) of Order = this.total == total && this.totalPages == totalPages
-      queryHandler PageOrderByTotal(total: int, totalPages: int): Order paged { let r = Orders.all(OrderByTotal(total, totalPages))  return r }
+      queryHandler PageOrderByTotal(total: int, totalPages: int): Order paged { let r = Order.all(OrderByTotal(total, totalPages))  return r }
       criterion OrderByItems(items: int, countRows: int, rootRows: int, sortColumns: string, sortColumn: string, orderBy: string) of Order = this.items == items && this.region == sortColumn
-      queryHandler PageOrderByItems(items: int, countRows: int, rootRows: int, sortColumns: string, sortColumn: string, orderBy: string): Order paged { let r = Orders.all(OrderByItems(items, countRows, rootRows, sortColumns, sortColumn, orderBy))  return r }
+      queryHandler PageOrderByItems(items: int, countRows: int, rootRows: int, sortColumns: string, sortColumn: string, orderBy: string): Order paged { let r = Order.all(OrderByItems(items, countRows, rootRows, sortColumns, sortColumn, orderBy))  return r }
       criterion OrderRun(query: int, result: int, rootRows: int, rootIds: int, page: int) of Order = this.items == query && this.total == result && this.offset == rootRows && this.totalPages == rootIds && this.items == page
-      queryHandler RunOrder(query: int, result: int, rootRows: int, rootIds: int, page: int): Order[] { let r = Orders.all(OrderRun(query, result, rootRows, rootIds, page))  return r }
-      queryHandler OneOrder(query: int, result: int, rootRows: int, rootIds: int, page: int): Order? { let r = Orders.find(OrderRun(query, result, rootRows, rootIds, page))  return r }
+      queryHandler RunOrder(query: int, result: int, rootRows: int, rootIds: int, page: int): Order[] { let r = Order.all(OrderRun(query, result, rootRows, rootIds, page))  return r }
+      queryHandler OneOrder(query: int, result: int, rootRows: int, rootIds: int, page: int): Order? { let r = Order.find(OrderRun(query, result, rootRows, rootIds, page))  return r }
       aggregate Basket with crudish {
         n: int
         contains lines: BasketLine[]
         entity BasketLine { sku: string }
       }
-      repository Baskets for Basket { }
       criterion BasketRun(query: int, result: int, rootRows: int, rootIds: int, page: int) of Basket = this.n == query && this.n == result && this.n == rootRows && this.n == rootIds && this.n == page
-      queryHandler RunBasket(query: int, result: int, rootRows: int, rootIds: int, page: int): Basket[] { let r = Baskets.all(BasketRun(query, result, rootRows, rootIds, page))  return r }
+      queryHandler RunBasket(query: int, result: int, rootRows: int, rootIds: int, page: int): Basket[] { let r = Basket.all(BasketRun(query, result, rootRows, rootIds, page))  return r }
       criterion BasketPaged(query: int, result: int, rootRows: int, rootIds: int) of Basket = this.n == query && this.n == result && this.n == rootRows && this.n == rootIds
-      queryHandler PageBasket(query: int, result: int, rootRows: int, rootIds: int): Basket paged { let r = Baskets.all(BasketPaged(query, result, rootRows, rootIds))  return r }
+      queryHandler PageBasket(query: int, result: int, rootRows: int, rootIds: int): Basket paged { let r = Basket.all(BasketPaged(query, result, rootRows, rootIds))  return r }
       criterion OrderBySort(sortable: string, sortField: string, orderBy: string, total: int, items: int) of Order = this.code == sortable && this.region == sortField && this.total == total
-      queryHandler PageOrderBySort(sortable: string, sortField: string, orderBy: string, total: int, items: int): Order paged { let r = Orders.all(OrderBySort(sortable, sortField, orderBy, total, items))  return r }
+      queryHandler PageOrderBySort(sortable: string, sortField: string, orderBy: string, total: int, items: int): Order paged { let r = Order.all(OrderBySort(sortable, sortField, orderBy, total, items))  return r }
       aggregate Doc shape: document, with crudish { total: int  offset: int }
-      repository Docs for Doc { }
       criterion DocByTotal(total: int, offset: int, totalPages: int, items: int, matched: int) of Doc = this.total == total && this.offset == offset
-      queryHandler PageDocByTotal(total: int, offset: int, totalPages: int, items: int, matched: int): Doc paged { let r = Docs.all(DocByTotal(total, offset, totalPages, items, matched))  return r }
+      queryHandler PageDocByTotal(total: int, offset: int, totalPages: int, items: int, matched: int): Doc paged { let r = Doc.all(DocByTotal(total, offset, totalPages, items, matched))  return r }
       criterion DocRun(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int) of Doc = this.total == query && this.offset == result && this.total == rootRows && this.total == rootIds && this.total == page && this.total == rows
-      queryHandler RunDoc(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int): Doc[] { let r = Docs.all(DocRun(query, result, rootRows, rootIds, page, rows))  return r }
+      queryHandler RunDoc(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int): Doc[] { let r = Doc.all(DocRun(query, result, rootRows, rootIds, page, rows))  return r }
       aggregate Emb shape: embedded, with crudish {
         total: int  offset: int
         contains lines: Line[]
         entity Line { sku: string }
       }
-      repository Embs for Emb { }
       criterion EmbByTotal(total: int, offset: int, totalPages: int, items: int, countRows: int) of Emb = this.total == total && this.offset == offset
-      queryHandler PageEmbByTotal(total: int, offset: int, totalPages: int, items: int, countRows: int): Emb paged { let r = Embs.all(EmbByTotal(total, offset, totalPages, items, countRows))  return r }
+      queryHandler PageEmbByTotal(total: int, offset: int, totalPages: int, items: int, countRows: int): Emb paged { let r = Emb.all(EmbByTotal(total, offset, totalPages, items, countRows))  return r }
       criterion EmbRun(query: int, result: int, rootRows: int, rootIds: int, page: int) of Emb = this.total == query && this.offset == result && this.total == rootRows && this.total == rootIds && this.total == page
-      queryHandler RunEmb(query: int, result: int, rootRows: int, rootIds: int, page: int): Emb[] { let r = Embs.all(EmbRun(query, result, rootRows, rootIds, page))  return r }
+      queryHandler RunEmb(query: int, result: int, rootRows: int, rootIds: int, page: int): Emb[] { let r = Emb.all(EmbRun(query, result, rootRows, rootIds, page))  return r }
       aggregate Account persistedAs: eventLog {
         owner: string
         balance: int
@@ -92,11 +88,10 @@ system PagedLocals {
         apply(e: AccountOpened) { owner := e.owner  balance := 0 }
       }
       event AccountOpened { accountRef: Account id, owner: string }
-      repository Accounts for Account { }
       criterion AccountByOwner(owner: string, total: int, offset: int, totalPages: int, items: int, matched: int) of Account = this.owner == owner && this.balance == total
-      queryHandler PageAccountByOwner(owner: string, total: int, offset: int, totalPages: int, items: int, matched: int): Account paged { let r = Accounts.all(AccountByOwner(owner, total, offset, totalPages, items, matched))  return r }
+      queryHandler PageAccountByOwner(owner: string, total: int, offset: int, totalPages: int, items: int, matched: int): Account paged { let r = Account.all(AccountByOwner(owner, total, offset, totalPages, items, matched))  return r }
       criterion AccountRun(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int, all: int) of Account = this.balance == query && this.balance == result && this.balance == rootRows && this.balance == rootIds && this.balance == page && this.balance == rows && this.balance == all
-      queryHandler RunAccount(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int, all: int): Account[] { let r = Accounts.all(AccountRun(query, result, rootRows, rootIds, page, rows, all))  return r }
+      queryHandler RunAccount(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int, all: int): Account[] { let r = Account.all(AccountRun(query, result, rootRows, rootIds, page, rows, all))  return r }
     }
   }
   api A with scaffoldApi(of: S)

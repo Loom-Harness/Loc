@@ -64,17 +64,16 @@ const HAND = `
         }
       }
       event MemberUserErased crossTenant { erasure: MemberErasure id  user: string }
-      repository Members for Member { }
       criterion MemberOfUser(u: string) of Member = user == u
       criterion ActiveMemberOfUser(u: string) of Member = user == u && status == MemberStatus.active
       queryHandler ListMyMembers(): Member[] {
-        let r = Members.all(ActiveMemberOfUser(currentUser.id)) ignoring tenantOwned
+        let r = Member.all(ActiveMemberOfUser(currentUser.id)) ignoring tenantOwned
         return r
       }
       workflow MemberEraseEverywhere {
         erasure: MemberErasure id
         create(e: MemberUserErased) by e.erasure {
-          let rows = Members.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
+          let rows = Member.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
           for m in rows {
             as tenant m { m.erase() }
           }

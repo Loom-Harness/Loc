@@ -27,7 +27,6 @@ system Acme {
           emit OrderNoted { order: id }
         }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id }
       event OrderAudited { order: Order id }
       event OrderNoted { order: Order id }
@@ -54,7 +53,6 @@ system Acme {
         orderRef: Orders.Order id
         status: string
       }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
@@ -183,13 +181,11 @@ system Acme {
           emit OrderPlaced { order: id }
         }
       }
-      repository Orders for Order {}
       event OrderPlaced { order: Order id }
       aggregate Shipment with crudish {
         orderRef: Order id
         status: string
       }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Order id
         create(p: OrderPlaced) by p.order {

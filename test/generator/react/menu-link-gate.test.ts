@@ -25,7 +25,6 @@ system Helpdesk {
   subdomain Support {
     context Tickets with scaffoldHandlers {
       aggregate Ticket with crudish { subject: string }
-      repository Tickets for Ticket
     }
   }
   storage primary { type: postgres }
@@ -150,7 +149,6 @@ system Helpdesk {
   subdomain Support {
     context Tickets with scaffoldHandlers {
       aggregate Ticket with crudish { subject: string }
-      repository Tickets for Ticket
       ${gated ? 'policy { read Ticket requires currentUser.role == "agent" }' : ""}
     }
   }

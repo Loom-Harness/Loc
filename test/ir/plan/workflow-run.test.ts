@@ -69,22 +69,21 @@ system S {
         bal: int
         operation credit(n: int) { bal := bal + n }
       }
-      repository Accounts for Account { }
       command Credit { acct: Account id, n: int }
       commandHandler CreditHandler(cmd: Credit) {
-        let a = Accounts.get(cmd.acct)
+        let a = Account.get(cmd.acct)
         a.credit(cmd.n)
       }
       workflow W {
         create(acct: Account id) {
-          let before = Accounts.get(acct)
+          let before = Account.get(acct)
           before.credit(1)
           send Credit { acct: acct, n: 1 }
           step inside {
-            let a = Accounts.get(acct)
+            let a = Account.get(acct)
             a.credit(2)
           } final
-          let after = Accounts.get(acct)
+          let after = Account.get(acct)
           after.credit(3)
         }
       }

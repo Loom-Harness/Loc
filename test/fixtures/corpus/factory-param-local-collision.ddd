@@ -18,7 +18,6 @@ system FactoryLocal {
         e: int
         s: string
       }
-      repository Points for Point { }
 
       event Opened { tally: Tally id, e: int }
       aggregate Tally persistedAs: eventLog {
@@ -26,7 +25,6 @@ system FactoryLocal {
         create open(e: int) { emit Opened { tally: id, e: e } }
         apply(ev: Opened) { e := ev.e }
       }
-      repository Tallies for Tally
     }
   }
 

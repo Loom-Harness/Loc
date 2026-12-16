@@ -20,13 +20,11 @@ system S {
   subdomain Notes {
     context NotesCtx with scaffoldHandlers {
       aggregate Note with crudish { title: string }
-      repository Notes for Note { }
     }
   }
   subdomain Tasks {
     context TasksCtx with scaffoldHandlers {
       aggregate Task with crudish { name: string }
-      repository Tasks for Task { }
     }
   }
   api NotesApi with scaffoldApi(of: Notes)
@@ -132,7 +130,6 @@ system S {
         status: string
         operation ship(carrier: string) { status := carrier }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

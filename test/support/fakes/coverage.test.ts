@@ -58,7 +58,6 @@ function refusalProbe(sourceType: string, kind: string): string {
         create() { emit Opened { account: id } }
         apply(e: Opened) { }
       }
-      repository Accounts for Account { }
       event Opened { account: Account id }
     }
   }

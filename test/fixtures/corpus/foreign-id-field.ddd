@@ -23,7 +23,6 @@ system Cover {
       aggregate Pol with crudish {
         name: string
       }
-      repository Pols for Pol { }
     }
   }
   subdomain Claims {
@@ -40,10 +39,9 @@ system Cover {
           emit Linked { pol: p }
         }
       }
-      repository Clms for Clm { }
       criterion ClmsByPol(p: Policies.Pol id) of Clm = pol == p
       queryHandler ListByPol(p: Policies.Pol id): Clm[] {
-        let r = Clms.all(ClmsByPol(p))
+        let r = Clm.all(ClmsByPol(p))
         return r
       }
     }

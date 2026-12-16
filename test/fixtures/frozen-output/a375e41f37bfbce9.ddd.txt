@@ -16,40 +16,39 @@ system Shop {
         derived rateUp: decimal = rate.ceil()
         derived amountLo: money = amount.min(amount)
       }
-      repository Products for Product { }
       criterion ProductsByRoundedRate(q: decimal) of Product = this.rate.round(2) == q
       queryHandler ListProductsByRoundedRate(q: decimal): Product[] {
-        let r = Products.all(ProductsByRoundedRate(q))
+        let r = Product.all(ProductsByRoundedRate(q))
         return r
       }
       criterion ProductsByWholeRate(q: decimal) of Product = this.rate.round() == q
       queryHandler ListProductsByWholeRate(q: decimal): Product[] {
-        let r = Products.all(ProductsByWholeRate(q))
+        let r = Product.all(ProductsByWholeRate(q))
         return r
       }
       criterion ProductsByAbsQty(q: int) of Product = this.qty.abs() == q
       queryHandler ListProductsByAbsQty(q: int): Product[] {
-        let r = Products.all(ProductsByAbsQty(q))
+        let r = Product.all(ProductsByAbsQty(q))
         return r
       }
       criterion ProductsByMinCap(cap: money) of Product = this.amount.min(cap) == cap
       queryHandler ListProductsByMinCap(cap: money): Product[] {
-        let r = Products.all(ProductsByMinCap(cap))
+        let r = Product.all(ProductsByMinCap(cap))
         return r
       }
       criterion ProductsByMaxQty(q: int) of Product = this.qty.max(q) == q
       queryHandler ListProductsByMaxQty(q: int): Product[] {
-        let r = Products.all(ProductsByMaxQty(q))
+        let r = Product.all(ProductsByMaxQty(q))
         return r
       }
       criterion ProductsByFloorAmount(q: money) of Product = this.amount.floor() == q
       queryHandler ListProductsByFloorAmount(q: money): Product[] {
-        let r = Products.all(ProductsByFloorAmount(q))
+        let r = Product.all(ProductsByFloorAmount(q))
         return r
       }
       criterion ProductsByCeilRate(q: decimal) of Product = this.rate.ceil() == q
       queryHandler ListProductsByCeilRate(q: decimal): Product[] {
-        let r = Products.all(ProductsByCeilRate(q))
+        let r = Product.all(ProductsByCeilRate(q))
         return r
       }
     }

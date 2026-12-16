@@ -35,7 +35,6 @@ ${authBits}  subdomain Sales {
         operation confirm() { ${gateClause}  status := "confirmed" }
         operation cancel() { status := "cancelled" }
       }
-      repository Customers for Customer { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

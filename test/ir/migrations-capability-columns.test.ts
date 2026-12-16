@@ -27,9 +27,8 @@ system Bank {
   ${opts.tenancy ? tenancyHead : opts.auth ? "user { id: guid }" : ""}
   subdomain Banking {
     context Accounts {
-      ${opts.tenancy ? "aggregate Org with tenantRegistry, crudish { name: string }\n      repository Orgs for Org { }" : ""}
+      ${opts.tenancy ? "aggregate Org with tenantRegistry, crudish { name: string }\n     " : ""}
       aggregate Account ${accountWith} { number: string }
-      repository Accounts for Account { }
     }
   }
   deployable api { platform: node, contexts: [Accounts], port: 3000${opts.tenancy || opts.auth ? ", auth: required" : ""}, serves: none }
@@ -140,8 +139,6 @@ system Shop {
         ${latheKey ? "unique (model)" : ""}
       }
       aggregate Press extends Machine with crudish { model: string }
-      repository Lathes for Lathe { }
-      repository Presses for Press { }
     }
   }
   api FloorApi with scaffoldApi(of: Floor)

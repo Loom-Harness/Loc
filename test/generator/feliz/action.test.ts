@@ -21,7 +21,6 @@ system Storefront {
         active: bool
         operation activate() { ${opBody} active := true }
       }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }
@@ -56,7 +55,6 @@ system S {
   api A with scaffoldApi(of: Sub)
   subdomain Sub { context C with scaffoldHandlers {
     aggregate Product { name: string  active: bool  operation bump(by: int) { active := true } }
-    repository Products for Product { }
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

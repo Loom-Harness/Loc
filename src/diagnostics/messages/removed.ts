@@ -12,6 +12,8 @@ export const segments = ["removed"] as const;
 export const messages = {
   "loom.removed-union-bar": () =>
     "A union of payloads is spelled with `or`: write `payload Result = Ok or Failed`, not `Ok | Failed`.",
+  "loom.removed-repository": (p: { name: string }) =>
+    `There is no \`repository\` declaration: an aggregate is read through its own name. Delete \`repository ${p.name} for …\` and write \`Order.get(id)\`, \`Order.all()\`, \`Order.getBy(code: c)\`.`,
   "loom.removed-valueobject": () => "`valueobject` is spelled `valueObject` (capital O).",
   "loom.removed-backfill-equals": () =>
     "A migration backfill is assigned with `:=`: write `Order.status := <expr>`, not `Order.status = <expr>`.",

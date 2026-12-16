@@ -15,7 +15,6 @@ system Intervals {
         create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }
         apply(r: SweepRan) { firedAt := r.at }
       }
-      repository Sweeps for Sweep { }
     }
   }
   storage pg { type: postgres }

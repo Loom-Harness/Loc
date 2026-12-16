@@ -446,7 +446,6 @@ system SourceMapDemo {
           status := "confirmed"
         }
       }
-      repository Orders for Order { }
     }
   }
 

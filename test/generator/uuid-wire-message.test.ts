@@ -23,8 +23,6 @@ system U {
         owner: Agent id?
         operation assign(agent: Agent id) { owner := agent }
       }
-      repository Agents for Agent { }
-      repository Tickets for Ticket { }
     }
   }
   api A with scaffoldApi(of: D)

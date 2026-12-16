@@ -20,7 +20,6 @@ const SRC = (extra = "") => `
           create open(owner: string) { emit Opened { account: id, owner: owner } }
           apply(e: Opened) { owner := e.owner }
         }
-        repository Accounts for Account
         ${extra}
       }
     }

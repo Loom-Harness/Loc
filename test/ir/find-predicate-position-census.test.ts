@@ -167,7 +167,7 @@ function readOf(find: string): { name: string; members: string } {
     members: [
       `criterion ${name}${params ? `(${params})` : ""} of Order = ${where}`,
       `queryHandler List${name}(${params}): Order[] {`,
-      `  let r = Orders.all(${name}(${args}))`,
+      `  let r = Order.all(${name}(${args}))`,
       `  return r`,
       `}`,
     ].join("\n"),
@@ -188,7 +188,6 @@ function source(platform: string, finds: string): string {
             live:  bool
             flags: Flags
           }
-          repository Orders for Order
 ${finds}
         }
       }

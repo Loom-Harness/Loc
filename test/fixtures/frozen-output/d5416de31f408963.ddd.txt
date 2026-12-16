@@ -12,7 +12,6 @@
               price: Price
               derived display: string = sku
             }
-            repository Products for Product { }
           }
         }
         api DemoApi with scaffoldApi(of: M)

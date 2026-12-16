@@ -54,7 +54,6 @@ system ExternShowcase {
         }
       }
 
-      repository Orders for Order { }
       criterion OrdersDraft of Order = this.status == Draft
 
       // Workflows can drive a parameterless extern op — the generator
@@ -62,7 +61,7 @@ system ExternShowcase {
       // dance the auto HTTP route does.
       workflow confirmOrder {
         create(orderId: Order id) {
-          let order = Orders.get(orderId)
+          let order = Order.get(orderId)
           order.confirm()
         }
       }

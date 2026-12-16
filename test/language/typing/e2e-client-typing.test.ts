@@ -43,15 +43,12 @@ const sys = (body: string) => `system S {
         operation settle(): int or Unsettled { return 1 }
         operation close() { status := Closed }
       }
-      repository Orders for Order
-      repository Customers for Customer
-      repository WorkOrders for WorkOrder
       projection Totals { orders: int  revenue: money  from Order as o  select orders = count, revenue = sum(o.total) }
       workflow Checkout {
         order: Order id
-        create(o: Order id): Order or Unsettled { order := o  return Orders.get(o) }
+        create(o: Order id): Order or Unsettled { order := o  return Order.get(o) }
       }
-      queryHandler ByCode(code: string): Order { let o = Orders.get(code)  return o }
+      queryHandler ByCode(code: string): Order { let o = Order.get(code)  return o }
     }
   }
   api A with scaffoldApi(of: D) { route GET "/by-code/{code}" -> Sales.ByCode }
@@ -198,14 +195,14 @@ describe("the rest of the e2e api client's surface", () => {
   it("a routed handler answers even when its context slugs like an aggregate", async () => {
     const src = sys(`let r = api.sales.byCode("A")  let c = r.code`).replace(
       "context Sales {",
-      "context Sales {\n      aggregate Sale with crudish { n: int }\n      repository SalesRepo for Sale",
+      "context Sales {\n      aggregate Sale with crudish { n: int }\n     ",
     );
     expect(await typeOfText(src, "r.code")).toBe("p:string");
   });
 
   it("a workflow run with no declared result answers nothing", async () => {
     const src = sys(`let r = api.checkout.run({ o: "x" })`).replace(
-      "create(o: Order id): Order or Unsettled { order := o  return Orders.get(o) }",
+      "create(o: Order id): Order or Unsettled { order := o  return Order.get(o) }",
       "create(o: Order id) { order := o }",
     );
     expect(await typeOfText(src, `api.checkout.run({ o: "x" })`)).toBe("never");
@@ -260,7 +257,7 @@ describe("e2e request bodies the client sends positionally or through a named cr
         create open(owner: string) { emit Opened { ledger: id, owner: owner } }
         apply(e: Opened) { owner := e.owner }
       }
-      repository Ledgers for Ledger`,
+     `,
     );
     expect(await typeOfText(src, `{ owner: "alice" }`)).toBe("rec:__Request__");
   });

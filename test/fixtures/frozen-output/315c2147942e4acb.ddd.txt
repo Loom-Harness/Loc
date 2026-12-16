@@ -22,7 +22,6 @@ system S {
           count := count + 1
         }
       }
-      repository Notes for Note { }
     }
   }
   api A with scaffoldApi(of: O)

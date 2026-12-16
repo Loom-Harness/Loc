@@ -73,7 +73,6 @@ describe("Hono ERP-bundle generator regressions", () => {
           balance: Cost
           create(balance: Cost) { balance := balance }
         }
-        repository Entries for Entry { }
       }
     `);
     const vo = nodeFile(files, "domain/value-objects.ts") ?? "";
@@ -106,7 +105,6 @@ describe("Hono ERP-bundle generator regressions", () => {
             probability := probability
           }
         }
-        repository Deals for Deal { }
       }
     `);
     const vo = nodeFile(files, "domain/value-objects.ts") ?? "";
@@ -122,7 +120,6 @@ describe("Hono ERP-bundle generator regressions", () => {
           balance: money
           create(balance: money) { balance := balance }
         }
-        repository Ledgers for Ledger { }
       }
     `);
     const events = nodeFile(files, "domain/events.ts") ?? "";
@@ -153,7 +150,6 @@ describe("Hono ERP-bundle generator regressions", () => {
             expect(o.reference).toBe("R1")
           }
         }
-        repository Orders for Order { }
       }
     `);
     const test = nodeFile(files, "domain/order.test.ts") ?? "";
@@ -185,7 +181,6 @@ describe("Hono ERP-bundle generator regressions", () => {
             aggregate PersonContact extends Contact with crudish {
               firstName: string
             }
-            repository PersonContacts for PersonContact { }
           }
         }
         storage primary { type: postgres }
@@ -224,9 +219,6 @@ describe("Hono ERP-bundle generator regressions", () => {
             aggregate Car extends Product { price: Cost }
             aggregate Bike extends Product { note: string }
             aggregate Depot { anchor: Product id }
-            repository Cars for Car { }
-            repository Bikes for Bike { }
-            repository Depots for Depot { }
           }
         }
         storage primary { type: postgres }

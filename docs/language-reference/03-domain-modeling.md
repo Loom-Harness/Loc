@@ -864,17 +864,16 @@ context Orders {
     reference: string
     operation close() { reference := reference + "-closed" }
   }
-  repository Orders for Order { }
   command  CloseOrder    { orderId: Order id }
   response OrderResponse { reference: string }
 
   commandHandler CloseOrder(cmd: CloseOrder): OrderResponse {
-    let o = Orders.get(cmd.orderId)
+    let o = Order.get(cmd.orderId)
     o.close()
     return o
   }
   queryHandler GetOrder(orderId: Order id): OrderResponse {
-    let o = Orders.get(orderId)
+    let o = Order.get(orderId)
     return o
   }
 }

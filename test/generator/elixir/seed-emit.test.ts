@@ -30,7 +30,6 @@ const SEEDED = `system SeedSys {
         tier: Tier
         invariant size >= 0
       }
-      repository Parts for Part { }
       seed default {
         Part { name: "Alpha", size: 1, tier: Free }
         Part { name: "Beta", size: 2, tier: Pro }
@@ -95,7 +94,6 @@ describe("elixir/vanilla generator — first-boot seeding", () => {
           create open(owner: string) { emit Opened { account: id, owner: owner } }
           apply(e: Opened) { owner := e.owner  balance := 0 }
         }
-        repository Accounts for Account { }
         seed default { Account { owner: "seeded-alice" } }
       } }
       api A with scaffoldApi(of: Bank)

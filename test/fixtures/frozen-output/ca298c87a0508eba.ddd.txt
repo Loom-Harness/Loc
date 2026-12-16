@@ -4,7 +4,7 @@
 //
 // `Rack` is referenced by `Book` through `Rack id`, a foreign key emitted
 // `ON DELETE RESTRICT`.  `DELETE /racks/{id}` runs the handler body
-// `let o = Racks.get(id)  Racks.remove(o)`; deleting a rack a book still
+// `let o = Rack.get(id)  Rack.remove(o)`; deleting a rack a book still
 // names answers 409 `problem.referenced-in-use` exactly as the derived route
 // does, and deleting a rack nothing names answers 204.
 system ReferencedDeleteScaffolded {
@@ -16,7 +16,6 @@ system ReferencedDeleteScaffolded {
         destroy { }
       }
 
-      repository Racks for Rack { }
 
       aggregate Book {
         title: string
@@ -25,7 +24,6 @@ system ReferencedDeleteScaffolded {
         destroy { }
       }
 
-      repository Books for Book { }
 
       // A workflow that sends the scaffolded destroy record: its route answers
       // the handler's still-referenced refusal as the handler's own route does.

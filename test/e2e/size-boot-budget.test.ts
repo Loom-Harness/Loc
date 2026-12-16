@@ -57,8 +57,6 @@ const DOMAIN = `
         total: money
         placed: datetime
       }
-      repository Customers for Customer { }
-      repository OrderRepo for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

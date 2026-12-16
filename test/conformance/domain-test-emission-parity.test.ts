@@ -54,7 +54,6 @@ system S {
           expect(o.status).toBe("confirmed")
         }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: Sales)

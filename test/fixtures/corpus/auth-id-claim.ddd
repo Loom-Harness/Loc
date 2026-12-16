@@ -51,7 +51,6 @@ system Storefront {
         name: string
         active: bool
       }
-      repository Customers for Customer { }
     }
   }
   storage primary { type: postgres }

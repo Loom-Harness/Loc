@@ -39,8 +39,6 @@ context Roster with scaffoldHandlers {
     derived display: string = name
   }
 
-  repository Trainers for Trainer { }
-  repository Pokemons for Pokemon { }
   criterion TrainersHoldingInParty(pokemon: Pokemon id) of Trainer = this.party.contains(pokemon)
 }
 }

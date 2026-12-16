@@ -49,7 +49,6 @@ system Shop {
         create(code: string, status: string, total: Cost) { }
         operation reprice(newTotal: Cost) { total := newTotal }
       }
-      repository Orders for Order { }
       criterion OrdersByStatus(status: string) of Order = this.status == status
     }
   }

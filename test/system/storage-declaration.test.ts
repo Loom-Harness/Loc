@@ -37,7 +37,6 @@ const SALES_DOMAIN = `
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Customer { name: string }
-      repository Customers for Customer { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

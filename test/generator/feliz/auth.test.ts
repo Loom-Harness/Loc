@@ -16,7 +16,6 @@ system Secure {
   subdomain Catalog {
     context Cat with scaffoldHandlers {
       aggregate Product with crudish { name: string  price: money }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }

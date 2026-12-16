@@ -18,7 +18,6 @@ system Shop {
       enum Status { Draft, InReview }
       valueObject Address { street: string }
       aggregate Product with crudish { name: string  status: Status  home: Address }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }

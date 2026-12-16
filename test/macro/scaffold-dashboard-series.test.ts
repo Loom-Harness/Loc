@@ -21,7 +21,7 @@ async function projections(body: string) {
   const { model } = await parseString(
     `system S { subdomain D { context Orders with scaffoldDashboard {
       ${body}
-      repository Orders for Order { } } } }`,
+      } } }`,
     { validate: false },
   );
   const loom = enrichLoomModel(lowerModel(model));

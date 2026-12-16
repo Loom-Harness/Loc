@@ -41,7 +41,6 @@ system P {
   subdomain D {
     context C with scaffoldHandlers {
 ${opts.agg ?? AGG}
-      repository Docs for Doc { }
     }
   }
   api A with scaffoldApi(of: D)
@@ -91,7 +90,6 @@ system P {
   subdomain D {
     context C with scaffoldHandlers {
       aggregate Doc { title: string }
-      repository Docs for Doc
       policy { read Doc requires currentUser.role == "editor" }
     }
   }

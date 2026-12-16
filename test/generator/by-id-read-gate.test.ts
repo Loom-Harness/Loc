@@ -33,7 +33,6 @@ const system = (platform: string, aggMods = "", gate = "") => `system Shop {
         ${aggMods ? "create(code: string) { emit OrderOpened { code: code } }\n        apply(e: OrderOpened) { code := e.code }" : ""}
       }
       ${aggMods ? "event OrderOpened { code: string }" : ""}
-      repository Orders for Order
       ${gate ? `policy { read Order ${gate} }` : ""}
     }
   }

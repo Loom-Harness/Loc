@@ -38,7 +38,6 @@ system EnumRef {
         title: string
         vis: Visibility
       }
-      repository Docs for Doc { }
     }
   }
   api OpsApi with scaffoldApi(of: Ops)

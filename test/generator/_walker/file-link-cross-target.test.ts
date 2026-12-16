@@ -34,7 +34,6 @@ const scaffoldFileSystem = (frontend: string): string => `
           blob: File
           thumbnail: File?
         }
-        repository Attachments for Attachment { }
       }
     }
     ui Web with scaffold(subdomains: [Media]) { ${isFeliz(frontend) ? "" : `framework: ${frontend} `}}
@@ -62,7 +61,6 @@ const phoenixFileSystem = (): string => `
           blob: File
           thumbnail: File?
         }
-        repository Attachments for Attachment { }
       }
     }
     ui Web with scaffold(subdomains: [Media]) { }

@@ -64,7 +64,6 @@ const DOMAIN = `
           name: string
           operation approve() { }
         }
-        repository Docs for Doc { }
       }
     }
     api DemoApi with scaffoldApi(of: S)`;

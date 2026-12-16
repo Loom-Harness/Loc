@@ -20,11 +20,10 @@ system Shop {
         }
         operation cancel() { code := "x" }
       }
-      repository Orders for Order { }
 
       // Single-entity return → `schema: OrderResponse` + `import { OrderResponse }`.
       queryHandler GetOrder(orderId: Order id): Order {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o
       }
       // Scalar return → keeps `z.unknown()` (body is `0 as unknown`).
@@ -33,7 +32,7 @@ system Shop {
       }
       // Id return → keeps `z.unknown()` (body is `o.id as unknown`).
       commandHandler CancelOrderById(orderId: Order id): Order id {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         o.cancel()
         return o.id
       }

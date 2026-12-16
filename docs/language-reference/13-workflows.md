@@ -598,11 +598,10 @@ end
 A `let` over a `T?` read, read behind its guard:
 
 ```ddd
-repository Orders for Order
 criterion ByCode(c: string) of Order = this.code == c
 workflow Labeller {
   create(c: string) {
-    let o = Orders.find(ByCode(c))
+    let o = Order.find(ByCode(c))
     let text = o != null ? o.status : "missing"
     let n = Note.create(text: text)
   }

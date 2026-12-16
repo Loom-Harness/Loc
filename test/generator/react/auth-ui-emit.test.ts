@@ -18,7 +18,6 @@ system Helpdesk {
   subdomain Support {
     context Tickets with scaffoldHandlers {
       aggregate Ticket with crudish { subject: string }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }

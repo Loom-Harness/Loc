@@ -40,7 +40,6 @@ system DocReadOrder {
       aggregate Thing shape: document, with crudish {
         title: string
       }
-      repository Things for Thing { }
 
       // The per-row arm over the document source: one row out per source row,
       // so the projection's row order IS the source read's order.

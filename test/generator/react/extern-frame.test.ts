@@ -23,7 +23,7 @@ const cli = path.join(here, "..", "..", "..", "bin", "cli.js");
 
 const source = (opts: { uiFrame?: string } = {}): string => `
 system Shop {
-  subdomain Catalog { context Items with scaffoldHandlers { aggregate Item with crudish { name: string } repository Rows for Item } }
+  subdomain Catalog { context Items with scaffoldHandlers { aggregate Item with crudish { name: string } } }
   api ShopApi with scaffoldApi(of: Catalog)
   ui Web {
     ${opts.uiFrame ?? 'frame: Frame { banner: { start: Text { "Shop" } } }'}

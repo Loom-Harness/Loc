@@ -34,7 +34,6 @@ system S {
           requires currentUser.role == "admin"
         }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: M)

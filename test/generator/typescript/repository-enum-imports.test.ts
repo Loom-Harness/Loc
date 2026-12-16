@@ -38,7 +38,6 @@ context C {
     create open(kind: Kind) { emit Opened { account: id, kind: kind } }
     apply(e: Opened) { n := 1 }
   }
-  repository Accounts for Account { }
 }`);
     const repo = out.get("c/account.repository.ts") ?? "";
     expect(valueObjectsImport(repo)).toMatch(/\bKind\b/);

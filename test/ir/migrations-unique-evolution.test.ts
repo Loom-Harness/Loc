@@ -36,7 +36,6 @@ system Bank {
         holder: string
         unique (number)
       }
-      repository Accounts for Account { }
     }
   }
   deployable api { platform: node, contexts: [Accounts], port: 3000, serves: none }

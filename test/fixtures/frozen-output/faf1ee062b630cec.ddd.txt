@@ -8,7 +8,6 @@ system Shop {
         function isMutable(): bool = true
         operation confirm() { precondition isMutable()  status := "Confirmed" }
       }
-      repository Orders for Order { }
     }
   }
   ui WebApp with scaffold(subdomains: [Sales]) { api Shop: ShopApi }

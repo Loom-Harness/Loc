@@ -29,11 +29,9 @@ system X {
   subdomain S {
     context A {
       aggregate WorkOrder with crudish { name: string  derived display: string = name }
-      repository WorkOrders for WorkOrder { }
     }
     context B {
       aggregate Bar with crudish { tag: string  derived display: string = tag }
-      repository Bars for Bar { }
     }
   }
   storage p { type: postgres }

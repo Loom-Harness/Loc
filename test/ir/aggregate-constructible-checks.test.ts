@@ -42,9 +42,8 @@ describe("loom.aggregate-not-constructible", () => {
     expect(
       await flagged(`
     aggregate Claim with crudish { reference: string }
-    repository Claims for Claim { }
     aggregate Policy { code: string }
-    repository Policies for Policy { }`),
+   `),
     ).toEqual(["Policy"]);
   });
 
@@ -61,7 +60,7 @@ describe("loom.aggregate-not-constructible", () => {
       code: string
       create open(c: string) { code := c }
     }
-    repository Policies for Policy { }`),
+   `),
     ).toEqual([]);
   });
 
@@ -69,7 +68,6 @@ describe("loom.aggregate-not-constructible", () => {
     expect(
       await flagged(`
     aggregate Policy { code: string }
-    repository Policies for Policy { }
     workflow issue {
       create(code: string) {
         let p = Policy.create(code: code)
@@ -84,13 +82,11 @@ describe("loom.aggregate-not-constructible", () => {
     expect(
       await flagged(`
     aggregate Claim with crudish { reference: string  code: string }
-    repository Claims for Claim { }
     criterion Open of Claim = code == "open"
     aggregate Policy { code: string }
-    repository Policies for Policy { }
     workflow issue {
       create(code: string) {
-        if let c = Claims.find(Open) {
+        if let c = Claim.find(Open) {
           let p = Policy.create(code: code)
         }
       }
@@ -102,7 +98,6 @@ describe("loom.aggregate-not-constructible", () => {
     expect(
       await flagged(`
     aggregate Policy { code: string }
-    repository Policies for Policy { }
     commandHandler Issue(code: string): string {
       let p = Policy.create(code: code)
       return code
@@ -117,7 +112,7 @@ describe("loom.aggregate-not-constructible", () => {
       code: string
       apply(e: Opened) { code := "opened" }
     }
-    repository Policies for Policy { }`),
+   `),
     ).toEqual([]);
   });
 
@@ -125,7 +120,6 @@ describe("loom.aggregate-not-constructible", () => {
     expect(
       await flagged(`
     aggregate Policy { code: string }
-    repository Policies for Policy { }
     seed defaults { Policy { code: "STD" } }`),
     ).toEqual([]);
   });

@@ -40,7 +40,6 @@ system Kernel {
           emit Rerouted { shipment: id, route: to }
         }
       }
-      repository Shipments for Shipment { }
       event Rerouted { shipment: Shipment id, route: Outer }
       channel Moves {
         carries: Rerouted

@@ -27,7 +27,6 @@ system R {
     context A {
       published enum Kind { Fire, Theft }
       aggregate Pol with crudish { name: string derived display: string = name }
-      repository Pols for Pol { }
     }
     context B {
       aggregate Clm with crudish {
@@ -36,10 +35,9 @@ system R {
         derived display: string = title
         test "pos" { let c = Clm.create(kind: Fire, title: "abc")  expect(c.kind).toBe(Fire) }
       }
-      repository Clms for Clm
       criterion ClmsByKind(k: A.Kind) of Clm = this.kind == k
       queryHandler ListClmsByKind(k: A.Kind): Clm[] {
-        let r = Clms.all(ClmsByKind(k))
+        let r = Clm.all(ClmsByKind(k))
         return r
       }
       event Opened { clm: Clm id, title: string }

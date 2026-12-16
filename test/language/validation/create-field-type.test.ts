@@ -133,9 +133,6 @@ context C {
   aggregate A with crudish { code: string  derived display: string = code }
   aggregate B with crudish { label: string  derived display: string = label }
   aggregate R with crudish { a: A id  n: int  at: datetime  ref: guid }
-  repository As for A { }
-  repository Bs for B { }
-  repository Rs for R { }
   workflow W {
     create(aid: A id, bid: B id, s: string) {
       ${call}

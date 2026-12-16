@@ -27,7 +27,6 @@ system Inventory {
           quantity := quantity + 1
         }
       }
-      repository Items for Item { }
     }
   }
   api InventoryApi with scaffoldApi(of: Ops)

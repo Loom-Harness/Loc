@@ -19,11 +19,10 @@ system WorkflowSendStart {
           bal := bal + n
         }
       }
-      repository Accounts for Account { }
 
       command Credit { acct: Account id, n: int }
       commandHandler CreditHandler(cmd: Credit) {
-        let a = Accounts.get(cmd.acct)
+        let a = Account.get(cmd.acct)
         a.credit(cmd.n)
       }
 

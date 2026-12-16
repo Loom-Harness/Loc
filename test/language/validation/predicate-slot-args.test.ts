@@ -20,8 +20,6 @@ system Demo {
         qty: int
         ${members}
       }
-      repository Orders for Order {
-      }
     }
   }
   storage primary { type: postgres }
@@ -61,7 +59,6 @@ system Demo {
       criterion InRegion(r: string) of Order = region == r
       criterion Domestic of Order = InRegion(5)
       aggregate Order with crudish { region: string }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }
@@ -83,7 +80,6 @@ system Demo {
       criterion InRegion(r: string) of Order = region == r
       criterion Domestic of Order = InRegion("EU")
       aggregate Order with crudish { region: string }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }
@@ -123,7 +119,6 @@ system Demo {
     context C {
       criterion InRegion(r: string) of Order = region == r
       aggregate Order with crudish { region: string  qty: int }
-      repository Orders for Order { }
       projection Regional {
         qty: int
         from Order

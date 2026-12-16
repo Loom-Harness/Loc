@@ -9,14 +9,12 @@ system Shop {
         derived withTax: int = subtotal + subtotal
         derived label: string = "n=" + withTax
       }
-      repository Orders for Order { }
       aggregate Coupon with crudish {
         code: string
         pct: int
         derived doubled: int = pct + pct
         derived shout: string = code + doubled
       }
-      repository Coupons for Coupon { }
     }
   }
   api OrderingApi with scaffoldApi(of: Sales)

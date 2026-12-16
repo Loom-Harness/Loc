@@ -76,7 +76,7 @@ const AGG = `aggregate Order {
         tags: string[]
         derived total: money = unitPrice * qty
       }
-      repository Orders for Order { }`;
+     `;
 
 const errorsFor = async (source: string): Promise<string[]> => {
   const { model } = await parseString(source);

@@ -56,7 +56,6 @@ system Nav {
   subdomain S {
     context Ops with scaffoldHandlers {
       aggregate Item { name: string }
-      repository Items for Item { }
     }
   }
   ui App {
@@ -89,7 +88,6 @@ system Nav {
   subdomain S {
     context Ops with scaffoldHandlers {
       aggregate Item { name: string }
-      repository Items for Item { }
     }
   }
   ui App {
@@ -197,7 +195,6 @@ system NavShadow {
   subdomain S {
     context Ops with scaffoldHandlers {
       aggregate Item { name: string }
-      repository Items for Item { }
     }
   }
   ui App {

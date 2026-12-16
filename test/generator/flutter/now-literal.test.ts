@@ -33,7 +33,6 @@ const sys = (page: string) => `
 system Sched {
   subdomain S { context Shop with scaffoldHandlers {
     aggregate Product { name: string }
-    repository Products for Product { }
   } }
   ui MobileApp {
     framework: flutter

@@ -59,7 +59,6 @@ const rowModalSystem = (framework: string): string => `
           }
           derived display: string = code
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -144,7 +143,6 @@ describe("the sibling shape that MUST keep working — a single-record data bind
             operation confirm(note: string) { confirmed := true }
             derived display: string = code
           }
-          repository Orders for Order { }
         }
       }
       api SalesApi with scaffoldApi(of: Sales)

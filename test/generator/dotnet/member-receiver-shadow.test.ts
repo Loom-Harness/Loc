@@ -211,7 +211,6 @@ system S {
           n := Pricing.quote(n)
         }
       }
-      repository Probes for Probe { }
     }
   }
   storage pg { type: postgres }

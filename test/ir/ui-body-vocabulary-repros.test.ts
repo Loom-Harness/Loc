@@ -23,7 +23,7 @@ function onePage(frontend: string, page: string, repo = "", extraUi = ""): strin
 system S {
   subdomain M { context Sales with scaffoldHandlers {
     aggregate Thing with crudish { name: string  qty: int }
-    repository Things for Thing { ${repo} }
+    ${repo}
   } }
   api SApi with scaffoldApi(of: M)
   ui WebApp {

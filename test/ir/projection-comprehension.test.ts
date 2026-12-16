@@ -30,8 +30,6 @@ system Shop {
         status: OrderStatus  placedAt: datetime  customerId: Customer id  lineCount: int  total: money
         create() {}
       }
-      repository Orders for Order {}
-      repository Customers for Customer {}
       criterion InRegion(region: string) of Order as o = o.region == region
       ${body}
     }
@@ -148,8 +146,6 @@ system S {
       aggregate Customer { name: string }
       aggregate Order { status: OrderStatus  customerId: Customer id  lineCount: int
         create() {} }
-      repository Orders for Order { }
-      repository Customers for Customer { }
       criterion IsConfirmed of Order = status == Confirmed
       projection OrdersView keyed by orderId {
         orderId: Order id  lineCount: int  customerName: string

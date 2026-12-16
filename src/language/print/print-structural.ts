@@ -725,7 +725,10 @@ function printMenuLink(node: MenuLink): string {
 
 function printBoundedContext(node: BoundedContext): string {
   return declBlock(`context ${node.name}${printWithClause(node.withClause)}`, () =>
-    node.members.map((m) => printContextMember(m)),
+    // a synthesized repository (no source text) is not part of the written model
+    node.members
+      .filter((m) => !(m.$type === "Repository" && !m.$cstNode))
+      .map((m) => printContextMember(m)),
   );
 }
 

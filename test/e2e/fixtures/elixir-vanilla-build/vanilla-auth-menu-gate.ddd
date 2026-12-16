@@ -16,7 +16,6 @@ system Helpdesk {
         subject: string
         open: bool
       }
-      repository Tickets for Ticket { }
     }
   }
 

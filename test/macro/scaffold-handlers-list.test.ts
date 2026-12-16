@@ -16,14 +16,12 @@ const SRC = `
     subdomain Sales {
       context Ordering with scaffoldHandlers {
         aggregate Order { status: string  operation cancel() { status := "cancelled" } }
-        repository Orders for Order { }
         event Posted { ledger: Ledger id  amount: int }
         aggregate Ledger persistedAs: eventLog {
           total: int
           create(amount: int) { emit Posted { ledger: id, amount: amount } }
           apply(e: Posted) { total := e.amount }
         }
-        repository Ledgers for Ledger { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

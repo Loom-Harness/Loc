@@ -35,9 +35,7 @@ const DOMAIN = `
         operation rename(n: string) { name := n }
         operation touch(m: string) { name := m }
       }
-      repository Items for Item { }
       aggregate Note { text: string }
-      repository Notes for Note { }
       workflow makeItem { create(name: string) { let i = Item.create(name: name) } }
       workflow otherItem { create(name: string) { let i = Item.create(name: name) } }
     }

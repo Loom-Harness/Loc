@@ -54,7 +54,6 @@ system FnDemo {
           expect(o.passed()).toBe(true)
         }
       }
-      repository Orders for Order { }
     }
   }
   api OrderApi with scaffoldApi(of: Sales)

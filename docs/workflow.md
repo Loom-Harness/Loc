@@ -34,8 +34,6 @@ context Sales {
     placedAt: datetime
   }
 
-  repository Customers for Customer { }
-  repository Orders for Order { }
 
   event OrderPlaced { order: Order id, at: datetime }
 
@@ -43,7 +41,7 @@ context Sales {
   // commit together in one short transaction.
   workflow placeOrder {
     create(customerId: Customer id, placedAt: datetime) {
-      let customer = Customers.get(customerId)
+      let customer = Customer.get(customerId)
       let order = Order.create(
         customerId: customerId,
         status: Draft,
@@ -57,8 +55,8 @@ context Sales {
   workflow transferCredit transactional {
     create(src: Customer id, dst: Customer id, amount: decimal) {
       precondition amount > 0
-      let source = Customers.get(src)
-      let target = Customers.get(dst)
+      let source = Customer.get(src)
+      let target = Customer.get(dst)
       source.deductCredit(amount)
       target.addCredit(amount)
     }
@@ -153,7 +151,6 @@ repositories:
 
 ```ddd
 aggregate TechReplica { tech: Technician id immutable  unique (tech)  skills: string[] }
-repository TechReplicas for TechReplica { }
 criterion ForTech(t: Technician id) of TechReplica = tech == t
 
 workflow replicateTechs {
@@ -162,7 +159,7 @@ workflow replicateTechs {
 }
 workflow assign {
   create(workOrderId: WorkOrder id, assignTo: Technician id) {
-    if let t = TechReplicas.find(ForTech(assignTo)) { … } else { precondition unknownTechnician: false }
+    if let t = TechReplica.find(ForTech(assignTo)) { … } else { precondition unknownTechnician: false }
   }
 }
 ```
@@ -713,7 +710,7 @@ delete is written only at the end:
 workflow DeleteThenRead {
   create(o: Order id) {
     let gone = Orders.get(o)
-    Orders.remove(gone)                                  // staged
+    Order.remove(gone)                                  // staged
     if let back = Orders.find(o) { back.boom() }         // absent: never runs
   }
 }

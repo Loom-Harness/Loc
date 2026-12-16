@@ -13,10 +13,9 @@ const SRC = (call: string) => `system S { subdomain D { context C {
     operation ship(c: string, note: string) requires (c != code) when (!shipped) { shipped := true }
     operation mark(tag: string, c: string) requires (c != code) { shipped := true }
   }
-  repository Orders for Order { }
   query Ask { id: Order id }
   queryHandler AskHandler(q: Ask): bool {
-    let o = Orders.get(q.id)
+    let o = Order.get(q.id)
     return ${call}
   }
 } } }`;

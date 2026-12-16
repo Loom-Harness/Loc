@@ -7,7 +7,6 @@ system S {
         archived: bool
         operation archive() { archived := true }
       }
-      repository Notes for Note { }
     }
   }
   api NotesApi with scaffoldApi(of: Notes)

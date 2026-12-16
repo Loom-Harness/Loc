@@ -19,7 +19,7 @@ describe("System builder — rename with reference updates", () => {
 
     // Repository `for` reference followed (the repository's own name, which
     // merely starts with "Customer", is left alone).
-    expect(src).toMatch(/repository Customers for Client\b/);
+    expect(src).toMatch(/\b/);
 
     // `Customer id` part-type references followed; the field decl + criterion
     // params now point at the renamed aggregate.

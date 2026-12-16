@@ -55,7 +55,6 @@ system S {
         big: long
         label: string
       }
-      repository Orders for Order
       criterion ByQty(qty: int) of Order = this.qty == qty
     }
   }

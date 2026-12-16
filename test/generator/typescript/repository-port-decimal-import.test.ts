@@ -17,10 +17,9 @@ system Shop {
         name: string
         price: money
       }
-      repository Products for Product { }
       criterion ProductsByFloorPrice(whole: money) of Product = this.price.floor() == whole
       queryHandler ListByFloorPrice(whole: money): Product[] {
-        let r = Products.all(ProductsByFloorPrice(whole))
+        let r = Product.all(ProductsByFloorPrice(whole))
         return r
       }
     }

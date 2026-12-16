@@ -13,7 +13,7 @@
 // instantiates the repository or awaits the call, and every backend renders the
 // unresolved receiver VERBATIM.
 //
-// The give-away is the SAME-CONTEXT sibling `let wo = WorkOrders.get(...)`
+// The give-away is the SAME-CONTEXT sibling `let wo = WorkOrder.get(...)`
 // in the same body, two lines down: it lowers to a real `repo-let`, gets its
 // repository constructed and its call awaited.  The two lines sit next to each
 // other in the emitted file, one correct and one dangling.
@@ -48,18 +48,16 @@ system CrossContextTest {
   subdomain Core {
     context Directory with scaffoldHandlers {
       aggregate Technician with crudish { skills: string[] }
-      repository Technicians for Technician { }
     }
     context Dispatch with scaffoldHandlers {
       aggregate WorkOrder with crudish {
         status: string
         operation assign() { status := "Assigned" }
       }
-      repository WorkOrders for WorkOrder { }
       workflow scheduleWorkOrder transactional {
         create(workOrderId: WorkOrder id, assignTo: Directory.Technician id) {
-          let tech = Technicians.get(assignTo)
-          let wo = WorkOrders.get(workOrderId)
+          let tech = Technician.get(assignTo)
+          let wo = WorkOrder.get(workOrderId)
           precondition tech.skills.count > 0
           wo.assign()
         }

@@ -24,9 +24,7 @@ system InvApp {
       aggregate Product with crudish {
 ${aggBody}
       }
-      repository Products for Product { }
       aggregate Other { label: string }
-      repository Others for Other { }
     }
   }
   storage db { type: postgres }

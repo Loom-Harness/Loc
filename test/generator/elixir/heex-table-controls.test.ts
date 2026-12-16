@@ -28,7 +28,6 @@ system Shop {
         name: string
         derived display: string = sku
       }
-      repository Products for Product
     }
   }
   api ShopApi with scaffoldApi(of: M)
@@ -52,7 +51,6 @@ system Shop {
         sku: string
         derived display: string = sku
       }
-      repository Products for Product
     }
   }
   api ShopApi with scaffoldApi(of: M)
@@ -96,7 +94,6 @@ system Sales {
         qty: int
         derived display: string = code
       }
-      repository Orders for Order
     }
   }
   api SalesApi with scaffoldApi(of: M)

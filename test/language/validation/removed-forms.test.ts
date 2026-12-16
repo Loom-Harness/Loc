@@ -88,3 +88,24 @@ describe("removed forms", () => {
     expect(codes(next.diagnostics)).not.toContain("loom.removed-union-bar");
   });
 });
+
+describe("removed `repository` declaration", () => {
+  const src = (decl: string): string => `
+    system S { subdomain M { context C {
+      aggregate Order { code: string  unique (code) }
+      ${decl}
+      workflow W { create() { let o = Order.getBy(code: "a") } }
+    } } }
+  `;
+  it("is refused with the aggregate-name read spelling named", async () => {
+    const { diagnostics } = await parseString(src("repository Orders for Order"));
+    const d = diagnostics.find((x) => x.code === "loom.removed-repository");
+    expect(d?.message).toContain("Order.get(id)");
+  });
+
+  it("an aggregate is read through its own name with no declaration", async () => {
+    const { diagnostics } = await parseString(src(""));
+    expect(codes(diagnostics)).not.toContain("loom.removed-repository");
+    expect(codes(diagnostics)).not.toContain("loom.repository-unknown");
+  });
+});

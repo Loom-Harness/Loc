@@ -50,7 +50,6 @@ const SOURCE = `system M {
       aggregate Lease with crudish, ${MACRO}(ratePct: 7) {
         monthlyRent: money
       }
-      repository Leases for Lease { }
     }
   }
 }

@@ -23,15 +23,14 @@ system S {
       credit: int
       operation add(n: int) { credit := credit + n  emit Credited { customer: id } }
     }
-    repository Customers for Customer
     workflow ser transactional(serializable) {
-      create(c: Customer id) { let x = Customers.get(c)  x.add(1) }
+      create(c: Customer id) { let x = Customer.get(c)  x.add(1) }
     }
     workflow dflt transactional {
-      create(c: Customer id) { let x = Customers.get(c)  x.add(1) }
+      create(c: Customer id) { let x = Customer.get(c)  x.add(1) }
     }
     workflow plain {
-      create(c: Customer id) { let x = Customers.get(c)  x.add(1) }
+      create(c: Customer id) { let x = Customer.get(c)  x.add(1) }
     }
   } }
   storage pg { type: postgres }
@@ -107,9 +106,8 @@ describe("stepTransaction", () => {
 system S {
   subdomain M { context C {
     aggregate A with crudish { n: int }
-    repository As for A
     command Bump { a: A id }
-    commandHandler BumpHandler(cmd: Bump) { let x = As.get(cmd.a)  x.n := x.n + 1  As.save(x) }
+    commandHandler BumpHandler(cmd: Bump) { let x = A.get(cmd.a)  x.n := x.n + 1  As.save(x) }
     workflow w {
       create(a: A id) {
         send Bump { a: a }

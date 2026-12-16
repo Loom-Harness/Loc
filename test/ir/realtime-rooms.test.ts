@@ -44,7 +44,6 @@ system RelayGate {
   subdomain Sales {
     context Orders {
       aggregate Order { status: string }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
@@ -52,7 +51,6 @@ system RelayGate {
   subdomain Reporting {
     context Reports with scaffoldHandlers {
       aggregate Report { title: string }
-      repository Reports for Report { }
     }
   }
   storage primary { type: postgres }${opts.bindChannel ? "\n  storage broker { type: kafka }" : ""}
@@ -118,7 +116,6 @@ system TenantRt {
   subdomain Core {
     context Fulfillment with scaffoldHandlers {
       aggregate Order with tenantOwned, crudish { status: string }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
@@ -175,12 +172,10 @@ system Classify {
         // Carries no id reference at all — the fail-open case.
         operation remind() { emit ReminderSent { note: number } }
       }
-      repository Invoices for Invoice { }
       aggregate Plan crossTenant with crudish {
         title: string
         operation publish() { emit PlanPublished { title: title } }
       }
-      repository Plans for Plan { }
       event InvoiceIssued { invoice: Invoice id }
       event ReminderSent { note: string }
       event PlanPublished { title: string }

@@ -19,20 +19,17 @@ system S {
         subject: string
         operation resolve() { emit TicketResolved { ticket: id, subject: subject } }
       }
-      repository Tickets for Ticket { }
       event TicketResolved { ticket: Ticket id, subject: string }
       aggregate Survey {
         ticket: Ticket id
         note: string
         create(ticket: Ticket id, note: string) { }
       }
-      repository Surveys for Survey { }
       aggregate Poll {
         ticket: Ticket id
         label: string
         create(label: string, ticket: Ticket id) { }
       }
-      repository Polls for Poll { }
       workflow askForRating {
         ticket: Ticket id
         create(e: TicketResolved) by e.ticket {
@@ -106,7 +103,6 @@ system S {
           expect(o.qty).toBe(2)
         }
       }
-      repository Orders for Order { }
     }
   }
   api DeskApi with scaffoldApi(of: Core)

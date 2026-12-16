@@ -28,7 +28,6 @@ ${opts.extra ?? ""}
   subdomain D { context C with scaffoldHandlers {
     aggregate Org with crudish { name: string }
     aggregate Note with crudish { text: string }
-    repository Notes for Note
 ${opts.ctxTest ?? ""}
   } }
   api A with scaffoldApi(of: D)

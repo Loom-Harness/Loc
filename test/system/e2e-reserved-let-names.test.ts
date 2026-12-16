@@ -15,7 +15,6 @@ system KwE2e {
         title: string
         estimate: int?
       }
-      repository Tickets for Ticket { }
     }
   }
   api TrackingApi with scaffoldApi(of: Work)

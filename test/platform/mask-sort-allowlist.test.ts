@@ -43,7 +43,6 @@ system MaskedSort {
         salary: decimal mask unless currentUser.role == "admin"
         nationalId: string mask unless currentUser.role == "admin"
       }
-      repository Employees for Employee { }
     }
   }
   api StaffApi with scaffoldApi(of: People)

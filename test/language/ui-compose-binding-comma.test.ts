@@ -16,7 +16,7 @@ const sys = (deployableBody: string): string => `
 system S {
   subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Customer { name: string }
-    repository Customers for Customer { } } }
+    } }
   api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   ui WebApp { api Sales: SalesApi  page X { route: "/x"  body: Text { "hi" } } }

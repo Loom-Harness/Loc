@@ -15,7 +15,6 @@ system S {
   }
   subdomain D { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
-    repository Things for Thing
   } }
   api A with scaffoldApi(of: D)
   ui W with scaffold(subdomains: [D]) { }

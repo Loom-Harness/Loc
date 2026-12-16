@@ -16,8 +16,6 @@ system EsRC {
         name: string
         mateIds: Sailor id[]
       }
-      repository Ships for Ship { }
-      repository Sailors for Sailor { }
     }
   }
   api FleetApi with scaffoldApi(of: Fleet)

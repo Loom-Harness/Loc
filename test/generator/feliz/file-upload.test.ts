@@ -66,7 +66,6 @@ system Docs {
         attachment: File
         thumb: File?
       }
-      repository Attachments for Attachment { }
     }
   }
   storage db { type: postgres }

@@ -8,7 +8,6 @@
           price: money
           total: money?
         }
-        repository Products for Product { }
       }
     }
     api CatalogApi with scaffoldApi(of: Sales)

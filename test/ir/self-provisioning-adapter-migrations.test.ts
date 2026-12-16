@@ -21,7 +21,6 @@ system Shop {
         code: string
         quantity: int
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: Orders)

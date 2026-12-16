@@ -61,6 +61,6 @@ operation confirm() {
 - `quantity: int`
 - `invariant positive: quantity > 0`
 
-#### `repository Orders for Order`
+#### ``
 
 The default repository; `findAll` is derived.

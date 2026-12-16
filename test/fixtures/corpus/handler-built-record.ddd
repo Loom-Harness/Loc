@@ -10,14 +10,13 @@ system HandlerBuiltRecord {
         title: string
         open: bool = true
       }
-      repository Tickets for Ticket { }
 
       queryHandler BadgeOf(id: Ticket id): TicketBadge {
-        let t = Tickets.get(id)
+        let t = Ticket.get(id)
         return TicketBadge { label: "#" + t.title, open: t.open }
       }
       queryHandler SummaryOf(id: Ticket id): TicketSummary {
-        let t = Tickets.get(id)
+        let t = Ticket.get(id)
         return TicketSummary { title: t.title, words: 2 }
       }
     }

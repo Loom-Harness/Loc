@@ -25,7 +25,6 @@ system DapperProvenance {
           total     := qty * price - discount
         }
       }
-      repository Orders for Order { }
       criterion OrdersByReference(reference: string) of Order = this.reference == reference
     }
   }

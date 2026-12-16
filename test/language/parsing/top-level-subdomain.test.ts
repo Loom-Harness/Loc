@@ -72,7 +72,6 @@ describe("top-level subdomain composition", () => {
               invariant name.length > 0
               derived display: string = name
             }
-            repository Customers for Customer { }
           }
         }
       `,
@@ -93,7 +92,6 @@ describe("top-level subdomain composition", () => {
                 status := Terminated
               }
             }
-            repository Employees for Employee { }
           }
         }
       `,
@@ -139,7 +137,6 @@ describe("top-level subdomain composition", () => {
               invariant name.length > 0
               derived display: string = name
             }
-            repository Customers for Customer { }
           }
         }
       `,

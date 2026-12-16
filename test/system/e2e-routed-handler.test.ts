@@ -49,7 +49,6 @@ const head = (extra = "") => `
         aggregate Order with crudish {
           code: string
         }
-        repository Orders for Order { }
         commandHandler Echo(text: string): string { return text }
         queryHandler Sum(a: int, b: int): int { return a + b }
         commandHandler Note(sku: string, memo: string): string { return memo }
@@ -175,7 +174,6 @@ describe("e2e routed handlers — precedence", () => {
     subdomain D {
       context Orders with scaffoldHandlers {
         aggregate Order with crudish { code: string }
-        repository Orders for Order { }
         queryHandler Tally(n: int): int { return n }
       }
     }
@@ -255,7 +253,6 @@ describe("e2e routed handlers — the refusals", () => {
     subdomain D {
       context Sales with scaffoldHandlers {
         aggregate Order with crudish { code: string }
-        repository Orders for Order { }
         queryHandler Quote(sku: string): string { return sku }
       }
     }

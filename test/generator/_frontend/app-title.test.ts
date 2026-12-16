@@ -22,7 +22,6 @@ const DOMAIN = `
         aggregate Doc with crudish {
           name: string
         }
-        repository Docs for Doc { }
       }
     }
     api DemoApi with scaffoldApi(of: S)`;

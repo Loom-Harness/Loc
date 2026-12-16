@@ -29,7 +29,6 @@ system LeasingSystem {
           reviewedAt := at
         }
       }
-      repository Leases for Lease { }
     }
   }
   api LeasingApi with scaffoldApi(of: Leasing)

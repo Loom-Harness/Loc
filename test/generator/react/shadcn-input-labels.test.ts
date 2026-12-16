@@ -12,7 +12,6 @@ system Shop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string  create() { } }
-      repository Orders for Order {}
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

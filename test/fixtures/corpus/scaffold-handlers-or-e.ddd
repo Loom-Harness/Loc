@@ -36,7 +36,6 @@ system ScaffoldHandlersOrE {
           return this
         }
       }
-      repository OrderRepo for Order { }
     }
   }
   api ShopApi with scaffoldApi(of: Shop) {

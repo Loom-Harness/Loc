@@ -44,7 +44,6 @@ system OccDemo {
         title: string
         body: string
       }
-      repository Docs for Doc { }
     }
   }
   storage p { type: postgres }

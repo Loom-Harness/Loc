@@ -64,8 +64,6 @@ system ProjectionGroupBySys {
         derived display: string = code
       }
 
-      repository Orders for Order { }
-      repository Customers for Customer { }
 
       criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
 

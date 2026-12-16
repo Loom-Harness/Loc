@@ -19,17 +19,16 @@ system WorkflowRuns {
         }
         operation mark(v: int) { last := v }
       }
-      repository Accounts for Account { }
 
       command Credit { acct: Account id, n: int }
       commandHandler CreditHandler(cmd: Credit) {
-        let a = Accounts.get(cmd.acct)
+        let a = Account.get(cmd.acct)
         a.credit(cmd.n)
       }
 
       command Debit { acct: Account id, n: int, mark: int }
       commandHandler DebitHandler(cmd: Debit) {
-        let a = Accounts.get(cmd.acct)
+        let a = Account.get(cmd.acct)
         a.debit(cmd.n)
         a.mark(cmd.mark)
       }

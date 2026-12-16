@@ -49,7 +49,6 @@ const WHEN_GATE = (platform: string) => `system R06 {
       function isOpen(): bool = state == Open
       operation close() when isOpen() { state := Closed }
     }
-    repository Docs for Doc { }
   } }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
@@ -65,18 +64,16 @@ const CROSS_AGGREGATE = (platform: string) => `system R16 {
       derived display: string = skills.join(",")
       function hasSkill(s: string): bool = skills.contains(s)
     }
-    repository Techs for Tech { }
     aggregate Job {
       assigned: Tech id
       done: bool
       derived display: string = "job"
       operation finish() { done := true }
     }
-    repository Jobs for Job { }
     workflow assign transactional {
       create(job: Job id, tech: Tech id) {
-        let j = Jobs.get(job)
-        let t = Techs.get(tech)
+        let j = Job.get(job)
+        let t = Tech.get(tech)
         precondition t.hasSkill("physio")
         j.finish()
       }

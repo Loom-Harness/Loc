@@ -452,7 +452,7 @@ test("Model rebinds a repository's target aggregate", async ({ page }) => {
   await page.locator('.react-flow__node[data-id^="subdomain:"]').first().click();
   await page.locator('.react-flow__node[data-id^="context:"]').first().click();
 
-  // `repository Customers for Customer` — the reference lives behind the
+  // `` — the reference lives behind the
   // node's ⇄ toggle (a repository is drillable; an always-open select would
   // sit where the drill click lands).
   const repo = page.locator('[data-construct-kind="repository"][data-construct-name="Customers"]');

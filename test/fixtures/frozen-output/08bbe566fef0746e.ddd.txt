@@ -6,7 +6,6 @@ system Library {
         name: string
         derived display: string = name
       }
-      repository Projects for Project { }
 
       aggregate Task with crudish {
         title: string
@@ -15,7 +14,6 @@ system Library {
         operation complete() when !done { done := true }
         operation reopen() { done := false }
       }
-      repository Tasks for Task { }
     }
   }
   ui WebApp with scaffold(subdomains: [Core]) { }

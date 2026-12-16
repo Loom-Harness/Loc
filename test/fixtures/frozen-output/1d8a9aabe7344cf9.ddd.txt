@@ -19,11 +19,9 @@ system ChannelsBrokerMixedDurableSys {
           emit OrderNoted { order: id }
         }
       }
-      repository Orders for Order { }
       aggregate Note {
         orderRef: string
       }
-      repository Notes for Note { }
       event OrderPlaced { order: Order id, at: datetime }
       event OrderNoted { order: Order id }
       channel Lifecycle {

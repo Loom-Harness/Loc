@@ -13,14 +13,13 @@ system S {
   subdomain Sub {
     context C with scaffoldHandlers {
       aggregate Driver with crudish { name: string  ssn: string mask unless currentUser.role == "hr" }
-      repository Drivers for Driver
       criterion BySsn(s: string) of Driver = this.ssn == s
       queryHandler GetDriverBySsn(s: string): Driver {
-        if let d = Drivers.find(BySsn(s)) { return d } else { notFound }
+        if let d = Driver.find(BySsn(s)) { return d } else { notFound }
       }
       workflow CheckSsn {
         create(s: string) {
-          let d = Drivers.find(BySsn(s))
+          let d = Driver.find(BySsn(s))
         }
       }
     }

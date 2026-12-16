@@ -13,7 +13,6 @@ const SRC = `
 system Shop {
   subdomain Sales { context Ordering with scaffoldHandlers {
     aggregate Order { code: string  qty: int }
-    repository Orders for Order { }
     test "persists and reads back an order" {
       let o = Order.create(code: "abc", qty: 2)
       let found = Order.find(o.id)
@@ -66,9 +65,7 @@ system Ship {
       customerId: string  status: string
       operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id, at: now() } }
     }
-    repository Orders for Order { }
     aggregate Shipment { orderRef: Order id  status: string }
-    repository Shipments for Shipment { }
     event OrderPlaced { order: Order id, at: datetime }
     channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
     workflow OrderFulfillment {
@@ -113,7 +110,6 @@ system Shop {
       code: string  qty: int
       operation bump() { qty := qty + 1  emit OrderBumped { order: id } }
     }
-    repository Orders for Order { }
     event OrderBumped { order: Order id }
     workflow placeOrder {
       create(code: string) { let o = Order.create(code: code, qty: 1) }
@@ -151,10 +147,7 @@ system Ports {
     aggregate Ship with crudish { name: string  size: Size }
     valueObject Berth { ship: Ship id  position: int }
     aggregate Dock with crudish { name: string  berth: Berth }
-    repository Ships for Ship { }
-    repository Docks for Dock { }
     aggregate Crew with crudish { name: string }
-    repository Crews for Crew { }
     test "a dock holds a berth naming a ship" {
 ${body}
     }

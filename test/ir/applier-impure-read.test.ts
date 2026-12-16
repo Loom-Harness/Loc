@@ -17,13 +17,11 @@ const sys = (aggApplier: string, wfApplier = "count := paid.amount") => `
 system Ledger {
   subdomain Accounts { context Accounts {
     aggregate Owner with crudish { name: string }
-    repository Owners for Owner
     aggregate Account persistedAs: eventLog {
       owner: string
       create open(ref: Owner id) { emit Opened { account: id, ref: ref } }
       apply(e: Opened) { ${aggApplier} }
     }
-    repository Accounts for Account { }
     event Opened { account: Account id, ref: Owner id }
     event Paid { ref: Owner id, amount: int }
     workflow Tally persistedAs: eventLog {

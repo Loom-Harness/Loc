@@ -10,7 +10,6 @@
             entity Coupon { code: string }
             entity CartLine { sku: string  qty: int }
           }
-          repository Carts for Cart { }
         }
       }
       api ShopApi with scaffoldApi(of: Core)

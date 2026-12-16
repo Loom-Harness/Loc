@@ -34,7 +34,6 @@ system EmbFilter {
           lines += LineItem { sku: sku, qty: qty }
         }
       }
-      repository Carts for Cart { }
       criterion CartsByMinTotal(min: money) of Cart = this.total >= min
     }
   }

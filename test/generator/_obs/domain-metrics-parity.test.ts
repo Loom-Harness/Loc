@@ -27,7 +27,6 @@ system S {
         status: string
         operation confirm() { status := "confirmed" }
       }
-      repository Orders for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: M)
