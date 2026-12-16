@@ -81,7 +81,11 @@ import {
   tsRuleParams,
 } from "../../../generator/typescript/wire-policy-ts.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
-import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
+import {
+  apiCallSteps,
+  EFFECT_KEY_HEADER,
+  EFFECT_KEY_SEPARATOR,
+} from "../../../ir/plan/effect-key.js";
 import {
   type BodyGatePlan,
   bodyGatePlan,
@@ -276,6 +280,8 @@ import {
   type SentRecord,
   STEP_PROBLEM_MEMBER,
   type StepRendering,
+  sendKeyLines,
+  sendOnDatabaseLines,
   stepHelperLines,
 } from "./workflow-steps-builder.js";
 
@@ -309,6 +315,7 @@ function bodySteps(
   usingMikro: boolean,
   records: ReadonlyMap<string, SentRecord>,
   run?: RunRendering,
+  database?: string,
 ): { cx: StepRendering; hasUndo: boolean } | undefined {
   if (!hasSendOrStep(statements)) return undefined;
   const steps = workflowSteps(statements, holdsTransaction, wf.stateFields.length > 0);
@@ -321,6 +328,7 @@ function bodySteps(
       undoStack: "__undos",
       records,
       ...(run ? { run } : {}),
+      ...(database === undefined ? {} : { database }),
     },
     hasUndo: steps.some((s) => s.mode === "own-commit" && s.compensation === "undo"),
   };
@@ -847,6 +855,8 @@ export function buildWorkflowsFile(
       (agg) => resolveStreamContext?.(agg) ?? ctx.name,
       runs,
       durable,
+      undefined,
+      databaseOf(wf),
     ).map((l) => `  ${l}`);
     const database = databaseOf(wf);
     // On a deployable with several databases the route runs on its workflow's
@@ -1096,6 +1106,10 @@ export function buildWorkflowsFile(
       ...runs.hoisted,
     );
   }
+  // A body that sends to another database runs each such send through
+  // `sendOnDatabase`.
+  if (body.some((l) => /(?<!\.)\bsendOnDatabase\(/.test(l)))
+    body.push("", ...sendOnDatabaseLines(tables), "");
   // Now derive imports from what the body actually references.
   const rawBodyStr = body.join("\n");
   // Strip string contents before scanning so symbols mentioned only in
@@ -1734,6 +1748,7 @@ function emitWorkflowRoute(
     usingMikro,
     records,
     runRendering,
+    database,
   );
   if (runRendering) out.push(`    const __run = newRun(${JSON.stringify(wf.name)});`);
   // The body's calls to other deployables are keyed under the run, else the
@@ -1742,6 +1757,22 @@ function emitWorkflowRoute(
     out.push(
       `    beginEffectKeys(${runRendering ? "__run.id" : dispatch ? "randomUUID()" : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`});`,
     );
+  // A send to another database is keyed under the request's own key first
+  // (`SEND_EFFECT_KEY_BASES`): a crashed run of a route is undone, never
+  // resumed, so only a retried request repeats the body.
+  if (stepsOfBody) {
+    const fallback = runRendering ? "__run.id" : "randomUUID()";
+    out.push(
+      ...sendKeyLines(
+        wf.statements,
+        stepsOfBody.cx,
+        dispatch
+          ? fallback
+          : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? ${fallback}`,
+        "    ",
+      ),
+    );
+  }
   if (runPlan && runs) {
     for (const rs of runPlan.steps) {
       if (rs.compensation !== "undo") continue;
@@ -3459,6 +3490,8 @@ function emitHandlerFn(
     },
     usingMikro,
     records,
+    undefined,
+    database,
   );
   out.push(
     ...emitReactionWrapper(
@@ -3482,6 +3515,17 @@ function emitHandlerFn(
   }
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
+  // A send to another database is keyed under the event that started the
+  // reaction, else this execution (`EFFECT_KEY_BASES`).
+  if (stepsOfBody)
+    out.push(
+      ...sendKeyLines(
+        statements,
+        stepsOfBody.cx,
+        `(${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID()`,
+        "  ",
+      ),
+    );
   const persisted = !isStatelessWorkflow(wf);
   const hasEmit = workflowEmits(statements).length > 0;
   if (hasEmit) out.push(`  const workflowEvents: Events.DomainEvent[] = [];`);
@@ -3639,6 +3683,8 @@ function emitReactionRunFn(
     stmts: readonly WorkflowStmtIR[],
     ind: string,
     rowSaves: ReactionRun["segments"][number]["rowSaves"] = [],
+    /** The segment's name: it keys the segment's sends to another database. */
+    segment = "",
   ): string[] => {
     const repos = collectReposFromStmts([...stmts], [...rowSaves]);
     const steps = bodySteps(
@@ -3651,6 +3697,8 @@ function emitReactionRunFn(
       },
       false,
       records,
+      undefined,
+      database,
     );
     const out = repos.map(
       (r) =>
@@ -3658,6 +3706,16 @@ function emitReactionRunFn(
     );
     const hasEmit = workflowEmits([...stmts]).length > 0;
     if (hasEmit) out.push(`${ind}const workflowEvents: Events.DomainEvent[] = [];`);
+    // A send to another database is keyed under the run and the segment.
+    if (steps)
+      out.push(
+        ...sendKeyLines(
+          [...stmts],
+          steps.cx,
+          `__run.id + ${JSON.stringify(`${EFFECT_KEY_SEPARATOR}${segment}`)}`,
+          ind,
+        ),
+      );
     const chunks = renderWorkflowStmtChunks(
       [...stmts],
       honoWorkflowStmtTarget(
@@ -3743,7 +3801,7 @@ function emitReactionRunFn(
     );
   const firstLocal = new Set([paramName, ...bound(first.statements)]);
   out.push(
-    ...segmentLines(first.statements, "    ", first.rowSaves),
+    ...segmentLines(first.statements, "    ", first.rowSaves, first.name),
     ...record(first, false, firstLocal, "    "),
   );
   out.push(
@@ -3784,7 +3842,7 @@ function emitReactionRunFn(
       ...bound([call.stmt, ...seg.statements]),
     ]);
     out.push(
-      ...segmentLines(seg.statements, "        ", seg.rowSaves),
+      ...segmentLines(seg.statements, "        ", seg.rowSaves, seg.name),
       ...record(seg, i === rest.length - 1, local, "        "),
       `      }${txOpts});`,
       `      await __deferred.flush();`,
@@ -3879,6 +3937,8 @@ function emitEventSourcedHandlerFn(
     },
     usingMikro,
     records,
+    undefined,
+    database,
   );
   out.push(
     ...emitReactionWrapper(
@@ -3902,6 +3962,17 @@ function emitEventSourcedHandlerFn(
   }
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
+  // A send to another database is keyed under the event that started the
+  // reaction, else this execution (`EFFECT_KEY_BASES`).
+  if (stepsOfBody)
+    out.push(
+      ...sendKeyLines(
+        statements,
+        stepsOfBody.cx,
+        `(${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID()`,
+        "  ",
+      ),
+    );
   out.push(`  const workflowEvents: Events.DomainEvent[] = [];`);
   const noParams = new Map<string, string>();
   out.push(
