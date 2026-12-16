@@ -155,7 +155,11 @@ export type PostFreezeConstruct =
   /** An `X id unchecked` field of an aggregate or part: the reference is
    *  stored as given — no admission probe, no foreign key — and following it
    *  yields `X?` (`src/ir/plan/ref-scope.ts`). */
-  | "ref:unchecked@aggregate";
+  | "ref:unchecked@aggregate"
+  /** A deployable that keeps state in more than one Postgres database
+   *  (`databasesOf`, `src/ir/util/databases.ts`): one connection per
+   *  database, each context's code on its own. */
+  | "storage:severalDatabases@deployable";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -191,6 +195,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "expr:snapshot@body",
   "member:observe@aggregate",
   "call:apiOperation@page",
+  "storage:severalDatabases@deployable",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

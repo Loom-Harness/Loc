@@ -27,6 +27,7 @@ import {
 } from "./event-stream-read.js";
 import { eventLogRunMethods } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
+import { ownHandle } from "./own-handle.js";
 import {
   blobGetByIdLines,
   deserializeField,
@@ -80,6 +81,8 @@ export function buildEventSourcedRepositoryFile(
   /** The deployable delivers an event of this context through the outbox
    *  (`raisesDurableEvents`); absent → the context's own durable channels. */
   durableOverride?: boolean,
+  /** The context's database, on a deployable with several (`ownHandle`). */
+  database?: string,
 ): string {
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // The single per-context event log (event-log-architecture.md); this
@@ -138,7 +141,7 @@ export function buildEventSourcedRepositoryFile(
     `    db: Db,`,
     `    events: ${TT.DomainEventDispatcher},`,
     `  ) {`,
-    `    this.db = db;`,
+    `    this.db = ${ownHandle(database)};`,
     `    this.events = events;`,
     `  }`,
     "",
