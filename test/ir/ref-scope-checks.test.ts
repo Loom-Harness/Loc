@@ -99,11 +99,12 @@ describe("a reference into another context the deployable reaches is checked on 
     );
   });
 
-  it("reports only a tenant-scoped unreachable target under opt", async () => {
+  it("warns on every unreachable target under opt, tenant-scoped or not", async () => {
     const d = `deployable api { platform: node  contexts: [A, B]  dataSources: [aState, bElsewhere]  serves: MApi  port: 3000  auth: required }`;
     const diags = await hostedDiags("enforcement: opt", d);
     expect(diags.map((x) => [x.severity, x.source])).toEqual([
       ["warning", "B/aggregate Claim.invoice"],
+      ["warning", "B/aggregate Claim.region"],
     ]);
   });
 
