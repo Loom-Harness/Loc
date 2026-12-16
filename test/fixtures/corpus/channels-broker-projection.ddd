@@ -29,7 +29,7 @@ system ChannelsBrokerProjectionSys {
   subdomain Fulfilment {
     context Shipping with scaffoldHandlers {
       aggregate Shipment {
-        orderRef: Orders.Order id
+        orderRef: string
         status: string
       }
       repository Shipments for Shipment { }
