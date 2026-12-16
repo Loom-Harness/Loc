@@ -963,7 +963,7 @@ migration "rename-qty" { Order.qty -> quantity }
 system Reg {
   subdomain Registry {
     context Parties {
-      abstract aggregate Party inheritanceUsing: sharedTable {
+      abstract aggregate Party {
         name: string
       }
       aggregate Customer extends Party {
@@ -974,6 +974,8 @@ system Reg {
   }
   deployable api { platform: node, contexts: [Parties], port: 3000, serves: none
 }
+  storage pg { type: postgres }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 }
 migration "rename-credit" { Customer.creditLimit -> creditCap }
 `;
@@ -1174,7 +1176,7 @@ const DOC_SOURCE = `
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Cart shape: document {
+      aggregate Cart {
         customer: Customer id
         total: int
         contains lines: CartLine[]
@@ -1187,6 +1189,8 @@ system Shop {
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { Cart: document } }
 }
 `;
 
@@ -1224,7 +1228,7 @@ describe("schemaFromModule — embedded shape", () => {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Cart shape: embedded {
+      aggregate Cart {
         customer: Customer id
         total: int
         contains lines: CartLine[]
@@ -1237,6 +1241,8 @@ system Shop {
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { Cart: embedded } }
 }
 `;
 
@@ -1261,18 +1267,18 @@ system Shop {
   });
 });
 
-describe("buildMigrations — per-projection binding override", () => {
-  it("honours a `resource shape: document` even when the aggregate header is shape: relational", async () => {
+describe("buildMigrations — binding layout", () => {
+  it("honours a `resource shape: { Cart: document }` entry for an aggregate with no other layout", async () => {
     const loom = await buildLoomModel(`
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Cart shape: relational { total: int }
+      aggregate Cart { total: int }
       repository Carts for Cart { }
     }
   }
   storage pg { type: postgres }
-  resource cartsState { for: Orders, kind: state, use: pg, shape: document }
+  resource cartsState { for: Orders, kind: state, use: pg,  shape: { Cart: document } }
   deployable api { platform: dotnet, contexts: [Orders], dataSources: [cartsState], port: 5000, serves: none
 }
 }
@@ -1281,7 +1287,7 @@ system Shop {
     const migs = contextDeltas(sys, chainStore(sys));
     const sales = migs.find((mi) => mi.module === "Orders")!;
     const carts = sales.next.tables.find((t) => t.name === "carts")!;
-    // Binding override wins → document shape despite shape: relational header.
+    // The binding's entry makes it a document; no other declaration carries a layout.
     expect(carts.columns.map((c) => c.name)).toEqual(["id", "data", "row_version"]);
   });
 });
@@ -2125,7 +2131,7 @@ describe("buildMigrations — TPH discriminator fix-up (M-T2.1 c / M-T2.3)", () 
 system Fleet {
   subdomain Registry {
     context Reg {
-      abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+      abstract aggregate Party { name: string }
       aggregate Customer extends Party { creditLimit: decimal }
       aggregate Sponsor extends Party { rating: int }
       repository Customers for Customer { }
@@ -2134,6 +2140,8 @@ system Fleet {
   }
   deployable api { platform: node, contexts: [Reg], port: 3000, serves: none
 }
+  storage pg { type: postgres }
+  resource regState { for: Reg, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 }
 migration "vendor-to-sponsor" { Vendor -> Sponsor }
 `;
@@ -2192,7 +2200,7 @@ describe("buildMigrations — shape-coverage rename cascade (M-T2.1 c)", () => {
 system Fleet {
   subdomain Reg {
     context Reg {
-      abstract aggregate Vehicle inheritanceUsing: ownTable { name: string }
+      abstract aggregate Vehicle { name: string }
       aggregate ${name} extends Vehicle { doors: int }
       aggregate Truck extends Vehicle { axles: int }
       repository Cars for ${name} { }
@@ -2201,6 +2209,8 @@ system Fleet {
   }
   deployable api { platform: node, contexts: [Reg], port: 3000, serves: none
 }
+  storage pg { type: postgres }
+  resource regState { for: Reg, kind: state, use: pg, inheritanceUsing: { Vehicle: ownTable } }
 }`;
     const mig = await buildRename(TPC, "Car", "Sedan");
     expect(
@@ -2217,12 +2227,14 @@ system Fleet {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate ${name} shape: document { customer: Customer id  total: int }
+      aggregate ${name} { customer: Customer id  total: int }
       aggregate Customer { name: string }
       repository Carts for ${name} { }
       repository Customers for Customer { }
     }
   }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { ${name}: document } }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }`;
@@ -2239,7 +2251,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate ${name} shape: embedded {
+      aggregate ${name} {
         customer: Customer id
         total: int
         contains lines: Line[]
@@ -2250,6 +2262,8 @@ system Shop {
       repository Customers for Customer { }
     }
   }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { ${name}: embedded } }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }`;
@@ -2329,7 +2343,7 @@ describe("buildMigrations — reshape detection (M-T2.4)", () => {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Cart shape: ${shape} {
+      aggregate Cart {
         customer: Customer id
         total: int
       }
@@ -2338,6 +2352,8 @@ system Shop {
       repository Customers for Customer { }
     }
   }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { Cart: ${shape} } }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
 }`;
 
@@ -2424,13 +2440,15 @@ system Shop {
 system Fleet {
   subdomain Registry {
     context Reg {
-      abstract aggregate Party inheritanceUsing: ${layout} { name: string }
+      abstract aggregate Party { name: string }
       aggregate Customer extends Party { creditLimit: decimal }
       aggregate Sponsor extends Party { rating: int }
       repository Customers for Customer { }
       repository Sponsors for Sponsor { }
     }
   }
+  storage pg { type: postgres }
+  resource regState { for: Reg, kind: state, use: pg, inheritanceUsing: { Party: ${layout} } }
   deployable api { platform: node, contexts: [Reg], port: 3000, serves: none }
 }`;
     const tph = await buildLoomModel(HIER("sharedTable"));
@@ -2467,7 +2485,7 @@ system Shop {
   subdomain Sales {
     context Orders {
       valueObject Line { sku: string  qty: int }
-      aggregate Cart shape: ${shape} {
+      aggregate Cart {
         owner: string
         lines: Line[]
         contains items: Item[]
@@ -2477,6 +2495,8 @@ system Shop {
       ${extra}
     }
   }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { Cart: ${shape} } }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
 }`;
   const ORDER = "aggregate Order { cart: Cart id }\n      repository Orders for Order { }";

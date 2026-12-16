@@ -30,17 +30,17 @@ system UniqueEvo {
       }
       repository Accounts for Account { }
 
-      abstract aggregate Party inheritanceUsing: ownTable {
+      abstract aggregate Party {
         name: string
         email: string
         unique (email)
       }
-      aggregate Customer extends Party inheritanceUsing: ownTable with crudish { creditLimit: int }
-      aggregate Supplier extends Party inheritanceUsing: ownTable with crudish { rating: int }
+      aggregate Customer extends Party with crudish { creditLimit: int }
+      aggregate Supplier extends Party with crudish { rating: int }
       repository Customers for Customer { }
       repository Suppliers for Supplier { }
 
-      abstract aggregate Machine inheritanceUsing: sharedTable {
+      abstract aggregate Machine {
         serial: string
         unique (serial)
       }
@@ -59,7 +59,7 @@ system UniqueEvo {
   }
   api LedgerApi with scaffoldApi(of: Ledger)
   storage primary { type: postgres }
-  resource ledgerState { for: Ledger, kind: state, use: primary }
+  resource ledgerState { for: Ledger, kind: state, use: primary, inheritanceUsing: { Party: ownTable, Customer: ownTable, Supplier: ownTable, Machine: sharedTable } }
   deployable d {
     platform: __PLATFORM__
     contexts: [Ledger]

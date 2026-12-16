@@ -37,11 +37,11 @@ const system = (platform: string) => `
     tenancy by user.tenantId of Org
     subdomain S {
       context C with scaffoldHandlers {
-        aggregate Thing shape: document, with crudish, tenantOwned {
+        aggregate Thing with crudish, tenantOwned {
           label: string
           amount: int = 0
         }
-        aggregate Note shape: document, with crudish, tenantOwned {
+        aggregate Note with crudish, tenantOwned {
           body: string
         }
         repository Things for Thing
@@ -66,7 +66,7 @@ const system = (platform: string) => `
     }
     api DocApi with scaffoldApi(of: S) { route GET "/things/labelled" -> C.GetLabelled }
     storage primarySql { type: postgres }
-    resource cState { for: C, kind: state, use: primarySql }
+    resource cState { for: C, kind: state, use: primarySql, shape: { Thing: document, Note: document } }
     resource rState { for: R, kind: state, use: primarySql }
     deployable api {
       platform: ${platformSource(platform)}

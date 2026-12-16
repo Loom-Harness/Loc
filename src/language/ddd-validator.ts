@@ -37,6 +37,7 @@ import {
   checkAvgProjection,
   checkBinaryOperands,
   checkBindableInputArgs,
+  checkBindingLayout,
   checkBlockKeys,
   checkBuilderCallType,
   checkBypassPlacement,
@@ -355,8 +356,8 @@ export class DddValidator {
     guard("unchecked-placement", model, () => checkUncheckedPlacement(model, accept));
     // Aggregate-inheritance surface (aggregate-inheritance.md, I1):
     // `extends` may only target an `abstract` base; abstract bases have no
-    // repository and declare no lifecycle actions; `inheritanceUsing: …` is
-    // only valid on a participant; and an event-sourced / document concrete
+    // repository and declare no lifecycle actions; a binding's `inheritanceUsing:`
+    // entry is only valid for a participant; and an event-sourced / document concrete
     // of a `sharedTable` base is forced to `ownTable` (D-ES-TPH).
     guard("inheritance", model, () => checkInheritance(model, accept));
     // Payload declarations (payload-transport-layer.md, P1): name
@@ -390,6 +391,7 @@ export class DddValidator {
     guard("event-stream-positions", model, () => checkEventStreamUnionPositions(model, accept));
     guard("event-stream-names", model, () => checkEventStreamNames(model, accept));
     guard("removed-forms", model, () => checkRemovedForms(model, accept));
+    guard("binding-layout", model, () => checkBindingLayout(model, accept));
     guard("queue-stats-name", model, () => checkQueueStatsName(model, accept));
     guard("builtin-aggregate-uses", model, () => checkBuiltinAggregateUses(model, accept));
     // Seed datasets (database-seeding.md): a seed may only populate

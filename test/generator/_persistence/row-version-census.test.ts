@@ -63,12 +63,12 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
       aggregate Doc with crudish {
         title: string${v("int immutable = 1")}
       }
-      aggregate Art shape: document, with crudish {
+      aggregate Art with crudish {
         title: string${v("string")}
         contains secs: Sec[]
         entity Sec { h: string }
       }
-      aggregate Ord shape: embedded, with crudish {
+      aggregate Ord with crudish {
         customer: string${v("decimal")}
         contains lines: Line[]
         entity Line { sku: string }
@@ -80,7 +80,7 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
   }
   api A with scaffoldApi(of: S)
   storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
+  resource st { for: C, kind: state, use: pg, shape: { Art: document, Ord: embedded } }
   ui Web with scaffold(subdomains: [S]) { ${webFramework} }
   ${be}${fe}
 }

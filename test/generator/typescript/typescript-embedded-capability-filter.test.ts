@@ -16,7 +16,7 @@ const SOURCE = `
 system EmbFilter {
   subdomain Sales {
     context Shop with scaffoldHandlers {
-      aggregate Wishlist shape: embedded {
+      aggregate Wishlist {
         label: string
         archived: bool
         filter !this.archived
@@ -33,7 +33,7 @@ system EmbFilter {
   }
   api ShopApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Wishlist: embedded } }
   deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
 }
 `;
@@ -98,7 +98,7 @@ system EmbTenancy {
   user { id: string  tenantId: string }
   subdomain D {
     context Shop with scaffoldHandlers {
-      aggregate Order shape: embedded {
+      aggregate Order {
         tenantId: string
         code: string
         filter this.tenantId == currentUser.tenantId
@@ -115,7 +115,7 @@ system EmbTenancy {
   }
   api A with scaffoldApi(of: D)
   storage pg { type: postgres }
-  resource st { for: Shop, kind: state, use: pg }
+  resource st { for: Shop, kind: state, use: pg, shape: { Order: embedded } }
   deployable api { platform: node, contexts: [Shop], dataSources: [st], serves: A, auth: required, port: 4100 }
 }
 `;

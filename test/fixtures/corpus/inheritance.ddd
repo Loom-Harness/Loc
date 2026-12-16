@@ -27,7 +27,7 @@ system Parties {
         region: string
         code: string
       }
-      abstract aggregate Party inheritanceUsing: sharedTable {
+      abstract aggregate Party {
         name: string
         email: string
       }
@@ -36,7 +36,7 @@ system Parties {
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
       aggregate Vendor extends Party { rating: int  site: SiteCode }
-      abstract aggregate Asset inheritanceUsing: ownTable { label: string }
+      abstract aggregate Asset { label: string }
       aggregate Machine extends Asset { serial: string  site: SiteCode }
       aggregate Vehicle extends Asset { plate: string }
       repository Customers for Customer { }
@@ -48,7 +48,7 @@ system Parties {
   }
   api PartiesApi with scaffoldApi(of: Registry), scaffoldGetApi(of: ByEmail)
   storage pg { type: postgres }
-  resource partiesState { for: Parties, kind: state, use: pg }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, Asset: ownTable } }
   deployable d {
     platform: __PLATFORM__
     contexts: [Parties]

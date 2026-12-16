@@ -7,7 +7,7 @@ system PartyDirectory {
   subdomain Registry {
     context Parties with scaffoldHandlers {
       // Abstract base — owns the shared table + the `kind` discriminator.
-      abstract aggregate Party inheritanceUsing: sharedTable {
+      abstract aggregate Party {
         name: string
         email: string
       }
@@ -33,7 +33,7 @@ system PartyDirectory {
 
   storage pg { type: postgres }
 
-  resource partiesState { for: Parties, kind: state, use: pg }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 
   api RegistryApi with scaffoldApi(of: Registry)
   deployable api {

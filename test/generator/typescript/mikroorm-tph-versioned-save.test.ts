@@ -12,7 +12,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 
-const SRC = (body: string): string => `
+const SRC = (body: string, layout = ""): string => `
 system S {
   subdomain D {
     context Fleet with scaffoldHandlers {
@@ -21,7 +21,7 @@ system S {
   }
   api A with scaffoldApi(of: D)
   storage primary { type: postgres }
-  resource st { for: Fleet, kind: state, use: primary }
+  resource st { for: Fleet, kind: state, use: primary${layout} }
   deployable api {
     platform: node { persistence: mikroorm }
     contexts: [Fleet]
@@ -31,12 +31,15 @@ system S {
   }
 }`;
 
-const TPH = SRC(`
-      abstract aggregate Vehicle inheritanceUsing: sharedTable with versioned { name: string }
+const TPH = SRC(
+  `
+      abstract aggregate Vehicle with versioned { name: string }
       aggregate Car extends Vehicle with crudish, versioned { doors: int }
       aggregate Truck extends Vehicle with crudish, versioned { payloadKg: int }
       repository Cars for Car { }
-      repository Trucks for Truck { }`);
+      repository Trucks for Truck { }`,
+  ", inheritanceUsing: { Vehicle: sharedTable }",
+);
 
 const PLAIN = SRC(`
       aggregate Bike with crudish, versioned { name: string }

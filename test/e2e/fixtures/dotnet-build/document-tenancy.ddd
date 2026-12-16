@@ -35,7 +35,7 @@ system DotnetDocTenancy {
       // blob and the floor must run in-app.  `crudish` gives it
       // the update/destroy command loads, which is what actually reaches the
       // write-scope seam.
-      aggregate Note shape: document, with tenantOwned, crudish {
+      aggregate Note with tenantOwned, crudish {
         title: string
         body: string
         contains tags: Tag[]
@@ -70,7 +70,7 @@ system DotnetDocTenancy {
 
   api BooksApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
-  resource booksState { for: Books, kind: state, use: primary }
+  resource booksState { for: Books, kind: state, use: primary, shape: { Note: document } }
   deployable api {
     platform: dotnet
     contexts: [Books]

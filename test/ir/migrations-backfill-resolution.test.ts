@@ -27,16 +27,16 @@ ${aggregates}
     }
   }
   storage pg { type: postgres }
-  resource st { for: Hr, kind: state, use: pg }
+  resource st { for: Hr, kind: state, use: pg, inheritanceUsing: { Asset: ownTable, Laptop: ownTable, Phone: ownTable } }
   deployable api { platform: node  contexts: [Hr]  dataSources: [st]  port: 3000  serves: none }
 }
 ${migration}
 `;
 
 const tpc = (base: string, laptop: string) => `
-      abstract aggregate Asset inheritanceUsing: ownTable { ${base} }
-      aggregate Laptop extends Asset inheritanceUsing: ownTable { ${laptop} }
-      aggregate Phone extends Asset inheritanceUsing: ownTable { number: string }`;
+      abstract aggregate Asset { ${base} }
+      aggregate Laptop extends Asset { ${laptop} }
+      aggregate Phone extends Asset { number: string }`;
 
 /** The SQL of the generation recorded for the LAST source. */
 async function lastGenerationSql(sources: string[]): Promise<string[]> {

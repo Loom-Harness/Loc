@@ -5,11 +5,11 @@ system Pg {
         label: string
         amount: int = 0
       }
-      aggregate Doc shape: document, with crudish {
+      aggregate Doc with crudish {
         label: string
         amount: int = 0
       }
-      aggregate Emb shape: embedded, with crudish {
+      aggregate Emb with crudish {
         label: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -42,7 +42,7 @@ system Pg {
     route GET "/evts/by_label/{l}" -> Main.EvtsByLabel
   }
   storage primary { type: postgres }
-  resource mainState { for: Main, kind: state, use: primary }
+  resource mainState { for: Main, kind: state, use: primary, shape: { Doc: document, Emb: embedded } }
   resource mainLog { for: Main, kind: eventLog, use: primary }
   deployable d {
     platform: elixir

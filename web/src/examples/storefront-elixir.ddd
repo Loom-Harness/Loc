@@ -80,7 +80,7 @@ system StorefrontPhoenix {
         }
       }
 
-      aggregate Order shape: embedded with crudish {
+      aggregate Order with crudish {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -151,7 +151,7 @@ system StorefrontPhoenix {
   }
 
   storage primary { type: postgres }
-  resource storefrontState { for: Storefront, kind: state, use: primary }
+  resource storefrontState { for: Storefront, kind: state, use: primary, shape: { Order: embedded } }
 
   deployable phoenixApp {
     platform: elixir

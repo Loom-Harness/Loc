@@ -63,12 +63,18 @@ function wrapContextsInSubdomains(source: string, names: readonly string[]): str
  * resource (plus a `kind: eventLog` one when the source has an event-sourced
  * aggregate).  A root `context` is re-parented into the system, so the rest of
  * the source — root value objects, enums, `user`, tests — is untouched.
+ * `opts.layout` is the storage-layout clause list (`shape: { … }`,
+ * `inheritanceUsing: { … }`) written on each context's state binding.
  *
  * The deployable is named after the first context, lower-cased: the .NET root
  * namespace is the pascal-cased deployable name, so a single-context fixture
  * keeps the context name as its namespace.
  */
-export function withBackendSystem(source: string, platform: BackendPlatform): WrappedSource {
+export function withBackendSystem(
+  source: string,
+  platform: BackendPlatform,
+  opts: { layout?: string } = {},
+): WrappedSource {
   if (/^\s*system\s+[A-Z]\w*/m.test(source)) {
     throw new Error("withBackendSystem: the source already declares a `system`");
   }
@@ -78,7 +84,7 @@ export function withBackendSystem(source: string, platform: BackendPlatform): Wr
   }
   const eventLog = /persistedAs:\s*eventLog/.test(source);
   const resources = names.flatMap((c) => [
-    `  resource ${lowerFirst(c)}State { for: ${c}, kind: state, use: db }`,
+    `  resource ${lowerFirst(c)}State { for: ${c}, kind: state, use: db${opts.layout ? `, ${opts.layout}` : ""} }`,
     ...(eventLog ? [`  resource ${lowerFirst(c)}Log { for: ${c}, kind: eventLog, use: db }`] : []),
   ]);
   const dataSources = names.flatMap((c) => [

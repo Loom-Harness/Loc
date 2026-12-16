@@ -27,7 +27,7 @@
 system TphRef {
   subdomain Registry {
     context Parties with scaffoldHandlers {
-      abstract aggregate Party inheritanceUsing: sharedTable {
+      abstract aggregate Party {
         name: string
         email: string
       }
@@ -68,7 +68,7 @@ system TphRef {
 
   api PartiesApi with scaffoldApi(of: Registry)
   storage pg { type: postgres }
-  resource partiesState { for: Parties, kind: state, use: pg }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 
   deployable api {
     platform: dotnet

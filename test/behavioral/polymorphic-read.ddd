@@ -11,7 +11,7 @@ system PolymorphicRead {
   subdomain Fleet {
     context Fleet with scaffoldHandlers {
       // TPH: one shared `vehicles` table, discriminated by `kind`.
-      abstract aggregate Vehicle inheritanceUsing: sharedTable {
+      abstract aggregate Vehicle {
         name: string
         capacity: int
         filter this.capacity > 0
@@ -28,7 +28,7 @@ system PolymorphicRead {
       repository Trucks for Truck { }
 
       // TPC: one table per concrete, no base table.
-      abstract aggregate Party inheritanceUsing: ownTable {
+      abstract aggregate Party {
         name: string
       }
       aggregate Person extends Party with crudish {
@@ -45,7 +45,7 @@ system PolymorphicRead {
   }
 
   storage primary { type: postgres }
-  resource fleetState { for: Fleet, kind: state, use: primary }
+  resource fleetState { for: Fleet, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable, Party: ownTable } }
 
   api FleetApi with scaffoldApi(of: Fleet)
   deployable api {

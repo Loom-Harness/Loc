@@ -29,14 +29,14 @@ system PyEvalFollowups {
       }
       repository WorkOrders for WorkOrder
 
-      aggregate Folder shape: document with crudish {
+      aggregate Folder with crudish {
         title: string
         ownerUserId: string
       }
       repository Folders for Folder
       criterion FoldersByTitle(t: string) of Folder = title == t
 
-      aggregate Memo shape: embedded with crudish {
+      aggregate Memo with crudish {
         title: string
         archived: bool
       }
@@ -91,7 +91,7 @@ system PyEvalFollowups {
   api OpsApi with scaffoldApi(of: Ops)
 
   storage pg { type: postgres }
-  resource opsState { for: Ops, kind: state, use: pg }
+  resource opsState { for: Ops, kind: state, use: pg, shape: { Folder: document, Memo: embedded } }
   resource opsLog { for: Ops, kind: eventLog, use: pg }
 
   deployable api {

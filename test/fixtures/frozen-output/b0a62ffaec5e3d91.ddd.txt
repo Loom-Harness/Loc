@@ -101,7 +101,7 @@ system VoCrossContext {
       // `ship_geo_lat`, `ship_geo_lng`), not the unflattened field name.  When
       // the narrowing reads the field and the columns come from the pool, the
       // two disagree and the row object has no such attribute.
-      abstract aggregate Party inheritanceUsing: sharedTable {
+      abstract aggregate Party {
         label: string
         derived display: string = label
       }
@@ -117,7 +117,7 @@ system VoCrossContext {
   api CommerceApi with scaffoldApi(of: Commerce)
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
-  resource billingState { for: Billing, kind: state, use: primary }
+  resource billingState { for: Billing, kind: state, use: primary, inheritanceUsing: { Party: sharedTable } }
 
   deployable d {
     platform: dotnet { persistence: dapper }

@@ -190,9 +190,8 @@ Notes:
   is still writable **by hand**, on every backend. Both halves
   read the same predicate in `_dashboard-shared.ts` (`hasDashboardTable`, which
   folds in `fieldsAreColumns`), so a tile can't survive a projection the macro
-  skipped. (Header-visible only — a dataSource binding can override `shape:` at
-  the system level, which the macro can't see; that case is caught by the IR
-  gate.)
+  skipped. (The macro reads the binding's `shape:` map across the project's import
+  closure, the same way the IR does.)
 - Additive: a system that doesn't opt in keeps its welcome page unchanged.
 
 ### `scaffoldPaged` / `scaffoldPagedApi` — a named read on the wire

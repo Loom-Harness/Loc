@@ -32,6 +32,7 @@ import type {
   SystemIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
+import type { OriginRef } from "../types/origin.js";
 
 /** The dataSource kind an aggregate's truth kind reads from.  Identity:
  *  `persistedAs: …` values are the `kind` names (default `state`). */
@@ -93,13 +94,6 @@ export interface ResolvedDataSource {
    *  verbatim, or `snake(context.name)` when DSL omitted it. */
   schema: string;
   tablePrefix?: string;
-  /** Saving shape of this binding (D-DOCUMENT-AXIS, the `shape:` knob).
-   *  When set, overrides the aggregate header's `shape: …` for this
-   *  projection (see {@link effectiveSavingShape}).  Carried verbatim
-   *  from the binding here; the header fallback is applied by
-   *  {@link effectiveSavingShape}, not folded in, so callers can tell
-   *  "binding said X" from "binding silent". */
-  shape?: SavingShape;
   /** The binding's manual `index: [...]` entries — the migration creates each,
    *  so an ORM schema that declares indexes declares them too. */
   manualIndexes?: readonly ManualIndexIR[];
@@ -123,7 +117,6 @@ export function resolveDataSourceConfig(
     kind: ds.kind,
     schema: ds.schema ?? snake(ctx.name),
     tablePrefix: ds.tablePrefix,
-    shape: ds.shape,
     manualIndexes: ds.manualIndexes,
   };
 }
@@ -149,20 +142,33 @@ export function resolveContextSchema(ctx: BoundedContextIR, sys: SystemIR): stri
   return ds?.schema ?? snake(ctx.name);
 }
 
-/** Effective saving shape for an aggregate's primary read model.
+/** Effective saving shape for an aggregate's primary read model: the shape its
+ *  `kind: state` binding names for it (the lowerer folds the binding's
+ *  `shape: { Agg: … }` entry onto `savingShape`), else `relational`.
  *
- *  Per-projection resolution (D-DOCUMENT-AXIS §8 Q4): the binding's
- *  `shape:` governs *that* projection; the aggregate header's `shape: …`
- *  is the default; absent everywhere ⇒ `relational`.
- *
- *  Pure; `resolved` may be `undefined` (no binding declared) — the
- *  header still decides, so an aggregate can be `shape: document`
- *  without an explicit dataSource. */
+ *  Pure.  `resolved` is the aggregate's resolved binding (or `undefined`
+ *  when none is declared); the layout is already on the aggregate, so it is
+ *  accepted only so call sites keep passing the binding they resolved. */
 export function effectiveSavingShape(
   agg: EnrichedAggregateIR,
-  resolved?: Pick<ResolvedDataSource, "shape">,
+  _resolved?: Pick<ResolvedDataSource, "name">,
 ): SavingShape {
-  return resolved?.shape ?? agg.savingShape ?? "relational";
+  return agg.savingShape ?? "relational";
+}
+
+/** Where a layout-caused diagnostic about `agg` points: the binding that wrote
+ *  the aggregate's `shape:` (or `inheritanceUsing:`) entry, else `fallback` (no
+ *  binding named it, so the cause is the default). */
+export function layoutOrigin<T>(
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+  sys: SystemIR,
+  clause: "shape" | "inheritanceUsing",
+  fallback: T,
+): OriginRef | T {
+  const ds = resolveDataSourceForAggregate(agg as EnrichedAggregateIR, ctx, sys);
+  const written = clause === "shape" ? ds?.shapes : ds?.inheritanceLayouts;
+  return (written && agg.name in written ? ds?.origin : undefined) ?? fallback;
 }
 
 /** Convenience predicate — true when the effective shape is the opaque
@@ -171,7 +177,7 @@ export function effectiveSavingShape(
  *  existing document-emit call sites read naturally. */
 export function isDocumentShaped(
   agg: EnrichedAggregateIR,
-  resolved?: Pick<ResolvedDataSource, "shape">,
+  resolved?: Pick<ResolvedDataSource, "name">,
 ): boolean {
   return effectiveSavingShape(agg, resolved) === "document";
 }
@@ -182,7 +188,7 @@ export function isDocumentShaped(
  *  {@link effectiveSavingShape}, mirroring {@link isDocumentShaped}. */
 export function isEmbeddedShaped(
   agg: EnrichedAggregateIR,
-  resolved?: Pick<ResolvedDataSource, "shape">,
+  resolved?: Pick<ResolvedDataSource, "name">,
 ): boolean {
   return effectiveSavingShape(agg, resolved) === "embedded";
 }

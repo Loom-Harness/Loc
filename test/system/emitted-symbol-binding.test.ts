@@ -165,7 +165,7 @@ const PROJECTION_NE_EMBEDDED = `
 system BindNeEmbedded {
   context C {
     enum Status { Open, Closed }
-    aggregate Ticket shape: embedded {
+    aggregate Ticket {
       status: Status
       derived display: string = \`t {status}\`
     }
@@ -180,7 +180,7 @@ system BindNeEmbedded {
     }
   }
   storage primary { type: postgres }
-  resource st { for: C, kind: state, use: primary }
+  resource st { for: C, kind: state, use: primary, shape: { Ticket: embedded } }
   deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
 }
 `;

@@ -107,6 +107,24 @@ ${body}
   } }
 }`;
 
+/** One context `C` holding `body`, bound by a `resource` of `kind` carrying `layout`
+ *  (the binding's `shape: { … }` / `inheritanceUsing: { … }` clause). */
+const layoutSystem = (body: string, layout?: string, kind = "state") => `
+system S {
+  subdomain Sub { context C with scaffoldHandlers {
+    ${body}
+  } }
+  storage pg { type: postgres }
+  resource cState { for: C, kind: ${kind}, use: pg${layout ? `, ${layout}` : ""} }
+}`;
+
+const ES_ACCOUNT = `event Opened { account: Account id, owner: string }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      create open(owner: string) { emit Opened { account: id, owner: owner } }
+      apply(e: Opened) { owner := e.owner }
+    }`;
+
 /** A system with a react ui whose single hand-written page carries `body`.
  *  The page-body gates need a MOUNTED ui (a `deployable` serving the bundle)
  *  and an aggregate with a `money` field to read rows off. */
@@ -601,8 +619,7 @@ const FIRING_FIXTURES: Record<string, string> = {
   // read: silently dropped on drizzle / efcore / python / java, a dead FK'd
   // table on dapper, and a 500-producing half-emission on elixir (schema +
   // `has_many` + a serializing controller, no migration, no preload).
-  "loom.abstract-aggregate-contains":
-    repoOnly(`    abstract aggregate Party inheritanceUsing: sharedTable {
+  "loom.abstract-aggregate-contains": repoOnly(`    abstract aggregate Party {
       name: string
       contains addresses: Address[]
       entity Address { street: string }
@@ -3764,12 +3781,14 @@ system S {
   subdomain M {
     context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
-      abstract aggregate Doc inheritanceUsing: sharedTable with tenantOwned { title: string }
+      abstract aggregate Doc with tenantOwned { title: string }
       aggregate Memo extends Doc with tenantOwned, crudish { body: string }
       policy { allow on Memo as m where m.body == currentUser.role }
       policy { write Org requires currentUser.role == "admin" }
     }
   }
+  storage pg { type: postgres }
+  resource cState { for: C, kind: state, use: pg, inheritanceUsing: { Doc: sharedTable } }
 }`,
   // `allow share` on an aggregate that is not `shareable`.
   "loom.policy-share-not-shareable": `
@@ -3866,7 +3885,7 @@ system S {
   "loom.projection-columnless-source": `
 system S {
   subdomain Sales { context Orders with scaffoldHandlers {
-    aggregate Order shape: document, with crudish { code: string  total: int }
+    aggregate Order with crudish { code: string  total: int }
     repository Orders for Order
     projection OrderVolume {
       revenue: int
@@ -3876,7 +3895,7 @@ system S {
   } }
   api Api with scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource st { for: Orders, kind: state, use: pg }
+  resource st { for: Orders, kind: state, use: pg, shape: { Order: document } }
   deployable d { platform: node contexts: [Orders] dataSources: [st] serves: Api port: 3000 }
 }`,
 
@@ -3915,7 +3934,7 @@ system S {
   tenancy by user.org of Tenant
   subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Tenant with tenantRegistry, crudish { slug: string }
-    aggregate Order shape: document, with tenantOwned, softDeletable, crudish { code: string }
+    aggregate Order with tenantOwned, softDeletable, crudish { code: string }
     repository Tenants for Tenant
     repository Orders for Order
     projection OrderVolume {
@@ -3927,7 +3946,7 @@ system S {
   } }
   api Api with scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource st { for: Orders, kind: state, use: pg }
+  resource st { for: Orders, kind: state, use: pg, shape: { Order: document } }
   deployable d { platform: node contexts: [Orders] dataSources: [st] serves: Api port: 3000 auth: required }
 }`,
   // A required fold column whose type has no zero and that declares no default.
@@ -4143,6 +4162,17 @@ system S {
     "  aggregate Order { code: string }\n" +
     "  workflow Tally eventSourced {\n    count: int\n  }\n} } }",
 
+  // The dropped header spelling still parses so the error lands on the keyword;
+  // it is the point of this fixture, so keep it as written.
+  "loom.removed-aggregate-layout-header": layoutSystem(
+    "aggregate Cart shape: document { name: string }",
+  ),
+  // Likewise the bare binding shape.
+  "loom.removed-binding-shape-scalar": layoutSystem(
+    "aggregate Cart { name: string }",
+    "shape: document",
+  ),
+
   // The dropped spelling still parses so the error lands on the keyword; the old
   // spelling (`where:`) is the point of this fixture, so keep it as written.
   "loom.removed-retrieval-where-colon":
@@ -4312,6 +4342,24 @@ system S {
   // must suit the kind, and a knob must suit the storage.  One fixture per
   // CODE; the `#slug`s are the individual knobs.
   "loom.reserved-type-name": repoOnly(`    valueObject Promise { v: string }`),
+  // A binding's layout map naming an event-sourced aggregate.
+  "loom.resource-layout-on-event-sourced": layoutSystem(ES_ACCOUNT, "shape: { Account: document }"),
+  // A binding's layout map naming an aggregate the context lacks.
+  "loom.resource-layout-unknown-aggregate": layoutSystem(
+    "aggregate Cart { name: string }",
+    "shape: { Cartt: document }",
+  ),
+  // A layout map on a binding that is not `kind: state`.
+  "loom.resource-layout-not-state": layoutSystem(
+    "aggregate Cart { name: string }",
+    "shape: { Cart: embedded }",
+    "snapshot",
+  ),
+  // One aggregate named twice in a layout map.
+  "loom.resource-layout-duplicate": layoutSystem(
+    "aggregate Cart { name: string }",
+    "shape: { Cart: document, Cart: embedded }",
+  ),
   "loom.resource-kind-storage-mismatch": resourced("resource bad { for: C, kind: state, use: kv }"),
   "loom.resource-knob-kind-mismatch": resourced(
     "resource ttlBad { for: C, kind: state, use: pg, ttl: 60 }",
@@ -4560,10 +4608,16 @@ system S {
     }
     repository Accounts for Account
     seed default { Account { owner: "seeded-alice" } }`),
-  "loom.seed-raw-document-shape":
-    repoOnly(`    aggregate Article shape: document, with crudish { title: string }
+  "loom.seed-raw-document-shape": `
+system S {
+  subdomain Sub { context C with scaffoldHandlers {
+    aggregate Article with crudish { title: string }
     repository Articles for Article
-    seed wired raw { Article { id: "11111111-1111-1111-1111-111111111111", title: "Anchor" } }`),
+    seed wired raw { Article { id: "11111111-1111-1111-1111-111111111111", title: "Anchor" } }
+  } }
+  storage pg { type: postgres }
+  resource cState { for: C, kind: state, use: pg, shape: { Article: document } }
+}`,
   "loom.seed-raw-eventsourced": repoOnly(`    event Opened { account: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
       owner: string
@@ -4666,16 +4720,6 @@ system S {
     "deployable api2 { platform: node contexts: [Orders] dataSources: [st] serves: GhostApi port: 3002 }",
   ),
 
-  // `shape:` is read nowhere on an event-sourced aggregate — every backend's
-  // schema emitter short-circuits on `persistedAs: eventLog` first — so the
-  // clause parsed clean and generated byte-identical output.
-  "loom.shape-on-event-sourced": repoOnly(`    event Opened { account: Account id, owner: string }
-    aggregate Account persistedAs: eventLog shape: document {
-      owner: string
-      create open(owner: string) { emit Opened { account: id, owner: owner } }
-      apply(e: Opened) { owner := e.owner }
-    }
-    repository Accounts for Account`),
   // A write share whose record anyone in its org may create.
   "loom.share-create-ungated": `
 system S {
@@ -4788,7 +4832,7 @@ system S {
   "loom.stamp-reads-aggregate-unsupported": `
 system P {
   subdomain D { context Orders with scaffoldHandlers {
-    aggregate Order shape: document with crudish {
+    aggregate Order with crudish {
       qty: int
       total: int managed
       function doubled(): int = qty * 2
@@ -4798,7 +4842,7 @@ system P {
   } }
   api A with scaffoldApi(of: D)
   storage pg { type: postgres }
-  resource st { for: Orders, kind: state, use: pg }
+  resource st { for: Orders, kind: state, use: pg, shape: { Order: document } }
   deployable d { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
 }`,
 
@@ -5313,7 +5357,7 @@ system S {
   "loom.test-throw-unsupported": `
 system S {
   subdomain D { context C with scaffoldHandlers {
-    aggregate Box shape: document, with crudish {
+    aggregate Box with crudish {
       size: int = 1
       invariant size > 0
       operation shrink(by: int) { size := size - by }
@@ -5323,7 +5367,7 @@ system S {
   } }
   api A with scaffoldApi(of: D)
   storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
+  resource st { for: C, kind: state, use: pg, shape: { Box: document } }
   deployable d { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A port: 4000 }
 }`,
   "loom.test-verifies-without-expect": requirements(
@@ -5889,13 +5933,15 @@ system Unconstructible {
   "loom.unique-tpc-not-hierarchy-wide": `
 system TpcUnique {
   subdomain S { context Parties {
-    abstract aggregate Party inheritanceUsing: ownTable {
+    abstract aggregate Party {
       email: string
       unique (email)
     }
-    aggregate Customer extends Party inheritanceUsing: ownTable { creditLimit: decimal }
-    aggregate Supplier extends Party inheritanceUsing: ownTable { rating: int }
+    aggregate Customer extends Party { creditLimit: decimal }
+    aggregate Supplier extends Party { rating: int }
   } }
+  storage pg { type: postgres }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Customer: ownTable, Supplier: ownTable } }
 }`,
   // `toBeAbsent()` is a claim about a SERIALIZED PAYLOAD, so it is e2e-only:
   // a unit `test` asserts against an in-memory aggregate whose declared fields

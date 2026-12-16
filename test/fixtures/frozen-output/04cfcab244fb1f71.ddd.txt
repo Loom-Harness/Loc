@@ -27,7 +27,7 @@ system InheritanceReadGates {
   subdomain Fleet {
     context Fleet with scaffoldHandlers {
       // ── TPH: one shared table ───────────────────────────────────────────
-      abstract aggregate Vehicle inheritanceUsing: sharedTable {
+      abstract aggregate Vehicle {
         plate: string
       }
       aggregate Car extends Vehicle with crudish {
@@ -41,13 +41,13 @@ system InheritanceReadGates {
       repository Trucks for Truck
 
       // ── TPC: a table per concrete ─────────────────────────────────────────
-      abstract aggregate Crew inheritanceUsing: ownTable {
+      abstract aggregate Crew {
         name: string
       }
-      aggregate Driver extends Crew inheritanceUsing: ownTable with crudish {
+      aggregate Driver extends Crew with crudish {
         licence: string mask unless currentUser.role == "auditor"
       }
-      aggregate Dispatcher extends Crew inheritanceUsing: ownTable with crudish {
+      aggregate Dispatcher extends Crew with crudish {
         desk: int = 0
       }
       repository Drivers for Driver
@@ -63,7 +63,7 @@ system InheritanceReadGates {
   api FleetApi with scaffoldApi(of: Fleet)
 
   storage pg { type: postgres }
-  resource fleetState { for: Fleet, kind: state, use: pg }
+  resource fleetState { for: Fleet, kind: state, use: pg, inheritanceUsing: { Vehicle: sharedTable, Crew: ownTable, Driver: ownTable, Dispatcher: ownTable } }
   deployable d {
     platform: python
     contexts: [Fleet]

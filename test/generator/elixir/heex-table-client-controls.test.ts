@@ -32,7 +32,7 @@ const CLIENT_SRC = `
 system Sales {
   subdomain M {
     context C with scaffoldHandlers {
-      aggregate Order shape: document {
+      aggregate Order {
         code: string
         total: money
         derived display: string = code
@@ -43,7 +43,7 @@ system Sales {
   api SalesApi with scaffoldApi(of: M)
   ui SalesUi with scaffold(subdomains: [M]) { }
   storage loomDb { type: postgres }
-  resource cState { for: C, kind: state, use: loomDb }
+  resource cState { for: C, kind: state, use: loomDb, shape: { Order: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: SalesApi,
     ui: SalesUi, port: 4000
@@ -61,7 +61,7 @@ const FILTER_SRC = `
 system Shop {
   subdomain M {
     context C with scaffoldHandlers {
-      aggregate Product shape: document {
+      aggregate Product {
         sku: string
         name: string
         derived display: string = sku
@@ -91,7 +91,7 @@ system Shop {
     }
   }
   storage loomDb { type: postgres }
-  resource cState { for: C, kind: state, use: loomDb }
+  resource cState { for: C, kind: state, use: loomDb, shape: { Product: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: ShopApi,
     ui: ShopUi { ShopApi: phoenixApp }, port: 4000

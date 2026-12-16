@@ -1016,7 +1016,7 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
   subdomain S {
     context O with scaffoldHandlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate TagList shape: embedded with crudish {
+      aggregate TagList with crudish {
         owner: string
         contains lines: TagItem[]
         entity TagItem { name: string  price: Cost }
@@ -1025,7 +1025,7 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, shape: { TagList: embedded } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -1075,7 +1075,7 @@ describe("mikroorm — shape: document (wave 3)", () => {
   api A with scaffoldApi(of: S) { route GET "/articles/popular" -> O.GetArticlesPopular }
   subdomain S {
     context O with scaffoldHandlers {
-      aggregate Article shape: document, with crudish {
+      aggregate Article with crudish {
         title: string
         viewCount: int
         contains sections: Section[]
@@ -1092,7 +1092,7 @@ describe("mikroorm — shape: document (wave 3)", () => {
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, shape: { Article: document } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -1397,7 +1397,7 @@ describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () 
   subdomain S {
     context O with scaffoldHandlers {
       aggregate Player with crudish { name: string }
-      aggregate Team shape: embedded with crudish {
+      aggregate Team with crudish {
         name: string
         roster: Player id[]
         contains badges: Badge[]
@@ -1409,7 +1409,7 @@ describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () 
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, shape: { Team: embedded } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -1540,7 +1540,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
   api A with scaffoldApi(of: S)
   subdomain S {
     context O with scaffoldHandlers {
-      abstract aggregate Doc inheritanceUsing: sharedTable {
+      abstract aggregate Doc {
         title: string
         contains tags: Tag[]
         entity Tag { label: string }
@@ -1550,7 +1550,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, inheritanceUsing: { Doc: sharedTable } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
     const { errors } = await emit(src);

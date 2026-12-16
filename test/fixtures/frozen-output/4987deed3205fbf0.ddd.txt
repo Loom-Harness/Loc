@@ -5,7 +5,7 @@ system Fleet {
   subdomain D {
     context Fleet with scaffoldHandlers {
       
-      abstract aggregate Vehicle inheritanceUsing: sharedTable { name: string }
+      abstract aggregate Vehicle { name: string }
       aggregate Car extends Vehicle with crudish, tenantOwned { seats: int }
       aggregate Truck extends Vehicle with crudish, tenantOwned { payloadKg: int }
       repository Cars for Car
@@ -24,7 +24,7 @@ system Fleet {
   }
   api A with scaffoldApi(of: D)
   storage primary { type: postgres }
-  resource st { for: Fleet, kind: state, use: primary }
+  resource st { for: Fleet, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable } }
   resource rt { for: Registry, kind: state, use: primary }
   deployable api {
     platform: elixir

@@ -1,4 +1,4 @@
-import type { SavingShape } from "./aggregate.js";
+import type { InheritanceLayout, SavingShape } from "./aggregate.js";
 import type { BoundedContextIR } from "./context.js";
 import type { ConfigEntryIR } from "./system.js";
 import type { Sourced } from "./types.js";
@@ -50,7 +50,7 @@ export interface PermissionDeclIR {
 /** D-STORAGE-SPLIT: a per-(context, kind) binding from a domain
  *  context to a physical `storage`.  Carries per-kind config
  *  validated against the resolved storage's `type`. */
-export interface DataSourceIR {
+export interface DataSourceIR extends Sourced {
   name: string;
   /** Name of the BoundedContext the binding applies to. */
   contextName: string;
@@ -83,11 +83,15 @@ export interface DataSourceIR {
    *  declared", which the target-capability check tells apart from a
    *  declared knob no backend realizes. */
   readonly?: boolean;
-  /** Saving shape of the materialised read model this binding routes
-   *  (D-DOCUMENT-AXIS, `shape:` knob).  Per-projection override of the
-   *  aggregate header's `shape: …` (see {@link SavingShape} /
-   *  {@link effectiveSavingShape}).  Omitted → the header decides. */
-  shape?: SavingShape;
+  /** The binding's `shape: { Agg: … }` map: the saving shape of each named
+   *  aggregate of the bound context (see {@link SavingShape}).  The lowerer
+   *  folds an entry of a `kind: state` binding onto the aggregate's
+   *  `savingShape`.  Omitted when the binding declares none. */
+  shapes?: Readonly<Record<string, SavingShape>>;
+  /** The binding's `inheritanceUsing: { Agg: … }` map: the table layout of
+   *  each named hierarchy member.  Folded onto the aggregate's
+   *  `inheritanceUsing` like {@link shapes}.  Omitted when none. */
+  inheritanceLayouts?: Readonly<Record<string, InheritanceLayout>>;
   /** Generic vendor-parameter map for the binding (RFC §3.2).  Empty when
    *  none is declared. */
   config: readonly ConfigEntryIR[];

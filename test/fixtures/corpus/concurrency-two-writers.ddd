@@ -24,7 +24,7 @@ system ConcurrencyTwoWritersSystem {
       }
       repository DocRepo for Doc { }
 
-      aggregate Memo shape: document with crudish {
+      aggregate Memo with crudish {
         body: string
 
         operation rewrite(b: string) { body := b }
@@ -34,7 +34,7 @@ system ConcurrencyTwoWritersSystem {
   }
   api DocsApi with scaffoldApi(of: Docs)
   storage pg { type: postgres }
-  resource docsState { for: Docs, kind: state, use: pg }
+  resource docsState { for: Docs, kind: state, use: pg, shape: { Memo: document } }
   deployable d {
     platform: __PLATFORM__
     contexts: [Docs]

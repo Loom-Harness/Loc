@@ -1023,7 +1023,9 @@
               }
             ],
             "config": [],
-            "readonly": false
+            "layouts": [],
+            "readonly": false,
+            "shapes": []
           }
         ]
       }

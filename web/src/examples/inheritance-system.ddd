@@ -34,7 +34,7 @@ system InheritanceSystem {
 
       // --- Inheritance (TPH / sharedTable) -------------------------------
       // The abstract base: shared fields, no table / repository / routes.
-      abstract aggregate PaymentMethod inheritanceUsing: sharedTable {
+      abstract aggregate PaymentMethod {
         holderName: string
         last4: string
         invariant holderNameIsRequired: holderName.trim().length > 0
@@ -101,7 +101,7 @@ system InheritanceSystem {
   }
 
   storage primary { type: postgres }
-  resource walletState  { for: Wallet, kind: state,    use: primary }
+  resource walletState  { for: Wallet, kind: state,    use: primary, inheritanceUsing: { PaymentMethod: sharedTable } }
   resource walletEvents { for: Wallet, kind: eventLog, use: primary }
 
   api WalletApi with scaffoldApi(of: Wallet)

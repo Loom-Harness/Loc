@@ -193,10 +193,10 @@ export const messages = {
     columns: unknown;
     concretes: unknown;
   }) =>
-    `\`unique (${p.columns})\` on abstract aggregate '${p.name}' (inheritanceUsing: ownTable) is ` +
+    `\`unique (${p.columns})\` on abstract aggregate '${p.name}' (\`inheritanceUsing: { ${p.name}: ownTable }\`) is ` +
     `enforced per concrete table (${p.concretes}) — each subtype rejects its own duplicates, but ` +
     `the same value can still exist once in EACH sibling table.  If the key must be unique ` +
-    `across the whole hierarchy, map it to one shared table: \`inheritanceUsing: sharedTable\`.`,
+    `across the whole hierarchy, map it to one shared table: \`inheritanceUsing: { ${p.name}: sharedTable }\`.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/repo-access-checks.ts

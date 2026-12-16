@@ -1,7 +1,7 @@
 system EMB {
   subdomain D {
     context Shop with scaffoldHandlers {
-      aggregate Order shape: embedded {
+      aggregate Order {
         code: string
         contains items: Item[]
         entity Item { sku: string  qty: int }
@@ -15,7 +15,7 @@ system EMB {
   }
   api A with scaffoldApi(of: D)
   storage primary { type: postgres }
-  resource st { for: Shop, kind: state, use: primary }
+  resource st { for: Shop, kind: state, use: primary, shape: { Order: embedded } }
   deployable embApi {
     platform: java
     contexts: [Shop]

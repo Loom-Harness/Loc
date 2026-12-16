@@ -3,7 +3,7 @@
 system ReshapeFk {
   subdomain Sales {
     context Ord with scaffoldHandlers {
-      aggregate Cart shape: document { label: string }
+      aggregate Cart { label: string }
       aggregate Order { code: string  cart: Cart id }
       repository Carts for Cart { }
       repository Orders for Order { }
@@ -11,7 +11,7 @@ system ReshapeFk {
   }
   api OrdApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
-  resource ordState { for: Ord, kind: state, use: primary }
+  resource ordState { for: Ord, kind: state, use: primary, shape: { Cart: document } }
   deployable d {
     platform: __PLATFORM__
     contexts: [Ord]

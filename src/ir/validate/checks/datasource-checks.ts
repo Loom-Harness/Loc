@@ -31,6 +31,7 @@ import {
   dataSourceKindForAggregate,
   effectiveSavingShape,
   isDocumentShaped,
+  layoutOrigin,
   resolveDataSourceConfig,
 } from "../../util/resolve-datasource.js";
 import { walkStmtChildren } from "../../util/walk.js";
@@ -330,7 +331,7 @@ export function validateSavingShapeSupport(sys: SystemIR, diags: LoomDiagnostic[
             supported: supported.join(", "),
           }),
           source: `${sys.name}/${dep.name}`,
-          origin: dep.origin,
+          origin: layoutOrigin(enriched, ctx, sys, "shape", dep.origin),
         });
       }
     }

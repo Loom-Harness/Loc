@@ -224,13 +224,13 @@ describe("api-surface — the operation set is the served set", () => {
 system P {
   subdomain D {
     context Orders with scaffoldHandlers {
-      abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+      abstract aggregate Party { name: string }
       aggregate Person extends Party { email: string }
       repository People for Person { }
     }
   }
   storage pg { type: postgres }
-  resource st { for: Orders, kind: state, use: pg }
+  resource st { for: Orders, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
   deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000   serves: none
 }
 }

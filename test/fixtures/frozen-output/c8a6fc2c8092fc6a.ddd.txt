@@ -11,7 +11,7 @@ system EmbSys {
       aggregate Tag { label: string }
       repository Tags for Tag {}
 
-      aggregate Order shape: embedded {
+      aggregate Order {
         customer: string
         total: money
         tags: Tag id[]
@@ -37,7 +37,7 @@ system EmbSys {
   }
   api ShopApi with scaffoldApi(of: Shop)
   storage primary { type: postgres }
-  resource shopState { for: Shop, kind: state, use: primary }
+  resource shopState { for: Shop, kind: state, use: primary, shape: { Order: embedded } }
   deployable api {
     platform: python
     contexts: [Shop]

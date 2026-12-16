@@ -13,7 +13,7 @@ const SOURCE = `
 system EmbOpt {
   subdomain Shop {
     context Shop with scaffoldHandlers {
-      aggregate Order shape: embedded, with crudish {
+      aggregate Order with crudish {
         customer: string
         contains lines: LineItem[]
         contains note: Memo?
@@ -26,7 +26,7 @@ system EmbOpt {
   }
   api ShopApi with scaffoldApi(of: Shop)
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Order: embedded } }
   deployable d { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
 }
 `;

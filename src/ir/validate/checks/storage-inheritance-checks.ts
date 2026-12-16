@@ -13,7 +13,8 @@ import {
   partDerivedNestedMaskReads,
 } from "../../enrich/mask-taint.js";
 import { type GatheredSource, gatheredRead } from "../../plan/gathered-read.js";
-import type { BoundedContextIR, EnrichedLoomModel } from "../../types/loom-ir.js";
+import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../../types/loom-ir.js";
+import { layoutOrigin } from "../../util/resolve-datasource.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { firstNonGateRef, GATE_ALLOWED_REFS } from "./query-checks.js";
 
@@ -32,7 +33,7 @@ import { firstNonGateRef, GATE_ALLOWED_REFS } from "./query-checks.js";
 // hierarchy is allowed iff some backend deployable hosts its context;
 // otherwise it's an error (not a warning) — there is no emission target.
 // `sharedTable` is the omitted-modifier
-// default, so an inheritance hierarchy with no `inheritanceUsing: …` is TPH
+// default, so an inheritance hierarchy whose binding has no `inheritanceUsing:` entry is TPH
 // too. Polymorphic `Party id` refs and `find all Party` remain deferred (the
 // language validator rejects the former); document / TPT shapes are later.
 
@@ -62,6 +63,7 @@ export function validateInheritanceStorage(
   ctx: BoundedContextIR,
   diags: LoomDiagnostic[],
   backendPlatforms: Set<string>,
+  sys?: SystemIR,
 ): void {
   // TPH storage emission ships on every backend, so the hierarchy is
   // emittable as soon as any backend deployable hosts the context.
@@ -70,16 +72,16 @@ export function validateInheritanceStorage(
   for (const agg of ctx.aggregates) {
     if (!agg.isAbstract && !agg.extendsAggregate) continue;
     // A concrete's layout defaults to its base's (resolved within the
-    // context); a per-concrete `inheritanceUsing: …` override wins. The
-    // abstract base uses its own declared layout. Either way an omitted
-    // modifier means `sharedTable` (TPH), the documented default.
+    // context); a per-concrete `inheritanceUsing:` entry on the binding wins.
+    // The abstract base uses its own declared layout. Either way an omitted
+    // entry means `sharedTable` (TPH), the documented default.
     const base = agg.extendsAggregate ? byName.get(agg.extendsAggregate) : undefined;
     const effective = agg.inheritanceUsing ?? base?.inheritanceUsing ?? DEFAULT_INHERITANCE_LAYOUT;
     if (effective !== "sharedTable") continue;
     const role = agg.isAbstract ? "abstract base" : `extends ${agg.extendsAggregate}`;
     const how = agg.inheritanceUsing
-      ? "inheritanceUsing: sharedTable"
-      : "the omitted-modifier default (sharedTable)";
+      ? "its binding's inheritanceUsing: sharedTable"
+      : "the default (sharedTable)";
     diags.push({
       severity: "error",
       code: "loom.tph-backend-unsupported",
@@ -89,7 +91,7 @@ export function validateInheritanceStorage(
         how,
       }),
       source: `${ctx.name}/${agg.name}`,
-      origin: agg.origin,
+      origin: sys ? layoutOrigin(agg, ctx, sys, "inheritanceUsing", agg.origin) : agg.origin,
     });
   }
 }

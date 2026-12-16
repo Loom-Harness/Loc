@@ -2,7 +2,7 @@
 system EmbSys {
   subdomain Shop {
     context Shop with scaffoldHandlers {
-      aggregate Order shape: embedded, with crudish {
+      aggregate Order with crudish {
         customer: string
         total: money
         contains lines: LineItem[]
@@ -24,7 +24,7 @@ system EmbSys {
     route GET "/orders/by_customer/{name}" -> Shop.ListOrdersByCustomer
   }
   storage primary { type: postgres }
-  resource shopState { for: Shop, kind: state, use: primary }
+  resource shopState { for: Shop, kind: state, use: primary, shape: { Order: embedded } }
   deployable d {
     platform: python
     contexts: [Shop]

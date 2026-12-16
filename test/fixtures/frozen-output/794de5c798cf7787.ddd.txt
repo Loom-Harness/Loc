@@ -5,10 +5,10 @@ system PD {
 
   subdomain Core {
     context Main with scaffoldHandlers {
-      aggregate Thing shape: document, with crudish, tenantOwned {
+      aggregate Thing with crudish, tenantOwned {
         label: string
       }
-      aggregate Note shape: document, with crudish, tenantOwned {
+      aggregate Note with crudish, tenantOwned {
         body: string
       }
       repository Things for Thing { }
@@ -36,7 +36,7 @@ system PD {
     route GET "/things/by_label" -> Main.ThingsLabelled
   }
   storage primary { type: postgres }
-  resource mainState { for: Main, kind: state, use: primary }
+  resource mainState { for: Main, kind: state, use: primary, shape: { Thing: document, Note: document } }
   resource registryState { for: Registry, kind: state, use: primary }
   deployable d {
     platform: elixir

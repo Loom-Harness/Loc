@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { parseString } from "../_helpers/index.js";
 
-const wrap = (body: string) =>
+/** `layout` is a state binding's layout clause (`shape: { … }`), when the body
+ *  needs one. */
+const wrap = (body: string, layout?: string) =>
   `system S { subdomain M { context C {
     ${body}
-  }}}`;
+  }}${
+    layout
+      ? `
+  storage pg { type: postgres }
+  resource cState { for: C, kind: state, use: pg, ${layout} }`
+      : ""
+  }}`;
 
 describe("seed — parsing", () => {
   it("parses a named declarative seed dataset", async () => {
@@ -168,17 +176,21 @@ describe("seed — dataset-name collision (F2-SEED-DATASET-NAME-COLLISION)", () 
 
 describe("seed — raw × shape: document (F2-SEED-RAW-DOCUMENT)", () => {
   const article = `
-    aggregate Article shape: document, with crudish { title: string  viewCount: int }
+    aggregate Article with crudish { title: string  viewCount: int }
     repository Articles for Article { }
   `;
+  const document = "shape: { Article: document }";
 
   it("flags a raw row on a document-shaped aggregate (no per-field columns to INSERT into)", async () => {
     const { errors } = await parseString(
-      wrap(`${article}
+      wrap(
+        `${article}
         seed wired raw {
           Article { id: "11111111-1111-1111-1111-111111111111", title: "Anchor", viewCount: 4 }
         }
-      `),
+      `,
+        document,
+      ),
     );
     expect(
       errors.some((e) => /shape: document` aggregate is stored as \(id, data, version\)/.test(e)),
@@ -187,9 +199,12 @@ describe("seed — raw × shape: document (F2-SEED-RAW-DOCUMENT)", () => {
 
   it("leaves the DOMAIN path on a document aggregate alone — it is correct on every backend", async () => {
     const { errors } = await parseString(
-      wrap(`${article}
+      wrap(
+        `${article}
         seed demo { Article { title: "Anchor", viewCount: 4 } }
-      `),
+      `,
+        document,
+      ),
     );
     expect(errors).toEqual([]);
   });

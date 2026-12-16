@@ -128,9 +128,9 @@ system K {
       apply(e: Opened) { total := e.total }
     }
     event Opened { total: int }
-    abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+    abstract aggregate Party { name: string }
     aggregate Person extends Party with crudish { age: int }
-    abstract aggregate Asset inheritanceUsing: ownTable { label: string }
+    abstract aggregate Asset { label: string }
     aggregate Truck extends Asset with crudish { axles: int }
     repository Tags for Tag { }
     repository Orders for Order { }
@@ -146,7 +146,7 @@ system K {
     }
   } }
   storage pg { type: postgres }
-  resource st { for: Ctx, kind: state, use: pg }
+  resource st { for: Ctx, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, Asset: ownTable } }
   deployable api { platform: node, contexts: [Ctx], dataSources: [st], port: 3000, serves: none
 }
 }`;

@@ -20,7 +20,7 @@ system Carting {
       enum CartStatus { open, checkedOut }
       error AlreadyClosed { message: string }
 
-      aggregate Cart shape: document with crudish {
+      aggregate Cart with crudish {
         reference: string
         status: CartStatus
         subtotal: Money
@@ -70,7 +70,7 @@ system Carting {
   }
   api CartsApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource cartState { for: Carts, kind: state, use: pg }
+  resource cartState { for: Carts, kind: state, use: pg, shape: { Cart: document } }
   deployable api {
     platform: elixir
     design: coreComponents

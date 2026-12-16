@@ -4,7 +4,7 @@ system S {
   subdomain Core {
     permissions { unmask }
     context Main with scaffoldHandlers {
-      abstract aggregate ThingBase inheritanceUsing: ownTable { note: string }
+      abstract aggregate ThingBase { note: string }
       aggregate Thing extends ThingBase with crudish {
         label: string
         ssn: string mask unless currentUser.permissions.contains(permissions.unmask)
@@ -14,6 +14,6 @@ system S {
   }
   api MainApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
-  resource mainState { for: Main, kind: state, use: primary }
+  resource mainState { for: Main, kind: state, use: primary, inheritanceUsing: { ThingBase: ownTable } }
   deployable d { platform: python  contexts: [Main]  dataSources: [mainState]  serves: MainApi  port: 4000  auth: required }
 }

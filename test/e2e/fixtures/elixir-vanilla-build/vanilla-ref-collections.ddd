@@ -14,7 +14,7 @@ system Roster {
         invariant level >= 1
         invariant level <= 100
       }
-      aggregate Trainer shape: embedded {
+      aggregate Trainer {
         name: string
         derived display: string = name
         party: Pokemon id[]
@@ -55,7 +55,7 @@ system Roster {
   }
   api RosterApi with scaffoldApi(of: Roster)
   storage primary { type: postgres }
-  resource rosterState { for: Roster, kind: state, use: primary }
+  resource rosterState { for: Roster, kind: state, use: primary, shape: { Trainer: embedded } }
   deployable api {
     platform: elixir
     design: coreComponents

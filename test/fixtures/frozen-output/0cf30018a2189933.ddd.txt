@@ -8,7 +8,7 @@ system TphLines {
   subdomain Registry {
     context Parties with scaffoldHandlers {
       valueObject Line { sku: string  qty: int }
-      abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+      abstract aggregate Party { name: string }
       aggregate Customer extends Party with crudish { lines: Line[] }
       aggregate Sponsor extends Party { rating: int }
       repository Customers for Customer { }
@@ -17,7 +17,7 @@ system TphLines {
   }
   api PartiesApi with scaffoldApi(of: Registry)
   storage pg { type: postgres }
-  resource partiesState { for: Parties, kind: state, use: pg }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Parties]

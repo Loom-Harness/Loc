@@ -512,7 +512,12 @@ export function validateLoomModel(
     validateAppendOnlyWrites(c, diags);
     validateObservers(c, loom, systemOfContext.get(c), diags);
     validatePersistedCollectionPositions(c, diags, systemOfContext.get(c));
-    validateInheritanceStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
+    validateInheritanceStorage(
+      c,
+      diags,
+      backendPlatformsByContext.get(c.name) ?? new Set(),
+      systemOfContext.get(c),
+    );
     validateEventSourcedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateFieldMask(

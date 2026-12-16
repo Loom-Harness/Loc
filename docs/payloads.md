@@ -236,6 +236,33 @@ type (EF, Ecto `limit`/`offset`, …) — each maps to this one DTO.
 | Python / FastAPI | `PagedResult[T]` |
 | Java / Spring | `Paged<T>` over Spring Data paging |
 
+### The implicit list read follows the binding's `shape:`
+
+An aggregate's implicit `all` pages in SQL (`LIMIT`/`OFFSET` plus a count), so it
+answers the `paged` envelope only when its rows live in one relational table.
+The saving shape is declared on the context's `resource` binding
+(`shape: { Cart: document }`), so **editing the binding changes the list wire**:
+
+```ddd
+aggregate Cart with crudish { name: string }
+// resource … { for: Shopping, kind: state, use: pg }                              → GET /carts answers { items, page, pageSize, total, totalPages }
+// resource … { for: Shopping, kind: state, use: pg, shape: { Cart: document } }   → GET /carts answers [ { … }, … ]
+```
+
+| Aggregate | `GET /<plural>` answers |
+|---|---|
+| relational (the default) | the `paged` envelope |
+| `shape: document` or `shape: embedded` on its binding | a bare `T[]` — the whole tree (or the jsonb part) is read as rows and cannot be sliced by `LIMIT`/`OFFSET` |
+| `persistedAs: eventLog` | a bare `T[]` — the stream is folded per aggregate |
+| a TPC (`inheritanceUsing: ownTable`) subtype | a bare `T[]` — the polymorphic base reader merges the tables before paging |
+
+A page that reads such a list through `QueryView` pages on the client; a
+`queryHandler … paged` over a document aggregate still answers the envelope,
+paged by the repository's synthesised find. Clients and generated pages are typed
+from the declared contract, so a change of `shape:` regenerates both sides
+together; a hand-written client that read `items` off the list must be updated
+when the binding flips an aggregate to `document` or `embedded`.
+
 The **frontend** side of that guarantee is `QueryView`'s `data:` binding: a page
 body reads the rows and the page metadata (`rows.total`, `rows.totalPages`) off
 one binding, whichever paging mode the query is in. See

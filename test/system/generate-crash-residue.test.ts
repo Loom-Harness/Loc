@@ -27,6 +27,11 @@ const STORAGE = `
 const deploy = (platform: string): string =>
   `deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }`;
 
+const DOC_ORDER = "shape: { Order: document }";
+/** `src` with `clause` (a binding's `shape: { … }`) added to the state binding. */
+const withLayout = (src: string, clause: string): string =>
+  src.replace("use: pg }", `use: pg, ${clause} }`);
+
 /** One emitted file whose path ends with `suffix`. */
 function file(files: Map<string, string>, suffix: string): string {
   const hits = [...files.keys()].filter((p) => p.endsWith(suffix));
@@ -91,9 +96,12 @@ system S {
   // JSON array inside it.  Decided by the header shape and by a binding's.
   it("accepts a collection nested inside a value object on a `shape: document` aggregate", async () => {
     const codes = await errorCodes(
-      sys(`valueObject Bag { labels: Label[] }
+      withLayout(
+        sys(`valueObject Bag { labels: Label[] }
       valueObject Shelf { bags: Bag[] }
-      aggregate Order shape: document with crudish { code: string  bag: Bag  shelves: Shelf[] }`),
+      aggregate Order with crudish { code: string  bag: Bag  shelves: Shelf[] }`),
+        DOC_ORDER,
+      ),
     );
     expect(codes).not.toContain("loom.collection-field-unpersisted");
   });
@@ -103,7 +111,7 @@ system S {
       sys(`valueObject Bag { labels: Label[] }
       aggregate Order with crudish { code: string  bag: Bag }`).replace(
         "resource st { for: C, kind: state, use: pg }",
-        "resource st { for: C, kind: state, use: pg, shape: document }",
+        `resource st { for: C, kind: state, use: pg, ${DOC_ORDER} }`,
       ),
     );
     expect(codes).not.toContain("loom.collection-field-unpersisted");
@@ -111,16 +119,22 @@ system S {
 
   it("still refuses a nested REFERENCE collection on a `shape: document` aggregate", async () => {
     const codes = await errorCodes(
-      sys(`valueObject Pin { tags: Tag id[] }
+      withLayout(
+        sys(`valueObject Pin { tags: Tag id[] }
       valueObject Board { pins: Pin[] }
-      aggregate Order shape: document with crudish { code: string  board: Board }`),
+      aggregate Order with crudish { code: string  board: Board }`),
+        DOC_ORDER,
+      ),
     );
     expect(codes).toContain("loom.collection-field-unpersisted");
   });
 
   it("gives the document reason (no join table), not the column-flattening one, on a `shape: document` aggregate", async () => {
-    const src = sys(`valueObject Pin { tags: Tag id[] }
-      aggregate Order shape: document with crudish { code: string  pin: Pin }`);
+    const src = withLayout(
+      sys(`valueObject Pin { tags: Tag id[] }
+      aggregate Order with crudish { code: string  pin: Pin }`),
+      DOC_ORDER,
+    );
     const { model } = await parseString(src);
     const diag = validateLoomModel(enrichLoomModel(lowerModel(model))).find(
       (d) => d.code === "loom.collection-field-unpersisted",
@@ -141,8 +155,11 @@ system S {
 
   it("still refuses the nested collection on a `shape: embedded` aggregate's own columns", async () => {
     const codes = await errorCodes(
-      sys(`valueObject Bag { labels: Label[] }
-      aggregate Order shape: embedded with crudish { code: string  bag: Bag }`),
+      withLayout(
+        sys(`valueObject Bag { labels: Label[] }
+      aggregate Order with crudish { code: string  bag: Bag }`),
+        "shape: { Order: embedded }",
+      ),
     );
     expect(codes).toContain("loom.collection-field-unpersisted");
   });
@@ -166,18 +183,18 @@ system S {
   // them shares the context with another adapter — and never on a document
   // aggregate, whose blob holds the list on every adapter.
   describe("a value-object collection on an entity part", () => {
-    const partSys = (platforms: string[], shape = ""): string => `
+    const partSys = (platforms: string[], layout = ""): string => `
 system S {
   subdomain Sd { context C with scaffoldHandlers {
     valueObject Label { text: string }
-    aggregate Order ${shape}with crudish {
+    aggregate Order with crudish {
       code: string
       contains lines: Line[]
       entity Line { qty: int  notes: Label[] }
     }
   } }
   api A with scaffoldApi(of: Sd)
-  ${STORAGE}
+  ${layout ? withLayout(STORAGE, layout) : STORAGE}
   ${platforms
     .map(
       (p, i) =>
@@ -218,7 +235,7 @@ system S {
 
     it("is accepted on a document aggregate whatever the adapters", async () => {
       expect(
-        await errorCodes(partSys(["java", "node { persistence: mikroorm }"], "shape: document, ")),
+        await errorCodes(partSys(["java", "node { persistence: mikroorm }"], DOC_ORDER)),
       ).not.toContain("loom.collection-field-unpersisted");
     });
   });

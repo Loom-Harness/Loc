@@ -102,7 +102,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
   it("derives the index on a TPH shared table whose tenantOwned stance is only on a subtype", async () => {
     const files = await generateSystemFiles(
       tenancySystem(
-        `abstract aggregate Asset inheritanceUsing: sharedTable { label: string }
+        `abstract aggregate Asset { label: string }
          aggregate Car extends Asset with tenantOwned { wheels: int }`,
       ),
     );

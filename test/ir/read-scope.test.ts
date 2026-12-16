@@ -20,7 +20,7 @@ system Fleets {
   tenancy by user.tenantId of Org
   subdomain D {
     context Fleet {
-      abstract aggregate Vehicle inheritanceUsing: sharedTable with softDeletable, tenantOwned {
+      abstract aggregate Vehicle with softDeletable, tenantOwned {
         name: string
       }
       aggregate Car extends Vehicle {
@@ -49,7 +49,7 @@ system Fleets {
     }
   }
   storage primary { type: postgres }
-  resource st { for: Fleet, kind: state, use: primary }
+  resource st { for: Fleet, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable } }
   deployable api { platform: node contexts: [Fleet] dataSources: [st] port: 3000 auth: required   serves: none
 }
 }`;
@@ -215,10 +215,10 @@ const POLY = `
 system Poly {
   subdomain D {
     context Fleet {
-      abstract aggregate Vehicle inheritanceUsing: sharedTable with softDeletable { name: string }
+      abstract aggregate Vehicle with softDeletable { name: string }
       aggregate Car extends Vehicle { seats: int  filter this.seats > 0 }
       aggregate Truck extends Vehicle { payload: int }
-      abstract aggregate Party inheritanceUsing: ownTable { name: string }
+      abstract aggregate Party { name: string }
       aggregate Person extends Party { age: int  filter this.age > 0 }
       aggregate Company extends Party { size: int }
       repository Cars for Car { }
@@ -228,7 +228,7 @@ system Poly {
     }
   }
   storage primary { type: postgres }
-  resource st { for: Fleet, kind: state, use: primary }
+  resource st { for: Fleet, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable, Party: ownTable } }
   deployable api { platform: node contexts: [Fleet] dataSources: [st] port: 3000   serves: none
 }
 }`;

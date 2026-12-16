@@ -30,7 +30,7 @@
 //
 // Not scripted here (hand or later pass; see the plan on #6228): `pages(of: [Api])`
 // + `home` (needs the api that serves each domain ref), workflow `step`/`undo`/`final`
-// bodies (#7356, by hand), durations (#5828), `shape:` moves (#3898), suffix-free
+// bodies (#7356, by hand), durations (#5828), `shape:` / `inheritanceUsing:` moves (`scripts/codemod-binding-layout.mjs`), suffix-free
 // records (#7288), header-clause gates (#7199), frozen-only forms (#7198).
 
 import { execSync } from "node:child_process";

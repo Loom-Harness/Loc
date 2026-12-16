@@ -2,8 +2,8 @@
 
 Loom lets one aggregate **extend** another so subtypes share a common field set
 and can be queried polymorphically. An `abstract aggregate` declares the shared
-base; concrete aggregates `extends` it; the `inheritanceUsing: …` header modifier
-picks how the hierarchy maps to tables.
+base; concrete aggregates `extends` it; the `inheritanceUsing: { … }` map on the
+context's `resource` binding picks how the hierarchy maps to tables.
 
 > Design rationale, the full strategy comparison, and the deferred patterns live
 > in [`proposals/aggregate-inheritance.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/aggregate-inheritance.md).
@@ -14,18 +14,24 @@ picks how the hierarchy maps to tables.
 ```ddd
 context Parties {
   // The abstract base: shared fields, no table/repo/routes of its own.
-  abstract aggregate Party inheritanceUsing: ownTable {
+  abstract aggregate Party {
     name: string
     email: string
   }
 
   // Concrete subtypes inherit Party's fields and add their own.
-  aggregate Customer extends Party inheritanceUsing: ownTable {
+  aggregate Customer extends Party {
     creditLimit: decimal
   }
-  aggregate Supplier extends Party inheritanceUsing: ownTable {
+  aggregate Supplier extends Party {
     rating: int
   }
+}
+
+// The table layout is a storage fact: it is written on the binding, per aggregate.
+resource partiesState {
+  for: Parties, kind: state, use: pg,
+  inheritanceUsing: { Party: ownTable, Customer: ownTable, Supplier: ownTable }
 }
 ```
 
@@ -37,10 +43,18 @@ context Parties {
 - **`aggregate <X> extends <Base>`** — a concrete subtype. `<Base>` must be an
   `abstract aggregate` in the same context (`loom.extends-non-abstract`,
   `loom.extends-self`).
-- **`inheritanceUsing: sharedTable|ownTable`** — the table-mapping strategy,
-  declared on the base (and optionally each concrete). Allowed only on an
-  abstract base or a concrete subtype (`loom.inheritance-modifier-misplaced`).
-  When omitted it defaults to **`sharedTable`** (TPH).
+- **`inheritanceUsing: { <Agg>: sharedTable|ownTable }`** — the table-mapping
+  strategy, a per-aggregate map on the context's `kind: state` `resource`
+  binding. An entry names the base (and optionally a concrete). It is allowed
+  only for an abstract base or a concrete subtype
+  (`loom.inheritance-modifier-misplaced`), and never for a
+  `persistedAs: eventLog` aggregate (`loom.resource-layout-on-event-sourced`).
+  An aggregate with no entry takes its base's layout, else **`sharedTable`**
+  (TPH). The header spelling (`aggregate X inheritanceUsing: ownTable`) is
+  refused with `loom.removed-aggregate-layout-header`;
+  `node scripts/codemod-binding-layout.mjs <files…>` rewrites a model.
+  A layout refusal that a binding entry causes (`loom.tph-backend-unsupported`,
+  `loom.saving-shape-unsupported`) points at the binding.
 
 ### Field inheritance
 
@@ -60,15 +74,15 @@ DTO for `Customer` carries the same `name` / `email` / `creditLimit` shape.
 | Backends | **all five** (node/Hono, .NET, Phoenix, Python, Java) | **all five** (node/Hono, .NET, Phoenix, Python, Java) |
 | `<Base> id` references | rejected (`loom.polymorphic-id-ref-unsupported` — ambiguous FK across N tables) | allowed (unambiguous single-table FK) |
 
-The default is `sharedTable`, so a hierarchy with no `inheritanceUsing: …` is TPH.
+The default is `sharedTable`, so a hierarchy whose binding has no `inheritanceUsing:` entry is TPH.
 
 A `sharedTable` base with **no** shared-table subtype — declared before any
-subtype, or whose only concretes are forced to `ownTable` by
-`loom.es-tph-forced-own-table` — owns an ordinary table with no `kind` column,
+subtype, or whose only concretes are `ownTable` (a document / embedded
+concrete by its entry, an event-sourced one by derivation) — owns an ordinary table with no `kind` column,
 and no backend maps a discriminator on it:
 
 ```ddd
-abstract aggregate Asset inheritanceUsing: sharedTable { label: string }   // no subtypes
+abstract aggregate Asset { label: string }   // no subtypes, layout sharedTable
 ```
 
 ```sql
@@ -172,7 +186,7 @@ available there.
 rendered from `readScopeFor`), and the repositories state only their own `where`:
 
 ```ddd
-abstract aggregate Vehicle inheritanceUsing: sharedTable with tenantOwned { plate: string }
+abstract aggregate Vehicle with tenantOwned { plate: string }
 aggregate Car extends Vehicle with tenantOwned, softDeletable, softDelete {
   seats: int
   filter this.seats > 0
@@ -242,7 +256,7 @@ TPC emission is wired on every backend. TPH emission ships on all five backends
 backend** hosts the context, which is an **IR-validate error** (not a warning):
 there is no implemented emission target. The error names the offending
 platform(s) and suggests either hosting the context on a DB backend deployable
-or switching to `inheritanceUsing: ownTable` (which works everywhere).
+or switching to `inheritanceUsing: { <Agg>: ownTable }` on the binding (which works everywhere).
 
 > Platform-literal note (D-PHOENIX-SURFACE / D-NODE-PLATFORM): the canonical
 > backend literals are `node` (the JS runtime, ex-`hono`), `dotnet`, and
@@ -269,13 +283,14 @@ Both layouts are checked at runtime, on every SQL backend, by the
 migration-evolution tier (`runUniqueIndexEvolutionGate`).
 
 ```ddd
-abstract aggregate Party inheritanceUsing: ownTable {
+abstract aggregate Party {
   name: string
   email: string
   unique (email)
 }
-aggregate Customer extends Party inheritanceUsing: ownTable with crudish { creditLimit: decimal }
-aggregate Supplier extends Party inheritanceUsing: ownTable with crudish { rating: int }
+aggregate Customer extends Party with crudish { creditLimit: decimal }
+aggregate Supplier extends Party with crudish { rating: int }
+// resource … { …, inheritanceUsing: { Party: ownTable, Customer: ownTable, Supplier: ownTable } }
 ```
 ```sql
 CREATE UNIQUE INDEX "customers_email_uq" ON "parties"."customers" ("email");
@@ -288,11 +303,11 @@ because no index spans the two tables. When a TPC base with two or more
 concretes declares a key, it raises a warning:
 
 ```text
-loom.unique-tpc-not-hierarchy-wide warning: `unique (email)` on abstract aggregate 'Party' (inheritanceUsing: ownTable) is enforced per concrete table (customers, suppliers) — each subtype rejects its own duplicates, but the same value can still exist once in EACH sibling table.  If the key must be unique across the whole hierarchy, map it to one shared table: `inheritanceUsing: sharedTable`.
+loom.unique-tpc-not-hierarchy-wide warning: `unique (email)` on abstract aggregate 'Party' (`inheritanceUsing: { Party: ownTable }`) is enforced per concrete table (customers, suppliers) — each subtype rejects its own duplicates, but the same value can still exist once in EACH sibling table.  If the key must be unique across the whole hierarchy, map it to one shared table: `inheritanceUsing: { Party: sharedTable }`.
 ```
 
 If the key must be unique across the whole hierarchy, use `inheritanceUsing:
-sharedTable`. A concrete's own `unique (…)` keys stay as they are, and a
+{ Party: sharedTable }`. A concrete's own `unique (…)` keys stay as they are, and a
 concrete that redeclares the same column list does not get a second copy. Before
 this, a TPC base's keys reached no table, so no backend enforced them.
 
@@ -303,7 +318,7 @@ the shared table, partial on the concrete's `kind` discriminator, and named
 with it (`<table>_<kind>_<cols>_uq`):
 
 ```ddd
-abstract aggregate Machine inheritanceUsing: sharedTable { serial: string  unique (serial) }
+abstract aggregate Machine { serial: string  unique (serial) }   // layout sharedTable
 aggregate Lathe extends Machine with crudish { model: string  unique (model) }
 aggregate Press extends Machine with crudish { model: string }
 ```
@@ -333,13 +348,13 @@ the 409 and the cross-concrete 201 on all five SQL backends.
 |---|---|
 | `loom.extends-non-abstract` | `extends` names an aggregate that is not `abstract` |
 | `loom.extends-self` | an aggregate `extends` itself |
-| `loom.inheritance-modifier-misplaced` | `inheritanceUsing: …` on an aggregate that is neither an abstract base nor a subtype |
+| `loom.inheritance-modifier-misplaced` | an `inheritanceUsing:` entry for an aggregate that is neither an abstract base nor a subtype |
 | `loom.abstract-aggregate-behavior` | an abstract base declares `create` / `operation` lifecycle behaviour |
 | `loom.abstract-aggregate-contains` | an abstract base declares `contains` — the base owns no repository and concretes do not inherit its parts, so the part's table would have no reader and no writer. Declare the containment on each concrete instead |
 | `loom.abstract-repository` | a `repository` targets an abstract base |
 | `loom.polymorphic-id-ref-unsupported` | a `<Base> id` reference to an `ownTable` (TPC) base |
 | `loom.unique-tpc-not-hierarchy-wide` | **warning** — an `ownTable` (TPC) base with two or more concretes declares `unique (…)`. Each concrete table enforces the key on its own, but nothing spans the sibling tables (see [below](#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide)) |
-| `loom.es-tph-forced-own-table` | event-sourced / document / embedded opt-out forces `ownTable` on a TPH member (D-EMBEDDED-TPH) |
+| `loom.es-tph-forced-own-table` | a document / embedded concrete under a TPH base must carry an `ownTable` entry (D-EMBEDDED-TPH); an event-sourced concrete is `ownTable` by derivation |
 | `loom.tenancy-inherited-stance-conflict` | a subtype declares the opposite tenancy stance from the base it inherits it from (`abstract … with tenantOwned` + `… extends … crossTenant`) |
 | (storage gate) | a `sharedTable` (TPH) hierarchy whose context has no node/Hono, .NET, Phoenix, Python, or Java host |
 
@@ -393,7 +408,7 @@ translates the guard; the `AppDbContext` exposes no `DbSet<Car>` at all, so a
 read naming one does not compile.
 
 ```ddd
-abstract aggregate Vehicle inheritanceUsing: sharedTable with tenantOwned { plate: string }
+abstract aggregate Vehicle with tenantOwned { plate: string }
 aggregate Car extends Vehicle with softDeletable, softDelete { seats: int }
 repository Cars for Car { }
 criterion CarsByPlateAll(p: string) of Car = this.plate == p
@@ -417,7 +432,7 @@ standalone entity type with filters of its own.
 
 ## Deferred (gated, not emitted)
 
-- **Mixed strategy (proposal Pattern 3)** — a per-concrete `inheritanceUsing: ownTable`
+- **Mixed strategy (proposal Pattern 3)** — a per-concrete `inheritanceUsing: { <Agg>: ownTable }` entry
   override of a TPH base, and the `UNION ALL` `find all <Base>` it would require,
   are rejected (`loom.tph-own-override-unsupported`,
   `loom.polymorphic-id-ref-mixed-strategy`).

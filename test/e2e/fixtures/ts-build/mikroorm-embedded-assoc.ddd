@@ -7,7 +7,7 @@ system Roster {
     context Teams with scaffoldHandlers {
       aggregate Player with crudish { name: string }
       valueObject Rank { tier: string  points: int }
-      aggregate Team shape: embedded with crudish {
+      aggregate Team with crudish {
         name: string
         roster: Player id[]
         contains badges: Badge[]
@@ -19,7 +19,7 @@ system Roster {
     }
   }
   storage pg { type: postgres }
-  resource s { for: Teams, kind: state, use: pg }
+  resource s { for: Teams, kind: state, use: pg, shape: { Team: embedded } }
   api CoreApi with scaffoldApi(of: Core)
   deployable api { platform: node { persistence: mikroorm }, contexts: [Teams], dataSources: [s], port: 4000 
     serves: CoreApi

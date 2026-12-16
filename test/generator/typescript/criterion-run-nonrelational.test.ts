@@ -21,11 +21,11 @@ system Shelf {
   capability hideable { hidden: bool  filter this.hidden == false }
   subdomain S {
     context Store with scaffoldHandlers {
-      aggregate Doc shape: document with crudish, hideable {
+      aggregate Doc with crudish, hideable {
         label: string
         rank: int
       }
-      aggregate Emb shape: embedded with crudish {
+      aggregate Emb with crudish {
         label: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -76,7 +76,7 @@ system Shelf {
     route GET "/entries/by-label" -> Ledger.ListEntries
   }
   storage pg { type: postgres }
-  resource st { for: Store, kind: state, use: pg }
+  resource st { for: Store, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }
   resource ev { for: Ledger, kind: eventLog, use: pg }
   deployable d { platform: ${platformSource(platform)} contexts: [Store, Ledger] dataSources: [st, ev] serves: ShelfApi port: 4000 }
 }

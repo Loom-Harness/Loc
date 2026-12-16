@@ -14,7 +14,7 @@ system Denials2 {
         }
       }
       repository Orders for Order { }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart with crudish {
         total: int
         status: string
         operation close(): Cart or Refused {
@@ -31,7 +31,7 @@ system Denials2 {
   }
   api SalesApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
-  resource salesState { for: Sales, kind: state, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary, shape: { Cart: document } }
   deployable d {
     platform: elixir
     design: coreComponents

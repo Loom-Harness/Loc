@@ -454,11 +454,25 @@ Resource:
           | ('retain'         ':' retain=INT ','?)
           | ('isolationLevel' ':' isolationLevel=IsolationLevel ','?)
           | ('readonly'       ':' readonly?='true' ','?)
-          | ('shape'          ':' shape=SavingShape ','?)
+          | ('shape'          ':' ('{' (shapes+=ShapeEntry (',' shapes+=ShapeEntry)* ','?)? '}' | legacyShape=SavingShape) ','?)
+          | ('inheritanceUsing' ':' '{' (layouts+=LayoutEntry (',' layouts+=LayoutEntry)* ','?)? '}' ','?)
           | ('index' ':' '[' indexes+=IndexSpec (',' indexes+=IndexSpec)* ','? ']' ','?)
           | ('config' ':' '{' (config+=ConfigEntry (',' config+=ConfigEntry)* ','?)? '}' ','?)
         )*
     '}';
+
+// One entry of a binding's `shape: { Cart: document }` map — the physical
+// saving shape of one aggregate of the bound context.  The aggregate is named
+// by plain identifier: the validator resolves it against the bound context, so
+// an unknown or event-sourced name is refused with the binding as the target.
+ShapeEntry:
+    aggregate=ID ':' shape=SavingShape;
+
+// One entry of a binding's `inheritanceUsing: { PaymentMethod: sharedTable }`
+// map — the table layout of an inheritance hierarchy's `abstract` base or one
+// `extends` subtype of the bound context.
+LayoutEntry:
+    aggregate=ID ':' layout=InheritanceLayout;
 
 // A manual performance index on the storage binding — pure infrastructure,
 // never on the aggregate.  The target entity is named EXPLICITLY
@@ -1153,12 +1167,12 @@ ValueObjectMember:
     // normalizers / functions (test-placement.md, Phase 2).
     | TestBlock;
 
-// `abstract` base + `extends` subtype + `inheritanceUsing:` layout are
-// the aggregate-inheritance surface.  An `abstract` base can never be
-// instantiated, has no repository, and emits no table of its own; `extends
-// <Base>` may only target an `abstract` aggregate.  `inheritanceUsing:` is a
-// header colon modifier — all aggregate config lives on the header, alongside
-// `persistedAs:` / `shape:`.
+// `abstract` base + `extends` subtype are the aggregate-inheritance surface.
+// An `abstract` base can never be instantiated, has no repository, and emits no
+// table of its own; `extends <Base>` may only target an `abstract` aggregate.
+// The table layout (`inheritanceUsing:`) and the saving shape (`shape:`) are
+// storage facts: they are written on the `resource` binding, never on the
+// header, which keeps only `persistedAs:` and the participation flags.
 Aggregate:
     // The aggregate id is always a `guid` — Loom mints it.
     //
@@ -1178,10 +1192,9 @@ Aggregate:
     // `persistedAs:`.  The three regions are now:
     //
     //   prefix          what the declaration IS, at the type level  → `abstract`
-    //   header region   how it PARTICIPATES / is realized           → `crossTenant`,
-    //                   (after the name, order-independent)           `persistedAs:`,
-    //                                                                 `shape:`,
-    //                                                                 `inheritanceUsing:`
+    //   header region   how it PARTICIPATES                         → `crossTenant`,
+    //                   (after the name, order-independent)           `audited`,
+    //                                                                 `persistedAs:`
     //   `with`          what is MIXED IN                            → capabilities, macros
     //
     // `abstract` stays prefix — it is what the aggregate is, and `abstract
@@ -1191,7 +1204,7 @@ Aggregate:
     //
     //   aggregate Plan crossTenant { … }
     //   aggregate Invoice crossTenant with stamped { … }
-    //   abstract aggregate Document persistedAs: eventLog inheritanceUsing: ownTable { … }
+    //   aggregate Invoice persistedAs: eventLog crossTenant { … }
     //
     // `crossTenant` itself declares shared-reference data that opts out of the
     // tenant filter under a `tenancy by` system (multi-tenancy Phase 1a); it is
@@ -1214,8 +1227,8 @@ Aggregate:
     (isAbstract?='abstract')? 'aggregate' name=ID ('extends' superType=[Aggregate:ID])?
         (
             ('persistedAs' ':' persistedAs=TruthKind ','?)
-          | ('shape' ':' shape=SavingShape ','?)
-          | ('inheritanceUsing' ':' inheritanceUsing=InheritanceLayout ','?)
+          | ('shape' ':' legacyShape=SavingShape ','?)
+          | ('inheritanceUsing' ':' legacyInheritanceUsing=InheritanceLayout ','?)
           | (crossTenant?='crossTenant' ','?)
           | (audited?='audited' ','?)
         )*
@@ -1223,8 +1236,8 @@ Aggregate:
         (members+=AggregateMember (','? members+=AggregateMember)* ','?)?
     '}';
 
-// Inheritance table layout — a header colon modifier on aggregates
-// participating in inheritance.
+// Inheritance table layout — the value of a binding's `inheritanceUsing: { … }`
+// entry for an aggregate participating in inheritance.
 //   - `sharedTable` — TPH: one table for the whole hierarchy + a `kind`
 //     discriminator column.  `Party id` refs target the single base table.
 //   - `ownTable`    — TPC: one table per concrete; no base table.  Bare
@@ -1232,7 +1245,7 @@ Aggregate:
 // Only valid on an `abstract` base or an `extends` subtype.  A
 // `persistedAs: eventLog` or `shape: document` concrete of a `sharedTable`
 // base is forced to `ownTable` — a validator error, so the author writes the
-// forced modifier explicitly.
+// forced layout explicitly.
 InheritanceLayout returns string:
     'sharedTable' | 'ownTable';
 
@@ -1243,10 +1256,9 @@ InheritanceLayout returns string:
 TruthKind returns string:
     'eventLog' | 'state';
 
-// Saving shape of the materialised read model / snapshot — how the
-// aggregate's hierarchy is physically laid out.  Header colon modifier on the
-// aggregate (`shape: document`); colon entry on the `dataSource` binding
-// (`shape: document`).  Three points on the relational↔document spectrum
+// Saving shape of an aggregate's read model — how its hierarchy is physically
+// laid out.  Written per aggregate on the `resource` binding
+// (`shape: { Cart: document }`).  Three points on the relational↔document spectrum
 // (default absent = `relational`):
 //   - `relational` — table-per-entity (root columns + child tables + join tables)
 //   - `embedded`   — queryable root row + contained parts folded into JSONB columns

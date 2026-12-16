@@ -459,7 +459,15 @@ function printDataSource(node: import("../generated/ast.js").Resource): string {
   if (typeof node.retain === "number") items.push(`retain: ${node.retain}`);
   if (node.isolationLevel) items.push(`isolationLevel: ${node.isolationLevel}`);
   if (node.readonly) items.push(`readonly: true`);
-  if (node.shape) items.push(`shape: ${node.shape}`);
+  if (node.legacyShape) items.push(`shape: ${node.legacyShape}`);
+  if (node.shapes.length > 0) {
+    items.push(`shape: { ${node.shapes.map((e) => `${e.aggregate}: ${e.shape}`).join(", ")} }`);
+  }
+  if (node.layouts.length > 0) {
+    items.push(
+      `inheritanceUsing: { ${node.layouts.map((e) => `${e.aggregate}: ${e.layout}`).join(", ")} }`,
+    );
+  }
   if (node.indexes.length > 0) {
     // `Entity.col` for a single column, `Entity.(a, b)` for a composite —
     // mirrors the `IndexSpec` grammar (explicit entity qualification).
@@ -831,15 +839,17 @@ function printAggregate(node: Aggregate): string {
   // Header modifiers in grammar order (ddd.langium `Aggregate`, M-T5.17
   // + the sort-by-meaning amendment):
   //   [abstract] aggregate <name> [extends <Base>]
-  //   [persistedAs: …] [shape: …] [inheritanceUsing: …] [crossTenant] [with …]
+  //   [persistedAs: …] [crossTenant] [audited] [with …]
   const abstract = node.isAbstract ? "abstract " : "";
   const ext = node.superType ? ` extends ${node.superType.$refText}` : "";
   // Enum-axis modifiers emit the canonical colon form (M-T5.17 finding #1),
   // matching every other enum-value pick in Loom (`type:`, `kind:`, `platform:`).
   const persistedAs = node.persistedAs ? ` persistedAs: ${node.persistedAs}` : "";
-  const shape = node.shape ? ` shape: ${node.shape}` : "";
-  const inheritanceUsing = node.inheritanceUsing
-    ? ` inheritanceUsing: ${node.inheritanceUsing}`
+  // The removed `shape:` / `inheritanceUsing:` header spellings still print, so
+  // a printed source keeps the error the validator raises on them.
+  const shape = node.legacyShape ? ` shape: ${node.legacyShape}` : "";
+  const inheritanceUsing = node.legacyInheritanceUsing
+    ? ` inheritanceUsing: ${node.legacyInheritanceUsing}`
     : "";
   // `crossTenant` (multi-tenancy) is a realization modifier, so it
   // prints in the header region beside the enum axes rather than in the prefix

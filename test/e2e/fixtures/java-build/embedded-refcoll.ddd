@@ -7,7 +7,7 @@ system EMBREF {
       aggregate Tag with crudish {
         label: string
       }
-      aggregate Order shape: embedded, with crudish {
+      aggregate Order with crudish {
         code: string
         tagIds: Tag id[]
         contains items: Item[]
@@ -23,7 +23,7 @@ system EMBREF {
   }
   api A with scaffoldApi(of: D)
   storage primary { type: postgres }
-  resource st { for: Shop, kind: state, use: primary }
+  resource st { for: Shop, kind: state, use: primary, shape: { Order: embedded } }
   deployable embRefApi {
     platform: java
     contexts: [Shop]

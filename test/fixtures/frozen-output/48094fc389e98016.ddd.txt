@@ -68,7 +68,7 @@ system FindBypass {
 
       // DOCUMENT: one jsonb blob, no queryable columns — every predicate is
       // evaluated in-app over the rehydrated aggregate.
-      aggregate Note shape: document with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Note with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
         body: string
         create(body: string) {
           body := body
@@ -172,7 +172,7 @@ system FindBypass {
   }
 
   storage pg { type: postgres }
-  resource ordersState { for: Orders, kind: state, use: pg }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { Note: document } }
   resource accountsState { for: Accounts, kind: state, use: pg }
   deployable d {
     platform: java

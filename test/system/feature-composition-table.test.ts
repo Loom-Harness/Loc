@@ -83,35 +83,45 @@ const withs = (...caps: string[]): string => {
   return l.length > 0 ? `with ${l.join(", ")} ` : "";
 };
 
-/** The aggregates carrying `tuple` on one aggregate. */
-function tupleAggregates(tuple: FeatureTuple): string {
+/** The aggregates carrying `tuple` on one aggregate, and the storage-layout
+ *  clauses (`shape: { … }`, `inheritanceUsing: { … }`) their state binding writes. */
+function tupleAggregates(tuple: FeatureTuple): { aggregates: string; layout: string } {
   const [a, b] = tupleFeatures(tuple);
   const capFeature = [a, b].find((f) => f.startsWith("capability:"));
   const other = [a, b].find((f) => f !== capFeature)!;
   const { cap, field } = capabilityParts(capFeature);
   if (other === "persistence:eventLog") {
-    return `event Opened { thing: Thing id, label: string }
+    return {
+      aggregates: `event Opened { thing: Thing id, label: string }
       aggregate Thing persistedAs: eventLog, ${withs(cap)}{
         label: string ${field}
         create open(label: string) { emit Opened { thing: id, label: label } }
         apply(e: Opened) { label := e.label }
       }
-      repository Things for Thing { }`;
+      repository Things for Thing { }`,
+      layout: "",
+    };
   }
   if (other.startsWith("persistence:")) {
-    const shape = other === "persistence:document" ? "shape: document, " : "";
-    return `aggregate Thing ${shape}${withs(cap, "crudish")}{ label: string ${field} }
-      repository Things for Thing { }`;
+    return {
+      aggregates: `aggregate Thing ${withs(cap, "crudish")}{ label: string ${field} }
+      repository Things for Thing { }`,
+      layout: other === "persistence:document" ? ", shape: { Thing: document }" : "",
+    };
   }
   const layout = other.startsWith("inheritance:tph") ? "sharedTable" : "ownTable";
   const onBase = other.endsWith("-base");
-  return `abstract aggregate Base inheritanceUsing: ${layout} ${withs(onBase ? cap : "")}{ label: string ${onBase ? field : ""} }
+  return {
+    aggregates: `abstract aggregate Base ${withs(onBase ? cap : "")}{ label: string ${onBase ? field : ""} }
       aggregate Sub extends Base ${withs(onBase ? "" : cap, "crudish")}{ n: int ${onBase ? "" : field} }
-      repository Subs for Sub { }`;
+      repository Subs for Sub { }`,
+    layout: `, inheritanceUsing: { Base: ${layout} }`,
+  };
 }
 
 /** A one-context system hosting `tuple`'s aggregates on `platform`. */
 function tupleWitness(tuple: FeatureTuple, platform: Platform): string {
+  const { aggregates, layout } = tupleAggregates(tuple);
   const tenancy =
     tuple.includes("capability:tenantOwned") || tuple.includes("capability:shareable");
   return `
@@ -120,13 +130,13 @@ system W {
   ${tenancy ? "tenancy by user.tenantId of Org" : ""}
   subdomain Core {
     context Main with scaffoldHandlers {
-      ${tupleAggregates(tuple)}
+      ${aggregates}
       ${tenancy ? "aggregate Org with crudish { name: string  implements tenantRegistry }\n      repository Orgs for Org { }" : ""}
     }
   }
   api MainApi with scaffoldApi(of: Core)
   storage pg { type: postgres }
-  resource st { for: Main, kind: state, use: pg }
+  resource st { for: Main, kind: state, use: pg${layout} }
   resource es { for: Main, kind: eventLog, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required }
 }

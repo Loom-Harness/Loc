@@ -231,12 +231,12 @@ describe("enum value rename — the migration chain", () => {
     const doc = (e: string) => `system M {
   subdomain S { context C {
     ${e}
-    aggregate Note shape: document with crudish { title: string  status: Status }
+    aggregate Note with crudish { title: string  status: Status }
     aggregate Order with crudish { status: Status }
     repository Notes for Note { }
     repository Orders for Order { }
   } }
-  storage p { type: postgres }  resource r { for: C, kind: state, use: p }
+  storage p { type: postgres }  resource r { for: C, kind: state, use: p, shape: { Note: document } }
   deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
 }`;
     const { second, warnings } = await evolve(doc(V1), `${doc(V2)}\n${RENAME}`);

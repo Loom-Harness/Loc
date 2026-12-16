@@ -21,7 +21,7 @@
 system DocCollectionRead {
   subdomain Sales {
     context Shop with scaffoldHandlers {
-      aggregate Order shape: document, with crudish {
+      aggregate Order with crudish {
         reference: string
         total: int = 0
         lineCount: int = 0
@@ -57,7 +57,7 @@ system DocCollectionRead {
   }
   api ShopApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }
-  resource shopState { for: Shop, kind: state, use: primary }
+  resource shopState { for: Shop, kind: state, use: primary, shape: { Order: document } }
   deployable d {
     platform: __PLATFORM__
     contexts: [Shop]

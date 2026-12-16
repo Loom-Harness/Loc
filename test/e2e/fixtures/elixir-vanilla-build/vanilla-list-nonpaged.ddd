@@ -22,7 +22,7 @@
 system Sales {
   subdomain Sales {
     context Sales with scaffoldHandlers {
-      aggregate Order shape: document {
+      aggregate Order {
         code: string
         total: money
         derived display: string = code
@@ -40,7 +40,7 @@ system Sales {
   }
 
   storage primary { type: postgres }
-  resource salesState { for: Sales, kind: state, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary, shape: { Order: document } }
 
   deployable phoenixApp {
     platform: elixir

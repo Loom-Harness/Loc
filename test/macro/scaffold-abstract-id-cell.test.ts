@@ -35,9 +35,7 @@ async function expanded(src: string): Promise<string> {
 describe("scaffold cell for a `<Base> id`", () => {
   it("renders an abstract base's id as text, not a dead link", async () => {
     const out = await expanded(
-      SRC(
-        "abstract aggregate Policy inheritanceUsing: sharedTable { policyNo: string  derived display: string = policyNo }",
-      ),
+      SRC("abstract aggregate Policy { policyNo: string  derived display: string = policyNo }"),
     );
     expect(out).not.toMatch(/IdLink\([^)]*of: Policy\)/);
   });

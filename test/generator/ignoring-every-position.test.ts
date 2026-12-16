@@ -127,8 +127,8 @@ describe("node — a widened list read runs its own retrieval", () => {
   it("MikroORM on an embedded root switches the filter off on the widened retrieval only", async () => {
     const embedded = SOFT.replace(
       "aggregate Order with softDeletable { code: string  total: int",
-      "aggregate Order shape: embedded with softDeletable { code: string  total: int\n      contains lines: Line[]\n      entity Line { sku: string }",
-    );
+      "aggregate Order with softDeletable { code: string  total: int\n      contains lines: Line[]\n      entity Line { sku: string }",
+    ).replace(/(resource \w+ \{[^}]*\buse: \w+)/, "$1, shape: { Order: embedded }");
     expect(embedded).not.toBe(SOFT);
     const repo = file(
       await gen(embedded, "node { persistence: mikroorm }"),

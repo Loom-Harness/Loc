@@ -21,7 +21,7 @@ system DaisyuiPack {
   }
   subdomain Shopping {
     context Shopping with scaffoldHandlers {
-      aggregate Wishlist shape: embedded {
+      aggregate Wishlist {
         owner: string
         label: string
         derived display: string = label
@@ -40,7 +40,7 @@ system DaisyuiPack {
   ui SalesAdmin with scaffold(subdomains: [Sales]) { }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
-  resource shoppingState { for: Shopping, kind: state, use: primary }
+  resource shoppingState { for: Shopping, kind: state, use: primary, shape: { Wishlist: embedded } }
   deployable phoenixApp {
     platform: elixir
     design: daisyui

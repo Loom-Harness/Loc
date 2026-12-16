@@ -34,7 +34,7 @@ system R {
       }
     }
     repository Quotes for Quote { }
-    aggregate Ledger shape: document {
+    aggregate Ledger {
       balance: money
       limit: money?
       create(balance: money, limit: money?) {
@@ -58,7 +58,7 @@ system R {
     }
   } }
   storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
+  resource st { for: C, kind: state, use: pg, shape: { Ledger: document } }
   deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000, serves: none }
 }
 `;

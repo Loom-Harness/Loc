@@ -13,7 +13,7 @@ system DapperDocument {
     context Carts with scaffoldHandlers {
       enum LineKind { Physical, Digital }
 
-      aggregate Cart shape: document with crudish {
+      aggregate Cart with crudish {
         customer: string
         total:    Money
         note:     string?
@@ -40,7 +40,7 @@ system DapperDocument {
 
   storage pg { type: postgres }
 
-  resource cartsState { for: Carts, kind: state, use: pg }
+  resource cartsState { for: Carts, kind: state, use: pg, shape: { Cart: document } }
 
   deployable api {
     platform: dotnet { persistence: dapper }

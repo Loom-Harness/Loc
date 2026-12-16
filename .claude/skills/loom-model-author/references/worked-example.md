@@ -103,7 +103,7 @@ system Shop {
         return Orders.all(Mine())
       }
 
-      aggregate Basket shape: document {
+      aggregate Basket {
         owner: string immutable
         contains items: BasketItem[]
         entity BasketItem { sku: string, units: int }
@@ -120,7 +120,7 @@ system Shop {
 
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
-  resource orderingState { for: Ordering, kind: state, use: pg, index: [Order.buyer] }
+  resource orderingState { for: Ordering, kind: state, use: pg, index: [Order.buyer], shape: { Basket: document } }
   api ShopApi with scaffoldApi(of: Sales)
   deployable api {
     platform: node

@@ -30,7 +30,7 @@
 system TphCrossings {
   subdomain Depot {
     context Depot with scaffoldHandlers {
-      abstract aggregate Shipment inheritanceUsing: sharedTable {
+      abstract aggregate Shipment {
         reference: string
       }
       // The subject: a SOFT-DELETABLE concrete of a shared table.  `is_deleted`
@@ -71,7 +71,7 @@ system TphCrossings {
     route GET "/parcels/by_courier/{c}" -> Depot.ListParcelsByCourier
   }
   storage primary { type: postgres }
-  resource depotState { for: Depot, kind: state, use: primary }
+  resource depotState { for: Depot, kind: state, use: primary, inheritanceUsing: { Shipment: sharedTable } }
   deployable d {
     platform: __PLATFORM__
     contexts: [Depot]

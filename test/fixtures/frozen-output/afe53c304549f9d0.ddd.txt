@@ -33,7 +33,7 @@ system InheritanceBaseReads {
   subdomain Fleet {
     context Fleet with scaffoldHandlers {
       // ── TPH ────────────────────────────────────────────────────────────
-      abstract aggregate Vehicle inheritanceUsing: sharedTable with archivable {
+      abstract aggregate Vehicle with archivable {
         plate: string
       }
       aggregate Car extends Vehicle with crudish {
@@ -54,7 +54,7 @@ system InheritanceBaseReads {
       // A second TPH hierarchy, read ONLY by the polymorphic-read block below:
       // the booted legs share one database across a case's blocks, so a
       // hierarchy of its own is what lets that block count from zero.
-      abstract aggregate Equipment inheritanceUsing: sharedTable with archivable {
+      abstract aggregate Equipment with archivable {
         tag: string
       }
       aggregate Crane extends Equipment with crudish {
@@ -76,16 +76,16 @@ system InheritanceBaseReads {
       }
 
       // ── TPC ────────────────────────────────────────────────────────────
-      abstract aggregate Crew inheritanceUsing: ownTable with archivable {
+      abstract aggregate Crew with archivable {
         name: string
       }
-      aggregate Driver extends Crew inheritanceUsing: ownTable with crudish {
+      aggregate Driver extends Crew with crudish {
         licence: string
         operation archive() {
           archived := true
         }
       }
-      aggregate Dispatcher extends Crew inheritanceUsing: ownTable with crudish {
+      aggregate Dispatcher extends Crew with crudish {
         desk: int = 0
       }
       repository Drivers for Driver { }
@@ -96,7 +96,7 @@ system InheritanceBaseReads {
   api FleetApi with scaffoldApi(of: Fleet)
 
   storage pg { type: postgres }
-  resource fleetState { for: Fleet, kind: state, use: pg }
+  resource fleetState { for: Fleet, kind: state, use: pg, inheritanceUsing: { Vehicle: sharedTable, Equipment: sharedTable, Crew: ownTable, Driver: ownTable, Dispatcher: ownTable } }
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Fleet]

@@ -6,7 +6,7 @@
 system ChildlessTph {
   subdomain Shop {
     context Shop with scaffoldHandlers {
-      abstract aggregate Asset inheritanceUsing: sharedTable { label: string }
+      abstract aggregate Asset { label: string }
       aggregate Lathe extends Asset with crudish { spindles: int }
       repository Lathes for Lathe { }
       aggregate Note with crudish { text: string }
@@ -15,7 +15,7 @@ system ChildlessTph {
   }
   api ShopApi with scaffoldApi(of: Shop)
   storage primary { type: postgres }
-  resource shopState { for: Shop, kind: state, use: primary }
+  resource shopState { for: Shop, kind: state, use: primary, inheritanceUsing: { Asset: sharedTable } }
   deployable d {
     platform: __PLATFORM__
     contexts: [Shop]

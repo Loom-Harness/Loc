@@ -98,7 +98,7 @@ system TenancyDocMikro {
   user { id: guid  tenantId: string }
   subdomain Core {
     context Ledger with scaffoldHandlers {
-      aggregate Account shape: document, with crudish {
+      aggregate Account with crudish {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
@@ -108,7 +108,7 @@ system TenancyDocMikro {
   }
   api LedgerApi with scaffoldApi(of: Core)
   storage primary { type: postgres }
-  resource ledgerState { for: Ledger, kind: state, use: primary }
+  resource ledgerState { for: Ledger, kind: state, use: primary, shape: { Account: document } }
   deployable d {
     platform: node { persistence: mikroorm }
     contexts: [Ledger]

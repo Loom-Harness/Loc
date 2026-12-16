@@ -16,10 +16,10 @@ const src = (platform: string) => `
 system Shelf {
   subdomain S {
     context Store with scaffoldHandlers {
-      aggregate Doc shape: document with crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Doc with crudish(updateOnly: true), softDeletable, softDelete {
         label: string
       }
-      aggregate Emb shape: embedded with crudish {
+      aggregate Emb with crudish {
         label: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -54,7 +54,7 @@ system Shelf {
   }
   api ShelfApi with scaffoldApi(of: S)
   storage pg { type: postgres }
-  resource st { for: Store, kind: state, use: pg }
+  resource st { for: Store, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }
   resource ev { for: Ledger, kind: eventLog, use: pg }
   deployable d { platform: ${platformSource(platform)} contexts: [Store, Ledger] dataSources: [st, ev] serves: ShelfApi port: 4000 }
 }

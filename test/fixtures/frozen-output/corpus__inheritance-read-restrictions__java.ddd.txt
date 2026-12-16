@@ -43,7 +43,7 @@ system InheritanceReadRestrictions {
   subdomain Fleet {
     context Fleet with scaffoldHandlers, scaffoldGet(of: ByPlate), scaffoldGet(of: ByName) {
       // ── TPH: one shared `vehicles` table, discriminated by `kind` ────────
-      abstract aggregate Vehicle inheritanceUsing: sharedTable with tenantOwned {
+      abstract aggregate Vehicle with tenantOwned {
         plate: string
       }
 
@@ -89,17 +89,17 @@ system InheritanceReadRestrictions {
       repository Trucks for Truck { }
 
       // ── TPC: one table per concrete, per-concrete ids ─────────────────────
-      abstract aggregate Crew inheritanceUsing: ownTable with tenantOwned {
+      abstract aggregate Crew with tenantOwned {
         name: string
       }
-      aggregate Driver extends Crew inheritanceUsing: ownTable with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Driver extends Crew with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
         licence: string
         create(name: string, licence: string) {
           name := name
           licence := licence
         }
       }
-      aggregate Dispatcher extends Crew inheritanceUsing: ownTable with tenantOwned, crudish {
+      aggregate Dispatcher extends Crew with tenantOwned, crudish {
         desk: int = 0
       }
       repository Drivers for Driver { }
@@ -130,7 +130,7 @@ system InheritanceReadRestrictions {
   }
 
   storage pg { type: postgres }
-  resource fleetState { for: Fleet, kind: state, use: pg }
+  resource fleetState { for: Fleet, kind: state, use: pg, inheritanceUsing: { Vehicle: sharedTable, Crew: ownTable, Driver: ownTable, Dispatcher: ownTable } }
   resource accountsState { for: Accounts, kind: state, use: pg }
   deployable d {
     platform: java

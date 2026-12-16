@@ -526,7 +526,7 @@ system D {
       system D {
         api A with scaffoldApi(of: S)
         subdomain S { context O with scaffoldHandlers {
-          aggregate Cart shape: embedded with crudish {
+          aggregate Cart with crudish {
             customer: string
             contains boxes: Box[]
             entity Box { label: string  contains items: Item[] }
@@ -534,7 +534,7 @@ system D {
           }
           repository Carts for Cart { }
         } }
-        storage pg { type: postgres }  resource s { for: O, kind: state, use: pg }
+        storage pg { type: postgres }  resource s { for: O, kind: state, use: pg, shape: { Cart: embedded } }
         deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 } }`;
     const { errors, files } = await emit(src);
     expect(errors).toEqual([]);
@@ -819,7 +819,7 @@ system D {
   subdomain S {
     context O with scaffoldHandlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart with crudish {
         customer: string
         total:    Cost
         contains lines: CartLine[]
@@ -834,7 +834,7 @@ system D {
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -894,7 +894,7 @@ system D {
     context O with scaffoldHandlers {
       enum LineKind { Physical, Digital }
       valueObject Cost { amount: int  currency: string }
-      aggregate Cart shape: embedded with crudish {
+      aggregate Cart with crudish {
         customer: string
         total:    Cost
         contains lines: CartLine[]
@@ -911,7 +911,7 @@ system D {
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, shape: { Cart: embedded } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -959,7 +959,7 @@ system D {
   api A with scaffoldApi(of: Registry)
   subdomain Registry {
     context Parties with scaffoldHandlers {
-      abstract aggregate Party inheritanceUsing: ownTable {
+      abstract aggregate Party {
         name: string
         email: string
       }
@@ -978,7 +978,7 @@ system D {
     }
   }
   storage pg { type: postgres }
-  resource s { for: Parties, kind: state, use: pg }
+  resource s { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: ownTable } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -1018,7 +1018,7 @@ system D {
   subdomain Registry {
     context Parties with scaffoldHandlers {
       aggregate Tag with crudish { label: string }
-      abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+      abstract aggregate Party { name: string }
       aggregate Customer extends Party with crudish {
         creditLimit: int
         contains notes: Note[]
@@ -1030,7 +1030,7 @@ system D {
     }
   }
   storage pg { type: postgres }
-  resource s { for: Parties, kind: state, use: pg }
+  resource s { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  dataSources: [s]  serves: A  port: 8080 }
 }`;
     const { files, errors } = await emit(src);
@@ -1072,7 +1072,7 @@ system D {
   api A with scaffoldApi(of: Registry)
   subdomain Registry {
     context Parties with scaffoldHandlers {
-      abstract aggregate Party inheritanceUsing: sharedTable {
+      abstract aggregate Party {
         name: string
         email: string
       }
@@ -1091,7 +1091,7 @@ system D {
     }
   }
   storage pg { type: postgres }
-  resource s { for: Parties, kind: state, use: pg }
+  resource s { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 

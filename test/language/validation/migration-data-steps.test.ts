@@ -26,13 +26,15 @@ system Shop {
         tags: string[]
         ref: guid
       }
-      aggregate Doc shape: document { body: string }
+      aggregate Doc { body: string }
       repository Orders for Order { }
       repository Docs for Doc { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { Doc: document } }
 }
 `;
 

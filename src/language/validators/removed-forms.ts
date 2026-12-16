@@ -5,8 +5,10 @@
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
+  isAggregate,
   isColumnStep,
   isPayloadDecl,
+  isResource,
   isRetrieval,
   isValueObject,
   isWorkflow,
@@ -43,6 +45,33 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         property: "legacyBar",
         code: "loom.removed-union-bar",
       });
+    }
+    if (isAggregate(node) && node.legacyShape) {
+      accept(
+        "error",
+        diagMessage("loom.removed-aggregate-layout-header", {
+          clause: "shape",
+          value: node.legacyShape,
+        }),
+        { node, property: "legacyShape", code: "loom.removed-aggregate-layout-header" },
+      );
+    }
+    if (isAggregate(node) && node.legacyInheritanceUsing) {
+      accept(
+        "error",
+        diagMessage("loom.removed-aggregate-layout-header", {
+          clause: "inheritanceUsing",
+          value: node.legacyInheritanceUsing,
+        }),
+        { node, property: "legacyInheritanceUsing", code: "loom.removed-aggregate-layout-header" },
+      );
+    }
+    if (isResource(node) && node.legacyShape) {
+      accept(
+        "error",
+        diagMessage("loom.removed-binding-shape-scalar", { value: node.legacyShape }),
+        { node, property: "legacyShape", code: "loom.removed-binding-shape-scalar" },
+      );
     }
     if (isRetrieval(node) && node.legacyColon) {
       accept("error", diagMessage("loom.removed-retrieval-where-colon", {}), {

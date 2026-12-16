@@ -19,7 +19,7 @@
 system ShopArity {
   subdomain Sales {
     context Shop with scaffoldHandlers {
-      abstract aggregate Sale inheritanceUsing: ownTable { code: string }
+      abstract aggregate Sale { code: string }
       aggregate Order extends Sale with crudish {
         total: int
       }
@@ -36,7 +36,7 @@ system ShopArity {
     api Shop: ShopApi
   }
   storage primary { type: postgres }
-  resource shopState { for: Shop, kind: state, use: primary }
+  resource shopState { for: Shop, kind: state, use: primary, inheritanceUsing: { Sale: ownTable } }
   deployable api {
     platform: elixir
     design: coreComponents

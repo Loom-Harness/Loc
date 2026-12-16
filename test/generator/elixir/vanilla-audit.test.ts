@@ -89,7 +89,7 @@ const DOC = `
 system DocAudit {
   subdomain Sales {
     context Carts with scaffoldHandlers {
-      aggregate Cart shape: document {
+      aggregate Cart {
         reference: string
         create(reference: string) audited {
           reference := reference
@@ -101,7 +101,7 @@ system DocAudit {
   }
   api CartsApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource cartState { for: Carts, kind: state, use: pg }
+  resource cartState { for: Carts, kind: state, use: pg, shape: { Cart: document } }
   deployable api {
     platform: elixir
     design: coreComponents

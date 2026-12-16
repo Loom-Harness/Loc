@@ -59,13 +59,13 @@ system PolicyDocument {
   subdomain Core {
     context Main with scaffoldHandlers {
       // The tenant floor on a document-shaped aggregate.
-      aggregate Thing shape: document, with crudish, tenantOwned {
+      aggregate Thing with crudish, tenantOwned {
         label: string
         amount: int = 0
       }
       // The deny carve-out on a document-shaped aggregate — invisible to
       // every caller, mutations 404.
-      aggregate Note shape: document, with crudish, tenantOwned {
+      aggregate Note with crudish, tenantOwned {
         body: string
       }
 
@@ -103,7 +103,7 @@ system PolicyDocument {
     route GET "/things/by_label/{l}" -> Main.ListThingsByLabel
   }
   storage primary { type: postgres }
-  resource mainState { for: Main, kind: state, use: primary }
+  resource mainState { for: Main, kind: state, use: primary, shape: { Thing: document, Note: document } }
   resource registryState { for: Registry, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
