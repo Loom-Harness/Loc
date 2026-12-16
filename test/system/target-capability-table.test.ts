@@ -323,7 +323,7 @@ system S {
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  port: 8080  auth: required }
+  deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: none port: 8080  auth: required }
 }
 `;
 
@@ -347,7 +347,7 @@ system Bank {
   }
   storage pg { type: postgres }
   resource st { for: Ledger, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], dataSources: [st], port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], dataSources: [st], serves: none port: 4000 }
 }
 `;
 
@@ -550,8 +550,8 @@ system W {
   }
   storage pg { type: postgres }
   resource a { for: A, kind: state, use: pg }
-  deployable da { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], port: 3000, auth: required }
-  deployable d { platform: ${platformSource(platform)}, contexts: [B], port: 3001, auth: required }
+  deployable da { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], serves: none port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [B], serves: none port: 3001, auth: required }
 }
 `,
   "call:auth-required-api@resource": (platform) => `
@@ -786,7 +786,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable api { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] port: 4000 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] serves: none port: 4000 }
 }`,
   // A sibling-operation call bound with `let` rather than returned whole.
   "call:op-self-non-tail@operation": (platform) =>
@@ -837,7 +837,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], port: 4000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: none port: 4000 }
 }`,
   // A document aggregate's stamp computed from its own fields.
   "stamp:reads-aggregate@document": (platform) => `

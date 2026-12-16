@@ -66,6 +66,7 @@ system S {
   storage pg { type: postgres }
   resource os { for: Ordering, kind: state, use: pg }
   deployable api { platform: node, contexts: [Ordering], dataSources: [os], port: 3000, serves: none
+  serves: none
 }
 }`;
 

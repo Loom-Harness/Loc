@@ -132,7 +132,7 @@ system SourceMapDemo {
       // trickiest silent-failure risk in the re-indent replay. Bodies are
       // distinct from every other body here (the pooled duplicate-anchor
       // hazard above).
-      workflow fulfillOrder eventSourced {
+      workflow fulfillOrder persistedAs: eventLog {
         orderId: Order id
         paid: int
         create(p: OrderPlaced) by p.order {
@@ -168,7 +168,7 @@ const DEPLOYABLES: Record<Backend, string> = {
     "  deployable pythonApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }",
   java: "  deployable javaApi { platform: java contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8081 }",
   elixir:
-    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi port: 4000 }",
+    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: SalesUi serves: SalesApi port: 4000 }",
 };
 
 const sourceOn = (platform: Backend): string => `${HEAD}\n${DEPLOYABLES[platform]}\n}\n`;

@@ -121,7 +121,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: eventLog, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: none  port: 8080 }
 }`;
 
   it("accepts persistedAs: eventLog and emits the MikroORM event store", async () => {
@@ -237,8 +237,8 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
     // FilterQuery subset — it lowers to `{ active: true }` (drizzle's `col =
     // true` analogue), so the retrieval is accepted and emits a real run method.
     const src = RETRIEVAL_SRC.replace(
-      "where: this.status == Status.Confirmed && this.quantity >= min",
-      "where: this.active",
+      "where this.status == Status.Confirmed && this.quantity >= min",
+      "where this.active",
     ).replace("BulkOrders(min: int)", "Active()");
     const { files, errors } = await emit(src);
     expect(errors).toEqual([]);
@@ -1306,7 +1306,8 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
   storage pg { type: postgres }
   resource sq { for: O, kind: eventLog, use: pg }
   resource pl { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [sq, pl]  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [sq, pl]  port: 8080   serves: none
+}
 }`;
 
   it("no longer rejects an Id[] reference collection on an event-sourced aggregate", async () => {
@@ -1355,7 +1356,8 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
   }
   storage pg { type: postgres }
   resource ol { for: O, kind: eventLog, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [ol]  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [ol]  port: 8080   serves: none
+}
 }`;
 
   it("no longer rejects nested contained parts on an event-sourced aggregate", async () => {
