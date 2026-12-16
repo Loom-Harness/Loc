@@ -168,7 +168,7 @@ export function validateSingleStoragePerType(sys: SystemIR, diags: LoomDiagnosti
       storages.set(ds.storageName, [...(storages.get(ds.storageName) ?? []), ds.name]);
       byType.set(type, storages);
     }
-    // A context lives in one database: its state, snapshot and eventLog
+    // A context lives in one database: its state and eventLog
     // tables are in its one migration chain.
     for (const [context, storages] of byContext) {
       if (storages.size < 2) continue;
