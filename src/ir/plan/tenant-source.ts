@@ -9,7 +9,7 @@
 // A deployable declaring no `tenant:` in a system with `tenancy by` takes the
 // system's claim, so the claim source is the default.
 
-import type { DeployableIR, SystemIR, TenantSourceIR } from "../types/loom-ir.js";
+import type { DeployableIR, ExprIR, SystemIR, TenantSourceIR } from "../types/loom-ir.js";
 
 /** The org source of `d`, or `undefined` when the system has no tenancy. */
 export function tenantSourceOf(
@@ -25,8 +25,8 @@ export function tenantSourceOf(
 function seededOrgs(sys: SystemIR): { name: string; id: string }[] {
   const registry = sys.tenancy?.registryName;
   if (!registry) return [];
-  const lit = (e: { kind: string } | undefined): string | undefined =>
-    e && e.kind === "literal" ? (e as unknown as { value: string }).value : undefined;
+  const lit = (e: ExprIR | undefined): string | undefined =>
+    e?.kind === "literal" ? e.value : undefined;
   const out: { name: string; id: string }[] = [];
   for (const sd of sys.subdomains)
     for (const ctx of sd.contexts)
