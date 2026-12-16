@@ -1241,6 +1241,8 @@ reordered — is refused (`loom.migration-context-changes-database`): add a
 new context in the target database, copy the rows, and drop the old one in
 a later release.
 
+<!-- gate: `test/ir/databases.test.ts`, `test/system/migration-context-database.test.ts` -->
+
 - A deployable's database holds its deployable chain's tables and the tables
   of every context it hosts. Every context is hosted by exactly one backend
   deployable (`loom.deployable-shares-context`), so no two deployables share

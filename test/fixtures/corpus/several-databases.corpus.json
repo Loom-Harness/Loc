@@ -9,5 +9,12 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "apiCaller": {
+    "//": "The reactor's instance reads: the fixture's subject is where the reactor writes, which the bills list reads.",
+    "uncalled": {
+      "route:GET /api/workflows/charge/instances": "relayTimed",
+      "route:GET /api/workflows/charge/instances/{id}": "relayTimed"
+    }
+  }
 }

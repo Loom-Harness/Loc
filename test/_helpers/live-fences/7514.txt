@@ -1,0 +1,1 @@
+Several databases per deployable: seed data, persistence: mikroorm, and a projection reading another database's context

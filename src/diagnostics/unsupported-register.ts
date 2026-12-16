@@ -155,7 +155,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "a node deployable that keeps state in several databases, with `persistence: mikroorm` " +
       "(one connection), seed data (applied to one database), or a projection reading a context " +
       "of another database (the producer's read port is not generated)",
-    mission: "#7237",
+    mission: "#7514",
   },
   {
     code: "loom.workflow-send-outbox-unsupported",

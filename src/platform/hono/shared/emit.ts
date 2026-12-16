@@ -2809,14 +2809,14 @@ function renderHonoBootMigrate(
   databases?: readonly DatabaseBinding[],
 ): string {
   const { maxAttempts, baseDelayMs, maxDelayMs } = BOOT_DB_RETRY;
-  const folder = JSON.stringify(`./${NODE_FILES.migrations}`);
+  const folder = `"./${NODE_FILES.migrations}"`;
   // On a deployable with several databases each one gets the chains that go in
   // it, as its own migrator.
   const migrateCalls = usingMikro
     ? [`    await ${T.migrate}(db, { migrationsFolder: ${folder} });`]
     : databases === undefined
       ? [
-          `    await ${T.asMigrator}(db, (owner) => ${T.migrate}(owner, { migrationsFolder: ${folder} }));`,
+          `    await ${T.asMigrator}(db, (owner) => ${T.migrate}(owner, { migrationsFolder: "./${NODE_FILES.migrations}" }));`,
         ]
       : databases.map(
           (dbase, i) =>

@@ -4,7 +4,10 @@
 // an empty database and leave the rows behind.
 
 import { describe, expect, it } from "vitest";
-import { EMPTY_CHAIN, MigrationContextChangesDatabaseError } from "../../src/system/migration-chain.js";
+import {
+  EMPTY_CHAIN,
+  MigrationContextChangesDatabaseError,
+} from "../../src/system/migration-chain.js";
 import { pendingMigrations, recordPendingMigrations } from "../../src/system/migration-diff.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 
@@ -30,7 +33,9 @@ system P {
 
 async function recorded(src: string) {
   const loom = await buildLoomModel(src);
-  return { entries: recordPendingMigrations(loom, EMPTY_CHAIN, { name: "initial", now: "20260101000000" }) };
+  return {
+    entries: recordPendingMigrations(loom, EMPTY_CHAIN, { name: "initial", now: "20260101000000" }),
+  };
 }
 
 describe("loom.migration-context-changes-database", () => {
@@ -45,7 +50,9 @@ describe("loom.migration-context-changes-database", () => {
     const chain = await recorded(model("main", "ss, bs"));
     const moved = await buildLoomModel(model("ledger", "ss, bs"));
     expect(() => pendingMigrations(moved, chain)).toThrow(MigrationContextChangesDatabaseError);
-    expect(() => pendingMigrations(moved, chain)).toThrow(/'Billing'.*database 'shop'.*'shop_ledger'/);
+    expect(() => pendingMigrations(moved, chain)).toThrow(
+      /'Billing'.*database 'shop'.*'shop_ledger'/,
+    );
   });
 
   it("refuses reordering the databases, which renames them", async () => {
@@ -57,13 +64,16 @@ describe("loom.migration-context-changes-database", () => {
   it("keeps a context in its database when another database is added", async () => {
     const chain = await recorded(model("main", "ss, bs"));
     const grown = await buildLoomModel(
-      model("main", "ss, bs, ns").replace(
-        "  deployable shop",
-        "  resource ns { for: Notes, kind: state, use: ledger }\n  deployable shop",
-      ).replace(
-        "    context Billing with scaffoldHandlers {",
-        "    context Notes with scaffoldHandlers {\n      aggregate Note with crudish { text: string }\n      repository Notes for Note\n    }\n    context Billing with scaffoldHandlers {",
-      ).replace("contexts: [Sales, Billing]", "contexts: [Sales, Billing, Notes]"),
+      model("main", "ss, bs, ns")
+        .replace(
+          "  deployable shop",
+          "  resource ns { for: Notes, kind: state, use: ledger }\n  deployable shop",
+        )
+        .replace(
+          "    context Billing with scaffoldHandlers {",
+          "    context Notes with scaffoldHandlers {\n      aggregate Note with crudish { text: string }\n      repository Notes for Note\n    }\n    context Billing with scaffoldHandlers {",
+        )
+        .replace("contexts: [Sales, Billing]", "contexts: [Sales, Billing, Notes]"),
     );
     expect(() => pendingMigrations(grown, chain)).not.toThrow();
   });
