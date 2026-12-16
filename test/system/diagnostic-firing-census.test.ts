@@ -1510,7 +1510,12 @@ system P {
   resource st { for: Orders, kind: state, use: pg }
   resource st2 { for: Billing, kind: state, use: pg2 }
   deployable api { platform: node { persistence: mikroorm } contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
-}ps://idp.example.com"  clientId: "app" } }
+}`,
+
+  "loom.default-deny-by-id-ungated": `
+system S {
+  user { id: guid  role: string }
+  auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain D { context Vault with scaffoldHandlers {
     aggregate Secret { body: string  create() { requires currentUser.role == "admin" } }
   } }
@@ -1723,8 +1728,10 @@ system P {
   // enum / event / repository, and a workflow named after an aggregate trips
   // only the second.  The other three are confirmed preempted and pinned below.
   // Two `repository` declarations are the point of this fixture, so keep them as written.
+  // Two `repository` declarations are the point of this fixture, so keep them as written.
   "loom.duplicate-repository": repoOnly(`    aggregate Thing with crudish { name: string }
-   `),
+    repository Things for Thing
+    repository Things2 for Thing`),
   "loom.duplicate-resource": systemScope(
     "  storage pg { type: postgres }\n" +
       "  resource st { for: C, kind: state, use: pg }\n" +
@@ -3995,7 +4002,7 @@ system S {
   // The `repository` declaration is the point of this fixture, so keep it as written.
   "loom.removed-repository":
     "system S { subdomain M { context C {\n" +
-    "  aggregate Order with crudish { code: string }\n \n} } }",
+    "  aggregate Order with crudish { code: string }\n  repository Orders for Order\n} } }",
   // The dropped resource kinds and knobs still parse so the error lands on the
   // keyword.  The old spelling is the point of these fixtures: keep it as written.
   "loom.removed-resource-kind":

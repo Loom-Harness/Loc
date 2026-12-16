@@ -43,10 +43,8 @@ system WorkflowSend {
           return bal
         }
       }
-      repository Accounts for Account { }
 
       aggregate Entry with crudish { n: int }
-      repository Entries for Entry { }
 
       workflow Noter {
         a: Account id
@@ -57,19 +55,19 @@ system WorkflowSend {
 
       command Credit { acct: Account id, n: int }
       commandHandler CreditHandler(cmd: Credit) {
-        let a = Accounts.get(cmd.acct)
+        let a = Account.get(cmd.acct)
         a.credit(cmd.n)
       }
 
       command Debit { acct: Account id, n: int }
       commandHandler DebitHandler(cmd: Debit) {
-        let a = Accounts.get(cmd.acct)
+        let a = Account.get(cmd.acct)
         a.debit(cmd.n)
       }
 
       command SetLast { acct: Account id, v: int }
       commandHandler SetLastHandler(cmd: SetLast) {
-        let a = Accounts.get(cmd.acct)
+        let a = Account.get(cmd.acct)
         a.setLast(cmd.v)
       }
 
@@ -80,7 +78,7 @@ system WorkflowSend {
       // Answers its expected failure by rolling its own transaction back; inside a
       // caller's transaction that undoes the handler's part only.
       commandHandler TakeHandler(cmd: Take): Taken or Overdrawn {
-        let a = Accounts.get(cmd.acct)
+        let a = Account.get(cmd.acct)
         let r = a.take(cmd.n)
         match r {
           int left => { return Taken { left: left } }
@@ -103,7 +101,7 @@ system WorkflowSend {
         create(acct: Account id) {
           send Credit { acct: acct, n: 100 }
           send Credit { acct: acct, n: 1 }
-          let a = Accounts.get(acct)
+          let a = Account.get(acct)
           a.credit(-1)
         }
       }
@@ -132,7 +130,7 @@ system WorkflowSend {
       workflow Doubled {
         create(acct: Account id, n: int) {
           let r = send Quote { n: n }
-          let a = Accounts.get(acct)
+          let a = Account.get(acct)
           a.credit(r)
         }
       }

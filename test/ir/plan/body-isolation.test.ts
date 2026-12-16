@@ -32,7 +32,10 @@ system S {
   resource st { for: C, kind: state, use: pg${stateIsolation} }
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
 }
-}ng(SRC(stateIsolation), { validate: false });
+}`;
+
+async function load(stateIsolation = "") {
+  const { model } = await parseString(SRC(stateIsolation), { validate: false });
   const loom = enrichLoomModel(lowerModel(model));
   const sys = loom.systems[0]!;
   const ctx = sys.subdomains[0]!.contexts[0]!;
