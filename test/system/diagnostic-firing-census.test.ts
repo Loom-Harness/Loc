@@ -4118,7 +4118,7 @@ system S {
   // Likewise `valueobject` stays as written.
   "loom.removed-valueobject":
     "system S { subdomain M { context C {\n" +
-    "  valueObject Cost { amount: decimal }\n  aggregate Order { code: string }\n} } }",
+    "  valueobject Cost { amount: decimal }\n  aggregate Order { code: string }\n} } }",
 
   // `all(…)` over an inline predicate rather than a criterion / retrieval
   // reference.
