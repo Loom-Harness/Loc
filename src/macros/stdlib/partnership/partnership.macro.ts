@@ -44,6 +44,7 @@ import type { AstNode } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { Statement } from "../../../language/generated/ast.js";
 import { plural } from "../../../util/naming.js";
+import { headerCalls } from "../../../language/decl-header.js";
 import type { AggregateMember, ContextMember, Expression } from "../../api/index.js";
 import {
   binaryExpr,
@@ -234,7 +235,7 @@ export default defineMacro({
       );
       return [];
     }
-    if (!host.withClause?.calls.some((c) => c.name === "tenantOwned")) {
+    if (!headerCalls(host.header).some((c) => c.name === "tenantOwned")) {
       ctx.error?.(
         "loom.partnership-not-tenant-owned",
         diagMessage("loom.partnership-not-tenant-owned", { name: host.name }),
