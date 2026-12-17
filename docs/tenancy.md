@@ -1085,7 +1085,9 @@ runs:
   (`tenantMembership`) needs no reason and writes nothing either: a member
   enters their own org, and only an entry by a `crossTenant` rung or row rule is
   access. Such an entry needs no membership: the caller's `currentUser.role`
-  reads null there, so a role gate refuses them;
+  reads null there, so a role gate refuses them, and their
+  `currentUser.permissions` are the token's (a member's are their role's
+  catalogue grants; [`auth.md` § Effective permissions](auth.md#effective-permissions--which-grants-apply-in-a-frame));
 - otherwise `x-access-reason` must be non-empty after trimming and at most 200
   characters, else the request answers 400 (`application/problem+json`, code
   `problem.malformed-body`) and nothing is written;

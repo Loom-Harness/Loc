@@ -224,7 +224,7 @@ export const R = {
    *   • give `Item` a create — taken.  It costs no coverage: what
    *     `crud(updateOnly:)` uniquely promises (emits `update`, suppresses
    *     create + destroy) is pinned at the AST level on its own inline fixture
-   *     in `test/macro/crudish.test.ts`, which is a stronger statement than any
+   *     in `test/macro/crud.test.ts`, which is a stronger statement than any
    *     route-level observation, and the corpus fixture is freed to prove the
    *     thing only a booted backend can.
    * Driving it immediately found that `restore()` cannot be invoked at all —

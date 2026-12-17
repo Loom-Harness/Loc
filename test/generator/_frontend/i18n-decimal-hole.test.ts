@@ -56,6 +56,16 @@ function loadT(source: string) {
   const require = (id: string): unknown => {
     if (id === "intl-messageformat") return { IntlMessageFormat: RecordingFormat };
     if (id.endsWith(".json")) return { default: {} };
+    // The React kit reads its locales from a sibling params module.
+    if (id === "./i18n.params")
+      return {
+        SOURCE_LOCALE: "en",
+        LOCALES: [{ tag: "en", name: "English", dir: "ltr" }],
+        catalogs: { en: {} },
+        tagIndex: new Map([["en", "en"]]),
+        LOCALE_STORAGE_KEY: "k",
+        LOCALE_COOKIE: "k",
+      };
     throw new Error(`the i18n runtime imports ${id}`);
   };
   new Function("require", "module", "exports", js)(require, module, module.exports);
@@ -66,6 +76,13 @@ function loadT(source: string) {
 function typeErrors(runtime: string, call: string): string[] {
   const files: Record<string, string> = {
     "/i18n.ts": runtime,
+    "/i18n.params.ts": `export interface LocaleInfo { tag: string; name: string; dir: "ltr" | "rtl" }
+export const SOURCE_LOCALE = "en";
+export const LOCALES: readonly LocaleInfo[] = [];
+export const catalogs: Record<string, Record<string, string>> = {};
+export const tagIndex = new Map<string, string>();
+export const LOCALE_STORAGE_KEY = "k";
+export const LOCALE_COOKIE = "k";`,
     "/main.ts": `import { t } from "./i18n";\n${call}\n`,
     "/intl.d.ts": `declare module "intl-messageformat" { export class IntlMessageFormat { constructor(m: string, l: string); format(v: unknown): string } }
 declare module "*.json" { const v: Record<string, string>; export default v }`,
