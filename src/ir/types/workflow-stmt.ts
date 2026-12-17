@@ -222,7 +222,8 @@ export type WorkflowStmtIR = (
   | {
       // A bare (unbound) resource-op call statement — `files.put(k, v)`.
       // The `let`-bound form (`let x = files.get(k)`) rides
-      // `expr-let` instead.  `call` is the lowered `resource-op` call IR.
+      // `expr-let` instead.  `call` is the lowered `resource-op` call IR, or a
+      // `port-op` call for a port operation written as a statement.
       kind: "resource-call";
       call: ExprIR;
     }

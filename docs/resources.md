@@ -297,8 +297,8 @@ the commit; a reaction's effect repeats when its event is redelivered, so make
 it safe to repeat.
 
 A `queryHandler` runs no transaction, but it is a read: an effect call in it
-happens on every read. That is the advisory **`loom.effect-in-query`**; the
-call usually belongs in a `commandHandler`.
+would happen on every read. The compiler refuses it with the error
+**`loom.effect-in-query`**; make the call in a `commandHandler` or a reaction.
 
 ### Interface selection
 

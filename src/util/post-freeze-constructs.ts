@@ -159,7 +159,11 @@ export type PostFreezeConstruct =
   /** A deployable that keeps state in more than one Postgres database
    *  (`databasesOf`, `src/ir/util/databases.ts`): one connection per
    *  database, each context's code on its own. */
-  | "storage:severalDatabases@deployable";
+  | "storage:severalDatabases@deployable"
+  /** A `port` declared in a context (target-language.md §10): its adapter
+   *  binding, the calls on it and their effect key render on the live
+   *  targets only (`src/ir/plan/ports.ts`). */
+  | "decl:port@context";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -196,6 +200,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "member:observe@aggregate",
   "call:apiOperation@page",
   "storage:severalDatabases@deployable",
+  "decl:port@context",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

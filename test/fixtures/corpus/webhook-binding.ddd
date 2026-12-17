@@ -5,9 +5,12 @@
 // with 413 before the handler runs) and its `signature` to the
 // `Stripe-Signature` header; a body that is not JSON still reaches the handler
 // byte for byte.  The system declares no sign-in, so a provider calls the
-// route as it is.  The hand-written body (hatches/webhook-binding/node/) checks
-// an HMAC-SHA256 of the payload under a fixed test secret: a forged signature
-// answers the declared `InvalidSignature` (401) and keeps nothing.
+// route as it is.  The hand-written body (hatches/webhook-binding/node/) asks
+// the `Signatures` port whether the signature matches the payload; the signing
+// secret lives in the adapter, never in the handler.  The fixture's adapter is
+// the fake provider: it checks an HMAC-SHA256 of the payload under a fixed
+// test secret.  A forged signature answers the declared `InvalidSignature`
+// (401) and keeps nothing.
 system WebhookBinding {
   subdomain Billing {
     context Billing with scaffoldHandlers {
@@ -21,6 +24,9 @@ system WebhookBinding {
       command StripeEvent {
         payload: bytes(max: 64)
         signature: string
+      }
+      port Signatures {
+        read verify(payload: bytes(max: 64), signature: string): bool
       }
       commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature extern;
       // A header-only binding: the header rides a `string` field, the rest of
@@ -45,10 +51,12 @@ system WebhookBinding {
   }
   storage pg { type: postgres }
   resource billingState { for: Billing, kind: state, use: pg }
+  adapter TestSignatures for Billing.Signatures
   deployable d {
     platform: __PLATFORM__
     contexts: [Billing]
     dataSources: [billingState]
+    adapters: [TestSignatures]
     serves: BillingApi
     port: 4000
   }

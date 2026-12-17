@@ -430,9 +430,17 @@ export class Elaborator {
         }
         const member = lv.tail.length > 0 ? lv.tail[lv.tail.length - 1]! : lv.head;
         const call = { $type: "MemberSuffix", member, call: true, args: [] } as never;
+        // `PaymentGateway.charge(…)` as a statement answers the operation's
+        // declared result, so a dropped `T or E` is caught like any other.
+        const port = lv.tail.length === 1 ? this.index.find("port", lv.head, lv) : undefined;
+        const portOp = port?.operations.find((o) => o.name === member);
         this.lvalueCallResults.set(
           lv,
-          this.afterSuffixInner(steps[steps.length - 1]!, call, inner),
+          portOp
+            ? portOp.returnType
+              ? this.resolveType(portOp.returnType, inner)
+              : Ty.never
+            : this.afterSuffixInner(steps[steps.length - 1]!, call, inner),
         );
       }
     }
@@ -1010,6 +1018,7 @@ export class Elaborator {
       "projection",
       "repository",
       "service",
+      "port",
       "criterion",
       "retrieval",
     ] as const;
@@ -2052,6 +2061,18 @@ export class Elaborator {
       if (svc) {
         this.synthArgs(ms.args, scope);
         const op = svc.operations.find((o) => o.name === ms.member);
+        if (!op) return { t: Ty.unknown("unresolved-member"), consumed: 1 };
+        return {
+          t: op.returnType ? this.resolveType(op.returnType, scope) : Ty.never,
+          consumed: 1,
+        };
+      }
+      // `PaymentGateway.charge(…)` — a port operation answers its declared
+      // result; one with no `: T` answers nothing.
+      const port = this.index.find("port", name, node);
+      if (port) {
+        this.synthArgs(ms.args, scope);
+        const op = port.operations.find((o) => o.name === ms.member);
         if (!op) return { t: Ty.unknown("unresolved-member"), consumed: 1 };
         return {
           t: op.returnType ? this.resolveType(op.returnType, scope) : Ty.never,

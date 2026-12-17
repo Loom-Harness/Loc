@@ -199,6 +199,22 @@ export {
 } from "./observers.js";
 export { lookupOp } from "./operation-lookup.js";
 export { type CallParameter, callParameters, type PageApiCall, pageCallsOf } from "./page-calls.js";
+export {
+  type AdapterSetting,
+  adapterBaseUrl,
+  adapterSettings,
+  bodyPorts,
+  type OutsideCall,
+  outsideCallClass,
+  PORT_CALL_TIMEOUT_MS,
+  PORT_EFFECT_KEY_BASES,
+  type PortBinding,
+  portBinding,
+  portCallOf,
+  portContract,
+  portEffectStep,
+  UPSTREAM_FAILED,
+} from "./ports.js";
 export { type ProbeSubject, requirementsForProbe } from "./probe-requirements.js";
 export {
   assignsFoldKey,
@@ -283,13 +299,13 @@ export {
   savePreconditionTokenFields,
 } from "./save-preconditions.js";
 export {
-  domainServiceReadPorts,
-  type ReadPort,
-  serviceOpReadPorts,
-  serviceReadPorts,
+  domainServiceReadRepos,
+  type ReadRepo,
+  serviceOpReadRepos,
+  serviceReadRepos,
   servicesCalled,
-  withReadPortRepos,
-} from "./service-read-ports.js";
+  withReadRepoRepos,
+} from "./service-read-repos.js";
 export {
   type SnapshotMember,
   type SnapshotMemberForm,

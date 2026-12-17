@@ -79,6 +79,11 @@ export interface HatchContextSurface {
    *  sign-in (`requiresSignIn`): without it no caller is resolved, so there is
    *  no principal to copy. */
   readonly principal: boolean;
+  /** The owning context's ports, called through their bound adapters with
+   *  the effect key, timeout and 502 a Loom body's port call has.  Empty when
+   *  the handler has no host (no adapter is bound).  With a port, `ctx` also
+   *  carries the effect key's base (`idempotencyKey`). */
+  readonly ports: readonly string[];
 }
 
 /** What the hand-written body receives as its first argument: the handler's
@@ -145,6 +150,7 @@ export function handlerHatch(
       repositories: ctx.repositories.map((r) => ({ repoName: r.name, aggName: r.aggregateName })),
       events: ctx.events.map((e) => e.name),
       principal: host !== undefined && requiresSignIn(host.deployable, host.sys),
+      ports: host === undefined ? [] : ctx.ports.map((p) => p.name),
     },
     unimplemented: { status: 501 },
   };

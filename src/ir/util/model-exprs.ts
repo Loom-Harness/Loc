@@ -20,6 +20,7 @@ import type {
   OperationIR,
   PageIR,
   ParamIR,
+  PortIR,
   ProjectionIR,
   ProjectionQueryIR,
   RepositoryIR,
@@ -156,6 +157,7 @@ export const SITES = {
     "BoundedContextIR.policyShareGates",
     "BoundedContextIR.policyWriteGates",
     "BoundedContextIR.policyWriteLevels",
+    "BoundedContextIR.ports",
     "BoundedContextIR.projections",
     "BoundedContextIR.queryHandlers",
     "BoundedContextIR.repositories",
@@ -240,6 +242,8 @@ export const SITES = {
     "PolicyWriteGateIR.gate",
     "PolicyWriteLevelIR.when",
     "PolicyWriteLevelIR.where",
+    "PortIR.operations",
+    "PortOperationIR.params",
     "ProjectionAggregateIR.arg",
     "ProjectionIR.handlers",
     "ProjectionIR.params",
@@ -590,6 +594,12 @@ function visitDomainService(d: DomainServiceIR, src: string, v: ExprVisitor) {
   visitTests(d.tests, s, v);
 }
 
+function visitPort(p: PortIR, src: string, v: ExprVisitor) {
+  const s = `${src}/${p.name}`;
+  for (const op of p.operations)
+    visitParams(op.params, `${s}/${op.name}`, "PortOperationIR.params", v);
+}
+
 function visitSeed(sd: SeedIR, src: string, v: ExprVisitor) {
   for (const row of sd.rows) {
     for (const f of row.fields) {
@@ -685,6 +695,7 @@ function visitContext(c: BoundedContextIR, v: ExprVisitor) {
   for (const cr of c.criteria) visitCriterion(cr, s, v);
   for (const r of c.retrievals) visitRetrieval(r, s, v);
   for (const d of c.domainServices) visitDomainService(d, s, v);
+  for (const p of c.ports) visitPort(p, s, v);
   for (const sd of c.seeds) visitSeed(sd, s, v);
   for (const g of c.policyReadGates ?? []) {
     expr(g.gate, `${s}/policy/${g.aggregate}`, "PolicyReadGateIR.gate", v);

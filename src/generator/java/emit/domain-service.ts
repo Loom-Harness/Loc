@@ -46,16 +46,16 @@
 //       }
 //   }
 //
-// One constructor-injected `<Aggregate>Repository` per DISTINCT read-port the
-// service's operations consume (derived, not stamped, by `readPortsForOperation`
+// One constructor-injected `<Aggregate>Repository` per DISTINCT read-repo the
+// service's operations consume (derived, not stamped, by `readReposForOperation`
 // — the SAME derivation the orchestrating workflow uses to wire the handle).
 // The read methods become INSTANCE methods carrying `@Transactional(readOnly =
 // true)`, and the `repo-read` arm renders against the injected field.  A PURE
-// service (zero read-ports across all its ops) stays the static utility class —
+// service (zero read-repos across all its ops) stays the static utility class —
 // BYTE-IDENTICAL to the pre-rev.4 shell, no `@Service`, no ctor.
 // ---------------------------------------------------------------------------
 
-import { domainServiceReadPorts, serviceOpReadPorts } from "../../../ir/plan/index.js";
+import { domainServiceReadRepos, serviceOpReadRepos } from "../../../ir/plan/index.js";
 import type {
   DomainServiceIR,
   DomainServiceOperationIR,
@@ -63,7 +63,7 @@ import type {
   ExprIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
-import { readPortsForOperation } from "../../../ir/util/domain-service-read-ports.js";
+import { readReposForOperation } from "../../../ir/util/domain-service-read-repos.js";
 import { walkExprDeep, walkStmtsDeep } from "../../../ir/util/walk.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
@@ -231,15 +231,15 @@ function renderOperation(
 }
 
 /** True when a service has at least one `reading`-tier operation (an op whose
- *  body runs a read-only repository query → at least one read-port).  Derived,
+ *  body runs a read-only repository query → at least one read-repo).  Derived,
  *  not stamped — the same tier test the workflow call site uses. */
 function serviceIsReading(svc: DomainServiceIR): boolean {
-  return svc.operations.some((op) => readPortsForOperation(op).length > 0);
+  return svc.operations.some((op) => readReposForOperation(op).length > 0);
 }
 
 /** A `reading`-tier service (domain-services.md rev. 4) → a Spring
  *  `@Service` bean with constructor-injected `<Aggregate>Repository`s (one per
- *  distinct read-port across its ops) and INSTANCE methods.  The read methods
+ *  distinct read-repo across its ops) and INSTANCE methods.  The read methods
  *  carry `@Transactional(readOnly = true)`; the body's `repo-read` arms render
  *  against the injected fields.  This is the read-side analogue of the workflow
  *  `@Service` — same repo field names (`javaRepoField`), same DI shape. */
@@ -253,7 +253,7 @@ function renderReadingService(
   entityPkgOf: (aggName: string) => string,
   repoPkgOf?: (aggName: string) => string,
 ): string {
-  // One injected repository per DISTINCT read-port aggregate (first-read order,
+  // One injected repository per DISTINCT read-repo aggregate (first-read order,
   // deduped) — drives the fields, the ctor, and the repository-interface
   // imports.  Sorted by aggregate for stable output.
   const readAggs = [...new Set(distinctReadAggregates(svc))].sort();
@@ -346,7 +346,7 @@ function renderReadingOperation(
   // reads repos, so this is a self-true predicate over this context's services.
   const renderCtx: JavaRenderContext = {
     thisName: "this",
-    serviceReading: (service, calledOp) => serviceOpReadPorts(ctx, service, calledOp).length > 0,
+    serviceReading: (service, calledOp) => serviceOpReadRepos(ctx, service, calledOp).length > 0,
     ...(spec ? { returnUnion: unionRenderCtx(spec) } : {}),
     paramExpr: (n) => movedLocalOrUndefined(paramLocals, n),
     letExpr: (n) => movedLocalOrUndefined(letLocals, n),
@@ -360,7 +360,7 @@ function renderReadingOperation(
     .join(", ");
   const retType = op.returnType ? (spec ? spec.name : renderJavaType(op.returnType)) : "void";
   const bodyText = renderJavaStatements(op.body, renderCtx);
-  const reading = readPortsForOperation(op).length > 0;
+  const reading = readReposForOperation(op).length > 0;
   return [
     ...(reading ? [`    @Transactional(readOnly = true)`] : []),
     `    public ${retType} ${DOMAIN_NAMES.java.method(lowerFirst(op.name))}(${params}) {`,
@@ -373,7 +373,7 @@ function renderReadingOperation(
 /** The aggregates a service's ops read, in first-read order across all ops
  *  (deduped) — one injected repository per entry. */
 function distinctReadAggregates(svc: DomainServiceIR): string[] {
-  return [...new Set(domainServiceReadPorts(svc).map((p) => p.aggregate))];
+  return [...new Set(domainServiceReadRepos(svc).map((p) => p.aggregate))];
 }
 
 /** The union name keyed in the per-service union map for this op (or "" when

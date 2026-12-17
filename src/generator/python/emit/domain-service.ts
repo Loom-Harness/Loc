@@ -33,7 +33,7 @@ import type {
   DomainServiceOperationIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
-import { readPortsForOperation } from "../../../ir/util/domain-service-read-ports.js";
+import { readReposForOperation } from "../../../ir/util/domain-service-read-repos.js";
 import { lines } from "../../../util/code-builder.js";
 import { snake } from "../../../util/naming.js";
 import { PY_IMPORTS, pyRef } from "../../_imports/python.js";
@@ -66,7 +66,7 @@ function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
 
   // --- import resolution -------------------------------------------------
   // Derived from the body (M-T9.84): types, expressions, statements and the
-  // read-port annotations all write `PY` markers.  Only the aggregate classes
+  // read-repo annotations all write `PY` markers.  Only the aggregate classes
   // a signature names stay listed here — an `entity` type renders bare.
   //
   // Aggregate (`entity`) params/returns reference the aggregate class —
@@ -99,15 +99,15 @@ function renderService(svc: DomainServiceIR, ctx: BoundedContextIR): string {
 }
 
 function renderOperation(op: DomainServiceOperationIR): string {
-  // Read-port parameters (domain-services.md rev. 4): a `reading`-tier
+  // Read-repo parameters (domain-services.md rev. 4): a `reading`-tier
   // op takes one repository handle per repo it reads, AHEAD of the user params —
   // `accounts: AccountRepository` — exactly the handle the body's `repo-read`
   // arms render against (`await accounts.by_holder(holder)`) and the
   // orchestrating workflow supplies.  A PURE op has no ports, so its declaration
-  // is unchanged (byte-identical).  Each read-port read awaits the repo method,
+  // is unchanged (byte-identical).  Each read-repo read awaits the repo method,
   // so a reading op is `async def` (the orchestrator awaits the call at its site).
-  const ports = readPortsForOperation(op);
-  // Read-port handles are typed against the domain-side PORT (audit S7 —
+  const ports = readReposForOperation(op);
+  // Read-repo handles are typed against the domain-side PORT (audit S7 —
   // hexagonal), NOT the concrete infra repository: the domain layer must not
   // import from `app.platform.db`.
   const portParams = ports.map(
