@@ -14,32 +14,31 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system Shop {
   subdomain S {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       enum Status { Open Closed }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         status: Status
         placedAt: datetime
         total: money
       }
-      repository Orders for Order { }
       criterion OrdersByStatus(s: Status) of Order = this.status == s
       criterion OrdersPlacedBefore(t: datetime) of Order = this.placedAt < t
       criterion OrdersOver(m: money) of Order = this.total > m
       queryHandler ListOrdersByStatus(s: Status): Order[] {
-        let r = Orders.all(OrdersByStatus(s))
+        let r = Order.all(OrdersByStatus(s))
         return r
       }
       queryHandler ListOrdersPlacedBefore(t: datetime): Order[] {
-        let r = Orders.all(OrdersPlacedBefore(t))
+        let r = Order.all(OrdersPlacedBefore(t))
         return r
       }
       queryHandler ListOrdersOver(m: money): Order[] {
-        let r = Orders.all(OrdersOver(m))
+        let r = Order.all(OrdersOver(m))
         return r
       }
     }
   }
-  api ShopApi with scaffoldApi(of: S) {
+  api ShopApi has scaffoldApi(of: S) {
     route GET "/orders/by_status/{s}" -> Sales.ListOrdersByStatus
     route GET "/orders/placed_before/{t}" -> Sales.ListOrdersPlacedBefore
     route GET "/orders/over/{m}" -> Sales.ListOrdersOver

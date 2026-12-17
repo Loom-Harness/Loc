@@ -12,10 +12,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system S {
-  api A with scaffoldApi(of: D)
-  subdomain D { context C with scaffoldHandlers {
+  api A has scaffoldApi(of: D)
+  subdomain D { context C has scaffoldHandlers {
     aggregate Item { name: string }
-    repository Items for Item {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

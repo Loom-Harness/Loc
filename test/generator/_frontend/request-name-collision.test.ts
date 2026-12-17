@@ -49,20 +49,18 @@ const FRONTENDS: ReadonlyArray<readonly [string, string]> = [
 
 const COLLIDING = `
 system P {
-  api Pub with scaffoldApi(of: S)
-  subdomain S { context C with scaffoldHandlers {
-    aggregate Tech with crudish { n: string  derived display: string = n }
-    aggregate WorkOrder with crudish {
+  api Pub has scaffoldApi(of: S)
+  subdomain S { context C has scaffoldHandlers {
+    aggregate Tech has crudish { n: string  derived display: string = n }
+    aggregate WorkOrder has crudish {
       techId: Tech id?
       at: datetime?
       derived display: string = "w"
       operation schedule(tech: Tech id, at: datetime) { techId := tech  at := at }
     }
-    repository Techs for Tech {}
-    repository WorkOrders for WorkOrder {}
     workflow scheduleWorkOrder {
       create(workOrder: WorkOrder id, technician: Tech id, at: datetime) {
-        let w = WorkOrders.get(workOrder)
+        let w = WorkOrder.get(workOrder)
         w.schedule(technician, at)
       }
     }

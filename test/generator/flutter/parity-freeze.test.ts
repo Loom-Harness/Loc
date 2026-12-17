@@ -40,20 +40,19 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 // below asserts the shapes really reached the emitted Dart.
 const GAP_EXERCISER = `
 system Par {
-  api A with scaffoldApi(of: D)
-  subdomain D { context C with scaffoldHandlers {
+  api A has scaffoldApi(of: D)
+  subdomain D { context C has scaffoldHandlers {
     valueObject Geo { lat: decimal  lng: decimal }
     valueObject Addr { line: string  geo: Geo }
     valueObject LineItem { sku: string  active: bool }
     enum Color { red  green }
-    aggregate Item with crudish {
+    aggregate Item has crudish {
       name: string
       addr: Addr
       lines: LineItem[]
       flags: bool[]
       colors: Color[]
     }
-    repository Items for Item {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

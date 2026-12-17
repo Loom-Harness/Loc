@@ -12,8 +12,8 @@
 // row and read by id, so no read depends on list order.
 system DateCalendar {
   subdomain Billing {
-    context Terms with scaffoldHandlers {
-      aggregate Term with crudish {
+    context Terms has scaffoldHandlers {
+      aggregate Term has crudish {
         start: date
         until: date
         months: int
@@ -38,11 +38,10 @@ system DateCalendar {
         }
       }
 
-      repository Terms for Term { }
     }
   }
 
-  api TermsApi with scaffoldApi(of: Billing) { }
+  api TermsApi has scaffoldApi(of: Billing) { }
 
   storage primary { type: postgres }
   resource termsState { for: Terms, kind: state, use: primary }

@@ -9,10 +9,10 @@
 // nothing was written before the exit.
 system WorkflowSaveOnceBranches {
   subdomain Bank {
-    context Bank with scaffoldHandlers {
+    context Bank has scaffoldHandlers {
       error Shortfall { need: int }
 
-      aggregate Acct with crudish {
+      aggregate Acct has crudish {
         label: string
         bal: int
 
@@ -27,13 +27,11 @@ system WorkflowSaveOnceBranches {
           return bal
         }
       }
-      repository Accts for Acct { }
 
-      aggregate Bonus with crudish {
+      aggregate Bonus has crudish {
         acct: Acct id
         n: int
       }
-      repository Bonuses for Bonus { }
       criterion ForAcct(a: Acct id) of Bonus = acct == a
 
       domainService Transfer {
@@ -46,9 +44,9 @@ system WorkflowSaveOnceBranches {
       // The row changes before, inside either branch of, and after an `if let`.
       workflow creditBonus {
         create(a: Acct id) {
-          let x = Accts.get(a)
+          let x = Acct.get(a)
           x.deposit(1)
-          if let b = Bonuses.find(ForAcct(a)) { x.deposit(b.n) } else { x.deposit(100) }
+          if let b = Bonus.find(ForAcct(a)) { x.deposit(b.n) } else { x.deposit(100) }
           x.deposit(1)
         }
       }
@@ -56,8 +54,8 @@ system WorkflowSaveOnceBranches {
       // The row changes inside the arms of a `match` over another row's result.
       workflow settle {
         create(a: Acct id, payer: Acct id, n: int) {
-          let x = Accts.get(a)
-          let y = Accts.get(payer)
+          let x = Acct.get(a)
+          let y = Acct.get(payer)
           x.deposit(1)
           let r = y.take(n)
           match r {
@@ -71,8 +69,8 @@ system WorkflowSaveOnceBranches {
       // Two transfers through the service, around inline calls.
       workflow moveTwice {
         create(a: Acct id, b: Acct id, n: int) {
-          let s = Accts.get(a)
-          let d = Accts.get(b)
+          let s = Acct.get(a)
+          let d = Acct.get(b)
           s.deposit(1)
           Transfer.run(s, d, n)
           Transfer.run(s, d, n)
@@ -82,7 +80,7 @@ system WorkflowSaveOnceBranches {
     }
   }
 
-  api BankApi with scaffoldApi(of: Bank) {
+  api BankApi has scaffoldApi(of: Bank) {
     httpStatus Shortfall -> 409
   }
   storage pg { type: postgres }

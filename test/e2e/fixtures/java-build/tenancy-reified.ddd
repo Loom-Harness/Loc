@@ -13,14 +13,13 @@ system JavaReifiedTenancy {
   user { id: guid  tenantId: string }
 
   subdomain Core {
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       aggregate Account {
         tenantId: string
         balance: int
         // Always-on row scoping by the requesting principal's tenant.
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
 
       criterion HighBalance(min: int) of Account = balance >= min
 
@@ -32,7 +31,7 @@ system JavaReifiedTenancy {
     }
   }
 
-  api LedgerApi with scaffoldApi(of: Core)
+  api LedgerApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
   deployable api1 {

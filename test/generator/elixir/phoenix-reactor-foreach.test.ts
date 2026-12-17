@@ -19,15 +19,11 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SRC = `system S { subdomain D { context Community with scaffoldHandlers {
+const SRC = `system S { subdomain D { context Community has scaffoldHandlers {
   aggregate Member { handle: string  derived display: string = handle }
   aggregate Post { author: Member id  title: string  derived display: string = title }
   aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
   aggregate Note { member: Member id  post: Post id  derived display: string = "n" }
-  repository Members for Member { }
-  repository Posts for Post { }
-  repository Follows for Follow { }
-  repository Notes for Note { }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   channel Feed { carries: PostPublished }
@@ -39,13 +35,13 @@ const SRC = `system S { subdomain D { context Community with scaffoldHandlers {
     // This command create names the correlation field, so it is addressable.
     create(postId: Post id) { }
     on(e: PostPublished) by e.post {
-      let fs = Follows.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
+      let fs = Follow.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
       for f in fs {
         let n = Note.create(member: f.follower, post: e.post)
       }
     }
   }
-} } api A with scaffoldApi(of: D) storage pg { type: postgres }
+} } api A has scaffoldApi(of: D) storage pg { type: postgres }
   resource st { for: Community, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents contexts: [Community] serves: A dataSources: [st] port: 4000 } }`;
 
@@ -66,15 +62,11 @@ describe("phoenix reactor: `for x in xs` over a repo-run bind", () => {
 // The saga row is read ONLY from inside the loop, deliberately: that is the
 // case `bodyUsesThis` used to miss (it had no `for-each` arm), and any
 // top-level `state` reference would mask it.
-const RICH = `system S { subdomain D { context Community with scaffoldHandlers {
+const RICH = `system S { subdomain D { context Community has scaffoldHandlers {
   aggregate Member { handle: string  derived display: string = handle }
   aggregate Post { author: Member id  title: string  derived display: string = title }
   aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
   aggregate Note { member: Member id  post: Post id  seen: bool  derived display: string = "n" }
-  repository Members for Member { }
-  repository Posts for Post { }
-  repository Follows for Follow { }
-  repository Notes for Note { }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   event Notified { post: Post id, member: Member id }
@@ -88,7 +80,7 @@ const RICH = `system S { subdomain D { context Community with scaffoldHandlers {
     create(postId: Post id) { }
     fanned: int
     on(e: PostPublished) by e.post {
-      let fs = Follows.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
+      let fs = Follow.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
       for f in fs {
         precondition fanned >= 0
         let n = Note.create(member: f.follower, post: e.post, seen: false)
@@ -96,7 +88,7 @@ const RICH = `system S { subdomain D { context Community with scaffoldHandlers {
       }
     }
   }
-} } api A with scaffoldApi(of: D) storage pg { type: postgres }
+} } api A has scaffoldApi(of: D) storage pg { type: postgres }
   resource st { for: Community, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents contexts: [Community] serves: A dataSources: [st] port: 4000 } }`;
 

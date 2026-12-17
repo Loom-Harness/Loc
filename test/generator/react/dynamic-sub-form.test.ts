@@ -17,15 +17,14 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = (design: string) => `
 system Shop {
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       valueObject LineItem { sku: string  qty: int }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customer: string
         items: LineItem[]
       }
-      repository Orders for Order { }
     }
   }
   storage db { type: postgres }
@@ -93,10 +92,9 @@ describe.each(PACKS)("react dynamic sub-form rows — $design", ({ design, contr
     // A form with no object array must not gain a useFieldArray hoist.
     const scalar = `
 system S {
-  api A with scaffoldApi(of: Sub)
-  subdomain Sub { context C with scaffoldHandlers {
-    aggregate Widget with crudish { name: string  size: int }
-    repository Widgets for Widget { }
+  api A has scaffoldApi(of: Sub)
+  subdomain Sub { context C has scaffoldHandlers {
+    aggregate Widget has crudish { name: string  size: int }
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
@@ -120,16 +118,15 @@ describe("react dynamic sub-form rows — operation form", () => {
   // is not defined).
   const OP_SRC = `
 system Shop {
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       valueObject LineItem { sku: string  qty: int }
       aggregate Order {
         customer: string
         items: LineItem[]
         operation addItems(more: LineItem[]) { }
       }
-      repository Orders for Order { }
     }
   }
   storage db { type: postgres }

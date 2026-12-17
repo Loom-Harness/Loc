@@ -23,6 +23,7 @@
 //     show the surface the macros desugar into.
 
 system Helpdesk {
+  roles { agent }
 
   // The JWT claim shape the verifier hook decodes per request.  Every
   // `currentUser.<field>` below type-checks against this block.
@@ -34,7 +35,7 @@ system Helpdesk {
   }
 
   // `tenantScoped` — a user-declared capability: the multi-tenant read filter,
-  // applied per aggregate via `with tenantScoped` (the typed replacement for the
+  // applied per aggregate via `is tenantScoped` (the typed replacement for the
   // old `filter for "tenantScoped"` + `implements "tenantScoped"` string group).
   capability tenantScoped {
     filter this.tenantId == currentUser.tenantId
@@ -53,7 +54,7 @@ system Helpdesk {
     // (below): `auditable` co-locates the audit fields + stamps, `softDeletable`
     // the isDeleted/deletedAt state + read filter; `tenantScoped` (declared
     // above) is the user-defined multi-tenant filter.
-    context Support with scaffoldHandlers {
+    context Support has scaffoldHandlers {
 
       enum TicketStatus { Open, Pending, Closed }
 
@@ -61,7 +62,7 @@ system Helpdesk {
       // the create/update stamps; `softDeletable` (capability) adds
       // isDeleted/deletedAt + the read filter; `softDelete` (macro) adds the
       // softDelete()/restore() operations.
-      aggregate Ticket with auditable, softDeletable, softDelete, tenantScoped {
+      aggregate Ticket is auditable, softDeletable, tenantScoped has softDelete {
         tenantId: string
         subject: string check subjectIsTooLong: subject.length <= 200
         status: TicketStatus
@@ -72,14 +73,14 @@ system Helpdesk {
         // `requires` (403) gates the caller; `precondition` (400) gates
         // the state.  currentUser + permissions.<name> resolve here.
         operation close() {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
                 || currentUser.permissions.contains(permissions.ticketsClose)
           precondition ticketMustNotBeClosed: status != Closed
           status := Closed
         }
 
         operation reassign(to: string) {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
                 || currentUser.permissions.contains(permissions.ticketsReassign)
           precondition closedTicketCannotBeReassigned: status != Closed
           assignee := to
@@ -88,7 +89,6 @@ system Helpdesk {
 
       // Row-level visibility: both the find and the view scope their
       // result to the requesting user via `currentUser` (slice 1C).
-      repository Tickets for Ticket { }
       criterion TicketsMine of Ticket = assignee == currentUser.id
       criterion TicketsOpenInTenant of Ticket = tenantId == currentUser.tenantId && status == Open
     }
@@ -97,7 +97,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource ticketsState { for: Support, kind: state, use: primary }
 
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable api {
     platform: dotnet
     contexts: [Support]

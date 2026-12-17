@@ -35,11 +35,10 @@ const CODE = "loom.component-shadows-stdlib";
 
 const uiWith = (decls: string, body: string): string => `
 system S {
-  subdomain Sales { context Orders with scaffoldHandlers {
+  subdomain Sales { context Orders has scaffoldHandlers {
     aggregate Order { code: string  price: Money?  derived display: string = code }
-    repository Orders for Order { }
   } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {

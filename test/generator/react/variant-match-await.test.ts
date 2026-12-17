@@ -15,16 +15,15 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const STAGE2 = `
   error Failed { reason: string }
   system Shop {
-    api SalesApi with scaffoldApi(of: Sales) { httpStatus Failed -> 422 }
+    api SalesApi has scaffoldApi(of: Sales) { httpStatus Failed -> 422 }
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Order {
           code: string
           operation placeOrder(): Order or Failed {
             return Failed { reason: code }
           }
         }
-        repository Orders for Order { }
       }
     }
     storage primarySql { type: postgres }
@@ -115,9 +114,9 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
 // re-stamp one.
 const MULTI = `
   system Shop {
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         error Failed { reason: string }
         error Declined { code: int }
         aggregate Order {
@@ -126,7 +125,6 @@ const MULTI = `
             return Failed { reason: name }
           }
         }
-        repository Orders for Order { }
       }
     }
     storage primarySql { type: postgres }

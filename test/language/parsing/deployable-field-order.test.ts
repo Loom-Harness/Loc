@@ -28,10 +28,9 @@ describe("deployable field order-independence", () => {
     const { model, errors } = await parse(`
       system S {
         subdomain Core { context C {
-          aggregate Thing with crudish { title: string }
-          repository Things for Thing { }
+          aggregate Thing has crudish { title: string }
         } }
-        ui WebApp with scaffold(subdomains: [Core]) { }
+        ui WebApp has scaffold(subdomains: [Core]) { }
         storage primary { type: postgres }
         resource cState { for: C, kind: state, use: primary }
 
@@ -72,10 +71,9 @@ describe("deployable field order-independence", () => {
     const { errors } = await parse(`
       system S {
         subdomain Core { context C {
-          aggregate Thing with crudish { title: string }
-          repository Things for Thing { }
+          aggregate Thing has crudish { title: string }
         } }
-        ui WebApp with scaffold(subdomains: [Core]) { }
+        ui WebApp has scaffold(subdomains: [Core]) { }
         storage primary { type: postgres }
         resource cState { for: C, kind: state, use: primary }
 

@@ -21,24 +21,23 @@
 system Sharing {
   user { id: guid  role: string }
   subdomain Catalog {
-    context Shop with scaffoldHandlers {
-      aggregate Category with crudish {
+    context Shop has scaffoldHandlers {
+      aggregate Category has crudish {
         name: string
       }
-      aggregate CategoryShare with crudish {
+      aggregate CategoryShare has crudish {
         category: Category id
         grantee: guid
         revoked: bool
         // The quantified aggregate's own scope: a revoked share grants nothing.
         filter !this.revoked
       }
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         name: string
         category: Category id
         // THE POLICY POSITION — products follow their category's shares.
         filter exists CategoryShare as s where s.category == this.category && s.grantee == currentUser.id
       }
-      repository Products for Product
 
       // THE IN-APP POSITIONS — a `requires` gate and an operation `when` are
       // evaluated by the handler before any query runs, so their `exists` is a
@@ -68,8 +67,7 @@ system Sharing {
           requires exists Seal as z where z.category == this.category
         }
       }
-      repository Racks for Rack
-      aggregate Seal with crudish {
+      aggregate Seal has crudish {
         category: Category id
       }
       policy {
@@ -79,12 +77,12 @@ system Sharing {
       // whoever asks.  (It reads `Product`, so the row filter above ANDs in.)
       criterion SharedWith(g: guid) of Product = exists CategoryShare as s where s.category == this.category && s.grantee == g
       queryHandler ListSharedWith(g: guid): Product[] {
-        let r = Products.all(SharedWith(g))
+        let r = Product.all(SharedWith(g))
         return r
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Catalog) {
+  api ShopApi has scaffoldApi(of: Catalog) {
     route GET "/products/shared_with/{g}" -> Shop.ListSharedWith
   }
   storage primary { type: postgres }

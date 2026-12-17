@@ -1,6 +1,6 @@
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum Status { pending, confirmed, shipped }
       valueObject Address {
         city: string
@@ -41,11 +41,10 @@ system Shop {
           lineItems += LineItem { sku: sku, qty: qty, price: price }
         }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(code: string) of Order = this.code == code
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable shopApi {

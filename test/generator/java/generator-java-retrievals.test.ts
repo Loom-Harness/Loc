@@ -15,7 +15,7 @@ import { javaFile } from "../../_helpers/java-layout.js";
 const SRC = `
 system RetrievalShop {
   subdomain Sales {
-    context Crm with scaffoldHandlers {
+    context Crm has scaffoldHandlers {
       aggregate Customer {
         active: bool
         region: string
@@ -23,7 +23,6 @@ system RetrievalShop {
         score: int
         operation deactivate() { active := false }
       }
-      repository Customers for Customer { }
 
       event RegionDeactivated { region: string, at: datetime }
 
@@ -42,7 +41,7 @@ system RetrievalShop {
 
       workflow deactivateRegion {
         create(rgn: string) {
-          let matched = Customers.all(ByRegion(rgn))
+          let matched = Customer.all(ByRegion(rgn))
           for c in matched {
             c.deactivate()
           }
@@ -52,7 +51,7 @@ system RetrievalShop {
 
       workflow deactivateTopOfRegion {
         create(rgn: string) {
-          let top = Customers.all(ByRegion(rgn), page: { offset: 1, limit: 5 })
+          let top = Customer.all(ByRegion(rgn), page: { offset: 1, limit: 5 })
           for c in top {
             c.deactivate()
           }
@@ -60,7 +59,7 @@ system RetrievalShop {
       }
     }
   }
-  api CrmApi with scaffoldApi(of: Sales)
+  api CrmApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource crmState { for: Crm, kind: state, use: primary }
   deployable crmApi {

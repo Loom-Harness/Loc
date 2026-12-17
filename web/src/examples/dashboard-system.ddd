@@ -18,7 +18,7 @@
 //
 //   * HAND-WRITTEN — the `page Dashboard` below declares its own projections
 //     and binds each tile explicitly.
-//   * SCAFFOLDED — `context Orders with scaffoldDashboard` emits one singleton
+//   * SCAFFOLDED — `context Orders has scaffoldDashboard` emits one singleton
 //     projection per aggregate (`OrderTotals`, `CustomerTotals`), and the ui
 //     scaffold grows the `Home` page a matching row of KPI tiles.  Both halves
 //     derive the projection name the same way, so a tile can never bind a
@@ -27,7 +27,7 @@
 // The hand-written pages live inside NESTED `area { … }` blocks, which is the
 // second thing this example is here to pin.  Until this file grew them, not one
 // `.ddd` in the repo hand-authored an `area` — every area came from
-// `with scaffold(...)`, which only ever emits flat single-level ones — so the
+// `has scaffold(...)`, which only ever emits flat single-level ones — so the
 // whole area code path shipped uncovered.  It was broken: a page inside an area
 // lands at `src/pages/<area-path>/<page>.tsx`, but React's router reconstructed
 // its import as `./pages/<page>` by convention, so the generated app did not
@@ -36,7 +36,7 @@
 
 system DashboardShop {
     subdomain Sales {
-        context Orders with scaffoldHandlers, scaffoldDashboard {
+        context Orders has scaffoldHandlers, scaffoldDashboard {
             enum OrderStatus { Draft, Confirmed, Cancelled }
 
             aggregate Customer {
@@ -60,8 +60,6 @@ system DashboardShop {
                 }
             }
 
-            repository Customers for Customer { }
-            repository Orders for Order { }
 
             criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
 
@@ -86,12 +84,12 @@ system DashboardShop {
         }
     }
 
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
 
     storage primarySql { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primarySql }
 
-    ui WebApp with scaffold(subdomains: [Sales]) {
+    ui WebApp has scaffold(subdomains: [Sales]) {
         api Sales: SalesApi
 
         area Ops {

@@ -299,7 +299,7 @@ What is Loom in the Markdown; everything else is documentation:
 | Markdown | Becomes |
 | --- | --- |
 | A fenced code block tagged `loom` | Its content, verbatim. A block tagged `ddd` is prose, so docs keep that tag for snippets. |
-| A heading that starts with a code span opening with a block keyword: ``#### `aggregate Order with crudish` `` | `aggregate Order with crudish {`, closed by the next heading of the same or a higher level. Text after the span is prose, except on `requirement`, `solution` and `testCase`, where it is the `title`. |
+| A heading that starts with a code span opening with a block keyword: ``#### `aggregate Order has crudish` `` | `aggregate Order has crudish {`, closed by the next heading of the same or a higher level. Text after the span is prose, except on `requirement`, `solution` and `testCase`, where it is the `title`. |
 | Inside such a block, a list item that starts with a code span: ``- `quantity: int` — never negative`` | `quantity: int` |
 | Inside such a block, a table with a `Field` (or `Name`) column | The code spans of its `Field`, `Type`, `Modifiers` and `Default` columns as `field: Type modifiers = default`; other columns are prose. |
 | Front matter `system: Shop` and `imports:` (a list of paths) | `import "…"` lines, then `system Shop { }`. An import of a `.md` file is converted too and respelled to its `.ddd`. |
@@ -307,6 +307,17 @@ What is Loom in the Markdown; everything else is documentation:
 Every Loom token keeps the line and column it has in the Markdown, so a diagnostic at `shop.ddd:43:17` points at `shop.loom.md:43:17`. A heading that starts with a code span but names no block keyword is reported as a warning, not dropped silently. Constructs without a `{ … }` body (`criterion`, `function`, a union `payload`) go in a block tagged `loom`.
 
 Tools that write source (`ddd scaffold`, `ddd patch`, the `unfold` code action) edit the generated `.ddd`, and the next conversion overwrites it: make those changes in the Markdown. `md2ddd` refuses to overwrite a `.ddd` it did not write. The fixtures under `test/fixtures/md2ddd/` are worked examples.
+
+### Moving storage layout onto the binding: `scripts/codemod-binding-layout.mjs`
+
+`shape:` and `inheritanceUsing:` are written per aggregate on the context's `resource` binding, never on the aggregate header (`shape: { Cart: document }`, `inheritanceUsing: { Party: ownTable }`; [language reference, chapter 14](language-reference/14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing)). A model written with the old spelling gets `loom.removed-aggregate-layout-header` (or `loom.removed-binding-shape-scalar` for a bare `shape: document` on a binding). The codemod rewrites it:
+
+```bash
+node scripts/codemod-binding-layout.mjs --dry-run models/        # list the files it would change
+node scripts/codemod-binding-layout.mjs models/ examples/ docs/  # rewrite in place
+```
+
+It handles `.ddd`, `.ddd.txt`, the string and template literals of `.ts` / `.js` / `.mjs` files, and the fenced blocks of `.md` files. Each header clause is removed and added to the `kind: state` binding of the aggregate's context. Give it the whole project (every `.ddd` file at once): a clause whose binding is in another of the given files is added to that file's binding. A file with no binding for the context anywhere gets a `storage` and a `resource`, unless it imports other files: its binding may sit in a file that was not given, so the clause stays and the codemod names the context. A clause on an aggregate that sits in no context stays too, and the exit code is 2 whenever a clause was left. The generated output of a rewritten model is byte-identical.
 
 ---
 

@@ -42,7 +42,7 @@ async function parseModel(
 const SYSTEM = (extra = "", platform = "node", targets = "") => `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Cart {
         label: string
         derived display: string = label
@@ -55,12 +55,11 @@ system S {
         }
 ${extra}
       }
-      repository Carts for Cart
     }
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi with scaffoldApi(of: M)
+  api MApi has scaffoldApi(of: M)
   deployable api { platform: ${platformSource(platform)}, ${targets || "contexts: [C], dataSources: [cState],"} port: 3000, serves: MApi }
 }
 `;
@@ -131,7 +130,7 @@ describe("audited — IR lowering", () => {
 const AGG_WIDE = `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Cart audited {
         label: string
         status: int = 0
@@ -140,12 +139,11 @@ system S {
         private operation recalc() { status := 0 }
         destroy { }
       }
-      repository Carts for Cart
     }
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi with scaffoldApi(of: M)
+  api MApi has scaffoldApi(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
@@ -196,17 +194,16 @@ describe("audited — aggregate-wide form", () => {
     const src = `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Cart audited {
         label: string
         private operation recalc() { label := "x" }
       }
-      repository Carts for Cart { }
     }
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi with scaffoldApi(of: M)
+  api MApi has scaffoldApi(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
@@ -317,14 +314,13 @@ describe("audited — other-backend no-crash safety", () => {
 const SYSTEM_WF = `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Cart {
         label: string
         status: int
         operation cancel(reason: int) audited { status := reason }
         operation touch(n: int) { status := n }
       }
-      repository Carts for Cart { }
       workflow buildCart {
         create(reason: int) {
           let cart = Cart.create(label: "seed", status: 0)
@@ -336,7 +332,7 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi with scaffoldApi(of: M)
+  api MApi has scaffoldApi(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
@@ -387,15 +383,13 @@ describe("audited — workflow capture", () => {
 const SYSTEM_REACTOR = `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Order { customerId: string  status: string }
-      repository Orders for Order { }
       aggregate Shipment {
         orderRef: Order id
         status: string
         operation markTracked() audited { status := "Tracked" }
       }
-      repository Shipments for Shipment { }
       event OrderPlaced { order: Order id, at: datetime }
       event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, ShipmentRequested]  delivery: broadcast  retention: ephemeral }
@@ -406,7 +400,7 @@ system S {
           emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          let ship = Shipments.get(s.shipment)
+          let ship = Shipment.get(s.shipment)
           ship.markTracked()
         }
       }
@@ -414,7 +408,7 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi with scaffoldApi(of: M)
+  api MApi has scaffoldApi(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;

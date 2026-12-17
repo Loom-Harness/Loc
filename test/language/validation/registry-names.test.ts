@@ -15,7 +15,7 @@ import { parseString } from "../../_helpers/parse.js";
 
 const storageSys = (type: string) => `
 system S {
-  subdomain M { context C { aggregate A with crudish { n: string } repository As for A { } } }
+  subdomain M { context C { aggregate A has crudish { n: string } } }
   storage db { type: ${type} }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
@@ -25,7 +25,7 @@ system S {
 const designSys = (design: string) => `
 system S {
   subdomain Sales { context Orders { aggregate Order { total: int } } }
-  ui Web with scaffold(subdomains: [Sales]) {}
+  ui Web has scaffold(subdomains: [Sales]) {}
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000   serves: none

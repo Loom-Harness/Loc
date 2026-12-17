@@ -34,6 +34,7 @@ import type {
   EventIR,
   ExprIR,
   RepositoryIR,
+  SystemIR,
   TypeIR,
   WorkflowIR,
   WorkflowStmtIR,
@@ -162,6 +163,9 @@ export function validateWorkflows(
   /** Root-level (context-less) declaration names — shared-kernel value
    *  objects, enums, payloads.  See {@link declaredTypeNames}. */
   rootDeclNames: readonly string[] = [],
+  /** The system the context belongs to: it says which sends reach another
+   *  database of a deployable (they commit on their own). */
+  sys?: SystemIR,
 ): void {
   // Repository names this context does NOT declare but a sibling does.
   const foreignRepos = foreignRepositoryOwners(ctx, allCtxs);
@@ -181,7 +185,9 @@ export function validateWorkflows(
   for (const wf of ctx.workflows) {
     // `transactional` is the only way a workflow gets a transaction: a body
     // that must roll back as a whole says so in the source.
-    const requires = wf.transactional ? undefined : workflowRequiresTransaction(wf, ctx);
+    const requires = wf.transactional
+      ? undefined
+      : workflowRequiresTransaction(wf, ctx, allCtxs, sys);
     if (requires) {
       diags.push({
         severity: "error",
@@ -191,7 +197,9 @@ export function validateWorkflows(
           why:
             requires === "entry-result"
               ? "its create answers an expected failure ('T or E'), and an error answer must undo everything the command changed"
-              : "it re-checks a held row's write scope, and a row outside the scope fails the command after it may have changed others",
+              : requires === "command-send"
+                ? "its create sends a command, and a failure after the send must undo what the handler changed"
+                : "it re-checks a held row's write scope, and a row outside the scope fails the command after it may have changed others",
         }),
         source: `${ctx.name}/${wf.name}`,
         origin: wf.origin,
@@ -1814,7 +1822,6 @@ function validateWorkflowStatements(
         case "domain-service-call":
         case "not-found":
         case "send":
-        case "step":
           break;
         default: {
           const _exhaustive: never = inner;
@@ -2340,10 +2347,9 @@ function validateWorkflowStatements(
       case "not-found":
         // A terminal answer: nothing to resolve, no effect.
         break;
-      // A send is the workflow's change: its handler writes.  A step groups
-      // sends.  Both are checked in `workflow-send-checks.ts`.
+      // A send is the workflow's change: its handler writes.  It is checked in
+      // `workflow-send-checks.ts`.
       case "send":
-      case "step":
         markMutated();
         break;
       // A read of the audit trail: placement and the audited aggregate are

@@ -6,7 +6,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system Sys {
-  subdomain Sales { context Sales with scaffoldHandlers {
+  subdomain Sales { context Sales has scaffoldHandlers {
     aggregate Order { name: string }
     workflow Archive {
       create(name: string) {
@@ -20,7 +20,7 @@ system Sys {
     }
     }
   } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   storage files { type: s3, config: { bucket: "app-files" } }
   storage bus { type: rabbitmq }

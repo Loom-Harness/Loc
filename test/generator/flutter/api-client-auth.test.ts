@@ -28,7 +28,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 function system(authed: boolean): string {
   return `
 system Secure {
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   ${
     authed
       ? `user { sub: string  email: string }
@@ -40,11 +40,10 @@ system Secure {
   }`
       : ""
   }
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Order with crudish { code: string  operation approve() { } }
+  subdomain D { context C has scaffoldHandlers {
+    aggregate Order has crudish { code: string  operation approve() { } }
     event OrderPlaced { code: string }
     channel live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
-    repository Orders for Order {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

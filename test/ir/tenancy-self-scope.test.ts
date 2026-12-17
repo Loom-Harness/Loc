@@ -35,14 +35,12 @@ const TENANCY_SRC = `
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Organization
     subdomain Billing {
-      context Invoicing with scaffoldHandlers {
-        aggregate Invoice with tenantOwned { number: string }
+      context Invoicing has scaffoldHandlers {
+        aggregate Invoice is tenantOwned { number: string }
         aggregate Plan crossTenant { code: string }
-        repository Invoices for Invoice { }
       }
-      context Accounts with scaffoldHandlers {
+      context Accounts has scaffoldHandlers {
         aggregate Organization { name: string }
-        repository Organizations for Organization { }
       }
     }
   }
@@ -95,7 +93,6 @@ describe("registry self-scope filter (enrichment derivation)", () => {
         subdomain Core {
           context Accounts {
             aggregate Organization { name: string }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -109,13 +106,12 @@ describe("registry self-scope filter (enrichment derivation)", () => {
         user { id: guid  tenantId: string }
         tenancy by user.tenantId of Organization
         subdomain Billing {
-          context Accounts with scaffoldHandlers {
+          context Accounts has scaffoldHandlers {
             aggregate Organization {
               name: string
               active: bool
               filter this.active
             }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -245,12 +241,11 @@ describe("registry filter trips the principal-filter auth gate", () => {
         user { id: guid  tenantId: string }
         tenancy by user.tenantId of Organization
         subdomain Billing {
-          context Accounts with scaffoldHandlers {
+          context Accounts has scaffoldHandlers {
             aggregate Organization { name: string }
-            repository Organizations for Organization { }
           }
         }
-        api BillingApi with scaffoldApi(of: Billing)
+        api BillingApi has scaffoldApi(of: Billing)
         storage primary { type: postgres }
         resource accountsState { for: Accounts, kind: state, use: primary }
         deployable d {

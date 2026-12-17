@@ -23,7 +23,7 @@ system Storybook {
   }
 
   subdomain Stories {
-    context Storybook with scaffoldHandlers {
+    context Storybook has scaffoldHandlers {
 
       // Shared types used by stories below.
 
@@ -35,7 +35,7 @@ system Storybook {
       //   New form:  TextInput + DateInput
       //   Detail:    labelled key/value rows
       // ---------------------------------------------------------
-      aggregate Article with crudish {
+      aggregate Article has crudish {
         headline: string check headlineIsRequired: headline.trim().length > 0
         publishedAt: datetime
         derived display: string = headline
@@ -46,7 +46,7 @@ system Storybook {
       //   Cells right-align, decimals respect precision config
       //   New form: NumberInput, decimal mode
       // ---------------------------------------------------------
-      aggregate Counter with crudish {
+      aggregate Counter has crudish {
         label: string check labelIsRequired: label.trim().length > 0
         ticks: int check ticksCannotBeNegative: ticks >= 0
         rate: decimal
@@ -58,7 +58,7 @@ system Storybook {
       //   Cells: currency-aware formatter
       //   New form: nested controls (amount + currency)
       // ---------------------------------------------------------
-      aggregate Price with crudish {
+      aggregate Price has crudish {
         sku: string check skuIsRequired: sku.trim().length > 0
         value: Money
         derived display: string = sku
@@ -69,7 +69,7 @@ system Storybook {
       //   Cells: checkmark or coloured badge
       //   New form: Switch / Toggle
       // ---------------------------------------------------------
-      aggregate Toggle with crudish {
+      aggregate Toggle has crudish {
         label: string check labelIsRequired: label.trim().length > 0
         enabled: bool
         derived display: string = label
@@ -80,7 +80,7 @@ system Storybook {
       //   Cells: coloured pill / badge
       //   New form: native or custom Select
       // ---------------------------------------------------------
-      aggregate StatusItem with crudish {
+      aggregate StatusItem has crudish {
         label: string check labelIsRequired: label.trim().length > 0
         status: TaskStatus
         derived display: string = label
@@ -94,12 +94,12 @@ system Storybook {
       //   Project's new-form shows the `id-select` input
       //   (dropdown of all Owners by display field).
       // ---------------------------------------------------------
-      aggregate Owner with crudish {
+      aggregate Owner has crudish {
         name: string check nameIsRequired: name.trim().length > 0
         derived display: string = name
       }
 
-      aggregate Project with crudish {
+      aggregate Project has crudish {
         name: string check nameIsRequired: name.trim().length > 0
         owner: Owner id
         derived display: string = name
@@ -110,7 +110,7 @@ system Storybook {
       //   Detail page shows a child table (Items) under the parent
       //   New form shows a dynamic-array input
       // ---------------------------------------------------------
-      aggregate Catalog with crudish {
+      aggregate Catalog has crudish {
         name: string check nameIsRequired: name.trim().length > 0
         contains entries: Entry[]
 
@@ -128,7 +128,7 @@ system Storybook {
       //   modal form.  `start` takes no args (single-button
       //   confirmation); `archive` takes a reason (form modal).
       // ---------------------------------------------------------
-      aggregate Task with crudish {
+      aggregate Task has crudish {
         name: string check nameIsRequired: name.trim().length > 0
         status: TaskStatus
 
@@ -144,15 +144,6 @@ system Storybook {
       }
 
       // Repositories (plural names per project convention).
-      repository Articles for Article { }
-      repository Counters for Counter { }
-      repository Prices for Price { }
-      repository Toggles for Toggle { }
-      repository StatusItems for StatusItem { }
-      repository Owners for Owner { }
-      repository Projects for Project { }
-      repository Catalogs for Catalog { }
-      repository Tasks for Task { }
 
       // ---------------------------------------------------------
       // STORY: workflow with mixed param types.
@@ -180,13 +171,13 @@ system Storybook {
   }
 
   // Hono backend — runs in the playground's runtime worker.
-  ui WebApp with scaffold(subdomains: [Stories]) {
+  ui WebApp has scaffold(subdomains: [Stories]) {
   }
 
   storage primary { type: postgres }
   resource storybookState { for: Storybook, kind: state, use: primary }
 
-  api StoriesApi with scaffoldApi(of: Stories)
+  api StoriesApi has scaffoldApi(of: Stories)
   deployable api {
     platform: node
     contexts: [Storybook]

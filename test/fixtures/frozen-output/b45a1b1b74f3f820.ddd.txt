@@ -1,12 +1,12 @@
 
 system RW {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       enum Kind { case, plain }
       valueObject Span { double: int  char: string }
       event Switched { case: string  do: int }
-      aggregate Owner with crudish { label: string }
-      aggregate Ticket with crudish {
+      aggregate Owner has crudish { label: string }
+      aggregate Ticket has crudish {
         case: string
         do: int
         final: bool
@@ -25,15 +25,14 @@ system RW {
         }
         invariant do >= 0
       }
-      repository Tickets for Ticket
       criterion ByCase(case: string) of Ticket = this.case == case
       queryHandler ListByCase(case: string): Ticket paged {
-        let r = Tickets.all(ByCase(case))
+        let r = Ticket.all(ByCase(case))
         return r
       }
     }
   }
-  api A with scaffoldApi(of: S) {
+  api A has scaffoldApi(of: S) {
     route GET "/tickets/by_case" -> C.ListByCase
   }
   storage pg { type: postgres }

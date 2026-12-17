@@ -133,7 +133,12 @@ import { gateRungs, type RequiresStmtIR } from "../util/op-gates.js";
 import { snapshotIdFor } from "../util/prov-id.js";
 import { UNRESOLVED_LAMBDA_PARAM_SHAPE } from "../util/unresolved-lambda-param.js";
 import { mapExprChildren } from "../util/walk.js";
-import { permissionByRuntime, subdomainNamed, subdomainPermissions } from "./lower-permissions.js";
+import {
+  catalogueString,
+  permissionByRuntime,
+  subdomainNamed,
+  subdomainPermissions,
+} from "./lower-permissions.js";
 import { lowerStatement } from "./lower-stmt.js";
 import {
   COMMAND_TYPE,
@@ -3231,7 +3236,7 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   //   `exprUsesCurrentUser()` tests `refKind === "current-user"`, so an
   //   `unknown` here makes `loom.stamp-principal-without-auth` (phase ⑦,
   //   principal-guard-checks.ts) blind to the very model it exists to refuse.
-  //   `aggregate X with auditable` on a deployable with no auth then validated
+  //   `aggregate X is auditable` on a deployable with no auth then validated
   //   `0 error(s), 0 warning(s)` and emitted a DANGLING principal reference on
   //   all five backends — elixir `undefined variable "current_user"`, node
   //   `TS2304`, dotnet `CS0103`, java `cannot find symbol`, python a
@@ -3247,6 +3252,14 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // Deliberately LAST: an actual local/property/enum named `currentUser` still
   // shadows it in a system without auth, exactly as before.  Only the case that
   // previously dangled changes.
+  // A bare role (`currentUser.role == clerk`) or permission
+  // (`currentUser.permissions.contains(ordersRead)`) name of the catalogues: the
+  // string the claim carries on the wire.  After every binding, so a local or
+  // enum value of the same name still wins.
+  if (node) {
+    const cat = catalogueString(name, node);
+    if (cat !== undefined) return lit("string", cat);
+  }
   if (name === "currentUser") {
     return {
       kind: "ref",

@@ -14,23 +14,24 @@ import { parseRaw } from "../_helpers/parse.js";
  *  validates needs it; one that only lowers does not. */
 const system = (policy: string, founded = false) => `
 system S {
+  roles { admin boss }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Doc with tenantOwned, auditable, crudish { title: string  open: bool }
-      policy { ${policy} }${founded ? '\n      policy { write Org requires currentUser.role == "admin" }' : ""}
+    context C has scaffoldHandlers {
+      aggregate Org has crudish { name: string }
+      aggregate Doc is tenantOwned, auditable has crudish { title: string  open: bool }
+      policy { ${policy} }${founded ? "\n      policy { write Org requires currentUser.role == admin }" : ""}
     }
   }
 }`;
 
 const RULES = [
-  'allow local on Doc as d when currentUser.role == "boss" where d.open',
+  "allow local on Doc as d when currentUser.role == boss where d.open",
   "allow write own on Doc as d where d.open",
   "allow crossTenant read on Doc as d where d.title == currentUser.tenantId",
   "allow crossTenant write on Doc as d where d.title == currentUser.tenantId",
-  'write Doc requires currentUser.role == "admin"',
+  "write Doc requires currentUser.role == admin",
 ];
 
 async function ctxOf(policy: string) {
@@ -92,21 +93,22 @@ describe("narrowing policy forms", () => {
 describe("a delete is a write", () => {
   const guarded = (policy: string) => `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Org { name: string }
-      aggregate Doc with tenantOwned {
+      aggregate Doc is tenantOwned {
         title: string
-        create(title: string) { requires currentUser.role == "admin"  title := title }
+        create(title: string) { requires currentUser.role == admin  title := title }
         destroy { }
       }
       policy { read Doc requires true  read Org requires true  ${policy} }
     }
   }
-  api Api with scaffoldApi(of: M)
+  api Api has scaffoldApi(of: M)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }

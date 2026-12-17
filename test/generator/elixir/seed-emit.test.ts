@@ -22,15 +22,14 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SEEDED = `system SeedSys {
   subdomain D {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
       enum Tier { Free, Pro }
-      aggregate Part with crudish {
+      aggregate Part has crudish {
         name: string
         size: int
         tier: Tier
         invariant size >= 0
       }
-      repository Parts for Part { }
       seed default {
         Part { name: "Alpha", size: 1, tier: Free }
         Part { name: "Beta", size: 2, tier: Pro }
@@ -41,7 +40,7 @@ const SEEDED = `system SeedSys {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Catalog, kind: state, use: primary }
   deployable api1 { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [st], serves: A, port: 8081 }
@@ -87,7 +86,7 @@ describe("elixir/vanilla generator — first-boot seeding", () => {
     // committing the dataset's ship-once marker — so it could never be
     // applied on ANY later boot, with zero diagnostics.
     const ES = `system EsSeed {
-      subdomain Bank { context Bank with scaffoldHandlers {
+      subdomain Bank { context Bank has scaffoldHandlers {
         event Opened { account: Account id, owner: string }
         aggregate Account persistedAs: eventLog {
           owner: string
@@ -95,10 +94,9 @@ describe("elixir/vanilla generator — first-boot seeding", () => {
           create open(owner: string) { emit Opened { account: id, owner: owner } }
           apply(e: Opened) { owner := e.owner  balance := 0 }
         }
-        repository Accounts for Account { }
         seed default { Account { owner: "seeded-alice" } }
       } }
-      api A with scaffoldApi(of: Bank)
+      api A has scaffoldApi(of: Bank)
       storage primary { type: postgres }
       resource bankLog { for: Bank, kind: eventLog, use: primary }
       deployable api1 { platform: elixir design: coreComponents, contexts: [Bank], dataSources: [bankLog], serves: A, port: 8081 }

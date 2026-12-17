@@ -54,6 +54,8 @@ const ROOT_FLOOR: Record<string, number> = {
 
 /** IR fields no target reads, by design.  Each says why that is benign. */
 const NO_READER_ALLOWED: Readonly<Record<string, string>> = {
+  grants:
+    "consumed in the IR by the role-catalogue checks (`src/language/validators/roles.ts` reads the AST; the IR carries the runtime strings for tooling): a grant naming no permission is refused as `loom.role-grant-unknown` before any target runs",
   requiredInput:
     "consumed in the IR by `omittableCreateInputs` (src/ir/enrich/wire-projection.ts), which every backend's create request DTO reads, and by the create-call and e2e-route validators; the OpenAPI create-request `required` lists apply the same `isRequiredCreateInput` rule to the declared record through `createRequestRequiredNames`",
   awaited:
@@ -98,7 +100,6 @@ const NO_READER_DEBT: Readonly<Record<string, string>> = {
   priority: "#4636",
   readonly: "#4636",
   resourceInterfaces: "#4636",
-  retain: "#4636",
   rootEnums: "#4636",
   sessions: "#4636",
   testCaseId: "#4636",

@@ -37,6 +37,7 @@ import {
   checkAvgProjection,
   checkBinaryOperands,
   checkBindableInputArgs,
+  checkBindingLayout,
   checkBlockKeys,
   checkBuilderCallType,
   checkBypassPlacement,
@@ -99,8 +100,10 @@ import {
   checkRemovedForms,
   checkRepoKeyLookups,
   checkRepoVerbs,
+  checkReservedAggregateVerbs,
   checkReservedBuiltinNames,
   checkReservedTypeNames,
+  checkRoles,
   checkSavePreconditions,
   checkSeeds,
   checkSelfType,
@@ -341,6 +344,7 @@ export class DddValidator {
     // silently replaces / retypes the first.
     guard("duplicate-names", model, () => checkDuplicateNames(model, accept));
     guard("reserved-builtin-names", model, () => checkReservedBuiltinNames(model, accept));
+    guard("reserved-aggregate-verbs", model, () => checkReservedAggregateVerbs(model, accept));
     // A domain type named like a name the generated code binds (`Page`,
     // `Promise`, FastAPI's `Request`, …) is refused on every target
     // (`loom.reserved-type-name`, src/util/reserved-type-names.ts).
@@ -355,8 +359,8 @@ export class DddValidator {
     guard("unchecked-placement", model, () => checkUncheckedPlacement(model, accept));
     // Aggregate-inheritance surface (aggregate-inheritance.md, I1):
     // `extends` may only target an `abstract` base; abstract bases have no
-    // repository and declare no lifecycle actions; `inheritanceUsing: …` is
-    // only valid on a participant; and an event-sourced / document concrete
+    // repository and declare no lifecycle actions; a binding's `inheritanceUsing:`
+    // entry is only valid for a participant; and an event-sourced / document concrete
     // of a `sharedTable` base is forced to `ownTable` (D-ES-TPH).
     guard("inheritance", model, () => checkInheritance(model, accept));
     // Payload declarations (payload-transport-layer.md, P1): name
@@ -373,6 +377,7 @@ export class DddValidator {
     // loom.permission-implies-* — `implies` targets resolve by name against the
     // subdomain catalogue; self-implication is rejected.
     guard("permission-implies", model, () => checkPermissionImplies(model, accept));
+    guard("roles", model, () => checkRoles(model, accept, this.services));
     // `Self id` (typed-capabilities.md) is only valid inside a `capability`.
     guard("self-type", model, () => checkSelfType(model, accept));
     // Discriminated unions (payload-transport-layer.md, P4): anonymous
@@ -390,6 +395,7 @@ export class DddValidator {
     guard("event-stream-positions", model, () => checkEventStreamUnionPositions(model, accept));
     guard("event-stream-names", model, () => checkEventStreamNames(model, accept));
     guard("removed-forms", model, () => checkRemovedForms(model, accept));
+    guard("binding-layout", model, () => checkBindingLayout(model, accept));
     guard("queue-stats-name", model, () => checkQueueStatsName(model, accept));
     guard("builtin-aggregate-uses", model, () => checkBuiltinAggregateUses(model, accept));
     // Seed datasets (database-seeding.md): a seed may only populate
@@ -626,7 +632,7 @@ export class DddValidator {
             apiNamesSeen.set(api.name, api);
           }
           // `from <Subdomain>` is not part of the language: a whole-subdomain
-          // api is `with scaffoldApi(of: S)`.  The keyword still parses so the
+          // api is `has scaffoldApi(of: S)`.  The keyword still parses so the
           // refusal can name the rewrite.
           if (api.source) {
             accept(
@@ -638,8 +644,8 @@ export class DddValidator {
               { node: api, property: "source", code: "loom.api-from-removed" },
             );
           }
-          // An api with neither a `with` macro nor a route serves nothing.
-          if (!api.source && !api.withClause && api.routes.length === 0) {
+          // An api with neither a `has` macro nor a route serves nothing.
+          if (!api.source && !api.header && api.routes.length === 0) {
             accept("error", diagMessage("loom.api-no-surface", { name: api.name }), {
               node: api,
               property: "name",
@@ -697,7 +703,7 @@ export class DddValidator {
         //   - Names unique within the system.
         //   - kind ↔ storage.type compatibility (e.g. kind: cache
         //     requires redis or inMemory).
-        //   - per-kind config knobs (ttl, every/retain, isolation-
+        //   - per-kind config knobs (ttl, isolation-
         //     Level) match the declared kind.
         //   - storage-shaped knobs (schema, tablePrefix, keyPrefix)
         //     match the resolved storage's type.

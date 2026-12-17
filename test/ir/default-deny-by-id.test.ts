@@ -31,17 +31,17 @@ async function diagnose(source: string): Promise<LoomDiagnostic[]> {
 function vault(opts: { enforcement: string; authRequired?: boolean; readGate?: string }): string {
   return `
 system S {
+  roles { admin }
   user { id: guid  role: string }
   auth { enforcement: ${opts.enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain D { context Vault with scaffoldHandlers {
+  subdomain D { context Vault has scaffoldHandlers {
     aggregate Secret {
       body: string
-      create() { requires currentUser.role == "admin" }
+      create() { requires currentUser.role == admin }
     }
-    repository Secrets for Secret
     ${opts.readGate ? `policy { read Secret requires ${opts.readGate} }` : ""}
   } }
-  api Api with scaffoldApi(of: D)
+  api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Vault, kind: state, use: pg }
   deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000${opts.authRequired === false ? "" : " auth: required"} }
@@ -69,16 +69,15 @@ describe("loom.default-deny-by-id-ungated — the ungated by-id read warns (and 
   it("reports once per non-abstract aggregate, and never for the abstract base", async () => {
     const diags = await diagnose(`
 system S {
+  roles { admin }
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain Fleet { context Vehicles with scaffoldHandlers {
+  subdomain Fleet { context Vehicles has scaffoldHandlers {
     abstract aggregate Vehicle { name: string }
     aggregate Car extends Vehicle { doors: int }
     aggregate Van extends Vehicle { volume: int }
-    repository Cars for Car
-    repository Vans for Van
   } }
-  api Api with scaffoldApi(of: Fleet)
+  api Api has scaffoldApi(of: Fleet)
   storage pg { type: postgres }
   resource st { for: Vehicles, kind: state, use: pg }
   deployable api { platform: node contexts: [Vehicles] dataSources: [st] serves: Api port: 3000 auth: required }
@@ -88,7 +87,7 @@ system S {
   });
 
   it("is satisfied by the policy read gate", async () => {
-    const source = vault({ enforcement: "denyByDefault", readGate: 'currentUser.role == "admin"' });
+    const source = vault({ enforcement: "denyByDefault", readGate: "currentUser.role == admin" });
     const diags = await diagnose(source);
     expect(diags.filter((d) => d.severity === "error")).toEqual([]);
     expect(diags.filter((d) => d.code === CODE)).toEqual([]);

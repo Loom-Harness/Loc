@@ -18,19 +18,17 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Acme {
   subdomain Sales {
-    context S with scaffoldHandlers {
+    context S has scaffoldHandlers {
       aggregate Engineer { handle: string }
-      repository Engineers for Engineer { }
       aggregate Project {
         name: string
         owner: Engineer id
         contains pipelines: Pipeline[]
         entity Pipeline { label: string }
       }
-      repository Projects for Project { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primarySql { type: postgres }
   resource sState { for: S, kind: state, use: primarySql }
   deployable api {

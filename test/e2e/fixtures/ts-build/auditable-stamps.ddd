@@ -1,4 +1,4 @@
-// Hono lifecycle stamping — `with auditable` (createdAt/createdBy/updatedAt/
+// Hono lifecycle stamping — `is auditable` (createdAt/createdBy/updatedAt/
 // updatedBy) on an `auth: required` node deployable.  The route handler calls
 // the aggregate's `_stampOnCreate` / `_stampOnUpdate` before save: a `now()`
 // value renders to `new Date()`, a `currentUser` value to the principal id
@@ -10,17 +10,16 @@ system AuditStamps {
   user { id: guid  name: string }
 
   subdomain Core {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       // `auditable` injects createdAt/createdBy/updatedAt/updatedBy fields
       // plus the onCreate/onUpdate stamps (createdBy/updatedBy := currentUser).
-      aggregate Order with crudish, auditable {
+      aggregate Order is auditable has crudish {
         code: string
       }
-      repository Orders for Order { }
     }
   }
 
-  api ShopApi with scaffoldApi(of: Core)
+  api ShopApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
 

@@ -4,21 +4,20 @@
 system Tenancy {
   user { id: guid  tenantId: string }
   subdomain Core {
-    context Ledger with scaffoldHandlers {
-      aggregate Account with crudish {
+    context Ledger has scaffoldHandlers {
+      aggregate Account has crudish {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
       queryHandler ListAccountsByMinBalance(min: int): Account[] {
-        let r = Accounts.all(AccountsByMinBalance(min))
+        let r = Account.all(AccountsByMinBalance(min))
         return r
       }
     }
   }
-  api LedgerApi with scaffoldApi(of: Core) {
+  api LedgerApi has scaffoldApi(of: Core) {
     route GET "/accounts/by_min_balance/{min}" -> Ledger.ListAccountsByMinBalance
   }
   storage primary { type: postgres }

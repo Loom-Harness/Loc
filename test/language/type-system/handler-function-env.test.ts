@@ -41,7 +41,7 @@ function show(t: Ty | undefined): string {
 
 const SRC = `
   context Shop {
-    aggregate Order with crudish {
+    aggregate Order has crudish {
       name: string
       qty: int
       function doubled(n: int): int {
@@ -49,15 +49,14 @@ const SRC = `
         return d
       }
     }
-    repository Orders for Order { }
     criterion OrdersByName(name: string) of Order = this.name == name
     commandHandler Archive(oid: Order id, label: string): int {
-      let o = Orders.get(oid)
-      let all = Orders.all(OrdersByName(label))
+      let o = Order.get(oid)
+      let all = Order.all(OrdersByName(label))
       return all.count
     }
     queryHandler Lookup(oid: Order id): int {
-      let o = Orders.get(oid)
+      let o = Order.get(oid)
       return o.qty
     }
   }
@@ -120,16 +119,15 @@ describe("handler and function-block bodies: the typing environment", () => {
 
 const withMember = (where: "agg" | "cmd" | "qry", member: string) => `
   context Shop {
-    aggregate Order with crudish {
+    aggregate Order has crudish {
       name: string
       qty: int
       operation probe(oid: Order id) {
-        ${where === "agg" ? `let o = Orders.get(oid)  if (o.${member} != null) { name := "x" }` : `name := "y"`}
+        ${where === "agg" ? `let o = Order.get(oid)  if (o.${member} != null) { name := "x" }` : `name := "y"`}
       }
     }
-    repository Orders for Order
-    ${where === "cmd" ? `commandHandler Probe(oid: Order id): bool { let o = Orders.get(oid)  return o.${member} != null }` : ""}
-    ${where === "qry" ? `queryHandler Probe(oid: Order id): bool { let o = Orders.get(oid)  return o.${member} != null }` : ""}
+    ${where === "cmd" ? `commandHandler Probe(oid: Order id): bool { let o = Order.get(oid)  return o.${member} != null }` : ""}
+    ${where === "qry" ? `queryHandler Probe(oid: Order id): bool { let o = Order.get(oid)  return o.${member} != null }` : ""}
   }
 `;
 
@@ -154,8 +152,7 @@ describe("handler bodies: the type gates reach them", () => {
   it("an invented member directly on a handler's own `Order id` PARAM is rejected", async () => {
     const src = `
       context Shop {
-        aggregate Order with crudish { name: string  qty: int }
-        repository Orders for Order { }
+        aggregate Order has crudish { name: string  qty: int }
         commandHandler Probe(oid: Order id): bool { return oid.notAField != null }
       }`;
     expect((await parseString(src)).errors.join("\n")).toMatch(

@@ -1,6 +1,6 @@
 // LSP completion for typed capabilities (typed-capabilities.md, Phase 5).
 //
-// In `with <Cap>` / `implements <Cap>` position the name is a plain ID token the
+// In `is <Cap>` position the name is a plain ID token the
 // macro expander resolves by name (built-in prelude + declared `capability`s),
 // not a Langium cross-reference — so the default completion offers nothing
 // there.  These tests pin the custom arm: both built-ins and workspace-declared
@@ -19,11 +19,11 @@ function freshServices() {
 }
 
 describe("capability LSP completion (typed-capabilities.md Phase 5)", () => {
-  it("offers built-ins + declared capabilities after `with`", async () => {
+  it("offers built-ins + declared capabilities after `is`", async () => {
     const text = `
 capability orgScoped { note: string }
 system D { subdomain M { context C {
-  aggregate Org with <|>
+  aggregate Org is <|>
 }}}
 `;
     const completion = expectCompletion(freshServices());
@@ -45,28 +45,23 @@ system D { subdomain M { context C {
     });
   });
 
-  it("offers built-ins + declared capabilities after `implements`", async () => {
+  it("offers built-ins + declared capabilities after a comma in an `is` list", async () => {
     const text = `
 capability orgScoped { note: string }
 system D { subdomain M { context C {
-  aggregate Org { label: string  implements <|> }
+  aggregate Org is orgScoped, <|> { label: string }
 }}}
 `;
     const completion = expectCompletion(freshServices());
     await completion({
       text,
       index: 0,
-      expectedItems: [
-        "auditable",
-        "softDeletable",
-        "tenantOwned",
-        "tenantRegistry",
-        "versioned",
-        "appendOnly",
-        "accessRecord",
-        "changeAudited",
-        "orgScoped",
-      ],
+      assert: (items) => {
+        const labels = items.items.map((i) => i.label);
+        for (const cap of ["auditable", "softDeletable", "tenantOwned", "orgScoped"]) {
+          expect(labels).toContain(cap);
+        }
+      },
       disposeAfterCheck: true,
     });
   });

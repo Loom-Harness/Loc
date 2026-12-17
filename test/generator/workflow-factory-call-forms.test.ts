@@ -14,25 +14,22 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const sys = (platform: string, call: string, poll = "") => `
 system S {
   subdomain Core {
-    context Desk with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Desk has scaffoldHandlers {
+      aggregate Ticket has crudish {
         subject: string
         operation resolve() { emit TicketResolved { ticket: id, subject: subject } }
       }
-      repository Tickets for Ticket { }
       event TicketResolved { ticket: Ticket id, subject: string }
       aggregate Survey {
         ticket: Ticket id
         note: string
         create(ticket: Ticket id, note: string) { }
       }
-      repository Surveys for Survey { }
       aggregate Poll {
         ticket: Ticket id
         label: string
         create(label: string, ticket: Ticket id) { }
       }
-      repository Polls for Poll { }
       workflow askForRating {
         ticket: Ticket id
         create(e: TicketResolved) by e.ticket {
@@ -42,7 +39,7 @@ system S {
       }
     }
   }
-  api DeskApi with scaffoldApi(of: Core)
+  api DeskApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource st { for: Desk, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: DeskApi, port: 3000 }
@@ -96,7 +93,7 @@ describe("workflow factory call — positional and named are one create", () => 
 const unit = (platform: string, call: string) => `
 system S {
   subdomain Core {
-    context Desk with scaffoldHandlers {
+    context Desk has scaffoldHandlers {
       aggregate Order {
         code: string
         qty: int
@@ -106,10 +103,9 @@ system S {
           expect(o.qty).toBe(2)
         }
       }
-      repository Orders for Order { }
     }
   }
-  api DeskApi with scaffoldApi(of: Core)
+  api DeskApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource st { for: Desk, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: DeskApi, port: 3000 }

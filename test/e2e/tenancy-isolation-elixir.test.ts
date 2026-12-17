@@ -20,8 +20,8 @@ import {
 // host `mix phx.server` (like observability-events-elixir-vanilla.test.ts).
 //
 // This leg was blocked until the vanilla router create-route parity fix: the
-// tenancy fixture's aggregates are BARE (`with tenantOwned` / `crossTenant` /
-// bare registry — no `with crudish`), so before the fix the router wired no
+// tenancy fixture's aggregates are BARE (`is tenantOwned` / `crossTenant` /
+// bare registry — no `has crudish`), so before the fix the router wired no
 // `POST /<plural>` for them (it gated on explicit `creates`) and the shared
 // harness 404'd on its first `POST /api/invoices`.  The fix routes create by
 // constructibility (`emitsRestCreate`), matching the other four backends, so

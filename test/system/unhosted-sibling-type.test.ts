@@ -30,12 +30,10 @@ system R {
       published enum Kind { Fire, Theft }
       published valueObject Addr { street: string city: string }
       enum Unused { X, Y }
-      aggregate Pol with crudish { name: string }
-      repository Pols for Pol { }
+      aggregate Pol has crudish { name: string }
     }
     context B {
-      aggregate Clm with crudish { kind: A.Kind  addr: A.Addr  title: string }
-      repository Clms for Clm { }
+      aggregate Clm has crudish { kind: A.Kind  addr: A.Addr  title: string }
     }
   }
   storage primary { type: postgres }

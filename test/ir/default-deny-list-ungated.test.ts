@@ -25,17 +25,18 @@ function vault(opts: { enforcement?: string; repo?: string }): string {
   const enforcement = opts.enforcement ? `enforcement: ${opts.enforcement}  ` : "";
   return `
 system S {
+  roles { admin }
   user { id: guid  role: string }
   auth { ${enforcement}oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain D { context Vault with scaffoldHandlers {
+  subdomain D { context Vault has scaffoldHandlers {
     aggregate Secret {
       body: string
-      create() { requires currentUser.role == "admin" }
-      operation reveal() requires currentUser.role == "admin" { body := body }
+      create() { requires currentUser.role == admin }
+      operation reveal() requires currentUser.role == admin { body := body }
     }
     ${opts.repo ?? ""}
   } }
-  api Api with scaffoldApi(of: D)
+  api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Vault, kind: state, use: pg }
   deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required }
@@ -83,7 +84,7 @@ describe("loom.default-deny-list-ungated — the ungated list read is reported",
     const diags = await diagnose(
       vault({
         enforcement: "denyByDefault",
-        repo: "repository Vaulted for Secret",
+        repo: "",
       }),
     );
     const list = diags.filter((d) => d.code === CODE);
@@ -92,11 +93,11 @@ describe("loom.default-deny-list-ungated — the ungated list read is reported",
   });
 
   it("is silenced by the policy read gate, or `requires true`", async () => {
-    for (const gate of ['currentUser.role == "admin"', "true"]) {
+    for (const gate of ["currentUser.role == admin", "true"]) {
       const diags = await diagnose(
         vault({
           enforcement: "denyByDefault",
-          repo: `repository Secrets for Secret
+          repo: `
           policy { read Secret requires ${gate} }`,
         }),
       );

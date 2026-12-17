@@ -52,13 +52,13 @@ system SalesSystem {
   }
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer with crudish {
+      aggregate Customer has crudish {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
@@ -66,14 +66,14 @@ system SalesSystem {
         derived display: string = name
       }
 
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         sku: string
         price: Money
         invariant skuMustUseUppercaseLettersDigitsAndDashes: sku.matches("^[A-Z0-9][A-Z0-9-]{0,31}$")
         derived display: string = sku
       }
 
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -129,9 +129,6 @@ system SalesSystem {
         }
       }
 
-      repository Customers for Customer { }
-      repository Products for Product { }
-      repository Orders for Order { }
 
       // Workflow: orchestrates placement of a single-line order in
       // one transaction.  Loads the customer + product (must exist
@@ -141,8 +138,8 @@ system SalesSystem {
       workflow placeOrder transactional {
         create(customerId: Customer id, productId: Product id, qty: int) {
           precondition quantityMustBePositive: qty > 0
-          let customer = Customers.get(customerId)
-          let product = Products.get(productId)
+          let customer = Customer.get(customerId)
+          let product = Product.get(productId)
           let order = Order.create(
             customerId: customer.id,
             status: Draft,
@@ -157,13 +154,13 @@ system SalesSystem {
 
   // Hono backend — runs in the playground's runtime worker
   // (PGlite under the hood).
-  ui WebApp with scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales]) {
   }
 
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   deployable api {
     platform: node
     contexts: [Sales]

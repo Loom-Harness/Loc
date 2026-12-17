@@ -17,7 +17,6 @@ const ctx = (fn: string) => `
       domestic: bool
       ${fn}
     }
-    repository Carts for Cart { }
   }
 `;
 

@@ -26,8 +26,8 @@ import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends }
 const CORE = `
 system Demo {
   subdomain Projects {
-    context Catalog with scaffoldHandlers {
-      aggregate Project with crudish {
+    context Catalog has scaffoldHandlers {
+      aggregate Project has crudish {
         name: string
         description: string?
         budget: decimal
@@ -42,10 +42,9 @@ system Demo {
           expect(p.rename("")).toThrow()
         }
       }
-      repository ProjectRepo for Project { }
     }
   }
-  api ProjectsApi with scaffoldApi(of: Projects)
+  api ProjectsApi has scaffoldApi(of: Projects)
   deployable pyApi   { platform: python contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 8000 }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
@@ -56,19 +55,19 @@ system Demo {
 // currentUser-gated op invoked from the test body.
 const TYPED = `
 system Demo2 {
+  roles { admin }
   user { id: guid role: string }
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       valueObject Cost { amount: money currency: string }
-      aggregate Customer with crudish { name: string }
-      repository Customers for Customer { }
-      aggregate Order with crudish {
+      aggregate Customer has crudish { name: string }
+      aggregate Order has crudish {
         customerId: Customer id
         total: Cost
         placedAt: datetime
         status: string = "open"
         operation cancel() {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           precondition status == "open"
           status := "cancelled"
         }
@@ -78,10 +77,9 @@ system Demo2 {
           expect(o.status).toBe("cancelled")
         }
       }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   deployable pyApi   { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 auth: required }
   storage loomDb { type: postgres }
   resource ordersState { for: Orders, kind: state, use: loomDb }

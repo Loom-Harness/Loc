@@ -10,9 +10,9 @@
 // placement codes are ABSENT rather than that the file is diagnostic-free.
 system AllowedPlacement {
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       error NotAllowed { reason: string }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         reserved: bool
         operation place(): Order or NotAllowed { reserved := true  return this }
@@ -47,15 +47,14 @@ system AllowedPlacement {
       }
       criterion ByCode(code: string) of Order = this.code == code
       retrieval Coded(code: string) of Order { where ByCode(code) }
-      repository Orders for Order { }
 
       // `for` + `if let` in a workflow body — the `for-each` / `if-let`
       // WorkflowStmtIR kinds.
       workflow sweep {
         create(code: string) {
-          let matched = Orders.all(Coded(code), page: { offset: 0, limit: 100 })
+          let matched = Order.all(Coded(code), page: { offset: 0, limit: 100 })
           for o in matched { o.reserve() }
-          if let hit = Orders.find(ByCode(code)) { hit.reserve() }
+          if let hit = Order.find(ByCode(code)) { hit.reserve() }
           let verdict = Vetting.vet(code)
           match verdict {
             string s => { }
@@ -66,10 +65,10 @@ system AllowedPlacement {
 
       // …and in a top-level handler, which shares the workflow lowering.
       commandHandler sweepAgain(code: string) {
-        let more = Orders.all(Coded(code), page: { offset: 0, limit: 100 })
+        let more = Order.all(Coded(code), page: { offset: 0, limit: 100 })
         for o in more { o.reserve() }
-        if let hit = Orders.find(ByCode(code)) { hit.reserve() }
-        let one = Orders.find(ByCode(code))
+        if let hit = Order.find(ByCode(code)) { hit.reserve() }
+        let one = Order.find(ByCode(code))
         match one {
           Order o => { o.reserve() }
           else => { notFound }
@@ -77,7 +76,7 @@ system AllowedPlacement {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
 

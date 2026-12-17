@@ -87,7 +87,6 @@ context Billing {
     derived scalarDivMoney: bool = rate / subtotal
   }
 
-  repository Invoices for Invoice { }
 }
 `;
 
@@ -112,7 +111,6 @@ describe("money — soft keyword (backward-compat with pre-#498 .ddd)", () => {
           invariant money >= 0
           invariant badges <= money
         }
-        repository Trainers for Trainer { }
       }
     `);
   });
@@ -127,7 +125,6 @@ describe("money — soft keyword (backward-compat with pre-#498 .ddd)", () => {
             balance := balance + money
           }
         }
-        repository Trainers for Trainer { }
       }
     `);
   });
@@ -139,7 +136,6 @@ describe("money — soft keyword (backward-compat with pre-#498 .ddd)", () => {
           money: int
           derived doubled: int = money + money
         }
-        repository Trainers for Trainer { }
       }
     `);
     const trainer = findAgg(m, "Trainer");
@@ -164,7 +160,6 @@ describe('money — literal form `money("...")`', () => {
         aggregate Invoice {
           derived starting: money = money("10.50")
         }
-        repository Invoices for Invoice { }
       }
     `);
     const inv = findAgg(m, "Invoice");
@@ -181,7 +176,6 @@ describe('money — literal form `money("...")`', () => {
         aggregate Invoice {
           derived starting: money = money("10.50")
         }
-        repository Invoices for Invoice { }
       }
     `);
     const { allAggregates } = await import("../../../src/ir/types/loom-ir.js");
@@ -204,7 +198,6 @@ describe('money — literal form `money("...")`', () => {
           subtotal: money
           derived withFee: money = subtotal + money("1.00")
         }
-        repository Invoices for Invoice { }
       }
     `);
     const { allAggregates } = await import("../../../src/ir/types/loom-ir.js");
@@ -295,7 +288,6 @@ describe("money — IR binary node carries leftType & resultType", () => {
           subtotal: money
           derived plus: money = subtotal + subtotal
         }
-        repository Invoices for Invoice { }
       }
     `);
     const { allAggregates } = await import("../../../src/ir/types/loom-ir.js");
@@ -316,7 +308,6 @@ describe("money — IR binary node carries leftType & resultType", () => {
           taxRate: decimal
           derived tax: money = subtotal * taxRate
         }
-        repository Invoices for Invoice { }
       }
     `);
     const { allAggregates } = await import("../../../src/ir/types/loom-ir.js");
@@ -336,7 +327,6 @@ describe("money — IR binary node carries leftType & resultType", () => {
           paid: money
           derived isSettled: bool = subtotal == paid
         }
-        repository Invoices for Invoice { }
       }
     `);
     const { allAggregates } = await import("../../../src/ir/types/loom-ir.js");
@@ -364,7 +354,6 @@ describe("money — array.sum is money-aware", () => {
             amount: money
           }
         }
-        repository Invoices for Invoice { }
       }
     `);
     const { allAggregates } = await import("../../../src/ir/types/loom-ir.js");
@@ -393,7 +382,6 @@ describe("money — array.avg types money-aware", () => {
         derived avgQty:   decimal? = lines.avg(l => l.qty)
         entity LineItem { amount: money  qty: int }
       }
-      repository Invoices for Invoice { }
     }
   `;
 

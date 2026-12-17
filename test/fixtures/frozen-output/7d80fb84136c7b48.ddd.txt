@@ -1,7 +1,7 @@
 
   system Demo {
     subdomain M {
-      context C with scaffoldHandlers {
+      context C has scaffoldHandlers {
         enum Status { Open, Closed }
         aggregate Doc {
           name: string
@@ -9,10 +9,9 @@
           createdAt: datetime
           derived display: string = name
         }
-        repository Docs for Doc { }
       }
     }
-    api DemoApi with scaffoldApi(of: M)
+    api DemoApi has scaffoldApi(of: M)
     ui DemoUi {
       page Landing(tid: string) {
         route: "/:tid"

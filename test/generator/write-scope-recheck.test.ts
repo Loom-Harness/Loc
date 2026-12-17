@@ -26,25 +26,22 @@ system F3 {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Books with scaffoldHandlers {
-      aggregate Ledger with tenantOwned, crudish {
+    context Books has scaffoldHandlers {
+      aggregate Ledger is tenantOwned has crudish {
         label: string
         hits: int = 0
         operation touch() { hits := hits + 1 }
       }
-      aggregate Tag with tenantOwned, crudish {
+      aggregate Tag is tenantOwned has crudish {
         name: string
         operation rename(n: string) { name := n }
       }
-      aggregate Org with crudish { name: string  implements tenantRegistry }
+      aggregate Org is tenantRegistry has crudish { name: string }
       criterion AnyLedger of Ledger = hits >= 0
       criterion AnyTag of Tag = name != ""
-      repository Ledgers for Ledger { }
-      repository Tags for Tag { }
-      repository Orgs for Org { }
       workflow touchLedgers transactional {
         create() {
-          let rows = Ledgers.all(AnyLedger, page: { offset: 0, limit: 50 })
+          let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
           for l in rows { l.touch() }
         }
       }
@@ -56,7 +53,7 @@ system F3 {
       }
       workflow renameTags {
         create(n: string) {
-          let rows = Tags.all(AnyTag, page: { offset: 0, limit: 50 })
+          let rows = Tag.all(AnyTag, page: { offset: 0, limit: 50 })
           for t in rows { t.rename(n) }
         }
       }
@@ -65,24 +62,24 @@ system F3 {
       }
       workflow bumpLedgers transactional {
         create() {
-          let rows = Ledgers.all(AnyLedger, page: { offset: 0, limit: 50 })
+          let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
           for l in rows { Bump.run(l) }
         }
       }
       workflow purgeLedgers transactional {
         create() {
-          let rows = Ledgers.all(AnyLedger, page: { offset: 0, limit: 50 })
-          for l in rows { Ledgers.remove(l) }
+          let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
+          for l in rows { Ledger.remove(l) }
         }
       }
       commandHandler TouchOne(lid: Ledger id) {
-        if let l = Ledgers.find(lid) { l.touch() }
+        if let l = Ledger.find(lid) { l.touch() }
       }
       policy { ${policy} }
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api BooksApi with scaffoldApi(of: Core) {
+  api BooksApi has scaffoldApi(of: Core) {
     route POST "/ledgers/{lid}/touch-one" -> Books.TouchOne
   }
   storage primary { type: postgres }

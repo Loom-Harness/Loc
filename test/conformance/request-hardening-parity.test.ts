@@ -38,18 +38,16 @@ import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
 const SRC = `
 system Fulfil {
   subdomain F {
-    context F with scaffoldHandlers, scaffoldGet(of: ShipmentsByOrder) {
-      aggregate Order with crudish { code: string }
-      repository Orders for Order { }
-      aggregate Shipment with crudish {
+    context F has scaffoldHandlers, scaffoldGet(of: ShipmentsByOrder) {
+      aggregate Order has crudish { code: string }
+      aggregate Shipment has crudish {
         orderRef: Order id
         status: string
       }
-      repository Shipments for Shipment { }
       criterion ShipmentsByOrder(order: Order id) of Shipment = this.orderRef == order
     }
   }
-  api FApi with scaffoldApi(of: F), scaffoldGetApi(of: ShipmentsByOrder)
+  api FApi has scaffoldApi(of: F), scaffoldGetApi(of: ShipmentsByOrder)
   storage pg { type: postgres }
   resource st { for: F, kind: state, use: pg }
   deployable nodeApi { platform: node, contexts: [F], dataSources: [st], serves: FApi, port: 3000 }

@@ -17,7 +17,6 @@ const SRC = `
       derived b: decimal? = lines.avg(l => l.qty)
       entity OrderLine { qty: int  price: money }
     }
-    repository Orders for Order { }
   }
 `;
 
