@@ -881,10 +881,9 @@ function isAppliedCapability(m: { $type: string; $cstNode?: unknown }): boolean 
 function appliedCapabilities(host: {
   members: readonly { $type: string; $cstNode?: unknown }[];
 }): string[] {
-  return host.members
-    .filter(isAppliedCapability)
-    .map((m) => (m as unknown as { cap: string }).cap)
-    .filter(Boolean);
+  return host.members.flatMap((m) =>
+    isAppliedCapability(m) && "cap" in m && typeof m.cap === "string" && m.cap ? [m.cap] : [],
+  );
 }
 
 function printHeader(

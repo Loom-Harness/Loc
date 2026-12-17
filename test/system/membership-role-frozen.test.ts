@@ -70,7 +70,7 @@ describe("currentUser.role without a role claim", () => {
   it("types in a system with a membership aggregate and is refused without one", async () => {
     await expect(parseValid(system("node"))).resolves.toBeDefined();
     const without = system("node")
-      .replace(", tenantMembership(profileReaders: Readers)", "")
+      .replace(" has tenantMembership(profileReaders: Readers)", "")
       .replace("sensitivity { pii }", "");
     await expect(parseValid(without)).rejects.toThrow(/not a claim on the principal/);
   });
