@@ -11,7 +11,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // An access record is the aggregate a switch outside the caller's top-level org
 // writes; a system whose registry lets a caller switch there must declare one.
 
-const RUNG = `allow crossTenant on Org when currentUser.role == support`;
+const RUNG = `allow on Org when currentUser.role == support`;
 
 const system = (
   opts: { rung?: boolean | string; aggregate?: string; platform?: string } = {},
@@ -59,14 +59,8 @@ async function codes(source: string): Promise<string[]> {
 describe("the access record is required where a switch can leave the top org", () => {
   const RECORD = "aggregate Record is tenantOwned, accessRecord { }";
 
-  it("refuses a registry with a crossTenant rung and no access record", async () => {
+  it("refuses a registry with a read rung and no access record", async () => {
     expect(await codes(system())).toEqual(["loom.access-record-required"]);
-  });
-
-  it("refuses a registry with a crossTenant read row rule and no access record", async () => {
-    const rule = "allow crossTenant read on Org as o where o.name == currentUser.role";
-    expect(await codes(system({ rung: rule }))).toEqual(["loom.access-record-required"]);
-    expect(await codes(system({ rung: rule, aggregate: RECORD }))).toEqual([]);
   });
 
   it("asks nothing of a registry share that stays inside the floor", async () => {

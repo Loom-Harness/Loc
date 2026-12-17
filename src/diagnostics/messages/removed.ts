@@ -48,6 +48,12 @@ export const messages = {
     `'${p.name}': \`crossTenant\` is not part of the language. Shared data is data outside a ` +
     `\`has multitenancy\` context: drop the word, and put tenant data in a context that ` +
     `\`has multitenancy\` (or mark it \`is tenantOwned\`).`,
+  "loom.removed-cross-tenant#policy": (p: { target: unknown; verb: unknown }) =>
+    `\`allow crossTenant … on ${p.target}\`: \`crossTenant\` is not part of the language, and a ` +
+    "policy rule widens access across orgs in two ways only: a share record " +
+    `(\`allow on ${p.target} as x where exists S as s where …\`), or the registry rung on the ` +
+    `\`is tenantRegistry\` aggregate (\`allow ${p.verb}on <Registry> when <condition on currentUser>\`). ` +
+    "A handler that must read other orgs' rows says so in code: `X.all() ignoring tenantOwned`, behind a permission.",
   "loom.removed-implements": (p: { cap: unknown }) =>
     `\`implements\` is removed: write \`is ${p.cap}\` in the declaration header (\`aggregate Order is ${p.cap} { … }\`).`,
   "loom.removed-macro-name": (p: { name: unknown; replacement: unknown }) =>

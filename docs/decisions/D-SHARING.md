@@ -17,8 +17,8 @@ already renders.
 1. **How visibility composes — the split law.** Per aggregate and per access:
 
    ```text
-   read  = Base ∧ ((Reach   ∧ Floor) ∨ Shares      ∨ (Reach   ∧ CrossTenantRules))      ∧ ¬Deny
-   write = Base ∧ ((Reach_w ∧ Floor) ∨ WriteShares ∨ (Reach_w ∧ CrossTenantWriteRules)) ∧ ¬DenyWrite
+   read  = Base ∧ ((Reach   ∧ Floor) ∨ Shares)      ∧ ¬Deny
+   write = Base ∧ ((Reach_w ∧ Floor) ∨ WriteShares) ∧ ¬DenyWrite
    ```
 
    | Source | Term |
@@ -27,11 +27,10 @@ already renders.
    | `is tenantOwned` (or the registry self-scope) | **Floor**: rows of the operating org |
    | `allow [write] <level> on X [as x] [when …] [where …]` | **Reach**: the union of the levels whose `when` admits the caller; `own` narrows to "rows I created" (needs `auditable`'s `createdBy`), `where` to the rows its predicate admits. No level rule → `local`; once level rules exist, a caller no `when` admits reaches nothing |
    | `allow [write] on X as x where <row predicate>` | **Shares**: rows shown whatever the reach, each through a share record (point 8) |
-   | `allow crossTenant [read\|write] on X as x where <row predicate>` | **CrossTenantRules**: rows outside the floor, through the reach, each alternative tied to the caller's tenancy data |
-   | `allow crossTenant on X when …` | the platform rung: every tenant's rows for callers the `when` admits; `when` is mandatory |
+   | `allow [write] on <Registry> when …` | the registry rung: every org's registry row for callers the `when` admits, so they may switch into any org; `when` is mandatory, and the target is the `is tenantRegistry` aggregate only |
    | `deny [write] on X`, `mask unless` | **Deny** removes rows / fields; always wins |
 
-   Every rule but a share and a `crossTenant` rule only narrows. A row shared
+   Every rule but a share and the registry rung only narrows. A row shared
    with a caller limited to `own` is visible (a share always shows the row), and
    a write share lets that caller edit it. A rule never restates the default.
 
@@ -198,7 +197,8 @@ own — or a grantee's re-share — opens nothing.
 
 | Condition | Severity |
 |---|---|
-| `allow crossTenant` without `when` | error |
+| the registry rung without `when` | error |
+| a rung on anything but the `is tenantRegistry` aggregate | error |
 | `allow own` on an aggregate with no creator field | error |
 | `allow share on X` where `X` is not `shareable` | error |
 | a `where` that is not queryable (a non-queryable expression or policy function) | error |
@@ -243,8 +243,8 @@ rules: it under-shows a grantee's rows and never leaks one.
 - Every backend renders the composed scope from the one `readScope` /
   `writeScope` fact; `exists` and inlined policy functions are its only new
   shapes.
-- Folded projections may be policy targets for `crossTenant` reads (platform
-  reporting).
+- Cross-org reporting is code: a handler reads `X.all(C) ignoring tenantOwned`
+  behind a permission, rather than a rung on tenant data or a projection.
 
 **Affects.** `docs/auth.md` (policy block, named policy functions, read gates),
 `docs/tenancy.md` (the ladder) — each rewritten by the slice that lands the

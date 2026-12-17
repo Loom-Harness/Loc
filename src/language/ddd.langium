@@ -1483,14 +1483,14 @@ PolicyDecl:
 // rule; `when` gates it on the CALLER (`currentUser` claims), never the row.
 // `allow [write] <level> on <Aggregate> as <row> [when …] where <row predicate>`
 // — the same level, narrowed to the rows the predicate admits.
-// `allow crossTenant [read|write] on <Aggregate> as <row> where …` — a
-// cross-tenant row rule: it reaches rows outside the tenant floor, still
-// through the caller's level.
-// `allow crossTenant [write] on <Aggregate> when <caller-only expr>` — the
-// cross-tenant RUNG: the callers its `when` admits reach every tenant's rows
-// (the floor drops for them).  `when` is required (`loom.cross-tenant-rung-ungated`);
-// the grammar leaves it optional so the missing gate reads as that error, not
-// a parse error.
+// `allow [write] on <Registry> when <caller-only expr>` — the REGISTRY RUNG:
+// the callers its `when` admits read (or write) every org's registry row, and
+// so may switch into any org.  It is valid on the `is tenantRegistry`
+// aggregate only (`loom.policy-rung-not-registry`).  `when` is required
+// (`loom.cross-tenant-rung-ungated`); the grammar leaves it optional so the
+// missing gate reads as that error, not a parse error.
+// `crossTenant` after `allow` is not part of the language; it still parses so
+// it reads as `loom.removed-cross-tenant`, not a parse error.
 // `allow [read|write] on <Aggregate> as <row> where <row predicate>` — a SHARE
 // RULE (`read`, the default, is an identifier the validator pins, as on the
 // gate rule below): it shows the rows its predicate admits whatever the
@@ -1538,8 +1538,9 @@ PolicyReadRule:
         ( 'as' binding=ID ('when' when=Expression)? 'where' row=Expression
         | ('when' when=Expression)? )
     | effect='allow' verb=PolicyShareVerb 'on' target=PolicyTargetName ('when' when=Expression)?
-    | effect='allow' (crossTenant?='crossTenant')? (verb=PolicyVerb | verb=PolicyGateVerb)? 'on' target=PolicyTargetName 'as' binding=ID 'where' row=Expression
-    | effect='allow' crossTenant?='crossTenant' (verb=PolicyVerb)? 'on' target=PolicyTargetName ('when' when=Expression)?
+    | effect='allow' (crossTenant?='crossTenant')? (verb=PolicyVerb | verb=PolicyGateVerb)? 'on' target=PolicyTargetName
+        ( 'as' binding=ID 'where' row=Expression
+        | ('when' when=Expression)? )
     | effect='deny' (verb=PolicyVerb)? 'on' target=PolicyTargetName
     | effect=(PolicyGateVerb | PolicyVerb) target=PolicyTargetName 'requires' gate=Expression;
 

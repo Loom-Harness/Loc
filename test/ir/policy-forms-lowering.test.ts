@@ -1,5 +1,5 @@
 // The policy forms of the narrowing step: a level rule narrowed by `where`,
-// a `crossTenant` row rule and the `write X requires` gate.  Pins their
+// the registry rung and the `write X requires` gate.  Pins their
 // lowering into the context's policy IR — the structural shape the row-scope
 // plan reads, which no booted tier can name — and the printer's round trip.
 import { AstUtils } from "langium";
@@ -10,8 +10,13 @@ import { printStructural } from "../../src/language/print/print-structural.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseRaw } from "../_helpers/parse.js";
 
-/** \`founded\` adds the rule that says who may found a tenant — a model that
- *  validates needs it; one that only lowers does not. */
+/** \`founded\` adds the rule that says who may found a tenant, and the access
+ *  record the registry rung needs — a model that validates needs them; one
+ *  that only lowers does not. */
+const FOUNDED = `
+      policy { write Org requires currentUser.role == admin }
+      aggregate AccessRecord is tenantOwned, accessRecord { }
+      policy { read AccessRecord requires currentUser.role == admin }`;
 const system = (policy: string, founded = false) => `
 system S {
   roles { admin boss }
@@ -19,9 +24,9 @@ system S {
   tenancy by user.tenantId of Org
   subdomain M {
     context C has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is tenantRegistry has crud { name: string }
       aggregate Doc is tenantOwned, auditable has crud { title: string  open: bool }
-      policy { ${policy} }${founded ? "\n      policy { write Org requires currentUser.role == admin }" : ""}
+      policy { ${policy} }${founded ? FOUNDED : ""}
     }
   }
 }`;
@@ -29,8 +34,8 @@ system S {
 const RULES = [
   "allow local on Doc as d when currentUser.role == boss where d.open",
   "allow write own on Doc as d where d.open",
-  "allow crossTenant read on Doc as d where d.title == currentUser.tenantId",
-  "allow crossTenant write on Doc as d where d.title == currentUser.tenantId",
+  "allow on Org when currentUser.role == boss",
+  "allow write on Org when currentUser.role == boss",
   "write Doc requires currentUser.role == admin",
 ];
 
@@ -54,14 +59,13 @@ describe("narrowing policy forms", () => {
     expect(w.where).toBeDefined();
   });
 
-  it("lowers `allow crossTenant` rules as row rules marked cross-tenant", async () => {
-    const read = (await ctxOf(RULES[2]!)).policyRowRules[0]!;
-    expect(read).toMatchObject({ access: "read", crossTenant: true, binding: "d" });
-    const write = (await ctxOf(RULES[3]!)).policyRowRules[0]!;
-    expect(write).toMatchObject({ access: "write", crossTenant: true });
-    // A share rule carries no mark.
-    const share = (await ctxOf("allow on Doc as d where d.open")).policyRowRules[0]!;
-    expect(share.crossTenant).toBeUndefined();
+  it("lowers the registry rung as a level rule, read or write", async () => {
+    const read = await ctxOf(RULES[2]!);
+    expect(read.policyReadLevels).toMatchObject([{ aggregate: "Org", level: "crossTenant" }]);
+    expect(read.policyRowRules).toHaveLength(0);
+    const write = await ctxOf(RULES[3]!);
+    expect(write.policyWriteLevels).toMatchObject([{ aggregate: "Org", level: "crossTenant" }]);
+    expect(write.policyReadLevels).toHaveLength(0);
   });
 
   it("lowers `write X requires` as a write gate", async () => {

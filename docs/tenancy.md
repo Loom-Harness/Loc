@@ -355,7 +355,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenancy-duplicate` | more than one `tenancy by` | error |
 | `loom.tenant-owned-without-tenancy` | `is tenantOwned` but no `tenancy by` | error |
 | `loom.tenancy-registry-marked` | the registry carries `tenantOwned` — written on it, or applied by a `has multitenancy` context; move it to a context of its own | error |
-| `loom.removed-cross-tenant` | an aggregate or event header carries the word `crossTenant`; drop it — data outside a `has multitenancy` context is shared | error |
+| `loom.removed-cross-tenant` | an aggregate or event header, or a policy rule, carries the word `crossTenant`; drop it — data outside a `has multitenancy` context is shared, and a policy rule widens across orgs only through a share record or the registry rung | error |
 | `loom.tenancy-claim-type-mismatch` | the claim's type can't bind against the registry's `ids` type (see the id-vs-claim rule above) | error |
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `Repo.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
@@ -767,34 +767,47 @@ Reach = the union of the levels whose `when` admits the caller, else `local`
 - **`allow [read|write] on X as x where <predicate>`** — a **share** — shows the
   rows its predicate admits whatever the caller's reach. The predicate is
   compiled into the query and must go through a share record (below).
-- **`allow crossTenant [read|write] on X as x where <predicate>`** reaches rows
-  outside the floor, through the caller's reach. Each alternative ties the row
-  to the caller's tenancy data.
-- **`allow crossTenant on X when <cond>`** — the **cross-tenant rung** — shows
-  the callers `<cond>` admits every tenant's `X` rows: their arm of the reach
-  stands without the floor. `when` is required
+- **`allow [write] on <Registry> when <cond>`** — the **registry rung** — lets
+  the callers `<cond>` admits read (with `write`, change) every org's
+  registry row, and so switch into any org: their arm of the registry's reach
+  stands without its self-scope. `when` is required
   (`loom.cross-tenant-rung-ungated`): the rung names its callers. It only
-  widens — every other caller keeps the reach it had, the `local` fallback
-  included — and it opens reads only. Its target is a `tenantOwned`
-  aggregate, the tenant registry (so the callers it admits may switch into any
-  org), or a tenant-scoped folded projection (the fold's tenant floor drops
-  for them).
+  widens — every other caller keeps its own org's row. It is valid on the
+  `is tenantRegistry` aggregate only: on tenant data or a projection it is
+  `loom.policy-rung-not-registry`.
 - **`deny`** removes access and always wins.
 
+Across orgs, access widens in two ways only: a share record, and the registry
+rung. There is no rule that opens another org's tenant data by a field of the
+row or by the caller's role (`allow read on Invoice as i where i.sharedWith ==
+…` is `loom.policy-cross-tenant-unanchored`), and the word `crossTenant` after
+`allow` is `loom.removed-cross-tenant`. A caller admitted by the rung enters
+the other org (the switch below) and acts there under that org's floor; a
+handler that must read every org's rows at once says so in code, behind a
+permission:
+
 ```ddd
+aggregate Org is tenantRegistry has crud { name: string }
+aggregate AccessRecord is tenantOwned, accessRecord { }
+
+criterion Any of Customer = this.name != ""
+queryHandler EveryOrgCustomers(): Customer[] {
+  requires currentUser.permissions.contains(support)
+  let xs = Customer.all(Any()) ignoring tenantOwned
+  return xs
+}
+
 policy {
-  allow crossTenant on Customer when currentUser.role == admin   // admins read every org's customers
-  allow crossTenant on Tags when currentUser.role == admin       // …and every org's rows of the Tags fold
+  allow on Org when currentUser.role == support         // support reads every org's row
+  allow write on Org when currentUser.role == support   // …and renames one
 }
 ```
 
-Generated (node, the Customer read scope and the fold read):
+Generated (node, the registry's read scope):
 
 ```ts
-or(eq(schema.customers.tenantId, requireCurrentUser().operatingOrg),
-   (requireCurrentUser().role === "admin" ? sql`true` : sql`false`))
-db.select().from(schema.tagses).where(((requireCurrentUser().role === "admin") ? undefined
-  : eq(schema.tagses.tenantId, String(requireCurrentUser().tenantId))))
+or(eq(schema.orgs.id, requireCurrentUser().tenantId),
+   (requireCurrentUser().role === "support" ? sql`true` : sql`false`))
 ```
 
 The rung is rendered on `platform: node`; the frozen backends refuse it
@@ -820,8 +833,7 @@ context Books {
 | `allow write own on X [when …]` | the same for mutations. |
 | `allow [read] on X as x where …` | a share: the rows the predicate admits are readable too. |
 | `allow write on X as x where …` | a write share: the rows the predicate admits are writable too, when they are also readable. |
-| `allow crossTenant [read\|write] on X as x where …` | rows outside the org that the predicate ties to the caller's tenancy data, for the callers the reach admits. |
-| `allow crossTenant on X when …` | the callers `when` admits read every tenant's `X` rows; every other caller keeps its reach. |
+| `allow [write] on <Registry> when …` | the callers `when` admits read (write) every org's registry row, and may switch into any org; every other caller keeps its own org's row. |
 | `deny write on X` | `X` stays readable; every mutation (update, delete, operation) answers the op route's 404. |
 | `deny on X` | no read and no write of `X` at all. |
 
@@ -931,8 +943,8 @@ A workflow that mutates every row a criterion read returns fails whole when one
 row lies outside the caller's write scope: the op route's 404, and the
 transaction rolls back.
 
-**Reach beyond the own org is an explicit act**: a share or a `crossTenant`
-rule (D-SHARING).
+**Reach beyond the own org is an explicit act**: a share or the registry rung
+(D-SHARING).
 The ladder's levels are `local` and `own`.
 
 **Validation (fail closed).** The target must be a tenant-owned aggregate in
@@ -941,8 +953,8 @@ the same context (`loom.policy-unknown-aggregate`,
 (`loom.policy-scope-inheritance-unsupported`); one level rule per aggregate and
 `when` condition (`loom.policy-duplicate-target`). A row predicate must be
 queryable and read the row (`loom.policy-row-not-queryable`); a share goes
-through a share record and a `crossTenant` rule ties each alternative to the
-caller's tenancy data (`loom.policy-cross-tenant-unanchored`); a write share's
+through a share record (`loom.policy-cross-tenant-unanchored`); a rung names
+the registry (`loom.policy-rung-not-registry`); a write share's
 record requires write on the shared row to be created
 (`loom.share-create-ungated`); a `when` reads the
 caller only (`loom.policy-when-not-caller-only`); `own` needs a `createdBy`
@@ -1107,12 +1119,10 @@ admitted and a refused switch, and the stamp and reads on the operating org.
 
 A switch of the operating org to **an org other than the caller's home org**
 needs a reason and leaves a record. Which switches can reach another org is the
-registry's read scope: the switch admits an org the caller can read there, and a
-`crossTenant` rung on the registry (`allow crossTenant on <Registry> when …`)
-lets the callers its `when` admits read, and so switch into, every org; a
-`crossTenant` read row rule on it (`allow crossTenant read on <Registry> as o
-where …`) lets them read, and switch into, the orgs its predicate names. A
-system with either rule must declare an aggregate that implements the prelude
+registry's read scope: the switch admits an org the caller can read there, and
+the registry rung (`allow on <Registry> when …`) lets the callers its `when`
+admits read, and so switch into, every org. A system with the rung must
+declare an aggregate that implements the prelude
 capability `accessRecord` (`loom.access-record-required`), is `tenantOwned`
 (`loom.access-record-not-tenant-owned`) and lives in the registry's context
 (`loom.access-record-wrong-context`), because the gate writes it where the
@@ -1122,7 +1132,7 @@ registry is hosted.
 aggregate Org is tenantRegistry has crud { name: string }
 aggregate AccessRecord is tenantOwned, accessRecord { }
 policy {
-  allow crossTenant on Org when currentUser.role == support
+  allow on Org when currentUser.role == support
   read AccessRecord requires currentUser.role == admin || currentUser.role == support
 }
 ```
@@ -1138,7 +1148,7 @@ runs:
   nothing;
 - a switch into an org in which the caller holds an active membership
   (`tenantMembership`) needs no reason and writes nothing either: a member
-  enters their own org, and only an entry by a `crossTenant` rung or row rule is
+  enters their own org, and only an entry by the registry rung is
   access. Such an entry needs no membership: the caller's `currentUser.role`
   reads null there, so a role gate refuses them, and their
   `currentUser.permissions` are the token's (a member's are their role's
@@ -1178,7 +1188,7 @@ the node `org-context` leg of `tenancy-e2e` (`npm run test:tenancy-org-context`)
 
 | Code | When |
 |---|---|
-| `loom.access-record-required` | the registry has a `crossTenant` rung or `crossTenant` read row rule and no aggregate implements `accessRecord` |
+| `loom.access-record-required` | the registry has a read rung and no aggregate implements `accessRecord` |
 | `loom.access-record-not-tenant-owned` | the `accessRecord` aggregate is not `tenantOwned` |
 | `loom.access-record-wrong-context` | the `accessRecord` aggregate is not in the registry's context |
 
@@ -1202,7 +1212,7 @@ Each actor resolves to one of three kinds, tried in this order:
 | `kind` | When | Shown |
 |---|---|---|
 | `member` | the actor holds a membership in the viewed tenant, active or left, whatever their home org | the stored copy plus `name`, masked as the membership's own read masks it for this caller (`mask unless <profileReaders>()`) |
-| `pseudonym` | no membership, and the actor's home org is not the viewed tenant (a support engineer admitted by a `crossTenant` rule) | `id` (opaque), `name: null`, `role: null`, `reason` (their access record for that UTC day, else null) |
+| `pseudonym` | no membership, and the actor's home org is not the viewed tenant (a support engineer admitted by the registry rung) | `id` (opaque), `name: null`, `role: null`, `reason` (their access record for that UTC day, else null) |
 | `unknown` | anything else, an erased membership included | the stored copy plus `name: null` |
 
 ```json

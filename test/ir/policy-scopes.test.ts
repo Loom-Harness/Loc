@@ -16,7 +16,7 @@ system S {
   tenancy by user.tenantId of Org
   subdomain M {
     context C {
-      aggregate Org has crud { name: string }
+      aggregate Org is tenantRegistry has crud { name: string }
       aggregate Doc is tenantOwned, auditable has crud { title: string  owner: string }
       aggregate Tag is tenantOwned has crud { doc: Doc id  grantee: string }
       ${extra}
@@ -68,10 +68,8 @@ describe("policy scope composition", () => {
     expect(ops).not.toContain("||");
   });
 
-  it("composes a registry crossTenant rule onto its self-scope", async () => {
-    const m = await buildLoomModel(
-      system(`allow crossTenant on Org as o where o.name == currentUser.tenantId`),
-    );
+  it("composes the registry rung onto the registry's self-scope", async () => {
+    const m = await buildLoomModel(system(`allow on Org when currentUser.role == clerk`));
     const org = m.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.find((a) => a.name === "Org")!;
     const slot = org.contextFilterOrigins.indexOf("tenancy");
     expect(slot).toBeGreaterThanOrEqual(0);

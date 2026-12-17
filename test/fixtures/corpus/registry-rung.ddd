@@ -1,0 +1,105 @@
+// The registry rung `allow [write] on <Registry> when …`, and cross-org reach
+// in code (docs/tenancy.md → "The registry rung").
+//
+// The rung is valid on the `is tenantRegistry` aggregate only: the callers its
+// `when` admits (here the `support` role) read (or write) every org's
+// registry row, and so may switch into any org; each such switch is recorded.  Every other caller keeps the registry's self-scope: its own
+// org's row, here none, since the harness claim is not an org id.
+//
+// Tenant data has no rung.  A handler that must read every org's rows says so
+// in code, `Customer.all(Any()) ignoring tenantOwned`, behind a permission; the
+// scaffolded reads keep the tenant floor for every caller, the supporter too.
+//
+// The deployable platform is substituted per leg.
+system RegistryRung {
+  roles { admin clerk support }
+  user { id: string  tenantId: string  role: string  permissions: string[] }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Core {
+    permissions { support }
+    context Sales has handlers {
+      aggregate Org is tenantRegistry has crud {
+        name: string
+      }
+      aggregate Customer is tenantOwned has crud {
+        name: string
+      }
+
+      // The rung lets support switch into any org, so the system records each
+      // such switch.  Populated out of band: the switch gate writes it.
+      aggregate AccessRecord is tenantOwned, accessRecord { }
+
+      // Cross-org reach is code: the permission gate, then the bypass.
+      criterion Any of Customer = this.name != ""
+      queryHandler EveryOrgCustomers(): Customer[] {
+        requires currentUser.permissions.contains(support)
+        let xs = Customer.all(Any()) ignoring tenantOwned
+        return xs
+      }
+
+      policy {
+        allow on Org when currentUser.role == support
+        allow write on Org when currentUser.role == support
+        // A new org is founded by an admin; support may rename one.
+        write Org requires currentUser.role == admin || currentUser.role == support
+        read AccessRecord requires currentUser.role == admin
+      }
+    }
+  }
+  api SalesApi has routes(of: Core) {
+    route GET "/customers/every_org" -> Sales.EveryOrgCustomers
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "support reads every org's registry row; a clerk reads none" against d {
+    as { id: "root", tenantId: "acme", role: "admin", permissions: [] }
+    let acme = api.orgs.create({ name: "Acme" })
+    let globex = api.orgs.create({ name: "Globex" })
+    expect(api.orgs.all().total).toBe(0)
+    expect(api.orgs.getById(globex)).toThrow(404)
+
+    as { id: "sam", tenantId: "acme", role: "support", permissions: ["core.support"] }
+    expect(api.orgs.all().total).toBe(2)
+    expect(api.orgs.getById(globex).name).toBe("Globex")
+
+    // The write rung: support renames another org's row; a clerk cannot.
+    api.orgs.update(acme, { name: "Acme Ltd" })
+    expect(api.orgs.getById(acme).name).toBe("Acme Ltd")
+    as { id: "cleo", tenantId: "acme", role: "clerk", permissions: [] }
+    expect(api.orgs.update(acme, { name: "Hijack" })).toThrow(403)
+    // A support caller reads every org's registry row through the rung, not
+    // the permission: without the role the rung admits nothing.
+    as { id: "pat", tenantId: "acme", role: "clerk", permissions: ["core.support"] }
+    expect(api.orgs.all().total).toBe(0)
+  }
+
+  test e2e "every org's customers are read in code, behind the permission" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk", permissions: [] }
+    let a1 = api.customers.create({ name: "Ann" })
+    as { id: "bob", tenantId: "globex", role: "clerk", permissions: [] }
+    let g1 = api.customers.create({ name: "Gus" })
+
+    // Each clerk reads only its own org's customers, and not the handler.
+    expect(api.customers.all().total).toBe(1)
+    expect(api.customers.getById(a1)).toThrow(404)
+    expect(api.sales.everyOrgCustomers()).toThrow(403)
+
+    // Support reads every org's customers through the handler only: the
+    // scaffolded reads keep the floor.
+    as { id: "sam", tenantId: "acme", role: "support", permissions: ["core.support"] }
+    expect(api.sales.everyOrgCustomers().length).toBe(2)
+    expect(api.customers.all().total).toBe(1)
+    expect(api.customers.getById(g1)).toThrow(404)
+  }
+}

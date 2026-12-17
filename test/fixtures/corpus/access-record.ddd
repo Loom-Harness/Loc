@@ -2,8 +2,8 @@
 // other than the caller's home org needs a reason (`x-access-reason`) and
 // leaves a record in the operating org.
 //
-//   - `Org` is the flat tenant registry.  `allow crossTenant on Org when …`
-//     lets a support caller read — and so switch into — every org.  A switch to
+//   - `Org` is the flat tenant registry.  The registry rung `allow on Org
+//     when …` lets a support caller read — and so switch into — every org.  A switch to
 //     the home org needs no reason and writes nothing.
 //   - `AccessRecord` implements `accessRecord`: per actor, reason and UTC day
 //     the gate writes one row in the operating org (first and last time seen,
@@ -35,7 +35,7 @@ system AccessRecords {
 
       policy {
         // Support reads every org's registry row, so may switch into any org.
-        allow crossTenant on Org when currentUser.role == support
+        allow on Org when currentUser.role == support
         // The records are read by the org's admins and by support.
         read AccessRecord requires currentUser.role == admin || currentUser.role == support
         // Who may found a tenant: the registry's create is the root-org create.

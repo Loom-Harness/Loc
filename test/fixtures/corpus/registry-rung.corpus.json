@@ -1,5 +1,5 @@
 {
-  "title": "`allow crossTenant on X when \u2026` \u2014 the cross-tenant rung: the callers its `when` admits read every tenant's rows, every other caller keeps the floor",
+  "title": "`allow [write] on <Registry> when \u2026` \u2014 the registry rung: the callers its `when` admits read and write every org's registry row; tenant data is read across orgs only in code, `ignoring tenantOwned` behind a permission",
   "doc": "tenancy",
   "backends": [
     "node"

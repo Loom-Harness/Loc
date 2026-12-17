@@ -1,8 +1,8 @@
 // Row-level authorization: the one composition of who may read or write which
 // rows of an aggregate (`docs/auth.md`, `docs/tenancy.md`).
 //
-//   read  = Base ∧ ((Reach   ∧ Floor) ∨ Shares      ∨ (Reach   ∧ CrossTenantRules))      ∧ ¬Deny
-//   write = Base ∧ ((Reach_w ∧ Floor) ∨ WriteShares ∨ (Reach_w ∧ CrossTenantWriteRules)) ∧ ¬DenyWrite
+//   read  = Base ∧ ((Reach   ∧ Floor) ∨ Shares)      ∧ ¬Deny
+//   write = Base ∧ ((Reach_w ∧ Floor) ∨ WriteShares) ∧ ¬DenyWrite
 //
 //   - Base   — the restrictions every reader applies whoever asks: capability
 //              filters (`softDeletable`) and author `filter`s.
@@ -11,7 +11,8 @@
 //   - Reach  — the caller's level: the union of the `allow <level> on X when …`
 //              arms whose `when` holds.  `local` reaches the whole floor, `own`
 //              the floor's rows the caller created, `crossTenant` every
-//              tenant's rows (the rung: its arm stands without the floor), and
+//              org's registry row (the registry rung `allow on <Registry>
+//              when …`: its arm stands without the floor), and
 //              a level rule's `where` narrows its arm to the rows the predicate
 //              admits.  With no level rule but rungs the reach is `local`; once
 //              other level rules exist, a caller no `when` admits reaches
@@ -19,8 +20,6 @@
 //   - Shares — row rules (`allow on X as x where …`, the `shareable` unfold's
 //              share rules).  A live share addressed to the caller shows the
 //              row whatever the caller's reach; only `deny` hides it.
-//   - CrossTenantRules — `allow crossTenant [read|write] on X as x where …`:
-//              rows reached outside the floor, still through Reach.
 //   - Deny   — `deny [write] on X`.  Deny wins over everything; a denied read
 //              denies writes too.
 //
@@ -113,8 +112,6 @@ export interface RowScope {
   /** Shares (read) / WriteShares (write): rules that admit a row outside the
    *  caller's reach.  Every `allow [write] on X as x where …` row rule is one. */
   shares: readonly ExprIR[];
-  /** CrossTenantRules: rows reached outside the floor, through Reach. */
-  crossTenantRules: readonly ExprIR[];
   /** A `deny` names this access (a `deny` read denies writes too). */
   deny: boolean;
 }
@@ -159,8 +156,7 @@ export function rowScope(
   const rules = shaped
     ? policy.policyRowRules.filter((r) => r.aggregate === agg.name && r.access === access)
     : [];
-  const shares = rules.filter((r) => !r.crossTenant).map((r) => r.where);
-  const crossTenantRules = rules.filter((r) => r.crossTenant).map((r) => r.where);
+  const shares = rules.map((r) => r.where);
   const denies = policy.policyDenies.filter((d) => d.aggregate === agg.name);
   const declared: ReachArm[] = levels.map((l) => ({
     level: l.level,
@@ -188,17 +184,15 @@ export function rowScope(
     reachArms,
     ...(creator ? { ownCreator: ownCreatorTerm(agg.name, creator.type, idType) } : {}),
     shares,
-    crossTenantRules,
     deny: denies.some((d) => d.access === access || d.access === "read"),
   };
 }
 
 /** True when the scope differs from the bare floor: a level other than an
- *  unconditional, unnarrowed `local`, a rung, a share, or a cross-tenant rule. */
+ *  unconditional, unnarrowed `local`, a rung, or a share. */
 export function isPolicyShaped(scope: RowScope): boolean {
   return (
     scope.shares.length > 0 ||
-    scope.crossTenantRules.length > 0 ||
     scope.reachArms.some((a) => a.level === "crossTenant") ||
     !scope.reachArms.some(admitsWholeFloor)
   );
@@ -214,7 +208,7 @@ export interface ComposeOptions {
   principal?: "caller" | "system";
 }
 
-/** `(Reach ∧ Floor) ∨ Shares ∨ (Reach ∧ CrossTenantRules)` — the tenancy term
+/** `(Reach ∧ Floor) ∨ Shares` — the tenancy term
  *  of the law, the conjunct that sits beside Base and ¬Deny.  Undefined for an
  *  aggregate outside tenancy.  Reach is distributed over its arms, so each arm
  *  carries the floor: `(when₁ ∧ Floor) ∨ (¬when₁ ∧ Floor) ∨ share₁ ∨ …`. */
@@ -226,19 +220,13 @@ export function composeRowScope(scope: RowScope, opts: ComposeOptions = {}): Exp
   const levelTerm = (a: ReachArm): ExprIR[] =>
     a.level === "crossTenant" ? [] : [allOf([floor, ...armNarrowing(a, scope.ownCreator)])];
   const reachFloor = anyOf(arms.map((a) => allOfOrTrue([...a.when, ...levelTerm(a)])));
-  const terms = [reachFloor, ...scope.shares];
-  if (scope.crossTenantRules.length > 0) {
-    const reach = reachTerm(arms, scope.ownCreator);
-    const across = anyOf(scope.crossTenantRules);
-    terms.push(reach === undefined ? across : allOf([reach, across]));
-  }
-  return anyOf(terms);
+  return anyOf([reachFloor, ...scope.shares]);
 }
 
 /** The tenancy term of the law split into two conjuncts, by distributivity:
  *
- *    (Reach ∧ Floor) ∨ Shares ∨ (Reach ∧ Across)
- *      ≡ (Floor ∨ Rungs ∨ Across ∨ Shares) ∧ (Reach ∨ Shares)
+ *    (Reach ∧ Floor) ∨ Shares
+ *      ≡ (Floor ∨ Rungs ∨ Shares) ∧ (Reach ∨ Shares)
  *
  *  where Rungs are the `crossTenant` arms' caller conditions: a rung's arm
  *  carries no floor, so it is its own term of Reach and admits outside Floor.
@@ -266,7 +254,7 @@ export function rowScopeParts(
   const reach = reachTerm(arms, scope.ownCreator);
   const rungs = arms.filter((a) => a.level === "crossTenant").map((a) => allOfOrTrue(a.when));
   return {
-    floor: anyOf([floor, ...rungs, ...scope.crossTenantRules, ...scope.shares]),
+    floor: anyOf([floor, ...rungs, ...scope.shares]),
     ...(reach !== undefined ? { reach: anyOf([reach, ...scope.shares]) } : {}),
   };
 }

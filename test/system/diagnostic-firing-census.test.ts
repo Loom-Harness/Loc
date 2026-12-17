@@ -614,12 +614,12 @@ system S {
   subdomain M { context C has handlers {
     aggregate Org is tenantRegistry has crud { name: string }
     aggregate Note is tenantOwned has crud { text: string }
-    policy { allow crossTenant on Org when currentUser.role == support  write Org requires true }
+    policy { allow on Org when currentUser.role == support  write Org requires true }
     aggregate Record is accessRecord { }
     policy { read Record requires true }
   } }
 }`,
-  // A `crossTenant` rung on the registry lets a caller switch outside its top org, and nothing records it.
+  // The registry rung lets a caller switch outside its top org, and nothing records it.
   "loom.access-record-required": `
 system S {
   roles { support }
@@ -628,7 +628,7 @@ system S {
   subdomain M { context C has handlers {
     aggregate Org is tenantRegistry has crud { name: string }
     aggregate Note is tenantOwned has crud { text: string }
-    policy { allow crossTenant on Org when currentUser.role == support  write Org requires true }
+    policy { allow on Org when currentUser.role == support  write Org requires true }
 
   } }
 }`,
@@ -641,7 +641,7 @@ system S {
   subdomain M { context C has handlers {
     aggregate Org is tenantRegistry has crud { name: string }
     aggregate Note is tenantOwned has crud { text: string }
-    policy { allow crossTenant on Org when currentUser.role == support  write Org requires true }
+    policy { allow on Org when currentUser.role == support  write Org requires true }
   } }
   subdomain N { context D {
     aggregate Record is tenantOwned, accessRecord { }
@@ -1467,7 +1467,7 @@ system RtShop {
   }
   deployable webApp { platform: web design: mantine  targets: backend  ui: WebApp { Fulfillment: backend }  port: 3001 }
 }`,
-  // A1: a `crossTenant` rung with no `when`.
+  // The registry rung with no `when`.
   "loom.cross-tenant-rung-ungated": `
 system S {
   roles { admin }
@@ -1475,9 +1475,9 @@ system S {
   tenancy by user.tenantId of Org
   subdomain M {
     context C has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is tenantRegistry has crud { name: string }
       aggregate Doc is tenantOwned has crud { title: string }
-      policy { allow crossTenant on Doc }
+      policy { allow on Org }
       policy { write Org requires currentUser.role == admin }
     }
   }
@@ -3701,6 +3701,21 @@ system S {
       aggregate Org has crud { name: string }
       aggregate Doc is tenantOwned has crud { title: string }
       policy { allow on Doc as d where currentUser.role == admin }
+      policy { write Org requires currentUser.role == admin }
+    }
+  }
+}`,
+  // A rung (`allow on X when …`) on tenant data: it is valid on the registry only.
+  "loom.policy-rung-not-registry": `
+system S {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C has scaffoldHandlers {
+      aggregate Org is tenantRegistry has crudish { name: string }
+      aggregate Doc is tenantOwned has crudish { title: string }
+      policy { allow on Doc when currentUser.role == admin }
       policy { write Org requires currentUser.role == admin }
     }
   }

@@ -94,10 +94,10 @@ export type PostFreezeConstruct =
    *  the quantified aggregate's repository (`guardedOpCalls`,
    *  `src/ir/validate/checks/exists-checks.ts`). */
   | "call:guardedOp@body"
-  /** A `crossTenant` rung (`allow crossTenant [write] on X when …`): the
-   *  callers its `when` admits reach every tenant's rows, an arm of the row
-   *  scope that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
-  | "policy:crossTenantRung@context"
+  /** The registry rung (`allow [write] on <Registry> when …`): the callers
+   *  its `when` admits reach every org's registry row, an arm of the row scope
+   *  that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
+  | "policy:registryRung@context"
   /** A `tenantMembership` aggregate: every request into an org needs the
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
@@ -188,7 +188,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "expr:moneyDisplay@ui",
   "call:createAction@eventLog",
   "call:guardedOp@body",
-  "policy:crossTenantRung@context",
+  "policy:registryRung@context",
   "read:membershipRole@principal",
   "read:roleGrants@principal",
   "aggregate:accessRecord@context",

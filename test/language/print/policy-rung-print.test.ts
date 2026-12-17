@@ -1,7 +1,7 @@
-// Printer arm for the `crossTenant` rung (`allow crossTenant on X when …`):
-// it round-trips through parse → print → re-parse with its fields intact, next
-// to the anchored `allow crossTenant … as x where …` row rule it shares a
-// head with.
+// Printer arm for the registry rung (`allow [write] on X when …`): it
+// round-trips through parse → print → re-parse with its fields intact, next to
+// the share rule (`allow read on X as x where …`) it shares a head with, and
+// the removed `crossTenant` word prints back so its refusal survives an unfold.
 
 import { describe, expect, it } from "vitest";
 import {
@@ -19,11 +19,12 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain D { context C {
-    aggregate Org has crud { name: string }
+    aggregate Org is tenantRegistry has crud { name: string }
     aggregate Doc is tenantOwned has crud { title: string }
     policy {
+      allow write on Org when currentUser.role == admin
+      allow read on Doc as d where d.title == currentUser.tenantId
       allow crossTenant on Doc when currentUser.role == admin
-      allow crossTenant read on Doc as d where d.title == currentUser.tenantId
     }
     policy { write Org requires currentUser.role == admin }
   }}
@@ -36,19 +37,22 @@ function rules(model: Model) {
   return ctx.members.filter(isPolicyDecl).flatMap((p) => p.rules);
 }
 
-describe("crossTenant rung printer", () => {
-  it("round-trips the rung beside the anchored row rule", async () => {
+describe("registry rung printer", () => {
+  it("round-trips the rung beside the share rule and the removed word", async () => {
     const { model } = await parseString(SRC, { validate: false });
     const printed = printStructural(model.members.find(isSystem)!);
+    expect(printed).toContain("allow write on Org when currentUser.role == admin");
     expect(printed).toContain("allow crossTenant on Doc when currentUser.role == admin");
     expect(parseErrorsOf(printed)).toEqual([]);
     const { model: reparsed } = await parseString(printed, { validate: false });
-    const [rung, row] = rules(reparsed);
-    expect([rung?.crossTenant, rung?.binding, rung?.when !== undefined]).toEqual([
-      true,
+    const [rung, row, removed] = rules(reparsed);
+    expect([rung?.crossTenant, rung?.verb, rung?.binding, rung?.when !== undefined]).toEqual([
+      false,
+      "write",
       undefined,
       true,
     ]);
-    expect([row?.crossTenant, row?.binding, row?.verb]).toEqual([true, "d", "read"]);
+    expect([row?.crossTenant, row?.binding, row?.verb]).toEqual([false, "d", "read"]);
+    expect([removed?.crossTenant, removed?.binding]).toEqual([true, undefined]);
   });
 });
