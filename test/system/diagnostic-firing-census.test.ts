@@ -4955,6 +4955,85 @@ system GridOnFlutter {
     "deployable api2 { platform: node targets: api contexts: [Orders] dataSources: [st] port: 3002 }",
   ),
 
+  // Two `tenancy using` blocks in one subdomain.
+  "loom.tenancy-block-duplicate": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain Core {
+    tenancy using Org { membership using Member(profileReaders: Readers) }\n    tenancy using Org
+    context People {
+      aggregate Org { name: string }
+      policy Readers(): bool = currentUser.email != null
+      aggregate Member with tenantOwned { }
+    }
+  }
+}`, // The block sits in another subdomain than the registry's.
+  "loom.tenancy-block-registry-elsewhere": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain Core {
+    
+    context People {
+      aggregate Org { name: string }
+      policy Readers(): bool = currentUser.email != null
+      aggregate Member with tenantOwned { }
+    }
+  }\n  subdomain Other { tenancy using Org { membership using Member(profileReaders: Readers) } context X { aggregate Y { n: string } } }
+}`, // The block names another registry than `tenancy by … of`.
+  "loom.tenancy-block-registry-mismatch": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain Core {
+    tenancy using Member
+    context People {
+      aggregate Org { name: string }
+      policy Readers(): bool = currentUser.email != null
+      aggregate Member with tenantOwned { }
+    }
+  }
+}`, // One entry kind twice.
+  "loom.tenancy-entry-duplicate": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain Core {
+    tenancy using Org { membership using Member(profileReaders: Readers)  membership using Member(profileReaders: Readers) }
+    context People {
+      aggregate Org { name: string }
+      policy Readers(): bool = currentUser.email != null
+      aggregate Member with tenantOwned { }
+    }
+  }
+}`, // An entry kind that is no tenancy binding.
+  "loom.tenancy-entry-kind": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain Core {
+    tenancy using Org { friendship using Member() }
+    context People {
+      aggregate Org { name: string }
+      policy Readers(): bool = currentUser.email != null
+      aggregate Member with tenantOwned { }
+    }
+  }
+}`, // An entry binding no declared aggregate.
+  "loom.tenancy-entry-unknown-aggregate": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain Core {
+    tenancy using Org { membership using Nobody() }
+    context People {
+      aggregate Org { name: string }
+      policy Readers(): bool = currentUser.email != null
+      aggregate Member with tenantOwned { }
+    }
+  }
+}`,
   // F-005: a one-word `ignoring tenantOwned` on an UNGATED query-time
   // projection under `enforcement: opt` (the language default until M-T3.1) — 0 errors /
   // 0 warnings before the gate, while the emitted route served every
