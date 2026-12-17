@@ -71,7 +71,7 @@ const system = (platform: string) => `
       dataSources: [cState, rState]
       serves: DocApi
       port: 3001
-      auth: required
+      auth: required tenant: user.tenantId
     }
   }
 `;

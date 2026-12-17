@@ -37,7 +37,7 @@ system Mem {
     dataSources: [state]
     serves: MemApi
     port: 4000
-    auth: required
+    auth: required tenant: user.tenantId
   }
 }`;
 

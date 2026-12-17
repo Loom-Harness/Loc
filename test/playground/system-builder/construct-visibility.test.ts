@@ -164,7 +164,7 @@ const SRC = `system Shop {
       }
     }
   }
-  deployable api { platform: node, contexts: [Sales], port: 3000, serves: none
+  deployable api { platform: node, contexts: [Sales], port: 3000, tenant: user.orgId, serves: none
 }
   test e2e "smoke" against api {
   }
@@ -366,7 +366,7 @@ describe("Model v2 — system-level constructs render as nodes", () => {
   });
 
   it("tenancy shows the claim and the registry aggregate", () => {
-    expect(byId(sysGraph(), "tenancy:0").summary).toEqual(["by user.orgId", "of Tenant"]);
+    expect(byId(sysGraph(), "tenancy:0").summary).toEqual(["using Tenant", "claim user.orgId"]);
   });
 
   it("auth shows provider + enforcement", () => {

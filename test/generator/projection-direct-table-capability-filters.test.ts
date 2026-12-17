@@ -98,7 +98,7 @@ const tenancySystem = (platform: string) => `
       dataSources: [ordersState]
       serves: SalesApi
       port: 3001
-      auth: required
+      auth: required tenant: user.tenantId
     }
   }
 `;

@@ -38,7 +38,7 @@ system P {
   api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
+  deployable d { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required tenant: user.tenantId }
 }`;
 
 const get = (files: Map<string, string>, suffix: string): string => {

@@ -657,6 +657,7 @@ system S {
     policy { allow crossTenant on Org when currentUser.role == support  write Org requires true }
 
   } }
+  deployable api { platform: node contexts: [C] port: 3000 auth: required tenant: user.tenantId serves: none }
 }`,
   // An `accessRecord` outside the registry's context: the gate writes it where the registry is hosted.
   "loom.access-record-wrong-context": `
@@ -3365,7 +3366,7 @@ system OrgCtx {
   }
   storage primary { type: postgres }
   resource b { for: Books, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Books], dataSources: [b], auth: required, port: 3000, serves: none
+  deployable api { platform: node, contexts: [Books], dataSources: [b], auth: required, tenant: user.tenantId, port: 3000, serves: none
 }
 }`,
 
@@ -4184,6 +4185,13 @@ system S {
     "}",
 
   // The `|` union spelling is the point of this fixture, so keep it as written.
+  // The removed system-level tenancy line.
+  "loom.removed-tenancy-by": `
+system S {
+  user { id: guid  tenantId: string }
+  tenancy by user.tenantId of Org
+  subdomain M { context C { aggregate Org { name: string } } }
+}`,
   "loom.removed-union-bar":
     "system S { subdomain M { context C {\n" +
     "  payload A { x: int }\n  payload B { y: int }\n" +
@@ -4793,9 +4801,9 @@ system S {
   }
   storage pg { type: postgres }
   resource a { for: A, kind: state, use: pg }
-  deployable da { platform: node, contexts: [A], dataSources: [a], port: 3000, auth: required, serves: none
+  deployable da { platform: node, contexts: [A], dataSources: [a], port: 3000, auth: required, tenant: user.tenantId, serves: none
 }
-  deployable db { platform: node, contexts: [B], port: 3001, auth: required, serves: none
+  deployable db { platform: node, contexts: [B], port: 3001, auth: required, tenant: user.tenantId, serves: none
 }
 }`,
   "loom.shareable-no-tenancy": `
@@ -5034,6 +5042,12 @@ system S {
     }
   }\n  subdomain Other { tenancy using Org { membership using Member(profileReaders: Readers) } context X { aggregate Y { n: string } } }
 }`, // One entry kind twice.
+  // Two deployables name their org by different token claims.
+  "loom.tenancy-claim-disagreement": tenantSourceSys({
+    deployable:
+      "deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }\n" +
+      "  deployable d2 { platform: node contexts: [C] dataSources: [st] serves: A port: 3001 auth: required tenant: user.id }",
+  }),
   "loom.tenancy-entry-duplicate": `
 system S {
   user { id: string  tenantId: string  email: string? }
@@ -5248,12 +5262,6 @@ system S {
   // A tenancy registry nothing can create — the signup loop's step one is
   // missing, so the first tenant can never exist.
   // `tenantMembership` without the policy that names who reads the profile.
-  // Two deployables name their org by different token claims.
-  "loom.tenancy-claim-disagreement": tenantSourceSys({
-    deployable:
-      "deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }\n" +
-      "  deployable d2 { platform: node contexts: [C] dataSources: [st] serves: A port: 3001 auth: required tenant: user.id }",
-  }),
   "loom.tenancy-source-frontend": tenantSourceSys({
     extra: '  ui WebApp { api T: A  page P { route: "/p"  body: Stack { } } }',
     web: '  deployable web { platform: web design: mantine targets: d ui: WebApp { T: d } port: 3001 tenant: header "x-tenant" }',
@@ -5266,6 +5274,11 @@ system S {
   "loom.tenancy-source-unknown": tenantSourceSys({
     deployable:
       'deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: foo "x" }',
+  }),
+  // A backend serving tenant data that never says how a request names its org.
+  "loom.tenancy-tenant-missing": tenantSourceSys({
+    deployable:
+      "deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }",
   }),
   "loom.tenancy-test-org-context-placement": tenantSourceSys({
     ctxTest: '    test "t" { in { org: acme } let n = Note.create(text: "a") }',
@@ -5328,7 +5341,7 @@ system Billder {
   }
   storage primary { type: postgres }
   resource b { for: Accounts, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Accounts], dataSources: [b], auth: required, port: 3000, serves: none
+  deployable api { platform: node, contexts: [Accounts], dataSources: [b], auth: required, tenant: user.tenantId, port: 3000, serves: none
 }
 }`,
   // A reaction to a `crossTenant` event creates a tenant-owned row outside a tenant scope.

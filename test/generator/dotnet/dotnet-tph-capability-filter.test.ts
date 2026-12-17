@@ -208,7 +208,6 @@ describe(".NET TPH × capability filter", () => {
           dataSources: [fleetState]
           port: 8080
           auth: required
-          tenant: user.tenantId
           serves: none
 }
       }
@@ -253,7 +252,7 @@ describe(".NET TPH × capability filter", () => {
           contexts: [Fleet, Accounts]
           dataSources: [fleetState, accountsState]
           port: 8080
-          auth: required
+          auth: required tenant: user.tenantId
           serves: none
 }
       }

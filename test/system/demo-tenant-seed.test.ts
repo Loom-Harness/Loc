@@ -1,6 +1,6 @@
 // The bundled dev Keycloak's demo TENANT (eval-closure item #26).
 //
-// Under `tenancy by user.<claim> of <Registry>` the realm used to seed the demo
+// Under a tenancy the realm used to seed the demo
 // user's tenancy claim as `demo-<claim>` — not a uuid — and ship no registry
 // row.  Every registry repository's self-scope matches `<registry>.id = <claim>`
 // only for a uuid claim, so the demo user's registry list was permanently
@@ -37,6 +37,7 @@ system Billing {
     dataSources: [invState]
     port: 4000
     auth: required
+    tenant: user.orgId
   }
 }`;
 

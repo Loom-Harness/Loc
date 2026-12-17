@@ -41,7 +41,7 @@ system S {
     dataSources: [st]
     serves: A
     port: 4000
-    auth: required
+    auth: required tenant: user.tenantId
   }
 }`;
 

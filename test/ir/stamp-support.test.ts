@@ -118,7 +118,7 @@ describe("lifecycle-stamp backend support gate", () => {
       storage pg { type: postgres }
       resource st { for: C, kind: eventLog, use: pg }
       resource st2 { for: C, kind: state, use: pg }
-      deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required }
+      deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required tenant: user.tenantId }
     }
   `;
 

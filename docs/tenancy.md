@@ -44,6 +44,7 @@ system Billder {
     platform: node  contexts: [Catalog, Invoicing, Accounts]  port: 3000
     auth: required                // the filter/stamp read the principal
     tenant: user.tenantId         // the claim that carries the caller's org
+    serves: none
   }
 }
 ```

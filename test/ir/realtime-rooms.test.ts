@@ -132,7 +132,7 @@ system TenantRt {
     contexts: [Fulfillment, Accounts]${dataSources}
     serves: FulfillmentApi
     port: 3000
-    auth: required
+    auth: required tenant: user.tenantId
   }
 }
 `;

@@ -73,7 +73,7 @@ const SRC = (persistence: string) => `
       dataSources: [cState, aState]
       serves: Api
       port: 3000
-      auth: required
+      auth: required tenant: user.tenantId
     }
   }
 `;

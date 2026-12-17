@@ -1223,7 +1223,7 @@ system D {
   resource s { for: O, kind: state, use: pg }
   deployable api {
     platform: dotnet { persistence: dapper }
-    contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required
+    contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required tenant: user.tenantId
   }
 }`;
 

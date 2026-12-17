@@ -40,7 +40,7 @@ const system = (platform: string) => `
       dataSources: [shopState]
       serves: ShopApi
       port: 3001
-      auth: required
+      auth: required tenant: user.tenantId
     }
   }
 `;

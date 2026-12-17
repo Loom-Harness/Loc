@@ -50,7 +50,6 @@ import type {
   Statement,
   System,
   SystemMember,
-  TenancyDecl,
   TestBlock,
   TestE2E,
   ThemeBlock,
@@ -574,9 +573,23 @@ function systemView(ast: Model, name: string): ViewGraph {
   for (const m of sys.members as SystemMember[]) {
     const childName = (m as { name?: string }).name;
     switch (m.$type) {
-      case "Subdomain":
+      case "Subdomain": {
         if (childName) items.push({ id: nid("subdomain", childName), kind: "subdomain", name: childName });
+        // A `tenancy using <Registry>` block: its claim is the one the
+        // deployables' `tenant: user.<claim>` name.
+        const claim = sys.members
+          .map((d) => (d.$type === "Deployable" ? (d as Deployable).tenant?.claim?.$refText : undefined))
+          .find((c): c is string => !!c);
+        for (const t of (m as Subdomain).tenancies) {
+          items.push({
+            id: `tenancy:${next("tenancy")}`,
+            kind: "tenancy",
+            name: "tenancy",
+            summary: [`using ${t.registry?.$refText ?? "?"}`, ...(claim ? [`claim user.${claim}`] : [])],
+          });
+        }
         break;
+      }
       case "BoundedContext":
         if (childName) items.push({ id: nid("context", childName), kind: "context", name: childName });
         break;
@@ -596,16 +609,6 @@ function systemView(ast: Model, name: string): ViewGraph {
         }
         break;
       // ---- read-only system-scope declarations ------------------------
-      case "TenancyDecl": {
-        const t = m as TenancyDecl;
-        items.push({
-          id: `tenancy:${next("tenancy")}`,
-          kind: "tenancy",
-          name: "tenancy",
-          summary: [`by user.${t.claim?.$refText ?? "?"}`, `of ${t.registry?.$refText ?? "?"}`],
-        });
-        break;
-      }
       case "AuthBlock": {
         const a = m as AuthBlock;
         items.push({

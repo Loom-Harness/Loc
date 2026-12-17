@@ -82,7 +82,7 @@ async function hostedDiags(enforcement: string, deployables: string) {
 
 describe("a reference into another context the deployable reaches is checked on save", () => {
   it("reports nothing when the live backend hosts the producer on the writer's storage", async () => {
-    const d = `deployable api { platform: node  contexts: [A, B]  dataSources: [aState, bState]  serves: MApi  port: 3000  auth: required }`;
+    const d = `deployable api { platform: node  contexts: [A, B]  dataSources: [aState, bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }`;
     expect(await hostedDiags("", d)).toEqual([]);
   });
 
@@ -100,7 +100,7 @@ describe("a reference into another context the deployable reaches is checked on 
   });
 
   it("warns on a tenant-scoped unreachable target under opt and errors on any other", async () => {
-    const d = `deployable api { platform: node  contexts: [A, B]  dataSources: [aState, bElsewhere]  serves: MApi  port: 3000  auth: required }`;
+    const d = `deployable api { platform: node  contexts: [A, B]  dataSources: [aState, bElsewhere]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }`;
     const diags = await hostedDiags("enforcement: opt", d);
     expect(diags.map((x) => [x.severity, x.source])).toEqual([
       ["warning", "B/aggregate Claim.invoice"],
@@ -109,7 +109,7 @@ describe("a reference into another context the deployable reaches is checked on 
   });
 
   it("keeps the context-local reach on a frozen backend, which renders no foreign check", async () => {
-    const d = `deployable api { platform: python  contexts: [A, B]  dataSources: [aState, bState]  serves: MApi  port: 3000  auth: required }`;
+    const d = `deployable api { platform: python  contexts: [A, B]  dataSources: [aState, bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }`;
     const diags = await hostedDiags("", d);
     expect(diags.map((x) => [x.severity, x.source])).toEqual([
       ["error", "B/aggregate Claim.invoice"],

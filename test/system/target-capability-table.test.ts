@@ -167,7 +167,7 @@ function ownedWitness(framework: string, spec: OwnedSpec): string {
   const host = framework === "feliz" || framework === "flutter" ? framework : "web";
   const deployables = lv
     ? `deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: WebApp { Sales: app }, port: 4000${spec.auth ? ", auth: required" : ""} }`
-    : `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000${spec.auth ? ", auth: required" : ""} tenant: user.tenantId }
+    : `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000${spec.auth ? ", auth: required" : ""} }
   deployable web { platform: ${host}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api }${spec.auth ? ", auth: ui" : ""} }`;
   return `
 system W {
@@ -258,7 +258,7 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
     if (fw !== "phoenixLiveView") return ownedWitness(fw, { auth: true });
     return ownedWitness("phoenixLiveView", { auth: true }).replace(
       /deployable app \{[^\n]*\n?/,
-      `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000, auth: required tenant: user.tenantId }
+      `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000, auth: required }
   deployable web { platform: elixir design: coreComponents, targets: api, ui: WebApp { Sales: api }, port: 3001, auth: ui }
 `,
     );
@@ -421,7 +421,7 @@ system W {
   api MainApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   // A shareable state aggregate: its share aggregate, grantee rules and gate.
@@ -441,7 +441,7 @@ system W {
   api MainApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   // An event-sourced aggregate whose stream carries its tenant.
@@ -466,7 +466,7 @@ system W {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource es { for: Main, kind: eventLog, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   // The deployable wires the cache, so its by-id read is cached.
@@ -529,8 +529,8 @@ system W {
   }
   storage pg { type: postgres }
   resource a { for: A, kind: state, use: pg }
-  deployable da { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], serves: none port: 3000, auth: required }
-  deployable d { platform: ${platformSource(platform)}, contexts: [B], serves: none port: 3001, auth: required }
+  deployable da { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], serves: none port: 3000, auth: required, tenant: user.tenantId }
+  deployable d { platform: ${platformSource(platform)}, contexts: [B], serves: none port: 3001, auth: required, tenant: user.tenantId }
 }
 `,
   "call:auth-required-api@resource": (platform) => `
@@ -592,7 +592,7 @@ system R {
   api MainApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   // The same reference held in a jsonb document.
@@ -612,7 +612,7 @@ system R {
   api MainApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg, shape: { Payment: document } }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   "derived:reads-masked-field@aggregate": (platform) => `

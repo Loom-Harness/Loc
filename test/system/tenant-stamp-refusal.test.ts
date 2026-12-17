@@ -37,7 +37,7 @@ system Multi {
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 
-  deployable apiNode { platform: node   contexts: [C] dataSources: [cState] auth: required port: 3001   serves: none
+  deployable apiNode { platform: node   contexts: [C] dataSources: [cState] auth: required tenant: user.tenantId port: 3001   serves: none
 }
 }`;
 

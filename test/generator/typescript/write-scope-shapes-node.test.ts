@@ -55,7 +55,7 @@ const denySystem = (platform: string) => `
       dataSources: [shapesState, shapesLog]
       serves: ShapesApi
       port: 4000
-      auth: required
+      auth: required tenant: user.tenantId
     }
   }
 `;

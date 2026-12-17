@@ -345,6 +345,7 @@ describe("loom.tenant-owned-claim-type (1b-tail)", () => {
           aggregate Organization { name: string }
         }
       }
+      deployable api { platform: node contexts: [Invoicing] port: 3000 auth: required tenant: user.tenantId serves: none }
     }
   `;
 
