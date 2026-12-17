@@ -32,7 +32,6 @@ import {
   isPostfixChain,
   isStoreDecl,
   isSubdomain,
-  isTenancyBlock,
   isTenancyDecl,
   isUi,
   type Model,
