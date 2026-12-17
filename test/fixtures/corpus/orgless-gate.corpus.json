@@ -1,10 +1,7 @@
 {
   "title": "A gate on shared (`crossTenant`) data reads the token's permissions, never the caller's role in an org",
   "doc": "tenancy",
-  "backends": [
-    "node"
-  ],
-  "note": "the reference pair takes new tenancy behaviour; the frozen backends render the same permission gate and keep their own legs",
+  "backends": "ALL",
   "apiCaller": {
     "//": "The fixture's subject is the write gate on shared data; the registry (`Org`) serves no rows the harness principal can read.",
     "uncalled": {

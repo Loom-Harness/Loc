@@ -18,6 +18,7 @@ export const segments = [
   "shareable",
   "share",
   "access",
+  "with",
 ] as const;
 
 export const messages = {
@@ -42,6 +43,24 @@ export const messages = {
   "loom.tenant-scope-outside-tenantless": (p: { body: unknown }) =>
     `\`as tenant\` in ${p.body}: the body already runs in its caller's tenant.  A tenant scope ` +
     `belongs to a tenant-less body — a reaction to a timer tick or a \`crossTenant\` event.`,
+  "loom.with-provider#current-user": (_p: Record<string, never>) =>
+    "`with currentUser = …` is not available yet: the service-principal form (`user X`) it takes " +
+    "has no declaration.  Use `with organizationContext.org = <org id> { … }`.",
+  "loom.with-provider#unknown": (p: { provider: unknown }) =>
+    `\`with ${p.provider} = …\`: only \`organizationContext.org\` and \`currentUser\` can be ` +
+    "reconfigured by `with`.",
+  "loom.with-placement": (p: { owner: unknown }) =>
+    `\`with organizationContext.org = …\` is written in a workflow or handler body; this one is in ${p.owner}.`,
+  "loom.with-org-without-tenancy": (p: { system: unknown }) =>
+    `\`with organizationContext.org = …\` in system '${p.system}', which declares no tenancy: ` +
+    "there is no org to run in.",
+  "loom.with-org-value": (p: { got: unknown }) =>
+    `\`with organizationContext.org = …\` takes an org id (the registry's id, or the string claim ` +
+    `a registry row's \`id\` carries), not ${p.got}.`,
+  "loom.with-org-override": (p: { body: unknown }) =>
+    `\`with organizationContext.org = …\` in ${p.body}: the frame already has an org, and the block ` +
+    "replaces it.  An explicit, audited escape hatch (every entry writes an `org-override` line " +
+    "naming provider, value, site and `causedBy`).",
   "loom.tenant-scope-row": (p: { aggregate: unknown }) =>
     `\`as tenant\` over a '${p.aggregate}' row: it names no tenant.  Scope over a registry row ` +
     `(its own tenant) or a tenant-owned row read under \`ignoring tenantOwned\`.`,

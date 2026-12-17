@@ -779,6 +779,7 @@ export interface MembershipRoles {
  *  membership there is refused 403 (RFC 7807), whether or not the request reads
  *  the role, except on \`MEMBERSHIP_ROLE_EXEMPT_ROUTES\`. */
 export function membershipRoleMiddleware(roles: MembershipRoles) {
+  bindOrgRoleLookup((userId, org) => roles.roleOf(userId, org));
   return createMiddleware<{ Variables: { currentUser: User${accessVar} } }>(async (c, next) => {
     const user = c.get("currentUser");
     if (!user) {
@@ -1076,6 +1077,53 @@ function renderSystemPrincipal(
     "    },",
     "    fn,",
     "  );",
+    "}",
+    "",
+    "/** The membership role lookup `membershipRoleMiddleware` binds; null in a",
+    " *  system without a membership aggregate. */",
+    "let orgRoleLookup: ((userId: string, org: string) => Promise<string | null>) | null = null;",
+    "export function bindOrgRoleLookup(f: (userId: string, org: string) => Promise<string | null>): void {",
+    "  orgRoleLookup = f;",
+    "}",
+    "",
+    "/** `with organizationContext.org = x { … }`: run `fn` in a frame whose",
+    " *  operating org is `x`.  The caller stays the caller — nothing becomes the",
+    " *  system principal and `causedBy` never changes; a system principal (a",
+    " *  reactor, a timer tick) stays one, now in `x`.  Inside the frame filters,",
+    " *  stamps, gates, masks and emits read `x`, and `currentUser.role` is the",
+    " *  caller's membership role IN `x` (null when they are no member there).",
+    " *  `fn` receives the frame's principal.  The entry writes one structured",
+    " *  `org-override` log line (provider, value, site, `causedBy`) and says whether",
+    " *  the frame had an org before (`fromOrgless` false: it replaced one). */",
+    "export async function runInOrg<T>(",
+    "  org: unknown,",
+    "  entry: { site: string },",
+    "  fn: (currentUser: User) => Promise<T>,",
+    "): Promise<T> {",
+    "  const target = String(org);",
+    "  const ctx = requestContext();",
+    "  const user = (ctx?.currentUser ?? null) as User | null;",
+    "  const before = currentEventOrigin();",
+    "  const causedBy = before?.causedBy ?? null;",
+    "  let next: User;",
+    "  if (user === null || user.isSystem) {",
+    "    next = systemPrincipalFor({ tenant: target, causedBy });",
+    "  } else {",
+    `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${orgContext ? ", operatingOrg: target" : ""} };`,
+    ...(idField
+      ? [
+          "    if (orgRoleLookup !== null) {",
+          `      (next as { role?: string | null }).role = await orgRoleLookup(String(user.${idField}), target);`,
+          "    }",
+        ]
+      : []),
+    "  }",
+    "  (ctx?.log ?? baseLogger).info(",
+    '    { event: "org-override", provider: "organizationContext.org", value: target, site: entry.site, fromOrgless: before?.tenant == null, causedBy },',
+    '    "org override",',
+    "  );",
+    "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
+    "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
     "}",
     "",
     "/** Run `fn` with the event origin of a tenant-owned ROW: the outbox capture,",

@@ -174,17 +174,39 @@ export async function gateWireRecording({ backend, caseName, entries, effects, w
  * so the entry must go.  Without this the registry only ever grows and stops
  * meaning anything (the same anti-slack rule as the M-T9.8 allowlist ratchet).
  */
-export async function reportStaleWaivers({ backend, ranCases, usedWaivers, workDir }) {
+export async function reportStaleWaivers({ backend, ranCases, usedWaivers, workDir, owns }) {
   if (WIRE_OFF || WIRE_UPDATE) return { stale: [], report: "" };
   const core = await loadWireCore(workDir);
-  const stale = core.staleWaivers(core.WIRE_WAIVERS, backend, ranCases, usedWaivers);
-  if (!stale.length) return { stale, report: "" };
-  const lines = [
-    `\n✗ wire: ${stale.length} STALE waiver(s) for ${backend} — the divergence they excuse no`,
-    "  longer occurs. Delete them from test/_helpers/wire-waivers.ts:",
-    ...stale.map((w) => `    - ${w.backends.join(",")} @ ${w.path} — ${w.reason}`),
-  ];
-  return { stale, report: lines.join("\n") };
+  let stale = core.staleWaivers(core.WIRE_WAIVERS, backend, ranCases, usedWaivers);
+  const lines = [];
+  // A sharded run (`owns` = this shard's cases) sees only its slice, so it can
+  // judge a waiver only when all of the waiver's cases are its own.  A waiver
+  // with no `cases`, or with cases on different shards, would read as stale on
+  // a shard that never ran the case using it, and as live on none: it FAILS
+  // instead, so the ratchet is never silently off.
+  const unjudgeable = owns
+    ? core.WIRE_WAIVERS.filter(
+        (w) =>
+          w.backends.includes(backend) &&
+          (!w.cases || (w.cases.some(owns) && !w.cases.every(owns))),
+      )
+    : [];
+  if (owns) stale = stale.filter((w) => w.cases);
+  if (unjudgeable.length) {
+    lines.push(
+      `\n✗ wire: ${unjudgeable.length} waiver(s) for ${backend} that a sharded run cannot judge — scope`,
+      "  each to `cases` on one shard (test/behavioral/shard.mjs), or run the leg unsharded:",
+      ...unjudgeable.map((w) => `    - ${w.backends.join(",")} @ ${w.path} — ${w.reason}`),
+    );
+  }
+  if (stale.length) {
+    lines.push(
+      `\n✗ wire: ${stale.length} STALE waiver(s) for ${backend} — the divergence they excuse no`,
+      "  longer occurs. Delete them from test/_helpers/wire-waivers.ts:",
+      ...stale.map((w) => `    - ${w.backends.join(",")} @ ${w.path} — ${w.reason}`),
+    );
+  }
+  return { stale: [...stale, ...unjudgeable], report: lines.join("\n") };
 }
 
 /**
@@ -196,7 +218,7 @@ export async function reportStaleWaivers({ backend, ranCases, usedWaivers, workD
  *   …per case…  await wire.check(c.name, out.wire, out.results)
  *   …at the end… const bad = await wire.finish()   // fold into the exit code
  */
-export function makeWireGate(backend, workDir) {
+export function makeWireGate(backend, workDir, { owns = () => true, sharded = false } = {}) {
   const usedWaivers = new Set();
   const ranCases = [];
   let gating = 0;
@@ -263,14 +285,17 @@ export function makeWireGate(backend, workDir) {
         ranCases,
         usedWaivers,
         workDir,
+        owns: sharded ? owns : undefined,
       });
       if (report) process.stdout.write(`${report}\n`);
       // The same ratchet, one level up: an opt-out whose case now HAS a golden
       // (or no longer runs) is excusing nothing, and a list that only grows
       // stops meaning anything — exactly the failure the waiver registry guards
       // against.
+      // A sharded run judges only the opt-outs whose case it owns (a case no
+      // shard runs is owned by the first, shard.mjs).
       const staleOptOuts = GOLDEN_OPT_OUT.filter(
-        (o) => !ranCases.includes(o.case) || existsSync(goldenPath(o.case)),
+        (o) => owns(o.case) && (!ranCases.includes(o.case) || existsSync(goldenPath(o.case))),
       );
       if (staleOptOuts.length) {
         process.stdout.write(
