@@ -9,5 +9,87 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "apiCaller": {
+    "//": "The fixture's subject is an org share across a link and an unlink; the surfaces scaffolded around Doc, DocShare, TenantLink and the registry are driven by the shareable and tenant-links fixtures.",
+    "uncalled": {
+      "getDocShareById": "getById",
+      "revokeDocShare": "domainOp",
+      "route:DELETE /api/docs/{id}": "destroy",
+      "route:GET /api/docs": "autoFindAll",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/tenant_links/{id}": "getById",
+      "route:GET /api/tenant_links": "autoFindAll",
+      "route:POST /api/docs/{id}/update": "crudishUpdate"
+    }
+  },
+  "authzLadder": {
+    "//": "The permission half of TenantLink's derived create and destroy: the ladder's authorized principal holds `ops.manage`, the unauthorized one does not.  The seeded row's `other` names a raw-seeded org.",
+    "seed": {
+      "path": "/api/tenant_links",
+      "body": {
+        "other": "a0000000-0000-4000-8000-000000000002"
+      }
+    },
+    "gated": [
+      {
+        "label": "a link row needs the permission",
+        "method": "POST",
+        "path": "/api/tenant_links",
+        "body": {
+          "other": "a0000000-0000-4000-8000-000000000003"
+        },
+        "arms": {
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "deleting a link row needs the permission",
+        "method": "DELETE",
+        "path": "/api/tenant_links/{id}",
+        "arms": {
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      }
+    ]
+  },
+  "authzGate": {
+    "//": "The share gates turn on data (the row in the sharer's org, the link to the grantee's org): the e2e drives the refused arm (an unlinked org, 403) and the admitted one.  The tenant floor's refusal arms are the tenancy fixtures' subject.",
+    "create POST /api/doc_shares": "rowDataGate",
+    "operation POST /api/doc_shares/{id}/revoke": "rowDataGate",
+    "create POST /api/docs": "sharedTenancyIdentity",
+    "destroy DELETE /api/docs/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/docs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/docs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/docs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/tenant_links/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/tenant_links": "sharedTenancyIdentity",
+    "explicitHandler POST /api/docs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/tenant_links/unlink": "sharedTenancyIdentity",
+    "find GET /api/doc_shares": "sharedTenancyIdentity",
+    "find GET /api/docs": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/tenant_links": "sharedTenancyIdentity",
+    "getById GET /api/doc_shares/{id}": "sharedTenancyIdentity",
+    "getById GET /api/docs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/tenant_links/{id}": "sharedTenancyIdentity",
+    "operation POST /api/docs/{id}/update": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 7,
+      "why": "the five raw seed rows (#6425) and the two `page: { offset, limit }` object literals of the unlink handler's paged reads (#5931): the pass has no rule for either",
+      "issue": "#5931"
+    },
+    "ir-differs": {
+      "n": 2,
+      "why": "the bare `null` literals of the two share requests' `user: null`: the pass types them never?, the IR's untyped null literal carries the string placeholder"
+    }
+  }
 }

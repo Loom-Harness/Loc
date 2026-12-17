@@ -39,8 +39,8 @@ system TenantLinksSharing {
     }
   }
   api OpsApi with scaffoldApi(of: Ops) {
-    route POST "/tenant-links" send Directory.LinkTenants
-    route POST "/tenant-links/unlink" send Directory.UnlinkTenants
+    route POST "/tenant_links/link" send Directory.LinkTenants
+    route POST "/tenant_links/unlink" send Directory.UnlinkTenants
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
@@ -56,6 +56,9 @@ system TenantLinksSharing {
   test e2e "an org share needs a link, and counts only while the orgs are linked" against d {
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "manager" }
     let d = api.docs.create({ title: "Q3" })
+    // A manager holds no `manage`: no link row is written or deleted.
+    expect(api.tenant_links.create({ other: "a0000000-0000-4000-8000-000000000003" })).toThrow(403)
+    expect(api.tenant_links.destroy("b0000000-0000-4000-8000-000000000001")).toThrow(403)
 
     // Initech is not linked to acme: no share.
     expect(api.doc_shares.create({ doc: d.id, granteeKind: "Org", org: "a0000000-0000-4000-8000-000000000003", user: null, write: false })).toThrow(403)
