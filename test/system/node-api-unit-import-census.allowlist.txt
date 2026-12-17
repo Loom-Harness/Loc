@@ -1061,6 +1061,7 @@ tenancy-registry-split.ddd catalog/shop-api/routes.ts repository catalog/product
 tenancy-registry-split.ddd orgs/net-api/org.routes.ts repository orgs/org.repository
 tenancy-registry-split.ddd orgs/net-api/routes.ts host-schema host/schema
 tenancy-registry-split.ddd orgs/net-api/routes.ts repository orgs/org.repository
+tenant-links.ddd d/ops-api/org.routes.ts aggregate directory/org
 tenant-links.ddd d/ops-api/org.routes.ts repository directory/org.repository
 tenant-links.ddd d/ops-api/routes.ts host-schema host/schema
 tenant-links.ddd d/ops-api/tenantLink.routes.ts aggregate directory/tenantLink
