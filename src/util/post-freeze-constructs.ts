@@ -31,6 +31,7 @@
  *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
 export type PostFreezeConstruct =
   | "stmt:asTenant@workflow"
+  | "stmt:withOrg@workflow"
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
@@ -167,6 +168,7 @@ export type PostFreezeConstruct =
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:asTenant@workflow",
+  "stmt:withOrg@workflow",
   "read:producerPolicy@projection",
   "aggregate:builtin@context",
   "gate:requires@extern",

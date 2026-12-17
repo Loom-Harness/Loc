@@ -80,6 +80,7 @@ export function emitMikroSeeds(
   ctx: EnrichedBoundedContextIR,
   out: Map<string, string>,
   tables: SystemTables,
+  databaseOf: (context: string) => string | undefined = () => undefined,
 ): void {
   emitSeeds(
     ctx,
@@ -91,6 +92,7 @@ export function emitMikroSeeds(
     },
     () => undefined,
     tables,
+    databaseOf,
   );
 }
 
@@ -459,7 +461,9 @@ function renderMikroSeedFile(
       "",
       "/** First-boot seed data (database-seeding.md).  Ship-once per dataset via",
       ` *  the ${tables.ref("seed")} marker; re-runs are no-ops. */`,
-      "export async function runSeeds(db: Db): Promise<void> {",
+      callLines.some((l) => l.includes("database ==="))
+        ? "export async function runSeeds(db: Db, database: string): Promise<void> {"
+        : "export async function runSeeds(db: Db): Promise<void> {",
       "  await db.getConnection().execute(",
       ...(createSchema === undefined
         ? []
@@ -486,7 +490,35 @@ function renderMikroSeedFile(
 
 /** The standalone `npm run db:seed` entry for MikroORM — inits the ORM and
  *  runs the exported `runSeeds(em)` against the migrated schema. */
-function renderMikroSeedCliFile(): string {
+function renderMikroSeedCliFile(severalDatabases: boolean): string {
+  if (severalDatabases)
+    return (
+      lines(
+        "// Auto-generated.  Do not edit by hand.",
+        `import { MikroORM } from "@mikro-orm/postgresql";`,
+        `import { mikroConfigFor } from "${NODE_MODULES.mikroConfig}";`,
+        `import { runSeeds } from "${NODE_MODULES.seed}";`,
+        `import { DATABASES } from "${NODE_MODULES.databases}";`,
+        "",
+        "// Standalone seeding (`npm run db:seed`), each database over its own",
+        "// connection — the server boot path calls the exported `runSeeds(db, name)`",
+        "// from boot.ts instead, after migrations.",
+        "async function main(): Promise<void> {",
+        "  for (const { name, url } of DATABASES) {",
+        "    const connectionString = process.env[url];",
+        "    if (!connectionString) throw new Error(`${url} is required to run seeds.`);",
+        "    const orm = await MikroORM.init(mikroConfigFor(connectionString, name));",
+        "    try {",
+        "      await runSeeds(orm.em, name);",
+        "    } finally {",
+        "      await orm.close();",
+        "    }",
+        "  }",
+        "}",
+        "",
+        "void main();",
+      ) + "\n"
+    );
   return (
     lines(
       "// Auto-generated.  Do not edit by hand.",

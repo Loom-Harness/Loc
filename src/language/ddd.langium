@@ -2520,6 +2520,7 @@ Statement:
   | SendStmt
   | StepStmt
   | AsTenantStmt
+  | WithStmt
   | AssignOrCallStmt;
 
 // `as tenant o { … }` — the tenant scope block of a tenant-less body (a
@@ -2532,6 +2533,22 @@ AsTenantStmt:
     'as' 'tenant' row=ForIterable '{'
         body+=Statement*
     '}';
+
+// `with <provider> = <value> { … }` — reconfigures one provider for the block:
+// `organizationContext.org = x` runs the body in org `x` (filters, stamps,
+// gates, masks, nested calls and local sends read it; `causedBy` never
+// changes) and `currentUser = cause | user X` acts as another principal.  The
+// provider is a dotted name checked by the validator (only those two exist);
+// the value takes the `ForIterable` shape so the block's `{` is never read as
+// a record literal.  `with` also opens the declaration macro clause, which
+// never appears in statement position.
+WithStmt:
+    'with' provider=WithProvider '=' value=ForIterable '{'
+        body+=Statement*
+    '}';
+
+WithProvider returns string:
+    ID ('.' ID)?;
 
 // The effect-form match.  Distinct from the value-yielding `MatchExpr`
 // (its arms are `=> Expression`): here each arm runs a statement block, so

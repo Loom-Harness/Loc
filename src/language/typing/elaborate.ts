@@ -66,6 +66,7 @@ import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
 import { apiCoveredSubdomain } from "../api-subdomain.js";
+import { auditEntryCandidate, isAuditEntryKeyword } from "../builtin-audit-entries.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import { declaredCreateParams, factoryArgs, namedEventLogCreate } from "../factory-call.js";
 import type {
@@ -188,6 +189,7 @@ import {
   isUiNotification,
   isUnaryExpr,
   isValueObject,
+  isWithStmt,
   isWorkflow,
   isWorkflowCreateDecl,
   type PayloadDecl,
@@ -456,6 +458,11 @@ export class Elaborator {
       this.visitBlock(node.body, body);
       return;
     }
+    if (isWithStmt(node)) {
+      this.synth(node.value, inner);
+      this.visitBlock(node.body, inner.child());
+      return;
+    }
     if (isAsTenantStmt(node)) {
       this.synth(node.row, inner);
       this.visitBlock(node.body, inner.child());
@@ -621,8 +628,11 @@ export class Elaborator {
     }
     if (isCriterion(node) || isRetrieval(node)) {
       const target = this.resolveType(node.target, scope);
-      const agg =
-        target.kind === "record" && target.shape.of === "aggregate" ? target.shape.ref : undefined;
+      const agg = isAuditEntryKeyword(node.target)
+        ? auditEntryCandidate(node)
+        : target.kind === "record" && target.shape.of === "aggregate"
+          ? target.shape.ref
+          : undefined;
       const s = scope.child({
         owner: agg,
         candidateAlias: isCriterion(node) ? node.alias : undefined,

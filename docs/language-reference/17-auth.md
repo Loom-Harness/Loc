@@ -934,6 +934,36 @@ policy {
 | The gate names no aggregate of the context | `loom.policy-unknown-aggregate` |
 | The gate reads anything but `currentUser` and constants | `loom.policy-read-gate-not-current-user` |
 
+### The `with` statement
+
+`with organizationContext.org = <org id> { … }` runs its body in another org, in any workflow or handler body — a request frame included. Inside the block filters, stamps, gates, masks, nested calls and sends read the new org; the caller stays the caller (nothing becomes the system principal) and `causedBy` never changes. With a membership aggregate, `currentUser.role` inside the block is the caller's membership role in the named org, or absent when they are no member there. The value is an org id (`o.id` of a registry row, `o.tenantId` of a tenant-owned row, a string or an id field); `with currentUser = …` is refused until `user X` declarations exist.
+
+```ddd
+commandHandler RemindOrgHandler(cmd: RemindOrg): int {
+  with organizationContext.org = cmd.org { let reminder = Reminder.create(invoice: "x", note: cmd.note) }
+  return 1
+}
+```
+
+```ts
+await runInOrg(cmd.org, { site: "Billing:1877" }, async (currentUser) => {
+  void currentUser;
+  const reminder = Reminder.create({ invoice: "x", note: cmd.note });
+  await reminders.save(reminder);
+});
+```
+
+Every entry writes one structured `org-override` log line (provider, value, site, `causedBy`, and whether the frame had an org before). A block that replaces an org the frame already has also warns (`loom.with-org-override`); a block in a tenant-less body (a timer tick or a reaction to a `crossTenant` event) enters an org from a frame that has none, so it is audited and not warned. `as tenant` blocks in a tenant-less body stay valid until the `with` form replaces them.
+
+| Situation | Diagnostic |
+| --- | --- |
+| `with` over a provider other than `organizationContext.org` (`currentUser` included) | `loom.with-provider` |
+| `with` outside a workflow or handler body | `loom.with-placement` |
+| `with organizationContext.org` in a system with no `tenancy by` | `loom.with-org-without-tenancy` |
+| The value is not an org id | `loom.with-org-value` |
+| The block replaces an org the frame has (warning) | `loom.with-org-override` |
+| `with` on a frozen backend | `loom.target-frozen-unsupported` |
+
 ### Tenant-less bodies
 
 An event is a tenant event: it carries the tenant of the row it is raised on, else the raiser's. `event X crossTenant { … }` declares one that carries no tenant. A reaction to a timer tick or to a `crossTenant` event is a **tenant-less body**: it runs as the system principal with no tenant, so it does tenant work — create a tenant-owned row, raise a tenant event, send — only inside a tenant scope block. Inside `as tenant o { … }` the body runs as the system principal of row `o`'s tenant: a registry row is its own tenant, a tenant-owned row (read under `ignoring tenantOwned`) carries its `tenantId`. What the block creates or changes is saved at its end, inside that tenant.

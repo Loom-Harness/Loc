@@ -40,7 +40,7 @@ const repo = path.resolve(here, "../..");
  * run, and update the table in docs/ci-gating.md in the same commit.
  */
 const BUDGETS: ReadonlyArray<readonly [workflow: string, minutes: number]> = [
-  ["behavioral-e2e.yml", 40],
+  ["behavioral-e2e.yml", 60],
   ["behavioral-e2e-python.yml", 40],
   ["behavioral-e2e-java.yml", 80],
   ["behavioral-e2e-dotnet.yml", 90],
@@ -67,12 +67,15 @@ const MEASURED_P95_SECONDS: Readonly<Record<string, number>> = {
 };
 
 /**
- * Legs whose budget the owner set above what the rule yields (ruling 826): the
- * project-per-context .NET build is slower than the single-project one the
- * measured p95 was taken on, so these two carry a fixed 90 until a fresh
- * measurement replaces them.  A leg listed here skips the rule check below.
+ * Legs whose budget the owner set instead of the rule.  .NET and Dapper (ruling
+ * 826): the project-per-context build is slower than the single-project one the
+ * measured p95 was taken on, so they carry a fixed 90 until a fresh measurement
+ * replaces them.  Node: the leg runs as four shards with no measured shard p95
+ * yet, so each shard carries the owner's 60.  A leg listed here skips
+ * the rule check below.
  */
 const OWNER_SET: ReadonlySet<string> = new Set([
+  "behavioral-e2e.yml",
   "behavioral-e2e-dotnet.yml",
   "behavioral-e2e-dapper.yml",
 ]);

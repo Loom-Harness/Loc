@@ -223,11 +223,11 @@ import {
 import {
   cstText,
   type Env,
-  findEntityByName,
   findValueObjectByName,
   inAggregate,
   inValueObject,
   lowerAtom,
+  lowerCandidate,
   lowerType,
   newEnv,
   setAmbientDeclIndex,
@@ -1669,12 +1669,9 @@ function objectLitToVoCtor(obj: ObjectLit, vo: ValueObject, env: Env): ExprIR {
  *  `lower-expr.ts` — but it is retained for tooling, traceability and the
  *  forthcoming `Repo.all(criterion, …)` surface. */
 function lowerCriterion(c: Criterion, env: Env): CriterionIR {
-  const targetType = lowerType(c.target);
+  const { type: targetType, aggregate: candidate } = lowerCandidate(env, c);
   let bodyEnv: Env = { ...env, locals: new Map() };
-  if (targetType.kind === "entity") {
-    const candidate = findEntityByName(env, targetType.name);
-    if (candidate && isAggregate(candidate)) bodyEnv = inAggregate(bodyEnv, candidate);
-  }
+  if (candidate) bodyEnv = inAggregate(bodyEnv, candidate);
   // `of T as o` — the author's alias for the candidate; a bare `o` resolves as
   // `this` (read-path-architecture.md, "Aligned with criterion").
   if (c.alias) bodyEnv = { ...bodyEnv, candidateAlias: c.alias };
@@ -1697,12 +1694,9 @@ function lowerCriterion(c: Criterion, env: Env): CriterionIR {
  *  `find … where` does.  `sort` / `loads` are structural paths, not
  *  expressions — lowered to segment lists.  No `page` (call-site only). */
 function lowerRetrieval(r: Retrieval, env: Env): RetrievalIR {
-  const targetType = lowerType(r.target);
+  const { type: targetType, aggregate: candidate } = lowerCandidate(env, r);
   let bodyEnv: Env = { ...env, locals: new Map() };
-  if (targetType.kind === "entity") {
-    const candidate = findEntityByName(env, targetType.name);
-    if (candidate && isAggregate(candidate)) bodyEnv = inAggregate(bodyEnv, candidate);
-  }
+  if (candidate) bodyEnv = inAggregate(bodyEnv, candidate);
   for (const p of r.params) {
     bodyEnv = withLocal(bodyEnv, p.name, "param", lowerType(p.type));
   }
