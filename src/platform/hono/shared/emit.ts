@@ -4,6 +4,7 @@ import {
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
+import { mikroFilterOption } from "../../../generator/typescript/emit/mikroorm-schema-filters.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
@@ -2966,6 +2967,9 @@ interface ProjectEntryConfig {
      *  value the gate decides, so the gate reads the row without it and a
      *  membership admits the switch. */
     readonly claimless?: boolean;
+    /** MikroORM's spelling of that bypass: the `filters:` option switching the
+     *  registry's tenancy filter off. */
+    readonly mikroFilters?: string;
   };
   /** The quoted, schema-qualified access-record table, when the switch gate
    *  records a switch away from the home org: boot binds the write. */
@@ -2995,8 +2999,23 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
     name: plan.registry.name,
     tableSql,
     ...(member ? { memberSql: activeMembershipSql(sys, member) } : {}),
-    ...(sys.tenancy?.claimField === "" ? { claimless: true } : {}),
+    ...(sys.tenancy?.claimField === "" ? claimlessGate(sys, plan.registry.name) : {}),
   };
+}
+
+/** The claimless gate's registry read: no self-scope, in both ORMs' spelling. */
+function claimlessGate(
+  sys: SystemIR,
+  registry: string,
+): { claimless: true; mikroFilters?: string } {
+  const pool = sys.subdomains.flatMap((sd) => sd.contexts.flatMap((c) => c.aggregates));
+  const agg = pool.find((a) => a.name === registry);
+  const option = agg
+    ? mikroFilterOption(agg as EnrichedAggregateIR, pool as EnrichedAggregateIR[], {
+        bypassCaps: ["tenancy"],
+      })
+    : null;
+  return { claimless: true, ...(option ? { mikroFilters: option } : {}) };
 }
 
 /** The membership aggregate's role lookup, when this deployable hosts its context. */
@@ -3147,7 +3166,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         const reg = cfg.orgRegistry;
         const table = lowerFirst(plural(reg.name));
         const canRead = usingMikro
-          ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org })) !== null`
+          ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
           : `(await db.select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
         return [
           "",
