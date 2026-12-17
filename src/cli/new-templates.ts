@@ -14,6 +14,7 @@ import {
   type PackFormat,
   packFormatForBuiltin,
 } from "../util/builtin-formats.js";
+import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
 
 export type StarterPlatform = "node" | "dotnet" | "elixir" | "java" | "python";
 export type StarterTemplate = "blank" | "crud";
@@ -282,6 +283,8 @@ export function renderStarter(opts: {
   return `// ${sys} — scaffolded by \`ddd new\` (template: ${opts.template}, platform: ${opts.platform}).
 // Edit this model, then regenerate:
 //   ${opts.invocation} generate system main.ddd -o . && docker compose up
+
+version ${LANGUAGE_VERSION}
 
 system ${sys} {
 

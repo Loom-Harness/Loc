@@ -47,4 +47,9 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.migration-enum-value-form": "../migrations.md#enum-value-renames--enumold---new",
   "loom.migration-enum-value-unknown": "../migrations.md#enum-value-renames--enumold---new",
   "loom.migration-enum-value-unmigrated": "../migrations.md#enum-value-renames--enumold---new",
+  "loom.version-mismatch": "01-lexical-structure.md#language-version",
+  "loom.version-missing": "01-lexical-structure.md#language-version",
+  "loom.version-misplaced": "01-lexical-structure.md#language-version",
+  "loom.version-repeated": "01-lexical-structure.md#language-version",
+  "loom.version-not-root": "01-lexical-structure.md#language-version",
 };

@@ -2861,6 +2861,8 @@ system P {
       select code = o.code, orders = count()
     }`),
 
+  // An import after a declaration: imports head the file.
+  "loom.import-misplaced": 'system S {}\nimport "other.ddd"\n',
   // A workflow instance read in a command handler — it binds only in a
   // queryHandler.
   "loom.instance-read-placement": repoOnly(`    aggregate Thing with crudish { name: string }
@@ -6138,6 +6140,10 @@ system VanillaActor {
       }
     }
     repository Orders for Order`),
+  // A source for another language version: read by the pre-scan, ahead of a parse.
+  "loom.version-mismatch": "version 999\nsystem S {}\n",
+  "loom.version-misplaced": "system S {}\nversion 0\n",
+  "loom.version-repeated": "version 0\nversion 0\nsystem S {}\n",
   "loom.web-deployable-missing-ui": spaMissingUi("web"),
   "loom.when-not-bool": orderOps("operation p() when name { total := total + 1 }"),
   "loom.when-private-operation": orderOps(
@@ -6815,6 +6821,11 @@ const LATENT_GATES: ReadonlyArray<{
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const DRIVEN_ELSEWHERE: Record<string, string> = {
+  // Root-ness is a workspace fact (no other file imports this one), and the
+  // missing-line check is switched on by a flag; the pointed-at file loads a
+  // two-file project and drives the check with the flag set.
+  "loom.version-not-root": "test/language/validators/language-version.test.ts",
+  "loom.version-missing": "test/language/validators/language-version.test.ts",
   // A missing import is found by the file-system project loader, which an
   // in-memory `validate()` of one source never runs; the name-slot census
   // loads a fixture through it and asserts the code on the `import` statement.

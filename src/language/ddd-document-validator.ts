@@ -44,11 +44,14 @@ import {
   type LangiumCoreServices,
   type LangiumDocument,
   type ParseResult,
+  UriUtils,
   type ValidationOptions,
   type ValidationSeverity,
 } from "langium";
 import type { Diagnostic } from "vscode-languageserver-types";
 import { diagMessage } from "../diagnostics/messages.js";
+import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
+import { mismatchedLanguageVersion, type ScannedVersion } from "./language-version.js";
 import { macroCallSiteOf } from "./macro-origin.js";
 import { misplacedDeclaration } from "./misplaced-declaration.js";
 import {
@@ -77,6 +80,11 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
     options: ValidationOptions = {},
     cancelToken?: Cancellation.CancellationToken,
   ): Promise<Diagnostic[]> {
+    // A source written for another language version is read against a
+    // grammar it was not written for, so nothing else said about it is
+    // trustworthy: the mismatch is its only diagnostic.
+    const mismatch = mismatchedLanguageVersion(document.textDocument.getText());
+    if (mismatch) return Promise.resolve([versionMismatchDiagnostic(document, mismatch)]);
     return super.validateDocument(
       document,
       {
@@ -144,6 +152,26 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
     };
     diagnostic.message = refined.message;
   }
+}
+
+/** The `loom.version-mismatch` diagnostic, on the `version N` line.  It
+ *  carries the code in `data` like a parse error does, so every host that
+ *  gates its later phases on a parse error gates on it too. */
+function versionMismatchDiagnostic(document: LangiumDocument, scanned: ScannedVersion): Diagnostic {
+  const text = document.textDocument.getText();
+  const start = offsetToPosition(text, scanned.offset);
+  return {
+    severity: 1,
+    range: { start, end: { line: start.line, character: start.character + scanned.length } },
+    message: diagMessage("loom.version-mismatch", {
+      file: UriUtils.basename(document.uri),
+      written: scanned.version,
+      current: LANGUAGE_VERSION,
+    }),
+    code: "loom.version-mismatch",
+    source: "loom",
+    data: { code: "loom.version-mismatch" },
+  };
 }
 
 /** Line/character for an absolute offset.  The refinement walk works in
