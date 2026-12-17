@@ -102,6 +102,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "key:ignoringTenant@unique": {
+    label: "`unique (…) ignoring tenantOwned`",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        (a.uniqueKeys ?? [])
+          .filter((uk) => uk.ignoring !== undefined)
+          .map((uk) => ({
+            what: `'${ctx.name}.${a.name}' \`${uk.source}\``,
+            source: `${ctx.name}/${a.name}`,
+            origin: a.origin,
+          })),
+      ),
+  },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",
     backend: (ctx) =>

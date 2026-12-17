@@ -23,8 +23,8 @@ system TenantClaimName {
 
   subdomain Core {
     context Billing has scaffoldHandlers {
-      // The invoice number is unique PER TENANT — the key
-      // `loom.unique-missing-tenant-scope` asks for.  A natural-key read names
+      // The invoice number is unique PER TENANT, written with `tenantId`
+      // (the same index as `unique (number)`).  A natural-key read names
       // it without `tenantId`: the floor pins that column to the operating
       // tenant (and the author cannot supply it — it is `internal`).
       aggregate Invoice is tenantOwned has crudish {

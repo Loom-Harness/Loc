@@ -535,6 +535,7 @@
   "test/system/diagnostic-firing-census.test.ts#d8598d78e1 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/system/diagnostic-firing-census.test.ts#d952fded89 :: unknown{no-rule}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)", "issue": "#6425"},
   "test/system/diagnostic-firing-census.test.ts#dc00a8d9e2 :: ir-differs": {"n": 2, "why": "a scaffold-synthesised page member chain (no source text): the pass types it never, lowering keeps the string placeholder"},
+  "test/system/diagnostic-firing-census.test.ts#eb58809204 :: ir-differs": {"n": 2, "why": "UI page-body builder calls (Stack / Button) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"},
   "test/system/diagnostic-firing-census.test.ts#ed817a58fb :: ir-differs": {"n": 1, "why": "a scaffold-synthesised page member chain (no source text): the pass types it never, lowering keeps the string placeholder"},
   "test/system/diagnostic-firing-census.test.ts#ef3dd70d7a :: ir-differs": {"n": 2, "why": "the `shareable` capability's macro-synthesised share rules: a bare `null` literal the pass types never?, the IR's untyped null literal carries the string placeholder"},
   "test/system/diagnostic-firing-census.test.ts#f2cfd6fe15 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
