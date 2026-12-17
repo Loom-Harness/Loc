@@ -93,7 +93,7 @@ describe("shared contexts", () => {
   it("without tenancy there are none, and the contract says nothing", async () => {
     const plain = SRC.replace("tenancy by user.tenantId of Org", "")
       .replace("with tenantOwned, crudish", "with crudish")
-      .replace("aggregate Plan", "aggregate Plan")
+      .replace("aggregate Plan", "aggregate Plan");
     const { sys, loom } = await load(plain);
     expect(sharedContexts(sys)).toEqual([]);
     const doc = JSON.parse([...renderSystemOpenApi(loom.systems[0]!).values()][0]!);
