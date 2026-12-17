@@ -27,10 +27,10 @@ HttpMethod: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 HandlerRef: context=[BoundedContext:ID] '.' handler=ID
 ```
 
-An `api` is a contract over a *subdomain*: `with scaffoldApi(of: Sales)` prints the routes for the operation/query/create/destroy declarations inside that subdomain's aggregates, and `with scaffoldHandlers` on each context prints the handlers and contract records they dispatch to. The block is optional; the bare `api OrdersApi with scaffoldApi(of: Sales)` form is a whole-subdomain api. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: a `with` macro (`with scaffoldApi(of: Sales)`) or explicit `route` lines. An api with neither is refused with **`loom.api-no-surface`**. The older `api X from <Subdomain>` form is refused with **`loom.api-from-removed`**.
+An `api` is a contract over a *subdomain*: `with routes(of: Sales)` prints the routes for the operation/query/create/destroy declarations inside that subdomain's aggregates, and `with handlers` on each context prints the handlers and contract records they dispatch to. The block is optional; the bare `api OrdersApi with routes(of: Sales)` form is a whole-subdomain api. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: a `with` macro (`with routes(of: Sales)`) or explicit `route` lines. An api with neither is refused with **`loom.api-no-surface`**. The older `api X from <Subdomain>` form is refused with **`loom.api-from-removed`**.
 
 ```ddd
-api OrdersApi with scaffoldApi(of: Sales) {
+api OrdersApi with routes(of: Sales) {
   urlStyle: resource     // route segments use the plural noun (default: literal → the op name)
   httpStatus NotFound -> 404 // map an `error NotFound` variant to 404 (default for unmapped: 500)
 }
@@ -67,14 +67,14 @@ context Orders {
   queryHandler GetQuote(sku: string): string extern;
 }
 
-api OrdersApi with scaffoldApi(of: Sales) {
+api OrdersApi with routes(of: Sales) {
   route POST "/orders/place"          -> Orders.PlaceOrder
   route GET  "/orders/{orderId}/view" -> Orders.GetOrder
   route GET  "/quotes/{sku}"          -> Orders.GetQuote     // extern → scaffolded impl file
 }
 ```
 
-Routes emit only on a deployable that **`serves:` that api**; the derived `/api/<plural>` CRUD of a hosted context mounts only when a served api covers the context's subdomain, so a deployable that hosts a context and serves no api over it mounts none of it — nor its history (`/{id}/history`), projection (`/projections/…`) or workflow (`/workflows/…`) routes.  An explicit route on one of those paths owns the slot, and the derived route is not mounted beside it. A `{brace}` path segment binds a same-named handler parameter as a path param. On a `GET` / `DELETE` route every other parameter is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" -> C.GetOrderByCode` with a `code: string` parameter answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`scaffoldGet`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. An explicit route is matched ahead of the derived `/api/<plural>/{id}` route on every backend.
+Routes emit only on a deployable that **`serves:` that api**; the derived `/api/<plural>` CRUD of a hosted context mounts only when a served api covers the context's subdomain, so a deployable that hosts a context and serves no api over it mounts none of it — nor its history (`/{id}/history`), projection (`/projections/…`) or workflow (`/workflows/…`) routes.  An explicit route on one of those paths owns the slot, and the derived route is not mounted beside it. A `{brace}` path segment binds a same-named handler parameter as a path param. On a `GET` / `DELETE` route every other parameter is a **query-string** parameter keyed by its name (`route GET "/orders/by_code" -> C.GetOrderByCode` with a `code: string` parameter answers `GET /api/orders/by_code?code=…` — the URL a declared `find byCode` had, which is what [`getHandler`](22-macros.md) relies on); on `POST` / `PUT` / `PATCH` it is bound from the JSON request body. An explicit route is matched ahead of the derived `/api/<plural>/{id}` route on every backend.
 
 ::: tabs backend
 == node
@@ -157,7 +157,7 @@ commandHandler ShipOrderHandler(cmd: ShipOrder) { let o = Orders.get(cmd.id)  o.
 query GetOrderCarrier { id: Order id  prefix: string }
 queryHandler GetOrderCarrierHandler(q: GetOrderCarrier): string { let o = Orders.get(q.id)  return q.prefix + o.carrier }
 
-api SalesApi with scaffoldApi(of: Sales) {
+api SalesApi with routes(of: Sales) {
   route POST "/orders/{id}/dispatch" send Ordering.ShipOrder        // id from the path, carrier from the body
   route GET  "/orders/{id}/carrier"  send Ordering.GetOrderCarrier  // id from the path, prefix from the query string
 }
@@ -175,7 +175,7 @@ The route is refused when:
 - a path placeholder names no field of the record (`loom.route-send-placeholder`);
 - no handler, or more than one, takes the record (`loom.route-send-handler`).
 
-A workflow whose `create` takes its parameters positionally catches an implicit `Start<W>` record built from them. A route sends it at the workflow's command route path, which the workflow's command route answers; `scaffoldApi` writes it for every such workflow:
+A workflow whose `create` takes its parameters positionally catches an implicit `Start<W>` record built from them. A route sends it at the workflow's command route path, which the workflow's command route answers; `routes` writes it for every such workflow:
 
 ```ddd
 workflow Ship { orderId: Order id  create(orderId: Order id) { orderId := orderId } }
@@ -190,7 +190,7 @@ A route at any other path to a record a workflow `create` catches starts that wo
 command OpenTab { acct: Account id, n: int }
 workflow Tab { create(cmd: OpenTab): int { send Credit { acct: cmd.acct, n: cmd.n }  return cmd.n * 10 } }
 
-api BankApi with scaffoldApi(of: Bank) { route POST "/tabs" send Ledger.OpenTab }
+api BankApi with routes(of: Bank) { route POST "/tabs" send Ledger.OpenTab }
 ```
 
 ```ts
@@ -213,7 +213,7 @@ An optional **binding block** after the record takes named fields from elsewhere
 command StripeEvent { payload: bytes(max: 64)  signature: string }
 commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature extern { requires true }
 
-api BillingApi with scaffoldApi(of: Billing) {
+api BillingApi with routes(of: Billing) {
   httpStatus InvalidSignature -> 401
   route POST "/hooks/stripe" send Billing.StripeEvent { payload: raw body, signature: header "Stripe-Signature" }
 }
@@ -258,10 +258,10 @@ On node the entry exists for a routed handler. A handler whose result is an expe
 
 A deployable mounts an api's routes only if it `serves:` that api — hosting a context never mounts its routes on its own. Every route of an api carries the api's name as its OpenAPI tag, and declares exactly the error statuses its handler can answer: `400` and `415` where it reads a JSON body, `404` where its body loads a row, `403` where a `requires` gate guards it, `409` where it reads `If-Match`, refuses an operation in the wrong state or deletes a referenced row, `422` where it parses a request part or runs a command. A route that takes no parameter (`operation confirm()`) reads no body and accepts any request, whatever its content type.
 
-A deployable must host what it serves. Serving an api whose `scaffoldApi(of: …)` subdomain has **none** of its contexts in the deployable's `contexts:`, or one of whose explicit routes targets a context the deployable does not host, is refused with **`loom.serves-context-unhosted`**: that surface would not be mounted. Hosting **some** of the subdomain's contexts is fine — one api can be split across deployables, each serving the hosted part:
+A deployable must host what it serves. Serving an api whose `routes(of: …)` subdomain has **none** of its contexts in the deployable's `contexts:`, or one of whose explicit routes targets a context the deployable does not host, is refused with **`loom.serves-context-unhosted`**: that surface would not be mounted. Hosting **some** of the subdomain's contexts is fine — one api can be split across deployables, each serving the hosted part:
 
 ```ddd
-api OrdersApi with scaffoldApi(of: Sales)      // Sales = { Ordering, Shipping }
+api OrdersApi with routes(of: Sales)      // Sales = { Ordering, Shipping }
 deployable ordersSvc { platform: node  contexts: [Ordering]  serves: OrdersApi  … }  // ok
 deployable shipSvc   { platform: node  contexts: [Shipping]  serves: OrdersApi  … }  // ok
 deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi  … }  // loom.serves-context-unhosted
@@ -270,8 +270,8 @@ deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi  
 A deployable mounts each method and path once. Two routes it serves with the same method and path (path parameters compare by position) are refused with **`loom.serves-route-duplicate`**, one diagnostic per pair of apis naming every shared route; serving two apis that scaffold the same subdomain is the usual way to get there:
 
 ```ddd
-api A with scaffoldApi(of: Sales)
-api B with scaffoldApi(of: Sales)
+api A with routes(of: Sales)
+api B with routes(of: Sales)
 deployable ordersSvc { platform: node  contexts: [Ordering]  serves: [A, B]  … }  // loom.serves-route-duplicate
 ```
 
@@ -413,7 +413,7 @@ Table names starting with `_` belong to the generated runtime — its outbox, in
 
 ```ddd
 context Billing {
-  aggregate _Ledger with crudish { label: string }   // table `_ledgers`
+  aggregate _Ledger with crud { label: string }   // table `_ledgers`
 }
 resource billingState { for: Billing, kind: state, use: primary, tablePrefix: "_b" }
 ```

@@ -33,7 +33,7 @@ system ZO {
   subdomain S {
     context C {
       valueObject Outer { a: Code  b: Code }
-      aggregate Thing with crudish { spec: Outer }
+      aggregate Thing with crud { spec: Outer }
       repository R for Thing { }
     }
   }
@@ -94,11 +94,11 @@ describe("a value object nested in another is declared before its user", () => {
 system FeEnum {
   subdomain S1 { context Owner {
     published enum Grade { A, B }
-    aggregate Home with crudish { g: Grade }
+    aggregate Home with crud { g: Grade }
     repository RH for Home { }
   } }
   subdomain S2 { context Consumer {
-    aggregate Away with crudish { g: Owner.Grade }
+    aggregate Away with crud { g: Owner.Grade }
     repository RA for Away { }
   } }
   ui U with scaffold(subdomains: [S1, S2]) { }

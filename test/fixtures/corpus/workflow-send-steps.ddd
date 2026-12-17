@@ -13,10 +13,10 @@
 // raised it has committed: a rolled-back block leaves no `Entry` behind.
 system WorkflowSendSteps {
   subdomain Bank {
-    context Ledger with scaffoldHandlers {
+    context Ledger with handlers {
       event Credited { acct: Account id, n: int }
 
-      aggregate Account with crudish {
+      aggregate Account with crud {
         name: string
         bal: int
         last: int
@@ -43,7 +43,7 @@ system WorkflowSendSteps {
       }
       repository Accounts for Account { }
 
-      aggregate Entry with crudish { n: int }
+      aggregate Entry with crud { n: int }
       repository Entries for Entry { }
 
       workflow Noter {
@@ -184,7 +184,7 @@ system WorkflowSendSteps {
     }
   }
 
-  api BankApi with scaffoldApi(of: Bank) {
+  api BankApi with routes(of: Bank) {
     httpStatus Short -> 409
     httpStatus Overdrawn -> 409
   }

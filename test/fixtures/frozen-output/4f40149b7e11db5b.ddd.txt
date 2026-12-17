@@ -1,8 +1,8 @@
 
 system S {
   subdomain Notes {
-    context NotesCtx with scaffoldHandlers {
-      aggregate Note with crudish {
+    context NotesCtx with handlers {
+      aggregate Note with crud {
         title: string
         archived: bool
         operation archive() { archived := true }
@@ -10,7 +10,7 @@ system S {
       repository Notes for Note { }
     }
   }
-  api NotesApi with scaffoldApi(of: Notes)
+  api NotesApi with routes(of: Notes)
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   deployable api { platform: node  contexts: [NotesCtx]  dataSources: [notesState]  serves: NotesApi  port: 3000 }

@@ -41,13 +41,13 @@ system SalesSystem {
   }
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer with crudish {
+      aggregate Customer with crud {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
@@ -55,14 +55,14 @@ system SalesSystem {
         derived display: string = name
       }
 
-      aggregate Product with crudish {
+      aggregate Product with crud {
         sku: string
         price: Money
         invariant skuMustUseUppercaseLettersDigitsAndDashes: sku.matches("^[A-Z0-9][A-Z0-9-]{0,31}$")
         derived display: string = sku
       }
 
-      aggregate Order with crudish {
+      aggregate Order with crud {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -143,7 +143,7 @@ system SalesSystem {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   deployable api {
     platform: node
     contexts: [Sales]

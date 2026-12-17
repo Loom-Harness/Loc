@@ -59,11 +59,11 @@ function elixirSystem(members: string): string {
   return `
 system S {
   subdomain Sales {
-    context Selling with scaffoldHandlers {
+    context Selling with handlers {
 ${members}
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A with routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Selling, kind: state, use: pg }
   deployable d {

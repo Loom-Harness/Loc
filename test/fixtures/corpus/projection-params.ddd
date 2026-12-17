@@ -14,12 +14,12 @@
 //     the coercions Phoenix delivers as strings.
 system ProjectionParamsSys {
   subdomain Matching {
-    context Runs with scaffoldHandlers {
-      aggregate Run with crudish {
+    context Runs with handlers {
+      aggregate Run with crud {
         label: string
       }
 
-      aggregate MatchResult with crudish {
+      aggregate MatchResult with crud {
         run: Run id
         provider: string
         score: decimal
@@ -61,7 +61,7 @@ system ProjectionParamsSys {
     }
   }
 
-  api RunsApi with scaffoldApi(of: Matching)
+  api RunsApi with routes(of: Matching)
 
   storage pg { type: postgres }
   resource runsState { for: Runs, kind: state, use: pg }

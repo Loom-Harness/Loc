@@ -19,8 +19,8 @@
 
 system BootSmoke {
   subdomain Catalog {
-    context Sales with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Sales with handlers {
+      aggregate Product with crud {
         sku: string
         price: Money
         invariant sku.length > 0
@@ -30,11 +30,11 @@ system BootSmoke {
         }
       }
 
-      aggregate Notice with crudish {
+      aggregate Notice with crud {
         sku: string
       }
 
-      aggregate Beat with crudish {
+      aggregate Beat with crud {
         source: string
         at: datetime
       }
@@ -65,7 +65,7 @@ system BootSmoke {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Catalog)
+  api SalesApi with routes(of: Catalog)
 
   storage primarySql { type: postgres }
   storage bus { type: redis }

@@ -3,8 +3,8 @@
 system SimpleAuth {
   user { id: guid  role: string }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tickets with handlers {
+      aggregate Ticket with crud {
         subject: string
         open: bool
         operation close() {
@@ -43,7 +43,7 @@ system SimpleAuth {
       // (`AUTHZ_LADDERS`) must see it refused for a non-agent principal, on
       // the generic route as on the named `close()` above.  Two spellings of
       // the same gate: a hand-written header `requires`, and the
-      // `crudish(requires: …)` policy.
+      // `crud(requires: …)` policy.
       policy AgentOnly(): bool = currentUser.role == "agent"
       aggregate Memo {
         body: string
@@ -53,7 +53,7 @@ system SimpleAuth {
         create(body: string) { body := body }
       }
       repository Memos for Memo { }
-      aggregate Note with crudish(requires: AgentOnly) {
+      aggregate Note with crud(requires: AgentOnly) {
         text: string
       }
       repository Notes for Note { }
@@ -77,7 +77,7 @@ system SimpleAuth {
       // after the SCOPED load, so a missing id and a row outside the read
       // scope (soft-deleted) answer 404 before it; a visible row answers its
       // 403.  No harness principal is an auditor.
-      aggregate Vault with crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Vault with crud(updateOnly: true), softDeletable, softDelete {
         label: string
         secret: string mask unless currentUser.role == "auditor"
         create(label: string, secret: string) {
@@ -90,7 +90,7 @@ system SimpleAuth {
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi with routes(of: Support)
   deployable d {
     platform: java
     contexts: [Tickets]

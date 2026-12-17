@@ -21,7 +21,7 @@ const CRUDISH = `
 system Cargo {
   subdomain Core {
     context Ships {
-      aggregate Ship with crudish {
+      aggregate Ship with crud {
         name: string
         st: string
       }
@@ -61,7 +61,7 @@ async function enriched(src: string) {
 }
 
 describe("params and lets shadow resource handles (D7)", () => {
-  it("a crudish create copying a param named like a resource is not a dropped body", async () => {
+  it("a crud create copying a param named like a resource is not a dropped body", async () => {
     const m = await enriched(CRUDISH);
     const diags = validateLoomModel(m);
     expect(diags.map((d) => d.code)).not.toContain("loom.lifecycle-body-dropped");

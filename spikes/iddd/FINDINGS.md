@@ -100,7 +100,7 @@ Non-FITS guards:
 | `product/release/Release.java`: `assertArgumentEquals(productId(), aBacklogItem.productId(), "Must have same products.");` | WORKAROUND | cross-aggregate rule as a workflow precondition; the raw operation route bypasses it |
 | `product/sprint/Sprint.java`: `assertArgumentEquals(productId(), aBacklogItem.productId(), "Must have same products.");` | WORKAROUND | cross-aggregate rule as a workflow precondition; the raw operation route bypasses it |
 
-"Raw operation route bypasses it" is checked, not assumed. `api AgilePMApi with scaffoldApi(of: AgilePM)` serves `POST /api/backlog_items/{id}/commit_to` (`agile-pm-api/backlogItem.routes.ts`, route `commitToBacklogItem`). That route loads, calls `commitTo`, and saves. It never loads the Sprint and never checks the product. Reference admission only proves the sprint is in the caller's tenant. Making the operation `private` is refused (`loom.workflow-private-operation`: "'BacklogItem.commitTo' is private.  Workflows can only call public operations."), so a workflow-only operation cannot be written.
+"Raw operation route bypasses it" is checked, not assumed. `api AgilePMApi with routes(of: AgilePM)` serves `POST /api/backlog_items/{id}/commit_to` (`agile-pm-api/backlogItem.routes.ts`, route `commitToBacklogItem`). That route loads, calls `commitTo`, and saves. It never loads the Sprint and never checks the product. Reference admission only proves the sprint is in the caller's tenant. Making the operation `private` is refused (`loom.workflow-private-operation`: "'BacklogItem.commitTo' is private.  Workflows can only call public operations."), so a workflow-only operation cannot be written.
 
 ### Structural and behavioural elements (41)
 
@@ -274,7 +274,7 @@ The current `model.ddd` (the translation is preserved in `translation/model.ddd`
 5. **Fidelity fixes found while reviewing** (applied to both models): `unique (name)` on Tenant (from `iam.sql`), and `Set` semantics for `Product`/`Release`/`Sprint` backlog parts.
 
 Considered and rejected:
-- `crudish` / `scaffoldHandlers`: a generic `update` would bypass every lifecycle rule, and upstream has no CRUD.
+- `crud` / `handlers`: a generic `update` would bypass every lifecycle rule, and upstream has no CRUD.
 - `scaffold` pages: no UI in scope.
 - Command/query records: `api from` already derives request records, and records would add lines without adding rules.
 - Replacing Identity's Role/Group with claims: out of the coordinator's "not IdP modelling" brief, and `roles { }` is not shipped.

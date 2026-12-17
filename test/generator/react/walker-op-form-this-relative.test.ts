@@ -10,7 +10,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
   system S {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales with handlers {
         aggregate Order {
           customerId: string
           note:       string
@@ -20,7 +20,7 @@ const SRC = `
         repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     ui WebApp {
       api Sales: SalesApi
       component OrderPanel(order: Order) {
@@ -60,7 +60,7 @@ describe("this-relative op-form seeding (mantine)", () => {
   const LAMBDA_SRC = `
     system S {
       subdomain Sales {
-        context Sales with scaffoldHandlers {
+        context Sales with handlers {
           aggregate Order {
             customerId: string
             note:       string
@@ -70,7 +70,7 @@ describe("this-relative op-form seeding (mantine)", () => {
           repository Orders for Order { }
         }
       }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi with routes(of: Sales)
       ui WebApp {
         api Sales: SalesApi
         page OrderConsole(id: Order id) {

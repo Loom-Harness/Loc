@@ -5,7 +5,7 @@
 // Everything is ship-once via the _seed marker table.
 system SeedSys {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
+    context Catalog with handlers {
       enum Tier { Free, Pro }
 
       valueObject Price {
@@ -50,7 +50,7 @@ system SeedSys {
     }
   }
 
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi with routes(of: Catalog)
 
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }

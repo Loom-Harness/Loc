@@ -23,7 +23,7 @@ import { parseString } from "../_helpers/index.js";
 const sys = (members: string) => `
   system S { subdomain M { context C {
     event Filed { claimId: Claim id, at: datetime }
-    aggregate Claim with crudish {
+    aggregate Claim with crud {
       reference: string
       note: string
       operation retag(r: string) { reference := r }

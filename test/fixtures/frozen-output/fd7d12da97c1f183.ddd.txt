@@ -1,7 +1,7 @@
 
 system Fl {
   subdomain S { context C {
-    aggregate Thing with crudish { name: string }
+    aggregate Thing with crud { name: string }
     repository Things for Thing { }
   } }
   ui App {

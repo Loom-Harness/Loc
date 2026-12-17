@@ -17,8 +17,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SYSTEM = (pageBody: string) => `
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Sales with handlers {
+        aggregate Order with crud {
           status: string
           qty: int
           invariant qtyPositive: qty > 0
@@ -26,7 +26,7 @@ const SYSTEM = (pageBody: string) => `
         repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     ui Web with scaffold(subdomains: [Sales]) {
       api Sales: SalesApi
       page Home { route: "/" body: ${pageBody} }

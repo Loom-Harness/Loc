@@ -15,11 +15,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system Shelf {
   subdomain S {
-    context Store with scaffoldHandlers {
-      aggregate Doc shape: document with crudish(updateOnly: true), softDeletable, softDelete {
+    context Store with handlers {
+      aggregate Doc shape: document with crud(updateOnly: true), softDeletable, softDelete {
         label: string
       }
-      aggregate Emb shape: embedded with crudish {
+      aggregate Emb shape: embedded with crud {
         label: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -37,7 +37,7 @@ system Shelf {
         return r
       }
     }
-    context Ledger with scaffoldHandlers {
+    context Ledger with handlers {
       event Opened { entry: Entry id, label: string }
       aggregate Entry persistedAs: eventLog {
         label: string
@@ -52,7 +52,7 @@ system Shelf {
       }
     }
   }
-  api ShelfApi with scaffoldApi(of: S)
+  api ShelfApi with routes(of: S)
   storage pg { type: postgres }
   resource st { for: Store, kind: state, use: pg }
   resource ev { for: Ledger, kind: eventLog, use: pg }

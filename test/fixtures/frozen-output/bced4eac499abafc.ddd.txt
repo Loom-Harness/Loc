@@ -2,7 +2,7 @@ system Fixture {
   user { name: string  role: string }
   subdomain Fixture {
 
-  context Sales with scaffoldHandlers {
+  context Sales with handlers {
     aggregate Customer {
       active: bool
       region: string
@@ -17,7 +17,7 @@ system Fixture {
   }
 
   }
-  api FixtureApi with scaffoldApi(of: Fixture)
+  api FixtureApi with routes(of: Fixture)
   storage pg { type: postgres }
   resource SalesState { for: Sales, kind: state, use: pg }
   deployable app {

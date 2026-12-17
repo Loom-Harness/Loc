@@ -26,14 +26,14 @@ function system(paramType: string): string {
   return `
 system Acme {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string  status: string }
+    context Orders with handlers {
+      aggregate Order with crud { code: string  status: string }
       repository Orders for Order { }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish { orderCode: string  status: string }
+      aggregate Shipment with crud { orderCode: string  status: string }
       repository Shipments for Shipment { }
       workflow fulfil {
         create(orderId: ${paramType}) {
@@ -43,7 +43,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi with routes(of: Sales)
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }

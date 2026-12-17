@@ -1,4 +1,4 @@
-// `crudish` — validates the macro mechanism supports compile-time
+// `crud` — validates the macro mechanism supports compile-time
 // inspection of the host aggregate's fields and statement-tree
 // construction.  This was the open design question from the
 // conversation: can a macro read `target.fields`, filter to user-
@@ -35,12 +35,12 @@ function findAggregate(model: Model, name: string): Aggregate {
   throw new Error(`aggregate ${name} not found`);
 }
 
-describe("crudish stdlib macro", () => {
+describe("crud stdlib macro", () => {
   it("adds an update operation with one parameter per user field", async () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with crudish {
+          aggregate Order with crud {
             subject: string
             amount: decimal
           }
@@ -59,7 +59,7 @@ describe("crudish stdlib macro", () => {
     const { model } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with crudish {
+          aggregate Order with crud {
             subject: string
             amount: decimal
           }
@@ -81,7 +81,7 @@ describe("crudish stdlib macro", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with auditable, crudish {
+          aggregate Order with auditable, crud {
             subject: string
             amount: decimal
           }
@@ -113,7 +113,7 @@ describe("crudish stdlib macro", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with crudish {
+          aggregate Order with crud {
             subject: string
             ${modifier === "managed" ? `frozenAt` : modifier === "internal" ? `flag` : `slug`}: ${ty} ${modifier}
           }
@@ -138,7 +138,7 @@ describe("crudish stdlib macro", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with crudish {
+          aggregate Order with crud {
             subject: string
             rev: int token
           }
@@ -159,7 +159,7 @@ describe("crudish stdlib macro", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Account with crudish {
+          aggregate Account with crud {
             handle: string
             passwordHash: string secret
           }
@@ -176,7 +176,7 @@ describe("crudish stdlib macro", () => {
     const { model } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Empty with crudish { }
+          aggregate Empty with crud { }
         }}
       `),
     );
@@ -187,14 +187,14 @@ describe("crudish stdlib macro", () => {
   });
 });
 
-describe("crudish create/destroy lifecycle", () => {
+describe("crud create/destroy lifecycle", () => {
   it("emits a canonical create whose params include immutable fields", async () => {
     // `slug` is immutable: excluded from `update` (above) but settable
     // at creation, so it belongs on the create surface.
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with crudish {
+          aggregate Order with crud {
             subject: string
             slug: string immutable
           }
@@ -217,7 +217,7 @@ describe("crudish create/destroy lifecycle", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with crudish { subject: string }
+          aggregate Order with crud { subject: string }
         }}
       `),
     );
@@ -234,7 +234,7 @@ describe("crudish create/destroy lifecycle", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with crudish(updateOnly: true) { subject: string }
+          aggregate Order with crud(updateOnly: true) { subject: string }
         }}
       `),
     );
@@ -246,13 +246,13 @@ describe("crudish create/destroy lifecycle", () => {
   });
 });
 
-describe("crudish via IR lowering", () => {
+describe("crud via IR lowering", () => {
   it("lowered AggregateIR contains the update operation", async () => {
     const { buildLoomModel } = await import("../_helpers/ir.js");
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Order with crudish {
+          aggregate Order with crud {
             subject: string
             amount: decimal
           }
@@ -297,7 +297,7 @@ describe("crudish via IR lowering", () => {
     const { errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Item with crudish {
+          aggregate Item with crud {
             name: string
             count = 0
           }

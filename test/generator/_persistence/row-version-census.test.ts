@@ -59,16 +59,16 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
     : "";
   return `system P {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Doc with crudish {
+    context C with handlers {
+      aggregate Doc with crud {
         title: string${v("int immutable = 1")}
       }
-      aggregate Art shape: document, with crudish {
+      aggregate Art shape: document, with crud {
         title: string${v("string")}
         contains secs: Sec[]
         entity Sec { h: string }
       }
-      aggregate Ord shape: embedded, with crudish {
+      aggregate Ord shape: embedded, with crud {
         customer: string${v("decimal")}
         contains lines: Line[]
         entity Line { sku: string }
@@ -78,7 +78,7 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
       repository Ords for Ord { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui Web with scaffold(subdomains: [S]) { ${webFramework} }

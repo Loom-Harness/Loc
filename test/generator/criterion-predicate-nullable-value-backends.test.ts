@@ -31,8 +31,8 @@ system X {
   auth { enforcement: opt, oidc { issuer: env("I") clientId: env("C") } }
   subdomain S { context C {
     valueObject Price { amount: decimal  currency: string }
-    aggregate Technician with crudish { fullName: string  derived display: string = fullName }
-    aggregate WorkOrder with crudish { technicianId: Technician id?  priority: int  cost: Price  derived display: string = "wo" }
+    aggregate Technician with crud { fullName: string  derived display: string = fullName }
+    aggregate WorkOrder with crud { technicianId: Technician id?  priority: int  cost: Price  derived display: string = "wo" }
     repository Technicians for Technician
     repository WorkOrders for WorkOrder
     criterion Mine of WorkOrder = this.technicianId == currentUser.technicianId

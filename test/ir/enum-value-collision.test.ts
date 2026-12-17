@@ -21,17 +21,17 @@ import { buildLoomModel } from "../_helpers/index.js";
 const SOURCE = (members: string): string => `
 system Shop {
   subdomain BillingDomain {
-    context Billing with scaffoldHandlers {
+    context Billing with handlers {
       enum OrderStatus   { Draft, Confirmed }
       enum InvoiceStatus { Draft, Issued, Paid }
-      aggregate Invoice with crudish {
+      aggregate Invoice with crud {
         status: InvoiceStatus = Draft
         label: string
 ${members}
       }
     }
   }
-  api BillingApi with scaffoldApi(of: BillingDomain)
+  api BillingApi with routes(of: BillingDomain)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
   deployable d { platform: node contexts: [Billing] dataSources: [st] serves: BillingApi port: 3000 }
@@ -63,7 +63,7 @@ describe("F-022 — bare enum value shared by two enums", () => {
   it("resolves a field default against the FIELD's enum, not the first declared", async () => {
     // `status: InvoiceStatus = Draft` — the only `Draft` in this model, and it
     // reaches the walk twice (the field default and the create-input default
-    // the `crudish` macro derives from it).  Both must name InvoiceStatus.
+    // the `crud` macro derives from it).  Both must name InvoiceStatus.
     expect(new Set(await enumRefsOf(""))).toEqual(new Set(["Draft@InvoiceStatus"]));
   });
 

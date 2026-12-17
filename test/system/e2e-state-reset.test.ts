@@ -40,14 +40,14 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (extra = "") => `
   system Shop {
     subdomain Sales {
-      context Orders with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Orders with handlers {
+        aggregate Order with crud {
           code: string
         }
         repository Orders for Order {}
       }
     }
-    api OrdersApi with scaffoldApi(of: Sales)
+    api OrdersApi with routes(of: Sales)
     storage pg { type: postgres }
     resource s { for: Orders, kind: state, use: pg }
     deployable d {
@@ -443,12 +443,12 @@ describe("the backend only registers the reset route when told to", () => {
       system Shop {
         user { id: string  role: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
-            aggregate Order with crudish { code: string }
+          context Orders with handlers {
+            aggregate Order with crud { code: string }
             repository Orders for Order {}
           }
         }
-        api OrdersApi with scaffoldApi(of: Sales)
+        api OrdersApi with routes(of: Sales)
         storage pg { type: postgres }
         resource s { for: Orders, kind: state, use: pg }
         deployable d {
@@ -608,15 +608,15 @@ describe("the reset re-applies seed data", () => {
   const SEEDED = (platform: string) => `
     system Shop {
       subdomain Sales {
-        context Orders with scaffoldHandlers {
-          aggregate Order with crudish { code: string }
+        context Orders with handlers {
+          aggregate Order with crud { code: string }
           repository Orders for Order {}
           seed default {
             Order { code: "SEEDED-1" }
           }
         }
       }
-      api OrdersApi with scaffoldApi(of: Sales)
+      api OrdersApi with routes(of: Sales)
       storage pg { type: postgres }
       resource s { for: Orders, kind: state, use: pg }
       deployable d {

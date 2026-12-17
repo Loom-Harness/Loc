@@ -8,12 +8,12 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const system = (route: string, of: string, use = "") => `
 system Shop {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish { status: string }
+    context Sales with handlers {
+      aggregate Order with crud { status: string }
       repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage primary { type: postgres }
   resource orderState { for: Sales, kind: state, use: primary }
   deployable svc { platform: node, contexts: [Sales], dataSources: [orderState], serves: [SalesApi], port: 3000 }
@@ -50,9 +50,9 @@ describe("a page read through an api operation", () => {
 const WRITE = (subject: string, route = "/orders/:id", state = "") => `
   error Failed { reason: string }
   system Shop {
-    api SalesApi with scaffoldApi(of: Sales) { httpStatus Failed -> 422 }
+    api SalesApi with routes(of: Sales) { httpStatus Failed -> 422 }
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering with handlers {
         aggregate Order {
           code: string
           operation placeOrder(): Order or Failed {
@@ -108,11 +108,11 @@ describe("a page write through an api operation", () => {
 
 const useSystem = (use: string, text: string) => `
 system Shop {
-  subdomain Sales { context Sales with scaffoldHandlers {
-    aggregate Order with crudish { status: string }
+  subdomain Sales { context Sales with handlers {
+    aggregate Order with crud { status: string }
     repository Orders for Order { }
   } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage primary { type: postgres }
   resource orderState { for: Sales, kind: state, use: primary }
   deployable svc { platform: node, contexts: [Sales], dataSources: [orderState], serves: [SalesApi], port: 3000 }

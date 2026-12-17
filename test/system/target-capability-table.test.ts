@@ -66,14 +66,14 @@ function uiTopology(framework: string, uiName: string): string {
 const uiWitness = (framework: string, body: string, contextExtra = "", aggMods = ""): string => `
 system W {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       enum Tier { Basic Gold }
       aggregate Customer ${aggMods}{ name: string  tier: Tier  spend: money }
       repository Customers for Customer { }
       ${contextExtra}
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {
@@ -117,7 +117,7 @@ const UI_WITNESSES: Readonly<Record<RefusableUiConstruct, (framework: string) =>
       fw,
       `QueryView { of: Sales.Customer.history(id), data: entries => Timeline(entries) }`,
       "",
-      "audited with crudish ",
+      "audited with crud ",
     ),
   "form:payload-array-param@workflow-form": (fw) =>
     ownedWitness(fw, {
@@ -174,13 +174,13 @@ function ownedWitness(framework: string, spec: OwnedSpec): string {
 system W {
   ${spec.auth ? "user { id: string  role: string }" : ""}
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate Customer { name: string  ${spec.aggBody ?? ""} }
       repository Customers for Customer { }
       ${spec.contextExtra ?? ""}
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {
@@ -271,12 +271,12 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
 const resourceWitness = (platform: string, storages: string, resources: string): string => `
 system W {
   subdomain Core {
-    context Main with scaffoldHandlers {
-      aggregate Thing with crudish { label: string }
+    context Main with handlers {
+      aggregate Thing with crud { label: string }
       repository Things for Thing { }
     }
   }
-  api MainApi with scaffoldApi(of: Core) { }
+  api MainApi with routes(of: Core) { }
   ${storages}
   ${resources}
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000 }
@@ -313,7 +313,7 @@ const maskSinkWitness = (platform: string, aggBody: string, ctxExtra = ""): stri
 system S {
   user { id: string  role: string }
   subdomain M { context C {
-    aggregate P with crudish {
+    aggregate P with crud {
       name: string
       ssn: string mask unless currentUser.role == "hr"
       ${aggBody}
@@ -334,7 +334,7 @@ system Bank {
   subdomain D {
     context Ledger {
       error Insufficient { needed: int }
-      aggregate Account with crudish {
+      aggregate Account with crud {
         balance: int
         operation withdraw(amt: int): int or Insufficient {
           balance := balance - amt
@@ -355,14 +355,14 @@ system Bank {
 const noteWitness = (platform: string, ops: string, auth = false): string => `
 system W {
   ${auth ? "user { id: guid  role: string }" : ""}
-  subdomain D { context Sales with scaffoldHandlers {
-    aggregate Note with crudish {
+  subdomain D { context Sales with handlers {
+    aggregate Note with crud {
       text: string
       ${ops}
     }
     repository Notes for Note
   } }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: A, port: 4000${auth ? ", auth: required" : ""} }
@@ -375,7 +375,7 @@ const BACKEND_WITNESSES: Readonly<Record<BackendConstruct, (platform: string) =>
   "stmt:requires@event-sourced-create": (platform) => `
 system W {
   subdomain Core {
-    context Main with scaffoldHandlers {
+    context Main with handlers {
       event Opened { thing: Thing id, label: string }
       aggregate Thing persistedAs: eventLog {
         label: string
@@ -388,7 +388,7 @@ system W {
       repository Things for Thing { }
     }
   }
-  api MainApi with scaffoldApi(of: Core) { }
+  api MainApi with routes(of: Core) { }
   user { id: string  role: string }
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
@@ -402,13 +402,13 @@ system W {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Main with scaffoldHandlers {
-      aggregate Ledger with tenantOwned, crudish {
+    context Main with handlers {
+      aggregate Ledger with tenantOwned, crud {
         label: string
         hits: int = 0
         operation touch() { hits := hits + 1 }
       }
-      aggregate Org with crudish { name: string  implements tenantRegistry }
+      aggregate Org with crud { name: string  implements tenantRegistry }
       criterion AnyLedger of Ledger = hits >= 0
       repository Ledgers for Ledger { }
       repository Orgs for Org { }
@@ -422,7 +422,7 @@ system W {
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api MainApi with scaffoldApi(of: Core)
+  api MainApi with routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
@@ -434,16 +434,16 @@ system W {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Main with scaffoldHandlers {
-      aggregate Org with crudish { name: string  implements tenantRegistry }
-      aggregate Doc with tenantOwned, shareable, crudish { title: string }
+    context Main with handlers {
+      aggregate Org with crud { name: string  implements tenantRegistry }
+      aggregate Doc with tenantOwned, shareable, crud { title: string }
       policy { allow share on Doc when currentUser.role == "manager" }
       repository Orgs for Org { }
       repository Docs for Doc { }
       policy { write Org requires currentUser.role == "admin" }
     }
   }
-  api MainApi with scaffoldApi(of: Core)
+  api MainApi with routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
@@ -455,20 +455,20 @@ system W {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Main with scaffoldHandlers {
+    context Main with handlers {
       event Opened { ledger: Ledger id }
       aggregate Ledger persistedAs: eventLog with tenantOwned {
         opened: bool
         create open() { emit Opened { ledger: id } }
         apply(e: Opened) { opened := true }
       }
-      aggregate Org with crudish { name: string }
+      aggregate Org with crud { name: string }
       repository Ledgers for Ledger { }
       repository Orgs for Org { }
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api MainApi with scaffoldApi(of: Core) { }
+  api MainApi with routes(of: Core) { }
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource es { for: Main, kind: eventLog, use: pg }
@@ -509,7 +509,7 @@ system W {
   "publish:event-sourced@broker-channel": (platform) => `
 system Bk {
   subdomain Core {
-    context Bookings with scaffoldHandlers {
+    context Bookings with handlers {
       event Booked { booking: Booking id, who: string }
       aggregate Booking persistedAs: eventLog {
         who: string
@@ -520,7 +520,7 @@ system Bk {
       channel Lifecycle { carries: Booked  delivery: queue  retention: work }
     }
   }
-  api BApi with scaffoldApi(of: Core)
+  api BApi with routes(of: Core)
   storage pg { type: postgres }
   storage bus { type: rabbitmq }
   resource log { for: Bookings, kind: eventLog, use: pg }
@@ -534,13 +534,13 @@ system W {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context A with scaffoldHandlers {
-      aggregate Org with crudish { name: string  implements tenantRegistry }
-      aggregate Doc with tenantOwned, shareable, crudish { title: string }
+    context A with handlers {
+      aggregate Org with crud { name: string  implements tenantRegistry }
+      aggregate Doc with tenantOwned, shareable, crud { title: string }
       repository Docs for Doc { }
       policy { write Org requires currentUser.role == "admin" }
     }
-    context B with scaffoldHandlers {
+    context B with handlers {
       projection DocCount {
         n: int
         from A.Doc as d
@@ -557,15 +557,15 @@ system W {
   "call:auth-required-api@resource": (platform) => `
 system S {
   user { id: string  role: string }
-  subdomain Net { context Orgs with scaffoldHandlers { aggregate Org with crudish { name: string }  repository Orgs for Org { } } }
-  subdomain Shop { context Sales with scaffoldHandlers {
-    aggregate Sale with crudish { label: string }
+  subdomain Net { context Orgs with handlers { aggregate Org with crud { name: string }  repository Orgs for Org { } } }
+  subdomain Shop { context Sales with handlers {
+    aggregate Sale with crud { label: string }
     repository Sales for Sale { }
     workflow record { create(org: Orgs.Org id, label: string) {
       let o = orgs.getOrgById(org)
       let s = Sale.create(label: o.name + ":" + label) } } } }
-  api NetApi with scaffoldApi(of: Net)
-  api ShopApi with scaffoldApi(of: Shop)
+  api NetApi with routes(of: Net)
+  api ShopApi with routes(of: Shop)
   storage pg { type: postgres }
   resource orgState { for: Orgs, kind: state, use: pg }
   resource saleState { for: Sales, kind: state, use: pg }
@@ -576,18 +576,18 @@ system S {
 `,
   "timer:broker-channel@deployable": (platform) => `
 system T {
-  subdomain Up { context Clock with scaffoldHandlers {
-    aggregate Run with crudish { label: string }
+  subdomain Up { context Clock with handlers {
+    aggregate Run with crud { label: string }
     repository Runs for Run { }
     published event Tick { run: Run id, at: datetime }
     channel Ticks { carries: Tick  delivery: queue  retention: work } } }
-  subdomain Down { context Billing with scaffoldHandlers {
-    aggregate Cut with crudish { at: datetime }
+  subdomain Down { context Billing with handlers {
+    aggregate Cut with crud { at: datetime }
     repository Cuts for Cut { }
     workflow OnTick { run: Clock.Run id
       create(t: Clock.Tick) by t.run { let c = Cut.create(at: t.at) } } } }
-  api ClockApi with scaffoldApi(of: Up)
-  api BillApi with scaffoldApi(of: Down)
+  api ClockApi with routes(of: Up)
+  api BillApi with routes(of: Down)
   storage pg { type: postgres }
   storage bus { type: kafka }
   resource clockState { for: Clock, kind: state, use: pg }
@@ -604,17 +604,17 @@ system R {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Main with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Invoice with tenantOwned, crudish { number: string }
-      aggregate Payment with tenantOwned, crudish { invoice: Invoice id  amount: int }
+    context Main with handlers {
+      aggregate Org with crud { name: string }
+      aggregate Invoice with tenantOwned, crud { number: string }
+      aggregate Payment with tenantOwned, crud { invoice: Invoice id  amount: int }
       repository Orgs for Org { }
       repository Invoices for Invoice { }
       repository Payments for Payment { }
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api MainApi with scaffoldApi(of: Core)
+  api MainApi with routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
@@ -626,17 +626,17 @@ system R {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Main with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Invoice with tenantOwned, crudish { number: string }
-      aggregate Payment shape: document with tenantOwned, crudish { invoice: Invoice id  amount: int }
+    context Main with handlers {
+      aggregate Org with crud { name: string }
+      aggregate Invoice with tenantOwned, crud { number: string }
+      aggregate Payment shape: document with tenantOwned, crud { invoice: Invoice id  amount: int }
       repository Orgs for Org { }
       repository Invoices for Invoice { }
       repository Payments for Payment { }
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api MainApi with scaffoldApi(of: Core)
+  api MainApi with routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
@@ -647,8 +647,8 @@ system F5 {
   user { id: guid  permissions: string[] }
   subdomain Core {
     permissions { pii }
-    context Books with scaffoldHandlers {
-      aggregate Driver with crudish {
+    context Books with handlers {
+      aggregate Driver with crud {
         name: string
         ssn: string mask unless currentUser.permissions.contains(permissions.pii)
         derived display: string = name + " / " + ssn
@@ -656,7 +656,7 @@ system F5 {
       repository Drivers for Driver { }
     }
   }
-  api BooksApi with scaffoldApi(of: Core)
+  api BooksApi with routes(of: Core)
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}  contexts: [Books]  dataSources: [booksState]  serves: BooksApi  port: 4000  auth: required }
@@ -665,15 +665,15 @@ system F5 {
   "criterion:reads-masked-field@context": (platform) => `
 system M {
   user { id: guid  role: string }
-  subdomain Core { context C with scaffoldHandlers {
-    aggregate Driver with crudish { name: string  ssn: string mask unless currentUser.role == "hr" }
+  subdomain Core { context C with handlers {
+    aggregate Driver with crud { name: string  ssn: string mask unless currentUser.role == "hr" }
     repository Drivers for Driver
     criterion BySsn(s: string) of Driver = this.ssn == s
     queryHandler GetDriverBySsn(s: string): Driver {
       if let d = Drivers.find(BySsn(s)) { return d } else { notFound }
     }
   } }
-  api A with scaffoldApi(of: Core)
+  api A with routes(of: Core)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
@@ -685,9 +685,9 @@ system M {
       "storage pg { type: postgres }",
       "resource st { for: Main, kind: state, use: pg }",
     ).replace(
-      "aggregate Thing with crudish { label: string }",
+      "aggregate Thing with crud { label: string }",
       `valueObject Tag { v: string }
-      aggregate Thing with crudish {
+      aggregate Thing with crud {
         label: string
         contains lines: Line[]
         entity Line { qty: int  tags: Tag[] }
@@ -706,10 +706,10 @@ system M {
       "storage pg { type: postgres }",
       "resource st { for: Main, kind: state, use: pg }",
     ).replace(
-      "aggregate Thing with crudish { label: string }",
+      "aggregate Thing with crud { label: string }",
       `valueObject Amount { value: int  invariant value >= 0 }
       valueObject Discount { cap: Amount }
-      aggregate Thing with crudish { label: string  discount: Discount }`,
+      aggregate Thing with crud { label: string  discount: Discount }`,
     ), // A mutating call whose `T or E` result is bound with `let` and matched.
   "call:bound-mutating@entry-body": (platform) =>
     ledgerWitness(
@@ -774,7 +774,7 @@ system M {
   // A reference collection read by an invariant.
   "invariant:unvalidated-shape@aggregate": (platform) => `
 system S {
-  subdomain Shop { context Shop with scaffoldHandlers {
+  subdomain Shop { context Shop with handlers {
     aggregate Order {
       label: string
       members: Member id[]
@@ -817,13 +817,13 @@ system S {
   "op:document-residue@aggregate": (platform) => `
 system Shop {
   subdomain Sales {
-    context Shop with scaffoldHandlers {
+    context Shop with handlers {
       valueObject Price {
         amount: int
         currency: string
         function caption(): string = currency
       }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document with crud {
         qty: int
         price: Price
         derived tag: string = price.caption()
@@ -842,8 +842,8 @@ system Shop {
   // A document aggregate's stamp computed from its own fields.
   "stamp:reads-aggregate@document": (platform) => `
 system P {
-  subdomain D { context Orders with scaffoldHandlers {
-    aggregate Order shape: document with crudish {
+  subdomain D { context Orders with handlers {
+    aggregate Order shape: document with crud {
       qty: int
       total: int managed
       function doubled(): int = qty * 2
@@ -851,7 +851,7 @@ system P {
     }
     repository Orders for Order
   } }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
@@ -859,13 +859,13 @@ system P {
   // A value object whose wire-model name is another value object's name.
   "names:python-wire-model@valueobject": (platform) => `
 system P {
-  subdomain D { context C with scaffoldHandlers {
+  subdomain D { context C with handlers {
     valueObject Base { a: int }
     valueObject BaseModel { b: int }
-    aggregate Holder with crudish { x: Base, y: BaseModel }
+    aggregate Holder with crud { x: Base, y: BaseModel }
     repository Holders for Holder
   } }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
@@ -873,11 +873,11 @@ system P {
   // An aggregate named like a library type the java units import.
   "names:java-library-type@aggregate": (platform) => `
 system P {
-  subdomain D { context C with scaffoldHandlers {
-    aggregate UUID with crudish { n: int }
+  subdomain D { context C with handlers {
+    aggregate UUID with crud { n: int }
     repository UUIDs for UUID
   } }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
@@ -886,7 +886,7 @@ system P {
   "stmt:non-event@event-sourced-command": (platform) => `
 system Bank {
   subdomain Core {
-    context Main with scaffoldHandlers {
+    context Main with handlers {
       event Credited { account: Account id, n: int }
       event Opened { account: Account id }
       aggregate Account persistedAs: eventLog {
@@ -900,7 +900,7 @@ system Bank {
       repository Accounts for Account { }
     }
   }
-  api MainApi with scaffoldApi(of: Core) { }
+  api MainApi with routes(of: Core) { }
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource es { for: Main, kind: eventLog, use: pg }
@@ -1088,7 +1088,7 @@ describe("loom.target-unsupported — the check reads the table, and every detec
           .flatMap((ctx) => BACKEND_DETECTORS[c](ctx, sys, d)),
       );
       // The witness's own use, plus the scaffolded command handlers the api's
-      // `scaffoldApi(of: <Subdomain>)` writes for its aggregate: each loads a held
+      // `routes(of: <Subdomain>)` writes for its aggregate: each loads a held
       // row and mutates it under the witness's `deny write`.
       const scaffoldedUses = c === "effect:mutate-held-row@command-body" ? 3 : 0;
       expect(uses.length, `${c}'s detector misses its witness`).toBe(1 + scaffoldedUses);

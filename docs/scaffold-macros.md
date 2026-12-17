@@ -1,4 +1,4 @@
-# Macros — `scaffold`, `crudish`, `softDelete`, `shareable`
+# Macros — `scaffold`, `crud`, `softDelete`, `shareable`
 
 Macros are compile-time `with <name>(...)` clauses that splice
 declarations into the host AST before lowering.  They expand to
@@ -10,7 +10,7 @@ The stdlib ships three families:
 - **Scaffolding** — `scaffold`, `scaffoldSubdomain`, `scaffoldContext`,
   `scaffoldAggregate`, `scaffoldWorkflow`.
   Synthesise UI pages from a domain.
-- **CRUDish** — `crudish`.  Adds a generated `create(...)` factory,
+- **CRUDish** — `crud`.  Adds a generated `create(...)` factory,
   `update(...)` operation, and `destroy {}` terminator to an aggregate.
 - **Cross-cutting capabilities** — `softDelete` /
   `softDeleteByDefault`.  Add soft-delete behaviour via
@@ -21,7 +21,7 @@ Macros are applied with `with <macro>(<args>)` on the host
 declaration:
 
 ```ddd
-aggregate Order with crudish {
+aggregate Order with crud {
   subject: string
   implements auditable               // builtin capability, not a macro
 }
@@ -52,7 +52,7 @@ per-element composers, which fan out to leaf macros.
 | `scaffoldAggregate(of: Agg)` | `ui` | A List page, a New (create-form) page, and a Detail page for `Agg`. |
 | `scaffoldWorkflow(of: W)` | `ui` | A Form page for workflow `W`. |
 
-| `scaffoldDashboard` | `context` | One singleton query-time `projection` per aggregate — a row count plus a sum per numeric/money field, aggregated in SQL. |
+| `dashboard` | `context` | One singleton query-time `projection` per aggregate — a row count plus a sum per numeric/money field, aggregated in SQL. |
 
 `scaffoldAggregate` and `scaffoldWorkflow` are the
 **leaves** — they don't invoke other macros.  Everything else is a
@@ -118,10 +118,10 @@ policy { read Ticket requires currentUser.role == "agent" }
   <%= if ((@current_user.role == "agent")) do %><.button phx-click={show_modal("ticket-op-assign-modal")} …>Assign</.button> … <% end %>
   ```
 
-### `scaffoldDashboard` — KPIs computed by the database
+### `dashboard` — KPIs computed by the database
 
 ```ddd
-context Orders with scaffoldDashboard {
+context Orders with dashboard {
   aggregate Order { code: string  total: money  lineCount: int  … }
 }
 ```
@@ -145,7 +145,7 @@ belongs in the database anyway — this emits one `SELECT` with
 
 **Why two macros.** A macro attaches to exactly one host, so the projection
 (`context`) and the page (`ui`) can't come from one — the same split as
-`scaffoldPaged` / `scaffoldPagedApi`. Both halves derive the projection name in
+`pagedHandler` / `pagedRoute`. Both halves derive the projection name in
 `_dashboard-shared.ts`, so a tile can't bind a projection the other didn't emit.
 
 Notes:
@@ -195,22 +195,22 @@ Notes:
   gate.)
 - Additive: a system that doesn't opt in keeps its welcome page unchanged.
 
-### `scaffoldPaged` / `scaffoldPagedApi` — a named read on the wire
+### `pagedHandler` / `pagedRoute` — a named read on the wire
 
 A `criterion` or `retrieval` is a domain declaration with no route of its own.
-This pair is how one reaches a client: `scaffoldPaged` (target `context`) emits
-a paged `queryHandler` over `Repo.all(<read>)`, and `scaffoldPagedApi` (target
+This pair is how one reaches a client: `pagedHandler` (target `context`) emits
+a paged `queryHandler` over `Repo.all(<read>)`, and `pagedRoute` (target
 `api`) emits the `GET /<plural>/projections/<read>` route bound to it. `of:` takes
 either kind, and the macro reads the argument's kind. Over a retrieval, the
 `sort:` is the page's default order. The handler takes one query record,
 `<Handler>Query`, whose fields are the read's params; they ride the query
 string beside `page` / `pageSize` / `sort` / `dir`, which a field may not
 shadow (`loom.paged-param-reserved`). `requires: <Policy>` (a parameterless
-function-form policy) gates the handler, the same rule as `crudish(requires:)`:
+function-form policy) gates the handler, the same rule as `crud(requires:)`:
 
 ```ddd
-context Projects with scaffoldPaged(of: TasksInProject, requires: Members) { … }
-api TasksApi with scaffoldApi(of: Core), scaffoldPagedApi(of: TasksInProject) { }
+context Projects with pagedHandler(of: TasksInProject, requires: Members) { … }
+api TasksApi with routes(of: Core), pagedRoute(of: TasksInProject) { }
 ```
 
 expands to (unfold ejects exactly this):
@@ -229,11 +229,11 @@ The generated route and repository code for every backend are in
 [language reference §22](language-reference/22-macros.md). The
 `ddd new --template crud` starter uses this pair for `TasksInProject`.
 
-### `scaffoldGet` / `scaffoldGetApi` — one row on the wire
+### `getHandler` / `getRoute` — one row on the wire
 
 The single-row twin of the pair above, and the route a repository `find`
-declaration gave before `find` was removed ([D-FINDDECL-REMOVED](decisions/D-FINDDECL-REMOVED.md)).  `scaffoldGet` (target `context`) emits a
-`queryHandler` that answers one row or 404; `scaffoldGetApi` (target `api`)
+declaration gave before `find` was removed ([D-FINDDECL-REMOVED](decisions/D-FINDDECL-REMOVED.md)).  `getHandler` (target `context`) emits a
+`queryHandler` that answers one row or 404; `getRoute` (target `api`)
 mounts it on the URL a find of the same name had — `GET /<aggs>/<read>`, its
 params on the query string — so a client of the find keeps its URL, query
 parameters, 200 body and 404.  `of:` is a `criterion` (its first match), or an
@@ -242,15 +242,15 @@ The aggregate's read gate (`policy { read Order requires … }`), which a find's
 route enforced, guards the handler the same way it guards every handler that
 reads the aggregate (it is not spliced into the expansion — enrichment puts it
 ahead of the body), and `requires: <Policy>` adds a gate after it, as it does on
-`scaffoldPaged`:
+`pagedHandler`:
 
 ```ddd
-context Shop with scaffoldGet(of: ByCode, requires: Clerks),
-                  scaffoldGet(of: Item, key: "sku") {
+context Shop with getHandler(of: ByCode, requires: Clerks),
+                  getHandler(of: Item, key: "sku") {
   criterion ByCode(code: string) of Order = this.code == code
   …
 }
-api ShopApi with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku") { }
+api ShopApi with routes(of: Sales), getRoute(of: ByCode), getRoute(of: Item, key: "sku") { }
 ```
 
 expands to (unfold ejects exactly this):
@@ -283,7 +283,7 @@ both on every backend (`scaffold-get-find` is the
 find original rewritten as a criterion; its golden was recorded from the finds), and
 `test/behavioral/scaffold-get-wire.test.ts` holds their wire goldens equal.
 
-A read `scaffoldGet` cannot express — one that widens the capability filters
+A read `getHandler` cannot express — one that widens the capability filters
 (`ignoring …`), or one over a `shape: document` / `persistedAs: eventLog`
 aggregate, which has no generated single-row handler read on every backend —
 is a hand-written routed `queryHandler`: `if let x = Orders.find(C(c)) ignoring
@@ -317,18 +317,18 @@ async (httpCtx) => {
 
 A context that ships an API carries the declared contract of that API as
 `response` / `command` / `query` records. This applies whether the context is
-exposed by a deployable's `contexts: [...]` or by `with scaffoldHandlers`. The records are the same ones
-`scaffoldHandlers` splices, and they are real source you can read with `unfold`
+exposed by a deployable's `contexts: [...]` or by `with handlers`. The records are the same ones
+`handlers` splices, and they are real source you can read with `unfold`
 or print:
 
 ```ddd
 subdomain Sales {
-  context Ordering with scaffoldHandlers {
+  context Ordering with handlers {
     aggregate Order { code: string  status: string  create(code: string, status: string) { … } }
     repository Orders for Order { }
   }
 }
-api SalesApi with scaffoldApi(of: Sales)
+api SalesApi with routes(of: Sales)
 ```
 
 The `Ordering` context gains:
@@ -359,7 +359,7 @@ same name wins over the spliced one.
 
 ### What an operation handler answers
 
-`scaffoldHandlers` writes one handler per public operation, and the handler
+`handlers` writes one handler per public operation, and the handler
 answers what the operation answers, so the route reads like the derived one:
 
 | the operation returns | the handler |
@@ -374,15 +374,15 @@ handler either: only its own route evaluates that gate. A name an authored
 declaration already holds (a `command ShipOrder` beside the scaffolded
 `ShipOrder` handler, an `OrderResponse` record) is refused with
 **`loom.scaffold-name-taken`**, which names both declarations: the scaffold emits
-nothing under that name and `scaffoldApi` no route to it, so rename the authored
+nothing under that name and `routes` no route to it, so rename the authored
 one. A route the api's author wrote owns its slot — the scaffold leaves the slot
 alone and mounts no second route on it.
 
 ### On a frozen backend
 
 The macros print the same source on every host. A frozen backend takes no new
-rendering, so it emits neither the routes `scaffoldApi(of: S)` writes nor the
-handlers `scaffoldHandlers` writes: it serves subdomain `S` through its derived
+rendering, so it emits neither the routes `routes(of: S)` writes nor the
+handlers `handlers` writes: it serves subdomain `S` through its derived
 surface (`src/ir/plan/frozen-scaffold.ts`, read by
 `src/system/deployable-view.ts`). Two things stay: a route the api's author
 wrote, and a scaffolded handler whose record an authored body `send`s. The
@@ -393,8 +393,8 @@ refused there.
 
 ### The history and projection reads
 
-`scaffoldHandlers` also writes the history and folded-projection reads as
-ordinary query handlers, and `scaffoldApi` routes them at the paths the derived
+`handlers` also writes the history and folded-projection reads as
+ordinary query handlers, and `routes` routes them at the paths the derived
 surface serves them on, so the explicit route owns the slot:
 
 ```ddd
@@ -441,7 +441,7 @@ export async function dispatchGetOrderHistoryQuery(db, events, query: GetOrderHi
 ### The event-stream read
 
 For every event-sourced aggregate (`persistedAs: eventLog`) that folds an
-event, `scaffoldHandlers` writes the stream read and `scaffoldApi` routes it at
+event, `handlers` writes the stream read and `routes` routes it at
 `/<collection>/{id}/events`:
 
 ```ddd
@@ -531,15 +531,15 @@ not rewrite.  Both rungs, and where they sit on the path from all-scaffold
 to all-custom, are walked in
 [`customization-gradient.md`](customization-gradient.md).
 
-## `crudish`
+## `crud`
 
-`with crudish` on an aggregate adds a generated `create(...)` factory,
+`with crud` on an aggregate adds a generated `create(...)` factory,
 an `update(...)` operation, and a `destroy {}` destructor — each with
 one parameter per writable user field, and a body that assigns each
 parameter to the matching field.
 
 ```ddd
-aggregate Order with crudish {
+aggregate Order with crud {
   subject: string
   total: decimal
 }
@@ -568,8 +568,8 @@ aggregate Order {
 
 These surface on a backend as the `POST` (create), `POST /{id}/update`,
 and `DELETE` routes — alongside the `GET /{id}` and `findAll` the
-repository always emits.  A `repository` without `crudish` gets only
-the read side (`get` + `all`); `crudish` is what adds the
+repository always emits.  A `repository` without `crud` gets only
+the read side (`get` + `all`); `crud` is what adds the
 write side.
 
 Which fields become parameters is decided per-surface (see the access
@@ -608,7 +608,7 @@ not a full replacement: a key the body leaves out keeps the stored value,
 value sets the field.
 
 ```ddd
-aggregate Memo with crudish {
+aggregate Memo with crud {
   title: string
   note: string?
 }
@@ -641,38 +641,38 @@ aggregate.Update((command.PatchedKeys.Contains("title") ? command.Title : aggreg
 
 The rule is the operation's shape, not the macro: an `update` whose body only
 assigns each parameter to the same-named field is a merge patch, so the
-`crudish` update keeps it after `unfold`, and a hand-written `update` of that
+`crud` update keeps it after `unfold`, and a hand-written `update` of that
 shape gets it too. Every other operation is a command whose required
 parameters are required. A rule the request validates (an `invariant` over the
 update's fields) is checked there only when the patch carries every field it
 reads; otherwise the operation judges the merged state.
 
-A route that reaches a handler (`api X with scaffoldApi(of: S)` with
-`context … with scaffoldHandlers`) answers the same way, decided by the
+A route that reaches a handler (`api X with routes(of: S)` with
+`context … with handlers`) answers the same way, decided by the
 request record the handler takes: the body is the derived route's own request
 (`Create<Agg>Request`, `<Op><Agg>Request`) with its field rules and its NUL-byte
 refusal, and a handler that passes the update record's fields to the merge-patch
 `update` takes the patch too. A handler that reads the record any other way
 keeps every field required.
 
-Pass `with crudish(updateOnly: true)` to emit only `update` — no
+Pass `with crud(updateOnly: true)` to emit only `update` — no
 canonical `create`/`destroy`.  Use it when another macro owns the
-create/delete lifecycle, e.g. `with crudish(updateOnly: true),
+create/delete lifecycle, e.g. `with crud(updateOnly: true),
 softDeletable` leaves the soft-delete terminator uncontested.
 
-### `crudish` delete under `softDeletable` — `loom.crudish-hard-delete`
+### `crud` delete under `softDeletable` — `loom.crud-hard-delete`
 
 `softDeletable` is a pure mixin: it adds `isDeleted`/`deletedAt` and the
 `!this.isDeleted` read filter, and **no operation**. It does not change what
-`crudish`'s `destroy` does, so on a `with softDeletable, crudish` aggregate
+`crud`'s `destroy` does, so on a `with softDeletable, crud` aggregate
 `DELETE /{id}` is still a **hard delete** on every backend: the row is gone,
 not flagged. This is deliberate. A capability never rewrites another macro's
 operation, and a physical delete (an admin purge, an erasure request) is a
-legitimate thing to keep. Loom raises the advisory `loom.crudish-hard-delete`
+legitimate thing to keep. Loom raises the advisory `loom.crud-hard-delete`
 (a `Suggestions:` hint, never an error) so the shape is not a surprise:
 
 ```ddd
-aggregate Account with softDeletable, crudish { number: string }
+aggregate Account with softDeletable, crud { number: string }
 // DELETE /accounts/{id}  →  DELETE FROM accounts WHERE id = $1   (row removed)
 ```
 
@@ -680,7 +680,7 @@ To make soft delete the only way out, drop the canonical destroy and add the
 operations:
 
 ```ddd
-aggregate Account with crudish(updateOnly: true), softDeletable, softDelete {
+aggregate Account with crud(updateOnly: true), softDeletable, softDelete {
   number: string
   create(number: string) { number := number }
 }
@@ -691,9 +691,9 @@ aggregate Account with crudish(updateOnly: true), softDeletable, softDelete {
 ### `requires:` — gating the emitted members
 
 An aggregate `create` / `destroy` has **no header `requires` clause**:
-its gate is a body STATEMENT, and under `with crudish` the body belongs
+its gate is a body STATEMENT, and under `with crud` the body belongs
 to the macro.  So under `auth { enforcement: denyByDefault }` a bare
-`with crudish` cannot validate — three `loom.default-deny-ungated`
+`with crud` cannot validate — three `loom.default-deny-ungated`
 errors on members you have no surface to edit.
 
 Name the gate once as a function-form [`policy`](auth.md) and hand it to
@@ -703,7 +703,7 @@ the macro:
 policy CatalogManager(): bool =
   currentUser.permissions.contains(permissions.catalogManage)
 
-aggregate Product with crudish(requires: CatalogManager) {
+aggregate Product with crud(requires: CatalogManager) {
   sku: string
 
   // A hand-written member still carries its own gate, as always.
@@ -751,9 +751,9 @@ and this parameter rather than a member you cannot edit:
 ```
 denyByDefault: 'Product.create' is reachable on an 'auth: required'
 deployable but declares no `requires` gate.  Its body comes from
-`with crudish(...)`, so there is no member here to add one to — name the
+`with crud(...)`, so there is no member here to add one to — name the
 gate as a `policy` and hand it to the macro
-(`with crudish(requires: <Policy>)`), or drop `with crudish` and
+(`with crud(requires: <Policy>)`), or drop `with crud` and
 hand-write the member with its own `requires`.
 ```
 
@@ -834,7 +834,7 @@ unfiltered.
 
 Both emitted operations are public commands with macro-owned bodies, so
 they carry the same [`requires:`](#requires--gating-the-emitted-members)
-parameter `crudish` does — without it, `softDelete` cannot validate
+parameter `crud` does — without it, `softDelete` cannot validate
 under `enforcement: denyByDefault`:
 
 ```ddd
@@ -937,6 +937,6 @@ badly is a printer bug — fix it there, not in the macro.
 - [`page-metamodel.md`](page-metamodel.md) — the page DSL the
   scaffold macros emit.
 - [`language.md`](language.md) — the `with <macro>(...)` clause and
-  access modifiers consulted by `crudish`.
+  access modifiers consulted by `crud`.
 - [`technical.md`](technical.md) — phase ② macro expansion and how
   it sits relative to scope/link and lowering.

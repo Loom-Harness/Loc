@@ -1,4 +1,4 @@
-// `scaffoldHandlers` serves a permission query for every public operation
+// `handlers` serves a permission query for every public operation
 // whose gates read no parameter:
 //
 //   payload CanResult { allowed: bool }
@@ -8,13 +8,13 @@
 //     return CanResult { allowed: can o.close() }
 //   }
 //
-// and `scaffoldApi` sends it at `GET /tickets/{id}/can_close`, the slot the
+// and `routes` sends it at `GET /tickets/{id}/can_close`, the slot the
 // derived probe would serve.  `reassign(to)` reads its parameter in a gate, so
 // it has no permission query: its submit answers 403 or 409 itself.
 system CanScaffold {
   subdomain Desk {
-    context Support with scaffoldHandlers {
-      aggregate Ticket with crudish(updateOnly: true) {
+    context Support with handlers {
+      aggregate Ticket with crud(updateOnly: true) {
         title: string
         owner: string immutable
         closed: bool managed = false
@@ -34,7 +34,7 @@ system CanScaffold {
       repository Tickets for Ticket { }
     }
   }
-  api DeskApi with scaffoldApi(of: Desk)
+  api DeskApi with routes(of: Desk)
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
   deployable d {

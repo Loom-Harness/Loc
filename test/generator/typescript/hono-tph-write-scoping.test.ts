@@ -54,10 +54,10 @@ const TPH = `
     abstract aggregate Vehicle {
       name: string
     }
-    aggregate Car extends Vehicle with crudish {
+    aggregate Car extends Vehicle with crud {
       doors: int
     }
-    aggregate Truck extends Vehicle with crudish {
+    aggregate Truck extends Vehicle with crud {
       payloadKg: int
     }
     repository Cars for Car { }
@@ -68,7 +68,7 @@ const TPH = `
 // A plain (non-TPH) aggregate — the byte-identical control.
 const PLAIN = `
   context Fleet {
-    aggregate Bike with crudish {
+    aggregate Bike with crud {
       name: string
     }
     repository Bikes for Bike { }

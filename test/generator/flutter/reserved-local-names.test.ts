@@ -22,9 +22,9 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SYS = `
 system Shop {
-  subdomain Sales { context Orders with scaffoldHandlers {
+  subdomain Sales { context Orders with handlers {
     enum Kind { default, class, new, plain }
-    aggregate Product with crudish {
+    aggregate Product with crud {
       label: string
       kind: Kind
       toString: string
@@ -32,7 +32,7 @@ system Shop {
     }
     repository Products for Product { }
   } }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi with routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {

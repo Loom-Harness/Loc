@@ -123,8 +123,8 @@ const byName = (aggs: readonly AggregateIR[], n: string): AggregateIR => {
 describe("aggregatesCanTripReferencedDelete — BOTH halves required", () => {
   it("is true when something is REST-deletable AND something references an in-scope aggregate", async () => {
     const aggs = await aggsOf(`
-    aggregate Customer with crudish { name: string }
-    aggregate Order with crudish { customer: Customer id }
+    aggregate Customer with crud { name: string }
+    aggregate Order with crud { customer: Customer id }
     repository Customers for Customer { }
     repository Orders for Order { }`);
     // Vacuity guard: the fixture really has a destroy route.
@@ -144,21 +144,21 @@ describe("aggregatesCanTripReferencedDelete — BOTH halves required", () => {
 
   it("is false with a destroy but NO in-scope reference (the reference half)", async () => {
     const aggs = await aggsOf(`
-    aggregate Customer with crudish { name: string }
+    aggregate Customer with crud { name: string }
     repository Customers for Customer { }`);
     expect(aggregatesCanTripReferencedDelete(aggs)).toBe(false);
   });
 
   it("peels optional and array wrappers — `X id?` and `X id[]` still reference", async () => {
     const opt = await aggsOf(`
-    aggregate Customer with crudish { name: string }
-    aggregate Order with crudish { customer: Customer id? }
+    aggregate Customer with crud { name: string }
+    aggregate Order with crud { customer: Customer id? }
     repository Customers for Customer { }
     repository Orders for Order { }`);
     expect(aggregatesCanTripReferencedDelete(opt)).toBe(true);
     const arr = await aggsOf(`
-    aggregate Tag with crudish { label: string }
-    aggregate Post with crudish { tags: Tag id[] }
+    aggregate Tag with crud { label: string }
+    aggregate Post with crud { tags: Tag id[] }
     repository Tags for Tag { }
     repository Posts for Post { }`);
     expect(aggregatesCanTripReferencedDelete(arr)).toBe(true);
@@ -166,8 +166,8 @@ describe("aggregatesCanTripReferencedDelete — BOTH halves required", () => {
 
   it("an OUT-OF-SCOPE target is not a reference (its table is not in this schema)", async () => {
     const aggs = await aggsOf(`
-    aggregate Customer with crudish { name: string }
-    aggregate Order with crudish { customer: Customer id }
+    aggregate Customer with crud { name: string }
+    aggregate Order with crud { customer: Customer id }
     repository Customers for Customer { }
     repository Orders for Order { }`);
     // Only Order in scope: its `Customer id` names a table the scope does not own.

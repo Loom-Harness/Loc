@@ -100,13 +100,13 @@ function tupleAggregates(tuple: FeatureTuple): string {
   }
   if (other.startsWith("persistence:")) {
     const shape = other === "persistence:document" ? "shape: document, " : "";
-    return `aggregate Thing ${shape}${withs(cap, "crudish")}{ label: string ${field} }
+    return `aggregate Thing ${shape}${withs(cap, "crud")}{ label: string ${field} }
       repository Things for Thing { }`;
   }
   const layout = other.startsWith("inheritance:tph") ? "sharedTable" : "ownTable";
   const onBase = other.endsWith("-base");
   return `abstract aggregate Base inheritanceUsing: ${layout} ${withs(onBase ? cap : "")}{ label: string ${onBase ? field : ""} }
-      aggregate Sub extends Base ${withs(onBase ? "" : cap, "crudish")}{ n: int ${onBase ? "" : field} }
+      aggregate Sub extends Base ${withs(onBase ? "" : cap, "crud")}{ n: int ${onBase ? "" : field} }
       repository Subs for Sub { }`;
 }
 
@@ -119,12 +119,12 @@ system W {
   user { id: guid  tenantId: string }
   ${tenancy ? "tenancy by user.tenantId of Org" : ""}
   subdomain Core {
-    context Main with scaffoldHandlers {
+    context Main with handlers {
       ${tupleAggregates(tuple)}
-      ${tenancy ? "aggregate Org with crudish { name: string  implements tenantRegistry }\n      repository Orgs for Org { }" : ""}
+      ${tenancy ? "aggregate Org with crud { name: string  implements tenantRegistry }\n      repository Orgs for Org { }" : ""}
     }
   }
-  api MainApi with scaffoldApi(of: Core)
+  api MainApi with routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource es { for: Main, kind: eventLog, use: pg }

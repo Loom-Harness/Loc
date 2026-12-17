@@ -21,7 +21,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SOURCE = `
 system Field {
   subdomain Ops {
-    context Work with scaffoldHandlers {
+    context Work with handlers {
       enum WorkStatus { Draft  InProgress  Done }
       aggregate WorkOrder {
         ref: string
@@ -41,7 +41,7 @@ system Field {
 
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
-  api WorkApi with scaffoldApi(of: Ops)
+  api WorkApi with routes(of: Ops)
 
   deployable api { platform: node contexts: [Work] dataSources: [workState] serves: WorkApi port: 3000 }
 }

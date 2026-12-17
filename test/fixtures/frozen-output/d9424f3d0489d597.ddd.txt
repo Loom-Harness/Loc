@@ -2,9 +2,9 @@
 system QpSys {
   user { id: guid  role: string }
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         placedAt: datetime
         total: money
@@ -48,7 +48,7 @@ system QpSys {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi with routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {

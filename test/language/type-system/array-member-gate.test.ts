@@ -29,7 +29,7 @@ function twoPosition(expr: string): { agg: string; svc: string } {
   const bind = `let f = Owners.all(OwnersByTier("gold"))`;
   const mk = (aggStmt: string, svcStmt: string) => `
   context Fleet {
-    aggregate Owner with crudish {
+    aggregate Owner with crud {
       tier: string
       label: string
       operation probe() { ${bind}  ${aggStmt} }
@@ -120,7 +120,7 @@ describe("the false-positive guard: every legal array member stays clean", () =>
     const call = LAMBDA_FORM.has(op) ? "(x => x.tier != null)" : (ARG_FORM[op] ?? "");
     const src = `
   context Fleet {
-    aggregate Owner with crudish {
+    aggregate Owner with crud {
       tier: string
       label: string
       operation probe() { let f = Owners.all(OwnersByTier("gold"))  label := "z" }

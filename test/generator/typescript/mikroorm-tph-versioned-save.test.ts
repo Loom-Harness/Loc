@@ -15,11 +15,11 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = (body: string): string => `
 system S {
   subdomain D {
-    context Fleet with scaffoldHandlers {
+    context Fleet with handlers {
       ${body}
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary }
   deployable api {
@@ -33,13 +33,13 @@ system S {
 
 const TPH = SRC(`
       abstract aggregate Vehicle inheritanceUsing: sharedTable with versioned { name: string }
-      aggregate Car extends Vehicle with crudish, versioned { doors: int }
-      aggregate Truck extends Vehicle with crudish, versioned { payloadKg: int }
+      aggregate Car extends Vehicle with crud, versioned { doors: int }
+      aggregate Truck extends Vehicle with crud, versioned { payloadKg: int }
       repository Cars for Car { }
       repository Trucks for Truck { }`);
 
 const PLAIN = SRC(`
-      aggregate Bike with crudish, versioned { name: string }
+      aggregate Bike with crud, versioned { name: string }
       repository Bikes for Bike { }`);
 
 async function repo(src: string, agg: string): Promise<string> {

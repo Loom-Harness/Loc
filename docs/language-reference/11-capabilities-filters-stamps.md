@@ -1,6 +1,6 @@
 # 11. Capabilities, filters & stamps
 
-A `capability` is a **pure typed mixin** — a named bundle of *fields* + a query `filter` + lifecycle `stamp`s + save-time `precondition`s that an aggregate (or every aggregate in a context) opts into with `with <Cap>` / `implements <Cap>`. The two building blocks are also usable directly on an aggregate or context: `filter <expr>` AND-s a predicate into every read of the host, and `stamp onCreate|onUpdate { … }` runs assignments at the persistence boundary. Five capabilities ship built in — `auditable`, `softDeletable`, `tenantOwned`, `tenantRegistry`, and `versioned` (applied to every aggregate by default) — alongside the `softDelete` / `softDeleteByDefault` / `crudish` operation macros. Reach for this chapter when you want a cross-cutting read rule, automatic audit/tenant stamping, or to bundle either into a reusable opt-in.
+A `capability` is a **pure typed mixin** — a named bundle of *fields* + a query `filter` + lifecycle `stamp`s + save-time `precondition`s that an aggregate (or every aggregate in a context) opts into with `with <Cap>` / `implements <Cap>`. The two building blocks are also usable directly on an aggregate or context: `filter <expr>` AND-s a predicate into every read of the host, and `stamp onCreate|onUpdate { … }` runs assignments at the persistence boundary. Five capabilities ship built in — `auditable`, `softDeletable`, `tenantOwned`, `tenantRegistry`, and `versioned` (applied to every aggregate by default) — alongside the `softDelete` / `softDeleteByDefault` / `crud` operation macros. Reach for this chapter when you want a cross-cutting read rule, automatic audit/tenant stamping, or to bundle either into a reusable opt-in.
 
 > **Grammar:** `Capability`, `CapabilityMember`, `FilterDecl`, `StampDecl`, `StampEvent`, `SavePrecondition`, `SavePreconditionEvent`, `ImplementsDecl`, `WithClause`, `SelfType` (`Self id`), `IgnoringClause` · **Validators:** `loom.unknown-capability`, `loom.unknown-macro`, `loom.capability-host-invalid`, `loom.self-outside-capability`, `loom.criterion-not-selectable`, `loom.context-filter-no-principal`, `loom.stamp-principal-without-auth`, `loom.stamp-on-event-sourced-invalid`, `loom.stamp-read-before-flush`, `loom.save-precondition-expr-invalid` / `-token-ambiguous` / `-unknown-error`, `loom.softdelete-field-collision`, `loom.version-field-collision`, `loom.filter-bypass-unknown-capability` / `-no-filter`, `loom.ignoring-clause-placement`, `loom.tenant-owned-without-tenancy` / `loom.tenant-owned-claim-type` / `loom.tenant-registry-without-tenancy`, `loom.audit-history-ungated` · **Docs:** [`../capabilities.md`](../capabilities.md), [`../tenancy.md`](../tenancy.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
@@ -25,7 +25,7 @@ system Shop {
 
   subdomain D {
     context Sales {
-      aggregate Order with tenantScoped, crudish {  // gains the fields, the filter, AND the stamps
+      aggregate Order with tenantScoped, crud {  // gains the fields, the filter, AND the stamps
         subject: string
         total: decimal
       }
@@ -283,7 +283,7 @@ An observer appends a row with `X.create(…)` written as a statement of its own
 
 ```ddd
 aggregate Ledger with appendOnly { note: string  qty: int  create(note: string, qty: int) { } }
-aggregate Order with crudish {
+aggregate Order with crud {
   title: string
   qty: int
   observe onUpdate when qty != persisted.qty { Ledger.create(note: title, qty: qty) }
@@ -322,7 +322,7 @@ aggregate Trail with appendOnly {
   action: string  cmd: string  actor: json?
   create(action: string, cmd: string, actor: json?) { }
 }
-aggregate Order with crudish {
+aggregate Order with crud {
   title: string
   observe onCreate, onUpdate, onDelete when command.isPublic {
     Trail.create(action: command.name, cmd: command.id, actor: currentUser.copy)
@@ -370,7 +370,7 @@ aggregate Ledger with appendOnly {
 }
 ```
 
-- An operation that assigns, adds to or removes from the aggregate's state, a `destroy`, and a workflow or handler `<Repo>.remove(…)` of it are compile errors → `loom.append-only-write`. `with crudish` synthesises an `update` operation and a destroy, so declare `create` by hand.
+- An operation that assigns, adds to or removes from the aggregate's state, a `destroy`, and a workflow or handler `<Repo>.remove(…)` of it are compile errors → `loom.append-only-write`. `with crud` synthesises an `update` operation and a destroy, so declare `create` by hand.
 - Code Loom did not write (an `extern` operation or handler body, a form-C skeleton route) that reaches the guarded save answers `Immutable` (409) at run time, and the row stands.
 
 ## `changeAudited` — every row change recorded
@@ -396,7 +396,7 @@ capability changeAudited {
   }
 }
 
-aggregate Order with crudish, changeAudited { title: string }
+aggregate Order with crud, changeAudited { title: string }
 ```
 
 On node each observer returns the entry it appends, and the repository writes it on the save's transaction:
@@ -450,7 +450,7 @@ A capability that needs to reference its own implementor uses `Self id`; the exp
 capability hierarchical {
   parent: Self id?           // becomes `parent: Order id?` when applied to Order
 }
-aggregate Order with hierarchical, crudish { subject: string }
+aggregate Order with hierarchical, crud { subject: string }
 ```
 
 ```ts
@@ -483,7 +483,7 @@ Six capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — usa
 
 ```ddd
 context Inventory {
-  aggregate Item with auditable, softDeletable, softDelete, versioned, crudish {   // `versioned` is redundant — it is on by default
+  aggregate Item with auditable, softDeletable, softDelete, versioned, crud {   // `versioned` is redundant — it is on by default
     name: string
   }
 }
@@ -589,7 +589,7 @@ public restore(): void {
 
 ## Relationship to macros
 
-A `capability` subsumes the field/filter/stamp surface; **operations and structure stay macros** — `softDelete` (the `softDelete()`/`restore()` ops), `softDeleteByDefault` (context-wide application), `crudish` (canonical `create(...)` / `destroy {}` plus an `update(...)`, built from the host's writable fields; `crudish(updateOnly: true)` leaves deletion to `softDelete`), and the `scaffold*` family. `crudish` builds its parameters from the host's fields minus three sets: fields another macro contributed (origin-tagged), fields a `stamp` assigns (`createdAt`, `touchedAt`), and fields whose access modifier keeps them off the payload (`managed`, `token`, `internal`; `update` also drops `immutable`) — so `auditable`'s columns, `softDeletable`'s `isDeleted`, `tenantOwned`'s `internal tenantId` and the default `version` token are all out. A plain field a user capability contributes is **in**: `tenantScoped`'s `tenantId: string` above lands in `create(input: { subject; total; tenantId; … })`. The aggregate-header `audited` modifier (an `audit_records` trail plus `GET /<aggs>/{id}/history`; under `denyByDefault` the history read inherits the list gate — `loom.audit-history-ungated`) is a sibling facility, not a capability — see [chapter 20](20-observability-provenance.md). See [`../scaffold-macros.md`](../scaffold-macros.md).
+A `capability` subsumes the field/filter/stamp surface; **operations and structure stay macros** — `softDelete` (the `softDelete()`/`restore()` ops), `softDeleteByDefault` (context-wide application), `crud` (canonical `create(...)` / `destroy {}` plus an `update(...)`, built from the host's writable fields; `crud(updateOnly: true)` leaves deletion to `softDelete`), and the `scaffold*` family. `crud` builds its parameters from the host's fields minus three sets: fields another macro contributed (origin-tagged), fields a `stamp` assigns (`createdAt`, `touchedAt`), and fields whose access modifier keeps them off the payload (`managed`, `token`, `internal`; `update` also drops `immutable`) — so `auditable`'s columns, `softDeletable`'s `isDeleted`, `tenantOwned`'s `internal tenantId` and the default `version` token are all out. A plain field a user capability contributes is **in**: `tenantScoped`'s `tenantId: string` above lands in `create(input: { subject; total; tenantId; … })`. The aggregate-header `audited` modifier (an `audit_records` trail plus `GET /<aggs>/{id}/history`; under `denyByDefault` the history read inherits the list gate — `loom.audit-history-ungated`) is a sibling facility, not a capability — see [chapter 20](20-observability-provenance.md). See [`../scaffold-macros.md`](../scaffold-macros.md).
 
 ## Validation rules
 

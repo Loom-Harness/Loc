@@ -1,8 +1,8 @@
 // shape: embedded: queryable root row, containments fold into jsonb columns.
 system EmbSys {
   subdomain Shop {
-    context Shop with scaffoldHandlers {
-      aggregate Order shape: embedded, with crudish {
+    context Shop with handlers {
+      aggregate Order shape: embedded, with crud {
         customer: string
         total: money
         contains lines: LineItem[]
@@ -20,7 +20,7 @@ system EmbSys {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi with routes(of: Shop) {
     route GET "/orders/by_customer/{name}" -> Shop.ListOrdersByCustomer
   }
   storage primary { type: postgres }
@@ -59,7 +59,7 @@ system EmbSys {
     expect(byCustomer.items.length).toBe(1)
 
     // The last uncalled op on this aggregate: `retotal` writes the `money`
-    // root column through an OPERATION route rather than the crudish update,
+    // root column through an OPERATION route rather than the crud update,
     // so the decimal round-trip is proven on both write paths.
     api.orders.retotal(o, { amount: "7.25" })
     let retotalled = api.orders.getById(o)

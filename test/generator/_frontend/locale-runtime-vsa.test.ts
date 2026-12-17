@@ -23,12 +23,12 @@ const system = (
 ): string => `
   system Demo {${i18n}
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Doc with crudish { name: string }
+      context C with handlers {
+        aggregate Doc with crud { name: string }
         repository Docs for Doc { }
       }
     }
-    api DemoApi with scaffoldApi(of: S)
+    api DemoApi with routes(of: S)
     ui Web with scaffold(subdomains: [S]) {
       framework: ${framework}
       api Ops: DemoApi${uiBody}
@@ -206,8 +206,8 @@ const CENSUS_UI = `
 
 const censusSystem = (framework: "vue" | "svelte", design: string): string =>
   system(framework, design, CENSUS_UI).replace(
-    "api DemoApi with scaffoldApi(of: S)",
-    "api DemoApi with scaffoldApi(of: S)\n    layout Frame {\n      header { LocaleSwitcher {} }\n      main\n    }",
+    "api DemoApi with routes(of: S)",
+    "api DemoApi with routes(of: S)\n    layout Frame {\n      header { LocaleSwitcher {} }\n      main\n    }",
   );
 
 /** Path an import specifier resolves to, relative to the project root. */

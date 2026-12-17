@@ -19,15 +19,15 @@ system C {
   tenancy by user.tenantId of Org
   subdomain Core {
     context Main {
-      aggregate Org with crudish { name: string }
-      aggregate Plan crossTenant with crudish { code: string }
-      aggregate Note with tenantOwned, auditable, crudish {
+      aggregate Org with crud { name: string }
+      aggregate Plan crossTenant with crud { code: string }
+      aggregate Note with tenantOwned, auditable, crud {
         body: string
         secret: string mask unless currentUser.role == "manager"
       }
-      aggregate Doc with tenantOwned, softDeletable, crudish { title: string }
-      aggregate Share with tenantOwned, crudish { doc: Doc id  grantee: string }
-      aggregate Shared with tenantOwned, crudish { title: string }
+      aggregate Doc with tenantOwned, softDeletable, crud { title: string }
+      aggregate Share with tenantOwned, crud { doc: Doc id  grantee: string }
+      aggregate Shared with tenantOwned, crud { title: string }
       policy {
         allow own on Note when currentUser.role == "clerk"
         allow on Shared as s where exists Share as x where x.grantee == currentUser.tenantId

@@ -13,7 +13,7 @@ import { diagText } from "../_helpers/diagnostics.js";
 // ---------------------------------------------------------------------------
 // Lifecycle URL style — Phase 2 (urlStyle on the api body + routeSlug
 // enrichment).  See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/lifecycle-url-style.md (D-URLSTYLE).
-//   - `api X with scaffoldApi(of: Sub) { urlStyle: literal | resource }`, default literal.
+//   - `api X with routes(of: Sub) { urlStyle: literal | resource }`, default literal.
 //   - routeSlug derived per action: canonical => undefined (bare URL),
 //     literal => name, resource => plural(name).
 //   - conflict warning when two apis surface one subdomain differently.
@@ -54,11 +54,11 @@ function apiFrom(model: Model, name: string): ApiIR {
   throw new Error(`Api ${name} not found`);
 }
 
-/** `system S { subdomain Sales { context Sales with scaffoldHandlers { aggregate Order … } } api SalesApi with scaffoldApi(of: Sales)<apiBody> }` */
+/** `system S { subdomain Sales { context Sales with handlers { aggregate Order … } } api SalesApi with routes(of: Sales)<apiBody> }` */
 const SYS = (members: string, apiBody = "") => `
 system S {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
       aggregate Order {
         subject: string
         status:  string
@@ -67,7 +67,7 @@ ${members}
       repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)${apiBody}
+  api SalesApi with routes(of: Sales)${apiBody}
 }
 `;
 
@@ -163,13 +163,13 @@ describe("urlStyle — conflict validation", () => {
     const { codes } = await parseModel(`
       system S {
         subdomain Sales {
-          context Sales with scaffoldHandlers {
+          context Sales with handlers {
             aggregate Order { status: string }
             repository Orders for Order { }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales) { urlStyle: resource }
-        api SalesAlt with scaffoldApi(of: Sales) { urlStyle: literal }
+        api SalesApi with routes(of: Sales) { urlStyle: resource }
+        api SalesAlt with routes(of: Sales) { urlStyle: literal }
       }
     `);
     expect(codes).toContain("loom.subdomain-conflicting-urlstyle");
@@ -179,13 +179,13 @@ describe("urlStyle — conflict validation", () => {
     const { codes } = await parseModel(`
       system S {
         subdomain Sales {
-          context Sales with scaffoldHandlers {
+          context Sales with handlers {
             aggregate Order { status: string }
             repository Orders for Order { }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales) { urlStyle: resource }
-        api SalesAlt with scaffoldApi(of: Sales) { urlStyle: resource }
+        api SalesApi with routes(of: Sales) { urlStyle: resource }
+        api SalesAlt with routes(of: Sales) { urlStyle: resource }
       }
     `);
     expect(codes).not.toContain("loom.subdomain-conflicting-urlstyle");

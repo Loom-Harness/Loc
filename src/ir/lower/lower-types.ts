@@ -372,7 +372,7 @@ export function inScopeNames(env: Env): ScopeCandidate[] {
  *  body is lowered.  It backstops the `findXByName` lookups below, which only
  *  see the current context + same-document root: a declaration that lives in
  *  a *sibling document* — e.g. a `shared/` kernel `Money` VO referenced by a
- *  `crudish` update param, or by its own `plus` function returning a `Money
+ *  `crud` update param, or by its own `plus` function returning a `Money
  *  { … }` literal — isn't reachable env-locally, so a NamedType param
  *  collapses to `string` and a VO literal lowers to a `free` call (missing
  *  `new`).  Env-local resolution still wins first; this is a cross-document
@@ -536,7 +536,7 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env): TypeIR {
     // above), so `ref` stays undefined even though the decl is in scope.
     // Resolve the reference text against the lowering env so a synthesised
     // param keeps its value-object / enum type instead of collapsing to
-    // `string` (the bug that broke `crudish` update params on VO/enum
+    // `string` (the bug that broke `crud` update params on VO/enum
     // fields).
     // The `findXByName` lookups consult the project-global ambient decl
     // index as a final fallback, so a macro-emitted param typed by a
@@ -649,7 +649,7 @@ export function findWorkflowByName(env: Env, name: string): Workflow | undefined
 
 /** Look up a context-level `enum` declaration by name.  Used by the
  *  env-aware NamedType fallback when a macro-emitted reference (e.g.
- *  `crudish`'s update params) lacks a `$refNode` and the Langium linker
+ *  `crud`'s update params) lacks a `$refNode` and the Langium linker
  *  left `ref` undefined. */
 export function findEnumByName(env: Env, name: string): EnumDecl | undefined {
   if (env.ctx) {
@@ -775,7 +775,7 @@ export function findOperationInEnv(env: Env, name: string): Operation | undefine
  *
  *  A MACRO-emitted node has no `$cstNode` (it was never parsed), so the raw
  *  CST lookup falls through to the useless placeholder `<expr>`.  That is
- *  exactly the case `crudish(requires: <Policy>)` produces — every gate on a
+ *  exactly the case `crud(requires: <Policy>)` produces — every gate on a
  *  macro-emitted create / update / destroy — so re-print the node from the
  *  AST instead: the same printer the LSP "unfold macro" action uses, which
  *  renders the synthesised `requires Manager()` back to `Manager()`.  The

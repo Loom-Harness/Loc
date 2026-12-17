@@ -12,8 +12,8 @@ const SRC = (
 ) => `
 system S {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering with handlers {
+      aggregate Order with crud {
         code: string
         operation rename(c: string) ${audited ? "audited " : ""}{ code := c }
       }
@@ -23,7 +23,7 @@ system S {
       }
     }
   }
-  api A with scaffoldApi(of: Sales) { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
+  api A with routes(of: Sales) { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable d { platform: node contexts: [Ordering] dataSources: [st] serves: A port: 4000 }

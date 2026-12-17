@@ -43,10 +43,10 @@ const ids = (s: StoragePlan): string[] =>
   s.plan.kind === "chain" ? s.plan.units.map((u) => u.id) : [];
 
 const ONE_STORAGE = `subdomain Sales {
-  context Sales { aggregate Customer with crudish { name: string } }
+  context Sales { aggregate Customer with crud { name: string } }
 }
 subdomain Billing {
-  context Billing { aggregate Invoice with crudish { total: int } }
+  context Billing { aggregate Invoice with crud { total: int } }
 }
 system Shop {
   storage primary { type: postgres }
@@ -59,10 +59,10 @@ system Shop {
 }`;
 
 const TWO_STORAGES = `subdomain Sales {
-  context Sales { aggregate Customer with crudish { name: string } }
+  context Sales { aggregate Customer with crud { name: string } }
 }
 subdomain Billing {
-  context Billing { aggregate Invoice with crudish { total: int } }
+  context Billing { aggregate Invoice with crud { total: int } }
 }
 system Shop {
   storage salesDb { type: postgres }

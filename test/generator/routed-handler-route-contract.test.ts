@@ -1,6 +1,6 @@
 // The routed-handler route contract, uniform across the five backends: a routed
 // `queryHandler` (hand-written `route GET … -> Ctx.Handler`, or the
-// `scaffoldGet` + `scaffoldGetApi` pair) answers
+// `getHandler` + `getRoute` pair) answers
 //   - a `T?` entity miss as the find-absence 404, never a `toWire(null)` crash
 //     or an empty-bodied 200;
 //   - a `money` query param through the RS-42 grammar guard on .NET;
@@ -18,8 +18,8 @@ type Platform = (typeof PLATFORMS)[number];
 const src = (platform: Platform, repo = "Orders") => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string  total: money }
+    context Orders with handlers {
+      aggregate Order with crud { code: string  total: money }
       repository ${repo} for Order
       criterion ByCode(code: string) of Order = this.code == code
       criterion Uni(result: string, problem: string) of Order = this.code == result
@@ -38,7 +38,7 @@ system S {
       }
     }
   }
-  api A with scaffoldApi(of: Sales) {
+  api A with routes(of: Sales) {
     route GET "/orders/by_code" -> Orders.OrderByCode
     route GET "/orders/uni" -> Orders.OrderByUni
     route GET "/orders/big" -> Orders.OrderBig
@@ -77,13 +77,13 @@ describe("a routed `T?` entity return answers its miss as the find-absence 404",
     const files = await generateSystemFiles(`
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
-      aggregate Order with crudish { code: string  total: int }
+    context Orders with handlers, getHandler(of: ByCode) {
+      aggregate Order with crud { code: string  total: int }
       repository Orders for Order
       criterion ByCode(code: string) of Order = this.code == code
     }
   }
-  api A with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode)
+  api A with routes(of: Sales), getRoute(of: ByCode)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }

@@ -246,7 +246,7 @@ describe("validator: one repository per aggregate (loom.duplicate-repository)", 
   it("refuses a second repository for the same aggregate, naming the first", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate Order with crudish { code: string }
+        aggregate Order with crud { code: string }
         repository Orders for Order
         repository As for Order
       } } }
@@ -259,8 +259,8 @@ describe("validator: one repository per aggregate (loom.duplicate-repository)", 
   it("accepts one repository per aggregate", async () => {
     const { errors } = await parse(`
       system S { subdomain M { context C {
-        aggregate Order with crudish { code: string }
-        aggregate Item with crudish { sku: string }
+        aggregate Order with crud { code: string }
+        aggregate Item with crud { sku: string }
         repository Orders for Order
         repository Items for Item
       } } }

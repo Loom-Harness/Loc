@@ -44,7 +44,7 @@ const sys = (body: string, opts: { extra?: string; agg?: string } = {}) => `
       context Sales {
         enum Status { Draft, Placed }
         valueObject Money2 { amount: decimal currency: string }
-        aggregate ${opts.agg ?? "Widget with crudish"} {
+        aggregate ${opts.agg ?? "Widget with crud"} {
           code: string
           qty: int
           price: money
@@ -379,7 +379,7 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
       system S {
         subdomain D { context C {
           abstract aggregate Party inheritanceUsing: sharedTable { name: string }
-          aggregate Customer extends Party with crudish { creditLimit: int }
+          aggregate Customer extends Party with crud { creditLimit: int }
         } }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
@@ -464,8 +464,8 @@ const readSys = (body: string) => `
     subdomain D { context C {
       event Placed { orderId: Widget id  qty: int }
       abstract aggregate Party inheritanceUsing: sharedTable { name: string }
-      aggregate Customer extends Party with crudish { creditLimit: int }
-      aggregate Widget with crudish { code: string }
+      aggregate Customer extends Party with crud { creditLimit: int }
+      aggregate Widget with crud { code: string }
       projection Board keyed by orderId {
         orderId: Widget id
         total: int

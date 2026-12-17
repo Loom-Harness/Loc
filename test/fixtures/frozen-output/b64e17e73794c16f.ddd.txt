@@ -1,14 +1,14 @@
 
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering with handlers {
       aggregate Order { code: string }
       repository Orders for Order { }
       commandHandler PlaceOrder(code: string): Order id extern;
       queryHandler GetQuote(orderId: Order id): string extern;
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi with routes(of: Sales) {
     route POST "/orders" -> Ordering.PlaceOrder
     route GET  "/orders/{orderId}/quote" -> Ordering.GetQuote
   }

@@ -26,9 +26,9 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system X {
   subdomain S { context C {
-    aggregate Pokemon with crudish { name: string }
-    aggregate Trainer with crudish { name: string  party: Pokemon id[] }
-    aggregate Product with crudish { price: money  name: string }
+    aggregate Pokemon with crud { name: string }
+    aggregate Trainer with crud { name: string  party: Pokemon id[] }
+    aggregate Product with crud { price: money  name: string }
     repository Pokemons for Pokemon
     repository Trainers for Trainer
     repository Products for Product
@@ -67,7 +67,7 @@ describe("a whole value object as a criterion operand is refused", () => {
 system X {
   subdomain S { context C {
     valueObject RefId { code: string }
-    aggregate Order with crudish { ref: RefId  alt: RefId? }
+    aggregate Order with crud { ref: RefId  alt: RefId? }
     repository Orders for Order
     criterion Q(r: RefId, c: string) of Order = ${body}
     queryHandler H(r: RefId, c: string): Order[] { let x = Orders.all(Q(r, c)) return x }
@@ -108,7 +108,7 @@ system X {
   subdomain S { context C {
     valueObject Inner { code: string }
     valueObject Meta { inner: Inner  alt: Inner?  label: string }
-    aggregate Req with crudish { meta: Meta }
+    aggregate Req with crud { meta: Meta }
     repository Reqs for Req
     criterion Q(i: Inner, c: string) of Req = ${body}
     queryHandler H(i: Inner, c: string): Req[] { let x = Reqs.all(Q(i, c)) return x }

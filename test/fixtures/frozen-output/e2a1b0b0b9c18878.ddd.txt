@@ -1,16 +1,16 @@
 
 system Shop {
   subdomain S {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
       valueObject Cost {
         amount: decimal
         currency: string
       }
-      aggregate Order with crudish { status: string }
+      aggregate Order with crud { status: string }
       repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: S)
+  api SalesApi with routes(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   ui Web {

@@ -26,7 +26,7 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/g
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYSTEM = (platform: string) => `system MoneyAgg {
-  subdomain Sales { context Orders with scaffoldHandlers {
+  subdomain Sales { context Orders with handlers {
     enum OrderStatus { Draft Confirmed }
     aggregate Order { code: string  total: money  lineCount: int  status: OrderStatus }
     repository Orders for Order { }
@@ -62,7 +62,7 @@ const SYSTEM = (platform: string) => `system MoneyAgg {
       select total = o.total, orders = count()
     }
   } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }

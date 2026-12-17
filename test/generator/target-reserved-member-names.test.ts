@@ -136,7 +136,7 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
         subdomain S {
           context C {
             valueObject V { ${accepted.map((k) => `${k}: int`).join("\n")} }
-            aggregate A with crudish {
+            aggregate A with crud {
               ${accepted.map((k) => `${k}: int`).join("\n")}
               v: V
               function f(${accepted.map((k) => `${k}: int`).join(", ")}): int = this.${accepted[0]}
@@ -169,7 +169,7 @@ describe("python: a keyword-named repository read by a handler", () => {
       system KwRepo {
         subdomain S {
           context C {
-            aggregate A with crudish { n: int }
+            aggregate A with crud { n: int }
             repository As for A
             criterion ByN(n: int) of A = this.n == n
             queryHandler ListByN(n: int): A[] {
@@ -299,7 +299,7 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
     system Plain {
       subdomain S {
         context C {
-          aggregate Note with crudish {
+          aggregate Note with crud {
             title: string
             invariant title != ""
           }
@@ -349,7 +349,7 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
 const TS_RESERVED_SRC = `
   system TsReserved {
     subdomain Core {
-      context Things with scaffoldHandlers {
+      context Things with handlers {
         valueObject Span {
           yield: int
           label: string
@@ -360,7 +360,7 @@ const TS_RESERVED_SRC = `
 
         event Touched { class: string, new: int }
 
-        aggregate Thing with crudish {
+        aggregate Thing with crud {
           class: string
           new: int
           default: bool
@@ -407,7 +407,7 @@ const TS_RESERVED_SRC = `
       }
     }
 
-    api CoreApi with scaffoldApi(of: Core)
+    api CoreApi with routes(of: Core)
     ui Web with scaffold(subdomains: [Core]) { }
     storage pg { type: postgres }
     resource thingState { for: Things, kind: state, use: pg }
@@ -518,7 +518,7 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
       system Plain {
         subdomain S {
           context C {
-            aggregate Note with crudish {
+            aggregate Note with crud {
               title: string
               operation retitle(next: string) {
                 let t = next

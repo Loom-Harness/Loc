@@ -13,8 +13,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system O {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Req with crudish { unitCode: string  note: string }
+    context C with handlers {
+      aggregate Req with crud { unitCode: string  note: string }
       criterion ByUnit(code: string) of Req = this.unitCode == code
       repository Reqs for Req { }
       queryHandler NoteByUnit(code: string): string {
@@ -24,7 +24,7 @@ system O {
       queryHandler AllByUnit(code: string): Req[] { let rs = Reqs.all(ByUnit(code)) return rs }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 }

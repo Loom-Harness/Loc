@@ -6,7 +6,7 @@
 // bootJar` (the java-build gate).
 system DocFilter {
   subdomain D {
-    context Cms with scaffoldHandlers {
+    context Cms with handlers {
       aggregate Article shape: document {
         title: string
         isDeleted: bool
@@ -25,7 +25,7 @@ system DocFilter {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage primary { type: postgres }
   resource st { for: Cms, kind: state, use: primary }
   deployable api1 {

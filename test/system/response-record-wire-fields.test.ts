@@ -1,7 +1,7 @@
 // The scaffolded `<Agg>Response` record carries the canonical wire field list
 // on every backend.
 //
-// `with scaffoldHandlers` splices a `response <Agg>Response` record, and every
+// `with handlers` splices a `response <Agg>Response` record, and every
 // backend's response DTO / OpenAPI schema and the repository serializer are
 // rendered from THAT record (`responseWireFor`).  The emitted record must
 // therefore list exactly the record's rows — same names, same order — or the
@@ -36,7 +36,7 @@ const FIXTURES: Record<string, readonly string[]> = {
   "part-rules-private-op.ddd": ["Invoice"],
 };
 
-/** The corpus fixture with `with scaffoldHandlers` on every context — the same
+/** The corpus fixture with `with handlers` on every context — the same
  *  injection the wire/contract divergence census uses. */
 function injected(file: string, platform: Platform): string {
   return readFileSync(new URL(`../fixtures/corpus/${file}`, import.meta.url), "utf8")
@@ -44,7 +44,7 @@ function injected(file: string, platform: Platform): string {
     .replace(
       /^(\s*context\s+\w+)(\s+with\s+[^{]*?)?\s*\{/gm,
       (_m, head: string, clause?: string) =>
-        clause ? `${head}${clause}, scaffoldHandlers {` : `${head} with scaffoldHandlers {`,
+        clause ? `${head}${clause}, handlers {` : `${head} with handlers {`,
     );
 }
 

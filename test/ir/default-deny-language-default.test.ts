@@ -26,7 +26,7 @@ system Helpdesk {
   user { id: string role: string }
   ${auth}
   subdomain S {
-    context Tickets with scaffoldHandlers {
+    context Tickets with handlers {
       aggregate Ticket {
         open: bool
         operation close() { open := false }
@@ -37,7 +37,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: S)
+  api SupportApi with routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
 `;

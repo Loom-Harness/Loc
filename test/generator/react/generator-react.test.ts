@@ -361,12 +361,12 @@ describe("react generator", () => {
     const buildSrc = (page: string): string => `
         system Acme {
           subdomain Sales {
-            context S with scaffoldHandlers {
+            context S with handlers {
               aggregate Order { name: string }
               repository Orders for Order { }
             }
           }
-          api SalesApi with scaffoldApi(of: Sales)
+          api SalesApi with routes(of: Sales)
           ui WebApp with scaffold(subdomains: [Sales]) {
             api Sales: SalesApi
             ${page}
@@ -813,7 +813,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Auth {
-                aggregate User with crudish {
+                aggregate User with crud {
                   email: string
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
@@ -842,7 +842,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Auth {
-                aggregate User with crudish {
+                aggregate User with crud {
                   email: string
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
@@ -876,7 +876,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Catalog {
-                aggregate Product with crudish {
+                aggregate Product with crud {
                   sku:  string check sku.length >= 1 && sku.length <= 32
                   derived display: string = sku
                   name: string check name.length <= 120
@@ -912,7 +912,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Acct {
-                aggregate User with crudish {
+                aggregate User with crud {
                   username: string
                   derived display: string = username
                   private invariant username.length >= 3

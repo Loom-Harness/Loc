@@ -34,7 +34,7 @@ function findInModel(
 const LOWER_SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-    subdomain D { context C with scaffoldHandlers {
+    subdomain D { context C with handlers {
       criterion BigOrders() of Order = this.total > 0
       aggregate Order with softDeletable { total: int }
       repository OrderRepo for Order
@@ -102,7 +102,7 @@ async function bypassDiags(source: string): Promise<{ code: string; message: str
 }
 
 const deployable = (platform: string) => `
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 8081 }
@@ -116,7 +116,7 @@ const systemWith = (ctxBody: string, platform = "dotnet") => `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     capability auditable { createdAt: datetime  stamp onCreate { createdAt := now() } }
-    subdomain D { context C with scaffoldHandlers {
+    subdomain D { context C with handlers {
       aggregate Order with softDeletable, auditable { total: int }
       ${ctxBody}
     }}
@@ -294,7 +294,7 @@ describe("projection `ignoring` filter-bypass", () => {
   const PROJ_SRC = `
     system S {
       capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-      subdomain D { context C with scaffoldHandlers {
+      subdomain D { context C with handlers {
         aggregate Order with softDeletable { status: string }
         repository Orders for Order { }
         projection AllOrders { status: string  from Order as o ignoring softDeletable select status = o.status }
@@ -323,7 +323,7 @@ describe("projection `ignoring` filter-bypass", () => {
     system S {
       capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
       capability auditable { createdAt: datetime  stamp onCreate { createdAt := now() } }
-      subdomain D { context C with scaffoldHandlers {
+      subdomain D { context C with handlers {
         aggregate Order with softDeletable, auditable { status: string }
         repository Orders for Order { }
         ${projBody}

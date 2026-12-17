@@ -10,7 +10,7 @@ system Demo {
   subdomain S {
     context C {
       valueObject Addr { city: string }
-      aggregate R with crudish {
+      aggregate R with crud {
         name: string
         note: string?
         tags: string[]?
@@ -103,11 +103,11 @@ system Demo {
   subdomain S {
     context C {
       valueObject Addr { city: string }
-      aggregate R with crudish { name: string  note: string?  addr: Addr? }
+      aggregate R with crud { name: string  note: string?  addr: Addr? }
       repository Rs for R { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   ui Web {
     api A: A
     page P(r: R) { route: "/p/:id" body: Stack { ${body} } }

@@ -9,8 +9,8 @@
 // api client before this one.
 system ApiClientFile {
   subdomain Orders {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders with handlers {
+      aggregate Order with crud {
         code: string
         status: string
         spec: File?
@@ -19,8 +19,8 @@ system ApiClientFile {
     }
   }
   subdomain Shipping {
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish {
+    context Shipping with handlers {
+      aggregate Shipment with crud {
         orderCode: string
         status: string
       }
@@ -34,8 +34,8 @@ system ApiClientFile {
     }
   }
 
-  api OrdersApi with scaffoldApi(of: Orders)
-  api ShippingApi with scaffoldApi(of: Shipping)
+  api OrdersApi with routes(of: Orders)
+  api ShippingApi with routes(of: Shipping)
 
   storage primary { type: postgres }
   storage blobs   { type: localDisk }

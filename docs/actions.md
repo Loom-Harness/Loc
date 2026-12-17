@@ -342,7 +342,7 @@ defaultValues: { placedAt: new Date(Date.now() - new Date().getTimezoneOffset() 
 ```
 
 ```ddd
-aggregate Order with crudish { customerId: string  createdAt: datetime = now() }
+aggregate Order with crud { customerId: string  createdAt: datetime = now() }
 ```
 ```ts
 // Hono — the create field is optional; the factory coalesces per-request

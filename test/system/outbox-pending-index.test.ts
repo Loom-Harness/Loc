@@ -11,7 +11,7 @@ const source = (platform: string) => `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order with crud {
         customerId: string
         status: string
         operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id } }

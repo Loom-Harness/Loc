@@ -17,11 +17,11 @@ system ForeignIdCheck {
   tenancy by user.tenantId of Org
 
   subdomain Sales {
-    context Accounts with scaffoldHandlers {
+    context Accounts with handlers {
       aggregate Org { name: string }
     }
 
-    context Customers with scaffoldHandlers {
+    context Customers with handlers {
       aggregate Customer with tenantOwned {
         name: string
         create(name: string) { name := name }
@@ -42,8 +42,8 @@ system ForeignIdCheck {
       }
     }
 
-    context Orders with scaffoldHandlers {
-      aggregate Order with tenantOwned, crudish {
+    context Orders with handlers {
+      aggregate Order with tenantOwned, crud {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?
@@ -53,7 +53,7 @@ system ForeignIdCheck {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
 
   storage pg { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: pg }

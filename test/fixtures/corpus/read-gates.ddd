@@ -40,8 +40,8 @@
 system ReadGates {
   user { id: guid  role: string }
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders with handlers {
+      aggregate Order with crud {
         code: string
         total: money
         open: bool
@@ -103,7 +103,7 @@ system ReadGates {
   }
   storage primary { type: postgres }
   resource orderState { for: Orders, kind: state, use: primary }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]
@@ -139,7 +139,7 @@ system ReadGates {
     let none = api.openOrders.list()
     expect(none.length).toBe(0)
 
-    // (4) the gated BY-ID read — and, beside it, the UNGATED crudish writes.
+    // (4) the gated BY-ID read — and, beside it, the UNGATED crud writes.
     // Neither write carries a `requires`, so the same principal must reach
     // both — the control that says the 403s the ladder asserts come from the
     // declared gates and not from a guard applied aggregate-wide.

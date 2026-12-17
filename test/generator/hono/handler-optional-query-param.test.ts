@@ -9,15 +9,15 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system S {
-  subdomain D { context Shop with scaffoldHandlers {
-    aggregate Item with crudish { sku: string  qty: int  cap: decimal }
+  subdomain D { context Shop with handlers {
+    aggregate Item with crud { sku: string  qty: int  cap: decimal }
     repository Items for Item { }
     criterion CapAbove(min: decimal?) of Item = this.cap > min
     criterion QtyAbove(n: int?) of Item = this.qty > n
     queryHandler ListCap(min: decimal?): Item[] { let r = Items.all(CapAbove(min))  return r }
     queryHandler ListQty(n: int?): Item[] { let r = Items.all(QtyAbove(n))  return r }
   }}
-  api A with scaffoldApi(of: D) {
+  api A with routes(of: D) {
     route GET "/cap" -> Shop.ListCap
     route GET "/qty" -> Shop.ListQty
   }

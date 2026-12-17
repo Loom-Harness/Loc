@@ -12,8 +12,8 @@ const SRC = `
 system H {
   user { id: guid  role: string  roles: string[] }
   subdomain S {
-    context Desk with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Desk with handlers {
+      aggregate Ticket with crud {
         title: string
         note: string mask unless currentUser.roles.contains("admin")
         status: string immutable
@@ -24,7 +24,7 @@ system H {
       repository Tickets for Ticket { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
   deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required }

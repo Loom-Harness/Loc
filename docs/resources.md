@@ -530,12 +530,12 @@ So when the callee is another Loom deployable, bind the **api**, not a storage:
 ```ddd
 system Acme {
   subdomain Core {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string  status: string }
+    context Orders with handlers {
+      aggregate Order with crud { code: string  status: string }
       repository Orders for Order { }
     }
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish { orderCode: string  status: string }
+    context Shipping with handlers {
+      aggregate Shipment with crud { orderCode: string  status: string }
       repository Shipments for Shipment { }
       workflow fulfil {
         create(orderId: Orders.Order id) {
@@ -545,7 +545,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Core)
+  api OrdersApi with routes(of: Core)
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }

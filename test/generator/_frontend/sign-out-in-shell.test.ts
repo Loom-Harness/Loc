@@ -21,14 +21,14 @@ system Helpdesk {
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
   }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish { subject: string }
+    context Tickets with handlers {
+      aggregate Ticket with crud { subject: string }
       repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi with routes(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp with scaffold(subdomains: [Support]) { framework: ${framework} }
   deployable web { platform: web targets: api ui: WebApp port: 3001 design: "${design}"${authUi ? " auth: ui" : ""} }

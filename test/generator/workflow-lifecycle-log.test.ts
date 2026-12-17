@@ -21,8 +21,8 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/i
 const SRC = (deployable: string) => `
 system Acme {
   subdomain Sales {
-    context S with scaffoldHandlers {
-      aggregate Order with crudish {
+    context S with handlers {
+      aggregate Order with crud {
         sku: string
         operation ship() { active := true }
         active: bool
@@ -36,7 +36,7 @@ system Acme {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage primarySql { type: postgres }
   resource sState { for: S, kind: state, use: primarySql }
   deployable api {

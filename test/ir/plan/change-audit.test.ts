@@ -53,7 +53,7 @@ async function order(
 
 describe("isChangeAudited", () => {
   it("holds for `is changeAudited` and serves its history from the store", async () => {
-    const { agg, payloads } = await order("with crudish, changeAudited");
+    const { agg, payloads } = await order("with crud, changeAudited");
     expect(isChangeAudited(agg)).toBe(true);
     expect(aggServesHistory(payloads, agg)).toBe(true);
     expect(historySource(agg)).toBe("audit-entries");
@@ -61,20 +61,20 @@ describe("isChangeAudited", () => {
 
   it("holds for the same three observers written by hand", async () => {
     const hand = ["onCreate", "onUpdate", "onDelete"].map((e) => observer(e, '"Order"')).join("");
-    const { agg } = await order("with crudish", hand);
+    const { agg } = await order("with crud", hand);
     expect(isChangeAudited(agg)).toBe(true);
   });
 
   it("does not hold when a join point is unobserved", async () => {
     const two = ["onCreate", "onUpdate"].map((e) => observer(e, '"Order"')).join("");
-    const { agg, payloads } = await order("with crudish", two);
+    const { agg, payloads } = await order("with crud", two);
     expect(isChangeAudited(agg)).toBe(false);
     expect(aggServesHistory(payloads, agg)).toBe(false);
   });
 
   it("does not hold when the entries name another target type", async () => {
     const other = ["onCreate", "onUpdate", "onDelete"].map((e) => observer(e, '"Other"')).join("");
-    const { agg } = await order("with crudish", other);
+    const { agg } = await order("with crud", other);
     expect(isChangeAudited(agg)).toBe(false);
   });
 });

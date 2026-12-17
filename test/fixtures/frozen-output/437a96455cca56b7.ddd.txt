@@ -7,7 +7,7 @@ system Banking {
         currency: string
         invariant amount >= 0
       }
-      aggregate Account with crudish {
+      aggregate Account with crud {
         holder: string
         balance: Cost
       }

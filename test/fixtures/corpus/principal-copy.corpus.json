@@ -3,7 +3,7 @@
   "doc": "auth",
   "backends": "ALL",
   "apiCaller": {
-    "//": "The fixture's subject is the audit row of an audited command, the stamps of a reactor's save and of a seed; the CRUD surface `crudish` derives around Receipt, Topic and the registry is driven elsewhere.  The registry (`Org`) serves no rows the harness principal can read.",
+    "//": "The fixture's subject is the audit row of an audited command, the stamps of a reactor's save and of a seed; the CRUD surface `crud` derives around Receipt, Topic and the registry is driven elsewhere.  The registry (`Org`) serves no rows the harness principal can read.",
     "uncalled": {
       "createOrg": "tenantRegistryRow",
       "getOrgById": "tenantRegistryRow",

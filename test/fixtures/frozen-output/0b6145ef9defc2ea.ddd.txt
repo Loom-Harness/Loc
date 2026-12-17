@@ -25,8 +25,8 @@ system PrincipalCopy {
   subdomain Core {
     permissions { file }
     sensitivity { pii }
-    context Notes with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Notes with handlers {
+      aggregate Org with crud {
         name: string
       }
       // A new tenant is founded by an admin only.
@@ -44,11 +44,11 @@ system PrincipalCopy {
         }
       }
       event NoteFiled { note: Note id  body: string }
-      aggregate Receipt with tenantOwned, auditable, crudish {
+      aggregate Receipt with tenantOwned, auditable, crud {
         note: string
       }
       // Seeded at first boot: no user is behind the save at all.
-      aggregate Topic crossTenant with auditable, crudish {
+      aggregate Topic crossTenant with auditable, crud {
         title: string
       }
       seed { Topic { title: "general" } }
@@ -60,7 +60,7 @@ system PrincipalCopy {
       }
     }
   }
-  api NotesApi with scaffoldApi(of: Core)
+  api NotesApi with routes(of: Core)
   storage primary { type: postgres }
   resource notesState { for: Notes, kind: state, use: primary }
   deployable d {

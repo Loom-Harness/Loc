@@ -4,11 +4,11 @@ system PD {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Main with scaffoldHandlers {
-      aggregate Thing shape: document, with crudish, tenantOwned {
+    context Main with handlers {
+      aggregate Thing shape: document, with crud, tenantOwned {
         label: string
       }
-      aggregate Note shape: document, with crudish, tenantOwned {
+      aggregate Note shape: document, with crud, tenantOwned {
         body: string
       }
       repository Things for Thing { }
@@ -23,8 +23,8 @@ system PD {
         deny on Note
       }
     }
-    context Registry with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Registry with handlers {
+      aggregate Org with crud {
         name: string
         implements tenantRegistry
       }
@@ -32,7 +32,7 @@ system PD {
       policy { write Org requires currentUser.role == "admin" }
     }
   }
-  api MainApi with scaffoldApi(of: Core) {
+  api MainApi with routes(of: Core) {
     route GET "/things/by_label" -> Main.ThingsLabelled
   }
   storage primary { type: postgres }

@@ -13,8 +13,8 @@ import { generateSystemFiles } from "../_helpers/index.js";
 
 const SOURCE = `system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering with handlers {
+      aggregate Order with crud {
         code: string
         carrier: string = ""
         operation consign(c: string) { carrier := c }
@@ -37,7 +37,7 @@ const SOURCE = `system Shop {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi with routes(of: Sales) {
     route POST "/orders/{id}/dispatch" send Ordering.ShipOrder
     route GET "/orders/{id}/carrier" send Ordering.GetOrderCarrier
   }

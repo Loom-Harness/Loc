@@ -7,7 +7,7 @@
 // load → check_<op> → handler → assert_invariants → save.
 system ExternSys {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
       enum OrderStatus { Draft, Confirmed, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
@@ -40,7 +40,7 @@ system ExternSys {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
 
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }

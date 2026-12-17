@@ -29,8 +29,8 @@ system Desk {
   subdomain S {
     context T {
       enum Tier { Gold, Basic }
-      aggregate Customer with crudish { name: string }
-      aggregate Ticket with crudish {
+      aggregate Customer with crud { name: string }
+      aggregate Ticket with crud {
         subject: string
         customer: Customer id
         filter currentUser.role == "agent" || currentUser.tier == Gold || (currentUser.customerId != null && this.customer == currentUser.customerId)

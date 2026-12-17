@@ -10,7 +10,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 
 const SYS = (opts: { withCommand: boolean; framework: string; design: string }) => `
   system R { subdomain S { context A {
-    aggregate P with crudish { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
+    aggregate P with crud { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
     aggregate R2 { p: P id }
     repository Ps for P { }
     repository R2s for R2 { }

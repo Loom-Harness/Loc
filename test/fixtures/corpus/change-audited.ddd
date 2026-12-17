@@ -23,13 +23,13 @@ system ChangeAuditedSys {
   subdomain Ops {
     permissions { manage }
 
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       // The trail holds recorded values in clear, so only a caller holding `manage` reads it.
       policy { read AuditEntry requires currentUser.permissions.contains(permissions.manage) }
 
       event Bumped { order: Order id }
 
-      aggregate Order with crudish, changeAudited {
+      aggregate Order with crud, changeAudited {
         title: string
         qty: int
         observe onUpdate when command.name == "bump" {
@@ -75,7 +75,7 @@ system ChangeAuditedSys {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Ops) {
+  api ShopApi with routes(of: Ops) {
     route POST "/pairs" -> Orders.OpenPair
     route GET "/audit/trail" -> Orders.Trail
     route GET "/audit/disclosures" -> Orders.Disclosures

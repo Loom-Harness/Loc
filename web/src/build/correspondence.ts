@@ -115,8 +115,8 @@ export interface Band {
  * overlaps the requested line's own `[start, end)` byte range.
  *
  * Overlap — not containment — is what makes a MACRO-produced region
- * appear: `aggregate Product with crudish` records its synthesised
- * `update` operation against the `crudish` token on that very line, so
+ * appear: `aggregate Product with crud` records its synthesised
+ * `update` operation against the `crud` token on that very line, so
  * hovering the declaration lights up the macro's output too. That is the
  * feature, not a false positive.
  *
@@ -168,8 +168,8 @@ export function correspondenceAt(
  *
  *  When something is anchored on this line — the cursor sits on a
  *  declaration head — the WIDEST such construct wins: `aggregate Product
- *  with crudish` anchors both `Products.Product` (the whole declaration)
- *  and `Products.Product.update` (the `crudish` token, which is on that
+ *  with crud` anchors both `Products.Product` (the whole declaration)
+ *  and `Products.Product.update` (the `crud` token, which is on that
  *  same line), and the aggregate is what the user pointed at.  With
  *  nothing anchored, the cursor is inside a body and the NARROWEST
  *  covering construct is the honest answer. */
@@ -203,9 +203,9 @@ function labelOf(
  *  the cursor is pointing AT, while one that merely covers the line is a
  *  declaration the cursor is INSIDE.
  *
- *    - on `aggregate Product with crudish` → the aggregate's own region is
+ *    - on `aggregate Product with crud` → the aggregate's own region is
  *      anchored, so the whole generated file lights up (and so do the two
- *      lines `crudish` synthesised, which are anchored there too);
+ *      lines `crud` synthesised, which are anchored there too);
  *    - on `operation addLine(…)` deep inside `aggregate Order` → only
  *      addLine's regions are anchored, so the operation's own lines light
  *      up instead of all 126 lines of `order.ts`.

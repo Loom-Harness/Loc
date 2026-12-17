@@ -18,8 +18,8 @@ async function codes(source: string): Promise<{ code?: string; message: string }
 const system = (home: string, ui = "ui WebApp with scaffold(subdomains: [D]) { }") => `
 system S {
   subdomain D {
-    context Alpha { aggregate Widget with crudish { n: int } enum Status { On, Off } }
-    context Beta { aggregate Gadget with crudish { n: int } enum Status { Up, Down } }
+    context Alpha { aggregate Widget with crud { n: int } enum Status { On, Off } }
+    context Beta { aggregate Gadget with crud { n: int } enum Status { Up, Down } }
     ${home}
   }
   ${ui}
@@ -27,7 +27,7 @@ system S {
 
 describe("implicit model-text owner ambiguity", () => {
   it("a context referencing a type two other contexts declare is reported once, naming them", async () => {
-    const d = await codes(system("context Home { aggregate Hub with crudish { s: Status } }"));
+    const d = await codes(system("context Home { aggregate Hub with crud { s: Status } }"));
     expect(d).toHaveLength(1);
     expect(d[0]!.message).toContain("'Home'");
     expect(d[0]!.message).toContain("Alpha, Beta");
@@ -35,7 +35,7 @@ describe("implicit model-text owner ambiguity", () => {
 
   it("the home context declaring the type settles it", async () => {
     const d = await codes(
-      system("context Home { aggregate Hub with crudish { s: Status } enum Status { Lo, Hi } }"),
+      system("context Home { aggregate Hub with crud { s: Status } enum Status { Lo, Hi } }"),
     );
     expect(d).toEqual([]);
   });
@@ -44,8 +44,8 @@ describe("implicit model-text owner ambiguity", () => {
     const d = await codes(`
 system S {
   subdomain D {
-    context Alpha { aggregate Widget with crudish { n: int } enum Status { On, Off } }
-    context Home { aggregate Hub with crudish { s: Status } }
+    context Alpha { aggregate Widget with crud { n: int } enum Status { On, Off } }
+    context Home { aggregate Hub with crud { s: Status } }
   }
   ui WebApp with scaffold(subdomains: [D]) { }
 }`);
@@ -53,7 +53,7 @@ system S {
   });
 
   it("a system without a ui renders no implicit label", async () => {
-    const d = await codes(system("context Home { aggregate Hub with crudish { s: Status } }", ""));
+    const d = await codes(system("context Home { aggregate Hub with crud { s: Status } }", ""));
     expect(d).toEqual([]);
   });
 });

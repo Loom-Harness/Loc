@@ -5,10 +5,10 @@
 // `problem_variant/5` responder — actually passes `mix compile --warnings-as-errors`.
 system Orders {
   subdomain Sales {
-    context Reservations with scaffoldHandlers {
+    context Reservations with handlers {
       error NotFound { resource: string }
 
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
 
         operation reserve(): Order or NotFound {
@@ -23,7 +23,7 @@ system Orders {
     }
   }
 
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi with routes(of: Sales)
   storage pg { type: postgres }
   resource orderState { for: Reservations, kind: state, use: pg }
 

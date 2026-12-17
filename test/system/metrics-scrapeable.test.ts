@@ -28,12 +28,12 @@ system Shop {
   user { id: guid  role: string }
   auth { enforcement: opt, oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { total: int }
+    context Orders with handlers {
+      aggregate Order with crud { total: int }
       repository Orders for Order { }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi with routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)} contexts: [Orders] serves: OrdersApi dataSources: [st] port: 8080 auth: required }

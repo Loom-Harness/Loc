@@ -1,7 +1,7 @@
 
   system S {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales with handlers {
         aggregate Order {
           customerId: string
           note:       string
@@ -13,7 +13,7 @@
         repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     ui WebApp {
       framework: vue
       api Sales: SalesApi

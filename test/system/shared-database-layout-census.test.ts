@@ -47,11 +47,11 @@ const REPO = join(import.meta.dirname, "../..");
 const model = (platform: string) => `
 system Shared {
   subdomain Sales {
-    context Catalog with scaffoldHandlers {
+    context Catalog with handlers {
       enum Tier { Basic, Pro }
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Tag with crudish { label: string }
-      aggregate Item with crudish, versioned {
+      aggregate Tag with crud { label: string }
+      aggregate Item with crud, versioned {
         name: string
         note: string?
         tier: Tier
@@ -66,7 +66,7 @@ system Shared {
       repository Tags for Tag { }
     }
   }
-  api CatalogApi with scaffoldApi(of: Sales)
+  api CatalogApi with routes(of: Sales)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)} contexts: [Catalog] dataSources: [catalogState] serves: CatalogApi port: 4000 }

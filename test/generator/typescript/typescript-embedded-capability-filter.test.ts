@@ -15,7 +15,7 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SOURCE = `
 system EmbFilter {
   subdomain Sales {
-    context Shop with scaffoldHandlers {
+    context Shop with handlers {
       aggregate Wishlist shape: embedded {
         label: string
         archived: bool
@@ -31,7 +31,7 @@ system EmbFilter {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi with routes(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
@@ -97,7 +97,7 @@ const PRINCIPAL_SOURCE = `
 system EmbTenancy {
   user { id: string  tenantId: string }
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop with handlers {
       aggregate Order shape: embedded {
         tenantId: string
         code: string
@@ -113,7 +113,7 @@ system EmbTenancy {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
   deployable api { platform: node, contexts: [Shop], dataSources: [st], serves: A, auth: required, port: 4100 }

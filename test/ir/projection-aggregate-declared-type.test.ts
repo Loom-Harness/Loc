@@ -30,8 +30,8 @@ import { parseString } from "../_helpers/index.js";
 import { toLoomModel } from "../_helpers/ir.js";
 
 const SYSTEM = (projection: string) => `system AggTypes {
-  subdomain Sales { context Orders with scaffoldHandlers {
-    aggregate Order with crudish {
+  subdomain Sales { context Orders with handlers {
+    aggregate Order with crud {
       code:      string
       total:     money
       lineCount: int
@@ -41,7 +41,7 @@ const SYSTEM = (projection: string) => `system AggTypes {
     repository Orders for Order { }
 ${projection}
   } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
   deployable api { platform: node contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }

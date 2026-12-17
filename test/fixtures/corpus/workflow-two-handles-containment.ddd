@@ -11,8 +11,8 @@
 // that both touch the children still conflict (409) and persist neither change.
 system WorkflowTwoHandlesContainment {
   subdomain Shop {
-    context Carts with scaffoldHandlers {
-      aggregate Cart with crudish {
+    context Carts with handlers {
+      aggregate Cart with crud {
         name: string
         contains lines: Line[]
         entity Line { sku: string  qty: int }
@@ -54,7 +54,7 @@ system WorkflowTwoHandlesContainment {
     }
   }
 
-  api CartsApi with scaffoldApi(of: Shop)
+  api CartsApi with routes(of: Shop)
   storage pg { type: postgres }
   resource cartsState { for: Carts, kind: state, use: pg }
 
@@ -86,7 +86,7 @@ system WorkflowTwoHandlesContainment {
     let after = api.carts.getById(c)
     expect(after.lines.length).toBe(1)
 
-    // The rest of the crudish surface, so every derived route has a caller.
+    // The rest of the crud surface, so every derived route has a caller.
     api.carts.drop(c, { sku: "S2" })
     api.carts.update(c, { name: "renamed" })
     let all = api.carts.all()

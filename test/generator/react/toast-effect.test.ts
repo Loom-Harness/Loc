@@ -18,7 +18,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 async function reactFiles(uiBody: string): Promise<Map<string, string>> {
   return generateSystemFiles(`
     system Demo {
-      subdomain S { context C with scaffoldHandlers { } }
+      subdomain S { context C with handlers { } }
       ui Web { ${uiBody} }
       deployable api { platform: node, contexts: [C], port: 3000, serves: none }
       deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
@@ -64,12 +64,12 @@ describe("React `toast()` effect", () => {
   it("declares it for an `Action { …, then: toast(…) }` slot", async () => {
     const files = await generateSystemFiles(`
       system Demo {
-        subdomain S { context C with scaffoldHandlers {
+        subdomain S { context C with handlers {
           aggregate Order { customerId: string
             operation cancel() { customerId := "" } }
           repository Orders for Order { }
         } }
-        api DemoApi with scaffoldApi(of: S)
+        api DemoApi with routes(of: S)
         storage pg { type: postgres }
         resource cState { for: C, kind: state, use: pg }
         ui Web {

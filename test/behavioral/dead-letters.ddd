@@ -9,8 +9,8 @@ system DeadLetterSys {
   tenancy by user.tenantId of Organization
   subdomain Ops {
     permissions { shop, opsRead, opsRetry }
-    context Orders with scaffoldHandlers {
-      aggregate Gate with tenantOwned, crudish {
+    context Orders with handlers {
+      aggregate Gate with tenantOwned, crud {
         open: bool
         passed: int immutable
         operation pass() {
@@ -19,7 +19,7 @@ system DeadLetterSys {
         }
       }
       repository Gates for Gate { }
-      aggregate Order with tenantOwned, crudish {
+      aggregate Order with tenantOwned, crud {
         gate: Gate id
         operation place() {
           emit OrderPlaced { order: id, gate: gate, note: "confidential" }
@@ -51,15 +51,15 @@ system DeadLetterSys {
         return r
       }
     }
-    context Accounts with scaffoldHandlers {
-      aggregate Organization with crudish { name: string }
+    context Accounts with handlers {
+      aggregate Organization with crud { name: string }
       policy {
         read Organization requires currentUser.permissions.contains(permissions.shop)
         write Organization requires currentUser.permissions.contains(permissions.shop)
       }
     }
   }
-  api OpsApi with scaffoldApi(of: Ops) {
+  api OpsApi with routes(of: Ops) {
     route GET "/ops/stuck" -> Orders.StuckDeliveries
   }
   storage pg { type: postgres }

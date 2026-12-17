@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------------------
-// crudish hard-delete advisory (#3229 follow-up, banking eval #3137).
+// crud hard-delete advisory (#3229 follow-up, banking eval #3137).
 //
-// THE SHAPE.  `aggregate Account with softDeletable, crudish { … }` — the
+// THE SHAPE.  `aggregate Account with softDeletable, crud { … }` — the
 // author adds the soft-delete capability and expects `DELETE /accounts/{id}`
-// to soft-delete.  It does not: `crudish` synthesises the canonical `destroy`,
+// to soft-delete.  It does not: `crud` synthesises the canonical `destroy`,
 // which every backend emits as a physical row DELETE.  `softDeletable` is a
 // pure mixin (the `isDeleted`/`deletedAt` state and the `!this.isDeleted` read
 // filter); the soft-delete OPERATION is the `softDelete` macro's
@@ -11,7 +11,7 @@
 //
 // WHY AN ADVISORY, AND NOT A BEHAVIOUR CHANGE.  The hard delete is documented
 // and deliberate.  `docs/scaffold-macros.md` gives the composition rule —
-// `with crudish(updateOnly: true), softDeletable` "leaves the soft-delete
+// `with crud(updateOnly: true), softDeletable` "leaves the soft-delete
 // terminator uncontested" — and the showcase/corpus models are written that
 // way on purpose.  A capability that silently rewrote another macro's
 // operation would also break the "capabilities are pure mixins" contract
@@ -33,14 +33,14 @@ export function validateCrudishHardDelete(sys: EnrichedSystemIR, diags: LoomDiag
     for (const ctx of mod.contexts) {
       for (const agg of ctx.aggregates) {
         if (!(agg.capabilities?.includes("softDeletable") ?? false)) continue;
-        // Only the destroy `crudish` synthesised: a hand-written `destroy {}`
+        // Only the destroy `crud` synthesised: a hand-written `destroy {}`
         // is the author's own, explicit choice of a hard delete.
         const origin = canonicalDestroy(agg)?.origin;
-        if (origin?.kind !== "macro" || origin.macro !== "crudish") continue;
+        if (origin?.kind !== "macro" || origin.macro !== "crud") continue;
         diags.push({
           severity: "warning",
-          code: "loom.crudish-hard-delete",
-          message: diagMessage("loom.crudish-hard-delete", { name: agg.name }),
+          code: "loom.crud-hard-delete",
+          message: diagMessage("loom.crud-hard-delete", { name: agg.name }),
           source: `${ctx.name}/${agg.name}`,
           origin: agg.origin,
         });

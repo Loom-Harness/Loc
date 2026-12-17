@@ -15,11 +15,11 @@ const MONEY = `valueObject Cost { amount: decimal  currency: string  invariant a
 const system = (p: { nested?: string; ctx?: string; root?: string }): string => `
 ${MONEY}
 system Shop {
-  subdomain Sales { context Orders with scaffoldHandlers {
+  subdomain Sales { context Orders with handlers {
     aggregate Order { code: string  ${p.nested ?? ""} }
     ${p.ctx ?? ""}
   } }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi with routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: node contexts: [Orders] serves: OrdersApi dataSources: [st] port: 8080 }

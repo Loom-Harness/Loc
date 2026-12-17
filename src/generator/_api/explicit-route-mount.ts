@@ -10,7 +10,7 @@
 // infra endpoints stay at the root").
 //
 // A slot an explicit route shares with the auto-derived REST surface (the
-// `with scaffoldHandlers` + `with scaffoldApi` shape mirrors that surface 1:1)
+// `with handlers` + `with routes` shape mirrors that surface 1:1)
 // belongs to the explicit route: the derived surface YIELDS it
 // (D-EXPLICIT-ROUTE-WINS, `BoundedContextIR.explicitRouteSlots`), so the two
 // never land on one slot.  That matters because the frameworks resolve a

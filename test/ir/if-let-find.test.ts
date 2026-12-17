@@ -19,7 +19,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYSP = (body: string, platform: string): string => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       enum Status { Draft, Cancelled }
       aggregate Order {
         code: string  status: Status  region: string
@@ -34,7 +34,7 @@ system S {
       workflow W { create(c: C) { ${body} } }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A with routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }

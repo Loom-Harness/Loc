@@ -1,8 +1,8 @@
 
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering with handlers {
+      aggregate Order with crud {
         ref: string
         qty: int
         total: decimal
@@ -19,7 +19,7 @@ system Shop {
       }
     }
   }
-  api OrderingApi with scaffoldApi(of: Sales)
+  api OrderingApi with routes(of: Sales)
   ui Live {
     api Ordering: OrderingApi
     page NewOrder { route: "/orders/new" title: "New" body: WorkflowForm { runs: PlaceOrder, testid: "place-order" } }

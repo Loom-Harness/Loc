@@ -3,8 +3,8 @@
 // handler parameter.
 system HandlerPayloadArrayParam {
   subdomain Desk {
-    context Support with scaffoldHandlers {
-      aggregate Note with crudish { text: string }
+    context Support with handlers {
+      aggregate Note with crud { text: string }
       repository Notes for Note { }
       payload Row { name: string  weight: int }
       commandHandler Import(rows: Row[]): int {
@@ -16,7 +16,7 @@ system HandlerPayloadArrayParam {
     }
   }
 
-  api DeskApi with scaffoldApi(of: Desk) {
+  api DeskApi with routes(of: Desk) {
     route POST "/rows" -> Support.Import
     route POST "/echo" -> Support.Echo
   }

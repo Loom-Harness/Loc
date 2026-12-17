@@ -154,8 +154,8 @@ function blankDomain(): DomainBlock {
   return {
     context: "Notes",
     source: `  subdomain Core {
-    context Notes with scaffoldHandlers {
-      aggregate Note with crudish {
+    context Notes with handlers {
+      aggregate Note with crud {
         title: string
         body: string
         invariant title.length > 0
@@ -173,15 +173,15 @@ function crudDomain(): DomainBlock {
     api: {
       name: "TasksApi",
       // The api half of the paged read: the GET route bound to the handler
-      // `scaffoldPaged` emits on the context.  The aggregates' CRUD routes are
+      // `pagedHandler` emits on the context.  The aggregates' CRUD routes are
       // derived either way.
-      source: `  api TasksApi with scaffoldApi(of: Core), scaffoldPagedApi(of: TasksInProject) { }`,
+      source: `  api TasksApi with routes(of: Core), pagedRoute(of: TasksInProject) { }`,
     },
     source: `  subdomain Core {
-    // \`scaffoldPaged\` exposes the named read below as a paged queryHandler,
+    // \`pagedHandler\` exposes the named read below as a paged queryHandler,
     // ordered by the retrieval's \`sort:\` (unfold it to see the source).
-    context Projects with scaffoldHandlers, scaffoldPaged(of: TasksInProject) {
-      aggregate Project with crudish {
+    context Projects with handlers, pagedHandler(of: TasksInProject) {
+      aggregate Project with crud {
         name: string
         invariant name.length > 0
         derived display: string = name
@@ -189,7 +189,7 @@ function crudDomain(): DomainBlock {
 
       repository Projects for Project { }
 
-      aggregate Task with crudish {
+      aggregate Task with crud {
         title: string
         done: bool
         project: Project id
@@ -403,11 +403,11 @@ a \`requires <expr>\` gate, or the build fails with
   \`AuditEntry\` trail; gate the trail like any read, with a permission only
   auditors hold: \`policy { read AuditEntry requires
   currentUser.permissions.contains(permissions.auditor) }\`.
-- \`with crudish\` generates create/update/destroy — gate them by naming a
+- \`with crud\` generates create/update/destroy — gate them by naming a
   \`policy\` and handing it to the macro:
-  \`aggregate X with crudish(requires: <Policy>)\`.  The paged read
-  \`scaffoldPaged\` exposes takes the same argument:
-  \`context X with scaffoldPaged(of: <Read>, requires: <Policy>)\`.
+  \`aggregate X with crud(requires: <Policy>)\`.  The paged read
+  \`pagedHandler\` exposes takes the same argument:
+  \`context X with pagedHandler(of: <Read>, requires: <Policy>)\`.
 
 For the opt-in posture instead — only the members that declare a
 \`requires\` are gated, everything else serves any authenticated caller —

@@ -25,7 +25,7 @@ system Helpdesk {
       : ""
   }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
+    context Tickets with handlers {
       aggregate Ticket {
         subject: string
         open: bool
@@ -43,7 +43,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi with routes(of: Support)
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Tickets]

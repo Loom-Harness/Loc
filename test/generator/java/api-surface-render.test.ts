@@ -24,9 +24,9 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 const SOURCE = `
 system P {
   subdomain D {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       error Missing { resource: string }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
@@ -37,7 +37,7 @@ system P {
       policy { read Order requires currentUser.role == "admin" }
     }
   }
-  api SalesApi with scaffoldApi(of: D) { urlStyle: resource }
+  api SalesApi with routes(of: D) { urlStyle: resource }
   user { id: string  role: string }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
@@ -145,7 +145,7 @@ describe("java render fidelity — mappings + @ApiResponse render exactly the de
     const src = `
 system P {
   subdomain D {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate Order {
         code: string
         status: string
@@ -157,7 +157,7 @@ system P {
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  api DApi with scaffoldApi(of: D)
+  api DApi with routes(of: D)
   deployable d { platform: java contexts: [Orders] dataSources: [st] port: 3000 serves: DApi }
 }
 `;

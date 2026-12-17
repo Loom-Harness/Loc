@@ -7,8 +7,8 @@
 // Two call sites: a workflow body and a commandHandler body.
 system ResourceMailerSendgrid {
   subdomain D {
-    context Billing with scaffoldHandlers {
-      aggregate Invoice with crudish { email: string }
+    context Billing with handlers {
+      aggregate Invoice with crud { email: string }
       repository Invoices for Invoice { }
       // workflow leg
       workflow issue {
@@ -23,7 +23,7 @@ system ResourceMailerSendgrid {
       }
     }
   }
-  api A with scaffoldApi(of: D) {
+  api A with routes(of: D) {
     route POST "/invoices/remind/{email}" -> Billing.Remind
   }
   storage pg { type: postgres }

@@ -60,7 +60,7 @@ function model(t: Target, spelling: Spelling): string {
   return `
 system Freight {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
       enum TransportMode { Air, Sea }
       aggregate Quote {
         reference: string
@@ -70,7 +70,7 @@ system Freight {
       repository Quotes for Quote { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   ${t.ui}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }

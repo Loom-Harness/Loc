@@ -13,15 +13,15 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = (policyDecl: string) => `
   system R {
     subdomain S {
-      context C with scaffoldHandlers {
+      context C with handlers {
         ${policyDecl}
-        aggregate AutoPolicy extends Policy with crudish { plate: string }
-        aggregate Claim with crudish { policy: Policy id  amount: int }
+        aggregate AutoPolicy extends Policy with crud { plate: string }
+        aggregate Claim with crud { policy: Policy id  amount: int }
         repository Claims for Claim { }
         repository AutoPolicies for AutoPolicy { }
       }
     }
-    api A with scaffoldApi(of: S)
+    api A with routes(of: S)
     ui W with scaffold(subdomains: [S]) { api S: A }
   }
 `;
@@ -45,7 +45,7 @@ describe("scaffold cell for a `<Base> id`", () => {
   it("keeps the link for a concrete aggregate's id", async () => {
     const out = await expanded(
       SRC("aggregate Policy { policyNo: string  derived display: string = policyNo }")
-        .replace("aggregate AutoPolicy extends Policy with crudish { plate: string }", "")
+        .replace("aggregate AutoPolicy extends Policy with crud { plate: string }", "")
         .replace(
           "repository AutoPolicies for AutoPolicy { }",
           "repository Policies for Policy { }",

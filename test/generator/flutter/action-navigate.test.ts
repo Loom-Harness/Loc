@@ -22,8 +22,8 @@ import { dartBracketImbalance } from "./_dart-balance.js";
 /** Two pages, a paramless destination and one behind a `:param` route. */
 const SRC = `
 system Shop {
-  api A with scaffoldApi(of: S)
-  subdomain S { context C with scaffoldHandlers {
+  api A with routes(of: S)
+  subdomain S { context C with handlers {
     aggregate Product { name: string }
     repository Products for Product {}
   } }

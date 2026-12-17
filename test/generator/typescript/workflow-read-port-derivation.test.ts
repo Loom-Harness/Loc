@@ -58,8 +58,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
   system Sys {
    subdomain Banking {
-    context Banking with scaffoldHandlers {
-    aggregate Account with crudish {
+    context Banking with handlers {
+    aggregate Account with crud {
       holder: string
       archived: bool
     }
@@ -143,7 +143,7 @@ const SRC = `
     }
     }
    }
-  api BankingApi with scaffoldApi(of: Banking)
+  api BankingApi with routes(of: Banking)
    storage primary { type: postgres }
    resource bankingState { for: Banking, kind: state, use: primary }
    deployable api { platform: node

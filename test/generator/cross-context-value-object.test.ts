@@ -30,7 +30,7 @@
 // unreferenced sibling VO still emits nothing and a single-context model is
 // byte-identical.
 //
-// The SECOND half of the same repro: `crudish`'s synthesized
+// The SECOND half of the same repro: `crud`'s synthesized
 // `update(paid: Cost)` collapsed to `update(paid: string)` — the lowering-time
 // ambient decl index walked `members` but never a `subdomain`'s `contexts`, so
 // it was blind to everything nested in `subdomain > context` and the
@@ -51,20 +51,20 @@ import { parseValid } from "../_helpers/parse.js";
 const src = `
 system Shared {
   subdomain Left {
-    context Alpha with scaffoldHandlers {
+    context Alpha with handlers {
       published valueObject Cost { amount: decimal  currency: string }
-      aggregate Invoice with crudish { total: Cost }
+      aggregate Invoice with crud { total: Cost }
       repository Invoices for Invoice { }
     }
   }
   subdomain Right {
-    context Beta with scaffoldHandlers {
-      aggregate Payment with crudish { paid: Alpha.Cost }
+    context Beta with handlers {
+      aggregate Payment with crud { paid: Alpha.Cost }
       repository Payments for Payment { }
     }
   }
-  api LeftApi with scaffoldApi(of: Left)
-  api RightApi with scaffoldApi(of: Right)
+  api LeftApi with routes(of: Left)
+  api RightApi with routes(of: Right)
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaState  { for: Beta,  kind: state, use: pg }
@@ -87,15 +87,15 @@ system Shared {
 const sameContextSrc = `
 system Shared {
   subdomain Left {
-    context Alpha with scaffoldHandlers {
+    context Alpha with handlers {
       published valueObject Cost { amount: decimal  currency: string }
-      aggregate Invoice with crudish { total: Cost }
-      aggregate Payment with crudish { paid: Cost }
+      aggregate Invoice with crud { total: Cost }
+      aggregate Payment with crud { paid: Cost }
       repository Invoices for Invoice { }
       repository Payments for Payment { }
     }
   }
-  api LeftApi with scaffoldApi(of: Left)
+  api LeftApi with routes(of: Left)
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
   deployable apiNet { platform: dotnet, contexts: [Alpha], dataSources: [alphaState], serves: LeftApi, port: 8080 }

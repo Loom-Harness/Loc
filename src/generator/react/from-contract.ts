@@ -367,7 +367,7 @@ export function generateReactFromContract(
   out.set("e2e/tsconfig.json", E2E_TSCONFIG_JSON);
 
   // `api.delete` helper only when some served aggregate has a canonical
-  // destroy (declared or via `crudish`) — keeps the shared client
+  // destroy (declared or via `crud`) — keeps the shared client
   // byte-identical for projects without any hard-delete.
   const hasDelete = aggregates.some((agg) =>
     contract.wire.operations.some((o) => o.aggregate === agg.name && o.kind === "destroy"),

@@ -15,7 +15,7 @@ import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js"
 
 const BACKEND = (platform: string) => `
 system R {
-  subdomain S { context C with scaffoldHandlers {
+  subdomain S { context C with handlers {
     aggregate Quote {
       fee: money?
       qty: int?
@@ -69,11 +69,11 @@ const isWeb = (framework: string): boolean => framework !== "feliz" && framework
 
 const FRONTEND = (framework: string) => `
 system U {
-  subdomain S { context C with scaffoldHandlers {
+  subdomain S { context C with handlers {
     aggregate Inv { subtotal: money }
     repository Invs for Inv { }
   } }
-  api CApi with scaffoldApi(of: S)
+  api CApi with routes(of: S)
   ui Web {
     ${isWeb(framework) ? `framework: ${framework}` : ""}
     page Cmp {

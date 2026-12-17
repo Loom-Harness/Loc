@@ -1,8 +1,8 @@
 
 system Repro {
   subdomain Sales {
-    context Shop with scaffoldHandlers {
-      aggregate Item with crudish {
+    context Shop with handlers {
+      aggregate Item with crud {
         name: string
         tags: string[]
         derived tagCount: int = tags.count()
@@ -15,7 +15,7 @@ system Repro {
           tags := ts
         }
       }
-      aggregate Property with crudish {
+      aggregate Property with crud {
         title: string
       }
       criterion FewTags of Item = this.tags.count() < 10
@@ -50,7 +50,7 @@ system Repro {
       }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A with routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [Shop]  dataSources: [st]  serves: A  port: 8080 }

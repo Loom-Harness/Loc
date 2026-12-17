@@ -13,8 +13,8 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering with handlers {
+      aggregate Order with crud {
         code: string
         operation confirm() { code := "confirmed" }
         operation rename(to: string) { code := to }
@@ -22,7 +22,7 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage pg { type: postgres }
   resource orderState { for: Ordering, kind: state, use: pg }
   deployable d { platform: node, contexts: [Ordering], dataSources: [orderState], serves: SalesApi }

@@ -38,7 +38,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system Faults {
   subdomain Ops {
-    context Ops with scaffoldHandlers {
+    context Ops with handlers {
       aggregate Job {
         label: string
         create(label: string) { }
@@ -53,7 +53,7 @@ system Faults {
       }
     }
   }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi with routes(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable api {
@@ -150,7 +150,7 @@ describe("RS-28 — an unmodelled fault is a sanitized 500 on every backend", ()
     const src = `
 system Ext {
   subdomain Ops {
-    context Ops with scaffoldHandlers {
+    context Ops with handlers {
       aggregate Invoice {
         state: string
       }
@@ -158,7 +158,7 @@ system Ext {
       commandHandler Settle(invoiceId: string): Invoice id extern;
     }
   }
-  api OpsApi with scaffoldApi(of: Ops) {
+  api OpsApi with routes(of: Ops) {
     route POST "/invoices/settle" -> Ops.Settle
   }
   storage primary { type: postgres }
@@ -222,7 +222,7 @@ system Ext {
 const CRUD_SOURCE = (platform: string) => `
 system Faults {
   subdomain Ops {
-    context Ops with scaffoldHandlers {
+    context Ops with handlers {
       aggregate Job {
         label: string
         create(label: string) { }
@@ -231,7 +231,7 @@ system Faults {
       repository Jobs for Job { }
     }
   }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi with routes(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable api {

@@ -23,11 +23,11 @@ describe("sampleWireBody", () => {
     const spec = await specOf(`
 system S {
   subdomain D {
-    context C with scaffoldHandlers {
+    context C with handlers {
       enum Status { Draft, Live }
       valueObject Address { street: string  zip: string? }
-      aggregate Other with crudish { name: string }
-      aggregate Thing with crudish {
+      aggregate Other with crud { name: string }
+      aggregate Thing with crud {
         title: string
         status: Status
         price: money
@@ -44,7 +44,7 @@ system S {
       repository Things for Thing { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }

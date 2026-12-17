@@ -42,11 +42,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (
   platformClause: string,
   body: string,
-  aggHeader = "aggregate Order with crudish",
+  aggHeader = "aggregate Order with crud",
 ): string => `
 system Shop {
   subdomain Orders {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       ${aggHeader} {
         code: string
         total: money
@@ -55,7 +55,7 @@ system Shop {
 ${body}
     }
   }
-  api A with scaffoldApi(of: Orders)
+  api A with routes(of: Orders)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d {
@@ -127,13 +127,7 @@ describe("`persistence: dapper` — query-time projections emit; the column-less
   // way out the old message offered, and it never worked.
   it("routes the column-less refusal through the universal gate, not this adapter", async () => {
     const codesFor = async (clause: string) =>
-      (
-        await diagsFor(
-          clause,
-          AGGREGATION_PROJECTION,
-          "aggregate Order shape: document, with crudish",
-        )
-      )
+      (await diagsFor(clause, AGGREGATION_PROJECTION, "aggregate Order shape: document, with crud"))
         .filter((d) => d.severity === "error")
         .map((d) => d.code);
     const onDapper = await codesFor("dotnet { persistence: dapper }");
@@ -153,7 +147,7 @@ describe("`persistence: dapper` — query-time projections emit; the column-less
       await diagsFor(
         "dotnet { persistence: dapper }",
         PER_ROW_PROJECTION,
-        "aggregate Order shape: document, with crudish",
+        "aggregate Order shape: document, with crud",
       )
     ).filter((d) => d.severity === "error");
     expect(errors.map((d) => d.message)).toEqual([]);

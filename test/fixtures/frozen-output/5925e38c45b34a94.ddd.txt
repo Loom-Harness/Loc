@@ -1,7 +1,7 @@
 
     system Demo {
-      subdomain S { context C with scaffoldHandlers { aggregate Customer { name: string } } }
-      api CApi with scaffoldApi(of: S)
+      subdomain S { context C with handlers { aggregate Customer { name: string } } }
+      api CApi with routes(of: S)
       ui Web {
         api C: CApi
         

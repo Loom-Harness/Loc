@@ -265,7 +265,7 @@ export function selfRef(opts: { array?: boolean; optional?: boolean } = {}): Typ
 
 /** A bare named-type reference: `Money`, `OrderStatus`.  Pass `paged: true`
  * for the ML-postfix generic instantiation `<Name> paged` — the wire carrier
- * `scaffoldPaged`'s queryHandler declares as its return (`Order paged`), a
+ * `pagedHandler`'s queryHandler declares as its return (`Order paged`), a
  * `TypeRef` with a single `paged` `GenericCtor`. */
 export function namedType(
   targetName: string,
@@ -463,7 +463,7 @@ export function destroy(
 //
 // Macro authors construct operation bodies as arrays of Statement
 // AST nodes.  The factory set is intentionally narrow: only the
-// shapes the stdlib macros (crudish first) actually need.  When a
+// shapes the stdlib macros (crud first) actually need.  When a
 // new macro needs a new statement/expression kind, add a focused
 // factory here rather than letting authors construct nodes by hand
 // — that's the only way origin metadata stays consistent across
@@ -478,7 +478,7 @@ export function nameRef(name: string): NameRef {
 }
 
 /** A dotted member-access expression: `receiver.member`.  Used by
- * crudish to build `input.subject` from `input` + "subject".  `args`
+ * crud to build `input.subject` from `input` + "subject".  `args`
  * is the empty array (no call) for property access; pass `call: true`
  * + args to construct a method invocation.
  *
@@ -675,7 +675,7 @@ export function letStmt(name: string, expr: Expression): LetStmt {
  * — the in-body 403 gate.  This is the ONLY surface a macro-emitted
  * aggregate `create` / `destroy` has for a gate: neither carries a header
  * `requires` clause, so the gate has to be the first statement of the body
- * the macro owns.  `crudish(requires: <Policy>)` builds
+ * the macro owns.  `crud(requires: <Policy>)` builds
  * `requires <Policy>()` with it; the lowerer inlines the named policy
  * function exactly as it would for a hand-written gate. */
 export function requiresStmt(expr: Expression): RequiresStmt {
@@ -786,8 +786,8 @@ export function notFoundStmt(detail?: string): NotFoundStmt {
 // ---------------------------------------------------------------------------
 // Application- + transport-layer factories — the `commandHandler` context
 // member and the `route <METHOD> <PATH> -> Context.Handler` api binding
-// (unfoldable-api-derivation.md, Layers 3-4).  Emitted by the `scaffoldHandlers`
-// (context-targeted) and `scaffoldApi` (api-targeted) stdlib macros.
+// (unfoldable-api-derivation.md, Layers 3-4).  Emitted by the `handlers`
+// (context-targeted) and `routes` (api-targeted) stdlib macros.
 // ---------------------------------------------------------------------------
 
 /** An application-layer `commandHandler <name>(params) { body }` context member.
@@ -827,7 +827,7 @@ export function commandHandler(
 /** An application-layer `queryHandler <name>(params): T { body }` context member.
  * The read-side twin of `commandHandler()` — grammar `QueryHandler` requires a
  * `returnType` (a query always produces a response), so it is not optional here.
- * Emitted by `scaffoldHandlers` for each aggregate `find` (and the canonical
+ * Emitted by `handlers` for each aggregate `find` (and the canonical
  * get-by-id read). */
 export function queryHandler(
   name: string,
@@ -921,7 +921,7 @@ export function singletonProjection(
 // Contract-record factories — `payload` / `response` / `command` / `query`
 // PayloadDecl context members (M-T5.10, contract layer / payload-transport-
 // layer.md P1).  Each is a flat record (`kind=<keyword> name '{' fields '}'`)
-// the printer ejects verbatim, so `scaffoldHandlers` can splice a
+// the printer ejects verbatim, so `handlers` can splice a
 // source-visible API contract alongside its handlers.  A `PayloadDecl`'s
 // `$container` is `BoundedContext | Model`, so it splices as a context member
 // exactly like `commandHandler` / `queryHandler`.
@@ -1009,7 +1009,7 @@ export function query(name: string, fields: Property[]): PayloadDecl & ContextMe
 }
 
 /** Rebuild a source field / param / return `TypeRef` as a fresh, macro-tagged
- * type.  The same factory-based reconstruction `scaffoldHandlers.cloneType`
+ * type.  The same factory-based reconstruction `handlers.cloneType`
  * uses: a hand-rolled `mk*` ref never re-links and silently lowers to `string`,
  * so a type of `Money` / `OrderStatus` / `X id` / `Order[]` must be rebuilt
  * through the `primType` / `idRef` / `namedType` factories to keep its resolved
@@ -1144,7 +1144,7 @@ function _cloneAstNode(node: Record<string, unknown>): Record<string, unknown> {
  *   2. one synthesized field per containment — an explicit `contains` or an
  *      inferred entity-typed property (`lines: Line[]`), interleaved in source
  *      order as `lowerContainments` does — typed `<Part>Response` (the sibling
- *      record `scaffoldHandlers` emits for the same part), array/optional
+ *      record `handlers` emits for the same part), array/optional
  *      matching the containment (`optional` only when single).
  *   3. one synthesized field per non-`inspect` `DerivedProp` (name + cloned type).
  *
@@ -1158,14 +1158,14 @@ function _cloneAstNode(node: Record<string, unknown>): Record<string, unknown> {
  * `setContainer` would reparent). */
 export function apiReadFields(agg: Aggregate): readonly Property[] {
   // Default-on `versioned` is spliced onto the aggregate LATER in the
-  // walk (`expandModel` visits this context's `scaffoldHandlers` before it
+  // walk (`expandModel` visits this context's `handlers` before it
   // reaches the child aggregate), so `rowVersion` is not yet a member here.  The
   // IR wire read projection (`forApiRead`) always exposes it, so the read
   // contract must too — re-derive it from the same default-on rule (every
   // non-event-sourced aggregate) and splice it into the wire-shape slot (after
   // declared properties, before containments).  Skip it when a `rowVersion` member
   // already exists (an explicit context-level `with versioned` applied ahead of
-  // `scaffoldHandlers`), so it is never doubled.
+  // `handlers`), so it is never doubled.
   const members = agg.members ?? [];
   const isEventSourced = (agg as { persistedAs?: string }).persistedAs === "eventLog";
   const hasVersion = members.some((m) => isProperty(m) && m.name === ROW_VERSION_FIELD);
@@ -1245,7 +1245,7 @@ function inheritedProperties(agg: Aggregate): Property[] {
 }
 
 /** The shared read-projection field walk for an aggregate OR an entity part
- * (`apiReadFields` wraps it for aggregates; `scaffoldHandlers` calls it directly
+ * (`apiReadFields` wraps it for aggregates; `handlers` calls it directly
  * on a part's members).  A part has no synthetic `id` in its response body
  * either, so — like the aggregate case — no `id` field is emitted. */
 export function apiReadFieldsOf(
@@ -1418,7 +1418,7 @@ export function httpStatus(name: string, code: number): ApiStatus {
 // Host introspection helpers
 // ---------------------------------------------------------------------------
 //
-// Macros that need to inspect the host's existing members (crudish
+// Macros that need to inspect the host's existing members (crud
 // reads `target.fields` to know what to assign) go through these
 // helpers rather than reaching into the raw AST.  Keeps the API
 // surface focused and lets us evolve the host representation
@@ -1455,7 +1455,7 @@ export function targetFields(target: Aggregate): readonly Property[] {
  *      baked the params into the `update` op, so the exclusion must
  *      happen here too.  Capability-spliced stamps need no handling:
  *      the splice runs after `with`-macros, so neither the capability's
- *      field nor its stamp exists when crudish reads the host.
+ *      field nor its stamp exists when crud reads the host.
  *
  * The filters cover non-overlapping concerns: a user-declared
  * `slug: string immutable` is excluded by (2) alone; a macro-added
@@ -1517,7 +1517,7 @@ function stampTargetNames(target: Aggregate): ReadonlySet<string> {
  *      the create-input contract; the factory initialises it and the
  *      stamp overwrites at save).
  *
- * Companion to `writableUpdateFields`.  When `crudish` grows a
+ * Companion to `writableUpdateFields`.  When `crud` grows a
  * `create` operation in a future phase, this is the helper it
  * iterates to derive the request-body shape. */
 export function writableCreateFields(target: Aggregate): readonly Property[] {
@@ -1559,7 +1559,7 @@ function writableCreateFieldsOf(target: Aggregate, fields: readonly Property[]):
  * create command record or calls `<Agg>.create({ … })` must use this, or it
  * would name fields the declared factory does not take.
  *
- * Mirrors the IR rule: a macro-synthesized create (`with crudish`, tagged with
+ * Mirrors the IR rule: a macro-synthesized create (`with crud`, tagged with
  * an origin token) and an event-sourced aggregate are never narrowed.
  */
 export function createInputProperties(

@@ -173,12 +173,12 @@ describe("reserved type names — Program.cs declares no top-level local", () =>
     it(`under ${persistence}, every Program.cs statement is inside its one block`, async () => {
       const files = await generateSystemFiles(`system P {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Order with crudish { label: string }
+    context C with handlers {
+      aggregate Order with crud { label: string }
       repository Orders for Order { }
     }
   }
-  api PApi with scaffoldApi(of: S)
+  api PApi with routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

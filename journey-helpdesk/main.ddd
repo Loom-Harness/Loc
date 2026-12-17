@@ -29,7 +29,7 @@ system Helpdesk {
   // ^ disabled for local dev: with an oidc block there is no dev-stub verifier.
 
   subdomain Support {
-    context Ticketing with scaffoldHandlers {
+    context Ticketing with handlers {
 
       policy AgentOnly(): bool = currentUser.role == "agent"
 
@@ -92,7 +92,7 @@ system Helpdesk {
         }
       }
 
-      aggregate Customer with crudish(requires: AgentOnly) {
+      aggregate Customer with crud(requires: AgentOnly) {
         name: string
         email: string
         company: string?
@@ -101,7 +101,7 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Agent with crudish(requires: AgentOnly) {
+      aggregate Agent with crud(requires: AgentOnly) {
         name: string
         email: string
         active: bool = true
@@ -109,7 +109,7 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Category with crudish(requires: AgentOnly) {
+      aggregate Category with crud(requires: AgentOnly) {
         name: string
         derived display: string = name
         unique (name)
@@ -292,7 +292,7 @@ system Helpdesk {
   resource mail { for: Ticketing, kind: mailer, use: mailServer }
   timerSource sla { for: SlaTick, every: 30s }
 
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi with routes(of: Support)
   deployable api {
     platform: node,
     contexts: [Ticketing],

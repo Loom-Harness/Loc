@@ -31,18 +31,18 @@ system InheritanceBaseReads {
   }
 
   subdomain Fleet {
-    context Fleet with scaffoldHandlers {
+    context Fleet with handlers {
       // ── TPH ────────────────────────────────────────────────────────────
       abstract aggregate Vehicle inheritanceUsing: sharedTable with archivable {
         plate: string
       }
-      aggregate Car extends Vehicle with crudish {
+      aggregate Car extends Vehicle with crud {
         seats: int
         operation archive() {
           archived := true
         }
       }
-      aggregate Truck extends Vehicle with crudish {
+      aggregate Truck extends Vehicle with crud {
         payloadKg: int = 0
         operation archive() {
           archived := true
@@ -57,10 +57,10 @@ system InheritanceBaseReads {
       abstract aggregate Equipment inheritanceUsing: sharedTable with archivable {
         tag: string
       }
-      aggregate Crane extends Equipment with crudish {
+      aggregate Crane extends Equipment with crud {
         reachM: int
       }
-      aggregate Forklift extends Equipment with crudish {
+      aggregate Forklift extends Equipment with crud {
         liftKg: int = 0
         operation archive() {
           archived := true
@@ -79,13 +79,13 @@ system InheritanceBaseReads {
       abstract aggregate Crew inheritanceUsing: ownTable with archivable {
         name: string
       }
-      aggregate Driver extends Crew inheritanceUsing: ownTable with crudish {
+      aggregate Driver extends Crew inheritanceUsing: ownTable with crud {
         licence: string
         operation archive() {
           archived := true
         }
       }
-      aggregate Dispatcher extends Crew inheritanceUsing: ownTable with crudish {
+      aggregate Dispatcher extends Crew inheritanceUsing: ownTable with crud {
         desk: int = 0
       }
       repository Drivers for Driver { }
@@ -93,7 +93,7 @@ system InheritanceBaseReads {
     }
   }
 
-  api FleetApi with scaffoldApi(of: Fleet)
+  api FleetApi with routes(of: Fleet)
 
   storage pg { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: pg }

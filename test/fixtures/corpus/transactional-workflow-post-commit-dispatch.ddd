@@ -31,10 +31,10 @@
 // back on every backend, so this case runs on all of them.
 system TransactionalWorkflowPostCommitDispatch {
   subdomain Bank {
-    context Ledger with scaffoldHandlers {
+    context Ledger with handlers {
       event Debited { acct: Acct id, peer: Acct id, amount: int }
 
-      aggregate Acct with crudish {
+      aggregate Acct with crud {
         name: string
         balance: int
 
@@ -90,7 +90,7 @@ system TransactionalWorkflowPostCommitDispatch {
     }
   }
 
-  api LedgerApi with scaffoldApi(of: Bank)
+  api LedgerApi with routes(of: Bank)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
 
@@ -134,7 +134,7 @@ system TransactionalWorkflowPostCommitDispatch {
     let direct = api.audits.all()
     expect(direct.total).toBe(2)
 
-    // The rest of the crudish surface, so every derived route has a caller.
+    // The rest of the crud surface, so every derived route has a caller.
     api.accts.credit(b, { amount: 1 })
     api.accts.update(a, { name: "renamed", balance: 85 })
     api.accts.destroy(b)

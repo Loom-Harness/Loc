@@ -17,7 +17,7 @@
 import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/index.js";
 
-const wrap = (members: string) => `system S { subdomain M { context C with scaffoldHandlers {
+const wrap = (members: string) => `system S { subdomain M { context C with handlers {
   ${members}
 }}}`;
 
@@ -159,7 +159,7 @@ describe("loom.unknown-name — unresolved bare identifier", () => {
   it("does not fire in a `ui` page body (allowlisted zone)", async () => {
     const e = await errs(`aggregate Order { total: int }
       repository Orders for Order { }
-      api SalesApi with scaffoldApi(of: M)
+      api SalesApi with routes(of: M)
       ui Web { serves: SalesApi
         page Home { route: "/" body: Stack { Heading { "Hi" } } } }`);
     expect(unknownName(e), e.join("\n")).toHaveLength(0);

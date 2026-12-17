@@ -1,6 +1,6 @@
 // The still-referenced DELETE served through a scaffolded destroy handler —
 // the twin of the derived destroy route's FK-restrict arm, spelled with
-// `context … with scaffoldHandlers` + `api … with scaffoldApi(of: …)`.
+// `context … with handlers` + `api … with routes(of: …)`.
 //
 // `Rack` is referenced by `Book` through `Rack id`, a foreign key emitted
 // `ON DELETE RESTRICT`.  `DELETE /racks/{id}` runs the handler body
@@ -9,7 +9,7 @@
 // does, and deleting a rack nothing names answers 204.
 system ReferencedDeleteScaffolded {
   subdomain Library {
-    context Stacks with scaffoldHandlers {
+    context Stacks with handlers {
       aggregate Rack {
         label: string
         create(label: string) { }
@@ -64,7 +64,7 @@ system ReferencedDeleteScaffolded {
     expect(api.racks.getById(held)).toThrow(404)
   }
 
-  api LibraryApi with scaffoldApi(of: Library)
+  api LibraryApi with routes(of: Library)
   storage primary { type: postgres }
   resource stacksState { for: Stacks, kind: state, use: primary }
 

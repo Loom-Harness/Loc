@@ -43,10 +43,10 @@ const AGG = `
 const source = () => `
 system L {
   subdomain Core {
-    context Accounts with scaffoldHandlers, scaffoldPaged(of: AccountsByOwner) {${AGG}
+    context Accounts with handlers, pagedHandler(of: AccountsByOwner) {${AGG}
     }
   }
-  api A with scaffoldApi(of: Core), scaffoldPagedApi(of: AccountsByOwner)
+  api A with routes(of: Core), pagedRoute(of: AccountsByOwner)
   storage pg { type: postgres }
   resource evtLog { for: Accounts, kind: eventLog, use: pg }
   deployable api {
@@ -192,7 +192,7 @@ describe("vanilla — Slice P4.2 event-sourcing emit", () => {
     const esCamel = `
 system L {
   subdomain Core {
-    context Accounts with scaffoldHandlers {
+    context Accounts with handlers {
       event Opened { account: Account id, owner: string }
       aggregate Account persistedAs: eventLog {
         owner: string
@@ -203,7 +203,7 @@ system L {
       repository Accounts for Account { }
     }
   }
-  api A with scaffoldApi(of: Core)
+  api A with routes(of: Core)
   storage pg { type: postgres }
   resource evtLog { for: Accounts, kind: eventLog, use: pg }
   deployable api {

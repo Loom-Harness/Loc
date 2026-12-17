@@ -6,7 +6,7 @@
 // order left on the topic.
 system ChannelsBrokerKafkaSys {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate Order {
         customerId: string
         status: string = "Draft"
@@ -26,7 +26,7 @@ system ChannelsBrokerKafkaSys {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi with routes(of: Sales)
   storage pg { type: postgres }
   storage bus { type: kafka }
   resource ordersState { for: Orders, kind: state, use: pg }

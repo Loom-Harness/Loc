@@ -24,9 +24,9 @@ name with nothing declared.  `shareable` is not a capability: it is a macro that
 tags its host like one (see [Relationship to macros](#relationship-to-macros)). The `softDelete()`/`restore()` operations stay in the `softDelete`
 macro (operations aren't part of a pure-mixin capability): `with softDeletable,
 softDelete`. Because the capability adds no operation, it does not change
-`crudish`'s `destroy` either: on `with softDeletable, crudish`, `DELETE /{id}`
-stays a hard delete (the advisory `loom.crudish-hard-delete` says so; see
-[`scaffold-macros.md`](scaffold-macros.md#crudish-delete-under-softdeletable--loomcrudish-hard-delete)).
+`crud`'s `destroy` either: on `with softDeletable, crud`, `DELETE /{id}`
+stays a hard delete (the advisory `loom.crud-hard-delete` says so; see
+[`scaffold-macros.md`](scaffold-macros.md#crud-delete-under-softdeletable--loomcrud-hard-delete)).
 `tenantOwned` (tenant column + claim stamp + tenant read filter)
 additionally requires a system-level `tenancy by` declaration — see
 [`tenancy.md`](tenancy.md).
@@ -41,7 +41,7 @@ nothing to stamp from and the model is rejected
 system Shop {
   user { id: string  email: string }                       // the principal …
   subdomain S { context S {
-    aggregate Widget with crudish, auditable { code: string }
+    aggregate Widget with crud, auditable { code: string }
     repository Widgets for Widget { }
   } }
   deployable api { platform: node  contexts: [S]  …  auth: required  serves: none }   // … and auth
@@ -83,7 +83,7 @@ it is what the structural printer and the "unfold macro" action eject for an
 expanded aggregate, so it re-parses as the counter itself:
 
 ```ddd
-aggregate RuleSet with crudish {
+aggregate RuleSet with crud {
   version: int immutable = 1   // plain data — fine
   rowVersion: string           // loom.version-field-collision (`rowVersion: int` is the counter)
 }
@@ -392,7 +392,7 @@ staying readable everywhere:
   create-input contract (`forCreateInput`) every backend's Create
   request DTO, the frontend api-module schema, the scaffolded
   create-form inputs, and the Playwright page-object fill derive from.
-- The `crudish` `update` operation excludes stamp targets from its
+- The `crud` `update` operation excludes stamp targets from its
   params (`writableUpdateFields`), so the Update request DTO — which is
   shaped from those params on every backend — cannot mass-assign a
   stamped column (often the very one a row-security `filter` reads).
@@ -589,7 +589,7 @@ The two mechanisms split by what they add:
 A `capability` subsumes the field/filter/stamp macros: `auditable`,
 `softDeletable`, `tenantOwned`, `tenantRegistry` and `versioned` are built-in
 capabilities, not macros.  Macros remain for **operations and structure** —
-`softDelete` (operations), `crudish`, `scaffold*`.  See
+`softDelete` (operations), `crud`, `scaffold*`.  See
 [`scaffold-macros.md`](scaffold-macros.md).
 
 A feature that needs both halves pairs them: `with softDeletable, softDelete`

@@ -10,17 +10,17 @@ system AuditStamps {
   user { id: guid  name: string }
 
   subdomain Core {
-    context Shop with scaffoldHandlers {
+    context Shop with handlers {
       // `auditable` injects createdAt/createdBy/updatedAt/updatedBy fields
       // plus the onCreate/onUpdate stamps (createdBy/updatedBy := currentUser).
-      aggregate Order with crudish, auditable {
+      aggregate Order with crud, auditable {
         code: string
       }
       repository Orders for Order { }
     }
   }
 
-  api ShopApi with scaffoldApi(of: Core)
+  api ShopApi with routes(of: Core)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
 

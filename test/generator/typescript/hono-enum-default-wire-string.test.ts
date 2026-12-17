@@ -18,7 +18,7 @@ const SRC = `
     subdomain Sales {
       context Sales {
         enum OrderStatus { Draft, Confirmed, Cancelled }
-        aggregate Order with crudish {
+        aggregate Order with crud {
           reference: string
           status: OrderStatus = Draft
         }

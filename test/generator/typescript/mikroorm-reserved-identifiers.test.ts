@@ -33,8 +33,8 @@ const READS = [
 const SOURCE = (persistence: string) => `
 system ReservedSys {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Orders with handlers {
+      aggregate Ticket with crud {
         end: string
         group: string
         limit: int
@@ -44,7 +44,7 @@ system ReservedSys {
 ${READS}
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d {

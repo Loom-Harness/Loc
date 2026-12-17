@@ -52,12 +52,12 @@ system FindBypass {
   tenancy by user.tenantId of Organization
 
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldGet(of: Scoped) {
+    context Orders with handlers, getHandler(of: Scoped) {
       // RELATIONAL: the predicates are columns, so each backend pushes them
       // into the query it emits for the read.
-      // `softDelete` owns the destroy, so `crudish` drops to `updateOnly`
+      // `softDelete` owns the destroy, so `crud` drops to `updateOnly`
       // and the create is author-declared.
-      aggregate Order with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Order with tenantOwned, crud(updateOnly: true), softDeletable, softDelete {
         code: string
         total: money
         create(code: string, total: money) {
@@ -68,7 +68,7 @@ system FindBypass {
 
       // DOCUMENT: one jsonb blob, no queryable columns — every predicate is
       // evaluated in-app over the rehydrated aggregate.
-      aggregate Note shape: document with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Note shape: document with tenantOwned, crud(updateOnly: true), softDeletable, softDelete {
         body: string
         create(body: string) {
           body := body
@@ -76,7 +76,7 @@ system FindBypass {
       }
 
       repository Orders for Order
-      // No clause: BOTH conjuncts (`scaffoldGet` reads it as declared).
+      // No clause: BOTH conjuncts (`getHandler` reads it as declared).
       criterion Scoped(c: string) of Order = this.code == c
       criterion ByCode(c: string) of Order = this.code == c
       // Named bypass: the tenant conjunct goes, not-deleted stays.
@@ -153,7 +153,7 @@ system FindBypass {
         }
       }
     }
-    context Accounts with scaffoldHandlers {
+    context Accounts with handlers {
       // The tenant registry only has to exist for `tenancy … of Organization`;
       // it serves only its collection read.
       aggregate Organization {
@@ -162,7 +162,7 @@ system FindBypass {
     }
   }
 
-  api OrdersApi with scaffoldApi(of: Sales), scaffoldGetApi(of: Scoped) {
+  api OrdersApi with routes(of: Sales), getRoute(of: Scoped) {
     route GET "/orders/any_tenant" -> Orders.GetOrderByAnyTenant
     route GET "/orders/unfiltered" -> Orders.GetOrderByUnfiltered
     route GET "/orders/including_deleted" -> Orders.GetOrderIncludingDeleted

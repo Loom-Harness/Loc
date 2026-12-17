@@ -32,7 +32,7 @@ const system = (target: string, body: string): string => `
   system S {
     subdomain D {
       context C {
-        aggregate Technician with crudish {
+        aggregate Technician with crud {
           name: string
           skill: string
           invariant name.length > 0
@@ -63,7 +63,7 @@ const fullstack = (body: string): string => `
   system S {
     subdomain D {
       context C {
-        aggregate Technician with crudish {
+        aggregate Technician with crud {
           name: string
           skill: string
           invariant name.length > 0

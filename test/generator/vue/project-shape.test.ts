@@ -14,7 +14,7 @@ const SOURCE = `
   system Shop {
     subdomain Sales {
       context Orders {
-        aggregate Customer with crudish {
+        aggregate Customer with crud {
           name: string
         }
       }

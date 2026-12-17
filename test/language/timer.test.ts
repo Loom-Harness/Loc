@@ -14,7 +14,7 @@ import { parseString } from "../_helpers/parse.js";
 const VALID = `
 system Reaping {
   subdomain Ops {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate Sweep { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       event HealthTick { at: datetime }
@@ -29,7 +29,7 @@ system Reaping {
   }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api A with scaffoldApi(of: Ops)
+  api A with routes(of: Ops)
   deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
   timerSource sweep   { for: SweepTick, cron: "*/5 * * * *" }
   timerSource healthz { for: HealthTick, every: 15s }
@@ -84,13 +84,13 @@ describe("timerSource — parse + cadence validation", () => {
 function cadence(clause: string): string {
   return `
     system S {
-      subdomain M { context C with scaffoldHandlers {
+      subdomain M { context C with handlers {
         aggregate A { n: string }
         event Tick { at: datetime }
       }}
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
-      api Api with scaffoldApi(of: M)
+      api Api with routes(of: M)
       deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
       timerSource t { for: Tick${clause ? `, ${clause}` : ""} }
     }

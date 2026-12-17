@@ -36,7 +36,7 @@ function system(pageBody: string, unpaged = false): string {
   return `
     system Demo {
       subdomain Sales {
-        context Sales with scaffoldHandlers {
+        context Sales with handlers {
           aggregate Order${unpaged ? " shape: document" : ""} {
             qty: int
             label: string
@@ -44,7 +44,7 @@ function system(pageBody: string, unpaged = false): string {
           repository Orders for Order
         }
       }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi with routes(of: Sales)
       ui Web {
         api Sales: SalesApi
         page Detail {

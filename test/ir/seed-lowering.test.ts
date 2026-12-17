@@ -74,7 +74,7 @@ describe("seed — raw path lowering", () => {
   it("marks a `raw` block's SeedIR with path: raw", async () => {
     const loom = await buildLoomModel(`
       system S { subdomain M { context C {
-        aggregate Widget with crudish { name: string }
+        aggregate Widget with crud { name: string }
         repository Widgets for Widget { }
         seed reference raw { Widget { id: "w1", name: "Alpha" } }
       }}}

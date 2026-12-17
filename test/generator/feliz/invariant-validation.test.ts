@@ -21,7 +21,7 @@ const SYS = (aggBody: string, pageBody: string, route = "/") => `
 system InvApp {
   subdomain S {
     context C {
-      aggregate Product with crudish {
+      aggregate Product with crud {
 ${aggBody}
       }
       repository Products for Product { }

@@ -70,11 +70,11 @@ describe("a declared create's params are the create input", () => {
     ]);
   });
 
-  it("a `with crudish` create is not a narrowing", async () => {
+  it("a `with crud` create is not a narrowing", async () => {
     const loom = await buildLoomModelUnchecked(
       sys("who: string\n      status: St = Requested").replace(
         "aggregate A {",
-        "aggregate A with crudish {",
+        "aggregate A with crud {",
       ),
       "reads the create input only",
     );

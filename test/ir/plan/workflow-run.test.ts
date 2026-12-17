@@ -65,7 +65,7 @@ describe("workflowRun", () => {
 system S {
   subdomain M {
     context C {
-      aggregate Account with crudish {
+      aggregate Account with crud {
         bal: int
         operation credit(n: int) { bal := bal + n }
       }

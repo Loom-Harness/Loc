@@ -21,15 +21,15 @@ system ProjectionCrossContextScope {
   tenancy by user.tenantId of Organization
 
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with tenantOwned, softDeletable, crudish {
+    context Orders with handlers {
+      aggregate Order with tenantOwned, softDeletable, crud {
         code: string
         total: int
       }
       repository Orders for Order { }
     }
 
-    context Reports with scaffoldHandlers {
+    context Reports with handlers {
       projection Volume {
         n: int
         sum: int
@@ -53,14 +53,14 @@ system ProjectionCrossContextScope {
       }
     }
 
-    context Accounts with scaffoldHandlers {
-      aggregate Organization with crudish { name: string }
+    context Accounts with handlers {
+      aggregate Organization with crud { name: string }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Organization requires currentUser.role == "admin" }
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
 
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

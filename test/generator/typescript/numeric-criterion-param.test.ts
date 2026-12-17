@@ -15,8 +15,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system Market {
-  subdomain Commerce { context Store with scaffoldHandlers {
-    aggregate Order with crudish { ref: string  total: money  amt: decimal  cap: decimal? }
+  subdomain Commerce { context Store with handlers {
+    aggregate Order with crud { ref: string  total: money  amt: decimal  cap: decimal? }
     repository Orders for Order { }
     criterion BigOrder(min: money) of Order = this.total >= min
     criterion BigAmt(min: decimal) of Order = this.amt >= min
@@ -33,7 +33,7 @@ system Market {
     criterion RichSavings(floor: money, minRate: decimal) of Savings = this.balance >= floor && this.rate >= minRate
     queryHandler ListRich(floor: money, minRate: decimal): Savings paged { let r = SavingsAccounts.all(RichSavings(floor, minRate))  return r }
   }}
-  api StoreApi with scaffoldApi(of: Commerce) {
+  api StoreApi with routes(of: Commerce) {
     route GET "/big" -> Store.ListBig
     route GET "/big-amt" -> Store.ListBigAmt
     route GET "/cap" -> Store.ListCap

@@ -10,7 +10,7 @@
 // refusal really is a 422 and whether every backend's body is the same one —
 // the wire golden this fixture carries compares the error BODIES across every
 // leg, pointer and message included, on three ingress paths: an operation
-// param, the crudish create/update body, and a money leaf INSIDE a value
+// param, the crud create/update body, and a money leaf INSIDE a value
 // object (`/best/price`).  Every leg answers node's `Invalid decimal: "…"` at
 // the leaf's pointer — on elixir the create/update path once answered Ecto's
 // "is invalid" and the value-object leaf was stored verbatim.
@@ -22,9 +22,9 @@
 //
 system WireIngress {
   subdomain Shop {
-    context Shop with scaffoldHandlers {
+    context Shop with handlers {
       valueObject Offer { price: money  note: string? }
-      aggregate Product with crudish {
+      aggregate Product with crud {
         name: string
         price: money
         qty: int
@@ -35,7 +35,7 @@ system WireIngress {
       repository Products for Product { }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi with routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable d {
@@ -63,7 +63,7 @@ system WireIngress {
     expect(api.products.restock(p, { n: 3000000000 })).toThrow(422)
     expect(api.products.restock(p, { n: -3000000000 })).toThrow(422)
 
-    // The crudish create and update bodies, and a money leaf inside the value
+    // The crud create and update bodies, and a money leaf inside the value
     // object — each refused at the leaf's own pointer.
     expect(api.products.create({ name: "Bad", price: "1.2.3", qty: 1, best: { price: money("1.00") } })).toThrow(422)
     expect(api.products.create({ name: "Bad", price: money("1.00"), qty: 1, best: { price: "1.2.3" } })).toThrow(422)

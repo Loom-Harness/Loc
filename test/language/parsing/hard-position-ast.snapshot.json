@@ -844,7 +844,7 @@
           "calls": [
             {
               "$type": "MacroCall",
-              "name": "scaffoldApi",
+              "name": "routes",
               "args": [
                 {
                   "$type": "MacroArg",
@@ -1050,7 +1050,7 @@
                 },
                 {
                   "$type": "MacroCall",
-                  "name": "crudish",
+                  "name": "crud",
                   "args": []
                 }
               ]
@@ -1110,7 +1110,7 @@
                 },
                 {
                   "$type": "MacroCall",
-                  "name": "crudish",
+                  "name": "crud",
                   "args": []
                 }
               ]
@@ -4413,7 +4413,7 @@
           "calls": [
             {
               "$type": "MacroCall",
-              "name": "scaffoldApi",
+              "name": "routes",
               "args": [
                 {
                   "$type": "MacroArg",
@@ -4691,7 +4691,7 @@
           "calls": [
             {
               "$type": "MacroCall",
-              "name": "scaffoldApi",
+              "name": "routes",
               "args": [
                 {
                   "$type": "MacroArg",
@@ -4969,7 +4969,7 @@
           "calls": [
             {
               "$type": "MacroCall",
-              "name": "scaffoldApi",
+              "name": "routes",
               "args": [
                 {
                   "$type": "MacroArg",
@@ -5247,7 +5247,7 @@
           "calls": [
             {
               "$type": "MacroCall",
-              "name": "scaffoldApi",
+              "name": "routes",
               "args": [
                 {
                   "$type": "MacroArg",
@@ -5525,7 +5525,7 @@
           "calls": [
             {
               "$type": "MacroCall",
-              "name": "scaffoldApi",
+              "name": "routes",
               "args": [
                 {
                   "$type": "MacroArg",

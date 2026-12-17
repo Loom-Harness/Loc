@@ -47,7 +47,7 @@ system MaskShape {
   user { id: string  role: string  permissions: string[] }
   subdomain Cms {
     permissions { unmask }
-    context Cms with scaffoldHandlers {
+    context Cms with handlers {
       aggregate Article ${shapeClause} {
         title: string
         secretNote: string mask unless currentUser.permissions.contains(permissions.unmask)
@@ -57,7 +57,7 @@ system MaskShape {
       repository Articles for Article { }
     }
   }
-  api CmsApi with scaffoldApi(of: Cms)
+  api CmsApi with routes(of: Cms)
   storage primary { type: postgres }
   resource cmsState { for: Cms, kind: __KIND__, use: primary }
   deployable d {
@@ -71,9 +71,9 @@ system MaskShape {
 }
 `;
 
-const DOCUMENT_SRC = maskSource("shape: document, with crudish", "").replace("__KIND__", "state");
+const DOCUMENT_SRC = maskSource("shape: document, with crud", "").replace("__KIND__", "state");
 const EMBEDDED_SRC = maskSource(
-  "shape: embedded, with crudish",
+  "shape: embedded, with crud",
   "contains sections: Section[]\n        entity Section { heading: string }",
 ).replace("__KIND__", "state");
 const EVENTLOG_SRC = maskSource(
@@ -85,8 +85,8 @@ const EVENTLOG_SRC = maskSource(
 )
   .replace("__KIND__", "eventLog")
   .replace(
-    "    context Cms with scaffoldHandlers {",
-    `    context Cms with scaffoldHandlers {
+    "    context Cms with handlers {",
+    `    context Cms with handlers {
       event Opened { article: Article id, title: string, secretNote: string }
       event Bumped { article: Article id }`,
   );
@@ -97,8 +97,8 @@ const MIKRO_DOC_SRC = `
 system TenancyDocMikro {
   user { id: guid  tenantId: string }
   subdomain Core {
-    context Ledger with scaffoldHandlers {
-      aggregate Account shape: document, with crudish {
+    context Ledger with handlers {
+      aggregate Account shape: document, with crud {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
@@ -106,7 +106,7 @@ system TenancyDocMikro {
       repository Accounts for Account { }
     }
   }
-  api LedgerApi with scaffoldApi(of: Core)
+  api LedgerApi with routes(of: Core)
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
   deployable d {

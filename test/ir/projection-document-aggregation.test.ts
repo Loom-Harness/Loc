@@ -6,7 +6,7 @@
 // COLUMN question: a document table is `(id, data, version)`, so any member but
 // `id` in a direct-table arm names nothing.  It then explicitly keeps
 // `select n = count()` legal, because a row count names only `id` — and
-// `scaffoldDashboard` used to synthesise exactly that.  It even asserts that a
+// `dashboard` used to synthesise exactly that.  It even asserts that a
 // CAPABILITY filter is not read as a named column, on the reasoning that the
 // direct-table arms "do not splice them into the SQL at all today".
 //
@@ -84,15 +84,15 @@ system S {
   user { id: guid  org: string }
   tenancy by user.org of Tenant
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Tenant with tenantRegistry, crudish { slug: string }
+    context Orders with handlers {
+      aggregate Tenant with tenantRegistry, crud { slug: string }
       ${aggHeader}
       repository Tenants for Tenant { }
       repository Orders for Order { }
       ${projection}
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A with routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required }
@@ -103,22 +103,22 @@ system S {
 const BARE_SYS = (platform: string, aggHeader: string, projection: string) => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       ${aggHeader}
       repository Orders for Order { }
       ${projection}
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A with routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
 }`;
 
-const DOC_FILTERED = `aggregate Order shape: document, with tenantOwned, softDeletable, crudish { code: string  total: int }`;
-const DOC_TENANT_ONLY = `aggregate Order shape: document, with tenantOwned, crudish { code: string  total: int }`;
-const DOC_BARE = `aggregate Order shape: document, with crudish { code: string  total: int }`;
-const RELATIONAL_FILTERED = `aggregate Order with tenantOwned, softDeletable, crudish { code: string  total: int }`;
+const DOC_FILTERED = `aggregate Order shape: document, with tenantOwned, softDeletable, crud { code: string  total: int }`;
+const DOC_TENANT_ONLY = `aggregate Order shape: document, with tenantOwned, crud { code: string  total: int }`;
+const DOC_BARE = `aggregate Order shape: document, with crud { code: string  total: int }`;
+const RELATIONAL_FILTERED = `aggregate Order with tenantOwned, softDeletable, crud { code: string  total: int }`;
 
 /** The row count — the ONLY aggregation a document source can express, since
  *  every other one names a blob key and is refused by the column gate. */
@@ -303,7 +303,7 @@ describe("BARE aggregation over a document source", () => {
     // aggregation over a mapped entity is exactly what
     // `projection-aggregation.ddd` proves on all five.
     expect(
-      await codesFor(BARE_SYS("java", `aggregate Order with crudish { total: int }`, COUNT)),
+      await codesFor(BARE_SYS("java", `aggregate Order with crud { total: int }`, COUNT)),
     ).toEqual([]);
   });
 
@@ -314,7 +314,7 @@ describe("BARE aggregation over a document source", () => {
   });
 });
 
-describe("`scaffoldDashboard` never synthesises a refused shape", () => {
+describe("`dashboard` never synthesises a refused shape", () => {
   // The macro emitted a whole-table aggregation per aggregate, and its
   // `fieldsAreColumns` check kept the ROW COUNT tile for a document source
   // while dropping the per-field sums.  That surviving tile is exactly the
@@ -330,20 +330,20 @@ system S {
   user { id: guid  org: string }
   tenancy by user.org of Tenant
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldDashboard {
-      aggregate Tenant with tenantRegistry, crudish { slug: string }
-      aggregate Doc shape: document, with tenantOwned, softDeletable, crudish {
+    context Orders with handlers, dashboard {
+      aggregate Tenant with tenantRegistry, crud { slug: string }
+      aggregate Doc shape: document, with tenantOwned, softDeletable, crud {
         total: int
         createdAt: datetime
       }
-      aggregate Rel with tenantOwned, crudish { total: int  createdAt: datetime }
+      aggregate Rel with tenantOwned, crud { total: int  createdAt: datetime }
       repository Tenants for Tenant { }
       repository Docs for Doc { }
       repository Rels for Rel { }
       policy { write Tenant requires currentUser.isSystem }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A with routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required }

@@ -14,7 +14,7 @@ system EsTenancy {
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Main with scaffoldHandlers {
+    context Main with handlers {
       event Opened { ledger: Ledger id, owner: string }
       event Deposited { ledger: Ledger id, amount: int }
       event Shelved { book: Book id, title: string }
@@ -60,8 +60,8 @@ system EsTenancy {
         }
       }
     }
-    context Registry with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Registry with handlers {
+      aggregate Org with crud {
         name: string
         implements tenantRegistry
       }
@@ -70,7 +70,7 @@ system EsTenancy {
       policy { write Org requires currentUser.role == "admin" }
     }
   }
-  api MainApi with scaffoldApi(of: Core) {
+  api MainApi with routes(of: Core) {
     route GET "/ledgers/by_owner/{o}" -> Main.ListByOwner
     route GET "/books/titled/{t}" -> Main.AnyTitled
   }

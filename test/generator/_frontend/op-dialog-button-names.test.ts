@@ -28,7 +28,7 @@ const SYS = (target: string, design: string | undefined) => {
   return `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate Order {
         status: string
         operation cancel(reason: string) { status := "cancelled" }
@@ -39,7 +39,7 @@ system Shop {
   }
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   deployable api { platform: ${elixir ? "elixir" : "node"} contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080${elixir ? ` ui: WebApp${designClause}` : ""} }
   ui WebApp with scaffold(subdomains: [Sales]) {${web ? ` framework: ${target}` : ""} }
   ${elixir ? "" : `deployable web { platform: ${web ? "web" : target} targets: api ui: WebApp port: 3001${designClause} }`}

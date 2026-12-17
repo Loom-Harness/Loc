@@ -23,7 +23,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order {
         code: string
@@ -43,7 +43,7 @@ system Shop {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
@@ -118,11 +118,11 @@ describe("vue projection client", () => {
     // Byte-identical output for every app that declares no readable
     // projection — the module is emitted on demand, not unconditionally.
     const plain = `system S {
-  subdomain Sales { context Orders with scaffoldHandlers {
+  subdomain Sales { context Orders with handlers {
     aggregate Order { code: string  derived display: string = code }
     repository Orders for Order {}
   } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp with scaffold(subdomains: [Sales]) {

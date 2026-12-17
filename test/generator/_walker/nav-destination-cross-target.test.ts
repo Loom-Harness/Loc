@@ -41,7 +41,7 @@ const spaSystem = (target: string): string => {
   const selfHosted = target === "feliz" || target === "flutter";
   return `
   system Demo {
-    subdomain S { context C with scaffoldHandlers { } }
+    subdomain S { context C with handlers { } }
     ui Web {
       ${selfHosted ? "" : `framework: ${target}`}
       page Landing { route: "/" body: Stack { Text { "home" } } }
@@ -60,12 +60,12 @@ const spaSystem = (target: string): string => {
 const phoenixSystem = `
   system Demo {
     subdomain S {
-      context C with scaffoldHandlers {
+      context C with handlers {
         aggregate Doc { name: string }
         repository Docs for Doc { }
       }
     }
-    api DemoApi with scaffoldApi(of: S)
+    api DemoApi with routes(of: S)
     ui Web {
       page Landing { route: "/" body: Stack { Text { "home" } } }
       page Greet(who: string) { route: "/greet/:who" body: ${BODY} }

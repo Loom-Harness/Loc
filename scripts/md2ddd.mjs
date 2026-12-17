@@ -17,7 +17,7 @@
 // What is Loom in a Markdown file:
 //   - a ```loom fence, verbatim (```ddd and every other fence are prose);
 //   - a heading that starts with a code span opening with a block keyword
-//     (#### `aggregate Order with crudish`) opens that block; the next heading
+//     (#### `aggregate Order with crud`) opens that block; the next heading
 //     of the same or a higher level closes it;
 //   - inside such a block, a list item that starts with a code span
 //     (- `quantity: int` — prose after the span is ignored);

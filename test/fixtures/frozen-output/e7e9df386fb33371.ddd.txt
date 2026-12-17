@@ -30,9 +30,9 @@
 // suite's `@NotNull` pin and the Schemathesis legs.
 system WfPrimSys {
   subdomain Core {
-    context Wallet with scaffoldHandlers {
+    context Wallet with handlers {
       enum Tier { Gold, Silver }
-      aggregate Account with crudish {
+      aggregate Account with crud {
         holder: string
         balance: int
         active: bool
@@ -56,7 +56,7 @@ system WfPrimSys {
       }
     }
   }
-  api WalletApi with scaffoldApi(of: Core)
+  api WalletApi with routes(of: Core)
   storage pg { type: postgres }
   resource walletState { for: Wallet, kind: state, use: pg }
   deployable d {
@@ -91,7 +91,7 @@ system WfPrimSys {
     expect(bo.active).toBe(false)
     expect(bo.tier).toBe("Gold")
 
-    // The crudish routes, so every derived route has a caller.
+    // The crud routes, so every derived route has a caller.
     expect(api.accounts.getById(ada).holder).toBe("Ada")
     api.accounts.update(bo, { holder: "Bo", balance: 3, active: true, tier: "Gold" })
     expect(api.accounts.getById(bo).balance).toBe(3)

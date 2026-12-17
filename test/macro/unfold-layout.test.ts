@@ -135,7 +135,7 @@ describe("unfold output layout", () => {
 // ---------------------------------------------------------------------------
 // Single-line host bodies.
 //
-// `aggregate Order with crudish { subject: string }` opens and closes on ONE
+// `aggregate Order with crud { subject: string }` opens and closes on ONE
 // line.  Splitting only at the `}` stranded the body's existing member up on
 // the header line while every inserted member landed indented below it:
 //
@@ -149,7 +149,7 @@ describe("unfold output layout", () => {
 
 const ONE_LINE_BODY = `system Demo {
   context Sales {
-    aggregate Order with crudish { subject: string }
+    aggregate Order with crud { subject: string }
     repository Orders for Order { }
   }
 }
@@ -157,19 +157,19 @@ const ONE_LINE_BODY = `system Demo {
 
 describe("unfold into a single-line body", () => {
   it("moves the existing member down instead of stranding it on the header line", async () => {
-    const text = (await allUnfolds(ONE_LINE_BODY, "crudish")).get("Unfold macro 'crudish'")!;
+    const text = (await allUnfolds(ONE_LINE_BODY, "crud")).get("Unfold macro 'crud'")!;
     expect(text).toContain("    aggregate Order {\n      subject: string\n");
     expect(text).not.toMatch(/aggregate Order \{ subject: string\n/);
   });
 
   it("separates the relocated member from a multi-line insertion", async () => {
-    const text = (await allUnfolds(ONE_LINE_BODY, "crudish")).get("Unfold macro 'crudish'")!;
+    const text = (await allUnfolds(ONE_LINE_BODY, "crud")).get("Unfold macro 'crud'")!;
     // `operation update(…) { … }` spans lines, so `joinDecls`' rule applies.
     expect(text).toMatch(/subject: string\n\n {6}operation update\(/);
   });
 
   it("re-parses cleanly", async () => {
-    const text = (await allUnfolds(ONE_LINE_BODY, "crudish")).get("Unfold macro 'crudish'")!;
+    const text = (await allUnfolds(ONE_LINE_BODY, "crud")).get("Unfold macro 'crud'")!;
     const reparse = await validate(text);
     expect(reparse.diagnostics.filter((d) => d.severity === 1).map((e) => e.message)).toEqual([]);
   });

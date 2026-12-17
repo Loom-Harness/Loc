@@ -14,7 +14,7 @@
 // negative amount is rejected both standalone and through the aggregate create.
 system Shop {
   subdomain Sales {
-    context Selling with scaffoldHandlers {
+    context Selling with handlers {
       valueObject Price {
         amount: money
         currency: string
@@ -96,7 +96,7 @@ system Shop {
       repository Clerks for Clerk { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage pg { type: postgres }
   resource sellingState { for: Selling, kind: state, use: pg }
   deployable api {

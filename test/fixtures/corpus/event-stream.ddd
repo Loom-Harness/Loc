@@ -22,7 +22,7 @@ system EventStream {
   user { id: string  role: string  permissions: string[] }
   subdomain Ops {
     permissions { manage }
-    context Banking with scaffoldHandlers {
+    context Banking with handlers {
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
       event Withdrawn { account: Account id, amount: int }
@@ -54,7 +54,7 @@ system EventStream {
       repository Cards for Card
     }
   }
-  api BankingApi with scaffoldApi(of: Ops)
+  api BankingApi with routes(of: Ops)
   storage pg { type: postgres }
   resource bankingLog { for: Banking, kind: eventLog, use: pg }
   deployable d {

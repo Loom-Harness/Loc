@@ -429,9 +429,9 @@ function validateQueryComprehension(
       // the arg by reading `.member` alone (`${sourceTable}.${arg.member}`),
       // so `member` is exactly the set they can emit; requiring a `this`
       // receiver on top of that rejected a shape they render perfectly well.
-      // It regressed `scaffoldDashboard`: a MACRO-built `sum(o.total)` does not
+      // It regressed `dashboard`: a MACRO-built `sum(o.total)` does not
       // lower to the same `this`-rooted member a PARSED one does, so every
-      // `with scaffoldDashboard` context stopped generating — the macro's own
+      // `with dashboard` context stopped generating — the macro's own
       // output failed the gate meant to protect it.
       //
       // What this still catches is the crash class it was written for: a

@@ -101,7 +101,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     expect(repo).toContain("Wishlist._rehydrate({ id: Ids.WishlistId(row.id)");
     // Save writes root columns + items jsonb, CAS-guarded on the expected
     // version (versioned is default-on) — a lost race raises ConcurrencyError,
-    // so the crudish `update` route's `repo.save(agg, expectedVersion)` type-checks.
+    // so the crud `update` route's `repo.save(agg, expectedVersion)` type-checks.
     expect(repo).toContain("async save(aggregate: Wishlist, expectedVersion?: number)");
     expect(repo).toContain("items: aggregate.items.map((e) => wishItemToDoc(e))");
     expect(repo).toContain(

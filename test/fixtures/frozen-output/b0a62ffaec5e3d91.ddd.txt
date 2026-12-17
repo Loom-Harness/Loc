@@ -55,7 +55,7 @@
 // the five compile legs.
 system VoCrossContext {
   subdomain Commerce {
-    context Directory with scaffoldHandlers {
+    context Directory with handlers {
       published valueObject Geo {
         lat: decimal
         lng: decimal
@@ -66,7 +66,7 @@ system VoCrossContext {
         geo: Geo
       }
 
-      aggregate Person with crudish {
+      aggregate Person with crud {
         name: string
         home: Addr
         derived display: string = name
@@ -76,8 +76,8 @@ system VoCrossContext {
     }
 
     // The consuming context.  `Addr` is NOT declared here.
-    context Billing with scaffoldHandlers {
-      aggregate Receipt with crudish {
+    context Billing with handlers {
+      aggregate Receipt with crud {
         reference: string
         shipTo: Directory.Addr
         derived display: string = reference
@@ -106,7 +106,7 @@ system VoCrossContext {
         derived display: string = label
       }
 
-      aggregate Shipper extends Party with crudish {
+      aggregate Shipper extends Party with crud {
         ship: Directory.Addr
       }
 
@@ -114,7 +114,7 @@ system VoCrossContext {
     }
   }
 
-  api CommerceApi with scaffoldApi(of: Commerce)
+  api CommerceApi with routes(of: Commerce)
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }

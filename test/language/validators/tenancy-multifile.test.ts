@@ -39,11 +39,11 @@ async function projectErrors(entryDdd: string): Promise<string[]> {
 const DOMAIN = `
 subdomain S {
   context C {
-    aggregate Org with tenantRegistry, crudish {
+    aggregate Org with tenantRegistry, crud {
       name: string
       derived display: string = name
     }
-    aggregate Doc with tenantOwned, crudish { title: string }
+    aggregate Doc with tenantOwned, crud { title: string }
     repository RO for Org { }
     repository RD for Doc { }
   }

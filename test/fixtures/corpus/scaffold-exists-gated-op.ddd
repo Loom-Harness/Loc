@@ -1,4 +1,4 @@
-// `scaffoldHandlers` carries an operation whose `requires` reads a repository
+// `handlers` carries an operation whose `requires` reads a repository
 // through `exists`: the handler's call evaluates the gate through the
 // quantified aggregate's repository, so `POST /racks/{id}/relabel` answers 403
 // while a seal holds the rack's category and 204 once none does.  A workflow
@@ -6,12 +6,12 @@
 system ScaffoldExistsGatedOp {
   user { id: guid  role: string }
   subdomain Core {
-    context Shop with scaffoldHandlers {
-      aggregate Category with crudish {
+    context Shop with handlers {
+      aggregate Category with crud {
         name: string
       }
       repository Categories for Category
-      aggregate Seal with crudish {
+      aggregate Seal with crud {
         category: Category id
       }
       repository Seals for Seal
@@ -34,7 +34,7 @@ system ScaffoldExistsGatedOp {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Core)
+  api ShopApi with routes(of: Core)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable d {

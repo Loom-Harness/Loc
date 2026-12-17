@@ -33,14 +33,14 @@ system PolicyRowRules {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Catalog with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Catalog with handlers {
+      aggregate Org with crud {
         name: string
       }
-      aggregate Category with tenantOwned, crudish {
+      aggregate Category with tenantOwned, crud {
         name: string
       }
-      aggregate CategoryShare with tenantOwned, crudish(updateOnly: true) {
+      aggregate CategoryShare with tenantOwned, crud(updateOnly: true) {
         category: Category id
         grantee: string
         write: bool
@@ -52,11 +52,11 @@ system PolicyRowRules {
         }
         destroy { }
       }
-      aggregate Product with tenantOwned, crudish {
+      aggregate Product with tenantOwned, crud {
         name: string
         category: Category id
       }
-      aggregate Note with tenantOwned, auditable, crudish {
+      aggregate Note with tenantOwned, auditable, crud {
         body: string
       }
       repository OrgRepo for Org { }
@@ -87,7 +87,7 @@ system PolicyRowRules {
       policy { write Org requires currentUser.role == "manager" }
     }
   }
-  api CatalogApi with scaffoldApi(of: Core)
+  api CatalogApi with routes(of: Core)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

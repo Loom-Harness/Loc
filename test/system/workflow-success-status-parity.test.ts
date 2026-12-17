@@ -31,8 +31,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const source = (platform: string) => `
 system WF {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Order with crudish {
+    context C with handlers {
+      aggregate Order with crud {
         name: string
         qty: int
       }
@@ -44,7 +44,7 @@ system WF {
       }
     }
   }
-  api CApi with scaffoldApi(of: S)
+  api CApi with routes(of: S)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   deployable api {

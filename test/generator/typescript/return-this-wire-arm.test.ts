@@ -11,7 +11,7 @@ system R {
   subdomain S {
     context C {
       error Gone { code: string }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         stock: int
         total: int provenanced
         operation ship(): Order or Gone {

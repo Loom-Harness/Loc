@@ -25,14 +25,14 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Money {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       enum OrderStatus { Draft Confirmed }
 
       valueObject Rate { factor: decimal  label: string }
 
       event OrderRated { order: Order id, factor: decimal, at: datetime }
 
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         lineCount: int
         total: money
@@ -80,7 +80,7 @@ system Money {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi with routes(of: Sales) {
     route GET "/orders/{orderId}/unit-factor" -> Orders.GetUnitFactor
   }
   storage pg { type: postgres }
@@ -96,8 +96,8 @@ system Money {
 const BROKER_SRC = `
 system Broker {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders with handlers {
+      aggregate Order with crud {
         code: string
         factor: decimal
         operation rate(newFactor: decimal) {
@@ -138,14 +138,14 @@ system Broker {
 const API_SRC = `
 system Cross {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string  factor: decimal }
+    context Orders with handlers {
+      aggregate Order with crud { code: string  factor: decimal }
       repository Orders for Order { }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish { orderCode: string }
+      aggregate Shipment with crud { orderCode: string }
       repository Shipments for Shipment { }
       workflow fulfil {
         create(orderId: Orders.Order id) {
@@ -155,7 +155,7 @@ system Cross {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi with routes(of: Sales)
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }

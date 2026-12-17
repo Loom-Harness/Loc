@@ -1,4 +1,4 @@
-// `scaffoldGet` / `scaffoldGetApi` — the single-row twin of `scaffoldPaged`.
+// `getHandler` / `getRoute` — the single-row twin of `pagedHandler`.
 // The context macro emits a `queryHandler` answering a criterion's first match
 // (`if let x = Repo.find(C(args)) { return x } else { notFound "not_found" }`)
 // or a declared unique key's row (`let x = Repo.getBy(<col>: …); return x`);
@@ -30,7 +30,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", routes = "") => `
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers${ctxMacro.replace(/^ with /, ", ")} {
+      context Sales with handlers${ctxMacro.replace(/^ with /, ", ")} {
         aggregate Order { code: string }
         aggregate Item {
           sku: string
@@ -43,7 +43,7 @@ const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", ro
         ${body}
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)${apiMacro} {${routes}}
+    api SalesApi with routes(of: Sales)${apiMacro} {${routes}}
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -53,8 +53,8 @@ const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", ro
 const MACRO = (platform: string): string =>
   SYS(
     platform,
-    ' with scaffoldGet(of: ByCode, requires: Staff), scaffoldGet(of: Item, key: "sku")',
-    ', scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku")',
+    ' with getHandler(of: ByCode, requires: Staff), getHandler(of: Item, key: "sku")',
+    ', getRoute(of: ByCode), getRoute(of: Item, key: "sku")',
   );
 
 const HAND = (platform: string): string =>
@@ -93,7 +93,7 @@ async function parsed(src: string): Promise<{ ctx: BoundedContext; api: Api }> {
 
 const BACKENDS = ["node", "python", "java", "dotnet", "elixir"] as const;
 
-describe("scaffoldGet — the expanded source", () => {
+describe("getHandler — the expanded source", () => {
   it("parses + validates with no errors", async () => {
     const { errors } = await parseString(MACRO("node"));
     expect(errors).toEqual([]);
@@ -132,7 +132,7 @@ const QUERY_BINDING: Record<(typeof BACKENDS)[number], string[]> = {
   elixir: ['get "/orders/by_code", SalesApiRoutesController, :get_order_by_code'],
 };
 
-describe("scaffoldGet — generated on every backend", () => {
+describe("getHandler — generated on every backend", () => {
   for (const platform of BACKENDS) {
     it(`${platform}: byte-identical to the hand-written handlers + routes`, async () => {
       const macro = await generateSystemFiles(MACRO(platform));
@@ -177,7 +177,7 @@ describe("scaffoldGet — generated on every backend", () => {
   });
 });
 
-describe("scaffoldGet — the aggregate's read gate", () => {
+describe("getHandler — the aggregate's read gate", () => {
   // A declared find's route enforced `policy { read <Agg> requires … }`; the
   // handler gets the same gate from enrichment (`applyHandlerReadGates`), not
   // from the macro, so the expanded source stays free of it.
@@ -214,31 +214,31 @@ describe("scaffoldGet — the aggregate's read gate", () => {
   }
 });
 
-describe("scaffoldGet — call-site refusals", () => {
+describe("getHandler — call-site refusals", () => {
   const refusal = async (ctxMacro: string): Promise<string> => {
     const { errors } = await parseString(SYS("node", ctxMacro, ""));
     return errors.join("\n");
   };
 
   it("an aggregate without `key:`", async () => {
-    expect(await refusal(" with scaffoldGet(of: Item)")).toContain("needs 'key:'");
+    expect(await refusal(" with getHandler(of: Item)")).toContain("needs 'key:'");
   });
 
   it("`key:` beside a criterion", async () => {
-    expect(await refusal(' with scaffoldGet(of: ByCode, key: "code")')).toContain(
+    expect(await refusal(' with getHandler(of: ByCode, key: "code")')).toContain(
       "'key:' names a unique key of an aggregate",
     );
   });
 
   it("a key column the aggregate does not declare", async () => {
-    expect(await refusal(' with scaffoldGet(of: Item, key: "nope")')).toContain(
+    expect(await refusal(' with getHandler(of: Item, key: "nope")')).toContain(
       "'nope' is not a field of 'Item'",
     );
   });
 
   it("an event-log or document aggregate", async () => {
     for (const shape of ["persistedAs: eventLog", "shape: document"]) {
-      const src = SYS("node", " with scaffoldGet(of: ByCode)", "").replace(
+      const src = SYS("node", " with getHandler(of: ByCode)", "").replace(
         "aggregate Order {",
         `aggregate Order ${shape} {`,
       );
@@ -253,6 +253,6 @@ describe("scaffoldGet — call-site refusals", () => {
       'policy Staff(r: string): bool = r == "x"',
     );
     const { errors } = await parseString(src);
-    expect(errors.join("\n")).toContain("scaffoldGet can only call a parameterless policy");
+    expect(errors.join("\n")).toContain("getHandler can only call a parameterless policy");
   });
 });

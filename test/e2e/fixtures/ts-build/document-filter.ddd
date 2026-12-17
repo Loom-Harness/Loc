@@ -7,7 +7,7 @@
 // (content tests can't see a type error).
 system DocumentFilter {
   subdomain Sales {
-    context Shop with scaffoldHandlers {
+    context Shop with handlers {
       aggregate Cart shape: document {
         label: string
         isDeleted: bool
@@ -32,7 +32,7 @@ system DocumentFilter {
       criterion WishlistsByLabel(l: string) of Wishlist = label == l
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi with routes(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable api {

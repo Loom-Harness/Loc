@@ -1,7 +1,7 @@
 
 system Collide {
   subdomain O {
-    context O with scaffoldHandlers {
+    context O with handlers {
       aggregate Order {
         status: string
         qty: int
@@ -68,7 +68,7 @@ system Collide {
       }
     }
   }
-  api A with scaffoldApi(of: O) {
+  api A with routes(of: O) {
     route POST "/orders/{orderId}/bumps" -> O.Bump
   }
   storage pg { type: postgres }

@@ -35,8 +35,8 @@
 // not change at all.
 system ReservedWords {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Orders with handlers {
+      aggregate Ticket with crud {
         // Every one of these is a Postgres reserved word.
         order: int
         group: string
@@ -70,7 +70,7 @@ system ReservedWords {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi with routes(of: Sales) {
     route GET "/tickets/by_group/{g}" -> Orders.ListTicketsByGroup
   }
   storage pg { type: postgres }

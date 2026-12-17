@@ -1,12 +1,12 @@
 
 system Shop {
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi with routes(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat with handlers {
       enum Status { active inactive }
       valueObject Contact { email: string  phone: string }
-      aggregate Category with crudish { name: string  derived display: string = name }
-      aggregate Product with crudish {
+      aggregate Category with crud { name: string  derived display: string = name }
+      aggregate Product with crud {
         name:     string
         price:    money
         inStock:  bool

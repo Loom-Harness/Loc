@@ -20,7 +20,7 @@ system Catalog {
     filter this.isDeleted == false
   }
   subdomain Core {
-    context Shop with scaffoldHandlers, scaffoldPaged(of: Normal) {
+    context Shop with handlers, pagedHandler(of: Normal) {
       criterion BigOrders() of Order = this.total > 0
       aggregate Order with softDeletable {
         customerId: string
@@ -54,7 +54,7 @@ system Catalog {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Core), scaffoldPagedApi(of: Normal) {
+  api CatalogApi with routes(of: Core), pagedRoute(of: Normal) {
     route GET "/orders/recent" -> Shop.GetRecent
     route GET "/orders/any_row" -> Shop.GetAnyRow
   }

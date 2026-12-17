@@ -3,9 +3,9 @@
 // (swap `platform: java` for `elixir` to see the second crash).
 system R {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C with handlers {
       event Done { thing: Thing id }
-      aggregate Thing with crudish {
+      aggregate Thing with crud {
         email: string
         operation finish() { emit Done { thing: id } }
       }
@@ -23,6 +23,6 @@ system R {
   storage mailServer { type: smtp, config: { from: "no-reply@r.test" } }
   resource st { for: C, kind: state, use: pg }
   resource mail { for: C, kind: mailer, use: mailServer }
-  api SApi with scaffoldApi(of: S)
+  api SApi with routes(of: S)
   deployable api { platform: java, contexts: [C], dataSources: [st, mail], port: 3000, serves: SApi }
 }

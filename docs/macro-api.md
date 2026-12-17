@@ -14,7 +14,7 @@ API exposes.  For each macro's source-equivalent and intent, see
 
 | Source | Discovery |
 |---|---|
-| **Stdlib** | `src/macros/stdlib/**/*.macro.ts` (grouped in a subdirectory such as `scaffold/` or `softDelete/`, or a single file such as `crudish.macro.ts`). Registered once at toolchain boot by `loadStdlibMacros()` in `src/macros/stdlib/index.ts`. |
+| **Stdlib** | `src/macros/stdlib/**/*.macro.ts` (grouped in a subdirectory such as `scaffold/` or `softDelete/`, or a single file such as `crud.macro.ts`). Registered once at toolchain boot by `loadStdlibMacros()` in `src/macros/stdlib/index.ts`. |
 | **Project-local** | The registry (`src/macros/registry.ts`) accepts user-supplied `MacroDefinition`s via `registerMacro(...)`.  A workspace-level auto-discovery seam under `.loom/macros/*.js` is documented in the registry's header comment but **not yet wired** to the CLI / LSP boot path — today the only way to add a macro is to drop it into `src/macros/stdlib/` and rebuild the toolchain. |
 
 The shape of a macro module is the same in both cases.  Each macro
@@ -52,7 +52,7 @@ The four host kinds:
 | `"aggregate"` | `Aggregate` | `AggregateMember[]` — properties, operations, invariants, capability declarations. |
 | `"context"` | `BoundedContext` | `ContextMember[]` — aggregates, repositories, workflows, views, capability declarations, value objects, enums. |
 | `"ui"` | `Ui` | `UiMember[]` — pages, components, menu blocks, helper imports, api parameters. |
-| `"api"` | `Api` | `Route[]` — `route <METHOD> <path> -> Context.Handler` / `send Context.Record` bindings, spliced into the api's `routes[]` (`scaffoldApi`, `scaffoldPagedApi`). |
+| `"api"` | `Api` | `Route[]` — `route <METHOD> <path> -> Context.Handler` / `send Context.Record` bindings, spliced into the api's `routes[]` (`routes`, `pagedRoute`). |
 
 The expander rejects a macro applied at the wrong target with a
 validator error pointing at the `with` clause.
@@ -91,7 +91,7 @@ Aggregate | Subdomain | BoundedContext | Workflow | ValueObject | EnumDecl
 never the anonymous `policy { … }` block, which has no
 name to call and is not a boolean gate.  It is what lets a macro splice
 an authorization gate into a body it owns: see
-`crudish(requires: <Policy>)` in
+`crud(requires: <Policy>)` in
 [`scaffold-macros.md`](scaffold-macros.md#requires--gating-the-emitted-members).
 Note that `requires` is admissible as a macro-arg NAME (and only there —
 `MacroArgName` in the grammar), so the parameter can be spelled with the

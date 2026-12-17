@@ -17,7 +17,7 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/i
 
 const SRC = `system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order {
         code: string
@@ -39,7 +39,7 @@ const SRC = `system Shop {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable api { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
@@ -67,7 +67,7 @@ describe("python grouped aggregation (group by)", () => {
 // raise ForbiddenError BEFORE the grouped query runs.
 const GATED = `system S {
   user { id: string role: string }
-  subdomain D { context C with scaffoldHandlers {
+  subdomain D { context C with handlers {
     enum OrderStatus { Draft Confirmed }
     aggregate Order { status: OrderStatus  total: money }
     repository Orders for Order { }
@@ -81,7 +81,7 @@ const GATED = `system S {
   }}
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
-  api Api with scaffoldApi(of: D)
+  api Api with routes(of: D)
   deployable api { platform: python  contexts: [C]  dataSources: [cState]  serves: Api  port: 8080  auth: required }
 }`;
 

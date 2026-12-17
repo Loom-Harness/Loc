@@ -1,7 +1,7 @@
 system MoneyReturn {
   subdomain Core {
-    context Billing with scaffoldHandlers {
-      aggregate Invoice with crudish {
+    context Billing with handlers {
+      aggregate Invoice with crud {
         subtotal: money
         operation quote(): money {
           return subtotal
@@ -10,7 +10,7 @@ system MoneyReturn {
       repository Invoices for Invoice { }
     }
   }
-  api BillingApi with scaffoldApi(of: Core)
+  api BillingApi with routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
   deployable api {

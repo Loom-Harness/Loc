@@ -35,12 +35,12 @@ const displaySystem = (target: string): string => `
   system Library {
     subdomain Core {
       context Projects {
-        aggregate Project with crudish {
+        aggregate Project with crud {
           name: string
           derived display: string = name
         }
         repository Projects for Project { }
-        aggregate Task with crudish {
+        aggregate Task with crud {
           title: string
           project: Project id
           derived display: string = title

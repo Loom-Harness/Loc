@@ -24,9 +24,9 @@ const model = (opts: {
 }): string => `
 system S {
   user { id: string }
-  subdomain Net { context Orgs with scaffoldHandlers { aggregate Org with crudish { name: string }  repository Orgs for Org { } } }
-  subdomain Shop { context Sales with scaffoldHandlers {
-    aggregate Sale with crudish { label: string }
+  subdomain Net { context Orgs with handlers { aggregate Org with crud { name: string }  repository Orgs for Org { } } }
+  subdomain Shop { context Sales with handlers {
+    aggregate Sale with crud { label: string }
     repository Sales for Sale { }
     event Poked { org: Orgs.Org id, at: datetime }
     workflow record { create(org: Orgs.Org id, label: string) {
@@ -34,8 +34,8 @@ system S {
       let s = Sale.create(label: o.name + ":" + label) } }
     ${opts.reactor ? "workflow onPoke { org: Orgs.Org id  create(p: Poked) by p.org { let o = orgs.getOrgById(p.org) } }" : ""}
   } }
-  api NetApi with scaffoldApi(of: Net)
-  api ShopApi with scaffoldApi(of: Shop)
+  api NetApi with routes(of: Net)
+  api ShopApi with routes(of: Shop)
   storage pg { type: postgres }
   resource orgState { for: Orgs, kind: state, use: pg }
   resource saleState { for: Sales, kind: state, use: pg }

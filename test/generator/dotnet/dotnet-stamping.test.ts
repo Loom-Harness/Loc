@@ -23,10 +23,10 @@ const SOURCE = `
 system PS {
   user { id: guid  name: string }
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop with handlers {
       stamp onCreate { createdAt := now()  createdBy := currentUser }
       stamp onUpdate { updatedAt := now() }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         createdAt: datetime
         updatedAt: datetime
@@ -35,7 +35,7 @@ system PS {
       repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
@@ -67,7 +67,7 @@ describe(".NET lifecycle stamping (AuditableInterceptor)", () => {
 system TS {
   user { id: guid  tenantId: string }
   subdomain D {
-    context Ledger with scaffoldHandlers {
+    context Ledger with handlers {
       stamp onCreate { tenantId := currentUser.tenantId }
       aggregate Account {
         tenantId: string internal
@@ -77,7 +77,7 @@ system TS {
       repository Accounts for Account { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage primary { type: postgres }
   resource st { for: Ledger, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }
@@ -109,13 +109,13 @@ system PS {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain D {
-    context Orgs with scaffoldHandlers {
-      aggregate Org with crudish { name: string  derived display: string = name }
+    context Orgs with handlers {
+      aggregate Org with crud { name: string  derived display: string = name }
       repository Orgs for Org { }
       policy { write Org requires currentUser.isSystem }
     }
-    context Shop with scaffoldHandlers {
-      aggregate Thing with tenantOwned, auditable, crudish {
+    context Shop with handlers {
+      aggregate Thing with tenantOwned, auditable, crud {
         name: string
         derived display: string = name
       }

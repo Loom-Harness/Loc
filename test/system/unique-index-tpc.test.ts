@@ -20,7 +20,7 @@ const PLATFORMS = ["node", "dotnet", "java", "python", "elixir"] as const;
 const system = (platform: string, layout = "ownTable", extra = "") => `
 system Crm {
   subdomain Crm {
-    context Parties with scaffoldHandlers {
+    context Parties with handlers {
       abstract aggregate Party inheritanceUsing: ${layout} {
         name: string
         email: string
@@ -33,7 +33,7 @@ system Crm {
       ${extra}
     }
   }
-  api CrmApi with scaffoldApi(of: Crm)
+  api CrmApi with routes(of: Crm)
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg }
   deployable api {
@@ -140,8 +140,8 @@ describe("loom.unique-tpc-not-hierarchy-wide", () => {
       .replace("email: string\n", "email: string\n        addr: Addr\n")
       .replace("unique (email)", "unique (addr)")
       .replace(
-        "context Parties with scaffoldHandlers {",
-        "context Parties with scaffoldHandlers {\n      valueObject Addr { street: string }",
+        "context Parties with handlers {",
+        "context Parties with handlers {\n      valueObject Addr { street: string }",
       );
     expect((await codes(src)).filter((c) => c === "loom.unique-valueobject-field")).toHaveLength(1);
   });

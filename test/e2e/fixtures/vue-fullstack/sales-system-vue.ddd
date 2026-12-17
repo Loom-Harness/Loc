@@ -49,20 +49,20 @@ system SalesSystem {
   }
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer with crudish {
+      aggregate Customer with crud {
         name: string
         email: string
         invariant email.length > 0
         derived display: string = name
       }
 
-      aggregate Product with crudish {
+      aggregate Product with crud {
         sku: string
         price: Money
         // The NUMERIC surface (M-T9.15, after M-T9.38).  Four host types whose
@@ -82,7 +82,7 @@ system SalesSystem {
         derived display: string = sku
       }
 
-      aggregate Order with crudish {
+      aggregate Order with crud {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -163,7 +163,7 @@ system SalesSystem {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   deployable api {
     platform: node
     contexts: [Sales]

@@ -22,7 +22,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SRC = `
 system MC {
   subdomain S {
-    context Alpha with scaffoldHandlers {
+    context Alpha with handlers {
       aggregate Note persistedAs: eventLog {
         text: string
         create make() { emit Wrote { note: id } }
@@ -31,7 +31,7 @@ system MC {
       repository Notes for Note { }
       event Wrote { note: Note id }
     }
-    context Beta with scaffoldHandlers {
+    context Beta with handlers {
       aggregate Job persistedAs: eventLog {
         label: string
         create start() { emit Started { job: id } }
@@ -50,7 +50,7 @@ system MC {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource alphaLog { for: Alpha, kind: eventLog, use: pg }
   resource betaLog { for: Beta, kind: eventLog, use: pg }

@@ -51,11 +51,11 @@ system Payroll {
   }
 
   subdomain People {
-    context Staff with scaffoldHandlers, scaffoldPaged(of: TopPerformers), scaffoldPaged(of: HighEarners) {
+    context Staff with handlers, pagedHandler(of: TopPerformers), pagedHandler(of: HighEarners) {
 
       enum Level { Junior, Mid, Senior }
 
-      aggregate Department with crudish {
+      aggregate Department with crud {
         name: string check departmentNameIsRequired: name.trim().length > 0
         budget: money mask unless currentUser.role == "hr" || currentUser.role == "admin"
         headcount: int provenanced immutable
@@ -83,7 +83,7 @@ system Payroll {
       }
       repository Departments for Department { }
 
-      aggregate Employee with crudish {
+      aggregate Employee with crud {
         name: string check employeeNameIsRequired: name.trim().length > 0
         title: string check jobTitleIsRequired: title.trim().length > 0
         level: Level
@@ -140,7 +140,7 @@ system Payroll {
     }
   }
 
-  api PayrollApi with scaffoldApi(of: People), scaffoldPagedApi(of: TopPerformers), scaffoldPagedApi(of: HighEarners)
+  api PayrollApi with routes(of: People), pagedRoute(of: TopPerformers), pagedRoute(of: HighEarners)
 
   ui PayrollWeb with scaffold(subdomains: [People]) {
     api People: PayrollApi

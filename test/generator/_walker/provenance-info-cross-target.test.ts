@@ -36,7 +36,7 @@ const provScaffoldSystem = (frontend: string): string => `
   system ProvDemo {
     subdomain Ordering {
       context Ordering {
-        aggregate Order with crudish {
+        aggregate Order with crud {
           reference: string
           quantity: int
           unitPrice: int
@@ -150,10 +150,10 @@ describe("ProvenanceInfo — Angular renders an `@if (…; as prov)` disclosure"
  *  once through the explicit `.value` hop.  Both must render the figure. */
 const bareReadSystem = (frontend: string): string => `
   system BareRead {
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     subdomain Sales {
-      context Orders with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Orders with handlers {
+        aggregate Order with crud {
           name: string
           total: int provenanced
         }
@@ -185,10 +185,10 @@ const bareReadSystem = (frontend: string): string => `
  *  elixir backend rather than on a separate frontend deployable. */
 const bareReadHeex = `
   system BareRead {
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     subdomain Sales {
-      context Orders with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Orders with handlers {
+        aggregate Order with crud {
           name: string
           total: int provenanced
         }

@@ -13,7 +13,7 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SRC = `
 system Acme {
   subdomain People {
-    context Staff with scaffoldHandlers {
+    context Staff with handlers {
       aggregate Team { name: string }
       repository Teams for Team { }
       aggregate Employee {
@@ -30,7 +30,7 @@ system Acme {
       criterion EmployeesByTeam(team: Team id) of Employee = this.team == team
     }
   }
-  api PeopleApi with scaffoldApi(of: People)
+  api PeopleApi with routes(of: People)
   storage primarySql { type: postgres }
   resource sState { for: Staff, kind: state, use: primarySql }
   deployable api {
@@ -93,7 +93,7 @@ describe("hono drizzle schema — index set matches the migrations", () => {
 const SRC_EXTRA = `
 system Acme {
   subdomain People {
-    context Staff with scaffoldHandlers {
+    context Staff with handlers {
       aggregate Team { name: string }
       repository Teams for Team { }
       aggregate Order {
@@ -106,7 +106,7 @@ system Acme {
       repository Orders for Order { }
     }
   }
-  api PeopleApi with scaffoldApi(of: People)
+  api PeopleApi with routes(of: People)
   storage primarySql { type: postgres }
   resource sState {
     for: Staff, kind: state, use: primarySql,

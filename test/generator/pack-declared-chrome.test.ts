@@ -329,12 +329,12 @@ describe("pack-declared chrome — no untranslatable English left in a template"
 const SYSTEM = (design: string, heading: string) => `
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
-        aggregate Order with crudish { status: string }
+      context Sales with handlers {
+        aggregate Order with crud { status: string }
         repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     ui Web {
       api Sales: SalesApi
       page Home { route: "/" body: Stack { ${heading}CreateForm { of: Order } } }
@@ -389,9 +389,9 @@ describe("pack-declared chrome — catalogs and emission", () => {
   const OP_DIALOG_SYSTEM = (framework: string, design: string) => `
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales with handlers {
         valueObject Tag { label: string }
-        aggregate Order with crudish {
+        aggregate Order with crud {
           status: string
           tags: Tag[]
           operation retag(newTags: Tag[]) { status := "tagged" }
@@ -399,7 +399,7 @@ describe("pack-declared chrome — catalogs and emission", () => {
         repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     ui Web with scaffold(subdomains: [Sales]) { framework: ${framework}  api Sales: SalesApi }
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }

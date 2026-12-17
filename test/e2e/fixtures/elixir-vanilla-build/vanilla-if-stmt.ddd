@@ -29,8 +29,8 @@
 //                   `put_embed` arm is reached from a branch too.
 system Grading {
   subdomain Learning {
-    context Tracker with scaffoldHandlers {
-      aggregate Task with crudish {
+    context Tracker with handlers {
+      aggregate Task with crud {
         title: string
         score: int = 0
         tier: string = "none"
@@ -102,7 +102,7 @@ system Grading {
       }
     }
   }
-  api TrackerApi with scaffoldApi(of: Learning) {
+  api TrackerApi with routes(of: Learning) {
     httpStatus TooLow -> 422
   }
   storage primary { type: postgres }

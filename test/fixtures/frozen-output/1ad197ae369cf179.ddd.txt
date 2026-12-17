@@ -1,6 +1,6 @@
 system EMB {
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop with handlers {
       aggregate Order shape: embedded {
         code: string
         tagIds: Tag id[]
@@ -10,13 +10,13 @@ system EMB {
           items += Item { sku: sku, qty: qty }
         }
       }
-      aggregate Tag with crudish { label: string }
+      aggregate Tag with crud { label: string }
       repository Tags for Tag { }
       repository Orders for Order { }
       criterion OrdersByCode(code: string) of Order = this.code == code
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable embApi {

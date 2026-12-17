@@ -22,8 +22,8 @@
 // backend by the harness.
 system UniqueEvo {
   subdomain Ledger {
-    context Ledger with scaffoldHandlers {
-      aggregate Account with crudish {
+    context Ledger with handlers {
+      aggregate Account with crud {
         number: string
         owner: string
         unique (number)
@@ -35,8 +35,8 @@ system UniqueEvo {
         email: string
         unique (email)
       }
-      aggregate Customer extends Party inheritanceUsing: ownTable with crudish { creditLimit: int }
-      aggregate Supplier extends Party inheritanceUsing: ownTable with crudish { rating: int }
+      aggregate Customer extends Party inheritanceUsing: ownTable with crud { creditLimit: int }
+      aggregate Supplier extends Party inheritanceUsing: ownTable with crud { rating: int }
       repository Customers for Customer { }
       repository Suppliers for Supplier { }
 
@@ -44,12 +44,12 @@ system UniqueEvo {
         serial: string
         unique (serial)
       }
-      aggregate Lathe extends Machine with crudish {
+      aggregate Lathe extends Machine with crud {
         spindles: int
         model: string
         unique (model)
       }
-      aggregate Press extends Machine with crudish {
+      aggregate Press extends Machine with crud {
         tonnage: int
         model: string
       }
@@ -57,7 +57,7 @@ system UniqueEvo {
       repository Presses for Press { }
     }
   }
-  api LedgerApi with scaffoldApi(of: Ledger)
+  api LedgerApi with routes(of: Ledger)
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
   deployable d {

@@ -1,5 +1,5 @@
 // `api X from S` is not part of the language: a whole-subdomain api is
-// `api X with scaffoldApi(of: S)`, and the validator refuses `from` with
+// `api X with routes(of: S)`, and the validator refuses `from` with
 // `loom.api-from-removed`.  This census keeps the removed spelling out of every
 // tracked model, inline test model, doc and source comment, so no example
 // teaches it and no test leans on it.  The files that name it on purpose — to

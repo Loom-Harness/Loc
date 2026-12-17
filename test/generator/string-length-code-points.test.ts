@@ -28,7 +28,7 @@ import {
 const SOURCE = `
   system S {
     subdomain Sales {
-      context Cat with scaffoldHandlers {
+      context Cat with handlers {
         aggregate Product {
           code: string
           // Message-LESS single-field shapes -> each backend's NATIVE chain.
@@ -44,7 +44,7 @@ const SOURCE = `
         repository Products for Product { }
       }
     }
-    api CatApi with scaffoldApi(of: Sales)
+    api CatApi with routes(of: Sales)
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
     deployable nodeApi { platform: node contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
@@ -77,8 +77,8 @@ async function file(suffix: string): Promise<string> {
 const REGEX_AND_LENGTH = `
   system R {
     subdomain Sales {
-      context Cat with scaffoldHandlers {
-        aggregate Person with crudish {
+      context Cat with handlers {
+        aggregate Person with crud {
           // Length declared FIRST on purpose: the emitter must still chain the
           // refine last (orderSingleFieldPatterns).
           email: string
@@ -88,7 +88,7 @@ const REGEX_AND_LENGTH = `
         repository People for Person { }
       }
     }
-    api CatApi with scaffoldApi(of: Sales)
+    api CatApi with routes(of: Sales)
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
     deployable nodeApi { platform: node contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }

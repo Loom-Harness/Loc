@@ -15,11 +15,11 @@ system CrossTenantRung {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Sales with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Sales with handlers {
+      aggregate Org with crud {
         name: string
       }
-      aggregate Customer with tenantOwned, crudish {
+      aggregate Customer with tenantOwned, crud {
         name: string
         operation tag(label: string) {
           emit CustomerTagged { customer: id, label: label }
@@ -38,7 +38,7 @@ system CrossTenantRung {
 
       // Read and write rungs: the admin reads and changes every org's
       // accounts; a clerk keeps its own org for both.
-      aggregate Account with tenantOwned, crudish {
+      aggregate Account with tenantOwned, crud {
         label: string
       }
 
@@ -52,7 +52,7 @@ system CrossTenantRung {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Core)
+  api SalesApi with routes(of: Core)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable d {

@@ -22,12 +22,12 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: string) => `
   system OptFields {
     subdomain Core {
-      context Tracking with scaffoldHandlers {
+      context Tracking with handlers {
         valueObject Budget {
           amount: decimal
           currency: string
         }
-        aggregate Project with crudish {
+        aggregate Project with crud {
           name: string
           note: string?
           budget: Budget?
@@ -39,7 +39,7 @@ const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: strin
         }
       }
     }
-    api TrackingApi with scaffoldApi(of: Core)
+    api TrackingApi with routes(of: Core)
     ui WebApp with scaffold(subdomains: [Core]) {
       framework: ${framework}
       api Tracking: TrackingApi

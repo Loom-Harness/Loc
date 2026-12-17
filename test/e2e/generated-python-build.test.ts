@@ -133,7 +133,7 @@ const CASES: Array<[fixture: string, project: string, flags?: string]> = [
   // stay ruff- + mypy --strict-clean.
   ["test/e2e/fixtures/python-build/tenancy-filter.ddd", "api"],
   // M-T5.10 handler-param rewrite — SCAFFOLDED explicit handlers: `with
-  // scaffoldHandlers` synthesises a command/query handler per create / operation
+  // handlers` synthesises a command/query handler per create / operation
   // / find / get-by-id / destroy, each taking a single `command`/`query` record
   // param.  The Python handler flattens the record into flat domain-typed `def`
   // params + `<Handler>Body` fields (`cmd.<field>` → the flat local), and a read

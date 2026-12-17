@@ -29,10 +29,10 @@ const REPO = "ops_svc/ops/workOrder.repository.ts";
 function system(body: string): string {
   return `system Acme {
   subdomain Core {
-    context Ops with scaffoldHandlers {
-      aggregate Tech with crudish { name: string }
+    context Ops with handlers {
+      aggregate Tech with crud { name: string }
       repository Techs for Tech { }
-      aggregate WorkOrder with crudish {
+      aggregate WorkOrder with crud {
         title: string
         technicianId: Tech id?
       }
@@ -40,7 +40,7 @@ ${body}
       repository WorkOrders for WorkOrder { }
     }
   }
-  api OpsApi with scaffoldApi(of: Core)
+  api OpsApi with routes(of: Core)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable opsSvc {

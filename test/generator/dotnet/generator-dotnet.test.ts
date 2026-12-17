@@ -336,20 +336,20 @@ describe(".NET generator", () => {
     });
   });
 
-  // The routed read's controller action (`scaffoldGetApi` / `route GET …`)
+  // The routed read's controller action (`getRoute` / `route GET …`)
   // binds a required query param `[BindRequired]`, so Swashbuckle publishes it
   // required, as node does (the 5-way OpenAPI parity gate compares them).
   it("marks a required read query param [BindRequired] (so Swashbuckle emits required:true)", async () => {
     const files = await generateSystemFiles(`
       system S {
         subdomain Sales {
-          context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
+          context Orders with handlers, getHandler(of: ByCode) {
             aggregate Order { code: string }
             repository Orders for Order
             criterion ByCode(code: string) of Order = this.code == code
           }
         }
-        api SalesApi with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode) { }
+        api SalesApi with routes(of: Sales), getRoute(of: ByCode) { }
         storage pg { type: postgres }
         resource st { for: Orders, kind: state, use: pg }
         deployable api { platform: dotnet  contexts: [Orders]  dataSources: [st]  serves: SalesApi  port: 8080 }
@@ -1196,7 +1196,7 @@ describe(".NET generator", () => {
           role: string
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders with handlers {
             aggregate Order {
               customerId: string
               status: string
@@ -1222,7 +1222,7 @@ describe(".NET generator", () => {
       system Acme {
         user { id: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders with handlers {
             aggregate Order { customerId: string }
             repository Orders for Order { }
           }
@@ -1267,7 +1267,7 @@ describe(".NET generator", () => {
           claims: { role: "realm_access.roles" }
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders with handlers {
             aggregate Order {
               status: string
               operation cancel() { requires currentUser.role == "admin"  status := "cancelled" }
@@ -1353,7 +1353,7 @@ describe(".NET generator", () => {
       system Acme {
         user { id: string  role: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders with handlers {
             aggregate Order {
               customerId: string
               status: string
@@ -1497,7 +1497,7 @@ describe(".NET generator", () => {
           role: string
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders with handlers {
             aggregate Order {
               status: string
               operation cancel() {
@@ -1553,7 +1553,7 @@ describe(".NET generator", () => {
         "test/fixtures/unnamed-rules/sales.ddd",
         "dotnet",
       );
-      // M-T6.8/SYS-1: Customer's crudish `update` command validator now carries
+      // M-T6.8/SYS-1: Customer's crud `update` command validator now carries
       // the SAME field constraint as CreateCustomerCommandValidator —
       // `invariant email.length > 0` → the same code-point length `.Must` — so an invalid update
       // fails FluentValidation instead of reaching the domain floor.
@@ -1720,8 +1720,8 @@ describe(".NET generator", () => {
         system S {
           subdomain D {
             context Roster {
-              aggregate Pokemon with crudish { species: string }
-              aggregate Trainer with crudish {
+              aggregate Pokemon with crud { species: string }
+              aggregate Trainer with crud {
                 name: string
                 party: Pokemon id[]
               }

@@ -1,6 +1,6 @@
 system ES {
   subdomain D {
-    context Accounts with scaffoldHandlers {
+    context Accounts with handlers {
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
       event Withdrawn { account: Account id, amount: int }
@@ -30,7 +30,7 @@ system ES {
       repository Accounts for Account { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage primary { type: postgres }
   resource st { for: Accounts, kind: eventLog, use: primary }
   deployable esApi {

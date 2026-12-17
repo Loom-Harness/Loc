@@ -6,11 +6,11 @@
 // through the consumer inbox.  The triggering command keeps its 2xx.
 system ReactorLoopRollback {
   subdomain Stock {
-    context Stock with scaffoldHandlers {
+    context Stock with handlers {
       event BinCleared { bin: Bin id }
       event BinDrained { bin: Bin id }
 
-      aggregate Bin with crudish {
+      aggregate Bin with crud {
         name: string
 
         operation clear() {
@@ -23,7 +23,7 @@ system ReactorLoopRollback {
       }
       repository Bins for Bin { }
 
-      aggregate Item with crudish {
+      aggregate Item with crud {
         bin: Bin id
         status: string
 
@@ -64,7 +64,7 @@ system ReactorLoopRollback {
     }
   }
 
-  api StockApi with scaffoldApi(of: Stock)
+  api StockApi with routes(of: Stock)
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg, index: [Item.bin] }
   deployable d {

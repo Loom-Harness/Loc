@@ -31,15 +31,15 @@ const PROJECT = "loomsharedstorage";
 
 const FIXTURE = `
 system SharedStore {
-  subdomain Catalog { context Catalog with scaffoldHandlers {
-    aggregate Product with crudish { sku: string }
+  subdomain Catalog { context Catalog with handlers {
+    aggregate Product with crud { sku: string }
     seed { Product { sku: "SEED-P" } }
   } }
-  subdomain Notes { context Notes with scaffoldHandlers {
-    aggregate Note with crudish { body: string }
+  subdomain Notes { context Notes with handlers {
+    aggregate Note with crud { body: string }
   } }
-  subdomain Orders { context Orders with scaffoldHandlers {
-    aggregate Order with crudish { code: string }
+  subdomain Orders { context Orders with handlers {
+    aggregate Order with crud { code: string }
     seed { Order { code: "SEED-O" } }
   } }
   storage primary { type: postgres }
@@ -47,9 +47,9 @@ system SharedStore {
   resource catalogState { for: Catalog, kind: state, use: primary }
   resource ordersState { for: Orders, kind: state, use: primary }
   resource notesElsewhere { for: Notes, kind: state, use: separate }
-  api CatalogApi with scaffoldApi(of: Catalog)
-  api OrdersApi with scaffoldApi(of: Orders)
-  api NotesApi with scaffoldApi(of: Notes)
+  api CatalogApi with routes(of: Catalog)
+  api OrdersApi with routes(of: Orders)
+  api NotesApi with routes(of: Notes)
   deployable writer { platform: node contexts: [Catalog] serves: CatalogApi dataSources: [catalogState] port: 3000 }
   deployable reader { platform: python contexts: [Orders] serves: OrdersApi dataSources: [ordersState] port: 3002 }
   deployable loner { platform: node contexts: [Notes] serves: NotesApi dataSources: [notesElsewhere] port: 3004 }

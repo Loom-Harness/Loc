@@ -27,7 +27,7 @@ import { policyReadGate } from "./_policy-inline.js";
 /** Emit the read model a DASHBOARD reads: one SINGLETON query-time
  * `projection` per aggregate, aggregating the whole table in SQL.
  *
- *   context Sales with scaffoldDashboard {
+ *   context Sales with dashboard {
  *     aggregate Order { code: string  total: money  lineCount: int  … }
  *   }
  *
@@ -67,7 +67,7 @@ import { policyReadGate } from "./_policy-inline.js";
  * yields an ungated projection, which `denyByDefault` refuses
  * (`loom.default-deny-ungated`) with a hint to write that rule. */
 export default defineMacro({
-  name: "scaffoldDashboard",
+  name: "dashboard",
   target: "context",
   apiVersion: 1,
   description:

@@ -9,14 +9,14 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 
 const SRC = `
 system S { subdomain D { context C {
-  aggregate A with crudish {
+  aggregate A with crud {
     constructor: string
     n: int
     contains items: Item[]
     entity Item { constructor: string  q: int }
   }
   valueObject V { constructor: string  k: int  derived constructor2: string = constructor }
-  aggregate B with crudish {
+  aggregate B with crud {
     name: string
     tag: V
     contains constructor: Slot[]

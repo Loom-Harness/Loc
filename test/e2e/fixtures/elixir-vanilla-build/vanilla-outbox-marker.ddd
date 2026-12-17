@@ -8,15 +8,15 @@
 // `mix compile --warnings-as-errors` on plain Ecto/Phoenix.
 system FulfillmentSys {
   subdomain Fulfillment {
-    context Fulfillment with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Fulfillment with handlers {
+      aggregate Order with crud {
         customerId: string
         status: string
         total: int
       }
       repository Orders for Order { }
 
-      aggregate Shipment with crudish {
+      aggregate Shipment with crud {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }
@@ -50,7 +50,7 @@ system FulfillmentSys {
       }
     }
   }
-  api FulfillmentApi with scaffoldApi(of: Fulfillment)
+  api FulfillmentApi with routes(of: Fulfillment)
   storage primary { type: postgres }
   storage bus { type: rabbitmq }
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }

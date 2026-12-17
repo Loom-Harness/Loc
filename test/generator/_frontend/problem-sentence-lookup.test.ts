@@ -27,11 +27,11 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 const source = (framework: string, design?: string) => `
   system Demo {
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Doc with crudish { name: string }
+      context C with handlers {
+        aggregate Doc with crud { name: string }
       }
     }
-    api DemoApi with scaffoldApi(of: S)
+    api DemoApi with routes(of: S)
     ui Web {
       framework: ${framework}
       api Ops: DemoApi

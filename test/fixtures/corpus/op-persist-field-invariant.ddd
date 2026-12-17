@@ -9,7 +9,7 @@
 // the operation body.
 system OpPersistFieldInvariant {
   subdomain Stock {
-    context Stock with scaffoldHandlers {
+    context Stock with handlers {
       aggregate Counter {
         qty: int
         label: string
@@ -32,7 +32,7 @@ system OpPersistFieldInvariant {
       repository Counters for Counter { }
     }
   }
-  api StockApi with scaffoldApi(of: Stock)
+  api StockApi with routes(of: Stock)
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg }
   deployable d {

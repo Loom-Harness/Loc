@@ -323,7 +323,7 @@ export function checkOpFormRouteId(page: PageIR, diags: LoomDiagnostic[]): void 
 //   UNRESOLVED         `DestroyForm { of: p }` over a `QueryView` binding, or
 //                      over a value object / enum / typo.
 //   NO CANONICAL       `DestroyForm { of: Note }` where `Note` declares no
-//                      `destroy { }` and is not `with crudish`.
+//                      `destroy { }` and is not `with crud`.
 //
 // Five of the six frontends degrade to a give-up COMMENT
 // (`src/generator/_walker/primitives/forms.ts`, three branches) — the page
@@ -810,7 +810,7 @@ export function pageWhere(p: PageIR): string {
 // `history` read, or a `find` declared on the aggregate's repository.  Anything
 // else names nothing — and until this gate, nothing said so.  What happened
 // instead depended on the target, which is the worst possible shape for a
-// mistake this easy to make (a typo, a criterion whose `scaffoldPaged` was
+// mistake this easy to make (a typo, a criterion whose `pagedHandler` was
 // never applied, a find deleted from the repository):
 //
 //   * the JSX / Feliz / Flutter clients import a hook the api emitter never

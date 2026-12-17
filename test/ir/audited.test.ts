@@ -42,7 +42,7 @@ async function parseModel(
 const SYSTEM = (extra = "", platform = "node", targets = "") => `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C with handlers {
       aggregate Cart {
         label: string
         derived display: string = label
@@ -60,7 +60,7 @@ ${extra}
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi with scaffoldApi(of: M)
+  api MApi with routes(of: M)
   deployable api { platform: ${platformSource(platform)}, ${targets || "contexts: [C], dataSources: [cState],"} port: 3000, serves: MApi }
 }
 `;
@@ -131,7 +131,7 @@ describe("audited — IR lowering", () => {
 const AGG_WIDE = `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C with handlers {
       aggregate Cart audited {
         label: string
         status: int = 0
@@ -145,7 +145,7 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi with scaffoldApi(of: M)
+  api MApi with routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
@@ -196,7 +196,7 @@ describe("audited — aggregate-wide form", () => {
     const src = `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C with handlers {
       aggregate Cart audited {
         label: string
         private operation recalc() { label := "x" }
@@ -206,7 +206,7 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi with scaffoldApi(of: M)
+  api MApi with routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
@@ -317,7 +317,7 @@ describe("audited — other-backend no-crash safety", () => {
 const SYSTEM_WF = `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C with handlers {
       aggregate Cart {
         label: string
         status: int
@@ -336,7 +336,7 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi with scaffoldApi(of: M)
+  api MApi with routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
@@ -387,7 +387,7 @@ describe("audited — workflow capture", () => {
 const SYSTEM_REACTOR = `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C with handlers {
       aggregate Order { customerId: string  status: string }
       repository Orders for Order { }
       aggregate Shipment {
@@ -414,7 +414,7 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi with scaffoldApi(of: M)
+  api MApi with routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;

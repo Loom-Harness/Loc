@@ -12,8 +12,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = `
 system EmbOpt {
   subdomain Shop {
-    context Shop with scaffoldHandlers {
-      aggregate Order shape: embedded, with crudish {
+    context Shop with handlers {
+      aggregate Order shape: embedded, with crud {
         customer: string
         contains lines: LineItem[]
         contains note: Memo?
@@ -24,7 +24,7 @@ system EmbOpt {
       repository Orders for Order { }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi with routes(of: Shop)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable d { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }

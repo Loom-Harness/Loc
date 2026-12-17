@@ -22,13 +22,13 @@ import {
 import { getHandlerName, getReadSource } from "./_get-shared.js";
 import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
 
-/** Expose a single-row read on the wire — the twin of `scaffoldPaged` for one
+/** Expose a single-row read on the wire — the twin of `pagedHandler` for one
  *  row.  The read is a `criterion` (its first match) or a declared `unique (…)`
  *  key of an aggregate:
  *
- *   context Shop with scaffoldGet(of: ByCode) { … }                 // a criterion
- *   context Shop with scaffoldGet(of: Order, key: "code") { … }     // a unique key
- *   context Shop with scaffoldGet(of: ByCode, requires: Clerks) { … }
+ *   context Shop with getHandler(of: ByCode) { … }                 // a criterion
+ *   context Shop with getHandler(of: Order, key: "code") { … }     // a unique key
+ *   context Shop with getHandler(of: ByCode, requires: Clerks) { … }
  *
  *   ↓ Shop gains
  *
@@ -51,14 +51,14 @@ import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
  *  is what a declared repository `find` route answered; the context's read gate
  *  (`policy { read Order requires … }`) guards the read as it guards every
  *  handler that reads the aggregate (enrichment, `applyHandlerReadGates`).
- *  `scaffoldGetApi` mounts
+ *  `getRoute` mounts
  *  it on the URL that find had (`GET /orders/by_code?code=…`), so a client of
  *  the find keeps its URL.  The read's params (the key's columns) become the
  *  handler's params, each typed as declared.  `requires:` names a parameterless
  *  function-form `policy`, spliced as the first body statement — the
- *  `scaffoldPaged(requires:)` rule. */
+ *  `pagedHandler(requires:)` rule. */
 export default defineMacro({
-  name: "scaffoldGet",
+  name: "getHandler",
   target: "context",
   apiVersion: 1,
   description:
@@ -71,10 +71,10 @@ export default defineMacro({
   },
   expand({ target, args }) {
     const ctx = target as BoundedContext;
-    const src = getReadSource(args.of, args.key, "scaffoldGet");
+    const src = getReadSource(args.of, args.key, "getHandler");
     // The repository that reads the row — the one whose aggregate ref matches
     // the read's target.  No repo → nothing to read through, so the macro emits
-    // nothing (mirrors `scaffoldGetApi`, whose route then names no handler).
+    // nothing (mirrors `getRoute`, whose route then names no handler).
     const repo = (ctx.members ?? [])
       .filter(isRepository)
       .find((r) => r.aggregate?.$refText === src.aggName);
@@ -87,7 +87,7 @@ export default defineMacro({
     );
     if (agg && (agg.persistedAs === "eventLog" || agg.shape === "document")) {
       throw new Error(
-        `scaffoldGet: '${src.aggName}' is ${agg.persistedAs === "eventLog" ? "persistedAs: eventLog" : "shape: document"}, ` +
+        `getHandler: '${src.aggName}' is ${agg.persistedAs === "eventLog" ? "persistedAs: eventLog" : "shape: document"}, ` +
           "and a handler's single-row read over it is not generated on every backend yet — keep its declared find",
       );
     }
@@ -95,7 +95,7 @@ export default defineMacro({
     if (policy && (policy.params?.length ?? 0) > 0) {
       throw new Error(
         `requires: policy '${policy.name}' takes ${policy.params?.length} parameter(s); ` +
-          "scaffoldGet can only call a parameterless policy — wrap it in one " +
+          "getHandler can only call a parameterless policy — wrap it in one " +
           "(`policy Gate(): bool = " +
           `${policy.name}(...)\`)`,
       );
@@ -138,7 +138,7 @@ export default defineMacro({
         const f = declared.get(c);
         if (!f || !isProperty(f))
           throw new Error(
-            `scaffoldGet(of: ${src.aggName}, key: …): '${c}' is not a field of '${src.aggName}'`,
+            `getHandler(of: ${src.aggName}, key: …): '${c}' is not a field of '${src.aggName}'`,
           );
         return field(c, cloneTypeRef(f.type));
       });

@@ -16,8 +16,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // ---------------------------------------------------------------------------
 
 const SRC = (platform: string): string => `
-system R { subdomain S { context A with scaffoldHandlers {
-  aggregate P with crudish {
+system R { subdomain S { context A with handlers {
+  aggregate P with crud {
     name: string
     operation kick() { emit Kick { p: id, name: name } }
   }
@@ -45,7 +45,7 @@ system R { subdomain S { context A with scaffoldHandlers {
     }
   }
 } }
-  api SApi with scaffoldApi(of: S)
+  api SApi with routes(of: S)
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], port: 3000 serves: SApi }

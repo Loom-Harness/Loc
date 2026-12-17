@@ -100,7 +100,7 @@ function source(site: Site, type: string): string {
       apply(e: Opened) { n := 1 }
     }
     ${put(site.ctx)}
-    aggregate X with crudish { n: int
+    aggregate X with crud { n: int
       ${put(site.agg)}
     }
     repository Xs for X { }

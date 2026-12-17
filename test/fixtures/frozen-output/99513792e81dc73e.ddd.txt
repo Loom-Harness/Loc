@@ -1,11 +1,11 @@
 
 system Shop {
   subdomain Sales {
-    context Catalog with scaffoldHandlers {
+    context Catalog with handlers {
       valueObject Quantity { value: int  invariant value > 0 }
       valueObject Sku { code: string  invariant code.length >= 3  invariant code.length <= 12 }
       valueObject Extent { lo: int  hi: int  invariant loBelowHi: lo < hi }
-      aggregate Item with crudish {
+      aggregate Item with crud {
         name: string
         qty: Quantity
         sku: Sku
@@ -14,7 +14,7 @@ system Shop {
       repository Items for Item { }
     }
   }
-  api CatalogApi with scaffoldApi(of: Sales)
+  api CatalogApi with routes(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Catalog, kind: state, use: pg }
   deployable d { platform: dotnet, contexts: [Catalog], dataSources: [shopState], port: 4000, serves: CatalogApi }

@@ -42,8 +42,8 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 // F-026 reproduction, verbatim from https://github.com/Loom-Harness/Loc/tree/cadbe3ba12fb833565704cb9d628c8f41b2090a8/eval-fieldops/repro/f026.
 const COLLIDING_SRC = `system Probe {
   subdomain Ops {
-    context Work with scaffoldHandlers {
-      aggregate WorkOrder with crudish {
+    context Work with handlers {
+      aggregate WorkOrder with crud {
         title: string
         scheduled: bool
 
@@ -62,7 +62,7 @@ const COLLIDING_SRC = `system Probe {
   }
   storage p { type: postgres }
   resource r { for: Work, kind: state, use: p }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi with routes(of: Ops)
   deployable api { platform: node, contexts: [Work], dataSources: [r], port: 3000, serves: OpsApi }
 }`;
 
@@ -189,8 +189,8 @@ describe("shipped examples publish unique request components", () => {
 describe("phoenix request-component modules (F-026)", () => {
   const ELIXIR_SRC = `system Dispatch {
   subdomain Field {
-    context Work with scaffoldHandlers {
-      aggregate WorkOrder with crudish {
+    context Work with handlers {
+      aggregate WorkOrder with crud {
         title: string
         scheduled: bool
 
@@ -207,7 +207,7 @@ describe("phoenix request-component modules (F-026)", () => {
       }
     }
   }
-  api WorkApi with scaffoldApi(of: Field) { }
+  api WorkApi with routes(of: Field) { }
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
   deployable api {
@@ -244,8 +244,8 @@ describe("phoenix request-component modules (F-026)", () => {
 describe("the create request is an owner too (F-026)", () => {
   const CREATE_COLLIDES = `system P {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate WorkOrder with crudish {
+    context C with handlers {
+      aggregate WorkOrder with crud {
         title: string
         scheduled: bool
         operation schedule(at: string) { scheduled := true }
@@ -258,7 +258,7 @@ describe("the create request is an owner too (F-026)", () => {
   }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  api SApi with scaffoldApi(of: S)
+  api SApi with routes(of: S)
   deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: SApi }
 }`;
 

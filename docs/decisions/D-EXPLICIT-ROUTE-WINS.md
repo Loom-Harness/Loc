@@ -4,8 +4,8 @@
 
 **Question.** An api's explicit `route <METHOD> <PATH> -> <Ctx>.<Handler>` can
 land on the same router slot (method + shape-normalised path) as a route of the
-always-on auto-derived REST surface. `with scaffoldHandlers` + `with
-scaffoldApi` does it for every create / operation / find / get-by-id / destroy;
+always-on auto-derived REST surface. `with handlers` + `with
+routes` does it for every create / operation / find / get-by-id / destroy;
 a hand-written route that shadows `GET /orders/{id}` does it once. Two
 registrations on one slot break differently per framework: elixir fails `mix
 compile --warnings-as-errors`, .NET and java throw ambiguity errors at request
@@ -36,7 +36,7 @@ root-mount stop-gap that kept a colliding route out of `/api` is gone.
 - Models with no explicit route claiming a derived slot generate byte-identical
   output.
 
-**Consequences.** `scaffoldApi`'s routes are real, reachable code that `unfold`
+**Consequences.** `routes`'s routes are real, reachable code that `unfold`
 ejects and the user can customise. The generated-name uniqueness census
 (`test/system/generated-name-uniqueness.test.ts`) is the ratchet: it carries no
 waiver for the scaffold shape and fails if a derived route and an explicit one

@@ -10,7 +10,7 @@
 //   - create: enrichment promotes stamp targets to `access: managed`
 //     (`promoteStampTargets`) and every backend derives the create DTO from
 //     the `forCreateInput` contract;
-//   - update: the crudish `update` op derives its params from
+//   - update: the crud `update` op derives its params from
 //     `writableUpdateFields`, which excludes stamp targets at the AST layer
 //     (the update DTO is `op.params`-shaped on every backend, so the IR
 //     promotion alone cannot reach it — the historical leak).
@@ -24,7 +24,7 @@ import { anyFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-/** A crudish aggregate with a hand-written principal stamp on a declared
+/** A crud aggregate with a hand-written principal stamp on a declared
  *  editable field — the audit's `ownerStamped` shape, context-level so the
  *  propagation path is covered too. */
 function system(platform: string): string {
@@ -32,16 +32,16 @@ function system(platform: string): string {
 system PS {
   user { id: guid  role: string }
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop with handlers {
       stamp onCreate { createdByRole := currentUser.role }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         createdByRole: string
       }
       repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [st], serves: A, port: 8080, auth: required }

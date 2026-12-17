@@ -19,7 +19,7 @@ const SRC = (stateIsolation: string) => `
 system S {
   subdomain M { context C {
     event Credited { customer: Customer id }
-    aggregate Customer with crudish {
+    aggregate Customer with crud {
       credit: int
       operation add(n: int) { credit := credit + n  emit Credited { customer: id } }
     }
@@ -106,7 +106,7 @@ describe("stepTransaction", () => {
   const STEPS = `
 system S {
   subdomain M { context C {
-    aggregate A with crudish { n: int }
+    aggregate A with crud { n: int }
     repository As for A
     command Bump { a: A id }
     commandHandler BumpHandler(cmd: Bump) { let x = As.get(cmd.a)  x.n := x.n + 1  As.save(x) }

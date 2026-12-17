@@ -55,7 +55,7 @@ function sys(frontend: string, backendPlatform: string): string {
   return `
 system RtGate {
   subdomain Shipping {
-    context Fulfillment with scaffoldHandlers {
+    context Fulfillment with handlers {
       aggregate Order { status: string }
       repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
@@ -64,7 +64,7 @@ system RtGate {
   }
   storage primary { type: postgres }
   resource st { for: Fulfillment, kind: state, use: primary }
-  api FulfillmentApi with scaffoldApi(of: Shipping)
+  api FulfillmentApi with routes(of: Shipping)
   ui WebApp {
     ${selfHosted ? "" : `framework: ${frontend}`}
     api Fulfillment: FulfillmentApi

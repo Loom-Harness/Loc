@@ -8,11 +8,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 function sys(platform: string, body: string): string {
   return `system R {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C with handlers {
 ${body}
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -31,7 +31,7 @@ function pick(files: Map<string, string>, re: RegExp): string {
 
 describe("money seed literals (#3535)", () => {
   const SEED = `
-      aggregate Band with crudish { code: string  minRent: money  maxRent: money? }
+      aggregate Band with crud { code: string  minRent: money  maxRent: money? }
       repository Bands for Band { }
       seed default {
         Band { code: "A", minRent: 500.00, maxRent: -7 }
@@ -49,7 +49,7 @@ describe("money seed literals (#3535)", () => {
 const UNION = `
       payload Repaired { notes: string  unitCost: money  extra: money? }
       payload Deferred { reason: string }
-      aggregate Ticket with crudish {
+      aggregate Ticket with crud {
         title: string
         operation resolve(notes: string, cost: money): Repaired or Deferred {
           return Repaired { notes: notes, unitCost: cost }
@@ -74,7 +74,7 @@ describe("ui e2e money literals (#3434)", () => {
     const files = await gen(`system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Rate with crudish { label: string  hourly: money }
+      aggregate Rate with crud { label: string  hourly: money }
       repository Rates for Rate { }
     }
   }

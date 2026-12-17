@@ -10,19 +10,19 @@ import { validate } from "../../src/api/index.js";
 const wrap = (inner: string): string => `
 system S {
   subdomain P {
-    context T with scaffoldHandlers {
+    context T with handlers {
       event Pinged { n: int }
       valueObject Qty {
         n: int
         invariant n >= 0
 ${inner.includes("@vo") ? inner.replace("@vo", "") : ""}
       }
-      aggregate Task with crudish { title: string }
+      aggregate Task with crud { title: string }
       repository Tasks for Task { }
 ${inner.includes("@ctx") ? inner.replace("@ctx", "") : ""}
     }
   }
-  api TA with scaffoldApi(of: P)
+  api TA with routes(of: P)
   storage primary { type: postgres }
   resource st { for: T, kind: state, use: primary }
   deployable api { platform: node contexts: [T] dataSources: [st] serves: TA port: 4000 }

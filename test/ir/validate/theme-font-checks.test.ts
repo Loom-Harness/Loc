@@ -13,11 +13,11 @@ system S {
   theme {
     ${theme}
   }
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Thing with crudish { name: string }
+  subdomain D { context C with handlers {
+    aggregate Thing with crud { name: string }
     repository Things for Thing
   } }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   ui W with scaffold(subdomains: [D]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

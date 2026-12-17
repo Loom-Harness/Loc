@@ -54,8 +54,8 @@
 system FieldOps {
   user { id: guid  role: string }
   subdomain Field {
-    context Work with scaffoldHandlers, scaffoldGet(of: MineTitled) {
-      aggregate WorkOrder with crudish {
+    context Work with handlers, getHandler(of: MineTitled) {
+      aggregate WorkOrder with crud {
         technicianUserId: guid
         title: string
         done: bool
@@ -66,7 +66,7 @@ system FieldOps {
         }
       }
       repository WorkOrders for WorkOrder
-      // The same predicate on a SINGLE-ROW read (`scaffoldGet` — the criterion's
+      // The same predicate on a SINGLE-ROW read (`getHandler` — the criterion's
       // first match), whose handler threads the principal into the repository
       // call.  Two rows share the title "Boiler", so only the principal half
       // makes the read unique.
@@ -98,7 +98,7 @@ system FieldOps {
       }
     }
   }
-  api WorkApi with scaffoldApi(of: Field), scaffoldGetApi(of: MineTitled) {
+  api WorkApi with routes(of: Field), getRoute(of: MineTitled) {
     route GET "/mine_work_orders" -> Work.ListWorkOrdersMine
     route GET "/work_orders/mine_by_state/{d}" -> Work.ListWorkOrdersMineByState
     route GET "/work_orders/by_title/{t}" -> Work.ListWorkOrdersByTitle

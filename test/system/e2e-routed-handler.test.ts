@@ -45,8 +45,8 @@ import { parseString } from "../_helpers/parse.js";
 const head = (extra = "") => `
   system Routed {
     subdomain D {
-      context Sales with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Sales with handlers {
+        aggregate Order with crud {
           code: string
         }
         repository Orders for Order { }
@@ -55,7 +55,7 @@ const head = (extra = "") => `
         commandHandler Note(sku: string, memo: string): string { return memo }
       }
     }
-    api A with scaffoldApi(of: D) {
+    api A with routes(of: D) {
       route POST "/echo/{text}" -> Sales.Echo
       route GET  "/sum/{a}/{b}" -> Sales.Sum
       route POST "/notes/{sku}" -> Sales.Note
@@ -173,13 +173,13 @@ describe("e2e routed handlers — precedence", () => {
     const collide = `
   system Collide {
     subdomain D {
-      context Orders with scaffoldHandlers {
-        aggregate Order with crudish { code: string }
+      context Orders with handlers {
+        aggregate Order with crud { code: string }
         repository Orders for Order { }
         queryHandler Tally(n: int): int { return n }
       }
     }
-    api A with scaffoldApi(of: D) { route GET "/tally/{n}" -> Orders.Tally }
+    api A with routes(of: D) { route GET "/tally/{n}" -> Orders.Tally }
     storage pg { type: postgres }
     resource s { for: Orders, kind: state, use: pg }
     deployable d {
@@ -253,13 +253,13 @@ describe("e2e routed handlers — the refusals", () => {
     const bodyless = `
   system Bodyless {
     subdomain D {
-      context Sales with scaffoldHandlers {
-        aggregate Order with crudish { code: string }
+      context Sales with handlers {
+        aggregate Order with crud { code: string }
         repository Orders for Order { }
         queryHandler Quote(sku: string): string { return sku }
       }
     }
-    api A with scaffoldApi(of: D) { route GET "/quote" -> Sales.Quote }
+    api A with routes(of: D) { route GET "/quote" -> Sales.Quote }
     storage pg { type: postgres }
     resource s { for: Sales, kind: state, use: pg }
     deployable d {

@@ -46,7 +46,7 @@ system Helpdesk {
   user { id: string role: string }
   auth { enforcement: ${opts.enforcement} }
   subdomain S {
-    context Tickets with scaffoldHandlers {
+    context Tickets with handlers {
       aggregate Ticket {
         open: bool
         operation close() { ${opts.gate}open := false }
@@ -56,7 +56,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: S)
+  api SupportApi with routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080${opts.authRequired ? " auth: required" : ""} }
 }
 `;
@@ -113,7 +113,7 @@ system Helpdesk {
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
-    context Tickets with scaffoldHandlers {
+    context Tickets with handlers {
       aggregate Ticket {
         subject: string
         open: bool
@@ -129,7 +129,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: S)
+  api SupportApi with routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
 `;
@@ -168,7 +168,7 @@ system Helpdesk {
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
-    context Tickets with scaffoldHandlers {
+    context Tickets with handlers {
       aggregate Ticket {
         subject: string
         operation rename(s: string) requires true { subject := s }
@@ -178,7 +178,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: S)
+  api SupportApi with routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
 `;
@@ -213,7 +213,7 @@ system Helpdesk {
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
-    context Tickets with scaffoldHandlers {
+    context Tickets with handlers {
       aggregate Ticket { subject: string  open: bool }
       repository Tickets for Ticket { ${reads("Ticket")} }
       event Opened { ticket: Ticket id  subject: string }
@@ -232,7 +232,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: S)
+  api SupportApi with routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
 `;
@@ -294,7 +294,7 @@ system Shop {
   auth { enforcement: denyByDefault }
   user { id: string  role: string }
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering with handlers {
       aggregate Order {
         code: string
         status: string
@@ -304,7 +304,7 @@ system Shop {
 ${handler}
     }
   }
-  api ShopApi with scaffoldApi(of: Sales) {
+  api ShopApi with routes(of: Sales) {
     route POST "/orders/cancel" -> Ordering.CancelOrder
   }
   storage pg { type: postgres }
@@ -365,7 +365,7 @@ system P {
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: env("OIDC_ISSUER") clientId: "p" audience: "p-api" } }
   subdomain S {
-    context C with scaffoldHandlers {
+    context C with handlers {
       aggregate Invoice {
         amount: decimal
         create() { requires true }
@@ -377,7 +377,7 @@ system P {
       repository Invoices for Invoice { ${reads("Invoice")} }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
@@ -428,7 +428,7 @@ system Ledger {
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
-    context Accounts with scaffoldHandlers {
+    context Accounts with handlers {
       event Opened { account: Account id, owner: string }
       aggregate Account persistedAs: eventLog {
         owner: string
@@ -441,7 +441,7 @@ system Ledger {
   storage primary { type: postgres }
   resource st { for: Accounts, kind: state, use: primary }
   resource el { for: Accounts, kind: eventLog, use: primary }
-  api LedgerApi with scaffoldApi(of: S)
+  api LedgerApi with routes(of: S)
   deployable api { platform: node contexts: [Accounts] serves: LedgerApi dataSources: [st, el] port: 8080 auth: required }
 }
 `;
@@ -514,7 +514,7 @@ system Ledger {
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
-    context Accounts with scaffoldHandlers {
+    context Accounts with handlers {
       aggregate Account {
         owner: string
         create(o: string) { owner := o }
@@ -524,7 +524,7 @@ system Ledger {
   }
   storage primary { type: postgres }
   resource st { for: Accounts, kind: state, use: primary }
-  api LedgerApi with scaffoldApi(of: S)
+  api LedgerApi with routes(of: S)
   deployable api { platform: node contexts: [Accounts] serves: LedgerApi dataSources: [st] port: 8080 auth: required }
 }
 `);
@@ -545,7 +545,7 @@ system Helpdesk {
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
-    context Tickets with scaffoldHandlers {
+    context Tickets with handlers {
       aggregate Ticket {
         subject: string
         create(s: string) { subject := s }
@@ -555,7 +555,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: S)
+  api SupportApi with routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
 `);
@@ -567,7 +567,7 @@ system Helpdesk {
   });
 });
 
-// A `scaffoldHandlers` handler only dispatches into an aggregate action, so the
+// A `handlers` handler only dispatches into an aggregate action, so the
 // aggregate arm owns its gate: the action is named, the macro-written handler
 // is not (its body exists only after `unfold`).  An authored handler stays
 // flagged (above).
@@ -577,7 +577,7 @@ system Shop {
   auth { enforcement: denyByDefault }
   user { id: string  role: string }
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering with handlers {
       aggregate Order {
         code: string
         status: string
@@ -586,7 +586,7 @@ system Shop {
       repository Orders for Order { ${reads("Order")} }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi with routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable d { platform: node contexts: [Ordering] dataSources: [st] serves: ShopApi port: 4000 auth: required }

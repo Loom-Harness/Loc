@@ -1,15 +1,15 @@
 system Pg {
   subdomain Core {
-    context Main with scaffoldHandlers {
-      aggregate Rel with crudish {
+    context Main with handlers {
+      aggregate Rel with crud {
         label: string
         amount: int = 0
       }
-      aggregate Doc shape: document, with crudish {
+      aggregate Doc shape: document, with crud {
         label: string
         amount: int = 0
       }
-      aggregate Emb shape: embedded, with crudish {
+      aggregate Emb shape: embedded, with crud {
         label: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -35,7 +35,7 @@ system Pg {
       queryHandler EvtsByLabel(l: string): Evt paged { let r = Evts.all(EvtLabelled(l))  return r }
     }
   }
-  api MainApi with scaffoldApi(of: Core) {
+  api MainApi with routes(of: Core) {
     route GET "/rels/by_label/{l}" -> Main.RelsByLabel
     route GET "/docs/by_label/{l}" -> Main.DocsByLabel
     route GET "/embs/by_label/{l}" -> Main.EmbsByLabel

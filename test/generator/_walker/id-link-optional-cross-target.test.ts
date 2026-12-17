@@ -38,13 +38,13 @@ const isWeb = (framework: string): boolean => framework !== "feliz" && framework
 const scaffoldReferenceSystem = (framework: string): string => `
   system Freight {
     subdomain Ops {
-      context Booking with scaffoldHandlers {
-        aggregate Location with crudish {
+      context Booking with handlers {
+        aggregate Location with crud {
           name: string
           derived display: string = name
         }
         repository Locations for Location { }
-        aggregate Cargo with crudish {
+        aggregate Cargo with crud {
           code: string
           lastKnownLocation: Location id?
           origin: Location id
@@ -54,7 +54,7 @@ const scaffoldReferenceSystem = (framework: string): string => `
       }
     }
     ui Web with scaffold(subdomains: [Ops]) { ${isWeb(framework) ? `framework: ${framework}` : ""} }
-    api OpsApi with scaffoldApi(of: Ops)
+    api OpsApi with routes(of: Ops)
     storage primary { type: postgres }
     resource opsState { for: Booking, kind: state, use: primary }
     deployable api {

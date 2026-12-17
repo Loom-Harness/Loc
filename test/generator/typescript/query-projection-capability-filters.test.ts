@@ -25,9 +25,9 @@ const SRC = (persistence: string) => `
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Organization
     subdomain D {
-      context C with scaffoldHandlers {
+      context C with handlers {
         enum OrderStatus { Draft Confirmed }
-        aggregate Order with tenantOwned, softDeletable, crudish {
+        aggregate Order with tenantOwned, softDeletable, crud {
           code: string
           total: money
           status: OrderStatus
@@ -62,9 +62,9 @@ const SRC = (persistence: string) => `
           select total = count()
         }
       }
-      context A with scaffoldHandlers { aggregate Organization with crudish { name: string }  policy { write Organization requires currentUser.isSystem } }
+      context A with handlers { aggregate Organization with crud { name: string }  policy { write Organization requires currentUser.isSystem } }
     }
-    api Api with scaffoldApi(of: D)
+    api Api with routes(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
     resource aState { for: A, kind: state, use: primary }

@@ -38,13 +38,13 @@
 // (a `%Decimal{}` from Postgrex, a `Decimal` from asyncpg, a string-parsed
 // `Number` on node).  It also never asserts the TRUE arm of `sameAsGoal`, the
 // one native `==` on an int and a Decimal struct always gets wrong.  So
-// `Order` gained `crudish` and the block at the bottom reads all four back
+// `Order` gained `crud` and the block at the bottom reads all four back
 // after create, after the operation, and after an update that makes the
 // equality hold.
 system NumericOperands {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales with handlers {
+      aggregate Order with crud {
         qty: int
         price: money
         count: int
@@ -92,7 +92,7 @@ system NumericOperands {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable d {

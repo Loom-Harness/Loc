@@ -12,7 +12,7 @@
 // UNRESOLVED ref instead of a member on `this`, so every consumer reasoning
 // about source-column shape disagreed with the emitters — which is how
 // `loom.projection-aggregate-arg-not-columnar` came to reject
-// `scaffoldDashboard`'s own `sum(o.total)` and broke `main`
+// `dashboard`'s own `sum(o.total)` and broke `main`
 // (experience_gathered §70).
 //
 // This pins the invariant rather than any one symptom: two front ends produce
@@ -36,8 +36,8 @@ async function aggregateArgOf(src: string, projection: string): Promise<ExprIR> 
   return arg;
 }
 
-/** `scaffoldDashboard` synthesises `projection OrderTotals { … sum(o.total) }`. */
-const MACRO_BUILT = `system S { subdomain D { context Orders with scaffoldDashboard {
+/** `dashboard` synthesises `projection OrderTotals { … sum(o.total) }`. */
+const MACRO_BUILT = `system S { subdomain D { context Orders with dashboard {
   aggregate Order { code: string  total: money }
   repository Orders for Order { } } } }`;
 

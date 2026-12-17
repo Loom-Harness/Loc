@@ -6,16 +6,16 @@
 // dataset applied to the wrong one fails boot on a missing table.
 system SeveralDatabasesSeed {
   subdomain Shop {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales with handlers {
+      aggregate Order with crud {
         ref: string
         amt: int
       }
       repository Orders for Order { }
       seed default { Order { ref: "s1", amt: 1 } }
     }
-    context Billing with scaffoldHandlers {
-      aggregate Bill with crudish {
+    context Billing with handlers {
+      aggregate Bill with crud {
         ref: string
         amt: int
       }
@@ -26,7 +26,7 @@ system SeveralDatabasesSeed {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi with routes(of: Shop)
   storage main { type: postgres }
   storage ledger { type: postgres }
   resource salesState { for: Sales, kind: state, use: main }

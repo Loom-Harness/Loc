@@ -26,17 +26,17 @@ system F3 {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Books with scaffoldHandlers {
-      aggregate Ledger with tenantOwned, crudish {
+    context Books with handlers {
+      aggregate Ledger with tenantOwned, crud {
         label: string
         hits: int = 0
         operation touch() { hits := hits + 1 }
       }
-      aggregate Tag with tenantOwned, crudish {
+      aggregate Tag with tenantOwned, crud {
         name: string
         operation rename(n: string) { name := n }
       }
-      aggregate Org with crudish { name: string  implements tenantRegistry }
+      aggregate Org with crud { name: string  implements tenantRegistry }
       criterion AnyLedger of Ledger = hits >= 0
       criterion AnyTag of Tag = name != ""
       repository Ledgers for Ledger { }
@@ -82,7 +82,7 @@ system F3 {
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api BooksApi with scaffoldApi(of: Core) {
+  api BooksApi with routes(of: Core) {
     route POST "/ledgers/{lid}/touch-one" -> Books.TouchOne
   }
   storage primary { type: postgres }

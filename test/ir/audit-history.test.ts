@@ -50,7 +50,7 @@ const SRC = `system S {
       repository Employees for Employee
       criterion EmployeesByName(name: string) of Employee = this.name == name
 
-      aggregate Plain with crudish {
+      aggregate Plain with crud {
         code: string
       }
     }

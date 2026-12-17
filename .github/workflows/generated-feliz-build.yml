@@ -82,19 +82,19 @@ jobs:
           # a `Validation`-gated submit the smoke drives (disabled → fill → enabled).
           cat > ci-feliz/showcase.ddd <<'DDD'
           system Storefront {
-            api ShopApi with scaffoldApi(of: Catalog)
+            api ShopApi with routes(of: Catalog)
 
             subdomain Catalog {
-              context Cat with scaffoldHandlers {
+              context Cat with handlers {
                 enum Status { active inactive archived }
                 valueObject Contact { email: string?  phone: string? }
-                aggregate Category with crudish {
+                aggregate Category with crud {
                   name: string
                   derived display: string = name
                 }
                 repository Categories for Category { }
                 error ProductUnavailable { sku: string }
-                aggregate Product with crudish {
+                aggregate Product with crud {
                   name:     string
                   price:    money
                   // M-T1.22 — the numeric surface `dotnet fable` had never
@@ -521,15 +521,15 @@ jobs:
           cat > ci-feliz/scaffold.ddd <<'DDD'
           system Storefront {
             user { id: string  role: string }
-            api ShopApi with scaffoldApi(of: Catalog)
+            api ShopApi with routes(of: Catalog)
             subdomain Catalog {
-              context Cat with scaffoldHandlers {
+              context Cat with handlers {
                 valueObject Tag { label: string  weight: int }
                 enum Grade { Basic, Premium }
                 // An OPTIONAL value object with an enum field: the detail page
                 // reads `product.spec.<field>` through the F# option.
                 valueObject Spec { sku: string  rank: int  grade: Grade }
-                aggregate Product with crudish {
+                aggregate Product with crud {
                   name:  string
                   price: money
                   tags:  Tag[]
@@ -623,9 +623,9 @@ jobs:
           cat > ci-feliz/authgate.ddd <<'DDD'
           system GateShop {
             user { id: string  role: string }
-            api ShopApi with scaffoldApi(of: Catalog)
+            api ShopApi with routes(of: Catalog)
             subdomain Catalog {
-              context Cat with scaffoldHandlers {
+              context Cat with handlers {
                 aggregate Product {
                   name:   string
                   price:  money

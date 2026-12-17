@@ -34,9 +34,9 @@ system StampsPrincipal {
     }
   }
   subdomain Desk {
-    context Desk with scaffoldHandlers {
+    context Desk with handlers {
       stamp onCreate { ownerRole := currentUser.role }
-      aggregate Ticket with crudish {
+      aggregate Ticket with crud {
         implements owned
         title: string
         ownerRole: string managed
@@ -44,18 +44,18 @@ system StampsPrincipal {
       repository Tickets for Ticket { }
     }
     // Its own context, so `Desk`'s context-wide stamp does not reach it.
-    context Journal with scaffoldHandlers {
+    context Journal with handlers {
       // The prelude `auditable`: `createdBy` on create, `updatedBy` on update.
       // A fresh row is stamped with BOTH sets — an insert is the row's last
       // write so far — so `updatedBy` names the creating principal, not an
       // empty default.
-      aggregate Note with crudish, auditable {
+      aggregate Note with crud, auditable {
         body: string
       }
       repository Notes for Note { }
     }
   }
-  api DeskApi with scaffoldApi(of: Desk)
+  api DeskApi with routes(of: Desk)
   storage primary { type: postgres }
   resource deskState { for: Desk, kind: state, use: primary }
   resource journalState { for: Journal, kind: state, use: primary }

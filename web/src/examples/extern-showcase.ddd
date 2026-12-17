@@ -21,13 +21,13 @@
 system ExternShowcase {
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
 
       enum OrderStatus { Draft, Confirmed, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Order with crudish {
+      aggregate Order with crud {
         reference: string
         status: OrderStatus
         riskScore: int check riskScoreMustBeFromZeroToOneHundred: riskScore >= 0 && riskScore <= 100
@@ -88,7 +88,7 @@ system ExternShowcase {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   deployable api {
     platform: node contexts: [Sales]
     dataSources: [salesState] port: 3000

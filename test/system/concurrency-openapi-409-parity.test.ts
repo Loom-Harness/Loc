@@ -20,7 +20,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string, cap: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering with handlers {
         aggregate Customer ${cap} {
           email: string
           name: string
@@ -29,7 +29,7 @@ const system = (platform: string, cap: string) => `
         repository Customers for Customer { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {

@@ -35,20 +35,20 @@ const CROSS_TENANT = `system X {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain S {
-    context C with scaffoldHandlers {
+    context C with handlers {
       event Opened { ledger: Ledger id }
       aggregate Ledger persistedAs: eventLog crossTenant {
         opened: bool
         create open() { emit Opened { ledger: id } }
         apply(e: Opened) { opened := true }
       }
-      aggregate Org with crudish { name: string }
+      aggregate Org with crud { name: string }
       repository Ledgers for Ledger { }
       repository Orgs for Org { }
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: eventLog, use: pg }
   resource st2 { for: C, kind: state, use: pg }

@@ -20,8 +20,8 @@
 // compiling.  Keeping it in the shared corpus means all five keep proving it.
 system DocCollectionRead {
   subdomain Sales {
-    context Shop with scaffoldHandlers {
-      aggregate Order shape: document, with crudish {
+    context Shop with handlers {
+      aggregate Order shape: document, with crud {
         reference: string
         total: int = 0
         lineCount: int = 0
@@ -55,7 +55,7 @@ system DocCollectionRead {
       repository Orders for Order { }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi with routes(of: Sales)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable d {

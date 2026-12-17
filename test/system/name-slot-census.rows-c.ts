@@ -8,13 +8,13 @@ const slotFx = (source: string, name: string) => {
 };
 
 /** One context with one aggregate; the base the migration rows append to. */
-const MODEL = `system S { subdomain D { context C { aggregate Thing with crudish { name: string } repository Ts for Thing } } }`;
+const MODEL = `system S { subdomain D { context C { aggregate Thing with crud { name: string } repository Ts for Thing } } }`;
 
 /** A storage-bearing system; `storage` is the one storage clause under test. */
 const storageSys = (clause: string): string => `
 system S {
   subdomain Sub { context C {
-    aggregate Thing with crudish { name: string }
+    aggregate Thing with crud { name: string }
     repository Things for Thing
   } }
   storage pg { ${clause} }
@@ -25,13 +25,13 @@ system S {
 /** An api whose one route line is the defect. */
 const routeSys = (route: string, command = "command Rename { id: P id  name: string }"): string => `
 system S {
-  subdomain M { context C with scaffoldHandlers {
-    aggregate P with crudish { name: string }
+  subdomain M { context C with handlers {
+    aggregate P with crud { name: string }
     repository Ps for P
     ${command}
     commandHandler RenameHandler(cmd: Rename) { let p = Ps.get(cmd.id) }
   } }
-  api A with scaffoldApi(of: M) {
+  api A with routes(of: M) {
     ${route}
   }
   storage pg { type: postgres }
@@ -42,8 +42,8 @@ system S {
 /** A ui whose members are the defect, hosted on a web deployable. */
 const uiSys = (member: string, binding = "Sales: api"): string => `
 system S {
-  subdomain M { context Sales with scaffoldHandlers { aggregate Order with crudish { customerId: string } repository Orders for Order } }
-  api SalesApi with scaffoldApi(of: M)
+  subdomain M { context Sales with handlers { aggregate Order with crud { customerId: string } repository Orders for Order } }
+  api SalesApi with routes(of: M)
   ui WebApp {
     api Sales: SalesApi
     ${member}
@@ -58,7 +58,7 @@ system S {
 /** A system whose only workflow sends `body` from its create. */
 const sendSys = (body: string): string => `
 system S {
-  subdomain M { context Ordering with scaffoldHandlers {
+  subdomain M { context Ordering with handlers {
     command Reserve { qty: int }
     commandHandler ReserveHandler(cmd: Reserve) { }
     workflow Place { n: int create(qty: int) { ${body} } }
@@ -73,13 +73,13 @@ system S {
 /** A timerSource whose cadence clause is the defect. */
 const timerSys = (clause: string): string => `
 system S {
-  subdomain M { context C with scaffoldHandlers {
+  subdomain M { context C with handlers {
     aggregate A { n: string }
     event Tick { at: datetime }
   }}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api Api with scaffoldApi(of: M)
+  api Api with routes(of: M)
   deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
   timerSource t { for: Tick, ${clause} }
 }`;
@@ -119,7 +119,7 @@ export const ROWS_C: Record<string, SlotRow> = {
     fixture: slotFx(
       `
 system S { subdomain D { context C {
-  aggregate Order with crudish { n: int  precondition onDelete persisted.n == n else Nope }
+  aggregate Order with crud { n: int  precondition onDelete persisted.n == n else Nope }
   repository Os for Order
 } } }`,
       "Nope",
@@ -148,7 +148,7 @@ system S { subdomain D { context C {
 system S {
   subdomain M {
     sensitivity { phi }
-    context C with scaffoldHandlers { aggregate Person with crudish { ssn: string sensitive(pii) internal } }
+    context C with handlers { aggregate Person with crud { ssn: string sensitive(pii) internal } }
   }
 }`,
       "pii",
@@ -220,7 +220,7 @@ system S {
 system S {
   user { id: string role: string }
   subdomain D { context C {
-    aggregate Note with crudish { text: string }
+    aggregate Note with crud { text: string }
     repository Ns for Note
     test "t" as { nope: "a" } { let n = Note.create(text: "a") }
   } }
@@ -231,14 +231,14 @@ system S {
   "ThemeProp.name": {
     resolves: "loom.theme-property-unknown",
     fixture: slotFx(
-      `system S { theme { bogus: "#fff" } subdomain D { context C { aggregate Thing with crudish { name: string } repository Ts for Thing } } }`,
+      `system S { theme { bogus: "#fff" } subdomain D { context C { aggregate Thing with crud { name: string } repository Ts for Thing } } }`,
       "bogus",
     ),
   },
   "ThemeProp.value": {
     resolves: "loom.theme-color-invalid",
     fixture: slotFx(
-      `system S { theme { primary: "notacolor" } subdomain D { context C { aggregate Thing with crudish { name: string } repository Ts for Thing } } }`,
+      `system S { theme { primary: "notacolor" } subdomain D { context C { aggregate Thing with crud { name: string } repository Ts for Thing } } }`,
       "notacolor",
     ),
   },
@@ -258,8 +258,8 @@ system S {
     fixture: slotFx(
       `
 system S {
-  subdomain M { context Sales with scaffoldHandlers { aggregate Order with crudish { customerId: string } repository Orders for Order } }
-  api SalesApi with scaffoldApi(of: M)
+  subdomain M { context Sales with handlers { aggregate Order with crud { customerId: string } repository Orders for Order } }
+  api SalesApi with routes(of: M)
   ui WebApp { page Home { route: "/" body: Heading { "hi" } } }
   storage loomDb { type: postgres }
   resource salesState { for: Sales, kind: state, use: loomDb }

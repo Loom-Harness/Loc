@@ -24,10 +24,10 @@
 // fix.
 system TransactionalWorkflowEventRollback {
   subdomain Bank {
-    context Ledger with scaffoldHandlers {
+    context Ledger with handlers {
       event Debited { acct: Acct id, amount: int }
 
-      aggregate Acct with crudish {
+      aggregate Acct with crud {
         name: string
         balance: int
 
@@ -69,7 +69,7 @@ system TransactionalWorkflowEventRollback {
     }
   }
 
-  api LedgerApi with scaffoldApi(of: Bank)
+  api LedgerApi with routes(of: Bank)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
 
@@ -110,7 +110,7 @@ system TransactionalWorkflowEventRollback {
     let direct = api.audits.all()
     expect(direct.total).toBe(2)
 
-    // The rest of the crudish surface, so every derived route has a caller.
+    // The rest of the crud surface, so every derived route has a caller.
     api.accts.update(a, { name: "renamed", balance: 85 })
     let accts = api.accts.all()
     expect(accts.total).toBe(1)

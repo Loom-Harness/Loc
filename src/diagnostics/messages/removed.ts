@@ -19,4 +19,6 @@ export const messages = {
     "A workflow is event-sourced with `persistedAs: eventLog` (as an aggregate is), not `eventSourced`.",
   "loom.removed-retrieval-where-colon": () =>
     "A retrieval's `where` takes no colon: write `where <expr>`, not `where: <expr>`.",
+  "loom.removed-macro-name": (p: { name: unknown; replacement: unknown }) =>
+    `The macro '${p.name}' is spelled '${p.replacement}'.`,
 } as const satisfies Record<string, MessageEntry>;

@@ -7,7 +7,7 @@
 // answer diverged from the other four for exactly this shape.
 system GuardedNotNull {
   subdomain Rules {
-    context Rules with scaffoldHandlers {
+    context Rules with handlers {
       enum Kind { Scale, Equals }
 
       valueObject Condition {
@@ -16,7 +16,7 @@ system GuardedNotNull {
         invariant label != null when op == Equals
       }
 
-      aggregate RuleSet with crudish {
+      aggregate RuleSet with crud {
         name: string
         op: Kind
         note: string?
@@ -27,7 +27,7 @@ system GuardedNotNull {
     }
   }
 
-  api RulesApi with scaffoldApi(of: Rules)
+  api RulesApi with routes(of: Rules)
   storage primary { type: postgres }
   resource rulesState { for: Rules, kind: state, use: primary }
   deployable d {

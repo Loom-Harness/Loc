@@ -1,13 +1,13 @@
 
   system S {
-    subdomain M { context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    subdomain M { context Sales with handlers {
+      aggregate Order with crud {
         customerId: string
         operation confirm() { }
       }
       repository Orders for Order { }
     } }
-    api SalesApi with scaffoldApi(of: M)
+    api SalesApi with routes(of: M)
     ui WebApp {
       framework: angular
       api Sales: SalesApi

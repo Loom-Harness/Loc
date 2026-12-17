@@ -9,7 +9,7 @@
 // saga loads the (event-sourced) order and runs `fulfill`, appending Fulfilled.
 system Sales {
   subdomain Core {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       event OrderPlaced { order: Order id, at: datetime }
       event Fulfilled { order: Order id }
 
@@ -41,7 +41,7 @@ system Sales {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Core)
+  api SalesApi with routes(of: Core)
   storage pg { type: postgres }
   resource ordersLog { for: Orders, kind: eventLog, use: pg }
   deployable api {

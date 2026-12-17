@@ -11,8 +11,8 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 const model = (platform: string, transactional: boolean) => `
 system S {
   subdomain Shop {
-    context Shop with scaffoldHandlers {
-      aggregate Order with crudish { code: string  operation boom() { precondition code == "never" } }
+    context Shop with handlers {
+      aggregate Order with crud { code: string  operation boom() { precondition code == "never" } }
       repository Orders for Order { }
       workflow DeleteThenRead${transactional ? " transactional" : ""} {
         create(o: Order id) {
@@ -23,7 +23,7 @@ system S {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi with routes(of: Shop)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable d { platform: ${platform}  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 4000 }

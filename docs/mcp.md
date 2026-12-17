@@ -103,7 +103,7 @@ A raw `tools/call` frame to validate a model:
   "method": "tools/call",
   "params": {
     "name": "loom_validate",
-    "arguments": { "source": "system Shop { subdomain Sales { context Orders { aggregate Order with crudish { total: int } } } }" }
+    "arguments": { "source": "system Shop { subdomain Sales { context Orders { aggregate Order with crud { total: int } } } }" }
   }
 }
 ```

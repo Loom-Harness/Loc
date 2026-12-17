@@ -31,7 +31,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SOURCE = `
 system NodeDebugDemo {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       valueObject Cost {
         amount: int
         currency: string
@@ -48,13 +48,13 @@ system NodeDebugDemo {
     }
   }
   subdomain Finance {
-    context Billing with scaffoldHandlers {
+    context Billing with handlers {
       aggregate Invoice { code: string }
       repository Invoices for Invoice { }
     }
   }
   subdomain Logistics {
-    context Shipping with scaffoldHandlers {
+    context Shipping with handlers {
       aggregate Parcel { code: string }
       repository Parcels for Parcel { }
     }
@@ -64,9 +64,9 @@ system NodeDebugDemo {
   resource ordersState { for: Orders, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
-  api SalesApi with scaffoldApi(of: Sales)
-  api FinanceApi with scaffoldApi(of: Finance)
-  api LogisticsApi with scaffoldApi(of: Logistics)
+  api SalesApi with routes(of: Sales)
+  api FinanceApi with routes(of: Finance)
+  api LogisticsApi with routes(of: Logistics)
 
   deployable honoApi   { platform: node   contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
   deployable honoApi2  { platform: node   contexts: [Billing] dataSources: [billingState] serves: FinanceApi port: 3002 }
@@ -189,14 +189,14 @@ describe("Node debug wiring (--sourcemap only)", () => {
     const PYTHON_ONLY = `
 system PythonOnlyDemo {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate Order { customerName: string }
       repository Orders for Order { }
     }
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   deployable pyApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }
 }
 `;

@@ -11,7 +11,7 @@
 // flattened onto a subtype row was unreachable from every gate on every backend.
 // That is the shape the platform evaluation's F-008 needed.
 //
-// It sits on the two NON-`crudish` subtypes on purpose.  `Customer` is the
+// It sits on the two NON-`crud` subtypes on purpose.  `Customer` is the
 // subtype the `test e2e` block below creates and updates, and its request /
 // response bytes are the reviewed answer key in
 // `test/behavioral/wire-golden/inheritance.json`; adding a field there would
@@ -22,7 +22,7 @@
 // layouts.  Keep it that way.
 system Parties {
   subdomain Registry {
-    context Parties with scaffoldHandlers, scaffoldGet(of: ByEmail) {
+    context Parties with handlers, getHandler(of: ByEmail) {
       valueObject SiteCode {
         region: string
         code: string
@@ -31,7 +31,7 @@ system Parties {
         name: string
         email: string
       }
-      aggregate Customer extends Party with crudish {
+      aggregate Customer extends Party with crud {
         creditLimit: int
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
@@ -46,7 +46,7 @@ system Parties {
       repository Vehicles for Vehicle { }
     }
   }
-  api PartiesApi with scaffoldApi(of: Registry), scaffoldGetApi(of: ByEmail)
+  api PartiesApi with routes(of: Registry), getRoute(of: ByEmail)
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg }
   deployable d {
@@ -91,7 +91,7 @@ system Parties {
     // The per-concrete LIST routes.  The two TPH subtypes answer a page; the
     // two TPC subtypes answer a bare array (the TPC base reader merges their
     // whole reads before paging).  Three of the four have no create route —
-    // `Vendor`/`Machine`/`Vehicle` are not `crudish`.  Reading them empty is
+    // `Vendor`/`Machine`/`Vehicle` are not `crud`.  Reading them empty is
     // still the assertion that matters here: the TPH sibling (`Vendor`, sharing
     // Customer's table) must NOT return Customer's row, and the two TPC
     // siblings must have real, separate, queryable tables of their own.  A

@@ -27,7 +27,7 @@
 // deliberate: their DOM ids must differ for LiveView's patching.
 system VanillaProjectionRead {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       enum OrderStatus { Draft Confirmed Cancelled }
 
       aggregate Order {
@@ -79,7 +79,7 @@ system VanillaProjectionRead {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
 

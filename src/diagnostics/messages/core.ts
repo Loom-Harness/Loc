@@ -391,7 +391,7 @@ export const messages = {
     "Macro emitted a sibling declaration, but only an aggregate inside a context has a place " +
     "for siblings (its context).",
   "loom.scaffold-aggregate-unserved": (p: { agg: unknown; context: unknown; repo: unknown }) =>
-    `scaffoldHandlers/scaffoldApi skip aggregate '${p.agg}' in context '${p.context}': it has no ` +
+    `handlers/routes skip aggregate '${p.agg}' in context '${p.context}': it has no ` +
     `repository, so nothing can load it by id and no handlers or routes are emitted for its ` +
     `operations, create, or destroy.  Add \`repository ${p.repo} for ${p.agg} { }\` to serve it.`,
   "loom.scaffold-name-taken": (p: {
@@ -400,8 +400,8 @@ export const messages = {
     kind: unknown;
     target: unknown;
   }) =>
-    `scaffoldHandlers cannot emit ${p.target} in context '${p.context}': the name '${p.name}' is already declared there (${p.kind} '${p.name}'). ` +
-    `A scaffold never takes over an authored name, and never skips one silently. Rename the ${p.kind}, or drop scaffoldHandlers.`,
+    `handlers cannot emit ${p.target} in context '${p.context}': the name '${p.name}' is already declared there (${p.kind} '${p.name}'). ` +
+    `A scaffold never takes over an authored name, and never skips one silently. Rename the ${p.kind}, or drop handlers.`,
   "loom.macro-arg-duplicate": (p: { name: unknown; macroName: unknown }) =>
     `Duplicate argument '${p.name}' in call to macro '${p.macroName}'.`,
   "loom.macro-arg-unknown": (p: { name: unknown; macroName: unknown; spec: unknown }) =>

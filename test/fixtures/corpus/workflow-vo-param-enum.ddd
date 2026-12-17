@@ -4,11 +4,11 @@
 // JSON never matches the enum, so every quote would price as Private.
 system VoParamEnum {
   subdomain Policies {
-    context Policies with scaffoldHandlers {
+    context Policies with handlers {
       enum Usage { Private, Commercial }
       valueObject Vehicle { usage: Usage, value: int }
 
-      aggregate Quote with crudish {
+      aggregate Quote with crud {
         premium: int
         label: string
       }
@@ -24,7 +24,7 @@ system VoParamEnum {
     }
   }
 
-  api PoliciesApi with scaffoldApi(of: Policies)
+  api PoliciesApi with routes(of: Policies)
   storage pg { type: postgres }
   resource policiesState { for: Policies, kind: state, use: pg }
   deployable d {

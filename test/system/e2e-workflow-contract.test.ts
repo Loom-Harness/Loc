@@ -32,8 +32,8 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (body: string, opts: { workflow?: string } = {}): string => `
   system Shop {
     subdomain Sales {
-      context Orders with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Orders with handlers {
+        aggregate Order with crud {
           code: string
           status: string
         }
@@ -53,7 +53,7 @@ const sys = (body: string, opts: { workflow?: string } = {}): string => `
         }
       }
     }
-    api OrdersApi with scaffoldApi(of: Sales)
+    api OrdersApi with routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Orders, kind: state, use: pg }
     deployable d {

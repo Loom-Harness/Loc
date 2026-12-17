@@ -1,12 +1,12 @@
 // Stage 1 — the no-code start.
 // A single aggregate, scaffolded UI, one backend + one frontend.
-// This is as small as a real full-stack app gets in Loom: `with crudish`
+// This is as small as a real full-stack app gets in Loom: `with crud`
 // gives CRUD operations for free, `with scaffold(...)` builds the whole UI.
 system Todo {
 
   subdomain Core {
-    context Tasks with scaffoldHandlers {
-      aggregate Task with crudish {
+    context Tasks with handlers {
+      aggregate Task with crud {
         title: string
         done: bool
       }
@@ -19,7 +19,7 @@ system Todo {
   storage primary { type: postgres }
   resource appState { for: Tasks, kind: state, use: primary }
 
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi with routes(of: Core)
   deployable api {
     platform: node
     contexts: [Tasks]

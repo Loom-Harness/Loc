@@ -20,7 +20,7 @@ the generated target (`tsc`, `dotnet build`, …) is the final gate.
 ## Rung 0 — scaffold everything
 
 ```ddd
-aggregate Task with crudish {
+aggregate Task with crud {
   title: string
   done: bool
 }
@@ -30,7 +30,7 @@ ui WebApp with scaffold(subdomains: [Core]) { }
 
 `with scaffold(...)` synthesises the whole UI — a home dashboard, and a
 List / New / Detail page per aggregate — with no page bodies written by hand.
-`with crudish` gives you `create` / `update` / `destroy` + `findAll` for free.
+`with crud` gives you `create` / `update` / `destroy` + `findAll` for free.
 This is the no-code rung: describe shape, get an app. See
 [`scaffold-macros.md`](scaffold-macros.md).
 

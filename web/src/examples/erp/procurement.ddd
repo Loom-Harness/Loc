@@ -13,7 +13,7 @@ subdomain Procurement {
     event PurchaseOrderApproved { po: PurchaseOrder id, total: money, at: datetime }
     event GoodsReceiptPosted    { receipt: GoodsReceipt id, po: PurchaseOrder id, at: datetime }
 
-    aggregate Supplier with crudish {
+    aggregate Supplier with crud {
       name: string
       contact: ContactInfo
       address: Address
@@ -25,7 +25,7 @@ subdomain Procurement {
       derived display: string = name
     }
 
-    aggregate PurchaseOrder with crudish {
+    aggregate PurchaseOrder with crud {
       reference: string
       supplierId: Supplier id
       status: PurchaseOrderStatus = Draft
@@ -102,7 +102,7 @@ subdomain Procurement {
       }
     }
 
-    aggregate GoodsReceipt with crudish {
+    aggregate GoodsReceipt with crud {
       poId: PurchaseOrder id
       warehouseRef: string check warehouseIsRequired: warehouseRef.trim().length > 0
       receivedAt: datetime managed

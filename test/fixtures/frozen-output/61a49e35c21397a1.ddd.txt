@@ -1,7 +1,7 @@
 
 system FnDemo {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering with handlers {
       aggregate Order {
         total: int
         status: string
@@ -57,7 +57,7 @@ system FnDemo {
       repository Orders for Order { }
     }
   }
-  api OrderApi with scaffoldApi(of: Sales)
+  api OrderApi with routes(of: Sales)
   storage primary { type: postgres }
   resource orderState { for: Ordering, kind: state, use: primary }
   deployable api {

@@ -6,10 +6,10 @@ import { parseDdd } from "../parse";
 // ---------------------------------------------------------------------------
 // Rebind a construct's single outgoing reference from the inspector:
 //   repository … for <Aggregate>               (repository → aggregate)
-//   api … with scaffoldApi(of: <Subdomain>)    (api → subdomain)
+//   api … with routes(of: <Subdomain>)    (api → subdomain)
 //
 // The target is a name token: a reference's `$refNode`, or the `of:` argument
-// of the api's `scaffoldApi` call — both CST spans the parser sets, no linking
+// of the api's `routes` call — both CST spans the parser sets, no linking
 // needed — so a rebind is a single targeted text edit over that span, and the
 // graph edge re-derives from the new name on the next parse.  Other reference kinds (deployable bindings/serves/ui) are
 // multi-valued and out of scope here.
@@ -44,7 +44,7 @@ function refOf(
       return ref && { text: ref.$refText, span: ref.$refNode };
     }
     case "api": {
-      const call = (node as Api).withClause?.calls?.find((c) => c.name === "scaffoldApi");
+      const call = (node as Api).withClause?.calls?.find((c) => c.name === "routes");
       const value = call?.args?.find((a) => a.name === "of")?.value;
       return value?.$type === "MacroArgRef" ? { text: value.ref, span: value.$cstNode } : undefined;
     }

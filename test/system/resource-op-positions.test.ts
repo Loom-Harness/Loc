@@ -38,8 +38,8 @@ const BACKENDS = ["node", "python", "java", "dotnet", "elixir"] as const;
 const wrap = (ctxBody: string, platform: string, apiBody = ""): string => `
 system RP {
   subdomain D {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales with handlers {
+      aggregate Order with crud {
         name: string
         operation place() { emit OrderPlaced { orderRef: id, label: name } }
       }
@@ -49,7 +49,7 @@ system RP {
       ${ctxBody}
     }
   }
-  api A with scaffoldApi(of: D)${apiBody ? ` {\n${apiBody}\n  }` : ""}
+  api A with routes(of: D)${apiBody ? ` {\n${apiBody}\n  }` : ""}
   storage pg { type: postgres }
   storage files { type: s3, config: { bucket: "app-files" } }
   resource salesState { for: Sales, kind: state, use: pg }
@@ -283,12 +283,12 @@ describe("loom.resource-verb-invalid — raw verb on an in-system-bound api reso
   const apiSrc = (call: string) => `
 system AC {
   subdomain D {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string }
+    context Orders with handlers {
+      aggregate Order with crud { code: string }
       repository Orders for Order { }
     }
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish { orderCode: string }
+    context Shipping with handlers {
+      aggregate Shipment with crud { orderCode: string }
       repository Shipments for Shipment { }
       workflow fulfil {
         create(code: string) {
@@ -298,7 +298,7 @@ system AC {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: D)
+  api OrdersApi with routes(of: D)
   storage pg { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }

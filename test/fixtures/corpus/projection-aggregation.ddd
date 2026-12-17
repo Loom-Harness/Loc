@@ -24,10 +24,10 @@
 // undeclared identifier.
 system ProjectionAggregationSys {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       enum OrderStatus { Draft Confirmed Cancelled }
 
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         total: money
         lineCount: int
@@ -93,7 +93,7 @@ system ProjectionAggregationSys {
     }
   }
 
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi with routes(of: Sales)
 
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

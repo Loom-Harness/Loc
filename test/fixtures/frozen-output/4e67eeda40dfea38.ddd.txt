@@ -1,12 +1,12 @@
 
 system S {
-  subdomain D { context Shop with scaffoldHandlers {
-    aggregate Item with crudish { sku: string }
+  subdomain D { context Shop with handlers {
+    aggregate Item with crud { sku: string }
     repository Items for Item { }
     queryHandler All(xs: int[]): bool { return xs.all(x => x > 0) }
     queryHandler Sum(xs: int[]): int { return xs.sum(x => x) }
   }}
-  api A with scaffoldApi(of: D) {
+  api A with routes(of: D) {
     route POST "/all" -> Shop.All
     route POST "/sum" -> Shop.Sum
   }

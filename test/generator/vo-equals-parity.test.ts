@@ -28,13 +28,13 @@ type Backend = (typeof BACKENDS)[number];
 function systemFor(platform: Backend, extraVoMembers = ""): string {
   return `system Ports {
   subdomain Harbour {
-    context Docking with scaffoldHandlers {
+    context Docking with handlers {
       valueObject Berth {
         pier: string
         position: int
         ${extraVoMembers}
       }
-      aggregate Dock with crudish {
+      aggregate Dock with crud {
         name: string
         berth: Berth
         function isAt(pier: string, position: int): bool = berth.equals(Berth { pier: pier, position: position })
@@ -49,7 +49,7 @@ function systemFor(platform: Backend, extraVoMembers = ""): string {
       }
     }
   }
-  api DockingApi with scaffoldApi(of: Harbour)
+  api DockingApi with routes(of: Harbour)
   storage primary { type: postgres }
   resource dockingState { for: Docking, kind: state, use: primary }
   deployable d {

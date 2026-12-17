@@ -1,13 +1,13 @@
 
 system Ports {
-  subdomain Harbour { context Docking with scaffoldHandlers {
+  subdomain Harbour { context Docking with handlers {
     enum Size { Small, Large }
-    aggregate Ship with crudish { name: string  size: Size }
+    aggregate Ship with crud { name: string  size: Size }
     valueObject Berth { ship: Ship id  position: int }
-    aggregate Dock with crudish { name: string  berth: Berth }
+    aggregate Dock with crud { name: string  berth: Berth }
     repository Ships for Ship { }
     repository Docks for Dock { }
-    aggregate Crew with crudish { name: string }
+    aggregate Crew with crud { name: string }
     repository Crews for Crew { }
     test "a dock holds a berth naming a ship" {
       let s = Ship.create(name: "Aurora", size: Size.Large)
@@ -16,7 +16,7 @@ system Ports {
       expect(found.berth.position).toBe(3)
     }
   } }
-  api DockingApi with scaffoldApi(of: Harbour)
+  api DockingApi with routes(of: Harbour)
   storage primary { type: postgres }
   resource dState { for: Docking, kind: state, use: primary }
   deployable d { platform: dotnet contexts: [Docking] dataSources: [dState] serves: DockingApi port: 4000 }

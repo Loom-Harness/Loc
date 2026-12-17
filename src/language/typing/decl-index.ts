@@ -299,7 +299,7 @@ export class DeclIndex {
       name === slug || lowerFirst(name) === slug || snake(name) === slug;
     for (const api of this.apis) {
       for (const route of api.routes) {
-        // A macro-spliced route (`scaffoldGetApi`) carries a never-linked
+        // A macro-spliced route (`getRoute`) carries a never-linked
         // `{ $refText }` reference: resolve it by name.
         const ctxRef = routeContextRef(route);
         const ctx = ctxRef?.ref ?? this.contexts.find((c) => c.name === ctxRef?.$refText);

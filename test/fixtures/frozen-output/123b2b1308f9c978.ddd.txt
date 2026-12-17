@@ -1,7 +1,7 @@
 system Fixture {
   subdomain Fixture {
 
-      context T with scaffoldHandlers {
+      context T with handlers {
         aggregate Customer {
           name: string
           derived display: string = name
@@ -45,7 +45,7 @@ system Fixture {
       }
     
   }
-  api FixtureApi with scaffoldApi(of: Fixture)
+  api FixtureApi with routes(of: Fixture)
   storage pg { type: postgres }
   resource TState { for: T, kind: state, use: pg }
   deployable app {

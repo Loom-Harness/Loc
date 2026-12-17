@@ -14,7 +14,7 @@ against the real model here.
 **Decision.**
 
 1. **`urlStyle` lives on the `api`, as an optional body** —
-   `api SalesApi with scaffoldApi(of: Sales) { urlStyle: literal | resource }`, default
+   `api SalesApi with routes(of: Sales) { urlStyle: literal | resource }`, default
    `literal` (D-LIFECYCLE-VERB). On the *api* (the shared contract), not
    the deployable (URL shape isn't per-process) nor a system default
    (too coarse; a system-default-with-override is a deferred v2 nicety).

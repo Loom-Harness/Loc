@@ -31,8 +31,8 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const WITH_EXTERN = `
 system ExternStatus {
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Order with crudish {
+    context C with handlers {
+      aggregate Order with crud {
         customerId: string
         riskScore: int
         operation flag(score: int) extern { precondition score >= 0 }
@@ -40,7 +40,7 @@ system ExternStatus {
       repository Orders for Order { }
     }
   }
-  api OrdersApi with scaffoldApi(of: M)
+  api OrdersApi with routes(of: M)
   storage primary { type: postgres }
   resource ordersState { for: C, kind: state, use: primary }
   deployable api {

@@ -1235,7 +1235,7 @@ describe("typescript generator", () => {
           role: string
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders with handlers {
             aggregate Order {
               customerId: string
               status: string
@@ -1247,7 +1247,7 @@ describe("typescript generator", () => {
             repository Orders for Order { }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi with routes(of: Sales)
         deployable api {
           platform: node
           contexts: [Orders]
@@ -1262,12 +1262,12 @@ describe("typescript generator", () => {
       system Acme {
         user { id: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders with handlers {
             aggregate Order { customerId: string }
             repository Orders for Order { }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi with routes(of: Sales)
         deployable api {
           platform: node
           contexts: [Orders]
@@ -1367,7 +1367,7 @@ describe("typescript generator", () => {
           role: string
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders with handlers {
             aggregate Order {
               customerId: string
               status: string
@@ -1386,7 +1386,7 @@ describe("typescript generator", () => {
     }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi with routes(of: Sales)
         storage pg { type: postgres }
         resource st { for: Orders, kind: state, use: pg }
         deployable api {
@@ -1436,7 +1436,7 @@ describe("typescript generator", () => {
         system Acme {
           user { id: string  role: string }
           subdomain Sales {
-            context Orders with scaffoldHandlers {
+            context Orders with handlers {
               aggregate Order {
                 customerId: string
                 status: string
@@ -1451,7 +1451,7 @@ describe("typescript generator", () => {
               repository Orders for Order { }
             }
           }
-          api SalesApi with scaffoldApi(of: Sales)
+          api SalesApi with routes(of: Sales)
           deployable api { platform: node, contexts: [Orders], port: 3000, auth: required, serves: SalesApi }
         }
       `;
@@ -1476,7 +1476,7 @@ describe("typescript generator", () => {
           role: string
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders with handlers {
             aggregate Order {
               status: string
               operation cancel() {
@@ -1487,7 +1487,7 @@ describe("typescript generator", () => {
             repository Orders for Order { }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi with routes(of: Sales)
         deployable api {
           platform: node
           contexts: [Orders]
@@ -1539,7 +1539,7 @@ describe("typescript generator", () => {
       system S {
         user { id: guid  role: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders with handlers {
             aggregate Order {
               status: string
               amount: int
@@ -1552,7 +1552,7 @@ describe("typescript generator", () => {
             repository Orders for Order { }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi with routes(of: Sales)
         deployable api {
           platform: node
           contexts: [Orders]
@@ -1596,7 +1596,7 @@ describe("typescript generator", () => {
       system S {
         user { id: guid  role: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders with handlers {
             aggregate Order {
               status: string
               operation abandon(reason: string) requires currentUser.role == "manager" {
@@ -1612,7 +1612,7 @@ describe("typescript generator", () => {
             }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi with routes(of: Sales)
         storage pg { type: postgres }
         resource st { for: Orders, kind: state, use: pg }
         deployable api {
@@ -1693,7 +1693,7 @@ describe("typescript generator", () => {
       );
     });
 
-    it("mirrors create wire constraints onto the crudish Update<Agg>Request (SYS-1)", async () => {
+    it("mirrors create wire constraints onto the crud Update<Agg>Request (SYS-1)", async () => {
       const files = await generateBackendFromFile("test/fixtures/unnamed-rules/sales.ddd", "node");
       // M-T6.8/SYS-1: sales.ddd Customer `invariant email.length > 0` now
       // constrains the UPDATE request DTO too (not just create), so an invalid

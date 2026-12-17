@@ -922,8 +922,8 @@ renders it as `drop index(…)` + `create index(…, where: …)`; the SQL adapt
 render the shared Postgres SQL.
 
 ```ddd
-// generation 1: aggregate Account with crudish { number: string  unique (number) }
-aggregate Account with softDeletable, crudish { number: string  owner: string  unique (number) }
+// generation 1: aggregate Account with crud { number: string  unique (number) }
+aggregate Account with softDeletable, crud { number: string  owner: string  unique (number) }
 ```
 ```sql
 DROP INDEX "ledger"."accounts_number_uq";

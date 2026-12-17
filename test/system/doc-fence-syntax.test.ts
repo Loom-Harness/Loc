@@ -211,7 +211,7 @@ function byKind(block: string): string {
         }}\n`
       : "";
   const ui = b.ui.length || page ? `ui DocUi {\n${join_(b.ui)}\n${page}}\n` : "";
-  const api = b.api.length ? `api DocApi with scaffoldApi(of: DocSub) {\n${join_(b.api)}\n}\n` : "";
+  const api = b.api.length ? `api DocApi with routes(of: DocSub) {\n${join_(b.api)}\n}\n` : "";
   return `${join_(b.top)}\nsystem DocSystem {\n${subdomain}${ui}${api}${join_(b.sys)}\n}\n`;
 }
 

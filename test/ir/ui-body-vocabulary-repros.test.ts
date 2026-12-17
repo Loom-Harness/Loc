@@ -21,11 +21,11 @@ const frameworkClause = (frontend: string) =>
 function onePage(frontend: string, page: string, repo = "", extraUi = ""): string {
   return `
 system S {
-  subdomain M { context Sales with scaffoldHandlers {
-    aggregate Thing with crudish { name: string  qty: int }
+  subdomain M { context Sales with handlers {
+    aggregate Thing with crud { name: string  qty: int }
     repository Things for Thing { ${repo} }
   } }
-  api SApi with scaffoldApi(of: M)
+  api SApi with routes(of: M)
   ui WebApp {
     ${frameworkClause(frontend)}api C: SApi
     ${extraUi}
@@ -46,14 +46,14 @@ system S {
 function awaitPage(frontend: string, action: string, store = ""): string {
   return `
 system Demo {
-  subdomain S { context C with scaffoldHandlers {
+  subdomain S { context C with handlers {
     error OrderMissing { missingRef: string }
-    aggregate Order with crudish {
+    aggregate Order with crud {
       customerId: string
       operation reserve(): Order or OrderMissing { return OrderMissing { missingRef: customerId } }
     }
   } }
-  api A with scaffoldApi(of: S) { httpStatus OrderMissing -> 404 }
+  api A with routes(of: S) { httpStatus OrderMissing -> 404 }
   ui Web {
     ${frameworkClause(frontend)}api C: A
     ${store}

@@ -11,7 +11,7 @@
 //     if (method === "create" || method === "getById") return;
 //
 // So `api.products.create({…})` validated clean on an aggregate that declares
-// no `create` and no `crudish` — and the backends, which gate the POST route
+// no `create` and no `crud` — and the backends, which gate the POST route
 // on `emitsRestCreate`, mounted nothing.  One `generate system` run emitted a
 // backend whose whole route list is
 //
@@ -369,7 +369,7 @@ function uiVerbVerdict(call: MagicCall, contexts: BoundedContextIR[]): VerbVerdi
  *  Two errors, one typo, two near-identical lists to read.  The routing answer
  *  is the one that survives, because it is the one that names the FIX: for
  *  `destroy` on an aggregate with no canonical destroy it says *add
- *  `with crudish`, or an unnamed `destroy { }` — a NAMED destroy is a domain
+ *  `with crud`, or an unnamed `destroy { }` — a NAMED destroy is a domain
  *  command and gets no DELETE route*, where "unknown method" only lists what
  *  else exists.  So `test-checks.ts` consults this predicate before adding its
  *  own complaint, and reports only when this check will stay silent.

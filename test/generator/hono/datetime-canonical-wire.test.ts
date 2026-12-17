@@ -31,8 +31,8 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SOURCE = `
 system W {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Widget with crudish {
+    context C with handlers {
+      aggregate Widget with crud {
         name: string
         releasedAt: datetime
         retiredAt: datetime?
@@ -40,7 +40,7 @@ system W {
       repository Widgets for Widget { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {
@@ -101,8 +101,8 @@ describe("node datetime wire form", () => {
 const RAW_SOURCE = (persistence = ""): string => `
 system R {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Order with crudish {
+    context C with handlers {
+      aggregate Order with crud {
         customerId: string
         operation place() { emit OrderPlaced { orderRef: id, at: now() } }
       }
@@ -126,7 +126,7 @@ system R {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {
@@ -228,8 +228,8 @@ describe("node datetime wire form — raw persistence rows", () => {
     const files = await generateSystemFiles(`
 system N {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Order with crudish {
+    context C with handlers {
+      aggregate Order with crud {
         customerId: string
         operation place() { emit OrderPlaced { orderRef: id, label: "x" } }
       }
@@ -242,7 +242,7 @@ system N {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {
@@ -274,11 +274,11 @@ system N {
 const OP_SOURCE = `
 system O {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C with handlers {
       error NotFound { resource: string }
       valueObject Stamp { moment: datetime }
       response Quote { at: datetime, s: Stamp, maybe: datetime? }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         operation clock(): datetime { return now() }
         operation quote(): Quote or NotFound {
@@ -288,7 +288,7 @@ system O {
       repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

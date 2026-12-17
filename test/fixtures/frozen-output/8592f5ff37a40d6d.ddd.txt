@@ -23,14 +23,14 @@
 // not move.
 system AcronymNames {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate URLAlias with crudish { path: string }
+    context Catalog with handlers {
+      aggregate URLAlias with crud { path: string }
       repository URLAliases for URLAlias { }
 
-      aggregate HTTPLog with crudish { status: int }
+      aggregate HTTPLog with crud { status: int }
       repository HTTPLogs for HTTPLog { }
 
-      aggregate ProductSKU with crudish {
+      aggregate ProductSKU with crud {
         code: string
         qty: int
         aliases: URLAlias id[]
@@ -47,8 +47,8 @@ system AcronymNames {
       repository ProductSKUs for ProductSKU { }
 
       abstract aggregate CatalogSKU { title: string }
-      aggregate PhysicalSKU extends CatalogSKU with crudish { weightGrams: int }
-      aggregate DigitalSKU extends CatalogSKU with crudish { sizeBytes: int }
+      aggregate PhysicalSKU extends CatalogSKU with crud { weightGrams: int }
+      aggregate DigitalSKU extends CatalogSKU with crud { sizeBytes: int }
       repository PhysicalSKUs for PhysicalSKU { }
       repository DigitalSKUs for DigitalSKU { }
 
@@ -72,7 +72,7 @@ system AcronymNames {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi with routes(of: Catalog)
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
   deployable d {

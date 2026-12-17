@@ -20,8 +20,8 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 async function gen(src: string): Promise<Map<string, string>> {
   const at = src.search(/\bcontext\s+[A-Z]\w*\s*\{/);
   const prelude = src.slice(0, at);
-  // `scaffoldApi(of: D)` routes through the handlers `scaffoldHandlers` writes.
-  const context = src.slice(at).replace(/^(context\s+[A-Z]\w*)\s*\{/, "$1 with scaffoldHandlers {");
+  // `routes(of: D)` routes through the handlers `handlers` writes.
+  const context = src.slice(at).replace(/^(context\s+[A-Z]\w*)\s*\{/, "$1 with handlers {");
   const name = /\bcontext\s+([A-Z]\w*)/.exec(context)![1]!;
   return genHosted(`
     ${prelude}
@@ -29,7 +29,7 @@ async function gen(src: string): Promise<Map<string, string>> {
       subdomain D {
         ${context}
       }
-      api A with scaffoldApi(of: D)
+      api A with routes(of: D)
       storage primary { type: postgres }
       resource st { for: ${name}, kind: state, use: primary }
       deployable api {
@@ -138,7 +138,7 @@ describe("Hono ERP-bundle generator regressions", () => {
           line2: string?
           city: string
         }
-        aggregate Order with crudish {
+        aggregate Order with crud {
           reference: string
           buyerId: Order id
           shipTo: Address
@@ -178,11 +178,11 @@ describe("Hono ERP-bundle generator regressions", () => {
     const files = await genHosted(`
       system Sys {
         subdomain D {
-          context Crm with scaffoldHandlers {
+          context Crm with handlers {
             abstract aggregate Contact inheritanceUsing: sharedTable {
               email: string
             }
-            aggregate PersonContact extends Contact with crudish {
+            aggregate PersonContact extends Contact with crud {
               firstName: string
             }
             repository PersonContacts for PersonContact { }
@@ -219,7 +219,7 @@ describe("Hono ERP-bundle generator regressions", () => {
       valueObject Cost { amount: money  currency: string }
       system Sys {
         subdomain D {
-          context Catalog with scaffoldHandlers {
+          context Catalog with handlers {
             abstract aggregate Product inheritanceUsing: sharedTable { title: string }
             aggregate Car extends Product { price: Cost }
             aggregate Bike extends Product { note: string }

@@ -1,10 +1,10 @@
 
 system Dm {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       valueObject Cost { amount: int  currency: string }
       enum Kind { A, B }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         note: string = ""
         total: Cost
@@ -17,7 +17,7 @@ system Dm {
       repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A with routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d {

@@ -45,9 +45,9 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system E {
   subdomain S {
-    context S with scaffoldHandlers {
+    context S with handlers {
       error PriceTooLow { minAmount: int, offeredAmount: int, currencyCode: string }
-      aggregate Item with crudish {
+      aggregate Item with crud {
         name: string
         qty: int
         operation quote(offered: int): string or PriceTooLow {
@@ -57,7 +57,7 @@ system E {
       repository Items for Item { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }
   deployable api {

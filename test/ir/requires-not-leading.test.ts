@@ -13,7 +13,7 @@ async function fired(op: string): Promise<string[]> {
   const src = `
   system S {
     user { id: guid  role: string }
-    subdomain M { context C with scaffoldHandlers {
+    subdomain M { context C with handlers {
       aggregate A {
         total: int
         create(total: int) { total := total }
@@ -23,7 +23,7 @@ async function fired(op: string): Promise<string[]> {
     } }
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
-    api Api with scaffoldApi(of: M)
+    api Api with routes(of: M)
     deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000, auth: required }
   }`;
   const { model } = await parseString(src, { validate: false });

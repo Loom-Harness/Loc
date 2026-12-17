@@ -69,7 +69,7 @@ const IR_WARNED = `
 system WarnSystem {
   subdomain D {
     context Orders {
-      aggregate Order with crudish { code: string }
+      aggregate Order with crud { code: string }
       repository Orders for Order { }
     }
   }
@@ -93,7 +93,7 @@ const IR_BROKEN = `
 system Shop {
   subdomain D {
     context Orders {
-      aggregate Order with crudish { code: string }
+      aggregate Order with crud { code: string }
       repository Orders for Order { }
     }
   }
@@ -169,7 +169,7 @@ system Both {
   subdomain D {
     context Orders {
       enum OrderStatus { Open Closed }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         status: OrderStatus
         private operation quiet() audited { code := code }

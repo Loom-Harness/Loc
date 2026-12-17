@@ -25,8 +25,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYSTEM = (platform: string, extra = "") => `
 system MergePatch {
   subdomain Work {
-    context Desk with scaffoldHandlers {
-      aggregate Memo with crudish {
+    context Desk with handlers {
+      aggregate Memo with crud {
         title: string
         note: string?
         pages: int
@@ -38,7 +38,7 @@ system MergePatch {
       repository Memos for Memo { }
     }
   }
-  api DeskApi with scaffoldApi(of: Work)
+  api DeskApi with routes(of: Work)
   storage primary { type: postgres }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {
@@ -67,7 +67,7 @@ async function memoAggregate(extra = "") {
 }
 
 describe("merge-patch update — the shared predicate", () => {
-  it("recognises the crudish update and reports each member's nullability", async () => {
+  it("recognises the crud update and reports each member's nullability", async () => {
     const agg = await memoAggregate();
     const update = agg.operations.find((o) => o.name === "update")!;
     expect(mergePatchFields(update)?.map((f) => [f.name, f.nullable])).toEqual([
@@ -91,7 +91,7 @@ describe("merge-patch update — the shared predicate", () => {
   it("refuses an `update` whose body does more than assign its own parameters", async () => {
     const model = await buildLoomModel(
       SYSTEM("node").replace(
-        "aggregate Memo with crudish {",
+        "aggregate Memo with crud {",
         "aggregate Memo {\n        operation update(pages: int) { pages := pages + 1 }",
       ),
     );

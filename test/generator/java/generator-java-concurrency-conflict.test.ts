@@ -33,7 +33,7 @@ import { javaFile } from "../../_helpers/java-layout.js";
 const javaSystem = (cap: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering with handlers {
         aggregate Customer ${cap} {
           email: string
           name: string
@@ -42,7 +42,7 @@ const javaSystem = (cap: string) => `
         repository Customers for Customer { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {
@@ -142,7 +142,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
     const files = await generateSystemFiles(`
       system ES {
         subdomain D {
-          context C with scaffoldHandlers {
+          context C with handlers {
             event Credited { account: Ledger id, amount: int }
             aggregate Ledger persistedAs: eventLog {
               balance: int
@@ -153,7 +153,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
             repository Ledgers for Ledger { }
           }
         }
-        api A with scaffoldApi(of: D)
+        api A with routes(of: D)
         storage primarySql { type: postgres }
         resource st { for: C, kind: eventLog, use: primarySql }
         deployable api {
@@ -233,7 +233,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
   const inheritedSystem = (using: string) => `
   system Fleet {
     subdomain D {
-      context Yard with scaffoldHandlers {
+      context Yard with handlers {
         abstract aggregate Vehicle inheritanceUsing: ${using} {
           name: string
         }
@@ -244,7 +244,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
         repository Cars for Car { }
       }
     }
-    api A with scaffoldApi(of: D)
+    api A with routes(of: D)
     storage primarySql { type: postgres }
     resource st { for: Yard, kind: state, use: primarySql }
     deployable api {

@@ -33,8 +33,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (platformClause: string, body: string, systemTail = "", depTail = ""): string => `
 system Shop {
   subdomain Orders {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders with handlers {
+      aggregate Order with crud {
         status: string
         operation place() {
           status := "Placed"
@@ -46,7 +46,7 @@ system Shop {
 ${body}
     }
   }
-  api A with scaffoldApi(of: Orders)
+  api A with routes(of: Orders)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
 ${systemTail}
@@ -247,7 +247,7 @@ describe("persistence: mikroorm — root scalar-collection fields (the gap that 
    *  context so the rest of the model is the suite's usual one. */
   const withField = (decl: string, shape = "") => `
       enum Kind { A, B }
-      aggregate Bag ${shape} with crudish {
+      aggregate Bag ${shape} with crud {
         label: string
         ${decl}
       }
@@ -296,7 +296,7 @@ describe("persistence: mikroorm — root scalar-collection fields (the gap that 
   it("does NOT fire for a collection field on a contained PART (already one jsonb column)", async () => {
     expect(
       await mikroDiags(`
-      aggregate Bag with crudish {
+      aggregate Bag with crud {
         label: string
         contains lines: Line[]
       }

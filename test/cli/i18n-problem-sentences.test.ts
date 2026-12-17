@@ -18,7 +18,7 @@ const source = (agg: string, migration = "") => `
   system S {
     subdomain M {
       context C {
-        aggregate ${agg} with crudish { qty: int }
+        aggregate ${agg} with crud { qty: int }
       }
     }
     ui WebApp with scaffold(subdomains: [M]) { }

@@ -16,21 +16,21 @@ system Mem {
   tenancy by user.tenantId of Org
   subdomain Core {
     sensitivity { pii }
-    context People with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
+    context People with handlers {
+      aggregate Org with crud { name: string }
       ${
         membership
           ? `policy Readers(): bool = currentUser.email != null
       aggregate Member with tenantOwned, tenantMembership(profileReaders: Readers) { }`
           : ""
       }
-      aggregate Account audited with tenantOwned, crudish { label: string }
-      aggregate Loose audited with crudish { label: string }
+      aggregate Account audited with tenantOwned, crud { label: string }
+      aggregate Loose audited with crud { label: string }
       repository Accounts for Account { }
       repository Looses for Loose { }
     }
   }
-  api MemApi with scaffoldApi(of: Core)
+  api MemApi with routes(of: Core)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {

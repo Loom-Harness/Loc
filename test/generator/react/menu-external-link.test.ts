@@ -16,12 +16,12 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const src = (design: string) => `
 system S {
   subdomain M {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish { sku: string }
+    context Sales with handlers {
+      aggregate Order with crud { sku: string }
       repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: M)
+  api SalesApi with routes(of: M)
   ui WebApp with scaffold(subdomains: [M]) {
     api Sales: SalesApi
     menu {

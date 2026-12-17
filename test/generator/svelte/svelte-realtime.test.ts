@@ -14,7 +14,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const BASE = `
 system RealtimeSvelteShop {
   subdomain Shipping {
-  context Fulfillment with scaffoldHandlers {
+  context Fulfillment with handlers {
     aggregate Order { customerId: string  status: string  total: int }
     repository Orders for Order { }
 
@@ -27,7 +27,7 @@ system RealtimeSvelteShop {
     }
   }
   }
-  api FulfillmentApi with scaffoldApi(of: Shipping)
+  api FulfillmentApi with routes(of: Shipping)
   ui WebApp {
     framework: svelte
     api Fulfillment: FulfillmentApi

@@ -11,7 +11,7 @@
 // (test/e2e/generated-dotnet-build.test.ts) and `tsc + tsup`
 // (test/e2e/generated-build.test.ts).
 subdomain Shopping {
-context Shopping with scaffoldHandlers {
+context Shopping with handlers {
 
   enum CartStatus { Open, CheckedOut }
 
@@ -20,7 +20,7 @@ context Shopping with scaffoldHandlers {
     invariant nameIsRequired: name.trim().length > 0
 
     // Explicit canonical create — makes the aggregate constructible
-    // without `crudish` (whose canonical `destroy` would require a hard
+    // without `crud` (whose canonical `destroy` would require a hard
     // delete the document/embedded-shape repositories don't yet emit).
     create(name: string) { name := name }
   }
@@ -30,7 +30,7 @@ context Shopping with scaffoldHandlers {
     status: CartStatus
     contains items: CartItem[]
 
-    // Explicit canonical create (see Customer) — no crudish destroy on a
+    // Explicit canonical create (see Customer) — no crud destroy on a
     // document-shaped aggregate.
     create(customerId: Customer id, status: CartStatus) {
       customerId := customerId
@@ -85,7 +85,7 @@ context Shopping with scaffoldHandlers {
 
     invariant labelIsRequired: label.trim().length > 0
 
-    // Explicit canonical create (see Customer) — no crudish destroy on an
+    // Explicit canonical create (see Customer) — no crud destroy on an
     // embedded-shaped aggregate.
     create(customerId: Customer id, label: string) {
       customerId := customerId
@@ -111,6 +111,6 @@ context Shopping with scaffoldHandlers {
 system Shopping {
   storage db { type: postgres }
   resource shoppingState { for: Shopping, kind: state, use: db }
-  api ShoppingApi with scaffoldApi(of: Shopping)
+  api ShoppingApi with routes(of: Shopping)
   deployable shopping { platform: dotnet, contexts: [Shopping], dataSources: [shoppingState], serves: ShoppingApi }
 }

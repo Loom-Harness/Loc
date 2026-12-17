@@ -19,8 +19,8 @@ A frontend is generated against the ONE backend its `targets:` names, so every a
 ```ddd
 system Frontends {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales with handlers {
+      aggregate Order with crud {
         customerId: string
         status: string
         operation confirm() { }
@@ -30,7 +30,7 @@ system Frontends {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
 
   ui WebApp with scaffold(aggregates: [Order]) {
     api Sales: SalesApi
@@ -831,6 +831,6 @@ template: `
 ```
 ::: end
 
-Pairing the ui-side `scaffold` with a context-side `scaffoldDashboard` grows the `Home` page a row of `Stat` tiles bound to that context's singleton dashboard projection (a row count plus a sum per numeric/money field, aggregated in SQL) — both halves derive the projection name from one place, so a tile can't bind a projection the other didn't emit.
+Pairing the ui-side `scaffold` with a context-side `dashboard` grows the `Home` page a row of `Stat` tiles bound to that context's singleton dashboard projection (a row count plus a sum per numeric/money field, aggregated in SQL) — both halves derive the projection name from one place, so a tile can't bind a projection the other didn't emit.
 
-**Override by name:** declare an explicit `page <Name>` matching a scaffolded page's name *in the same scope* and it replaces exactly that one — the three layered scales (whole context / whole aggregate / single page) are the same mechanism. Stacked `scaffold` directives may not double-scaffold the same construct, and may not produce two pages with the same generated name or archetype slot (`loom.ui-page-path-collision` / `loom.ui-page-slot-collision`). The macro stdlib (`scaffold` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow` / `scaffoldDashboard` / `scaffoldPaged` / …) is documented in [22. Macros](22-macros.md) and [`../scaffold-macros.md`](../scaffold-macros.md); the primitive library each body is built from is [16. UI: walker primitives](16-ui-walker-primitives.md).
+**Override by name:** declare an explicit `page <Name>` matching a scaffolded page's name *in the same scope* and it replaces exactly that one — the three layered scales (whole context / whole aggregate / single page) are the same mechanism. Stacked `scaffold` directives may not double-scaffold the same construct, and may not produce two pages with the same generated name or archetype slot (`loom.ui-page-path-collision` / `loom.ui-page-slot-collision`). The macro stdlib (`scaffold` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow` / `dashboard` / `pagedHandler` / …) is documented in [22. Macros](22-macros.md) and [`../scaffold-macros.md`](../scaffold-macros.md); the primitive library each body is built from is [16. UI: walker primitives](16-ui-walker-primitives.md).

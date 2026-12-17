@@ -4,7 +4,7 @@
 
 ### `context Orders`
 
-#### `aggregate Order with crudish`
+#### `aggregate Order with crud`
 
 | Field | Type | Description |
 |---|---|---|

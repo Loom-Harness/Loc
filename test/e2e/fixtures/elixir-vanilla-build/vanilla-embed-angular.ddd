@@ -8,7 +8,7 @@
 // SpaController fallback, multi-stage Dockerfile copying `dist/browser`).
 system PhoenixEmbedAngular {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
+    context Catalog with handlers {
       aggregate Product {
         name: string
         derived display: string = name
@@ -22,7 +22,7 @@ system PhoenixEmbedAngular {
     }
   }
 
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi with routes(of: Catalog)
 
   ui Storefront {
     framework: angular

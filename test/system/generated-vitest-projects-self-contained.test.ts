@@ -38,7 +38,7 @@ const SYS = `
   system Shop {
     subdomain Sales {
       context Orders {
-        aggregate Order with crudish {
+        aggregate Order with crud {
           code: string
           qty: int
           function doubled(): int = qty * 2

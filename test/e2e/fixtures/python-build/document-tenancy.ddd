@@ -19,7 +19,7 @@ system DocTenancy {
   user { id: guid  tenantId: string }
 
   subdomain Cms {
-    context Cms with scaffoldHandlers {
+    context Cms with handlers {
       aggregate Article shape: document {
         tenantId: string
         title: string
@@ -41,7 +41,7 @@ system DocTenancy {
     }
   }
 
-  api CmsApi with scaffoldApi(of: Cms)
+  api CmsApi with routes(of: Cms)
   storage primary { type: postgres }
   resource cmsState { for: Cms, kind: state, use: primary }
   deployable api {

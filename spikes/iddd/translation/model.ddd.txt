@@ -22,7 +22,7 @@ system SaaSOvation {
 // are deliberately NOT modelled (see FINDINGS.md).
 
   subdomain IdentityAccess {
-    context Identity with scaffoldHandlers {
+    context Identity with handlers {
 
       // Enablement (identity/Enablement.java): enabled flag + optional window.
       published valueobject Enablement {
@@ -442,7 +442,7 @@ system SaaSOvation {
     // Team: ProductOwner / TeamMember, mirrored from IdentityAccess role
     // assignments (the upstream's RabbitMQ*Listener anti-corruption layer).
     // ------------------------------------------------------------------
-    context Team with scaffoldHandlers {
+    context Team with handlers {
 
       // MemberChangeTracker: guards against out-of-order notifications by
       // remembering when each attribute last changed.
@@ -615,7 +615,7 @@ system SaaSOvation {
     // ------------------------------------------------------------------
     // Products: Product, BacklogItem (+Task), Release, Sprint.
     // ------------------------------------------------------------------
-    context Products with scaffoldHandlers {
+    context Products with handlers {
 
       published enum DiscussionAvailability { AddOnNotEnabled, Failed, NotRequested, Ready, Requested }
       enum BacklogItemStatus { Planned, Scheduled, Committed, Done, Removed }
@@ -1288,7 +1288,7 @@ system SaaSOvation {
   // here they are `persistedAs: eventLog` with `apply` folds.
   // ------------------------------------------------------------------
   subdomain Collaboration {
-    context Forums with scaffoldHandlers {
+    context Forums with handlers {
 
       // Author / Creator / Moderator / Owner / Participant are five
       // identical Collaborator subclasses upstream (identity, name, email).
@@ -1479,9 +1479,9 @@ system SaaSOvation {
     }
   }
 
-  api IdentityApi with scaffoldApi(of: IdentityAccess)
-  api AgilePMApi with scaffoldApi(of: AgilePM)
-  api CollaborationApi with scaffoldApi(of: Collaboration)
+  api IdentityApi with routes(of: IdentityAccess)
+  api AgilePMApi with routes(of: AgilePM)
+  api CollaborationApi with routes(of: Collaboration)
 
   storage pg { type: postgres }
   timerSource discussionTimeouts { for: DiscussionTimeoutTick, cron: "*/1 * * * *" }

@@ -12,8 +12,8 @@
 // workflow.
 system ConcurrencyWorkflowIfMatchSystem {
   subdomain Docs {
-    context Docs with scaffoldHandlers {
-      aggregate Doc with crudish {
+    context Docs with handlers {
+      aggregate Doc with crud {
         title: string
 
         operation rename(t: string) { title := t }
@@ -31,7 +31,7 @@ system ConcurrencyWorkflowIfMatchSystem {
       }
     }
   }
-  api DocsApi with scaffoldApi(of: Docs)
+  api DocsApi with routes(of: Docs)
   storage pg { type: postgres }
   resource docsState { for: Docs, kind: state, use: pg }
   deployable d {

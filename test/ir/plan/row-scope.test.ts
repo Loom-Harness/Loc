@@ -64,13 +64,13 @@ system R {
   tenancy by user.tenantId of Org
   subdomain S {
     context C {
-      aggregate Org with crudish { name: string }
-      aggregate Note with tenantOwned, auditable, softDeletable, crudish { body: string }
-      aggregate Doc with tenantOwned, crudish { title: string }
-      aggregate DocShare with tenantOwned, crudish { doc: Doc id  grantee: string }
-      aggregate Memo with tenantOwned, crudish { text: string }
-      aggregate Task with tenantOwned, crudish { done: bool }
-      aggregate Ledger with tenantOwned, crudish { total: int }
+      aggregate Org with crud { name: string }
+      aggregate Note with tenantOwned, auditable, softDeletable, crud { body: string }
+      aggregate Doc with tenantOwned, crud { title: string }
+      aggregate DocShare with tenantOwned, crud { doc: Doc id  grantee: string }
+      aggregate Memo with tenantOwned, crud { text: string }
+      aggregate Task with tenantOwned, crud { done: bool }
+      aggregate Ledger with tenantOwned, crud { total: int }
       policy {
         allow crossTenant on Ledger when currentUser.role == "auditor"
         allow local on Note when currentUser.role == "manager"

@@ -38,7 +38,7 @@ import { javaFile } from "../_helpers/java-layout.js";
 const SHADOWED = `
 system Shop {
   subdomain Sales {
-    context Catalog with scaffoldHandlers {
+    context Catalog with handlers {
       aggregate Product {
         name: string
         total: money
@@ -52,7 +52,7 @@ system Shop {
       repository Products for Product { }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi with routes(of: Sales)
   storage db { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: db }
   deployable honoApi   { platform: node   contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
@@ -138,7 +138,7 @@ describe("G3 — `this.` on the left of `:=`", () => {
   });
 
   it("does not blame an unresolved macro parameter type on the author (V4 follow-up)", async () => {
-    // crudish's `update(items: LineItem[]) { items := items }` types its
+    // crud's `update(items: LineItem[]) { items := items }` types its
     // parameter `unknown[]` in the language layer; once the bare head resolves
     // to the `LineItem[]` FIELD, that must stay suppressed like plain `unknown`
     // (it broke web/src/examples/subform-showcase.ddd and every corpus fixture
@@ -146,7 +146,7 @@ describe("G3 — `this.` on the left of `:=`", () => {
     const src = `
       system S { subdomain D { context C {
         valueObject LineItem { sku: string }
-        aggregate Order with crudish { reference: string  items: LineItem[] }
+        aggregate Order with crud { reference: string  items: LineItem[] }
         repository Orders for Order { }
       } } }`;
     const { diagnostics } = await parseString(src, { validate: true });

@@ -14,8 +14,8 @@
 
 system ResourceFakes {
   subdomain Desk {
-    context Desk with scaffoldHandlers {
-      aggregate Note with crudish {
+    context Desk with handlers {
+      aggregate Note with crud {
         name: string
       }
       repository Notes for Note { }
@@ -41,8 +41,8 @@ system ResourceFakes {
   }
 
   subdomain Vault {
-    context Vault with scaffoldHandlers {
-      aggregate Doc with crudish {
+    context Vault with handlers {
+      aggregate Doc with crud {
         name: string
       }
       repository Docs for Doc { }
@@ -57,8 +57,8 @@ system ResourceFakes {
   }
 
   subdomain Campaign {
-    context Campaign with scaffoldHandlers {
-      aggregate Blast with crudish {
+    context Campaign with handlers {
+      aggregate Blast with crud {
         name: string
       }
       repository Blasts for Blast { }
@@ -70,15 +70,15 @@ system ResourceFakes {
     }
   }
 
-  api DeskApi with scaffoldApi(of: Desk) {
+  api DeskApi with routes(of: Desk) {
     route POST "/notes/{name}" -> Desk.RunNote
     route GET  "/notes/{name}" -> Desk.PeekNote
     route GET  "/notes/{name}/link" -> Desk.NoteLink
   }
-  api VaultApi with scaffoldApi(of: Vault) {
+  api VaultApi with routes(of: Vault) {
     route POST "/vault/{name}" -> Vault.Archive
   }
-  api CampaignApi with scaffoldApi(of: Campaign) {
+  api CampaignApi with routes(of: Campaign) {
     route POST "/campaign/{name}" -> Campaign.Announce
   }
 

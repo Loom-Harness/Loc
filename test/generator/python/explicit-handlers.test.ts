@@ -13,7 +13,7 @@
 //   • the `extern` scaffold-once impl: `extern-handlers` proves the routed
 //     handler fails loudly, but a 500 cannot tell the stub's throw from any
 //     other server error, so the delegation stays pinned here;
-//   • scaffolded record-param flattening: a `scaffoldApi` create answers a
+//   • scaffolded record-param flattening: a `routes` create answers a
 //     bare id where the derived create answered `{ id }` (#4299), so no
 //     `test e2e` block can hold the row it creates;
 //   • the paged route's `page`/`pageSize`/`sort`/`dir` binding and bounds — a
@@ -40,7 +40,7 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
 const SCAFFOLD_SRC = `
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering with handlers {
       valueObject Cost { amount: decimal  currency: string }
       aggregate Order {
         code: string
@@ -53,7 +53,7 @@ system Shop {
       criterion OrdersByStatus(status: string) of Order = this.status == status
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi with routes(of: Sales) {
     httpStatus CreateOrderCommand -> 201
     route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
     route POST "/orders" send Ordering.CreateOrderCommand

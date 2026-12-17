@@ -11,11 +11,11 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 function source(framework: "react" | "vue" | "angular", uiExtra: string): string {
   return `
     system Shop {
-      subdomain Sales { context Orders with scaffoldHandlers {
+      subdomain Sales { context Orders with handlers {
         aggregate Customer { name: string }
         repository Customers for Customer { }
       } }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi with routes(of: Sales)
       storage db { type: postgres }
       resource st { for: Orders, kind: state, use: db }
       ui WebApp with scaffold(subdomains: [Sales]) {

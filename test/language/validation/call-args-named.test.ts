@@ -13,7 +13,7 @@ const sys = (members: string) => `
 system Demo {
   subdomain S {
     context C {
-      aggregate Order with crudish {
+      aggregate Order with crud {
         qty: int
         function g(a: int, b: int): int = a - b
         operation tick(a: int, b: int) { qty := a - b }

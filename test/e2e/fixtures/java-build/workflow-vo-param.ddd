@@ -13,8 +13,8 @@
 //      `int 0` into a `BigDecimal` argument position.
 system WalletSys {
   subdomain Banking {
-    context Wallet with scaffoldHandlers {
-      aggregate Account with crudish {
+    context Wallet with handlers {
+      aggregate Account with crud {
         balance: Money
         threshold: decimal = 0
       }
@@ -30,7 +30,7 @@ system WalletSys {
     }
   }
 
-  api WalletApi with scaffoldApi(of: Banking)
+  api WalletApi with routes(of: Banking)
   storage pg { type: postgres }
   resource walletState { for: Wallet, kind: state, use: pg }
   deployable walletApi {

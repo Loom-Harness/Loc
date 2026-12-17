@@ -4,8 +4,8 @@
 // fake or sidecar can stand in for the provider on any backend.
 system RE {
   subdomain D {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish { name: string }
+    context Sales with handlers {
+      aggregate Order with crud { name: string }
       repository Orders for Order { }
       workflow notify {
         create(name: string) {
@@ -16,8 +16,8 @@ system RE {
         }
       }
     }
-    context Billing with scaffoldHandlers {
-      aggregate Invoice with crudish { name: string }
+    context Billing with handlers {
+      aggregate Invoice with crud { name: string }
       repository Invoices for Invoice { }
       workflow issue {
         create(name: string) {
@@ -26,8 +26,8 @@ system RE {
         }
       }
     }
-    context Support with scaffoldHandlers {
-      aggregate Ticket with crudish { name: string }
+    context Support with handlers {
+      aggregate Ticket with crud { name: string }
       repository Tickets for Ticket { }
       workflow open {
         create(name: string) {
@@ -36,7 +36,7 @@ system RE {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage pg { type: postgres }
   storage cloud { type: s3, config: { bucket: "app-files" } }
   storage disk { type: localDisk }

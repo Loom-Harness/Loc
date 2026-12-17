@@ -14,13 +14,13 @@
 // `mix compile --warnings-as-errors` against plain Ecto.
 system Carting {
   subdomain Sales {
-    context Carts with scaffoldHandlers {
+    context Carts with handlers {
       // A value object + an enum exercise the non-primitive (de)serialise path
       // through the jsonb blob.
       enum CartStatus { open, checkedOut }
       error AlreadyClosed { message: string }
 
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document with crud {
         reference: string
         status: CartStatus
         subtotal: Money
@@ -68,7 +68,7 @@ system Carting {
       criterion CartsCheckedOutOnes of Cart = this.status == checkedOut
     }
   }
-  api CartsApi with scaffoldApi(of: Sales)
+  api CartsApi with routes(of: Sales)
   storage pg { type: postgres }
   resource cartState { for: Carts, kind: state, use: pg }
   deployable api {

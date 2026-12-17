@@ -30,8 +30,8 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (body: string, opts: { workflows?: string } = {}): string => `
   system Shop {
     subdomain Sales {
-      context Orders with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Orders with handlers {
+        aggregate Order with crud {
           code: string
           status: string
           operation ship() {
@@ -62,7 +62,7 @@ const sys = (body: string, opts: { workflows?: string } = {}): string => `
         }
       }
     }
-    api OrdersApi with scaffoldApi(of: Sales)
+    api OrdersApi with routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Orders, kind: state, use: pg }
     deployable d {
@@ -321,8 +321,8 @@ describe("e2e workflow accessor — precedence", () => {
   const COLLIDING = `
   system Shop {
     subdomain Sales {
-      context Orders with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Orders with handlers {
+        aggregate Order with crud {
           code: string
           status: string
         }
@@ -334,7 +334,7 @@ describe("e2e workflow accessor — precedence", () => {
         }
       }
     }
-    api OrdersApi with scaffoldApi(of: Sales)
+    api OrdersApi with routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Orders, kind: state, use: pg }
     deployable d {

@@ -33,7 +33,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SOURCE = `
   system Absent {
     subdomain Work {
-      context Tracking with scaffoldHandlers {
+      context Tracking with handlers {
         aggregate Task {
           title: string
           code: string
@@ -57,7 +57,7 @@ const SOURCE = `
         repository Tasks for Task { }
       }
     }
-    api TrackingApi with scaffoldApi(of: Work)
+    api TrackingApi with routes(of: Work)
     ui Console with scaffold(subdomains: [Work]) {
       api Tracking: TrackingApi
     }

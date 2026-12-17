@@ -66,8 +66,8 @@ const CASES: Record<string, { body: string; host: string[] }> = {
 const src = (componentBody: string, pageBody = "Inner()", stateful = true): string => `
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Customer with crudish {
+    context C with handlers {
+      aggregate Customer with crud {
         name: string
         avatar: File?
         operation rename(n: string) { name := n }
@@ -83,7 +83,7 @@ system Demo {
       workflow Signup { create(n: string) { let c = Customer.create(name: n) } }
     }
   }
-  api CApi with scaffoldApi(of: S)
+  api CApi with routes(of: S)
   ui Web {
     api C: CApi
     component Inner() {
@@ -164,8 +164,8 @@ describe("a host-state primitive inside a HEEx component is hoisted to the host 
   it("does not fire on a non-LiveView frontend, where the same body renders", async () => {
     const files = await generateSystemFiles(`
       system Demo2 {
-        subdomain S { context C with scaffoldHandlers { aggregate Customer with crudish { name: string } repository Customers for Customer { } } }
-        api CApi with scaffoldApi(of: S)
+        subdomain S { context C with handlers { aggregate Customer with crud { name: string } repository Customers for Customer { } } }
+        api CApi with routes(of: S)
         ui Web {
           api C: CApi
           component Inner() { body: CreateForm { of: Customer } }

@@ -26,7 +26,7 @@ system S {
     enum Priority { Low, High }
     valueObject Note { text: string }
     published valueObject Line { qty: int }
-    aggregate Order with crudish { priority: Priority }
+    aggregate Order with crud { priority: Priority }
     repository Orders for Order
 ${body}
   }
@@ -80,7 +80,7 @@ system S {
     ${mark}enum Kind { Card, Cash }
     ${mark}event Invoiced { invoice: Invoice id }
     ${mark}command Charge { amount: int }
-    aggregate Invoice with crudish { amount: int }
+    aggregate Invoice with crud { amount: int }
     repository Invoices for Invoice
   }
   context Ledger {
@@ -89,7 +89,7 @@ ${use}
 }`;
 
   const uses: [string, string][] = [
-    ["a type", "    aggregate Entry with crudish { kind: Billing.Kind }"],
+    ["a type", "    aggregate Entry with crud { kind: Billing.Kind }"],
     ["a workflow subscription", "    workflow book { on(e: Billing.Invoiced) { } }"],
     [
       "a projection fold",
@@ -116,7 +116,7 @@ ${use}
       await codes(
         src(
           "",
-          "    aggregate Entry with crudish { invoice: Billing.Invoice id }\n    repository Entries for Entry",
+          "    aggregate Entry with crud { invoice: Billing.Invoice id }\n    repository Entries for Entry",
         ),
       ),
     ).toEqual([]);
@@ -130,7 +130,7 @@ describe("`published` as a name", () => {
 system S {
   context Blog {
     enum Status { draft, published }
-    aggregate Post with crudish { status: Status  published: bool }
+    aggregate Post with crud { status: Status  published: bool }
   }
 }`),
     ).toEqual([]);

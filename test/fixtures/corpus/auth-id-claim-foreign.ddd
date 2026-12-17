@@ -29,23 +29,23 @@ system Desk {
     }
   }
   subdomain Agents {
-    context Agents with scaffoldHandlers {
-      aggregate Agent with crudish {
+    context Agents with handlers {
+      aggregate Agent with crud {
         name: string
       }
       repository AgentRepo for Agent { }
     }
   }
   subdomain Billing {
-    context Billing with scaffoldHandlers {
-      aggregate Payment with crudish {
+    context Billing with handlers {
+      aggregate Payment with crud {
         amount: money
       }
       repository Payments for Payment { }
     }
   }
-  api AgentsApi with scaffoldApi(of: Agents)
-  api BillingApi with scaffoldApi(of: Billing)
+  api AgentsApi with routes(of: Agents)
+  api BillingApi with routes(of: Billing)
   storage primary { type: postgres }
   resource agentState { for: Agents, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }

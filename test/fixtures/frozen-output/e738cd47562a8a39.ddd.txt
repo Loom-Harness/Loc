@@ -1,12 +1,12 @@
 
 system InputsDemo {
   subdomain S {
-    context Shop with scaffoldHandlers {
+    context Shop with handlers {
       aggregate Product { name: string  active: bool }
       repository Products for Product { }
     }
   }
-  api ShopApi with scaffoldApi(of: S)
+  api ShopApi with routes(of: S)
   ui MobileApp {
     framework: flutter
     api Shop: ShopApi

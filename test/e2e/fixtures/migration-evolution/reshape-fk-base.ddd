@@ -2,14 +2,14 @@
 // references it (`cart: Cart id`, a RESTRICT foreign key into `carts`).
 system ReshapeFk {
   subdomain Sales {
-    context Ord with scaffoldHandlers {
+    context Ord with handlers {
       aggregate Cart { label: string }
       aggregate Order { code: string  cart: Cart id }
       repository Carts for Cart { }
       repository Orders for Order { }
     }
   }
-  api OrdApi with scaffoldApi(of: Sales)
+  api OrdApi with routes(of: Sales)
   storage primary { type: postgres }
   resource ordState { for: Ord, kind: state, use: primary }
   deployable d {

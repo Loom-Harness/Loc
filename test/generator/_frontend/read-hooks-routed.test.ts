@@ -3,7 +3,7 @@
 // A synthesized paged find (the one a paged-run queryHandler mints —
 // `findAllBy<Criterion>` / `page<Retrieval>`) has no derived `/<plural>/<find>`
 // route: the aggregate router skips it, and its only HTTP surface is the
-// explicit `route` an api binds to the handler (`scaffoldPagedApi`).  The
+// explicit `route` an api binds to the handler (`pagedRoute`).  The
 // frontends used to emit a hook for it anyway, against the derived path, so a
 // fresh `ddd new --template crud` shipped a client that 404s.  This test reads
 // every GET a generated frontend api module issues and checks it against the
@@ -97,14 +97,14 @@ describe("frontend read hooks target a served route", () => {
   const FIXTURE = (apiMacro: string): string => `
 system P {
   subdomain S {
-    context C with scaffoldHandlers, scaffoldPaged(of: MyThings) {
-      aggregate Thing with crudish { name: string  owner: string  rank: int }
+    context C with handlers, pagedHandler(of: MyThings) {
+      aggregate Thing with crud { name: string  owner: string  rank: int }
       criterion OwnedBy(o: string) of Thing = owner == o
       retrieval MyThings(o: string) of Thing { where OwnedBy(o)  sort: [rank desc] }
       repository Things for Thing { }
     }
   }
-  api PApi with scaffoldApi(of: S)${apiMacro}
+  api PApi with routes(of: S)${apiMacro}
   ui WebApp with scaffold(subdomains: [S]) { }
   storage primary { type: postgres }
   resource s { for: C, kind: state, use: primary }
@@ -112,8 +112,8 @@ system P {
   deployable web { platform: web design: mantine  targets: api  ui: WebApp  port: 3001 }
 }`;
 
-  it("scaffoldPaged + scaffoldPagedApi: the paged hook calls the projections route", async () => {
-    const src = FIXTURE(", scaffoldPagedApi(of: MyThings)");
+  it("pagedHandler + pagedRoute: the paged hook calls the projections route", async () => {
+    const src = FIXTURE(", pagedRoute(of: MyThings)");
     const files = await generateSystemFiles(src);
     const hooks = hookGets(files, "web");
     expect(hooks).toContain("/api/things/projections/my_things");
@@ -168,12 +168,12 @@ system P {
     expect(msgs[0]).toContain("serves no `GET` route");
   });
 
-  it("the same read is accepted once scaffoldPagedApi routes it, or on LiveView", async () => {
-    expect(await unrouted(READING(", scaffoldPagedApi(of: MyThings)"))).toEqual([]);
+  it("the same read is accepted once pagedRoute routes it, or on LiveView", async () => {
+    expect(await unrouted(READING(", pagedRoute(of: MyThings)"))).toEqual([]);
     expect(await unrouted(READING("", "elixir"))).toEqual([]);
   });
 
-  it("scaffoldPaged without scaffoldPagedApi: no route, so no hook at all", async () => {
+  it("pagedHandler without pagedRoute: no route, so no hook at all", async () => {
     const files = await generateSystemFiles(FIXTURE(""));
     const thing = files.get("web/src/api/thing.ts") ?? "";
     expect(thing).toContain("useThingById");

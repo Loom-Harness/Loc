@@ -13,8 +13,8 @@
 // point is that nothing else moves.
 system FactoryLocal {
   subdomain Work {
-    context Work with scaffoldHandlers {
-      aggregate Point with crudish {
+    context Work with handlers {
+      aggregate Point with crud {
         e: int
         s: string
       }
@@ -30,7 +30,7 @@ system FactoryLocal {
     }
   }
 
-  api WorkApi with scaffoldApi(of: Work)
+  api WorkApi with routes(of: Work)
   storage pg { type: postgres }
   resource workState { for: Work, kind: state, use: pg }
   resource workLog { for: Work, kind: eventLog, use: pg }

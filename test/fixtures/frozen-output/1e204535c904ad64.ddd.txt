@@ -1,13 +1,13 @@
 
 system Sales {
-  api A with scaffoldApi(of: S)
-  subdomain S { context C with scaffoldHandlers {
+  api A with routes(of: S)
+  subdomain S { context C with handlers {
     aggregate Customer {
       name: string
       derived display: string = name
     }
     valueObject Line { sku: string, supplier: Customer id? }
-    aggregate Order with crudish {
+    aggregate Order with crud {
       lines: Line[]
       customer: Customer id
       total: int

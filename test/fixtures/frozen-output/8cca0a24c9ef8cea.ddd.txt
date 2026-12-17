@@ -14,18 +14,18 @@
 //     (`mix compile --warnings-as-errors` fails on an unused variable).
 system WorkflowLoopCarried {
   subdomain Counting {
-    context Counting with scaffoldHandlers {
-      aggregate Tally with crudish {
+    context Counting with handlers {
+      aggregate Tally with crud {
         label: string
         count: int
         operation bump() { count := count + 1 }
       }
-      aggregate Bucket with crudish {
+      aggregate Bucket with crud {
         name: string
         visits: int
         operation visit() { visits := visits + 1 }
       }
-      aggregate Item with crudish {
+      aggregate Item with crud {
         bucket: string
         seen: int
         operation see() { seen := seen + 1 }
@@ -53,7 +53,7 @@ system WorkflowLoopCarried {
     }
   }
 
-  api CountingApi with scaffoldApi(of: Counting)
+  api CountingApi with routes(of: Counting)
   storage primary { type: postgres }
   resource countingState { for: Counting, kind: state, use: primary }
   deployable d {

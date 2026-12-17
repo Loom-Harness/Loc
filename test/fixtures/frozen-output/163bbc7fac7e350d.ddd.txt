@@ -2,13 +2,13 @@
 system Cover {
   subdomain Ops {
     context Policies {
-      aggregate Pol with crudish {
+      aggregate Pol with crud {
         name: string
       }
       repository Pols for Pol { }
     }
     context Claims {
-      aggregate Clm with crudish {
+      aggregate Clm with crud {
         others: Policies.Pol id[]
         operation attach(p: Policies.Pol id) {
           others += p

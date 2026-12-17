@@ -7,7 +7,7 @@
 // `mix compile --warnings-as-errors`.
 system VanillaMultiCtxWf {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate Order {
         code: string
         active: bool
@@ -22,7 +22,7 @@ system VanillaMultiCtxWf {
     }
   }
   subdomain Delivery {
-    context Shipments with scaffoldHandlers {
+    context Shipments with handlers {
       aggregate Shipment {
         tracking: string
       }
@@ -35,8 +35,8 @@ system VanillaMultiCtxWf {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
-  api DeliveryApi with scaffoldApi(of: Delivery)
+  api SalesApi with routes(of: Sales)
+  api DeliveryApi with routes(of: Delivery)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   resource shipmentsState { for: Shipments, kind: state, use: pg }

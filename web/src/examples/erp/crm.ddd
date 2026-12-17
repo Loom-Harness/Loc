@@ -24,18 +24,18 @@ subdomain Crm {
       derived display: string = displayName
     }
 
-    aggregate PersonContact extends Contact with crudish {
+    aggregate PersonContact extends Contact with crud {
       firstName: string check firstNameIsRequired: firstName.trim().length > 0
       lastName: string check lastNameIsRequired: lastName.trim().length > 0
       jobTitle: string?
     }
 
-    aggregate CompanyContact extends Contact with crudish {
+    aggregate CompanyContact extends Contact with crud {
       legalName: string check legalNameIsRequired: legalName.trim().length > 0
       taxId: string?
     }
 
-    aggregate Lead with crudish {
+    aggregate Lead with crud {
       name: string
       company: string check companyIsRequired: company.trim().length > 0
       status: LeadStatus = New
@@ -75,7 +75,7 @@ subdomain Crm {
       }
     }
 
-    aggregate Opportunity with crudish {
+    aggregate Opportunity with crud {
       name: string
       customerRef: string check customerIsRequired: customerRef.trim().length > 0
       stage: OpportunityStage = Prospecting

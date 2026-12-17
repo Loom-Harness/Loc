@@ -25,8 +25,8 @@ system Mem {
 
   subdomain Core {
     sensitivity { pii }
-    context People with scaffoldHandlers {
-      aggregate Org with crudish {
+    context People with handlers {
+      aggregate Org with crud {
         name: string
       }
 
@@ -50,7 +50,7 @@ system Mem {
       }
     }
   }
-  api MemApi with scaffoldApi(of: Core) {
+  api MemApi with routes(of: Core) {
     route GET "/members/mine" -> People.ListMyMembers
   }
   storage primary { type: postgres }

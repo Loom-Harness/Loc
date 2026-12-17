@@ -1,13 +1,13 @@
 
 system Probe {
   subdomain Shop {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
       valueObject Tag {
         Guid: string
         Total: int
         label: string
       }
-      aggregate Item with crudish {
+      aggregate Item with crud {
         Guid: string
         Total: int
         name: string
@@ -23,7 +23,7 @@ system Probe {
       repository Items for Item
     }
   }
-  api SalesApi with scaffoldApi(of: Shop)
+  api SalesApi with routes(of: Shop)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {

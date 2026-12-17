@@ -10,7 +10,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
   system S {
-    subdomain D { context C with scaffoldHandlers {
+    subdomain D { context C with handlers {
       aggregate Order { total: int  operation place() { emit OrderPlaced { order: id } } }
       repository Orders for Order { }
       event OrderPlaced { order: Order id }
@@ -27,7 +27,7 @@ const src = (platform: string) => `
         select orderId = f.orderId, attempts = f.attempts
       }
     }}
-  api DApi with scaffoldApi(of: D)
+  api DApi with routes(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
     deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [cState] serves: DApi }

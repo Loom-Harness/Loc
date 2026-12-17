@@ -15,7 +15,7 @@
 //
 // So this suite declares one, on every remappable rung at once:
 //
-//     api A with scaffoldApi(of: S) {
+//     api A with routes(of: S) {
 //       httpStatus ConcurrencyConflict -> 429   httpStatus Disallowed     -> 423
 //       httpStatus UniquenessConflict  -> 422   httpStatus ReferencedInUse -> 428
 //       httpStatus Forbidden           -> 451   httpStatus NotFound        -> 410
@@ -126,7 +126,7 @@ const SOURCE = (platform: string, apiBody: string) => `
 system Census {
   user { id: string  level: int }
   subdomain S {
-    context S with scaffoldHandlers, scaffoldGet(of: Named) {
+    context S with handlers, getHandler(of: Named) {
       aggregate Item audited with versioned {
         name: string
         qty: int
@@ -149,7 +149,7 @@ system Census {
       repository Lines for Line
     }
   }
-  api A with scaffoldApi(of: S), scaffoldGetApi(of: Named) ${apiBody}
+  api A with routes(of: S), getRoute(of: Named) ${apiBody}
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }
   deployable api {

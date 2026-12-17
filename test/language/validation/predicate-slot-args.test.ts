@@ -15,7 +15,7 @@ system Demo {
     context C {
       criterion InRegion(r: string) of Order = region == r
       policy CanApprove(cap: string): bool = cap == "admin"
-      aggregate Order with crudish {
+      aggregate Order with crud {
         region: string
         qty: int
         ${members}
@@ -60,7 +60,7 @@ system Demo {
     context C {
       criterion InRegion(r: string) of Order = region == r
       criterion Domestic of Order = InRegion(5)
-      aggregate Order with crudish { region: string }
+      aggregate Order with crud { region: string }
       repository Orders for Order { }
     }
   }
@@ -82,7 +82,7 @@ system Demo {
     context C {
       criterion InRegion(r: string) of Order = region == r
       criterion Domestic of Order = InRegion("EU")
-      aggregate Order with crudish { region: string }
+      aggregate Order with crud { region: string }
       repository Orders for Order { }
     }
   }
@@ -122,7 +122,7 @@ system Demo {
   subdomain S {
     context C {
       criterion InRegion(r: string) of Order = region == r
-      aggregate Order with crudish { region: string  qty: int }
+      aggregate Order with crud { region: string  qty: int }
       repository Orders for Order { }
       projection Regional {
         qty: int

@@ -91,9 +91,9 @@ jobs:
           # This is the load-bearing "does the emitted Dart compile" gate.
           cat > ci-flutter/showcase.ddd <<'DDD'
           system Storefront {
-            api ShopApi with scaffoldApi(of: Catalog)
+            api ShopApi with routes(of: Catalog)
             subdomain Catalog {
-              context Cat with scaffoldHandlers {
+              context Cat with handlers {
                 enum Status { active inactive archived }
                 valueObject Cost { amount: int  currency: string }
                 valueObject LineItem { sku: string  qty: int }
@@ -105,11 +105,11 @@ jobs:
                   create(label: string) { let c = Category.create(name: label) }
                 }
                 error OutOfStock { detail: string }
-                // `with crudish` gives Product the create NewProduct's
+                // `with crud` gives Product the create NewProduct's
                 // CreateForm submits (a CreateForm over an aggregate with no
                 // create is refused, `loom.create-form-no-create`) and the
                 // canonical destroy ProductAdmin's DestroyForm submits.
-                aggregate Product with crudish {
+                aggregate Product with crud {
                   name: string  price: int  inStock: bool  status: Status  note: string?  cost: Cost
                   // The `money` PRIMITIVE (M-T1.21).  Until this landed, the
                   // whole class was unwitnessed here: `price` is an `int` and
@@ -366,22 +366,22 @@ jobs:
           cat > ci-flutter-scaffold/scaffold.ddd <<'DDD'
           system Shop {
             subdomain Sales {
-              context Orders with scaffoldHandlers {
-                aggregate Product with crudish { name: string  price: money }
+              context Orders with handlers {
+                aggregate Product with crud { name: string  price: money }
                 // An OPTIONAL value object with an enum sub-field: the scaffolded
                 // Detail page reads `data.vehicle?.usage`, which must be null-safe.
                 enum Usage { Private Commercial }
                 valueObject Vehicle { vin: string  year: int  usage: Usage }
-                aggregate Customer with crudish { name: string  email: string  vehicle: Vehicle? }
+                aggregate Customer with crud { name: string  email: string  vehicle: Vehicle? }
                 // Named like riverpod's `Provider` class: every page imports both,
                 // so the build proves the generated imports disambiguate them.
-                aggregate Provider with crudish { name: string }
+                aggregate Provider with crud { name: string }
                 repository Products for Product { }
                 repository Customers for Customer { }
                 repository Providers for Provider { }
               }
             }
-            api ShopApi with scaffoldApi(of: Sales)
+            api ShopApi with routes(of: Sales)
             storage pg { type: postgres }
             resource ordersState { for: Orders, kind: state, use: pg }
             ui App with scaffold(aggregates: [Product, Customer, Provider]) { api Shop: ShopApi }
@@ -487,7 +487,7 @@ jobs:
             // proves is the UI session gate, not the backend's route posture.
             auth { enforcement: opt  provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
             subdomain Sales {
-              context Orders with scaffoldHandlers {
+              context Orders with handlers {
                 aggregate Order {
                   code: string
                   quantity: int
@@ -506,7 +506,7 @@ jobs:
                 channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
               }
             }
-            api ShopApi with scaffoldApi(of: Sales)
+            api ShopApi with routes(of: Sales)
             storage pg { type: postgres }
             resource ordersState { for: Orders, kind: state, use: pg }
             deployable api {
@@ -637,9 +637,9 @@ jobs:
           mkdir -p ci-flutter-apk
           cat > ci-flutter-apk/apk.ddd <<'DDD'
           system ApkSmoke {
-            api ShopApi with scaffoldApi(of: Cat)
-            subdomain Cat { context C with scaffoldHandlers {
-              aggregate Product with crudish {
+            api ShopApi with routes(of: Cat)
+            subdomain Cat { context C with handlers {
+              aggregate Product with crud {
                 name: string
                 price: int
                 operation rename(newName: string) { name := newName }

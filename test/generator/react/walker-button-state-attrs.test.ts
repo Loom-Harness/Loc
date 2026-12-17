@@ -14,12 +14,12 @@ const buildAndGenerate = generateSystemFiles;
 
 const SCAFFOLD = `
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate Customer { name: string }
       repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage pg { type: postgres }
 `;
 

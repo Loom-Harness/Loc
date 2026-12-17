@@ -14,14 +14,14 @@ const model = (q: (ctx: string) => string) => `
 system S {
   subdomain Sales {
     context Customers {
-      aggregate Customer with crudish { name: string  tier: Tier }
+      aggregate Customer with crud { name: string  tier: Tier }
       published enum Tier { Gold, Silver }
       published valueObject Addr { city: string }
       published event CustomerJoined { customer: Customer id }
       repository Customers for Customer
     }
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order with crud {
         customer: ${q("Customers")}Customer id
         tier: ${q("Customers")}Tier
         shipTo: ${q("Customers")}Addr

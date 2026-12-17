@@ -21,7 +21,7 @@ system S {
   subdomain M { context C {
     error Declined { reason: string }
     payload Receipt { left: int }
-    aggregate Account with crudish {
+    aggregate Account with crud {
       balance: int
       operation withdraw(amt: int) { precondition amt <= balance  balance := balance - amt }
     }

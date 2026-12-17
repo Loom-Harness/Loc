@@ -19,20 +19,20 @@ const sys = (members: string, other = ""): string => `
 system S {
   subdomain M {
     context C {
-      aggregate Share with crudish {
+      aggregate Share with crud {
         target: Doc id
         grantee: string
         revoked: bool
         filter !this.revoked
       }
-      aggregate Doc with crudish {
+      aggregate Doc with crud {
         title: string
         ${members}
       }
       repository Docs for Doc
     }
     context Other {
-      aggregate Foreign with crudish { doc: string }
+      aggregate Foreign with crud { doc: string }
     }
   }
   ${other}

@@ -232,7 +232,7 @@ describe("validation — A6 interpolation format suffix", () => {
       const { diagnostics } = await parseString(`
 system S {
   subdomain Core { context C {
-    aggregate Order with crudish { quantity: int  note: string }
+    aggregate Order with crud { quantity: int  note: string }
     repository Orders for Order { }
     commandHandler Tag(o: Order id, n: int) {
       let x = Orders.get(o)
@@ -260,7 +260,7 @@ system S {
       const { diagnostics, errors } = await parseString(`
 system S {
   subdomain Core { context C {
-    aggregate Order with crudish { quantity: int }
+    aggregate Order with crud { quantity: int }
     repository Orders for Order { }
   } }
   ui Web {

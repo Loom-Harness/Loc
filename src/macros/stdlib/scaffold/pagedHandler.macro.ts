@@ -25,9 +25,9 @@ import { criterionAggName, type PagedReadSource, pagedHandlerName } from "./_pag
  * exposure is this macro: one line instead of a hand-written `query` +
  * `response` + `queryHandler` + `route` quartet.  It reads its argument's kind:
  *
- *   context Sales with scaffoldPaged(of: InRegion) { … }          // a criterion
- *   context Sales with scaffoldPaged(of: TopInRegion) { … }       // a retrieval
- *   context Sales with scaffoldPaged(of: TopInRegion, requires: SalesTeam) { … }
+ *   context Sales with pagedHandler(of: InRegion) { … }          // a criterion
+ *   context Sales with pagedHandler(of: TopInRegion) { … }       // a retrieval
+ *   context Sales with pagedHandler(of: TopInRegion, requires: SalesTeam) { … }
  *
  *   ↓ Sales gains
  *
@@ -48,12 +48,12 @@ import { criterionAggName, type PagedReadSource, pagedHandlerName } from "./_pag
  * retrieval's `sort:` is the page's default order (the route's `sort` defaults
  * to `""`, so an unsorted request gets it).  `requires:` names a parameterless
  * function-form `policy`, spliced as the handler's first body statement — the
- * gate lives where the exposure lives, exactly as `crudish(requires:)` gates
- * the members it emits.  Pairs with `scaffoldPagedApi`, which emits the
+ * gate lives where the exposure lives, exactly as `crud(requires:)` gates
+ * the members it emits.  Pairs with `pagedRoute`, which emits the
  * matching `route` from the SAME read — a route can never target a handler this
  * macro didn't emit. */
 export default defineMacro({
-  name: "scaffoldPaged",
+  name: "pagedHandler",
   target: "context",
   apiVersion: 1,
   description:
@@ -70,19 +70,19 @@ export default defineMacro({
     const aggName = criterionAggName(read);
     // The repository that runs the read — the one whose aggregate ref matches
     // the read's target.  No repo → nothing to `run` through, so the macro
-    // emits nothing (mirrors `scaffoldPagedApi`, which also skips).
+    // emits nothing (mirrors `pagedRoute`, which also skips).
     const repo = (ctx.members ?? [])
       .filter(isRepository)
       .find((r) => r.aggregate?.$refText === aggName);
     if (!repo) return [];
     // `requires:` resolves to the function-form `policy` itself.  A policy with
     // parameters cannot be called from here — the macro has nothing to pass —
-    // so refuse it at the call site (the `crudish(requires:)` rule).
+    // so refuse it at the call site (the `crud(requires:)` rule).
     const policy = args.requires as { name?: string; params?: readonly unknown[] } | undefined;
     if (policy && (policy.params?.length ?? 0) > 0) {
       throw new Error(
         `requires: policy '${policy.name}' takes ${policy.params?.length} parameter(s); ` +
-          "scaffoldPaged can only call a parameterless policy — wrap it in one " +
+          "pagedHandler can only call a parameterless policy — wrap it in one " +
           "(`policy Gate(): bool = " +
           `${policy.name}(...)\`)`,
       );

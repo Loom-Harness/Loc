@@ -12,8 +12,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system S {
-  api A with scaffoldApi(of: D)
-  subdomain D { context C with scaffoldHandlers {
+  api A with routes(of: D)
+  subdomain D { context C with handlers {
     aggregate Item { name: string }
     repository Items for Item {}
   } }

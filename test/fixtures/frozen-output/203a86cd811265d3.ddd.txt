@@ -15,11 +15,11 @@ system CacheById {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Catalog with scaffoldHandlers {
+    context Catalog with handlers {
       aggregate Org {
         name: string
       }
-      aggregate Item with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Item with tenantOwned, crud(updateOnly: true), softDeletable, softDelete {
         name: string
         cost: int mask unless currentUser.role == "manager"
         create(name: string, cost: int) {
@@ -30,7 +30,7 @@ system CacheById {
           name := to
         }
       }
-      aggregate Note with tenantOwned, auditable, crudish {
+      aggregate Note with tenantOwned, auditable, crud {
         body: string
       }
       repository Items for Item
@@ -46,7 +46,7 @@ system CacheById {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Core)
+  api CatalogApi with routes(of: Core)
   storage primary { type: postgres }
   storage hot { type: inMemory }
   resource catalogState { for: Catalog, kind: state, use: primary }

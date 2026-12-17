@@ -20,8 +20,8 @@ const FIXTURE = `
 system AuthArray {
   user { id: string role: string permissions: string[] }
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Item with crudish {
+    context C with handlers {
+      aggregate Item with crud {
         name: string
         tags: string[]?
         active: bool
@@ -48,7 +48,7 @@ system AuthArray {
       }
     }
   }
-  api SApi with scaffoldApi(of: S)
+  api SApi with routes(of: S)
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 auth: required }

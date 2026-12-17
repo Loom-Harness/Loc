@@ -115,7 +115,7 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   // `test/generator/page-emit-identity.test.ts` + `test/ir/ui-page-identity-gate.test.ts`.
   //
   // Macro arguments of int kind. The stdlib macros in use take bools, refs and
-  // one string (`crudish(updateOnly: true)`, `scaffoldGet(of: X, key: "k")`), so
+  // one string (`crud(updateOnly: true)`, `getHandler(of: X, key: "k")`), so
   // the int arm of `MacroArgValue` has never been parsed from a fixture.
   MacroArgInt: "no fixture passes an INT macro argument (`with m(n: 2)`)",
   // A storage `connection:` clause parses but no backend reads it, so every

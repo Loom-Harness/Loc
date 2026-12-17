@@ -20,7 +20,7 @@ system S {
   tenancy by user.tenantId of Org
   subdomain M {
     context C${ctxHead} {
-      aggregate Org with crudish { name: string  implements tenantRegistry }
+      aggregate Org with crud { name: string  implements tenantRegistry }
       ${docDecl}
     }
   }
@@ -29,7 +29,7 @@ system S {
 describe("`with shareable` macro", () => {
   it("tags the host and emits the share surface beside it, expanded once", async () => {
     const { model, errors } = await parseString(
-      system("", "aggregate Doc with tenantOwned, shareable, crudish { title: string }"),
+      system("", "aggregate Doc with tenantOwned, shareable, crud { title: string }"),
     );
     expect(errors).toEqual([]);
     const aggs = new Map(

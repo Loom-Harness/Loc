@@ -25,7 +25,7 @@ import { boolLit, nowExpr } from "../../api/ui-factories.js";
  * filter, so `softDelete` is repurposed as the aggregate-level ops macro.)
  *
  * AUTHORIZATION (`requires:`).  Both emitted operations are public commands
- * with macro-owned bodies, so — exactly like `crudish` — under
+ * with macro-owned bodies, so — exactly like `crud` — under
  * `auth { enforcement: denyByDefault }` a bare `with softDelete` could not
  * validate: two `loom.default-deny-ungated` errors on members the author has
  * no surface to gate.  Hand the macro a function-form `policy` and both

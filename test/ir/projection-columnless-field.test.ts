@@ -28,7 +28,7 @@
 // WHAT MUST STILL PASS.  `select n = count()` names no column at all; a plain
 // stored field is a column; `id` is the one column every shape has, including
 // a document `(id, data, version)` triple — over-gating any of the three would
-// break the dashboard tiles `scaffoldDashboard` synthesises.
+// break the dashboard tiles `dashboard` synthesises.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -57,12 +57,12 @@ const PLATFORMS = [
 const SYS = (platform: string, body: string) => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       valueObject Cost { amount: money  currency: string }
       ${body}
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A with routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }

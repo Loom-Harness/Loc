@@ -15,7 +15,7 @@
 // `uv run pytest -q` runs the emitted module.
 system TypedLiterals {
   subdomain D {
-    context Fulfilment with scaffoldHandlers {
+    context Fulfilment with handlers {
       aggregate Owner {
         name: string
       }
@@ -76,7 +76,7 @@ system TypedLiterals {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage primary { type: postgres }
   resource st { for: Fulfilment, kind: state, use: primary }
   deployable api { platform: python, contexts: [Fulfilment], dataSources: [st], serves: A, port: 8081 }

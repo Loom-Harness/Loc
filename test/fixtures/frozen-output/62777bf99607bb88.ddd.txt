@@ -1,8 +1,8 @@
 
   system Shop {
     subdomain Sales {
-      context Catalog with scaffoldHandlers {
-        aggregate Product with crudish {
+      context Catalog with handlers {
+        aggregate Product with crud {
           sku: string
           name: string
           quantity: int
@@ -13,7 +13,7 @@
         repository Products for Product { }
       }
     }
-    api CatalogApi with scaffoldApi(of: Sales)
+    api CatalogApi with routes(of: Sales)
     ui WebApp {
       framework: angular
       api Sales: CatalogApi

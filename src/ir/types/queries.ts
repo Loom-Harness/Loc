@@ -264,7 +264,7 @@ export function workflowUsesCurrentUser(wf: Pick<WorkflowIR, "statements">): boo
 }
 
 /** True when a `commandHandler` / `queryHandler` body reads `currentUser` — in
- *  a statement (a `requires` gate: `scaffoldGet` splices the aggregate's read
+ *  a statement (a `requires` gate: `getHandler` splices the aggregate's read
  *  gate in) or in its `return` expression.  Every backend's routed-handler
  *  emitter binds the principal exactly when this holds, so a handler that
  *  never reads it emits unchanged.  An extern handler has no body. */

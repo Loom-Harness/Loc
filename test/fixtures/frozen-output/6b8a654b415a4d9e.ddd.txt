@@ -1,12 +1,12 @@
 
   system Demo {
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Doc with crudish { name: string }
+      context C with handlers {
+        aggregate Doc with crud { name: string }
         repository Docs for Doc { }
       }
     }
-    api DemoApi with scaffoldApi(of: S)
+    api DemoApi with routes(of: S)
     ui Web {
       framework: feliz
       api Ops: DemoApi

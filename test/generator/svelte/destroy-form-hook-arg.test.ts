@@ -27,15 +27,15 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
   system S {
-    subdomain Sales { context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    subdomain Sales { context Sales with handlers {
+      aggregate Order with crud {
         customer: string
         derived display: string = this.customer
         operation confirm() { }
       }
       repository Orders for Order { }
     } }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     ui WebApp {
       framework: svelte
       api Sales: SalesApi

@@ -33,7 +33,7 @@ const noAuth = (platform: string): string => `
 system X {
   subdomain S {
     context C {
-      aggregate Foo with crudish, auditable {
+      aggregate Foo with crud, auditable {
         name: string
         derived display: string = name
       }
@@ -101,7 +101,7 @@ describe("F-046 — a capability-injected principal stamp reaches the gate", () 
 system X {
   subdomain S {
     context C {
-      aggregate Foo with crudish {
+      aggregate Foo with crud {
         name: string
         derived display: string = name
         operation rename(currentUser: string) { name := currentUser }

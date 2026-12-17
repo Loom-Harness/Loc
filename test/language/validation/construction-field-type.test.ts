@@ -13,7 +13,7 @@ system Demo {
   subdomain S {
     context C {
       valueObject Coin { amount: decimal  currency: string }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         price: Coin
         qty: int
         ${body}

@@ -189,7 +189,7 @@ export function buildEmbeddedRepositoryFile(
   const rootRow = `{ ${rootEntries.join(", ")} }`;
   // Versioned save + delete under the same gates the relational builder /
   // routes-builder use, so an embedded aggregate with a reachable `destroy` /
-  // `versioned` capability (e.g. via `crudish`) compiles.  `rootEntries` omits
+  // `versioned` capability (e.g. via `crud`) compiles.  `rootEntries` omits
   // `version`, so the guarded path stamps it explicitly (1 on insert, expected
   // + 1 on the CAS update) — mirroring repository-save-builder.ts.
   const versioned = rowVersionGuarded(agg);

@@ -1,4 +1,4 @@
-// File display in SCAFFOLDED pages (M-T1.2 slice 4b).  A `with crudish`
+// File display in SCAFFOLDED pages (M-T1.2 slice 4b).  A `with crud`
 // aggregate carrying BOTH a required `File` and an optional `File?`, scaffolded
 // into list + detail pages, so the generated React proves each `File` cell
 // renders a clickable `FileLink` download anchor (`<a href={ref.url} download>`)
@@ -6,8 +6,8 @@
 // (which is not a ReactNode and tsc-errors).  In the `generated-react-build` matrix.
 system FileScaffold {
   subdomain Media {
-    context Docs with scaffoldHandlers {
-      aggregate Attachment with crudish {
+    context Docs with handlers {
+      aggregate Attachment with crud {
         title: string check titleIsRequired: title.trim().length > 0
         blob: File
         thumbnail: File?
@@ -18,7 +18,7 @@ system FileScaffold {
 
   ui WebApp with scaffold(subdomains: [Media]) { }
 
-  api DocsApi with scaffoldApi(of: Media)
+  api DocsApi with routes(of: Media)
   storage primary { type: postgres }
   storage uploads { type: localDisk }
   resource docsState { for: Docs, kind: state, use: primary }

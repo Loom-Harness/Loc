@@ -11,8 +11,8 @@
 system ACA {
   user { id: string }
   subdomain Orders {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders with handlers {
+      aggregate Order with crud {
         code: string
         status: string
       }
@@ -20,8 +20,8 @@ system ACA {
     }
   }
   subdomain Shipping {
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish {
+    context Shipping with handlers {
+      aggregate Shipment with crud {
         orderCode: string
         status: string
       }
@@ -64,8 +64,8 @@ system ACA {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Orders)
-  api ShippingApi with scaffoldApi(of: Shipping)
+  api OrdersApi with routes(of: Orders)
+  api ShippingApi with routes(of: Shipping)
   storage pg { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }

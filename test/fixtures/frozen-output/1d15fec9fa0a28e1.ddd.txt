@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       criterion Pending(d: bool) of Order = this.open == d
       aggregate Order {
         open: bool
@@ -60,7 +60,7 @@ system Shop {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi with routes(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {

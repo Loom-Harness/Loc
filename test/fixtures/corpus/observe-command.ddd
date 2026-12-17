@@ -14,7 +14,7 @@
 system ObserveCommandSys {
   user { id: string  role: string }
   subdomain Shop {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate Trail with appendOnly {
         title: string
         action: string
@@ -27,7 +27,7 @@ system ObserveCommandSys {
 
       event Bumped { order: Order id }
 
-      aggregate Order with crudish {
+      aggregate Order with crud {
         title: string
         qty: int
         operation bump() {
@@ -60,7 +60,7 @@ system ObserveCommandSys {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi with routes(of: Shop) {
     route POST "/pairs" -> Orders.OpenPair
   }
   storage pg { type: postgres }

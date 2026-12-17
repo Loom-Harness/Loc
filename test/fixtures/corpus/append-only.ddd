@@ -10,7 +10,7 @@
 //     saves it changed, answers 409 `Immutable` and the row stands.
 system AppendOnlyLedger {
   subdomain Books {
-    context Ledger with scaffoldHandlers {
+    context Ledger with handlers {
       aggregate Entry with appendOnly {
         memo: string
         amount: int
@@ -20,7 +20,7 @@ system AppendOnlyLedger {
       commandHandler Amend(entryId: Entry id, memo: string): Entry id extern;
     }
   }
-  api BooksApi with scaffoldApi(of: Books) {
+  api BooksApi with routes(of: Books) {
     route POST "/amendments" -> Ledger.Amend
   }
   storage pg { type: postgres }

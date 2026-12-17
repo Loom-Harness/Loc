@@ -37,8 +37,8 @@ function sys(body: string, extra = ""): string {
   return `
 system Grading {
   subdomain Learning {
-    context Tracker with scaffoldHandlers {
-      aggregate Task with crudish {
+    context Tracker with handlers {
+      aggregate Task with crud {
         title: string
         score: int = 0
         tier: string = "none"
@@ -51,7 +51,7 @@ ${body}
 ${extra}
     }
   }
-  api TrackerApi with scaffoldApi(of: Learning)
+  api TrackerApi with routes(of: Learning)
   storage primary { type: postgres }
   resource trackerState { for: Tracker, kind: state, use: primary }
   deployable api {
@@ -207,9 +207,9 @@ describe("phoenix generator — an `if` that decides per path renders one body p
     const src = `
 system Grading {
   subdomain Learning {
-    context Tracker with scaffoldHandlers {
+    context Tracker with handlers {
       event Graded { taskId: Task id }
-      aggregate Task with crudish {
+      aggregate Task with crud {
         title: string
         score: int
         operation grade(bonus: int) {
@@ -222,7 +222,7 @@ system Grading {
       repository Tasks for Task { }
     }
   }
-  api TrackerApi with scaffoldApi(of: Learning)
+  api TrackerApi with routes(of: Learning)
   storage primary { type: postgres }
   resource trackerState { for: Tracker, kind: state, use: primary }
   deployable api {

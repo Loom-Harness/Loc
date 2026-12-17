@@ -22,11 +22,11 @@ import { pyFile } from "../_helpers/python-layout.js";
 const SRC = `
 system MC {
   subdomain S {
-    context Alpha with scaffoldHandlers {
+    context Alpha with handlers {
       aggregate Widget { name: string  operation rename(n: string) { name := n } }
       repository Widgets for Widget { }
     }
-    context Beta with scaffoldHandlers {
+    context Beta with handlers {
       aggregate Job persistedAs: eventLog {
         label: string
         create start() { emit Started { job: id } }
@@ -45,7 +45,7 @@ system MC {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaLog { for: Beta, kind: eventLog, use: pg }

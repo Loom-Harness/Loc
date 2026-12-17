@@ -15,10 +15,10 @@ const model = (opts: { order: string; ctx?: string; field?: string; migration?: 
     subdomain M {
       context Sales {
         enum Status { Open, Closed }
-        ${opts.ctx === "Sales" || !opts.ctx ? `aggregate ${opts.order} with crudish { ${opts.field ?? "qty"}: int }` : ""}
+        ${opts.ctx === "Sales" || !opts.ctx ? `aggregate ${opts.order} with crud { ${opts.field ?? "qty"}: int }` : ""}
       }
       context Billing {
-        ${opts.ctx === "Billing" ? `aggregate ${opts.order} with crudish { ${opts.field ?? "qty"}: int }` : ""}
+        ${opts.ctx === "Billing" ? `aggregate ${opts.order} with crud { ${opts.field ?? "qty"}: int }` : ""}
       }
     }
     ui WebApp with scaffold(subdomains: [M]) { }

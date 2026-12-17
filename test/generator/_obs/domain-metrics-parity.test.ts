@@ -15,14 +15,14 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 /** One canonical single-backend system per platform — an aggregate with a
- *  named operation (→ operation_invoked) and crudish create (→ aggregate_created)
+ *  named operation (→ operation_invoked) and crud create (→ aggregate_created)
  *  so both operation seams fire, plus the always-emitted fault handler. */
 function systemFor(platform: string, port: number): string {
   return `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Order with crudish {
+    context C with handlers {
+      aggregate Order with crud {
         customerId: string
         status: string
         operation confirm() { status := "confirmed" }
@@ -30,7 +30,7 @@ system S {
       repository Orders for Order { }
     }
   }
-  api OrdersApi with scaffoldApi(of: M)
+  api OrdersApi with routes(of: M)
   storage primary { type: postgres }
   resource ordersState { for: C, kind: state, use: primary }
   deployable api {

@@ -9,7 +9,7 @@
 // whose `<expr> as unknown` body cast a typed schema would reject).
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering with handlers {
       aggregate Order {
         code: string
         total: Money
@@ -39,7 +39,7 @@ system Shop {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi with routes(of: Sales) {
     route GET  "/orders/{orderId}"        -> Ordering.GetOrder
     route GET  "/orders/count"            -> Ordering.CountOrders
     route POST "/orders/{orderId}/cancel" -> Ordering.CancelOrderById

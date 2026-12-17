@@ -743,8 +743,8 @@ export function validateFrozenTargets(
   const ctxByName = new Map<string, BoundedContextIR>();
   for (const sd of sys.subdomains) for (const c of sd.contexts) ctxByName.set(c.name, c);
   const backends = new Set(backendPlatformNames());
-  // A frozen backend emits neither the routes `scaffoldApi` wrote nor the
-  // handlers `scaffoldHandlers` wrote, so neither is judged on it.
+  // A frozen backend emits neither the routes `routes` wrote nor the
+  // handlers `handlers` wrote, so neither is judged on it.
   const frozenSys: SystemIR = { ...sys, apis: sys.apis.map(withScaffoldedApiDerived) };
   for (const d of sys.deployables) {
     // A frontend inherits its target backend's `moduleNames` but renders no

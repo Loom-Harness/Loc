@@ -18,8 +18,8 @@ function firstResource(model: Model): Resource {
 const wrap = (resource: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
-        aggregate Customer with crudish {
+      context Ordering with handlers {
+        aggregate Customer with crud {
           email: string  status: string  lastName: string
           contains lines: Line[]
           entity Line { sku: string }
@@ -27,7 +27,7 @@ const wrap = (resource: string) => `
         repository Customers for Customer { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     storage primarySql { type: postgres }
     ${resource}
     deployable api { platform: node  contexts: [Ordering]  dataSources: [ordState]  serves: SalesApi  port: 3001 }

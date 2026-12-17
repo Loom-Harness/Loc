@@ -28,13 +28,13 @@ system Fleets {
         filter this.seats > 0
       }
       aggregate Truck extends Vehicle { payload: int }
-      aggregate Org with crudish {
+      aggregate Org with crud {
         name: string
         implements tenantRegistry
       }
-      aggregate Account with tenantOwned, crudish { label: string }
-      aggregate Entry with tenantOwned, crudish { label: string }
-      aggregate Secret with crudish { code: string }
+      aggregate Account with tenantOwned, crud { label: string }
+      aggregate Entry with tenantOwned, crud { label: string }
+      aggregate Secret with crud { code: string }
       repository Cars for Car { }
       repository Trucks for Truck { }
       repository Orgs for Org { }

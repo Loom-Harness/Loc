@@ -1,11 +1,11 @@
 
 system Grouping {
   subdomain S {
-    context Shop with scaffoldHandlers {
+    context Shop with handlers {
       enum WalletStatus { Open, Frozen }
       enum OrderStatus { Draft, Confirmed }
 
-      aggregate Wallet with crudish {
+      aggregate Wallet with crud {
         status: WalletStatus
         balance: int
         function isMutable(): bool = status == Open
@@ -16,7 +16,7 @@ system Grouping {
         }
       }
 
-      aggregate Note shape: document, with crudish {
+      aggregate Note shape: document, with crud {
         status: OrderStatus
         body: string
         function isMutable(): bool = status == Draft
@@ -26,7 +26,7 @@ system Grouping {
         }
       }
 
-      aggregate Order with crudish {
+      aggregate Order with crud {
         status: OrderStatus
         qty: int
         function isMutable(): bool = status == Draft
@@ -38,7 +38,7 @@ system Grouping {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: S)
+  api ShopApi with routes(of: S)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable app {

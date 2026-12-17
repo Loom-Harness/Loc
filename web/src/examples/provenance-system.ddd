@@ -22,9 +22,9 @@ system OrderingSystem {
   }
 
   subdomain Ordering {
-    context Ordering with scaffoldHandlers {
+    context Ordering with handlers {
 
-      aggregate Order with crudish {
+      aggregate Order with crud {
         reference: string check referenceIsRequired: reference.trim().length > 0
         quantity: int check quantityCannotBeNegative: quantity >= 0
         unitPrice: int check unitPriceCannotBeNegative: unitPrice >= 0
@@ -61,7 +61,7 @@ system OrderingSystem {
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
 
-  api OrderingApi with scaffoldApi(of: Ordering)
+  api OrderingApi with routes(of: Ordering)
   deployable api {
     platform: node contexts: [Ordering]
     dataSources: [orderingState] port: 3000

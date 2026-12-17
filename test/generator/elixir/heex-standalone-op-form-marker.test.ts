@@ -26,15 +26,15 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SYSTEM = `
 system HeexOpForm {
   subdomain S {
-    context Shop with scaffoldHandlers {
-      aggregate Item with crudish {
+    context Shop with handlers {
+      aggregate Item with crud {
         name: string
         operation rename(newName: string) { name := newName }
       }
       repository Items for Item { }
     }
   }
-  api ShopApi with scaffoldApi(of: S)
+  api ShopApi with routes(of: S)
   ui Web {
     framework: phoenixLiveView
     api S: ShopApi

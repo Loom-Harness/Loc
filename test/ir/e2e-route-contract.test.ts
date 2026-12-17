@@ -18,7 +18,7 @@
 //   against the booted stack: 3 failed / 3,
 //   `POST http://localhost:3000/api/products → 405 Method Not Allowed`.
 //
-// The source declares no `create` and no `crudish` on those aggregates, so no
+// The source declares no `create` and no `crud` on those aggregates, so no
 // POST route is emitted — correct, and documented (`emitsRestCreate`).  The
 // hole was that `checkMagicCall` (`test-checks.ts`) waved the two lifecycle
 // verbs through by NAME without ever asking whether a route existed:
@@ -31,7 +31,7 @@
 // the emitters.
 //
 // NON-VACUITY is load-bearing here: a gate that refused every `create` would
-// pass the positive cases below and break every shipped model.  The `crudish`
+// pass the positive cases below and break every shipped model.  The `crud`
 // control is what separates "the route is missing" from "the verb is create".
 
 import { describe, expect, it } from "vitest";
@@ -110,16 +110,16 @@ describe("e2e route contract — `create`", () => {
     const [msg] = await messagesFor("Order", `let o = api.orders.create({ code: "c", qty: 1 })`);
     expect(msg).toContain("api.orders.create");
     expect(msg).toContain("'Order'");
-    expect(msg).toContain("with crudish");
+    expect(msg).toContain("with crud");
     expect(msg).toContain("create(...)");
     // The wire consequence, so the reader can connect the diagnostic to the
     // 405 they would otherwise have hit at runtime.
     expect(msg).toContain("POST /api/orders");
   });
 
-  it("NON-VACUITY: the same model `with crudish` produces zero diagnostics", async () => {
+  it("NON-VACUITY: the same model `with crud` produces zero diagnostics", async () => {
     expect(
-      await codesFor("Order with crudish", `let o = api.orders.create({ code: "c", qty: 1 })`),
+      await codesFor("Order with crud", `let o = api.orders.create({ code: "c", qty: 1 })`),
     ).toEqual([]);
   });
 
@@ -140,19 +140,19 @@ describe("e2e route contract — `destroy`", () => {
     expect(await codesFor("Order", `api.orders.destroy("x")`)).toEqual(["loom.e2e-unrouted-verb"]);
   });
 
-  it("NON-VACUITY: `with crudish` gives it a DELETE route", async () => {
-    expect(await codesFor("Order with crudish", `api.orders.destroy("x")`)).toEqual([]);
+  it("NON-VACUITY: `with crud` gives it a DELETE route", async () => {
+    expect(await codesFor("Order with crud", `api.orders.destroy("x")`)).toEqual([]);
   });
 });
 
 describe("e2e route contract — the rest of the verb table stays reachable", () => {
   it("`getById` is always routed", async () => {
-    expect(await codesFor("Order with crudish", `let r = api.orders.getById("x")`)).toEqual([]);
+    expect(await codesFor("Order with crud", `let r = api.orders.getById("x")`)).toEqual([]);
   });
 
   it("`all` resolves to the bare-collection list route", async () => {
     expect(
-      await codesFor("Order with crudish", `let xs = api.orders.all()`, {
+      await codesFor("Order with crud", `let xs = api.orders.all()`, {
         repo: "repository Orders for Order { }",
       }),
     ).toEqual([]);
@@ -161,7 +161,7 @@ describe("e2e route contract — the rest of the verb table stays reachable", ()
   it("a public operation resolves to its POST /{id}/<op> route", async () => {
     expect(
       await codesFor(
-        "Order with crudish",
+        "Order with crud",
         `api.orders.bump(api.orders.create({ code: "c", qty: 1 }), { by: 1 })`,
       ),
     ).toEqual([]);
@@ -170,7 +170,7 @@ describe("e2e route contract — the rest of the verb table stays reachable", ()
 
 describe("e2e route contract — it does not fire on what it cannot route-check", () => {
   it("stays silent on an unresolved aggregate slug (that is a different diagnostic)", async () => {
-    const codes = await codesFor("Order with crudish", `api.nope.create({ code: "c" })`);
+    const codes = await codesFor("Order with crud", `api.nope.create({ code: "c" })`);
     expect(codes).toContain("loom.e2e-unknown-aggregate");
     expect(codes).not.toContain("loom.e2e-unrouted-verb");
   });
@@ -226,16 +226,16 @@ describe("e2e route contract — the ui page-object vocabulary", () => {
     );
   });
 
-  it("NON-VACUITY: `with crudish` keeps the New page and the verb", async () => {
-    expect(
-      await uiCodesFor("Order with crudish", `let o = ui.orders.create({ code: "c" })`),
-    ).toEqual([]);
+  it("NON-VACUITY: `with crud` keeps the New page and the verb", async () => {
+    expect(await uiCodesFor("Order with crud", `let o = ui.orders.create({ code: "c" })`)).toEqual(
+      [],
+    );
   });
 
   it("leaves `getById` and a public operation alone", async () => {
     expect(
       await uiCodesFor(
-        "Order with crudish",
+        "Order with crud",
         `let o = ui.orders.create({ code: "c" })
       let r = ui.orders.getById(o)
       ui.orders.bump(o)`,
@@ -247,7 +247,7 @@ describe("e2e route contract — the ui page-object vocabulary", () => {
     // `test-checks.ts` accepts a find for EITHER magic id; the ui renderer then
     // throws at phase ⑨ ("unknown method"), which is a crash rather than a
     // diagnostic.  This turns it into one.
-    const codes = await uiCodesFor("Order with crudish", `let xs = ui.orders.all()`);
+    const codes = await uiCodesFor("Order with crud", `let xs = ui.orders.all()`);
     expect(codes).toContain("loom.e2e-unrouted-verb");
   });
 });

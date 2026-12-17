@@ -23,7 +23,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SYSTEM = (design: string) => `
 system PackWire {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
       aggregate Customer {
         name: string
         derived display: string = name
@@ -31,7 +31,7 @@ system PackWire {
       repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   ui Admin with scaffold(subdomains: [Sales]) { }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
@@ -50,14 +50,14 @@ system PackWire {
 const API_ONLY = `
 system PackWireApi {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
       aggregate Customer {
         name: string
       }
       repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {

@@ -54,22 +54,22 @@ system S {
   tenancy by user.tenantId of Org
   subdomain M {
     sensitivity { pii }
-    context C with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
+    context C with handlers {
+      aggregate Org with crud { name: string }
       ${
         membership
           ? `policy Readers(): bool = currentUser.email != null
       aggregate Member with tenantOwned, tenantMembership(profileReaders: Readers) { }`
           : ""
       }
-      aggregate Note audited with tenantOwned, crudish { body: string }
+      aggregate Note audited with tenantOwned, crud { body: string }
       repository Notes for Note { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api A with scaffoldApi(of: M)
+  api A with routes(of: M)
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
 }
 `;

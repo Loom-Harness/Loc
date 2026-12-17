@@ -25,8 +25,8 @@
 // endpoints and the shapes diverge visibly.
 system Dispatch {
   subdomain Field {
-    context Work with scaffoldHandlers {
-      aggregate WorkOrder with crudish {
+    context Work with handlers {
+      aggregate WorkOrder with crud {
         title: string
         scheduled: bool
 
@@ -59,7 +59,7 @@ system Dispatch {
       }
     }
   }
-  api WorkApi with scaffoldApi(of: Field) { }
+  api WorkApi with routes(of: Field) { }
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
   deployable api {

@@ -2,7 +2,7 @@
 system Shop {
   subdomain Sales {
     context Sales {
-      aggregate Order audited with crudish { reference: string  quantity: int }
+      aggregate Order audited with crud { reference: string  quantity: int }
       repository Orders for Order { }
     }
   }

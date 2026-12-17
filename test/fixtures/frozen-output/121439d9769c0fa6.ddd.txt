@@ -27,13 +27,13 @@ system HeexShowcase {
   }
 
   subdomain Shop {
-    context Shop with scaffoldHandlers {
+    context Shop with handlers {
 
       enum Stage { Draft, Placed, Shipped }
 
       error OrderMissing { code: string }
 
-      aggregate Customer with crudish {
+      aggregate Customer with crud {
         name: string
 
         operation rename(n: string) {
@@ -48,7 +48,7 @@ system HeexShowcase {
         derived display: string = name
       }
 
-      aggregate Order audited, with crudish {
+      aggregate Order audited, with crud {
         code: string
         stage: Stage immutable
         total: money
@@ -89,7 +89,7 @@ system HeexShowcase {
     }
   }
 
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi with routes(of: Shop) {
     httpStatus OrderMissing -> 404
   }
 

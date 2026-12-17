@@ -2,7 +2,7 @@
 // containment, so its parent FK carries a plain (non-unique) index.
 system SingleChild {
   subdomain Ordering {
-    context Ord with scaffoldHandlers {
+    context Ord with handlers {
       aggregate Order {
         code: string
         contains shipments: Shipment[]
@@ -11,7 +11,7 @@ system SingleChild {
       repository Orders for Order { }
     }
   }
-  api OrdApi with scaffoldApi(of: Ordering)
+  api OrdApi with routes(of: Ordering)
   storage primary { type: postgres }
   resource ordState { for: Ord, kind: state, use: primary }
   deployable d {

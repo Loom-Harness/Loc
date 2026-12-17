@@ -54,9 +54,9 @@ system AcmeVue {
     }
 
     subdomain Catalog {
-        context Products with scaffoldHandlers {
+        context Products with handlers {
 
-            aggregate Product with crudish {
+            aggregate Product with crud {
                 sku: string check skuMustBeUpToFortyUppercaseLettersDigitsOrDashes: sku.matches("^[A-Z0-9][A-Z0-9-]*$") && sku.length <= 40
                 price: Money
                 invariant skuIsRequired: sku.trim().length > 0
@@ -69,7 +69,7 @@ system AcmeVue {
     }
 
     subdomain Sales {
-        context Orders with scaffoldHandlers {
+        context Orders with handlers {
 
             enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
@@ -85,7 +85,7 @@ system AcmeVue {
                 retention: ephemeral
             }
 
-            aggregate Order with crudish {
+            aggregate Order with crud {
                 customerId: string check customerIdIsRequired: customerId.trim().length > 0
                 status: OrderStatus
                 placedAt: datetime
@@ -195,9 +195,9 @@ system AcmeVue {
     // explicitly opt out of the wire layers via `private invariant`.
     // ------------------------------------------------------------------
     subdomain CustomerMgmt {
-        context Customers with scaffoldHandlers {
+        context Customers with handlers {
 
-            aggregate Customer with crudish {
+            aggregate Customer with crud {
 
                 // Inline `check` per-property sugar — desugars to an
                 // invariant on the parent.  Single-field shapes get
@@ -251,7 +251,7 @@ system AcmeVue {
     // ──────────────────────────────────────────────────────────────
     // Layered architecture (slices 11.24–11.27).
     //
-    // - `api X with scaffoldApi(of: M)` declares a contract derived from a module.
+    // - `api X with routes(of: M)` declares a contract derived from a module.
     // - `storage X { type: T }` declares a typed storage instance
     //   reusable across deployables.
     // - `ui WebApp { api X: Y }` declares the UI's api dependencies.
@@ -265,11 +265,11 @@ system AcmeVue {
     // (e.g. `body: Sales.Customer.all.data`).
     // ──────────────────────────────────────────────────────────────
 
-    api CatalogApi with scaffoldApi(of: Catalog)
-    api SalesApi with scaffoldApi(of: Sales) {
+    api CatalogApi with routes(of: Catalog)
+    api SalesApi with routes(of: Sales) {
       route GET "/orders/by_customer/{customerId}" -> Orders.ListOrdersByCustomer
     }
-    api CustomerMgmtApi with scaffoldApi(of: CustomerMgmt)
+    api CustomerMgmtApi with routes(of: CustomerMgmt)
 
     storage primarySql { type: postgres }
     resource productsState  { for: Products, kind: state, use: primarySql }

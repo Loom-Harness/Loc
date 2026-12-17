@@ -26,8 +26,8 @@ import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends }
 const CORE = `
 system Demo {
   subdomain Projects {
-    context Catalog with scaffoldHandlers {
-      aggregate Project with crudish {
+    context Catalog with handlers {
+      aggregate Project with crud {
         name: string
         description: string?
         budget: decimal
@@ -45,7 +45,7 @@ system Demo {
       repository ProjectRepo for Project { }
     }
   }
-  api ProjectsApi with scaffoldApi(of: Projects)
+  api ProjectsApi with routes(of: Projects)
   deployable pyApi   { platform: python contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 8000 }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
@@ -58,11 +58,11 @@ const TYPED = `
 system Demo2 {
   user { id: guid role: string }
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       valueObject Cost { amount: money currency: string }
-      aggregate Customer with crudish { name: string }
+      aggregate Customer with crud { name: string }
       repository Customers for Customer { }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         customerId: Customer id
         total: Cost
         placedAt: datetime
@@ -81,7 +81,7 @@ system Demo2 {
       repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   deployable pyApi   { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 auth: required }
   storage loomDb { type: postgres }
   resource ordersState { for: Orders, kind: state, use: loomDb }

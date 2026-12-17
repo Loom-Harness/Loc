@@ -16,10 +16,10 @@ import { generateSystemFiles } from "../_helpers/index.js";
 // A one-page ui whose loading branch renders a standalone Loader.
 const system = (pack: string, framework: string): string => `
   system Shop {
-    api ShopApi with scaffoldApi(of: Catalog)
+    api ShopApi with routes(of: Catalog)
     subdomain Catalog {
-      context Cat with scaffoldHandlers {
-        aggregate Product with crudish { name: string }
+      context Cat with handlers {
+        aggregate Product with crud { name: string }
         repository Products for Product { }
       }
     }

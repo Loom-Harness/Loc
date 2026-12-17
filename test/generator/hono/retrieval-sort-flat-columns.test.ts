@@ -9,7 +9,7 @@ const SRC = `
 system S {
   subdomain B { context Billing {
     valueObject Addr { city: string  zip: string }
-    aggregate Invoice with crudish { total: Money  addr: Addr }
+    aggregate Invoice with crud { total: Money  addr: Addr }
     repository Invoices for Invoice
     criterion Any() of Invoice = true
     retrieval Biggest() of Invoice { where Any()  sort: [total desc, addr.city asc] }

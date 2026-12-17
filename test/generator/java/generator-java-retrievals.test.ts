@@ -15,7 +15,7 @@ import { javaFile } from "../../_helpers/java-layout.js";
 const SRC = `
 system RetrievalShop {
   subdomain Sales {
-    context Crm with scaffoldHandlers {
+    context Crm with handlers {
       aggregate Customer {
         active: bool
         region: string
@@ -60,7 +60,7 @@ system RetrievalShop {
       }
     }
   }
-  api CrmApi with scaffoldApi(of: Sales)
+  api CrmApi with routes(of: Sales)
   storage primary { type: postgres }
   resource crmState { for: Crm, kind: state, use: primary }
   deployable crmApi {

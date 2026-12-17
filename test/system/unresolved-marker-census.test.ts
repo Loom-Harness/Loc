@@ -29,7 +29,7 @@ import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js"
 //     param — which is precisely the condition under which the dashboard
 //     scaffold's `QueryView { of: <Projection> }` resolves.  Measured on the
 //     tree before the fix: 0 markers across the whole shipped corpus, 6 in a
-//     26-line model using the DOCUMENTED `scaffoldDashboard` / hand-written
+//     26-line model using the DOCUMENTED `dashboard` / hand-written
 //     `<Agg>Totals` path.
 //
 // So the corpus could not see it, and the sentinel scan could not read it.
@@ -57,7 +57,7 @@ const MARKER = "unresolved:";
  *  condition that used to leave every projection read unbound.  `variant`
  *  picks which documented route to the dashboard row is exercised:
  *
- *    "scaffolded"  — `context C with scaffoldDashboard`, the macro's own
+ *    "scaffolded"  — `context C with dashboard`, the macro's own
  *                    `<Agg>Totals` projection;
  *    "handwritten" — the author's own `JobTotals`, which `docs/scaffold-
  *                    macros.md` says WINS over the macro's.
@@ -69,7 +69,7 @@ function dashboardSystem(
   variant: "scaffolded" | "handwritten",
   design: string | null,
 ): string {
-  const withClause = variant === "scaffolded" ? " with scaffoldDashboard" : "";
+  const withClause = variant === "scaffolded" ? " with dashboard" : "";
   // The static-bundle frameworks render on `web`; every other host keeps its
   // own platform and needs no `framework:` clause.
   const own = !["react", "vue", "svelte", "angular"].includes(frontend);

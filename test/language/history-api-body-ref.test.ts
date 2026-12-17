@@ -43,7 +43,7 @@ const HISTORY_OF = (readExpr: string) => `QueryView {
 const SYS = (readExpr: string, aggHeader: string) => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate ${aggHeader} {
         code: string
         operation rename(next: string) { code := next }
@@ -51,7 +51,7 @@ system S {
       repository Products for Product { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ui W {

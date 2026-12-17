@@ -8,10 +8,10 @@ import { validate } from "../../src/api/index.js";
 
 const sys = (decls: string, routes: string, platform = "node") => `
 system S {
-  subdomain M { context C with scaffoldHandlers {
+  subdomain M { context C with handlers {
     ${decls}
   } }
-  api A with scaffoldApi(of: M) {
+  api A with routes(of: M) {
     ${routes}
   }
   storage pg { type: postgres }
@@ -149,7 +149,7 @@ describe("bytes(max: N)", () => {
   it("stands only on a command or query record, as one value", async () => {
     expect(await codes(record("blob: bytes(max: 8)[]"))).toContain("loom.bytes-position");
     const stored = sys(
-      `aggregate P with crudish { blob: bytes(max: 8) }
+      `aggregate P with crud { blob: bytes(max: 8) }
     repository Ps for P`,
       "",
     );

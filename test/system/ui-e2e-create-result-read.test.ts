@@ -32,15 +32,15 @@ async function locatorErrors(source: string): Promise<string[]> {
 const src = (assertions: string): string => `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      // \`with crudish\` is load-bearing, not decoration: without a canonical
+    context Orders with handlers {
+      // \`with crud\` is load-bearing, not decoration: without a canonical
       // create the backends mount no \`POST /api/orders\`, the scaffold's
       // \`dropNonConstructibleNewPages\` pass deletes the \`OrderNew\` page, and
       // \`ui.orders.create(…)\` — whose Playwright lowering is List → New →
       // Detail — drives a page object for a page that was never emitted.
       // \`loom.e2e-unrouted-verb\` now refuses that model, so the fixture states
       // the create surface it always needed.
-      aggregate Order with crudish {
+      aggregate Order with crud {
         customerId: string
         status: string
         contains lines: OrderLine[]
@@ -49,7 +49,7 @@ system Shop {
       repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui WebApp with scaffold(subdomains: [Sales]) {
@@ -123,7 +123,7 @@ describe("ui e2e — a create result is a readable row", () => {
 system S {
   subdomain D { context C {
     valueObject Tag { label: string }
-    aggregate Thing with crudish { name: string }
+    aggregate Thing with crud { name: string }
     repository Things for Thing { }
     test "agg" for Thing { expect("x").toHaveText("x") }
     test "vo" for Tag { expect("y").toBeVisible() }

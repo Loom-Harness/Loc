@@ -22,7 +22,7 @@ form put the create-command wire record into the domain language.
 - **Positions bind to a declared signature only** (owner ruling, 2026-10-26).
   `Agg.create(a, b)` is allowed against an author-declared `create(x, y)` and
   binds in its parameter order. With no declared signature — no `create(…)`,
-  the one `with crudish` synthesizes, an event-sourced create — positional
+  the one `with crud` synthesizes, an event-sourced create — positional
   arguments are `loom.create-args#positional-without-create`, whose message
   names the named form. Property declaration order is no call signature:
   reordering two properties must never silently swap two arguments.

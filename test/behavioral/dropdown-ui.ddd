@@ -3,15 +3,15 @@
 
 system DropdownUiSystem {
   subdomain Desk {
-    context Support with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Support with handlers {
+      aggregate Ticket with crud {
         title: string
       }
       repository Tickets for Ticket { }
     }
   }
 
-  api DeskApi with scaffoldApi(of: Desk)
+  api DeskApi with routes(of: Desk)
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
 

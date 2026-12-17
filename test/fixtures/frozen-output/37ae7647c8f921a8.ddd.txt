@@ -1,7 +1,7 @@
 
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering with handlers {
         valueObject Cost { amount: decimal  currency: string }
         aggregate Order {
           code: string
@@ -22,7 +22,7 @@
         repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: java, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }

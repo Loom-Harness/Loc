@@ -17,19 +17,19 @@ import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 const SOURCE = `
 system D {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C with handlers {
       domainService Rules { operation clamp(q: int): int { return q } }
       domainService Unused { operation noop(q: int): int { return q } }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         quantity: int
         operation restock(by: int) { quantity := Rules.clamp(quantity + by) }
       }
-      aggregate Plain with crudish { label: string }
+      aggregate Plain with crud { label: string }
       repository Orders for Order { }
       repository Plains for Plain { }
     }
   }
-  api DApi with scaffoldApi(of: S)
+  api DApi with routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

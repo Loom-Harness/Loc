@@ -28,7 +28,7 @@ const src = (assertion: string): string => `
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order with crud {
         customerId: string
         status: string
         invariant customerId.length > 0
@@ -77,7 +77,7 @@ describe("ui e2e renderer — a dropped toThrow status is a loud failure, not a 
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order with crud {
         customerId: string
         status: string
         derived display: string = customerId

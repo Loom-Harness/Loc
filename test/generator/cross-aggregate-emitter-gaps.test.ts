@@ -50,10 +50,10 @@ function fileEndingWith(files: Map<string, string>, suffix: string): string {
  *  `test/*.exs` — so the elixir half of that block is guarded by the shape
  *  test below, not by the corpus leg. */
 const SIBLING = (platform: string) => `system Ports {
-  subdomain Harbour { context Docking with scaffoldHandlers {
-    aggregate Ship with crudish { name: string }
+  subdomain Harbour { context Docking with handlers {
+    aggregate Ship with crud { name: string }
     published valueObject Berth { ship: Ship id  position: int }
-    aggregate Dock with crudish {
+    aggregate Dock with crud {
       name: string
       berth: Berth
       test "an id carried by a value object survives construction" {
@@ -65,7 +65,7 @@ const SIBLING = (platform: string) => `system Ports {
     repository Ships for Ship { }
     repository Docks for Dock { }
   } }
-  api DockingApi with scaffoldApi(of: Harbour)
+  api DockingApi with routes(of: Harbour)
   storage primary { type: postgres }
   resource dState { for: Docking, kind: state, use: primary }
   deployable d {
@@ -90,8 +90,8 @@ describe("A — a unit-test body may name a second aggregate", () => {
     // every generated test file.
     const src = fileEndingWith(
       await generateSystemFiles(`system Solo {
-  subdomain S { context C with scaffoldHandlers {
-    aggregate Widget with crudish {
+  subdomain S { context C with handlers {
+    aggregate Widget with crud {
       size: int
       test "size round-trips" {
         let w = Widget.create(size: 3)
@@ -102,7 +102,7 @@ describe("A — a unit-test body may name a second aggregate", () => {
     repository Widgets for Widget { }
     repository Unrelateds for Unrelated { }
   } }
-  api SoloApi with scaffoldApi(of: S)
+  api SoloApi with routes(of: S)
   storage primary { type: postgres }
   resource sState { for: C, kind: state, use: primary }
   deployable d {

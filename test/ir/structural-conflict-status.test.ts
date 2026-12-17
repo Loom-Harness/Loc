@@ -18,9 +18,9 @@ import { parseString } from "../_helpers/parse.js";
 const SYS = (apiBody: string) => `
   system Shop {
     subdomain Sales {
-      context Shop with scaffoldHandlers {
+      context Shop with handlers {
         enum OrderStatus { Draft, Shipped, Cancelled }
-        aggregate Order with crudish {
+        aggregate Order with crud {
           code: string
           status: OrderStatus
           unique (code)
@@ -30,7 +30,7 @@ const SYS = (apiBody: string) => `
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales) ${apiBody}
+    api SalesApi with routes(of: Sales) ${apiBody}
     storage pg { type: postgres }
     resource shopState { for: Shop, kind: state, use: pg }
     deployable api { platform: node, contexts: [Shop], dataSources: [shopState], port: 4000, serves: SalesApi }
@@ -111,12 +111,12 @@ describe("structural-conflict status — reserved-name guard (validator)", () =>
     const src = `
       system Shop {
         subdomain Sales {
-          context Shop with scaffoldHandlers {
+          context Shop with handlers {
             ${contextBody}
             aggregate Order { code: string }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi with routes(of: Sales)
         storage pg { type: postgres }
         resource shopState { for: Shop, kind: state, use: pg }
         deployable api { platform: node, contexts: [Shop], dataSources: [shopState], port: 4000, serves: SalesApi }

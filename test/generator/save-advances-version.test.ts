@@ -16,14 +16,14 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string, shape = "") => `
 system O {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C with handlers {
       error Nope { why: string }
-      aggregate Req ${shape}with versioned, crudish { note: string  operation touch(n: string) { note := n } }
+      aggregate Req ${shape}with versioned, crud { note: string  operation touch(n: string) { note := n } }
       repository Reqs for Req
       commandHandler Touch(rid: Req id, n: string): Req or Nope { let a = Reqs.get(rid)  a.touch(n)  return a }
     }
   }
-  api A with scaffoldApi(of: S) { route POST "/touch/{rid}" -> C.Touch }
+  api A with routes(of: S) { route POST "/touch/{rid}" -> C.Touch }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 }

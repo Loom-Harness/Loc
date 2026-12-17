@@ -27,12 +27,12 @@ const system = (platform: string) => `
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Organization
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering with handlers {
         aggregate Invoice with tenantOwned { number: string }
         aggregate Organization { name: string }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {
@@ -80,12 +80,12 @@ const identitySystem = (platform: string) => `
   system Shop {
     user { id: guid  role: string  tenantId: string }
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering with handlers {
         aggregate Invoice { number: string }
         repository Invoices for Invoice { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {
@@ -136,12 +136,12 @@ const noCarryableClaimSystem = (platform: string) => `
   system Shop {
     user { id: guid }
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering with handlers {
         aggregate Invoice { number: string }
         repository Invoices for Invoice { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {

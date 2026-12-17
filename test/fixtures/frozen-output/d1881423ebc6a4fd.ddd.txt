@@ -2,7 +2,7 @@
   system HistoryDemo {
     subdomain Ordering {
       context Ordering {
-        aggregate Order audited with crudish {
+        aggregate Order audited with crud {
           reference: string
           quantity: int
         }

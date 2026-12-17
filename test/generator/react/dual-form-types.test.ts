@@ -18,21 +18,21 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
   system S {
-    subdomain Sub { context Sales with scaffoldHandlers {
+    subdomain Sub { context Sales with handlers {
       valueObject Price { amount: money  currency: string }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         total: money
         note: string
         operation discount(amount: money) { total := total - amount }
         operation rename(label: string) { note := label }
       }
       repository Orders for Order { }
-      aggregate Quote with crudish { cost: Price }
+      aggregate Quote with crud { cost: Price }
       repository Quotes for Quote { }
-      aggregate Tag with crudish { label: string }
+      aggregate Tag with crud { label: string }
       repository Tags for Tag { }
     } }
-    api SalesApi with scaffoldApi(of: Sub)
+    api SalesApi with routes(of: Sub)
     ui WebApp with scaffold(subdomains: [Sub]) { api Sub: SalesApi }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }

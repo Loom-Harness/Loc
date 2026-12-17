@@ -8,7 +8,7 @@
 // same 422 the body tier does" — and every backend PUBLISHES 422 on `getById`
 // / `destroy` because of it.  What differed was what they ANSWERED.
 //
-// Measured against booted backends (a minimal `aggregate Order with crudish`
+// Measured against booted backends (a minimal `aggregate Order with crud`
 // over postgres, curl `GET /api/orders/not-a-uuid`):
 //
 //   node   — 422 ✓  the shared `UuidString` on the param → the `defaultHook`.
@@ -40,12 +40,12 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string): string => `
 system MPI {
   subdomain D {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish { name: string }
+    context Sales with handlers {
+      aggregate Order with crud { name: string }
       repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }

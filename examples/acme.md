@@ -42,7 +42,7 @@ single source of truth.  Each backend's full surface is `GET /openapi.json`.
 ```ddd
 context Products {
 
-    aggregate Product with crudish {
+    aggregate Product with crud {
         sku: string check skuMustBeUpToFortyUppercaseLettersDigitsOrDashes: sku.matches("^[A-Z0-9][A-Z0-9-]*$") && sku.length <= 40
         price: Money
         invariant skuIsRequired: sku.trim().length > 0
@@ -63,9 +63,9 @@ What you get, on the Hono deployable (`catalog_web/`):
 | `products/ids.ts` | Branded `ProductId` |
 | `products/schema.ts` | Drizzle table: `id`, `sku`, `price_amount`, `price_currency` |
 | `products/product.repository.ts` | `findById`, `save`, `findAll`, … |
-| `<api>/product.routes.ts` | OpenAPI-typed `POST /api/products`, `GET /api/products`, `GET /api/products/{id}`, plus the `crudish` update and destroy routes |
+| `<api>/product.routes.ts` | OpenAPI-typed `POST /api/products`, `GET /api/products`, `GET /api/products/{id}`, plus the `crud` update and destroy routes |
 
-`with crudish` is a macro that adds the create / update / destroy
+`with crud` is a macro that adds the create / update / destroy
 lifecycle.  The .NET deployables produce the same wire shape on EF Core,
 ASP.NET controllers and Mediator command/query handlers.
 
@@ -78,7 +78,7 @@ context Orders {
 
     event OrderConfirmed { order: Order id, at: datetime }
 
-    aggregate Order with crudish {
+    aggregate Order with crud {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
         status: OrderStatus
         placedAt: datetime
@@ -172,11 +172,11 @@ through each rule.
 ### Deployables — one source, three runtimes
 
 ```ddd
-api CatalogApi with scaffoldApi(of: Catalog)
-api SalesApi with scaffoldApi(of: Sales) {
+api CatalogApi with routes(of: Catalog)
+api SalesApi with routes(of: Sales) {
   route GET "/orders/by_customer/{customerId}" -> Orders.ListOrdersByCustomer
 }
-api CustomerMgmtApi with scaffoldApi(of: CustomerMgmt)
+api CustomerMgmtApi with routes(of: CustomerMgmt)
 
 storage primarySql { type: postgres }
 resource productsState  { for: Products, kind: state, use: primarySql }

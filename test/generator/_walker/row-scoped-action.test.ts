@@ -18,9 +18,9 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const DOMAIN = `
   subdomain S {
-    context C with scaffoldHandlers {
+    context C with handlers {
       enum Tier { Bronze, Gold }
-      aggregate Customer with crudish {
+      aggregate Customer with crud {
         name: string
         tier: Tier
         operation activate() { tier := Gold }
@@ -28,7 +28,7 @@ const DOMAIN = `
       repository Customers for Customer { }
     }
   }
-  api ShopApi with scaffoldApi(of: S)
+  api ShopApi with routes(of: S)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }`;
 

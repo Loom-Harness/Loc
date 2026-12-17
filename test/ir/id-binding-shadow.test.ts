@@ -197,7 +197,7 @@ context Work {
     const files = await generateSystemFiles(`
 system FindShadow {
   subdomain Ops {
-    context Work with scaffoldHandlers {
+    context Work with handlers {
       aggregate WorkOrder {
         title: string
         done: bool
@@ -212,7 +212,7 @@ system FindShadow {
   }
   storage pg { type: postgres }
   resource workState { for: Work, kind: state, use: pg }
-  api WorkApi with scaffoldApi(of: Ops)
+  api WorkApi with routes(of: Ops)
   deployable honoApi { platform: node contexts: [Work] dataSources: [workState] serves: WorkApi port: 3000 }
 }
 `);
@@ -232,7 +232,7 @@ system FindShadow {
 const FIVE_BACKENDS = `
 system IdShadow {
   subdomain Ops {
-    context Work with scaffoldHandlers {
+    context Work with handlers {
       aggregate WorkOrder {
         title: string
         done: bool
@@ -249,7 +249,7 @@ system IdShadow {
   }
   storage pg { type: postgres }
   resource workState { for: Work, kind: state, use: pg }
-  api WorkApi with scaffoldApi(of: Ops)
+  api WorkApi with routes(of: Ops)
   deployable honoApi    { platform: node   contexts: [Work] dataSources: [workState] serves: WorkApi port: 3000 }
 }
 `;

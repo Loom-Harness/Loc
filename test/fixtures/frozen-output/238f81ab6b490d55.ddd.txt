@@ -2,7 +2,7 @@
 system InvApp {
   subdomain S {
     context C {
-      aggregate Product with crudish {
+      aggregate Product with crud {
         note: string?
         invariant note == null || note.length <= 10
       }

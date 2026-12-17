@@ -26,7 +26,7 @@ const cli = path.join(repoRoot, "bin", "cli.js");
 const SOURCE = `system Shop {
   subdomain D {
     context Orders {
-      aggregate Order with crudish { code: string }
+      aggregate Order with crud { code: string }
       repository Orders for Order { }
       workflow Noop transactional {
         create() {

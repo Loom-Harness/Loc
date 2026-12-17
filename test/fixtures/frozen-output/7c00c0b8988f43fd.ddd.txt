@@ -2,8 +2,8 @@
 system H {
   user { id: guid  role: string }
   subdomain Field {
-    context Work with scaffoldHandlers, scaffoldPaged(of: Mine), scaffoldPaged(of: ByTitle) {
-      aggregate WorkOrder with crudish {
+    context Work with handlers, pagedHandler(of: Mine), pagedHandler(of: ByTitle) {
+      aggregate WorkOrder with crud {
         technicianUserId: guid
         title: string
       }
@@ -15,7 +15,7 @@ system H {
       }
     }
   }
-  api WorkApi with scaffoldApi(of: Field), scaffoldPagedApi(of: Mine), scaffoldPagedApi(of: ByTitle)
+  api WorkApi with routes(of: Field), pagedRoute(of: Mine), pagedRoute(of: ByTitle)
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
   deployable api {

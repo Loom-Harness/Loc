@@ -40,8 +40,7 @@ async function diagnose(source: string) {
 }
 
 /** Direct self-containment — the repro's shape. */
-const DIRECT =
-  sys(`      aggregate Node1 with crudish { label: string  derived display: string = label
+const DIRECT = sys(`      aggregate Node1 with crud { label: string  derived display: string = label
         contains kids: Child[]
         entity Child { label: string  contains kids: Child[] } }`);
 
@@ -49,7 +48,7 @@ const DIRECT =
  *  message earn its place — "Child contains Child" is self-evident, this is
  *  not. */
 const INDIRECT =
-  sys(`      aggregate Node1 with crudish { label: string  derived display: string = label
+  sys(`      aggregate Node1 with crud { label: string  derived display: string = label
         contains a: PartA
         entity PartA { label: string  contains b: PartB }
         entity PartB { label: string  contains c: PartC }
@@ -60,7 +59,7 @@ const INDIRECT =
  *  single `seen` set (rather than a current-path set) would reject this, which
  *  is the easy way to get this check wrong. */
 const DIAMOND =
-  sys(`      aggregate Node1 with crudish { label: string  derived display: string = label
+  sys(`      aggregate Node1 with crud { label: string  derived display: string = label
         contains l: Left
         contains r: Right
         entity Left { label: string  contains leaf: Leaf }
@@ -70,7 +69,7 @@ const DIAMOND =
 /** The shape the diagnostic RECOMMENDS.  If this did not work the message
  *  would be sending authors somewhere no better than where they are. */
 const SELF_REF = sys(
-  `      aggregate Node1 with crudish { label: string  parentId: Node1 id?  derived display: string = label }`,
+  `      aggregate Node1 with crud { label: string  parentId: Node1 id?  derived display: string = label }`,
 );
 
 describe("cyclic containment is refused, not crashed on", () => {

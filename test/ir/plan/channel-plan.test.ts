@@ -17,7 +17,7 @@ const SOURCE = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order with crud {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -50,7 +50,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish {
+      aggregate Shipment with crud {
         orderRef: Orders.Order id
         status: string
       }
@@ -175,7 +175,7 @@ describe("channelPlan", () => {
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order with crud {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -185,7 +185,7 @@ system Acme {
       }
       repository Orders for Order {}
       event OrderPlaced { order: Order id }
-      aggregate Shipment with crudish {
+      aggregate Shipment with crud {
         orderRef: Order id
         status: string
       }

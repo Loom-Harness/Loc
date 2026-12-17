@@ -211,7 +211,7 @@ export function servesHistory(ctx: BoundedContextIR, agg: AggregateIR): boolean 
  *
  * Matches the node/dotnet/python/java backends, which gate the REST create
  * on an EXPLICIT canonical `create` (`canonicalCreate(agg) != null` — written
- * by hand or synthesised by `with crudish`), symmetric with how DELETE gates
+ * by hand or synthesised by `with crud`), symmetric with how DELETE gates
  * on a canonical `destroy`.  Merely being constructible (`isConstructible`)
  * does NOT expose a POST — that predicate gates only the DOMAIN factory
  * seeds/tests call.  Event-sourced aggregates keep the creation-event gate —
@@ -1133,7 +1133,7 @@ ${cuBind}${destroyCuBind}${destroyVersionBind}    with ${destroyPreGate}{:ok, re
   // above, alongside the optimistic-concurrency gate.)
   //
   // The action answers `204` with NO BODY, not `200` + the serialized
-  // aggregate.  `update` is an ordinary void `operation` (crudish synthesizes
+  // aggregate.  `update` is an ordinary void `operation` (crud synthesizes
   // it with no `: T`), so `deriveContextOperations` types it void and every
   // typed client — Loom's own in-system client included — declares
   // `Promise<void>` and never reads the body.  The other four backends all

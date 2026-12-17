@@ -2,12 +2,12 @@
 system S {
   subdomain Work {
     context Work {
-      aggregate Task with crudish {
+      aggregate Task with crud {
         title: string
         done: bool
       }
       repository Tasks for Task { }
-      aggregate Order with crudish { ref: string }
+      aggregate Order with crud { ref: string }
       repository Orders for Order { }
     }
   }

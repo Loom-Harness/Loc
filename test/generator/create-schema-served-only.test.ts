@@ -2,7 +2,7 @@
 //
 // String tier, ABSENCE: the claim is that a file / export is NOT emitted, which
 // no compile or booted leg observes (a dead schema compiles and is never
-// called).  `Squad` is `crudish(updateOnly: true)`, so it serves no create; the
+// called).  `Squad` is `crud(updateOnly: true)`, so it serves no create; the
 // Elixir OpenAPI emitter and the Svelte api module emitted a
 // `Create<Agg>Request` for it anyway (Svelte also a `useCreate<Agg>` hook
 // POSTing to a route that does not exist).
@@ -13,13 +13,13 @@ import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js"
 
 const src = (backend: string, frontend: string) => `
 system S {
-  subdomain Sub { context C with scaffoldHandlers {
-    aggregate Squad with crudish(updateOnly: true) { name: string }
-    aggregate Team with crudish { name: string }
+  subdomain Sub { context C with handlers {
+    aggregate Squad with crud(updateOnly: true) { name: string }
+    aggregate Team with crud { name: string }
     repository Squads for Squad
     repository Teams for Team
   } }
-  api Api with scaffoldApi(of: Sub)
+  api Api with routes(of: Sub)
   ui Web with scaffold(subdomains: [Sub]) { framework: ${frontend} }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

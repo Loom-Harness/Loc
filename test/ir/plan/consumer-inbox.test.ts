@@ -26,7 +26,7 @@ const TWO_CONTEXTS = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish { status: string }
+      aggregate Order with crud { status: string }
       repository Orders for Order {}
       published event OrderPlaced { order: Order id }
       published event OrderCancelled { order: Order id }
@@ -38,7 +38,7 @@ system Acme {
       }
     }
     context Billing {
-      aggregate Invoice with crudish { orderRef: Orders.Order id }
+      aggregate Invoice with crud { orderRef: Orders.Order id }
       repository Invoices for Invoice {}
       workflow Bill {
         orderId: Orders.Order id
@@ -62,7 +62,7 @@ const SIBLING_HOST = `
 system SagaRedelivery {
   subdomain Catalog {
     context Catalog {
-      aggregate Product with crudish {
+      aggregate Product with crud {
         sku: string
         operation record() { emit ProductLogged { product: id } }
       }
@@ -73,7 +73,7 @@ system SagaRedelivery {
   }
   subdomain Admin {
     context AdminFeed {
-      aggregate Note with crudish { text: string }
+      aggregate Note with crud { text: string }
       repository Notes for Note { }
       projection Tally keyed by product {
         product: Catalog.Product id

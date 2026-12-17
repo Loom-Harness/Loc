@@ -1,13 +1,13 @@
 // Create-gate — Phoenix/vanilla + frontend scaffold (DEBT-09).
 //
-// A non-constructible aggregate (`!isConstructible`: no `create` /`crudish`,
+// A non-constructible aggregate (`!isConstructible`: no `create` /`crud`,
 // and an invariant the create input can't satisfy) used to keep its create
 // surface on Phoenix and on the frontends (the scaffold always emitted a
 // `<Agg>New` page + a list "New" button).  Both now suppress it, matching the
 // Hono/.NET backends (create-gate.test.ts): on vanilla Phoenix only a
 // constructible aggregate's changeset carries a `change_create/1`.
 //
-// `Product` (crudish) is constructible and keeps its create surface;
+// `Product` (crud) is constructible and keeps its create surface;
 // `Ledger` (managed `balance` + `invariant balance >= 0`, built only via its
 // `adjust` op) is non-constructible.
 
@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 const DOMAIN = `
-    aggregate Product with crudish { sku: string  price: decimal }
+    aggregate Product with crud { sku: string  price: decimal }
     repository Products for Product { }
     aggregate Ledger {
       balance: decimal managed
@@ -26,9 +26,9 @@ const DOMAIN = `
 
 const reactSys = `
 system Demo {
-  subdomain Shop { context Catalog with scaffoldHandlers {${DOMAIN}
+  subdomain Shop { context Catalog with handlers {${DOMAIN}
   } }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi with routes(of: Shop)
   ui Admin with scaffold(subdomains: [Shop]) { }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
@@ -38,9 +38,9 @@ system Demo {
 
 const phoenixSys = `
 system Demo {
-  subdomain Shop { context Catalog with scaffoldHandlers {${DOMAIN}
+  subdomain Shop { context Catalog with handlers {${DOMAIN}
   } }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi with routes(of: Shop)
   ui Admin with scaffold(subdomains: [Shop]) { }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }

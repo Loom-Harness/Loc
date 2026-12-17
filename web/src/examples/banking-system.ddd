@@ -37,7 +37,7 @@ system BankingSystem {
   }
 
   subdomain Banking {
-    context Banking with scaffoldHandlers {
+    context Banking with handlers {
 
       enum AccountStatus { Open, Frozen, Closed }
 
@@ -52,7 +52,7 @@ system BankingSystem {
       event MoneyDeposited { account: Account id, amount: Money, at: datetime }
       event MoneyWithdrawn { account: Account id, amount: Money, at: datetime }
 
-      aggregate Customer with crudish {
+      aggregate Customer with crud {
         name: string
         email: string
         invariant nameIsRequired: name.trim().length > 0
@@ -61,7 +61,7 @@ system BankingSystem {
         derived display: string = name
       }
 
-      aggregate Account with crudish {
+      aggregate Account with crud {
         holder: Customer id
         status: AccountStatus
         balance: Money
@@ -178,7 +178,7 @@ system BankingSystem {
   storage primary { type: postgres }
   resource bankingState { for: Banking, kind: state, use: primary }
 
-  api BankingApi with scaffoldApi(of: Banking)
+  api BankingApi with routes(of: Banking)
   deployable api {
     platform: node contexts: [Banking]
     dataSources: [bankingState] port: 3000

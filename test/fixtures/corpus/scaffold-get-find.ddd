@@ -1,12 +1,12 @@
 // The declared-find original of `scaffold-get.ddd`: the same system and the
 // same requests, read through `find byCode` / `find bySku` routes.  The two
 // wire goldens must agree request for request — that is the wire contract a
-// `scaffoldGet` replacement keeps (`test/behavioral/scaffold-get-wire.test.ts`).
+// `getHandler` replacement keeps (`test/behavioral/scaffold-get-wire.test.ts`).
 system SG {
   subdomain D {
-    context Shop with scaffoldHandlers, scaffoldGet(of: ByCode), scaffoldGet(of: Item, key: "sku") {
-      aggregate Order with crudish { code: string }
-      aggregate Item with crudish {
+    context Shop with handlers, getHandler(of: ByCode), getHandler(of: Item, key: "sku") {
+      aggregate Order with crud { code: string }
+      aggregate Item with crud {
         sku: string
         unique (sku)
       }
@@ -15,7 +15,7 @@ system SG {
       repository Items for Item { }
     }
   }
-  api A with scaffoldApi(of: D), scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku")
+  api A with routes(of: D), getRoute(of: ByCode), getRoute(of: Item, key: "sku")
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d {

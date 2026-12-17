@@ -4,8 +4,8 @@
 // settles after each request, so the read sees what the fold wrote.
 system DeliveredEventSys {
   subdomain Shop {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders with handlers {
+      aggregate Order with crud {
         customerId: string
         status: string
         operation place() {
@@ -28,7 +28,7 @@ system DeliveredEventSys {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi with routes(of: Shop)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {

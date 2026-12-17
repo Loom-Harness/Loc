@@ -20,11 +20,11 @@ import { dartBracketImbalance } from "./_dart-balance.js";
 
 const SRC = `
 system S {
-  api A with scaffoldApi(of: D)
-  subdomain D { context C with scaffoldHandlers {
+  api A with routes(of: D)
+  subdomain D { context C with handlers {
     valueObject Geo { lat: decimal  lng: decimal }
     valueObject Addr { line: string  geo: Geo }
-    aggregate Place with crudish {
+    aggregate Place with crud {
       name: string
       addr: Addr
     }

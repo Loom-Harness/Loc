@@ -8,9 +8,9 @@
 system Acme {
 
     subdomain Catalog {
-        context Products with scaffoldHandlers {
+        context Products with handlers {
 
-            aggregate Product with crudish {
+            aggregate Product with crud {
                 sku: string check skuIsRequired: sku.trim().length > 0
                 price: Money
                 invariant skuIsTooLong: sku.length <= 64
@@ -34,13 +34,13 @@ system Acme {
     }
 
     subdomain Sales {
-        context Orders with scaffoldHandlers {
+        context Orders with handlers {
 
             enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
             event OrderConfirmed { order: Order id, at: datetime }
 
-            aggregate Order with crudish {
+            aggregate Order with crud {
                 customerId: string check customerIdIsRequired: customerId.trim().length > 0
                 status: OrderStatus
                 placedAt: datetime
@@ -88,8 +88,8 @@ system Acme {
     // a state-persisted aggregate with nothing to persist it in.
     // The wire contracts.  `SalesApi` routes the by-customer read: a
     // criterion has no route of its own, so a queryHandler over it carries one.
-    api CatalogApi with scaffoldApi(of: Catalog)
-    api SalesApi with scaffoldApi(of: Sales) {
+    api CatalogApi with routes(of: Catalog)
+    api SalesApi with routes(of: Sales) {
         route GET "/orders/by_customer/{customerId}" -> Orders.ListOrdersByCustomer
     }
 

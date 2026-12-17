@@ -14,20 +14,20 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = (resources: string, dataSources: string) => `
 system P {
   subdomain D {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { name: string }
+    context Orders with handlers {
+      aggregate Order with crud { name: string }
       repository Orders for Order
     }
-    context Billing with scaffoldHandlers {
-      aggregate Invoice with crudish { total: int }
+    context Billing with handlers {
+      aggregate Invoice with crud { total: int }
       repository Invoices for Invoice
     }
-    context Notes with scaffoldHandlers {
-      aggregate Note with crudish { text: string }
+    context Notes with handlers {
+      aggregate Note with crud { text: string }
       repository Notes for Note
     }
   }
-  api DApi with scaffoldApi(of: D)
+  api DApi with routes(of: D)
   storage main { type: postgres }
   storage ledger { type: postgres }
   storage ev { type: kafka }

@@ -38,7 +38,7 @@ const SRC = (platform: string) => `
 system Svc5 {
   subdomain S {
     context C {
-      aggregate Bill with crudish { amount: money }
+      aggregate Bill with crud { amount: money }
       repository R for Bill { }
       domainService Calc {
         operation quote(km: int, rate: money): money {

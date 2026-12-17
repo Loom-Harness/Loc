@@ -349,12 +349,12 @@ describe("RenameProvider — system-scoped declarations", () => {
   // `against`), so the index-driven default rename already rewrites every use
   // site.  These pin that contract across a full `system` fixture — the one
   // scope the member-access tests above don't reach.  A subdomain is named by
-  // macro arguments (`scaffoldApi(of: S)`), which are text, not references, so
+  // macro arguments (`routes(of: S)`), which are text, not references, so
   // only its declaration renames.
   it("renames a deployable and its `targets:` + `against` references", async () => {
     const result = await renameAt(
       `system Acme {
-  subdomain Sales { context Orders with scaffoldHandlers { aggregate Order { total: int } } }
+  subdomain Sales { context Orders with handlers { aggregate Order { total: int } } }
   deployable <|>backend {
     platform: node
     contexts: [Orders]

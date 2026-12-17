@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain Sales {
-    context Rules with scaffoldHandlers {
+    context Rules with handlers {
       enum Effect { Points, Require }
       enum Kind { case, plain }
       valueObject Rule {
@@ -12,7 +12,7 @@ system Shop {
         effects: Effect[]
         kinds: Kind[]
       }
-      aggregate RuleSet with crudish {
+      aggregate RuleSet with crud {
         name: string
         rules: Rule[]
         main: Rule
@@ -20,7 +20,7 @@ system Shop {
       repository RuleSets for RuleSet { }
     }
   }
-  api RulesApi with scaffoldApi(of: Sales)
+  api RulesApi with routes(of: Sales)
   storage primary { type: postgres }
   resource rulesState { for: Rules, kind: state, use: primary }
   deployable shopApi {

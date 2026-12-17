@@ -26,7 +26,7 @@ const SOURCE = (platform: string) => `
   system NullFilter {
     subdomain S {
       context C {
-        aggregate Step with crudish {
+        aggregate Step with crud {
           label: string
           answeredAt: datetime?
           derived display: string = label
@@ -67,7 +67,7 @@ describe("F-039 — a null test in a criterion", () => {
       system Ord {
         subdomain S {
           context C {
-            aggregate Step with crudish {
+            aggregate Step with crud {
               label: string
               derived display: string = label
             }

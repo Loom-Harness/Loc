@@ -14,8 +14,8 @@
 // page query must both carry the filter.
 system ImplicitFindFilter {
   subdomain Ops {
-    context Work with scaffoldHandlers, scaffoldGet(of: ByReference) {
-      aggregate WorkOrder with crudish {
+    context Work with handlers, getHandler(of: ByReference) {
+      aggregate WorkOrder with crud {
         reference: string
         region: string
       }
@@ -33,7 +33,7 @@ system ImplicitFindFilter {
       }
     }
   }
-  api WorkApi with scaffoldApi(of: Ops), scaffoldGetApi(of: ByReference) {
+  api WorkApi with routes(of: Ops), getRoute(of: ByReference) {
     route GET "/work_orders/by_region_and_ref/{region}/{reference}" -> Work.ListWorkOrdersByRegionAndRef
     route GET "/work_orders/in_region/{region}" -> Work.ListWorkOrdersInRegion
   }

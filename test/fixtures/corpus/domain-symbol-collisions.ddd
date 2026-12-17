@@ -25,14 +25,14 @@
 // declaration emits exactly what it emits without this fixture.
 system SymbolCollisions {
   subdomain Providers {
-    context Providers with scaffoldHandlers {
+    context Providers with handlers {
       enum TaskStatus { Open, Done }
 
       valueObject Risk {
         score: decimal
       }
 
-      aggregate ServiceProvider with crudish {
+      aggregate ServiceProvider with crud {
         name: string
         status: TaskStatus
         property: Risk?
@@ -65,7 +65,7 @@ system SymbolCollisions {
     }
   }
 
-  api ProvidersApi with scaffoldApi(of: Providers)
+  api ProvidersApi with routes(of: Providers)
   storage pg { type: postgres }
   resource providerState { for: Providers, kind: state, use: pg }
   deployable d {

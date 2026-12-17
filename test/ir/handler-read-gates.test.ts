@@ -22,9 +22,9 @@ const SRC = (
   system Shop {
     user { id: guid  role: string }
     subdomain Sales {
-      context Shop with scaffoldHandlers {
-        aggregate Order with ${opts.orderWith ?? "crudish"} { code: string }
-        aggregate Note with crudish { text: string }
+      context Shop with handlers {
+        aggregate Order with ${opts.orderWith ?? "crud"} { code: string }
+        aggregate Note with crud { text: string }
         repository Orders for Order
         repository Notes for Note
         criterion ByCode(code: string) of Order = this.code == code
@@ -39,7 +39,7 @@ const SRC = (
         ${opts.extra ?? ""}
       }
     }
-    api A with scaffoldApi(of: Sales) {
+    api A with routes(of: Sales) {
       route GET "/orders/by_code" -> Shop.GetOrderByCode
       route GET "/notes/one" -> Shop.GetNote
     }
@@ -68,7 +68,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
   it("gates a history read: a row's trail is a read of the row", async () => {
     const { ctx } = await ctxIR(
       SRC("node", {
-        orderWith: "crudish audited",
+        orderWith: "crud audited",
         extra: `queryHandler OrderChangeCount(orderId: Order id): int {
           let h = Orders.history(orderId)
           return h.count
@@ -163,7 +163,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
     // leading `requires` is what enforces `policy read` for it.
     const { ctx } = await ctxIR(
       SRC("node", {
-        orderWith: "crudish, softDeletable",
+        orderWith: "crud, softDeletable",
         body: "if let x = Orders.find(ByCode(code)) ignoring softDeletable { return x } else { notFound }",
       }),
     );

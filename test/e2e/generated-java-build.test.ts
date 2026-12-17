@@ -190,7 +190,7 @@ const FIXTURES: Array<[string, string]> = [
   // record (cross-package) and emit the `to<Vo>` mapper; `threshold: 0`
   // promotes to `new BigDecimal("0")` rather than a raw `int 0`.
   ["test/e2e/fixtures/java-build/workflow-vo-param.ddd", "wallet_api"],
-  // M-T5.10 handler-param rewrite: `with scaffoldHandlers` synthesises explicit
+  // M-T5.10 handler-param rewrite: `with handlers` synthesises explicit
   // commandHandler/queryHandlers taking a single `command`/`query` record param.
   // The Java `@Service handle(...)` FLATTENS the record's fields (byte-identical
   // to the flat-param form) and `cmd.<field>` reads the flat param; a read

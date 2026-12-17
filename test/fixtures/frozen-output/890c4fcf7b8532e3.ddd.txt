@@ -1,8 +1,8 @@
 
 system KwSys {
   subdomain Words {
-    context Hostile with scaffoldHandlers {
-      aggregate Kw with crudish {
+    context Hostile with handlers {
+      aggregate Kw with crud {
         after: int
         end: int
         fn: string
@@ -57,8 +57,8 @@ system KwSys {
         }
       }
     }
-    context Caller with scaffoldHandlers {
-      aggregate Note with crudish {
+    context Caller with handlers {
+      aggregate Note with crud {
         text: string
       }
       repository Notes for Note { }
@@ -70,7 +70,7 @@ system KwSys {
       }
     }
   }
-  api HostileApi with scaffoldApi(of: Words) {
+  api HostileApi with routes(of: Words) {
     route POST "/shift" -> Hostile.DoShift
     route GET "/span/{end}/{after}" -> Hostile.Span
   }

@@ -15,15 +15,15 @@
 
 system PagedUiSystem {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Widget with crudish {
+    context Catalog with handlers {
+      aggregate Widget with crud {
         name: string
         rank: int
       }
     }
   }
 
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi with routes(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
 

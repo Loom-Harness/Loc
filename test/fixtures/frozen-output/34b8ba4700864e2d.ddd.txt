@@ -1,10 +1,10 @@
 
   system S {
-    subdomain M { context C with scaffoldHandlers {
-      aggregate Order with crudish { customer: string  derived display: string = this.customer }
+    subdomain M { context C with handlers {
+      aggregate Order with crud { customer: string  derived display: string = this.customer }
       repository Orders for Order { }
     } }
-    api A with scaffoldApi(of: M)
+    api A with routes(of: M)
     ui WebApp {
       framework: vue
       page OrderAdmin {

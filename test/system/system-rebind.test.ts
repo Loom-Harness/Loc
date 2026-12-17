@@ -47,7 +47,7 @@ describe("System builder — rebind a construct's reference", () => {
 
   it("rebinds an api's source module", () => {
     const out = rebindReference(acme, "api", "CustomerMgmtApi", "Sales");
-    expect(out).toMatch(/api CustomerMgmtApi with scaffoldApi\(of: Sales\)/);
+    expect(out).toMatch(/api CustomerMgmtApi with routes\(of: Sales\)/);
   });
 
   it("reports the current target and the candidate set", () => {

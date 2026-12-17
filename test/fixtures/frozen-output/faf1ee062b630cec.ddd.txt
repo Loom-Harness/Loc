@@ -1,9 +1,9 @@
 
 system Shop {
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi with routes(of: Sales)
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales with handlers {
+      aggregate Order with crud {
         status: string
         function isMutable(): bool = true
         operation confirm() { precondition isMutable()  status := "Confirmed" }

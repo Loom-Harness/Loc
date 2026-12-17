@@ -131,7 +131,7 @@ system S {
     const { diagnostics } = await parseString(`
 system S {
   subdomain D { context C {
-    aggregate Order with crudish { code: string }
+    aggregate Order with crud { code: string }
     repository Orders for Order { }
     queryHandler Code(note: string?): string {
       match note {
@@ -152,7 +152,7 @@ system S {
     const { diagnostics } = await parseString(`
 system S {
   subdomain D { context C {
-    aggregate Order with crudish { code: string }
+    aggregate Order with crud { code: string }
     repository Orders for Order { }
     workflow W {
       create(note: string?): string {

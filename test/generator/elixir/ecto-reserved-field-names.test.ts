@@ -31,16 +31,16 @@ function system(body: string, platform = "elixir", contextExtras = ""): string {
   return `
 system E {
   subdomain D {
-    context Ec with scaffoldHandlers {
+    context Ec with handlers {
       ${contextExtras}
-      aggregate Thing with crudish {
+      aggregate Thing with crud {
         ${body}
         label: string
       }
       repository Things for Thing { }
     }
   }
-  api EcApi with scaffoldApi(of: D)
+  api EcApi with routes(of: D)
   storage pg { type: postgres }
   resource ecState { for: Ec, kind: state, use: pg }
   deployable api {

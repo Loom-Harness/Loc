@@ -1,8 +1,8 @@
 
 system Catalog {
   subdomain Core {
-    context Shop with scaffoldHandlers, scaffoldPaged(of: OrdersOver), scaffoldGet(of: ByCustomer) {
-      aggregate Order with crudish {
+    context Shop with handlers, pagedHandler(of: OrdersOver), getHandler(of: ByCustomer) {
+      aggregate Order with crud {
         customerId: string
         total: int
       }
@@ -12,7 +12,7 @@ system Catalog {
       queryHandler Sum(leftValue: int, rightValue: int, note: string?): int { return leftValue + rightValue }
     }
   }
-  api CatalogApi with scaffoldApi(of: Core), scaffoldPagedApi(of: OrdersOver), scaffoldGetApi(of: ByCustomer) {
+  api CatalogApi with routes(of: Core), pagedRoute(of: OrdersOver), getRoute(of: ByCustomer) {
     route GET "/sum/{leftValue}" -> Shop.Sum
   }
   storage pg { type: postgres }

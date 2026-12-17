@@ -26,7 +26,7 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 const DOMAIN = `
-    aggregate Snippet with crudish { title: string }
+    aggregate Snippet with crud { title: string }
     repository Snippets for Snippet { }`;
 
 /** One system, four frontends over one backend — so a single generate covers
@@ -34,9 +34,9 @@ const DOMAIN = `
 function sys(homeBody: string): string {
   return `
 system CbDemo {
-  subdomain Docs { context Snippets with scaffoldHandlers {${DOMAIN}
+  subdomain Docs { context Snippets with handlers {${DOMAIN}
   } }
-  api SnippetsApi with scaffoldApi(of: Docs)
+  api SnippetsApi with routes(of: Docs)
 ${[
   ["WebApp", ""],
   ["WebVue", "framework: vue"],

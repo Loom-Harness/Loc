@@ -1,4 +1,4 @@
-// The read gate on the projections `scaffoldDashboard` emits.
+// The read gate on the projections `dashboard` emits.
 //
 // A dashboard totals row discloses the aggregate's data — its row count and the
 // sum of every numeric column — so it must be guarded exactly like the rows it
@@ -31,7 +31,7 @@ const SYSTEM = (
 system Shop {
   user { role: string }
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldDashboard {
+    context Orders with handlers, dashboard {
       aggregate Order {
         code: string
         total: money
@@ -41,7 +41,7 @@ system Shop {
       ${opts.policy ?? POLICY}${opts.extra ?? ""}
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   auth { enforcement: ${opts.enforcement ?? "denyByDefault"} oidc { issuer: "https://issuer.example", clientId: "web" } }
@@ -70,7 +70,7 @@ async function denyDiags(src: string): Promise<Array<{ source: string; message: 
     .filter((d) => d.source.startsWith("projection/"));
 }
 
-describe("scaffoldDashboard — projections inherit the aggregate's read gate", () => {
+describe("dashboard — projections inherit the aggregate's read gate", () => {
   it("copies the policy read gate onto the totals and per-day projections", async () => {
     for (const enforcement of ["denyByDefault", "opt"]) {
       const { loom } = await analyse(SYSTEM({ enforcement }));
@@ -108,7 +108,7 @@ describe("scaffoldDashboard — projections inherit the aggregate's read gate", 
       "projection/OrderTotals",
       "projection/OrderPerDay",
     ]);
-    expect(diags[0]!.message).toContain("`with scaffoldDashboard`");
+    expect(diags[0]!.message).toContain("`with dashboard`");
     expect(diags[0]!.message).toContain("policy { read Order requires <expr> }");
   });
 

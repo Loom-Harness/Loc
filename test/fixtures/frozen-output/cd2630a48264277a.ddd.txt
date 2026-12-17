@@ -4,7 +4,7 @@
 // (`src/generator/_frontend/form-spec.ts`) classifies: scalars, money, date and
 // datetime, a file, an enum, a required and an optional reference, a required
 // and an OPTIONAL value object, and arrays of scalars, enums, references and
-// value objects.  Its crudish `update` is a record-prefilled update form.
+// value objects.  Its crud `update` is a record-prefilled update form.
 // `Account` is event-sourced: its create form is its `create` action's params.
 // `Meter` is typed into: unparsable text is refused in its field, parsable text
 // is sent as typed, and a blank optional number or amount is sent absent.
@@ -26,7 +26,7 @@ system FormSpecUi {
   user { id: string  region: string }
 
   subdomain Cover {
-    context Cover with scaffoldHandlers {
+    context Cover with handlers {
       enum Usage { Private, Commercial }
       enum Peril { Fire, Flood, Theft }
 
@@ -50,12 +50,12 @@ system FormSpecUi {
         waived: bool
       }
 
-      aggregate Provider with crudish {
+      aggregate Provider with crud {
         name: string
         derived display: string = name
       }
 
-      aggregate Policy with crudish {
+      aggregate Policy with crud {
         holder: string
         region: string?
         priority: int
@@ -121,7 +121,7 @@ system FormSpecUi {
       // `{ label: "", count: 0, amount: "0" }` and the server decides.  The
       // form opens with `countedAt` and `countedIn` pre-filled and editable,
       // and sends both as shown.
-      aggregate Tally with auditable, crudish {
+      aggregate Tally with auditable, crud {
         label: string
         count: int
         amount: money
@@ -132,7 +132,7 @@ system FormSpecUi {
 
       // A required reference with nothing picked holds the submit: an
       // untouched create form never reaches the server.
-      aggregate Claim with crudish {
+      aggregate Claim with crud {
         note: string
         provider: Provider id
       }
@@ -142,7 +142,7 @@ system FormSpecUi {
       // reading of `12abc` and a fee of `abc` hold the create, `42` and
       // `120.50` are what the server receives.  An optional number or amount
       // cleared in the update dialog is sent absent (P-UI-6).
-      aggregate Meter with crudish {
+      aggregate Meter with crud {
         reading: int
         fee: money
         rate: decimal?
@@ -152,7 +152,7 @@ system FormSpecUi {
       repository Meters for Meter { }
 
       // A rule judges a required field's blank: `""` is a value, and too short.
-      aggregate Badge with crudish {
+      aggregate Badge with crud {
         code: string
         invariant code.length >= 2
       }
@@ -195,7 +195,7 @@ system FormSpecUi {
       repository Locks for Lock { }
     }
   }
-  api CoverApi with scaffoldApi(of: Cover)
+  api CoverApi with routes(of: Cover)
 
   ui WebApp with scaffold(subdomains: [Cover]) {
     framework: angular

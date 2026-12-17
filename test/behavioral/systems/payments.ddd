@@ -15,7 +15,7 @@
 system Payments {
 
   subdomain Wallet {
-    context Wallet with scaffoldHandlers {
+    context Wallet with handlers {
 
       enum CardNetwork { Visa, Mastercard, Amex }
 
@@ -29,14 +29,14 @@ system Payments {
         derived display: string = holderName
       }
 
-      aggregate CreditCard extends PaymentMethod with crudish {
+      aggregate CreditCard extends PaymentMethod with crud {
         network: CardNetwork
         expiryMonth: int
         expiryYear: int
         invariant expiryMonth >= 1 && expiryMonth <= 12
       }
 
-      aggregate BankAccount extends PaymentMethod with crudish {
+      aggregate BankAccount extends PaymentMethod with crud {
         routingNumber: string
         invariant routingNumber.length > 0
       }
@@ -51,7 +51,7 @@ system Payments {
     }
   }
 
-  api WalletApi with scaffoldApi(of: Wallet) {
+  api WalletApi with routes(of: Wallet) {
     route GET "/credit_cards/by_network/{network}" -> Wallet.ListCreditCardsByNetwork
   }
 

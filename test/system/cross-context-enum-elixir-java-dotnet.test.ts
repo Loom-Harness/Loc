@@ -26,11 +26,11 @@ system R {
   subdomain S {
     context A {
       published enum Kind { Fire, Theft }
-      aggregate Pol with crudish { name: string derived display: string = name }
+      aggregate Pol with crud { name: string derived display: string = name }
       repository Pols for Pol { }
     }
     context B {
-      aggregate Clm with crudish {
+      aggregate Clm with crud {
         kind: A.Kind
         title: string
         derived display: string = title

@@ -1,27 +1,27 @@
-// The twin of `tph` spelled with `scaffoldHandlers` + `scaffoldApi(of:)`: every
+// The twin of `tph` spelled with `handlers` + `routes(of:)`: every
 // write reaches the shared discriminated table through a scaffolded handler.
 // The create handler's factory-let `Car.create(…)` passes the abstract base's
 // fields with the concrete's own, so the insert carries `name` / `capacity`
 // exactly as the derived create route's does.
 system TPHScaffolded {
   subdomain D {
-    context Fleet with scaffoldHandlers {
+    context Fleet with handlers {
       abstract aggregate Vehicle {
         name: string
         capacity: int
       }
-      aggregate Car extends Vehicle with crudish {
+      aggregate Car extends Vehicle with crud {
         doors: int
         operation refit(d: int) { doors := d }
       }
-      aggregate Truck extends Vehicle with crudish {
+      aggregate Truck extends Vehicle with crud {
         payloadKg: int
       }
       repository Cars for Car { }
       repository Trucks for Truck { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary }
   deployable d {

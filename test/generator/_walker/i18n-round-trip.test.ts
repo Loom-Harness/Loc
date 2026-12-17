@@ -256,18 +256,18 @@ function uiBlock(t: FrontendTarget, menu: MenuShape): string {
 }
 
 const DOMAIN = `
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi with routes(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat with handlers {
       enum Status { Active, Retired }
-      aggregate Product with crudish {
+      aggregate Product with crud {
         name: string
         status: Status
         price: money
         derived display: string = name
         operation retire() { status := Retired }
       }
-      aggregate Review with crudish {
+      aggregate Review with crud {
         product: Product id
         body: string
       }
@@ -882,7 +882,7 @@ system Helpdesk {
   user { id: string  role: string }
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
+    context Tickets with handlers {
       aggregate Ticket { subject: string }
       repository Tickets for Ticket
       policy { read Ticket requires true }
@@ -890,7 +890,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi with routes(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: ${t.framework}
@@ -940,7 +940,7 @@ const JS_FRONTENDS = FRONTENDS.filter((t) =>
 
 const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string => `
   system Clinic {
-    subdomain S { context C with scaffoldHandlers {
+    subdomain S { context C with handlers {
       aggregate Appt {
         status: string
         qty: int
@@ -950,7 +950,7 @@ const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string => `
       }
       repository Appts for Appt { }
     } }
-    api A with scaffoldApi(of: S)
+    api A with routes(of: S)
     storage db { type: postgres }
     resource st { for: C, kind: state, use: db }
     ui W {
@@ -1039,7 +1039,7 @@ const RULES = {
 const backendSystem = (platform: string): string => `
   system S {
     subdomain Sales {
-      context Cat with scaffoldHandlers {
+      context Cat with handlers {
         aggregate Product {
           sku: string check ${RULES.check}: sku.length > 0
           name: string
@@ -1057,7 +1057,7 @@ const backendSystem = (platform: string): string => `
         repository Products for Product { }
       }
     }
-    api CatApi with scaffoldApi(of: Sales)
+    api CatApi with routes(of: Sales)
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
     deployable api { platform: ${platformSource(platform)} contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
@@ -1118,7 +1118,7 @@ const provSystem = (framework: string): string => `
   system ProvDemo {
     subdomain Ordering {
       context Ordering {
-        aggregate Order with crudish {
+        aggregate Order with crud {
           reference: string
           total: int provenanced
           derived display: string = reference

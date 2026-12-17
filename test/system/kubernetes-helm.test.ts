@@ -20,14 +20,14 @@ async function filesFor(src: string, emitKubernetes: boolean): Promise<Map<strin
 const SRC = `
 system Shop {
   subdomain Catalog {
-    context Products with scaffoldHandlers {
+    context Products with handlers {
       aggregate Product { name: string  price: int }
       repository Products for Product { }
     }
   }
   storage primary { type: postgres }
   resource st { for: Products, kind: state, use: primary }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi with routes(of: Catalog)
   ui Storefront with scaffold(subdomains: [Catalog]) { }
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
   deployable web { platform: web design: mantine targets: api ui: Storefront port: 3000 }
@@ -134,14 +134,14 @@ describe("kubernetes / helm emitter", () => {
 const JAVA_SRC = `
 system Shop {
   subdomain Catalog {
-    context Products with scaffoldHandlers {
+    context Products with handlers {
       aggregate Product { name: string  price: int }
       repository Products for Product { }
     }
   }
   storage primary { type: postgres }
   resource st { for: Products, kind: state, use: primary }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi with routes(of: Catalog)
   deployable api { platform: java contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
 }`;
 
@@ -188,7 +188,7 @@ const BROKER_SRC = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order with crud {
         customerId: string
         status: string
         operation place() {
@@ -208,7 +208,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish {
+      aggregate Shipment with crud {
         orderRef: Orders.Order id unchecked
         status: string
       }
@@ -341,12 +341,12 @@ describe("kubernetes / helm — deploy-tier wiring", () => {
 describe("kubernetes / helm — inMemory by-id cache", () => {
   const cached = (storageType: string) => `
 system Shop {
-  subdomain Catalog { context Products with scaffoldHandlers { aggregate Product with crudish { name: string } } }
+  subdomain Catalog { context Products with handlers { aggregate Product with crud { name: string } } }
   storage primary { type: postgres }
   storage hot { type: ${storageType} }
   resource st { for: Products, kind: state, use: primary }
   resource pc { for: Products, kind: cache, use: hot }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi with routes(of: Catalog)
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st, pc] port: 8080 }
 }`;
 

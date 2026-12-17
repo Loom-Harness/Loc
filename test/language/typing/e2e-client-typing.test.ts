@@ -26,13 +26,13 @@ async function typeOfText(src: string, text: string): Promise<string> {
 
 const sys = (body: string) => `system S {
   subdomain D {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
       enum Status { Open, Closed }
       valueObject Address { city: string  zip: string }
       error Unsettled { code: string }
-      aggregate Customer with crudish { name: string }
-      aggregate WorkOrder with crudish { ref: string }
-      aggregate Order with crudish {
+      aggregate Customer with crud { name: string }
+      aggregate WorkOrder with crud { ref: string }
+      aggregate Order with crud {
         code: string
         total: money
         shipTo: Address?
@@ -54,7 +54,7 @@ const sys = (body: string) => `system S {
       queryHandler ByCode(code: string): Order { let o = Orders.get(code)  return o }
     }
   }
-  api A with scaffoldApi(of: D) { route GET "/by-code/{code}" -> Sales.ByCode }
+  api A with routes(of: D) { route GET "/by-code/{code}" -> Sales.ByCode }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: node contexts: [Sales] dataSources: [st] serves: A port: 3000 }
@@ -136,7 +136,7 @@ describe("the e2e api client's request bodies, typed as what the client sends", 
   });
 
   it("a route a macro splices (an unlinked context reference) still resolves", async () => {
-    // `scaffoldGetApi` splices the `route … -> Shop.<Handler>` binding; a
+    // `getRoute` splices the `route … -> Shop.<Handler>` binding; a
     // macro-built reference is never linked.
     const src = readFileSync("test/fixtures/corpus/scaffold-get-find.ddd", "utf8").replace(
       "__PLATFORM__",
@@ -189,16 +189,16 @@ describe("the e2e ui client, typed from the page objects it drives", () => {
 describe("the rest of the e2e api client's surface", () => {
   const audited = (body: string) =>
     sys(body)
-      .replace("aggregate Customer with crudish {", "aggregate Customer with crudish, audited {")
+      .replace("aggregate Customer with crud {", "aggregate Customer with crud, audited {")
       .replace(
-        "aggregate Order with crudish {",
-        "aggregate Order with crudish {\n        tally: int provenanced = 0",
+        "aggregate Order with crud {",
+        "aggregate Order with crud {\n        tally: int provenanced = 0",
       );
 
   it("a routed handler answers even when its context slugs like an aggregate", async () => {
     const src = sys(`let r = api.sales.byCode("A")  let c = r.code`).replace(
       "context Sales {",
-      "context Sales {\n      aggregate Sale with crudish { n: int }\n      repository SalesRepo for Sale",
+      "context Sales {\n      aggregate Sale with crud { n: int }\n      repository SalesRepo for Sale",
     );
     expect(await typeOfText(src, "r.code")).toBe("p:string");
   });
@@ -252,8 +252,8 @@ describe("the rest of the e2e api client's surface", () => {
 describe("e2e request bodies the client sends positionally or through a named create", () => {
   it("an event-sourced aggregate's create body is its first (named) create's record", async () => {
     const src = sys(`let a = api.ledgers.create({ owner: "alice" })`).replace(
-      "context Sales with scaffoldHandlers {",
-      `context Sales with scaffoldHandlers {
+      "context Sales with handlers {",
+      `context Sales with handlers {
       event Opened { ledger: Ledger id  owner: string }
       aggregate Ledger persistedAs: eventLog {
         owner: string

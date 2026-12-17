@@ -31,10 +31,10 @@ system R {
   user { id: guid  tenantId: string }
   ${tenancy ? "tenancy by user.tenantId of Org" : ""}
   subdomain S {
-    context C with scaffoldHandlers {
+    context C with handlers {
       event Paid { acct: Acct id, amount: int }
-      aggregate Org with crudish { name: string }
-      aggregate Acct with ${tenancy ? "tenantOwned, " : ""}crudish {
+      aggregate Org with crud { name: string }
+      aggregate Acct with ${tenancy ? "tenantOwned, " : ""}crud {
         owner: string
         operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
       }
@@ -49,7 +49,7 @@ system R {
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
@@ -68,11 +68,11 @@ system F3 {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with tenantOwned, softDeletable, crudish { code: string  total: int }
+    context Orders with handlers {
+      aggregate Order with tenantOwned, softDeletable, crud { code: string  total: int }
       repository Orders for Order { }
     }
-    context Reports with scaffoldHandlers {
+    context Reports with handlers {
       projection Volume {
         n: int
         from Order as o
@@ -80,12 +80,12 @@ system F3 {
         select n = count()
       }
     }
-    context Accounts with scaffoldHandlers {
-      aggregate Organization with crudish { name: string }
+    context Accounts with handlers {
+      aggregate Organization with crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage primary { type: postgres }
   resource oState { for: Orders, kind: state, use: primary }
   resource aState { for: Accounts, kind: state, use: primary }

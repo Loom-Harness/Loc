@@ -17,26 +17,26 @@
 system SalesAdminApp {
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer with crudish {
+      aggregate Customer with crud {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
         derived display: string = name
       }
 
-      aggregate Product with crudish {
+      aggregate Product with crud {
         sku: string check skuIsRequired: sku.trim().length > 0
         price: Money
         derived display: string = sku
       }
 
-      aggregate Order with crudish {
+      aggregate Order with crud {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -82,7 +82,7 @@ system SalesAdminApp {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
 
   ui SalesAdmin with scaffold(aggregates: [Customer, Product], workflows: [placeOrder]) {
     api Sales: SalesApi

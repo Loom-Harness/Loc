@@ -39,7 +39,7 @@ record. They are **not** admissible as a stored aggregate field type.
 ### `<Agg>Response` — the read record
 
 Every exposed aggregate and entity part has a declared `response
-<Agg>Response` record (spliced by `scaffoldHandlers`, or written by
+<Agg>Response` record (spliced by `handlers`, or written by
 hand): its read contract. Every backend's response
 DTO and serializer render its rows — `id`, then the record's fields in order —
 so the JSON an aggregate takes on the network is identical across Hono, .NET,
@@ -51,14 +51,14 @@ carrier argument projects through when it names an aggregate.
 
 What a route accepts is a declared `command` / `query` record too:
 `Create<Agg>Command` for each `create`, `<Op><Agg>Command` for each public
-operation, `Get<Agg>ByIdQuery` for the by-id read (spliced by `scaffoldHandlers`
+operation, `Get<Agg>ByIdQuery` for the by-id read (spliced by `handlers`
 beside the response record, or written by hand). The reference OpenAPI document
 (`contracts/<deployable>.openapi.json`) carries every one as a request schema, with
 a `<Workflow>Command` entry for each command-started workflow built from its
 `create` parameters. So
 
 ```
-aggregate Order with crudish {
+aggregate Order with crud {
   label: string
   qty: int
   note: string?

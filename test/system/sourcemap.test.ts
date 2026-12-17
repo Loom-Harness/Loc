@@ -45,7 +45,7 @@ const AGGREGATE_NAMES = ["Order", "Product"];
 const HEAD = `
 system SourceMapDemo {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       valueObject Cost {
         amount: int
         currency: string
@@ -148,7 +148,7 @@ system SourceMapDemo {
 
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   ui SalesUi with scaffold(subdomains: [Sales]) { }
 `;
 

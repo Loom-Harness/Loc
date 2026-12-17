@@ -11,7 +11,7 @@
 // refusal fixtures do not live in `test/fixtures/corpus/`.
 system ForPlacement {
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop with handlers {
       aggregate Order {
         code: string
         notes: string[]
@@ -22,7 +22,7 @@ system ForPlacement {
       repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 4000 }

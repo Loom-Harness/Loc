@@ -13,7 +13,7 @@ const model = (body: string) => `
     user { id: string  role: string }
     subdomain D {
       context C {
-        aggregate Job with crudish { title: string  operation touch() { title := title } }
+        aggregate Job with crud { title: string  operation touch() { title := title } }
         repository Jobs for Job { }
         workflow W {
           create(job: Job id) {

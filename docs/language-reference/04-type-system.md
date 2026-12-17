@@ -877,7 +877,7 @@ return httpCtx.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
 
 ```ddd
 context Sales {
-  aggregate Order with crudish { ref: string }
+  aggregate Order with crud { ref: string }
   repository Orders for Order { }
   criterion ByRef(ref: string) of Order = this.ref == ref
   queryHandler OrderByRef(ref: string): Order? {

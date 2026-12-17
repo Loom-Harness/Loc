@@ -205,7 +205,7 @@ export const messages = {
   "loom.ui-api-param-duplicate": (p: { name: unknown; param: unknown }) =>
     `ui '${p.name}' declares api parameter '${p.param}' more than once.`,
   "loom.ui-api-unknown": (p: { name: unknown; apiName: unknown }) =>
-    `ui '${p.name}' references undeclared api '${p.apiName}'. Declare it at system scope as 'api ${p.apiName} with scaffoldApi(of: <Subdomain>)'.`,
+    `ui '${p.name}' references undeclared api '${p.apiName}'. Declare it at system scope as 'api ${p.apiName} with routes(of: <Subdomain>)'.`,
   // The ui's api and channel parameters share ONE namespace, so this fires for
   // a channel param colliding with either kind — hence "parameter", not
   // "channel parameter".
@@ -559,7 +559,7 @@ export const messages = {
     `but deployable '${p.deployable}' renders this page with ${p.framework}, which reaches the ` +
     `read over HTTP, and its backend serves no \`GET\` route for that handler.  The find has ` +
     `no route of its own, so the client would call a path that ` +
-    `404s.  Expose it: add \`scaffoldPagedApi(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
+    `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
   "loom.ui-read-unresolved#unbound": (p: {

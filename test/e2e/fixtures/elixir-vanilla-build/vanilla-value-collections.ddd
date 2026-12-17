@@ -9,8 +9,8 @@
 // enforced on BOTH the single VO (`validate_vo`) and every array element.
 system Billing {
   subdomain Sales {
-    context Invoicing with scaffoldHandlers {
-      aggregate Invoice with crudish {
+    context Invoicing with handlers {
+      aggregate Invoice with crud {
         reference: string
         total: Money
         lineItems: Money[]
@@ -19,7 +19,7 @@ system Billing {
       repository Invoices for Invoice { }
     }
   }
-  api InvoicingApi with scaffoldApi(of: Sales)
+  api InvoicingApi with routes(of: Sales)
   storage primary { type: postgres }
   resource invoicingState { for: Invoicing, kind: state, use: primary }
   deployable api {

@@ -1,7 +1,7 @@
 
 system Probe {
   subdomain O {
-    context O with scaffoldHandlers {
+    context O with handlers {
       aggregate Order {
         name: string
         region: string
@@ -29,7 +29,7 @@ system Probe {
       retrieval Reified(offset: string) of Order = InReg(offset)
     }
   }
-  api A with scaffoldApi(of: O)
+  api A with routes(of: O)
   storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
   deployable d { platform: java  contexts: [O]  serves: A  dataSources: [oState]  port: 8080 }

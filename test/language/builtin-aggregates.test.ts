@@ -19,8 +19,8 @@ const system = (
 ) => `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Order with crudish { n: string  operation place() { emit Placed { order: id } } }
+    context C with handlers {
+      aggregate Order with crud { n: string  operation place() { emit Placed { order: id } } }
       repository Orders for Order { }
       event Placed { order: Order id }
       channel L { carries: Placed  delivery: queue  retention: ${opts.durable === false ? "ephemeral" : "work"} }
@@ -28,7 +28,7 @@ system S {
     }
   }
   ${opts.top ?? ""}
-  api A with scaffoldApi(of: M)
+  api A with routes(of: M)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(opts.platform ?? "node")} contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -92,14 +92,14 @@ describe("built-in aggregates", () => {
     // channel of its own.  Only node's output names the built-in.
     const src = system({
       top: `subdomain N {
-    context E with scaffoldHandlers {
-      aggregate Ticket with crudish { n: string  operation open() { emit Opened { ticket: id } } }
+    context E with handlers {
+      aggregate Ticket with crud { n: string  operation open() { emit Opened { ticket: id } } }
       repository Tickets for Ticket { }
       event Opened { ticket: Ticket id }
       channel K { carries: Opened  delivery: queue  retention: work }
     }
   }
-  api B with scaffoldApi(of: N)
+  api B with routes(of: N)
   resource et { for: E, kind: state, use: pg }
   deployable e { platform: elixir design: coreComponents contexts: [E] dataSources: [et] serves: B port: 4001 }`,
     });

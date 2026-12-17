@@ -626,7 +626,7 @@ export class DddValidator {
             apiNamesSeen.set(api.name, api);
           }
           // `from <Subdomain>` is not part of the language: a whole-subdomain
-          // api is `with scaffoldApi(of: S)`.  The keyword still parses so the
+          // api is `with routes(of: S)`.  The keyword still parses so the
           // refusal can name the rewrite.
           if (api.source) {
             accept(

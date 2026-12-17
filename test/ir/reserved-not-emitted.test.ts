@@ -27,13 +27,13 @@ const CODE = "loom.reserved-not-emitted";
 const sys = (storageClause: string, timerClause: string, extra = "") => `
 system Reaping {
   subdomain Ops {
-    context Sweeps with scaffoldHandlers {
+    context Sweeps with handlers {
       event SweepTick { at: datetime }
-      aggregate Job with crudish { name: string }
+      aggregate Job with crud { name: string }
       repository Jobs for Job { }
     }
   }
-  api Api with scaffoldApi(of: Ops)
+  api Api with routes(of: Ops)
   storage pg { type: postgres${storageClause} }
   resource st { for: Sweeps, kind: state, use: pg }
   deployable d {

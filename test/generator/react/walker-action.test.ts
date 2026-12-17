@@ -14,7 +14,7 @@ const buildAndGenerate = generateSystemFiles;
 const SRC = `
   system S {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales with handlers {
         aggregate Order {
           customerId: string
           derived display: string = customerId
@@ -24,7 +24,7 @@ const SRC = `
         repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     ui WebApp with scaffold(aggregates: [Order]) {
       api Sales: SalesApi
       component OrderPanel(order: Order) {

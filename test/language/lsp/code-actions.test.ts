@@ -103,7 +103,7 @@ describe("DddCodeActionProvider quick fixes (via the fix-hint registry)", () => 
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api ShopApi with scaffoldApi(of: Orders)
+  api ShopApi with routes(of: Orders)
   ui Admin {
     area Back {
       page AdminBoard {

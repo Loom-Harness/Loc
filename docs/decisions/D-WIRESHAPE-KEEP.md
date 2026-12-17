@@ -24,11 +24,11 @@ direction, and what does its first slice cost?
    `src/ir/enrich/wire-projection.ts`, which is what "derive, don't stamp"
    asks for — not readers of a denormalised field. The spun-off item's premise
    is stale.
-2. **The records do not exist for any shipped model.** `with scaffoldHandlers`
+2. **The records do not exist for any shipped model.** `with handlers`
    is the only thing that splices them, and exactly five tracked `.ddd` files
    use it — the per-backend `scaffold-handlers` compile fixtures. All 79 corpus
    fixtures, every `examples/*.ddd` and every playground example use
-   `api X with scaffoldApi(of: Subdomain)`, which splices none: **0 of 117 corpus aggregates
+   `api X with routes(of: Subdomain)`, which splices none: **0 of 117 corpus aggregates
    carry an `<Agg>Response` record.** "Move a consumer onto the records" is
    therefore not a refactor for the shipping paths; it is gated on proposal
    step 4 (rewriting the implicit `api … from …` derivation to expand through
@@ -68,7 +68,7 @@ defect further, and it cannot be done byte-identically in any case.
 
 **Re-open it when** the record layer reproduces the derived shape for every
 corpus node (M-T5.40 rows A1/A2/B3/C closed) **and** the implicit
-`api … from …` form expands through `scaffoldHandlers`, so the records exist
+`api … from …` form expands through `handlers`, so the records exist
 for the paths that actually ship. Until both hold, retirement trades a pure
 function for a source of truth that is absent 100 % of the time and wrong 20 %
 of the rest.
@@ -79,8 +79,8 @@ of the rest.
   remain are the representational `<Part>Response` naming (B1, B2), which
   every emitter un-suffixes.
 - **Records exist for every shipped context.** Every context exposed by an
-  `with scaffoldHandlers` or by a deployable's `contexts: [...]`
-  now carries the `scaffoldHandlers` contract records. The census reads the
+  `with handlers` or by a deployable's `contexts: [...]`
+  now carries the `handlers` contract records. The census reads the
   corpus as written and finds no uncontracted node.
 
 One gap is still open, and the census pins it exactly: a record field cannot

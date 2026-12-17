@@ -1,8 +1,8 @@
 
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering with handlers {
+      aggregate Order with crud {
         qty: int
         unitPrice: int
         derived subtotal: int = qty * unitPrice
@@ -10,7 +10,7 @@ system Shop {
         derived label: string = "n=" + withTax
       }
       repository Orders for Order { }
-      aggregate Coupon with crudish {
+      aggregate Coupon with crud {
         code: string
         pct: int
         derived doubled: int = pct + pct
@@ -19,7 +19,7 @@ system Shop {
       repository Coupons for Coupon { }
     }
   }
-  api OrderingApi with scaffoldApi(of: Sales)
+  api OrderingApi with routes(of: Sales)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable api {

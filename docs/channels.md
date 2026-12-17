@@ -22,7 +22,7 @@ signed-off broker design:
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order with crud {
         customerId: string
         status: string
         operation place() {
@@ -38,7 +38,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish { orderRef: Orders.Order id  status: string }
+      aggregate Shipment with crud { orderRef: Orders.Order id  status: string }
       repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id

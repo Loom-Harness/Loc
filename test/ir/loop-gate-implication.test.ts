@@ -17,7 +17,7 @@ const sys = (members: string) => `
 system S {
   subdomain D { context C {
     enum Status { Open, Resolved, Closed }
-    aggregate Ticket with crudish {
+    aggregate Ticket with crud {
       status: Status immutable
       age: int
       operation close() when status == Resolved { status := Closed }

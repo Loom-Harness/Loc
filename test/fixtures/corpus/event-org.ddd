@@ -13,14 +13,14 @@ system EventOrg {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Billing with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Billing with handlers {
+      aggregate Org with crud {
         name: string
       }
-      aggregate Invoice with tenantOwned, crudish {
+      aggregate Invoice with tenantOwned, crud {
         number: string
       }
-      aggregate Plan crossTenant with crudish {
+      aggregate Plan crossTenant with crud {
         code: string
         operation note() {
           emit PlanNoted { plan: this.id }
@@ -40,7 +40,7 @@ system EventOrg {
       policy { write Org requires currentUser.role == "admin" }
     }
   }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi with routes(of: Core)
   storage primary { type: postgres }
   resource billingState { for: Billing, kind: state, use: primary }
   deployable d {

@@ -3,8 +3,8 @@
 // is 404 — and a later successful start creates it.
 system WorkflowFailedStart {
   subdomain Crm {
-    context Crm with scaffoldHandlers {
-      aggregate Customer with crudish {
+    context Crm with handlers {
+      aggregate Customer with crud {
         name: string
       }
       repository Customers for Customer { }
@@ -20,7 +20,7 @@ system WorkflowFailedStart {
     }
   }
 
-  api CrmApi with scaffoldApi(of: Crm)
+  api CrmApi with routes(of: Crm)
   storage pg { type: postgres }
   resource crmState { for: Crm, kind: state, use: pg }
   deployable d {

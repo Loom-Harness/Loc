@@ -6,8 +6,8 @@
 // durable relay into the consumer's saga row.
 system SagaDurableCrossContext {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Catalog with handlers {
+      aggregate Product with crud {
         sku: string
         operation record() {
           emit ProductLogged { product: id, at: now() }
@@ -31,9 +31,9 @@ system SagaDurableCrossContext {
     }
   }
   subdomain Admin {
-    context AdminFeed with scaffoldHandlers {
+    context AdminFeed with handlers {
       // Gives AdminFeed a data-source binding; its saga table is the subject.
-      aggregate Note with crudish { text: string }
+      aggregate Note with crud { text: string }
       repository Notes for Note { }
       workflow Feed {
         productId: Catalog.Product id
@@ -44,8 +44,8 @@ system SagaDurableCrossContext {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
-  api AdminApi with scaffoldApi(of: Admin)
+  api CatalogApi with routes(of: Catalog)
+  api AdminApi with routes(of: Admin)
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
   resource adminState { for: AdminFeed, kind: state, use: pg }

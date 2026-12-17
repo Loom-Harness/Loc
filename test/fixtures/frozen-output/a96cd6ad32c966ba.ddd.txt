@@ -1,7 +1,7 @@
 
 system RealtimeNgShop {
   subdomain Shipping {
-  context Fulfillment with scaffoldHandlers {
+  context Fulfillment with handlers {
     aggregate Order { customerId: string  status: string  total: int }
     repository Orders for Order { }
 
@@ -14,7 +14,7 @@ system RealtimeNgShop {
     }
   }
   }
-  api FulfillmentApi with scaffoldApi(of: Shipping)
+  api FulfillmentApi with routes(of: Shipping)
   ui WebApp {
     framework: angular
     api Fulfillment: FulfillmentApi

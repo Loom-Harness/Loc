@@ -13,7 +13,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const model = `
 system OrderingSystem {
   subdomain Ordering {
-    context Ordering with scaffoldHandlers {
+    context Ordering with handlers {
       aggregate Order {
         reference: string
         total: int provenanced
@@ -44,7 +44,7 @@ system OrderingSystem {
       }
     }
   }
-  api OrderingApi with scaffoldApi(of: Ordering)
+  api OrderingApi with routes(of: Ordering)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable d { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 4000 serves: OrderingApi }

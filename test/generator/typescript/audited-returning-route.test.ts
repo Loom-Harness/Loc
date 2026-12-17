@@ -26,9 +26,9 @@ function source(persistence?: string): string {
   const platform = persistence ? `node { persistence: ${persistence} }` : "node";
   return `system Depot {
   subdomain Ops {
-    context Yard with scaffoldHandlers {
+    context Yard with handlers {
       error NotFound { resource: string }
-      aggregate Parcel audited with crudish {
+      aggregate Parcel audited with crud {
         code: string
         weight: int = 0
         operation settle(fee: int): int or NotFound {
@@ -41,7 +41,7 @@ function source(persistence?: string): string {
     }
   }
 
-  api YardApi with scaffoldApi(of: Ops)
+  api YardApi with routes(of: Ops)
   storage primary { type: postgres }
   resource yardState { for: Yard, kind: state, use: primary }
 
@@ -82,7 +82,7 @@ function dispatchFn(dispatch: string, name: string): string {
   return dispatch.slice(start, end === -1 ? dispatch.length : end);
 }
 
-/** The emitted `settle` handler only — the file also carries the crudish
+/** The emitted `settle` handler only — the file also carries the crud
  *  create/update/destroy routes, and an assertion that matched anywhere in the
  *  file would pass on THEIR audit block while `settle` stayed void (the
  *  §63 shape: a check that never reaches the thing it names). */
@@ -151,9 +151,9 @@ describe("an audited operation that returns a value gets the returning route", (
       undefined,
       `system Depot {
   subdomain Ops {
-    context Yard with scaffoldHandlers {
+    context Yard with handlers {
       error NotFound { resource: string }
-      aggregate Parcel with crudish {
+      aggregate Parcel with crud {
         weight: int
         total: int provenanced
         operation retotal(n: int): int or NotFound {
@@ -165,7 +165,7 @@ describe("an audited operation that returns a value gets the returning route", (
     }
   }
 
-  api YardApi with scaffoldApi(of: Ops)
+  api YardApi with routes(of: Ops)
   storage primary { type: postgres }
   resource yardState { for: Yard, kind: state, use: primary }
 

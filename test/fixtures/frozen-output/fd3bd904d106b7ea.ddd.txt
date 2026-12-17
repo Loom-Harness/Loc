@@ -2,7 +2,7 @@
 system Acme {
   user { id: string  role: string }
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
       aggregate Customer {
         name: string
         status: string
@@ -12,7 +12,7 @@ system Acme {
       repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   ui SalesAdmin {
     api Sales: SalesApi
     page Detail {

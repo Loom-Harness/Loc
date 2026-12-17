@@ -20,7 +20,7 @@ const wrap = (seedBody: string) => `
   system S { subdomain M {
     context C {
       enum St { Draft, Done }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         sku: string
         qty: int
         status: St

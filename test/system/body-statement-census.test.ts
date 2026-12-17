@@ -237,13 +237,13 @@ function source(backend: Backend, pos: Position, bodies: readonly string[]): str
   return `
 system S {
   subdomain P {
-    context C with scaffoldHandlers {
+    context C with handlers {
       event OrderPlaced { order: Order id }
       event Noted { order: Order id }
       event Pinged { order: Order id }
       event Started { order: Order id }
       event Added { order: Order id, sku: string }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         status: string
         operation place() {
           status := "Placed"
@@ -269,7 +269,7 @@ ${copies("fulfil", fulfilHost)}
 ${copies("track", trackHost)}
     }
   }
-  api PA with scaffoldApi(of: P)
+  api PA with routes(of: P)
   storage pg { type: postgres }
   storage mailServer { type: smtp, config: { from: "no-reply@s.test" } }
   resource st { for: C, kind: state, use: pg }

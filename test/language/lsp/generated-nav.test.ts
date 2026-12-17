@@ -42,7 +42,7 @@ context Sales {
 const UI_SOURCE = `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate Order {
         status: string
       }
@@ -51,7 +51,7 @@ system Shop {
   }
   storage primary { type: postgres }
   resource salesState { for: Orders, kind: state, use: primary }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi with routes(of: Sales)
   ui WebApp {
     component StatusPill(label: string) {
       body: Badge { label }

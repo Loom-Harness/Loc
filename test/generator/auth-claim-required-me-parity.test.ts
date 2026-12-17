@@ -41,7 +41,7 @@ system Desk {
   }
   subdomain Support {
     context Agents {
-      aggregate Agent with crudish {
+      aggregate Agent with crud {
         name: string
       }
       repository Agents for Agent { }

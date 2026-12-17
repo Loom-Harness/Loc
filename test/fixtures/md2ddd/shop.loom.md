@@ -32,7 +32,7 @@ Orders owns the order lifecycle, from draft to confirmed.
 - `order: Order id`
 - `at: datetime`
 
-#### `aggregate Order with crudish`
+#### `aggregate Order with crud`
 
 An order collects lines and moves through its lifecycle.
 

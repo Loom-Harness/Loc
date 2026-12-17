@@ -67,8 +67,8 @@ function expectNoLiveInterpolation(line: string): void {
 // all on one elixir deployable.
 const HOSTILE = `system Hostile {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Catalog with handlers {
+      aggregate Product with crud {
         name: string
         stock: int
         note: string = "boot #{:erlang.halt(3)} end"
@@ -81,7 +81,7 @@ const HOSTILE = `system Hostile {
       repository Products for Product { }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi with routes(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d { platform: elixir design: coreComponents  contexts: [Catalog]  dataSources: [catalogState]  serves: CatalogApi  port: 4000 }
@@ -91,8 +91,8 @@ const HOSTILE = `system Hostile {
 // payload — the LiveView `handle_info` → `put_flash` path.
 const HOSTILE_TOAST = `system HostileToast {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders with handlers {
+      aggregate Order with crud {
         code: string
         status: string = "Draft"
         operation place() {
@@ -106,7 +106,7 @@ const HOSTILE_TOAST = `system HostileToast {
       channel Live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi with routes(of: Sales)
   ui Admin with scaffold(subdomains: [Sales]) {
     api Orders: OrdersApi
     channel Live: Orders.Live
@@ -133,21 +133,21 @@ const HOSTILE_TOAST = `system HostileToast {
 // aggregate fixture above never reaches.
 const HOSTILE_VO = `system HostileVo {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
+    context Catalog with handlers {
       valueObject Label {
         text: string
         weight: int
         invariant labelLength: text.length >= 3
         invariant weightNonNegative: weight >= 0
       }
-      aggregate Product with crudish {
+      aggregate Product with crud {
         name: string
         tag: Label
       }
       repository Products for Product { }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi with routes(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d { platform: elixir design: coreComponents  contexts: [Catalog]  dataSources: [catalogState]  serves: CatalogApi  port: 4000 }
@@ -157,15 +157,15 @@ const HOSTILE_VO = `system HostileVo {
 // handler guard whose flash carries the verbatim `.ddd` source of its predicate.
 const HOSTILE_PAGE = `system HostilePage {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Catalog with handlers {
+      aggregate Product with crud {
         name: string
         stock: int
       }
       repository Products for Product { }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi with routes(of: Catalog)
   ui Admin {
     api Catalog: CatalogApi
     page Home {
@@ -211,8 +211,8 @@ const HOSTILE_AUTH = `system HostileAuth {
     claims: { role: "realm_access#{:erlang.halt(9)}.roles" }
   }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tickets with handlers {
+      aggregate Ticket with crud {
         subject: string
         open: bool
         operation close() {
@@ -223,7 +223,7 @@ const HOSTILE_AUTH = `system HostileAuth {
       repository Tickets for Ticket { }
     }
   }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi with routes(of: Support)
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
   deployable d {

@@ -15,7 +15,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = `
   system Shop {
     subdomain Sales {
-      context Orders with scaffoldHandlers {
+      context Orders with handlers {
         aggregate Widget {
           name: string
         }
@@ -24,7 +24,7 @@ const SOURCE = `
     }
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi with routes(of: Sales)
     ui WebApp with scaffold(subdomains: [Sales]) {
       component StatusPill(label: string) {
         body: Stack { Badge { label } }

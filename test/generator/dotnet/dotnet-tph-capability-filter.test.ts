@@ -130,7 +130,7 @@ describe(".NET TPH × capability filter", () => {
         subdomain Registry {
           context Fleet {
             abstract aggregate Vehicle with softDeletable { name: string }
-            aggregate Car extends Vehicle with crudish { doors: int }
+            aggregate Car extends Vehicle with crud { doors: int }
             repository Cars for Car { }
           }
         }
@@ -159,8 +159,8 @@ describe(".NET TPH × capability filter", () => {
         subdomain Registry {
           context Fleet {
             abstract aggregate Vehicle { name: string }
-            aggregate Car extends Vehicle with softDeletable, crudish { doors: int }
-            aggregate Truck extends Vehicle with crudish { payloadKg: int }
+            aggregate Car extends Vehicle with softDeletable, crud { doors: int }
+            aggregate Truck extends Vehicle with crud { payloadKg: int }
             criterion WithDeleted of Car = this.doors >= 0
             repository Cars for Car
             repository Trucks for Truck

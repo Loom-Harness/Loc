@@ -15,7 +15,7 @@ import { parseString } from "../_helpers/index.js";
 const sys = (uiMembers: string, channelKnobs = "delivery: broadcast  retention: ephemeral") => `
 system Shop {
   subdomain Shipping {
-    context Fulfillment with scaffoldHandlers {
+    context Fulfillment with handlers {
       aggregate Order { status: string }
       repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
@@ -27,7 +27,7 @@ system Shop {
       workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
     }
   }
-  api FulfillmentApi with scaffoldApi(of: Shipping)
+  api FulfillmentApi with routes(of: Shipping)
   ui WebApp {
     api Fulfillment: FulfillmentApi
     ${uiMembers}

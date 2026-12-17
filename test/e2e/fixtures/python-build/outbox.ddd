@@ -9,7 +9,7 @@
 // but durable.
 system OutboxSys {
   subdomain Fulfillment {
-    context Fulfillment with scaffoldHandlers {
+    context Fulfillment with handlers {
       aggregate Order {
         customerId: string
         status: string
@@ -57,7 +57,7 @@ system OutboxSys {
     }
   }
 
-  api FulfillmentApi with scaffoldApi(of: Fulfillment)
+  api FulfillmentApi with routes(of: Fulfillment)
 
   storage pg { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: pg }

@@ -12,16 +12,16 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/g
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // `Secret` is READ-denied (invisible); `Account` is WRITE-denied (read-only).
-// Both `with crudish` so update/destroy command-loads (the writeScopeFilter seam)
+// Both `with crud` so update/destroy command-loads (the writeScopeFilter seam)
 // are emitted.
 const system = (platform: string) => `
   system Shop {
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Account with tenantOwned, crudish { balance: int }
-        aggregate Secret with tenantOwned, crudish { code: string }
+      context C with handlers {
+        aggregate Account with tenantOwned, crud { balance: int }
+        aggregate Secret with tenantOwned, crud { code: string }
         aggregate Org {
           name: string
           implements tenantRegistry
@@ -35,7 +35,7 @@ const system = (platform: string) => `
         }
       }
     }
-    api ShopApi with scaffoldApi(of: S)
+    api ShopApi with routes(of: S)
     storage primarySql { type: postgres }
     resource shopState { for: C, kind: state, use: primarySql }
     deployable api {
@@ -87,14 +87,14 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
       user { id: guid  tenantId: string }
       tenancy by user.tenantId of Org
       subdomain S {
-        context C with scaffoldHandlers {
+        context C with handlers {
           event Opened { ledger: Ledger id, owner: string }
-          aggregate Emb shape: embedded, with crudish, tenantOwned {
+          aggregate Emb shape: embedded, with crud, tenantOwned {
             code: string
             contains lines: Line[]
             entity Line { label: string }
           }
-          aggregate Doc shape: document, with crudish, tenantOwned { code: string }
+          aggregate Doc shape: document, with crud, tenantOwned { code: string }
           aggregate Ledger crossTenant persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -110,13 +110,13 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
             deny write on Ledger
           }
         }
-        context Registry with scaffoldHandlers {
-          aggregate Org with crudish { name: string  implements tenantRegistry }
+        context Registry with handlers {
+          aggregate Org with crud { name: string  implements tenantRegistry }
           repository Orgs for Org { }
           policy { write Org requires currentUser.isSystem }
         }
       }
-      api ShopApi with scaffoldApi(of: S)
+      api ShopApi with routes(of: S)
       storage primarySql { type: postgres }
       resource shopState { for: C, kind: state, use: primarySql }
       resource shopLog { for: C, kind: eventLog, use: primarySql }
@@ -221,9 +221,9 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
       user { id: guid  tenantId: string }
       tenancy by user.tenantId of Org
       subdomain S {
-        context C with scaffoldHandlers {
+        context C with handlers {
           event Opened { ledger: Ledger id, owner: string }
-          aggregate Doc shape: document, with crudish, tenantOwned { code: string }
+          aggregate Doc shape: document, with crud, tenantOwned { code: string }
           aggregate Ledger crossTenant persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -237,13 +237,13 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
             deny write on Ledger
           }
         }
-        context Registry with scaffoldHandlers {
-          aggregate Org with crudish { name: string  implements tenantRegistry }
+        context Registry with handlers {
+          aggregate Org with crud { name: string  implements tenantRegistry }
           repository Orgs for Org { }
           policy { write Org requires currentUser.isSystem }
         }
       }
-      api ShopApi with scaffoldApi(of: S)
+      api ShopApi with routes(of: S)
       storage primarySql { type: postgres }
       resource shopState { for: C, kind: state, use: primarySql }
       resource shopLog { for: C, kind: eventLog, use: primarySql }

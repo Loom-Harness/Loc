@@ -1,12 +1,12 @@
 system Freight {
   subdomain Ops {
-    context Booking with scaffoldHandlers {
-      aggregate Location with crudish {
+    context Booking with handlers {
+      aggregate Location with crud {
         name: string
         derived display: string = name
       }
       repository Locations for Location { }
-      aggregate Cargo with crudish {
+      aggregate Cargo with crud {
         code: string
         lastKnownLocation: Location id?
         origin: Location id
@@ -16,7 +16,7 @@ system Freight {
     }
   }
   ui Web with scaffold(subdomains: [Ops]) { }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi with routes(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Booking, kind: state, use: primary }
   deployable api {

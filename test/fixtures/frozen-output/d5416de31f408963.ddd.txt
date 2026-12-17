@@ -1,13 +1,13 @@
 
       system Demo {
         subdomain M {
-          context C with scaffoldHandlers {
+          context C with handlers {
             enum CurrencyCode { USD, EUR, GBP }
             valueObject Price {
               amount: decimal
               currency: CurrencyCode
             }
-            aggregate Product with crudish {
+            aggregate Product with crud {
               sku: string
               price: Price
               derived display: string = sku
@@ -15,7 +15,7 @@
             repository Products for Product { }
           }
         }
-        api DemoApi with scaffoldApi(of: M)
+        api DemoApi with routes(of: M)
         ui DemoUi {
           page NewProduct { route: "/products/new" body: CreateForm { of: Product } }
         }

@@ -21,7 +21,7 @@
 //     validator's stance rule, not the authz×capability crossing.
 //   - Under a `tenancy by` system every aggregate needs an explicit stance, so
 //     a non-tenant-owned subject is marked `crossTenant`.
-//   - `softDelete` owns the destroy command, so `crudish` drops to
+//   - `softDelete` owns the destroy command, so `crud` drops to
 //     `updateOnly: true` beside it (exactly as `corpus/scaffold-macros.ddd`
 //     spells it).
 //
@@ -153,10 +153,10 @@ function needsBaseStateResource(shape: Shape, inh: Inheritance): boolean {
 function withClause(cap: Capability, shape: Shape, authz: Authz): string {
   const mixins: string[] = [];
   // An event-sourced aggregate writes its truth by emitting events, so the
-  // crudish field-writing update/destroy pair does not belong on it — the
+  // crud field-writing update/destroy pair does not belong on it — the
   // fixture spells its own create/operation/apply trio instead.
   if (shape !== "eventLog") {
-    mixins.push(cap === "softDeletable" ? "crudish(updateOnly: true)" : "crudish");
+    mixins.push(cap === "softDeletable" ? "crud(updateOnly: true)" : "crud");
   }
   if (subjectIsTenantOwned(cap, authz)) mixins.push("tenantOwned");
   if (cap === "versioned") mixins.push("versioned");
@@ -256,7 +256,7 @@ export function composeSource(c: SourceCase): string {
   if (tenancy) L.push("  tenancy by user.tenantId of Org");
   L.push("  subdomain Core {");
   if (authz === "mask") L.push("    permissions { unmask }");
-  L.push("    context Main with scaffoldHandlers {");
+  L.push("    context Main with handlers {");
   if (shape === "eventLog") {
     L.push(
       "      event Opened { thing: Thing id, label: string }",
@@ -277,8 +277,8 @@ export function composeSource(c: SourceCase): string {
     // from the subject's — an event-sourced subject's context owns an
     // `eventLog` resource, and a registry is never event-sourced.
     L.push(
-      "    context Registry with scaffoldHandlers {",
-      `      aggregate Org with crudish {`,
+      "    context Registry with handlers {",
+      `      aggregate Org with crud {`,
       "        name: string",
       "      }",
       "      repository Orgs for Org { }",
@@ -288,7 +288,7 @@ export function composeSource(c: SourceCase): string {
     );
   }
   L.push("  }");
-  L.push("  api MainApi with scaffoldApi(of: Core)");
+  L.push("  api MainApi with routes(of: Core)");
   L.push("  storage primary { type: postgres }");
   L.push(`  resource mainState { for: Main, kind: ${truthKind}, use: primary }`);
   const baseState = needsBaseStateResource(shape, inh);

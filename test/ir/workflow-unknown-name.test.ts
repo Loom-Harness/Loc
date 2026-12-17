@@ -24,7 +24,7 @@ const CODE = "loom.workflow-unknown-name";
 
 const src = (extra: string, body: string) => `
   system S { subdomain M { context C {
-    aggregate P with crudish { name: string  operation go() { emit Went { p: id, at: now() } } }
+    aggregate P with crud { name: string  operation go() { emit Went { p: id, at: now() } } }
     repository Ps for P { }
     event Went { p: P id, at: datetime }
     projection Seen keyed by p { p: P id  at: datetime?  on(e: Went) { at := e.at } }
@@ -83,7 +83,7 @@ describe("loom.workflow-unknown-name (IR, phase ⑦)", () => {
     // (generated-feliz-build.yml's showcase model).  A declared name is not
     // the defect; only a name binding to nothing — or to a projection — is.
     const ds = await diags(
-      "aggregate Category with crudish { name: string }",
+      "aggregate Category with crud { name: string }",
       'precondition p != p  let c = Category.create(name: "x")',
     );
     expect(ds.map((d) => `${d.code}: ${d.message}`).filter((s) => s.startsWith(CODE))).toEqual([]);

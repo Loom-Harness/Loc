@@ -42,13 +42,13 @@ system VoXCtx {
     context Owner {
       published valueObject Code { value: string }
       published enum Grade { A, B }
-      aggregate Home with crudish { spot: Code  g: Grade }
+      aggregate Home with crud { spot: Code  g: Grade }
       repository RH for Home { }
     }
   }
   subdomain S2 {
     context Consumer {
-      aggregate Away with crudish { spot: Owner.Code  g: Owner.Grade }
+      aggregate Away with crud { spot: Owner.Code  g: Owner.Grade }
       repository RA for Away { }
     }
   }
@@ -131,13 +131,13 @@ system EnumXCtx {
   subdomain S1 {
     context Owner {
       published enum Grade { A, B }
-      aggregate Home with crudish { name: string }
+      aggregate Home with crud { name: string }
       repository RH for Home { }
     }
   }
   subdomain S2 {
     context Consumer {
-      aggregate Away with crudish {
+      aggregate Away with crud {
         g: Owner.Grade
         title: string
         invariant title.length > 2

@@ -30,14 +30,14 @@ const FEATURE = "workflow-create-result";
 
 const src = (members: string) => `
 system S {
-  subdomain D { context Bank with scaffoldHandlers {
-    aggregate Account with crudish { number: string  balance: int }
+  subdomain D { context Bank with handlers {
+    aggregate Account with crud { number: string  balance: int }
     repository Accounts for Account { }
     workflow open {
       ${members}
     }
   } }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage pg { type: postgres }
   resource st { for: Bank, kind: state, use: pg }
   deployable d { platform: node, contexts: [Bank], dataSources: [st], serves: A, port: 4000 }

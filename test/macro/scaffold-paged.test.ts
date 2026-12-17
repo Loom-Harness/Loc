@@ -1,6 +1,6 @@
-// `scaffoldPaged` / `scaffoldPagedApi` — the ergonomic paged, criterion-filtered
+// `pagedHandler` / `pagedRoute` — the ergonomic paged, criterion-filtered
 // read (read-path-architecture.md, "The ergonomic default").  The two-macro pair
-// mirrors the `scaffoldHandlers`(context) / `scaffoldApi`(api) split: the context
+// mirrors the `handlers`(context) / `routes`(api) split: the context
 // macro emits a paged `queryHandler` over the read-only port
 // (`<Repo>.run(<Criterion>(args))`) and the api macro emits the
 // `/projections/<criterion>` route that binds to it.  Three things are pinned:
@@ -27,11 +27,11 @@ import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // A minimal single-backend system: an aggregate with a repository + a criterion,
-// the context carrying `scaffoldPaged`, the api carrying `scaffoldPagedApi`.
+// the context carrying `pagedHandler`, the api carrying `pagedRoute`.
 const SRC = `
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers, scaffoldPaged(of: InRegion) {
+      context Sales with handlers, pagedHandler(of: InRegion) {
         aggregate Order {
           region: string
           status: string
@@ -40,7 +40,7 @@ const SRC = `
         criterion InRegion(rgn: string) of Order = region == rgn
       }
     }
-    api SalesApi with scaffoldApi(of: Sales), scaffoldPagedApi(of: InRegion) { }
+    api SalesApi with routes(of: Sales), pagedRoute(of: InRegion) { }
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -52,7 +52,7 @@ const SRC = `
 const EXPLICIT = `
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales with handlers {
         aggregate Order {
           region: string
           status: string
@@ -66,7 +66,7 @@ const EXPLICIT = `
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales) {
+    api SalesApi with routes(of: Sales) {
       route GET "/orders/projections/in_region" send Sales.ListOrderByInRegionQuery
     }
     storage pg { type: postgres }
@@ -82,7 +82,7 @@ async function parsedContext(): Promise<BoundedContext> {
     .find((c) => c.name === "Sales") as BoundedContext;
 }
 
-describe("scaffoldPaged — paged criterion read over run(criterion)", () => {
+describe("pagedHandler — paged criterion read over run(criterion)", () => {
   it("parses + validates the two-macro form with no errors", async () => {
     const { errors } = await parseString(SRC);
     expect(errors).toEqual([]);
@@ -169,7 +169,7 @@ const RETRIEVAL_SRC = (platform: string, ctxMacro: string, apiMacro: string, bod
       oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
     }
     subdomain Sales {
-      context Sales with scaffoldHandlers${ctxMacro.replace(/^ with /, ", ")} {
+      context Sales with handlers${ctxMacro.replace(/^ with /, ", ")} {
         aggregate Order {
           region: string
           rank: int
@@ -181,7 +181,7 @@ const RETRIEVAL_SRC = (platform: string, ctxMacro: string, apiMacro: string, bod
         ${body}
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)${apiMacro.replace(/^ with /, ", ")} { }
+    api SalesApi with routes(of: Sales)${apiMacro.replace(/^ with /, ", ")} { }
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001, auth: required }
@@ -190,8 +190,8 @@ const RETRIEVAL_SRC = (platform: string, ctxMacro: string, apiMacro: string, bod
 const MACRO_FORM = (platform: string): string =>
   RETRIEVAL_SRC(
     platform,
-    " with scaffoldPaged(of: TopInRegion, requires: Staff)",
-    " with scaffoldPagedApi(of: TopInRegion)",
+    " with pagedHandler(of: TopInRegion, requires: Staff)",
+    " with pagedRoute(of: TopInRegion)",
   );
 const HAND_FORM = (platform: string): string =>
   RETRIEVAL_SRC(
@@ -205,8 +205,8 @@ const HAND_FORM = (platform: string): string =>
           return r
         }`,
   ).replace(
-    "api SalesApi with scaffoldApi(of: Sales) { }",
-    'api SalesApi with scaffoldApi(of: Sales) { route GET "/orders/projections/top_in_region" send Sales.ListOrderByTopInRegionQuery }',
+    "api SalesApi with routes(of: Sales) { }",
+    'api SalesApi with routes(of: Sales) { route GET "/orders/projections/top_in_region" send Sales.ListOrderByTopInRegionQuery }',
   );
 
 const BACKENDS = ["node", "python", "java", "dotnet", "elixir"] as const;
@@ -231,7 +231,7 @@ const SORT_DEFAULT: Record<(typeof BACKENDS)[number], string> = {
   elixir: 'Map.get(params, "sort", "")',
 };
 
-describe("scaffoldPaged — over a retrieval, gated by `requires:`", () => {
+describe("pagedHandler — over a retrieval, gated by `requires:`", () => {
   it("parses + validates with no errors", async () => {
     const { errors } = await parseString(MACRO_FORM("node"));
     expect(errors).toEqual([]);
@@ -281,6 +281,6 @@ describe("scaffoldPaged — over a retrieval, gated by `requires:`", () => {
       .replace("policy Staff(): bool", "policy Staff(r: string): bool")
       .replace('currentUser.role == "staff"', "currentUser.role == r");
     const { errors } = await parseString(src);
-    expect(errors.join("\n")).toContain("scaffoldPaged can only call a parameterless policy");
+    expect(errors.join("\n")).toContain("pagedHandler can only call a parameterless policy");
   });
 });

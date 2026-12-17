@@ -27,7 +27,7 @@ import { parseString } from "../../_helpers/parse.js";
 const ORDERS = `subdomain Sales {
   context Orders {
     policy IsAdmin(): bool = currentUser.role == "admin"
-    aggregate Order with crudish { n: int }
+    aggregate Order with crud { n: int }
     repository RO for Order { }
   }
 }

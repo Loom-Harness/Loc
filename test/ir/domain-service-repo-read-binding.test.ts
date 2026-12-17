@@ -36,8 +36,8 @@ const OWNER: TypeIR = { kind: "entity", name: "Owner", declKind: "aggregate" };
 
 const SRC = `
 system RosterSys {
-  subdomain Fleet { context Fleet with scaffoldHandlers {
-    aggregate Owner with crudish { tier: string  label: string  unique (tier) }
+  subdomain Fleet { context Fleet with handlers {
+    aggregate Owner with crud { tier: string  label: string  unique (tier) }
 
     criterion InTier(tier: string) of Owner = this.tier == tier
     retrieval TopOwners of Owner { where InTier("gold") }
@@ -70,7 +70,7 @@ system RosterSys {
     }
   } }
 
-  api FleetApi with scaffoldApi(of: Fleet)
+  api FleetApi with routes(of: Fleet)
   storage primary { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: primary }
   deployable d {

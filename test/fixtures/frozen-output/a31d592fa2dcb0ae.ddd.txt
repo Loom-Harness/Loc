@@ -12,8 +12,8 @@
 // size); `paged-nonrelational` and `paged` drive narrowed windows.
 system HandlerPagedRun {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering with handlers {
+      aggregate Order with crud {
         code: string
         region: string
       }
@@ -40,7 +40,7 @@ system HandlerPagedRun {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi with routes(of: Sales) {
     route GET "/reports/in_region" -> Ordering.ListInRegion
     route GET "/reports/orders" -> Ordering.PagedOrders
     route GET "/reports/by_region" send Ordering.ListByRegionQuery

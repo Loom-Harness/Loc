@@ -13,9 +13,9 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const MODEL = `
-      context Cat with scaffoldHandlers {
+      context Cat with handlers {
         valueObject Line { sku: string  qty: int }
-        aggregate Order with crudish { name: string  lines: Line[] }
+        aggregate Order with crud { name: string  lines: Line[] }
         repository Orders for Order { }
         workflow Fulfil { create(n: string) { let o = Order.create(name: n, lines: []) } }
       }`;
@@ -27,7 +27,7 @@ const hostOf = (framework: string): string =>
 
 const system = (framework: string, pack: string, page: string): string => `
   system Shop {
-    api ShopApi with scaffoldApi(of: Catalog)
+    api ShopApi with routes(of: Catalog)
     subdomain Catalog { ${MODEL} }
     storage db { type: postgres }
     resource s { for: Cat, kind: state, use: db }

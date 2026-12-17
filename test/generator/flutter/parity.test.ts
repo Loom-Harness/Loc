@@ -16,9 +16,9 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helper
 // falls back to `/* unknown layout component: Live */`.
 const WITH_FALLBACK = `
 system Par {
-  api A with scaffoldApi(of: D)
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Item with crudish { name: string }
+  api A with routes(of: D)
+  subdomain D { context C with handlers {
+    aggregate Item with crud { name: string }
     repository Items for Item {}
   } }
   storage db { type: postgres }
@@ -36,9 +36,9 @@ system Par {
 // A plain display + form ui with no deferred constructs → fully renders.
 const CLEAN = `
 system Par {
-  api A with scaffoldApi(of: D)
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Item with crudish { name: string  qty: int }
+  api A with routes(of: D)
+  subdomain D { context C with handlers {
+    aggregate Item with crud { name: string  qty: int }
     repository Items for Item {}
   } }
   storage db { type: postgres }

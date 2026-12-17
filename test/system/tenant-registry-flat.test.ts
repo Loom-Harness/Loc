@@ -13,7 +13,7 @@ const SRC = `
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Organization
     subdomain Platform {
-      context Accounts with scaffoldHandlers {
+      context Accounts with handlers {
         aggregate Organization {
           name: string
           implements tenantRegistry
@@ -21,7 +21,7 @@ const SRC = `
         repository Organizations for Organization { }
       }
     }
-    api PlatformApi with scaffoldApi(of: Platform)
+    api PlatformApi with routes(of: Platform)
     storage primary { type: postgres }
     resource accountsState { for: Accounts, kind: state, use: primary }
     deployable api {

@@ -19,8 +19,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const DDL = (platform: string, port: number) => `
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Parcel with crudish {
+    context C with handlers {
+      aggregate Parcel with crud {
         weight: decimal
         qty: int
         invariant weight > 0.5
@@ -30,7 +30,7 @@ system Demo {
       repository ParcelRepo for Parcel { }
     }
   }
-  api ParcelApi with scaffoldApi(of: S)
+  api ParcelApi with routes(of: S)
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   deployable svc { platform: ${platformSource(platform)} contexts: [C] serves: ParcelApi dataSources: [cState] port: ${port} }

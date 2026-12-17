@@ -35,9 +35,9 @@ describe("Table primitive", () => {
   it("emits a Mantine table with headers, body map and member-access cells", async () => {
     const files = await buildAndGenerate(`
       system S {
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi with routes(of: Sales)
         subdomain Sales {
-          context C with scaffoldHandlers {
+          context C with handlers {
             aggregate Order { customerId: string }
             repository Orders for Order { }
           }
@@ -88,9 +88,9 @@ describe("Table primitive", () => {
   it("declares the `idx` lambda param only when keyExpr references it", async () => {
     const files = await buildAndGenerate(`
       system S {
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi with routes(of: Sales)
         subdomain Sales {
-          context C with scaffoldHandlers {
+          context C with handlers {
             aggregate Order { customerId: string }
             repository Orders for Order { }
           }
@@ -120,9 +120,9 @@ describe("Table primitive", () => {
   it("primitive-call accessor body (Badge) emits JSX in the cell", async () => {
     const files = await buildAndGenerate(`
       system S {
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi with routes(of: Sales)
         subdomain Sales {
-          context C with scaffoldHandlers {
+          context C with handlers {
             aggregate Order { status: string }
             repository Orders for Order { }
           }
@@ -158,9 +158,9 @@ describe("Table primitive", () => {
   it("testid: lands on the root <Table>", async () => {
     const files = await buildAndGenerate(`
       system S {
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi with routes(of: Sales)
         subdomain Sales {
-          context C with scaffoldHandlers {
+          context C with handlers {
             aggregate Order { x: int }
             repository Orders for Order { }
           }
@@ -196,9 +196,9 @@ describe("Table primitive", () => {
   it("Table with no Column children renders self-closing (no header / no body)", async () => {
     const files = await buildAndGenerate(`
       system S {
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi with routes(of: Sales)
         subdomain Sales {
-          context C with scaffoldHandlers {
+          context C with handlers {
             aggregate Order { x: int }
             repository Orders for Order { }
           }

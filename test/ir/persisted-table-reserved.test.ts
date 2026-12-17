@@ -28,7 +28,7 @@ async function reserved(source: string): Promise<string[]> {
 describe("loom.persisted-table-reserved", () => {
   it("refuses an aggregate whose table would start with '_'", async () => {
     const msgs = await reserved(
-      system(`aggregate _Ledger with crudish { label: string }
+      system(`aggregate _Ledger with crud { label: string }
       repository Ledgers for _Ledger { }`),
     );
     expect(msgs).toHaveLength(1);
@@ -37,7 +37,7 @@ describe("loom.persisted-table-reserved", () => {
 
   it("refuses an entity part whose table would start with '_'", async () => {
     const msgs = await reserved(
-      system(`aggregate Cart with crudish { label: string  contains lines: _Line[]  entity _Line { qty: int } }
+      system(`aggregate Cart with crud { label: string  contains lines: _Line[]  entity _Line { qty: int } }
       repository Carts for Cart { }`),
     );
     expect(msgs).toHaveLength(1);
@@ -47,7 +47,7 @@ describe("loom.persisted-table-reserved", () => {
   it("refuses a tablePrefix starting with '_'", async () => {
     const msgs = await reserved(
       system(
-        `aggregate Ledger with crudish { label: string }
+        `aggregate Ledger with crud { label: string }
       repository Ledgers for Ledger { }`,
         `, tablePrefix: "_b"`,
       ),
@@ -60,7 +60,7 @@ describe("loom.persisted-table-reserved", () => {
     expect(
       await reserved(
         system(
-          `aggregate Ledger_Entry with crudish { label: string }
+          `aggregate Ledger_Entry with crud { label: string }
       repository Entries for Ledger_Entry { }`,
           `, tablePrefix: "b_"`,
         ),

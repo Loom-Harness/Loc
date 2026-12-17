@@ -11,15 +11,15 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SYSTEM = (design: string) => `
 system Helpdesk {
   subdomain Support {
-    context Tickets with scaffoldHandlers {
+    context Tickets with handlers {
       enum Status { Open, Closed }
-      aggregate Ticket with crudish { subject: string status: Status }
+      aggregate Ticket with crud { subject: string status: Status }
       repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi with routes(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 }
   ui WebApp with scaffold(subdomains: [Support]) { }
   deployable web { platform: web targets: api ui: WebApp port: 3001 design: "${design}" }

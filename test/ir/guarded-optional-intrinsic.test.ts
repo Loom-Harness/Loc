@@ -31,7 +31,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `
 system Notes {
   subdomain Core {
-    context Notes with scaffoldHandlers {
+    context Notes with handlers {
       aggregate Note {
         title: string
         note2: string?
@@ -43,7 +43,7 @@ system Notes {
       repository Notes for Note { }
     }
   }
-  api NotesApi with scaffoldApi(of: Core)
+  api NotesApi with routes(of: Core)
   storage pg { type: postgres }
   resource notesState { for: Notes, kind: state, use: pg }
   deployable nodeApi   { platform: node,   contexts: [Notes], dataSources: [notesState], serves: NotesApi, port: 3000 }

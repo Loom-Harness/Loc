@@ -35,7 +35,7 @@
 //
 // RATCHET, not big-bang.  The uncovered set today is 13 operations (216 at
 // #2380 → 210 once `destroy`/`all` became reachable in #2429 → 126 once the
-// `crudish` `update` class was drained → 13 once `destroy` + `all` and their
+// `crud` `update` class was drained → 13 once `destroy` + `all` and their
 // tails were); each is an explicit entry in `UNCALLED_PINS`
 // (`api-caller-census-pins.ts`) with a reason, and NONE of the 13 is an
 // un-authored test any more — every one names a route the `test e2e` surface
@@ -675,7 +675,7 @@ const MUT_HEAD = `
 system Mut {
   subdomain Core {
     context Ops {
-      aggregate Widget with crudish {
+      aggregate Widget with crud {
         name: string
         operation rename(to: string) { name := to }
       }

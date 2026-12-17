@@ -36,7 +36,7 @@ function src(workflowBody: string): string {
           }
         }
       }
-      api A with scaffoldApi(of: C)
+      api A with routes(of: C)
       storage pg { type: postgres }
       resource sagaState { for: C, kind: state, use: pg }
       deployable d {
@@ -211,7 +211,7 @@ describe("workflow own-state assignment — validation", () => {
             }
           }
         }
-        api A with scaffoldApi(of: C)
+        api A with routes(of: C)
         storage pg { type: postgres }
         resource sagaState { for: C, kind: state, use: pg }
         deployable d {
@@ -233,7 +233,7 @@ describe("workflow own-state assignment — validation", () => {
 describe("workflow unrecognised statement nested in a loop", () => {
   const nested = (inner: string) => `
     subdomain S { context C {
-      aggregate Item with crudish { n: int  operation bump() { n := n + 1 } }
+      aggregate Item with crud { n: int  operation bump() { n := n + 1 } }
       repository Items for Item { }
       criterion Any of Item = n >= 0
       workflow W {

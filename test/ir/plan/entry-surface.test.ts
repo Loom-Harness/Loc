@@ -93,7 +93,7 @@ describe("entrySurface", () => {
     const gateway = (apps: string) => `
 system Gw {
   subdomain Catalog { context Catalog {
-    aggregate Product with crudish { sku: string }
+    aggregate Product with crud { sku: string }
   } }
   ui Back with scaffold(subdomains: [Catalog]) { }
   storage primary { type: postgres }

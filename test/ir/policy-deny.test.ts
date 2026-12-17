@@ -24,9 +24,9 @@ const hierarchy = (opts: { policy: string; extra?: string }): string => `
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Invoice with tenantOwned, crudish { amount: int }
-        aggregate Order with tenantOwned, crudish { total: int }
+      context C with handlers {
+        aggregate Invoice with tenantOwned, crud { amount: int }
+        aggregate Order with tenantOwned, crud { total: int }
         ${opts.extra ?? ""}
         aggregate Org {
           name: string
@@ -40,7 +40,7 @@ const hierarchy = (opts: { policy: string; extra?: string }): string => `
         }
       }
     }
-    api ShopApi with scaffoldApi(of: S)
+    api ShopApi with routes(of: S)
     storage primarySql { type: postgres }
     resource shopState { for: C, kind: state, use: primarySql }
     deployable api {
@@ -151,7 +151,7 @@ describe("policy deny — enrichment composition", () => {
   it("works on a NON-tenant-owned aggregate (deny is not gated on tenantOwned)", async () => {
     const model = await buildLoomModel(
       hierarchy({
-        extra: "aggregate Plan crossTenant with crudish { tier: string }",
+        extra: "aggregate Plan crossTenant with crud { tier: string }",
         policy: "deny write on Plan",
       }),
     );

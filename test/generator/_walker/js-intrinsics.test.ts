@@ -60,7 +60,7 @@ async function genBoth(expr: string, framework = "react", backendDerived = false
   const files = await generateSystemFiles(`
     system S {
       subdomain Sales {
-        context Orders with scaffoldHandlers {
+        context Orders with handlers {
           aggregate Customer {
             s: string
             n: int
@@ -70,7 +70,7 @@ async function genBoth(expr: string, framework = "react", backendDerived = false
           repository Customers for Customer { }
         }
       }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi with routes(of: Sales)
       storage pg { type: postgres }
       ui WebApp {
         framework: ${framework}

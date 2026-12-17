@@ -7,8 +7,8 @@
 // target context's migrations before it.
 system CrossContextFk {
   subdomain Shop {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering with handlers {
+      aggregate Order with crud {
         item: string
         product: Catalog.Product id
         spare: Catalog.Product id?
@@ -16,13 +16,13 @@ system CrossContextFk {
       repository Orders for Order { }
     }
 
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish { name: string }
+    context Catalog with handlers {
+      aggregate Product with crud { name: string }
       repository Products for Product { }
     }
   }
 
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi with routes(of: Shop)
 
   storage pg { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: pg }

@@ -24,7 +24,7 @@ const SLUG_FOR: Record<string, string> = {
 const THREE_BACKEND_SOURCE = `
 system Debug {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate Order {
         code: string
       }
@@ -32,7 +32,7 @@ system Debug {
     }
   }
   subdomain Finance {
-    context Billing with scaffoldHandlers {
+    context Billing with handlers {
       aggregate Invoice {
         code: string
       }
@@ -40,7 +40,7 @@ system Debug {
     }
   }
   subdomain Logistics {
-    context Shipping with scaffoldHandlers {
+    context Shipping with handlers {
       aggregate Parcel {
         code: string
       }
@@ -51,9 +51,9 @@ system Debug {
   resource ordersState { for: Orders, kind: state, use: pg }
   resource billingState { for: Billing, kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }
-  api OrdersApi with scaffoldApi(of: Sales)
-  api BillingApi with scaffoldApi(of: Finance)
-  api ShippingApi with scaffoldApi(of: Logistics)
+  api OrdersApi with routes(of: Sales)
+  api BillingApi with routes(of: Finance)
+  api ShippingApi with routes(of: Logistics)
   deployable honoApi   { platform: node   contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 3000 }
   deployable dotnetApi { platform: dotnet contexts: [Billing] dataSources: [billingState] serves: BillingApi port: 8080 }
   deployable javaApi   { platform: java   contexts: [Shipping] dataSources: [shippingState] serves: ShippingApi port: 8081 }
@@ -63,7 +63,7 @@ system Debug {
 const NO_DEBUGGABLE_BACKEND_SOURCE = `
 system Debug2 {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate Order {
         code: string
       }
@@ -71,7 +71,7 @@ system Debug2 {
     }
   }
   subdomain Finance {
-    context Billing with scaffoldHandlers {
+    context Billing with handlers {
       aggregate Invoice {
         code: string
       }
@@ -81,7 +81,7 @@ system Debug2 {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   resource billingState { for: Billing, kind: state, use: pg }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi with routes(of: Sales)
   ui SalesUi with scaffold(subdomains: [Sales]) { }
   ui FinanceUi with scaffold(subdomains: [Finance]) { }
   deployable pyApi      { platform: python contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 8000 }

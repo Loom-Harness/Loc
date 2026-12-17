@@ -30,7 +30,7 @@ import { parseString } from "../../_helpers/parse.js";
  *  attributable to the splice. */
 const pageWith = (body: string) => `system S {
   subdomain Sub { context C {
-    aggregate Task with crudish { title: string }
+    aggregate Task with crud { title: string }
     repository Tasks for Task { }
   } }
   ui WebApp {
@@ -78,7 +78,7 @@ describe("F4 — a broken parse is not spoken over", () => {
     // when one of them is a consequence of the other and the tree is a guess.
     const { diagnostics } = await parseString(`system S {
       subdomain Sub { context C {
-        aggregate Task with crudish { title: string = = }
+        aggregate Task with crud { title: string = = }
         repository Tasks for Task { }
       } }
       ui WebApp {
@@ -241,7 +241,7 @@ describe("F10 — no ComputedScopes warning on an unresolved reference", () => {
       file,
       `system S {
          subdomain Sub { context C {
-           aggregate Task with crudish { title: str }
+           aggregate Task with crud { title: str }
            repository Tasks for Task { }
          } }
          ui WebApp with scaffold(subdomains: [Sub]) { }

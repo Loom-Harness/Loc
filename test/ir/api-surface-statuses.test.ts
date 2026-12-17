@@ -43,11 +43,11 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const SYS = (ctxBody: string, apiBody = "{ }"): string => `
 system P {
   subdomain D {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
 ${ctxBody}
     }
   }
-  api SalesApi with scaffoldApi(of: D) ${apiBody}
+  api SalesApi with routes(of: D) ${apiBody}
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000  serves: none }
@@ -72,7 +72,7 @@ describe("api-surface — resolved error statuses", () => {
     const model = await buildLoomModel(
       SYS(
         `
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
@@ -125,7 +125,7 @@ describe("api-surface — resolved error statuses", () => {
   it("keeps the defaults when no httpStatus overrides exist", async () => {
     const model = await buildLoomModel(
       SYS(`
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
@@ -147,7 +147,7 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
     // them said so.
     const model = await buildLoomModel(
       SYS(`
-      aggregate Order with crudish { code: string }
+      aggregate Order with crud { code: string }
       repository Orders for Order
     `),
     );
@@ -162,7 +162,7 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
   it("findValidatesRequest is the predicate, and it keys on params OR paging", async () => {
     const model = await buildLoomModel(
       SYS(`
-      aggregate Order with crudish { code: string }
+      aggregate Order with crud { code: string }
       repository Orders for Order
     `),
     );
@@ -223,7 +223,7 @@ describe("api-surface — the operation set is the served set", () => {
     const model = await buildLoomModel(`
 system P {
   subdomain D {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       abstract aggregate Party inheritanceUsing: sharedTable { name: string }
       aggregate Person extends Party { email: string }
       repository People for Person { }
@@ -243,7 +243,7 @@ system P {
   it("carries the source IR node for the list read and operations", async () => {
     const model = await buildLoomModel(
       SYS(`
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
@@ -263,7 +263,7 @@ describe("api-surface — render helpers for the unification slices", () => {
   it("splits the absolute path, states the success status, and marks the auto-all find", async () => {
     const model = await buildLoomModel(
       SYS(`
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }

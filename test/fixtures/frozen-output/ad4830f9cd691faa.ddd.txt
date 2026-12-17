@@ -1,8 +1,8 @@
 
 system Wk {
   subdomain D {
-    context C with scaffoldHandlers {
-      aggregate Row with crudish { n: int  amt: decimal  ok: bool  label: string }
+    context C with handlers {
+      aggregate Row with crud { n: int  amt: decimal  ok: bool  label: string }
       repository Rows for Row { }
       workflow Make {
         create(n: int, amt: decimal, ok: bool, label: string) {
@@ -11,7 +11,7 @@ system Wk {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   ui W with scaffold(subdomains: [D]) { api D: A }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

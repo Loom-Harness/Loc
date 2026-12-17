@@ -32,7 +32,7 @@
 // WHAT MUST STILL PASS.  The gate is PRECISE about the document case, because a
 // document table really does have an `id` column: `select n = count()` over a
 // document source emits and runs on all five backends, and it is exactly the
-// row-count tile `scaffoldDashboard` synthesises.  Over-gating it would break
+// row-count tile `dashboard` synthesises.  Over-gating it would break
 // dashboards on every document-shaped aggregate.  The per-row arm over the same
 // source is untouched too — it hydrates each row through the repository, so its
 // fields never have to BE columns.
@@ -63,13 +63,13 @@ const PLATFORMS = [
 const SYS = (platform: string, aggHeader: string, projection: string, extra = "") => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       ${aggHeader}
       repository Orders for Order { }
       ${projection}
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A with routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   ${extra}
@@ -77,7 +77,7 @@ system S {
 }`;
 
 const RELATIONAL_AGG = `aggregate Order { code: string  total: int }`;
-const DOCUMENT_AGG = `aggregate Order shape: document, with crudish { code: string  total: int }`;
+const DOCUMENT_AGG = `aggregate Order shape: document, with crud { code: string  total: int }`;
 const EVENTLOG_AGG = `event OrderPlaced { total: int }
       aggregate Order persistedAs: eventLog {
         code: string
@@ -163,7 +163,7 @@ describe("column-less direct-table projection source", () => {
 
       it(`${platform} — 'select n = count()' over a document source (the dashboard tile)`, async () => {
         // A document table IS `(id, data, version)`, so a row count names a
-        // real column.  `scaffoldDashboard` emits exactly this per aggregate;
+        // real column.  `dashboard` emits exactly this per aggregate;
         // refusing it would break dashboards on every document-shaped model.
         expect(await codesFor(SYS(platform, DOCUMENT_AGG, COUNT_PROJECTION))).not.toContain(CODE);
       });
@@ -182,7 +182,7 @@ describe("column-less direct-table projection source", () => {
     const src = `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       abstract aggregate Payment inheritanceUsing: ownTable { amount: int }
       aggregate CardPayment extends Payment { last4: string }
       repository Payments for Payment { }
@@ -194,7 +194,7 @@ system S {
       }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A with routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
@@ -216,9 +216,9 @@ system S {
   user { id: guid  org: string }
   tenancy by user.org of Tenant
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Tenant with tenantRegistry, crudish { slug: string }
-      aggregate Order shape: document, with tenantOwned, crudish { code: string  total: int }
+    context Orders with handlers {
+      aggregate Tenant with tenantRegistry, crud { slug: string }
+      aggregate Order shape: document, with tenantOwned, crud { code: string  total: int }
       repository Tenants for Tenant { }
       repository Orders for Order { }
       projection OrderVolume {
@@ -229,7 +229,7 @@ system S {
       policy { write Tenant requires currentUser.isSystem }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A with routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required }
@@ -237,7 +237,7 @@ system S {
     expect(await codesFor(src)).not.toContain(CODE);
   });
 
-  it("does not refuse what `scaffoldDashboard` itself synthesises", async () => {
+  it("does not refuse what `dashboard` itself synthesises", async () => {
     // The macro emits a whole-table aggregation PER AGGREGATE — a row count plus
     // a sum per numeric field, plus a per-day grouped series — so a context
     // mixing shapes is the one model that can put this gate in conflict with the
@@ -251,10 +251,10 @@ system S {
     const src = `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldDashboard {
+    context Orders with handlers, dashboard {
       event OrderPlaced { total: int }
       aggregate Relational { total: int  createdAt: datetime }
-      aggregate Doc shape: document, with crudish { total: int  createdAt: datetime }
+      aggregate Doc shape: document, with crud { total: int  createdAt: datetime }
       aggregate Streamed persistedAs: eventLog {
         total: int
         operation place(t: int) { emit OrderPlaced { total: t } }
@@ -265,7 +265,7 @@ system S {
       repository Streameds for Streamed { }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A with routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   resource es { for: Orders, kind: eventLog, use: pg }

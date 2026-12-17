@@ -6,8 +6,8 @@
 system ResourceVerbs {
   user { id: string  role: string }
   subdomain Ops {
-    context Desk with scaffoldHandlers {
-      aggregate Note with crudish { text: string }
+    context Desk with handlers {
+      aggregate Note with crud { text: string }
       repository Notes for Note
 
       policy { read jobs requires currentUser.role == "agent" }
@@ -31,7 +31,7 @@ system ResourceVerbs {
       }
     }
   }
-  api DeskApi with scaffoldApi(of: Ops) {
+  api DeskApi with routes(of: Ops) {
     route POST "/notes/{text}" -> Desk.Submit
     route GET "/jobs/stats" -> Desk.JobStats
     route GET "/jobs/backlog" -> Desk.Backlog

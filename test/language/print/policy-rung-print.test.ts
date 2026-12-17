@@ -18,8 +18,8 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain D { context C {
-    aggregate Org with crudish { name: string }
-    aggregate Doc with tenantOwned, crudish { title: string }
+    aggregate Org with crud { name: string }
+    aggregate Doc with tenantOwned, crud { title: string }
     policy {
       allow crossTenant on Doc when currentUser.role == "admin"
       allow crossTenant read on Doc as d where d.title == currentUser.tenantId

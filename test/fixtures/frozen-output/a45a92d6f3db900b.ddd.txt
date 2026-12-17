@@ -31,17 +31,17 @@
 //     have included a node `tsc --noEmit` of an enum-stated saga.
 system ClaimReview {
   subdomain Claims {
-    context Review with scaffoldHandlers {
+    context Review with handlers {
       enum ClaimState { UnderReview, Filed, Approved }
 
       // Declared first, and enum-free — the "first aggregate in the context"
       // the broken frontend import resolution aimed at.
-      aggregate Agency with crudish {
+      aggregate Agency with crud {
         name: string
       }
       repository Agencies for Agency { }
 
-      aggregate Claim with crudish {
+      aggregate Claim with crud {
         reference: string
         operation file() {
           emit ClaimFiled { claim: id, at: now() }
@@ -74,7 +74,7 @@ system ClaimReview {
       }
     }
   }
-  api ReviewApi with scaffoldApi(of: Claims)
+  api ReviewApi with routes(of: Claims)
   storage pg { type: postgres }
   resource reviewState { for: Review, kind: state, use: pg }
   deployable d {

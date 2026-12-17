@@ -12,11 +12,11 @@
 //   - a Draft order is still deletable (the onDelete guard holds).
 system SavePrecondition {
   subdomain Shop {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       enum Status { Draft, Submitted }
       error AlreadySubmitted { }
 
-      aggregate Order with crudish {
+      aggregate Order with crud {
         title: string
         status: Status = Draft
         precondition onUpdate persisted.status == Draft else AlreadySubmitted
@@ -26,7 +26,7 @@ system SavePrecondition {
       repository Orders for Order { }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi with routes(of: Shop) {
     httpStatus AlreadySubmitted -> 409
   }
   storage pg { type: postgres }

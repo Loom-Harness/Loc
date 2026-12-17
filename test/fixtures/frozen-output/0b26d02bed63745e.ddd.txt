@@ -25,11 +25,11 @@ system TestAssertions {
   user { id: string  role: string  permissions: string[]  email: string }
   subdomain Selling {
     permissions { refund }
-    context Selling with scaffoldHandlers {
+    context Selling with handlers {
       valueObject Price { amount: money  currency: string }
       error Closed { reason: string }
-      aggregate Customer with crudish { name: string }
-      aggregate Order with crudish {
+      aggregate Customer with crud { name: string }
+      aggregate Order with crud {
         code: string
         total: money
         status: string = "new"
@@ -132,7 +132,7 @@ system TestAssertions {
     }
   }
 
-  api SellingApi with scaffoldApi(of: Selling) {
+  api SellingApi with routes(of: Selling) {
     httpStatus Closed -> 409
   }
   storage primary { type: postgres }

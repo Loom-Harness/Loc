@@ -59,7 +59,7 @@ ${subdomains}
 const ONE_SUBDOMAIN = sys(`  subdomain S {
     permissions { read }
     context C {
-      aggregate Thing with crudish { name: string  derived display: string = name }
+      aggregate Thing with crud { name: string  derived display: string = name }
       repository Things for Thing { }
     }
   }`);
@@ -69,14 +69,14 @@ const ONE_SUBDOMAIN = sys(`  subdomain S {
 const AMBIGUOUS = sys(`  subdomain S {
     permissions { read }
     context C {
-      aggregate Thing with crudish { name: string  derived display: string = name }
+      aggregate Thing with crud { name: string  derived display: string = name }
       repository Things for Thing { }
     }
   }
   subdomain T {
     permissions { read }
     context D {
-      aggregate Other with crudish { tag: string  derived display: string = tag }
+      aggregate Other with crud { tag: string  derived display: string = tag }
       repository Others for Other { }
     }
   }`);

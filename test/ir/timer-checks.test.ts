@@ -32,7 +32,7 @@ async function timerDiags(source: string): Promise<LoomDiagnostic[]> {
 const VALID = `
 system Reaping {
   subdomain Ops {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate Sweep { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
@@ -47,7 +47,7 @@ system Reaping {
   }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api A with scaffoldApi(of: Ops)
+  api A with routes(of: Ops)
   deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
   timerSource sweep { for: SweepTick, cron: "*/5 * * * *" }
 }
@@ -57,14 +57,14 @@ describe("timerSource IR lowering", () => {
   it("lowers cron and every cadences onto the system, discriminated", async () => {
     const loom = await buildLoomModel(`
       system S {
-        subdomain M { context C with scaffoldHandlers {
+        subdomain M { context C with handlers {
           aggregate A { n: string }
           event Tick { at: datetime }
           event Beat { at: datetime }
         }}
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        api Api with scaffoldApi(of: M)
+        api Api with routes(of: M)
         deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
         timerSource cronTs { for: Tick, cron: "0 2 * * *" }
         timerSource everyTs { for: Beat, every: 15s }
@@ -88,7 +88,7 @@ describe("timerSource IR validation", () => {
   it("loom.timer-event-shape: rejects a for-event emitted by domain logic", async () => {
     const src = `
       system S {
-        subdomain M { context C with scaffoldHandlers {
+        subdomain M { context C with handlers {
           aggregate A { n: string  create make() { emit Made { a: id } } }
           event Made { a: A id }
           channel Ch { carries: Made }
@@ -100,7 +100,7 @@ describe("timerSource IR validation", () => {
         }}
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        api Api with scaffoldApi(of: M)
+        api Api with routes(of: M)
         deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
         timerSource t { for: Made, cron: "*/5 * * * *" }
       }
@@ -114,13 +114,13 @@ describe("timerSource IR validation", () => {
   it("loom.timer-event-shape: warns when the tick has no `at: datetime`", async () => {
     const src = `
       system S {
-        subdomain M { context C with scaffoldHandlers {
+        subdomain M { context C with handlers {
           aggregate A { n: string }
           event NoAt { note: string }
         }}
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        api Api with scaffoldApi(of: M)
+        api Api with routes(of: M)
         deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
         timerSource t { for: NoAt, cron: "*/5 * * * *" }
       }
@@ -135,12 +135,12 @@ describe("timerSource IR validation", () => {
     // A react-only deployable hosts no context with a state resource → no owner.
     const src = `
       system S {
-        subdomain M { context C with scaffoldHandlers {
+        subdomain M { context C with handlers {
           aggregate A { n: string }
           event Tick { at: datetime }
         }}
         storage pg { type: postgres }
-        api Api with scaffoldApi(of: M)
+        api Api with routes(of: M)
         ui Web with scaffold(subdomains: [M]) { }
         deployable web { platform: web design: mantine, targets: Api, serves: Web, port: 3000 }
         timerSource t { for: Tick, cron: "*/5 * * * *" }
@@ -153,13 +153,13 @@ describe("timerSource IR validation", () => {
   it("loom.timer-source-unbound: warns when no workflow reacts to the tick", async () => {
     const src = `
       system S {
-        subdomain M { context C with scaffoldHandlers {
+        subdomain M { context C with handlers {
           aggregate A { n: string }
           event Orphan { at: datetime }
         }}
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        api Api with scaffoldApi(of: M)
+        api Api with routes(of: M)
         deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
         timerSource orphan { for: Orphan, cron: "@daily" }
       }
@@ -177,12 +177,12 @@ describe("timerSource IR validation", () => {
   const crossDeployable = (channel: boolean) => `
     system T {
       subdomain Up { context Clock {
-        aggregate Run with crudish { label: string }
+        aggregate Run with crud { label: string }
         repository Runs for Run { }
         event Tick { run: Run id, at: datetime }
         ${channel ? "channel Ticks { carries: Tick }" : ""} } }
       subdomain Down { context Billing {
-        aggregate Cut with crudish { at: datetime }
+        aggregate Cut with crud { at: datetime }
         repository Cuts for Cut { }
         workflow OnTick { run: Run id  create(t: Tick) by t.run { let c = Cut.create(at: t.at) } } } }
       storage pg { type: postgres }
@@ -212,10 +212,10 @@ describe("timerSource IR validation", () => {
   it("does not fire timer diagnostics on a timer-free system", async () => {
     const src = `
       system S {
-        subdomain M { context C with scaffoldHandlers { aggregate A { n: string } }}
+        subdomain M { context C with handlers { aggregate A { n: string } }}
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        api Api with scaffoldApi(of: M)
+        api Api with routes(of: M)
         deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
       }
     `;

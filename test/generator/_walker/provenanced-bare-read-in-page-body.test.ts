@@ -37,7 +37,7 @@ const HOST: Record<string, string> = {
 const sys = (framework: string) => `
 system ProvBody {
   subdomain Ordering {
-    context Ordering with scaffoldHandlers {
+    context Ordering with handlers {
       aggregate Order {
         reference: string
         total: int provenanced
@@ -65,7 +65,7 @@ system ProvBody {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Ordering)
+  api OrdersApi with routes(of: Ordering)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable api {

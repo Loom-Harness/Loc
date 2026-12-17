@@ -2,7 +2,7 @@
 
 Reading data: the `repository` and its read contract, the natural-key reads `getBy` / `findBy` over a declared `unique (…)` key, the restricted "queryable subset" a `where` clause admits, reusable `criterion` predicate specifications, `Repo.find(<Criterion>)` / `Repo.all(<Criterion>, sort:)` and `retrieval` query bundles with `sort`/`loads`, the `paged` read shape, the `ignoring` capability-filter bypass, and — the read-model surface that replaced the removed `view` — `projection` in its two flavours: **query-time** (`from … where … join … group by … select …`, computed on every read) and **folded** (`keyed by` + `on(e: Event) { … }`, a materialized read-model table). Reach for it when you need to know exactly what SQL a read lowers to on each backend, why a `where` is rejected, or which read shape (contract verb / criterion / retrieval / projection) to pick.
 
-> **Grammar:** `Repository`, `IgnoringClause` (fragment), `Criterion`, `Retrieval`, `SortItem` (also the `sort:` slot of a member call), `LoadPath`, `Projection`, `ProjectionMember`, `ProjectionOn`, `ProjectionJoin`, `ProjectionSelect`, `QueryHandler` · **Validators:** `loom.repo-get-criterion`, `loom.repo-find-retrieval`, `loom.repo-all-arg`, `loom.repo-sort-placement`, `loom.repo-key-not-unique`, `loom.repo-key-incomplete`, `loom.duplicate-repository`, `loom.policy-read-gate-not-current-user`, `loom.index-suggestion`, `loom.findall-*`, `loom.criterion-*` (incl. `loom.criterion-retrieval-name-clash`), `loom.retrieval-*`, `loom.filter-bypass-*`, `loom.ignoring-clause-placement`, `loom.projection-*` (30 codes), `loom.field-mask-projection-source`, `loom.read-context-repo-write`, `loom.paged-query-handler-shape`, `loom.paged-param-reserved` (queryable oracle: `firstNonQueryableNode` + `firstNonQueryablePredicate` in `src/ir/validate/checks/shared.ts`) · **Docs:** [`../criterion.md`](../criterion.md), [`../scaffold-macros.md`](../scaffold-macros.md) (`scaffoldGet`, `scaffoldPaged`, `scaffoldDashboard`)
+> **Grammar:** `Repository`, `IgnoringClause` (fragment), `Criterion`, `Retrieval`, `SortItem` (also the `sort:` slot of a member call), `LoadPath`, `Projection`, `ProjectionMember`, `ProjectionOn`, `ProjectionJoin`, `ProjectionSelect`, `QueryHandler` · **Validators:** `loom.repo-get-criterion`, `loom.repo-find-retrieval`, `loom.repo-all-arg`, `loom.repo-sort-placement`, `loom.repo-key-not-unique`, `loom.repo-key-incomplete`, `loom.duplicate-repository`, `loom.policy-read-gate-not-current-user`, `loom.index-suggestion`, `loom.findall-*`, `loom.criterion-*` (incl. `loom.criterion-retrieval-name-clash`), `loom.retrieval-*`, `loom.filter-bypass-*`, `loom.ignoring-clause-placement`, `loom.projection-*` (30 codes), `loom.field-mask-projection-source`, `loom.read-context-repo-write`, `loom.paged-query-handler-shape`, `loom.paged-param-reserved` (queryable oracle: `firstNonQueryableNode` + `firstNonQueryablePredicate` in `src/ir/validate/checks/shared.ts`) · **Docs:** [`../criterion.md`](../criterion.md), [`../scaffold-macros.md`](../scaffold-macros.md) (`getHandler`, `pagedHandler`, `dashboard`)
 
 All multi-backend examples below are generated from one scratch `system` (`Catalog` context: `Product`, `Customer`, `Order with softDeletable`) once per backend pin; output is excerpted.
 
@@ -25,7 +25,7 @@ A `repository` binds reads to one aggregate: `repository Name for Agg`, with an 
 A `T?` read is an `if let` source, and a plain `let` binds it as `T?`. A trailing `ignoring …` widens one call past the capability filters (see [`ignoring`](#ignoring--capability-filter-bypass)). A name no verb spells — `Orders.byCode(c)` — is refused (`loom.workflow-unknown-repository-method` in a workflow, an unresolved member elsewhere).
 
 ```ddd
-aggregate Product with crudish { sku: string  name: string  price: money  unique (sku) }
+aggregate Product with crud { sku: string  name: string  price: money  unique (sku) }
 repository Products for Product
 
 criterion Pricey(floor: money) of Product = this.price >= floor
@@ -38,7 +38,7 @@ let xs = Products.all(Pricey(floor))                  // Product[]
 On a `tenantOwned` aggregate a key is unique per tenant — `unique (tenantId, number)` — and a natural-key read names it **without** `tenantId`: the tenant floor already pins that column to the operating tenant (and `tenantId` is `internal`, so the author has no value to pass). A read that drops the floor with `ignoring tenantOwned` or `ignoring *` spans tenants, so it names the whole tuple.
 
 ```ddd
-aggregate Invoice with tenantOwned, crudish { number: string  amountDue: int  unique (tenantId, number) }
+aggregate Invoice with tenantOwned, crud { number: string  amountDue: int  unique (tenantId, number) }
 
 let i = Invoices.getBy(number: n)        // this tenant's invoice `n`
 ```
@@ -123,7 +123,7 @@ queryHandler OrderTrail(orderId: Order id): AuditEntry[] {
   let h = Orders.history(orderId)
   return h
 }
-api OrderingApi with scaffoldApi(of: Ordering) { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
+api OrderingApi with routes(of: Ordering) { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
 ```
 
 ::: tabs backend
@@ -175,7 +175,7 @@ The emitted repository methods keep their own names (`getById`, `findById`, `fin
 
 ### `events(id)` — an event-sourced row's stream
 
-`events(id)` reads the stored events of one row of an event-sourced aggregate (`persistedAs: eventLog`), one page at a time, oldest first. It stands only as the whole body of a paged `queryHandler` — its `requires` gates, the read, returned (`loom.event-stream-read-placement` anywhere else) — and only over an event-sourced aggregate (`loom.event-stream-not-event-sourced`). No route is derived for it: the stream is reachable through the handler's own `route`, which `scaffoldHandlers` and `scaffoldApi` print for every event-sourced aggregate ([The event-stream read](../scaffold-macros.md#the-event-stream-read)). The page window is the route's `page` / `pageSize`; the read takes no `page:` argument and no sort.
+`events(id)` reads the stored events of one row of an event-sourced aggregate (`persistedAs: eventLog`), one page at a time, oldest first. It stands only as the whole body of a paged `queryHandler` — its `requires` gates, the read, returned (`loom.event-stream-read-placement` anywhere else) — and only over an event-sourced aggregate (`loom.event-stream-not-event-sourced`). No route is derived for it: the stream is reachable through the handler's own `route`, which `handlers` and `routes` print for every event-sourced aggregate ([The event-stream read](../scaffold-macros.md#the-event-stream-read)). The page window is the route's `page` / `pageSize`; the read takes no `page:` argument and no sort.
 
 Each element is one arm of the built-in union `<Aggregate>Event`, whose arms are the events the aggregate's appliers fold. The name is reserved for an event-sourced aggregate's stream (`loom.event-stream-name-reserved`) and stands only as the element of that paged return (`loom.event-stream-position`). On the wire an element is flat, like every union: `type` names the event, the event's own fields sit beside it, then `occurredAt` (when the event was stored) and `version` (its place in the row's stream, from 1). An event the aggregate folds may not declare a field named `occurredAt` or `version` (`loom.event-stream-field-reserved`).
 
@@ -218,7 +218,7 @@ The read lowers to a synthetic retrieval named after its shape (`findAllByActive
 When the aggregate declares the key `unique (…)`, the repository answers it through two contract verbs ([D-REPO-KEY-LOOKUP](../decisions/D-REPO-KEY-LOOKUP.md)):
 
 ```ddd
-aggregate Product with crudish, softDeletable {
+aggregate Product with crud, softDeletable {
   sku: string  region: string  name: string
   unique (sku)
   unique (region, name)
@@ -332,13 +332,13 @@ The oracle comes in two halves, because a predicate and a value are different qu
 `exists <Aggregate> as <row> where <predicate>` is true when at least one row of `<Aggregate>` satisfies `<predicate>`. Inside the predicate, `<row>` names that row (`s.category`), while `this` and bare field names still name the row being filtered. Parameters and `currentUser` stay in scope. Every backend compiles it to a correlated SQL `EXISTS (SELECT 1 …)` subquery.
 
 ```ddd
-aggregate CategoryShare with crudish {
+aggregate CategoryShare with crud {
   category: Category id
   grantee: guid
   revoked: bool
   filter !this.revoked
 }
-aggregate Product with crudish {
+aggregate Product with crud {
   name: string
   category: Category id
   // the policy position: a product is readable while a live share grants its category to the caller
@@ -487,7 +487,7 @@ end
 
 ### Gating a read — `policy { read X requires … }`
 
-Who may read an aggregate is one line in its context's `policy` block, and it gates **every** read of the aggregate — the list and by-id routes, a `scaffoldGet` route, any hand-written `queryHandler` / `commandHandler` that reads the aggregate through its repository, the audit history read. It runs **before** the query, so it may only read `currentUser` (and constants) — `this.<field>` there is `loom.policy-read-gate-not-current-user`; use a criterion to scope rows and the read gate to allow/deny the caller. The enforcement story (403, `denyByDefault`, the scaffolded List page inheriting the gate) is in [chapter 17](17-auth.md#read--who-may-read-an-aggregate) and [`../auth.md`](../auth.md).
+Who may read an aggregate is one line in its context's `policy` block, and it gates **every** read of the aggregate — the list and by-id routes, a `getHandler` route, any hand-written `queryHandler` / `commandHandler` that reads the aggregate through its repository, the audit history read. It runs **before** the query, so it may only read `currentUser` (and constants) — `this.<field>` there is `loom.policy-read-gate-not-current-user`; use a criterion to scope rows and the read gate to allow/deny the caller. The enforcement story (403, `denyByDefault`, the scaffolded List page inheriting the gate) is in [chapter 17](17-auth.md#read--who-may-read-an-aggregate) and [`../auth.md`](../auth.md).
 
 ```ddd
 repository Orders for Order
@@ -555,7 +555,7 @@ public static Specification<Order> HighValue(BigDecimal min) {
 
 ## `retrieval`
 
-A `retrieval` is a named query *bundle* — a `where` predicate plus the shaping a real query carries: `sort` ordering and (reserved) `loads` fetch paths. Its `where` is a selection position with the same queryable-subset contract as a find — a bare predicate, a criterion, or a composition of both (`loom.retrieval-where-not-queryable` / `-unknown-field` / `-column-column`; a `sort` on a non-field is `loom.retrieval-sort-unknown-field`). The block form carries `where` / `sort:` / `loads:` slots; the single-line form `retrieval Name of Agg = <expr>` is the bare-predicate shorthand. A retrieval may not share its name with a `criterion` in the same context (`loom.criterion-retrieval-name-clash`, an error): `Repo.all(<Name>)`, `scaffoldPaged(of: <Name>)` and a `where <Name>` each resolve the bare name, so a name that meant both would have to pick one silently.
+A `retrieval` is a named query *bundle* — a `where` predicate plus the shaping a real query carries: `sort` ordering and (reserved) `loads` fetch paths. Its `where` is a selection position with the same queryable-subset contract as a find — a bare predicate, a criterion, or a composition of both (`loom.retrieval-where-not-queryable` / `-unknown-field` / `-column-column`; a `sort` on a non-field is `loom.retrieval-sort-unknown-field`). The block form carries `where` / `sort:` / `loads:` slots; the single-line form `retrieval Name of Agg = <expr>` is the bare-predicate shorthand. A retrieval may not share its name with a `criterion` in the same context (`loom.criterion-retrieval-name-clash`, an error): `Repo.all(<Name>)`, `pagedHandler(of: <Name>)` and a `where <Name>` each resolve the bare name, so a name that meant both would have to pick one silently.
 
 ```ddd
 retrieval BigActive(min: money) of Order {
@@ -564,7 +564,7 @@ retrieval BigActive(min: money) of Order {
 }
 ```
 
-A retrieval is a domain declaration: it has no route and no `requires` of its own. To put one on the wire, expose it with [`scaffoldPaged(of: <Retrieval>, requires?: <Policy>)`](22-macros.md) + `scaffoldPagedApi(of: <Retrieval>)` — a paged route whose default order is the retrieval's `sort:` (§[paged `queryHandler`](#repoall--the-paged-queryhandler)).
+A retrieval is a domain declaration: it has no route and no `requires` of its own. To put one on the wire, expose it with [`pagedHandler(of: <Retrieval>, requires?: <Policy>)`](22-macros.md) + `pagedRoute(of: <Retrieval>)` — a paged route whose default order is the retrieval's `sort:` (§[paged `queryHandler`](#repoall--the-paged-queryhandler)).
 
 A retrieval lowers to a `run<Name>` repository method that consumes the reified criterion and applies the sort. Paging is a **call-site** argument (`Repo.all(BigActive(m), page: { offset: 0, limit: 100 })`), never part of the declaration:
 
@@ -631,16 +631,16 @@ end
 
 ## `Repo.all` & the paged `queryHandler`
 
-`Repo.all(<Criterion | Retrieval>(args))` is the read-only port a handler body reads through — the criterion-driven replacement for a list find. A `queryHandler` that returns `<Agg> paged` over it is the ergonomic paged list read (what [`scaffoldPaged`](22-macros.md) expands to): enrichment synthesises a paged find on the aggregate's repository — `findAllBy<Criterion>` for a criterion, `page<Retrieval>` for a retrieval — which is not auto-exposed (the handler's `route` is the exposure). The handler's return is auto-projected to `<Agg>Response paged`, and `page`/`pageSize`/`sort`/`dir` come from the paged infra, never from handler params. A handler taking a `query` record (the shape `scaffoldPaged` emits) has the record's fields ride the query string beside them, field by field, as the flat params do; a param or record field named like a paging control is `loom.paged-param-reserved`. Over a retrieval, its `where` filters and its `sort:` is the default order: the route's `sort` defaults to `""`, which the paged find reads as "the declared terms, then `id`" (a whitelisted `sort` column still wins). Emitted on all five backends. The body is the handler's `requires` gates (each a 403 before the read) followed by `let r = Repo.all(<read>(args))` at the top level, then `return r`; anything else is refused with `loom.paged-query-handler-shape`. A sorted retrieval over an aggregate that pages in memory — event-log, `shape: document`/embedded, an inheritance subtype — is refused under the same code (`#sorted-retrieval-shape`) rather than silently left unordered.
+`Repo.all(<Criterion | Retrieval>(args))` is the read-only port a handler body reads through — the criterion-driven replacement for a list find. A `queryHandler` that returns `<Agg> paged` over it is the ergonomic paged list read (what [`pagedHandler`](22-macros.md) expands to): enrichment synthesises a paged find on the aggregate's repository — `findAllBy<Criterion>` for a criterion, `page<Retrieval>` for a retrieval — which is not auto-exposed (the handler's `route` is the exposure). The handler's return is auto-projected to `<Agg>Response paged`, and `page`/`pageSize`/`sort`/`dir` come from the paged infra, never from handler params. A handler taking a `query` record (the shape `pagedHandler` emits) has the record's fields ride the query string beside them, field by field, as the flat params do; a param or record field named like a paging control is `loom.paged-param-reserved`. Over a retrieval, its `where` filters and its `sort:` is the default order: the route's `sort` defaults to `""`, which the paged find reads as "the declared terms, then `id`" (a whitelisted `sort` column still wins). Emitted on all five backends. The body is the handler's `requires` gates (each a 403 before the read) followed by `let r = Repo.all(<read>(args))` at the top level, then `return r`; anything else is refused with `loom.paged-query-handler-shape`. A sorted retrieval over an aggregate that pages in memory — event-log, `shape: document`/embedded, an inheritance subtype — is refused under the same code (`#sorted-retrieval-shape`) rather than silently left unordered.
 
-A paged handler may also page **every row** with the bare `Repo.all()`. It pages through the aggregate's own list read, the one its derived `GET /<aggs>` runs, so it never loads the table and its page envelope is that route's. This is the only place a bare `Repo.all()` is admitted; in any other body it is still `loom.workflow-load-array-unsupported`. The aggregate must be single-table relational, because only there is the list read paged in SQL; an event-log, document, embedded, inheritance or abstract aggregate is refused (`loom.paged-list-unsupported`). `with scaffoldHandlers` writes this handler as `List<Aggs>` for every such aggregate, unrouted while the derived list route serves the list.
+A paged handler may also page **every row** with the bare `Repo.all()`. It pages through the aggregate's own list read, the one its derived `GET /<aggs>` runs, so it never loads the table and its page envelope is that route's. This is the only place a bare `Repo.all()` is admitted; in any other body it is still `loom.workflow-load-array-unsupported`. The aggregate must be single-table relational, because only there is the list read paged in SQL; an event-log, document, embedded, inheritance or abstract aggregate is refused (`loom.paged-list-unsupported`). `with handlers` writes this handler as `List<Aggs>` for every such aggregate, unrouted while the derived list route serves the list.
 
 ```ddd
 queryHandler ListOrders(): Order paged {
   let r = Orders.all()
   return r
 }
-api SalesApi with scaffoldApi(of: Sales) { route GET "/reports/orders" -> Ordering.ListOrders }
+api SalesApi with routes(of: Sales) { route GET "/reports/orders" -> Ordering.ListOrders }
 ```
 
 ::: tabs backend
@@ -672,7 +672,7 @@ queryHandler ListBig(min: money): Order paged {
   let r = Orders.all(HighValue(min))
   return r
 }
-api CatalogApi with scaffoldApi(of: Sales) { route GET "/big" -> Catalog.ListBig }
+api CatalogApi with routes(of: Sales) { route GET "/big" -> Catalog.ListBig }
 ```
 
 ::: tabs backend
@@ -1155,7 +1155,7 @@ Enum.map(rows, fn record -> %{orderId: record.order_id, attempts: record.attempt
 A projection reads only its own subdomain. A `from` or `join` naming a context of **another** subdomain is refused (`loom.projection-foreign-source`): other subdomains never join in the database, so the reader folds a local copy from the producer's published events, sends one of its queries, or reads its API. A sibling the projection's deployable does not host is refused too, with the same code: a read across deployables would go through the producer's API, which no target generates. The fix is to host both contexts in one deployable.
 
 ```ddd
-subdomain Sales { context Customers with scaffoldHandlers { aggregate Customer with crudish { name: string } } }
+subdomain Sales { context Customers with handlers { aggregate Customer with crud { name: string } } }
 subdomain Ops {
   context Reports {
     projection Names { n: int  from Customers.Customer as c  select n = count() }
@@ -1170,7 +1170,7 @@ error loom.projection-foreign-source: Projection 'Reports.Names' reads 'Customer
 
 The two **direct-table** arms — the whole-table aggregation and the grouped read — name columns on the source aggregate's own table, because the arithmetic happens in SQL. Three source shapes have no such columns, and the read is refused on **every** backend (`loom.projection-columnless-source`): `persistedAs: eventLog` (no state table), `shape: document` (the table is `(id, data, version)`; refused per column named — `count()` alone is fine), and a TPC abstract base (no table of its own). The way out is a different *read* — the per-row arm, or a folded projection.
 
-One more condition bites the surviving document `count()`: a capability-filtered document source (`loom.projection-document-source-capability-filtered` — the filter predicates name `tenant_id` / `is_deleted`, columns the jsonb triple lacks; waive them with `ignoring` or store relationally). **Java used to be a second one** — its aggregation ran JPQL through the `EntityManager` and a document aggregate has no JPA entity to name — but since M-T4.2 it runs the same query natively against the `(id, data, version)` table, so all five backends aggregate a document source alike. `scaffoldDashboard` still skips document aggregates, on every backend, because only `id` is nameable there ([`../scaffold-macros.md`](../scaffold-macros.md)).
+One more condition bites the surviving document `count()`: a capability-filtered document source (`loom.projection-document-source-capability-filtered` — the filter predicates name `tenant_id` / `is_deleted`, columns the jsonb triple lacks; waive them with `ignoring` or store relationally). **Java used to be a second one** — its aggregation ran JPQL through the `EntityManager` and a document aggregate has no JPA entity to name — but since M-T4.2 it runs the same query natively against the `(id, data, version)` table, so all five backends aggregate a document source alike. `dashboard` still skips document aggregates, on every backend, because only `id` is nameable there ([`../scaffold-macros.md`](../scaffold-macros.md)).
 
 ### Folded — `keyed by` + `on(e: Event)`
 
@@ -1231,4 +1231,4 @@ The projection tracks **events, not rows**: an aggregate `update` that emits not
 
 ### Backend gates
 
-Every projection shape above emits on all five backends, so none carries a per-backend support gate. There is no per-feature `docs/projections.md`; this chapter and [`../scaffold-macros.md`](../scaffold-macros.md) (`scaffoldDashboard`) are the reference.
+Every projection shape above emits on all five backends, so none carries a per-backend support gate. There is no per-feature `docs/projections.md`; this chapter and [`../scaffold-macros.md`](../scaffold-macros.md) (`dashboard`) are the reference.

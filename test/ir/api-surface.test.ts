@@ -45,8 +45,8 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const SOURCE = `
 system Acme {
   subdomain Core {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders with handlers {
+      aggregate Order with crud {
         code: string
         status: string
         operation place() {
@@ -72,7 +72,7 @@ system Acme {
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi with routes(of: Core)
   deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] port: 3000 serves: CoreApi }
 }
 `;
@@ -86,7 +86,7 @@ function ordersContext(model: LoomModel): BoundedContextIR | undefined {
 }
 
 /** The scaffolded routes file a node host serves the `Orders` context from:
- *  `api CoreApi with scaffoldApi(of: Core)` desugars to explicit routes, mounted under `/api`. */
+ *  `api CoreApi with routes(of: Core)` desugars to explicit routes, mounted under `/api`. */
 function scaffoldedRoutes(files: Map<string, string>): string {
   const hit = [...files.entries()].find(([p]) => p.endsWith("core-api/routes.ts"));
   expect(hit, "the node host emitted its api routes file").toBeDefined();
@@ -277,7 +277,7 @@ describe("api-surface lift", () => {
     const repo = ctx.repositories.find((r) => r.aggregateName === "Order");
 
     const ops = deriveAggregateOperations({ ...agg, operations: [] }, repo);
-    // `crudish` makes Order constructible, so the baseline HAS a create; the
+    // `crud` makes Order constructible, so the baseline HAS a create; the
     // gate is `emitsRestCreate`, shared with the emitters.
     expect(deriveAggregateOperations(agg, repo).some((o) => o.kind === "create")).toBe(true);
     expect(ops.every((o) => o.kind !== "operation")).toBe(true);
@@ -293,7 +293,7 @@ describe("api-surface lift", () => {
     const model = await buildLoomModel(SOURCE);
     const ops = deriveContextOperations(ordersContext(model)!);
     const probes = ops.filter((o) => o.kind === "gateProbe").map((o) => o.path);
-    // `cancel` is `when`-gated; `place` and crudish's `update` are not.
+    // `cancel` is `when`-gated; `place` and crud's `update` are not.
     expect(probes).toEqual(["/api/orders/{id}/can_cancel"]);
   });
 });
@@ -316,11 +316,11 @@ describe("api-surface lift", () => {
 const HIERARCHY_SOURCE = `
 system Fleet {
   subdomain Core {
-    context Yard with scaffoldHandlers {
+    context Yard with handlers {
       abstract aggregate Vehicle inheritanceUsing: sharedTable {
         name: string
       }
-      aggregate Car extends Vehicle with crudish {
+      aggregate Car extends Vehicle with crud {
         doors: int
       }
       repository Cars for Car { }
@@ -328,7 +328,7 @@ system Fleet {
   }
   storage primary { type: postgres }
   resource yardState { for: Yard, kind: state, use: primary }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi with routes(of: Core)
   deployable yardSvc { platform: node contexts: [Yard] dataSources: [yardState] port: 3000 serves: CoreApi }
 }
 `;
@@ -336,8 +336,8 @@ system Fleet {
 const PRIVATE_OP_SOURCE = `
 system Books {
   subdomain Core {
-    context Shelf with scaffoldHandlers {
-      aggregate Book with crudish {
+    context Shelf with handlers {
+      aggregate Book with crud {
         title: string
         pages: int
         operation retitle(t: string) { title := t }
@@ -348,7 +348,7 @@ system Books {
   }
   storage primary { type: postgres }
   resource shelfState { for: Shelf, kind: state, use: primary }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi with routes(of: Core)
   deployable shelfSvc { platform: node contexts: [Shelf] dataSources: [shelfState] port: 3000 serves: CoreApi }
 }
 `;

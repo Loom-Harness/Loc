@@ -121,6 +121,18 @@ const _diagnosticsByDoc = new WeakMap<LangiumDocument, ExpansionDiagnostic[]>();
 /** Validator-side hook: drain accumulated macro expansion
  * diagnostics for the given document and emit them via
  * ValidationAcceptor.  See `ddd-validator.ts:checkMacros`. */
+/** Macro names the language dropped, each mapped to the name that replaces it. */
+const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
+  crudish: "crud",
+  scaffoldHandlers: "handlers",
+  scaffoldGet: "getHandler",
+  scaffoldPaged: "pagedHandler",
+  scaffoldApi: "routes",
+  scaffoldGetApi: "getRoute",
+  scaffoldPagedApi: "pagedRoute",
+  scaffoldDashboard: "dashboard",
+};
+
 export function drainMacroDiagnostics(doc: LangiumDocument): ExpansionDiagnostic[] {
   const out = _diagnosticsByDoc.get(doc) ?? [];
   _diagnosticsByDoc.delete(doc);
@@ -171,13 +183,13 @@ interface Inventory {
   ValueObject: Map<string, AstNode>;
   EnumDecl: Map<string, AstNode>;
   /** Reusable predicate specifications (`criterion X(...) of T = …`) keyed by
-   * name — the `of:` target of `scaffoldPaged` / `scaffoldPagedApi`. */
+   * name — the `of:` target of `pagedHandler` / `pagedRoute`. */
   Criterion: Map<string, AstNode>;
   /** Named query bundles (`retrieval X(...) of T { … }`) keyed by name — the
-   * other `of:` target of `scaffoldPaged` / `scaffoldPagedApi`. */
+   * other `of:` target of `pagedHandler` / `pagedRoute`. */
   Retrieval: Map<string, AstNode>;
   /** FUNCTION-form authorization predicates (`policy X(...): bool = …`) keyed
-   * by name — the `requires:` target of `crudish`.  The read-ladder form
+   * by name — the `requires:` target of `crud`.  The read-ladder form
    * (`policy { allow local on X }`) is deliberately excluded: it has no name
    * to call and is not a boolean gate, so a macro that splices
    * `requires <Name>()` must never resolve one. */
@@ -336,7 +348,7 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
 
 /** A deployable's `contexts: [...]` exposes every aggregate of every context it
  *  hosts directly, so each such context carries the same contract
- *  records `with scaffoldHandlers` splices: `<Agg>Response` (+ `<Part>Response`)
+ *  records `with handlers` splices: `<Agg>Response` (+ `<Part>Response`)
  *  and one `command`/`query` record per handler target.  The records are the
  *  declared API contract as real AST, printable as `.ddd` like any source
  *  record.  Its routes and handlers stay derived, so emission is identical with or
@@ -344,12 +356,12 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
  *
  *  Driven from the CONTEXT side so the splice stays host-local: the api may
  *  live in another file, but the context's own document does the splicing.  A
- *  context already `with scaffoldHandlers` has its records; a hand-declared
+ *  context already `with handlers` has its records; a hand-declared
  *  record of the same name wins by name in the splice. */
 function spliceImplicitApiContracts(ctx: BoundedContext, inv: Inventory): void {
   const exposed = inv.servedContexts.has(ctx.name);
   if (!exposed) return;
-  if (ctx.withClause?.calls?.some((c) => c.name === "scaffoldHandlers")) return;
+  if (ctx.withClause?.calls?.some((c) => c.name === "handlers")) return;
   const records = contractRecords(ctx);
   if (records.length === 0) return;
   spliceIntoTarget(ctx, records);
@@ -412,7 +424,7 @@ function expandHost(
   // already present → skip).  Runs last so a subtype's auto-`rowVersion` and its
   // base's inherited one dedupe by name in `mergedFieldsFor`.  This is a
   // per-aggregate splice reached during the walk — a context-level contract
-  // macro (`scaffoldHandlers`) that runs BEFORE the aggregate is visited will
+  // macro (`handlers`) that runs BEFORE the aggregate is visited will
   // not see `rowVersion` in members, so `apiReadFields` re-derives it explicitly
   // for the read contract (the same default-on rule, keyed on `persistedAs`).
   if (kind === "aggregate") applyDefaultVersioning(host as Aggregate, doc, inv, buildRef);
@@ -581,6 +593,17 @@ function expandOneCall(
         });
       }
       expandCapability(cap, host, hostKind, call, doc, buildRef, inv);
+      return;
+    }
+    const replacement = RETIRED_MACRO_NAMES[name];
+    if (replacement) {
+      recordDiagnostic(doc, {
+        severity: "error",
+        code: "loom.removed-macro-name",
+        message: diagMessage("loom.removed-macro-name", { name, replacement }),
+        node: call,
+        property: "name",
+      });
       return;
     }
     recordDiagnostic(doc, {

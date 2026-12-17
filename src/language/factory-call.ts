@@ -86,7 +86,7 @@ const SERVER_OWNED: ReadonlySet<string> = new Set(["managed", "token", "internal
 
 /** The parameters of the aggregate's unnamed `create(…)` when the author
  *  declares one with parameters: they ARE the create input.  A macro-emitted
- *  create (`with crudish`) narrows nothing — the input stays the full writable
+ *  create (`with crud`) narrows nothing — the input stays the full writable
  *  field set, capability fields included.  On an event-sourced aggregate
  *  `X.create(…)` always runs the create action (every backend's event-sourced
  *  factory runs the action's body, which emits and folds the creation

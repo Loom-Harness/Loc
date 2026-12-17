@@ -11,7 +11,7 @@ const CODE = "loom.elixir-match-stmt-unsupported";
 const shop = (members: string, platform = "elixir") => `
 system Shop {
   subdomain D {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
       error Rejected { reason: string }
       payload Receipt { code: string }
       payload Paid { amount: int }
@@ -32,7 +32,7 @@ system Shop {
           }
         }
       }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         note: string?
         operation touch() { code := "t" }
@@ -41,7 +41,7 @@ system Shop {
       ${members}
     }
   }
-  api A with scaffoldApi(of: D) { httpStatus Rejected -> 409 }
+  api A with routes(of: D) { httpStatus Rejected -> 409 }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
@@ -113,7 +113,7 @@ describe("loom.elixir-match-stmt-unsupported — the refused sub-shapes", () => 
 
   it("#guard-in-arm: a guard in an operation arm", async () => {
     const src = shop(`
-      aggregate Note with crudish {
+      aggregate Note with crud {
         text: string
         operation set(n: string?) {
           match n {
@@ -130,7 +130,7 @@ describe("loom.elixir-match-stmt-unsupported — the refused sub-shapes", () => 
   it("#arm-statement: an `emit` in an operation arm", async () => {
     const src = shop(`
       event Noted { noteId: Note id }
-      aggregate Note with crudish {
+      aggregate Note with crud {
         text: string
         operation set(n: string?) {
           match n {
@@ -146,7 +146,7 @@ describe("loom.elixir-match-stmt-unsupported — the refused sub-shapes", () => 
 
   it("#multi-success: a union of two success variants", async () => {
     const src = shop(`
-      aggregate Note with crudish {
+      aggregate Note with crud {
         text: string
         operation set(c: string) {
           let q = Pricing.two(c)

@@ -592,12 +592,12 @@ describe("frontend render degradation — the emitted page must not give up", ()
   const readBearingComponent = (frontend: string): string => `
     system ReadInComponent {
       subdomain M {
-        context Sales with scaffoldHandlers {
+        context Sales with handlers {
           aggregate Order { customerId: string }
           repository Orders for Order { }
         }
       }
-      api SalesApi with scaffoldApi(of: M)
+      api SalesApi with routes(of: M)
       storage db { type: postgres }
       resource st { for: Sales, kind: state, use: db }
       ui W {
@@ -757,11 +757,11 @@ describe("frontend render degradation — the emitted page must not give up", ()
 
   const slotComponentSystem = (framework: string, platform: string) => `
 system S {
-  subdomain M { context Sales with scaffoldHandlers {
-    aggregate Order with crudish { customerId: string }
+  subdomain M { context Sales with handlers {
+    aggregate Order with crud { customerId: string }
     repository Orders for Order { }
   } }
-  api SalesApi with scaffoldApi(of: M)
+  api SalesApi with routes(of: M)
   ui WebApp {
     ${platform === "web" ? `framework: ${framework}` : ""}
     api Sales: SalesApi

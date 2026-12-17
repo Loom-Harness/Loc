@@ -10,8 +10,8 @@
 // row, and `Slot()` children.
 system ComponentHostBindings {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Customer with crudish {
+    context Sales with handlers {
+      aggregate Customer with crud {
         name: string
         operation rename(n: string) { name := n }
       }
@@ -27,7 +27,7 @@ system ComponentHostBindings {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage primary { type: postgres }
   storage blobs { type: localDisk }
   resource salesState { for: Sales, kind: state, use: primary }

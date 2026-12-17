@@ -34,11 +34,11 @@ const CODE = "loom.resource-op-outside-workflow";
 const wrap = (ctxBody: string) => `
 system RC {
   subdomain D {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
       ${ctxBody}
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage pg { type: postgres }
   storage files { type: s3, config: { bucket: "app-files" } }
   resource salesState { for: Sales, kind: state, use: pg }
@@ -149,7 +149,7 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
   it("flags a LET-BOUND resource-op in a domainService operation body", async () => {
     expect(
       await codes(`
-        aggregate Order with crudish { name: string }
+        aggregate Order with crud { name: string }
         repository Orders for Order { }
         domainService Archiver {
           operation archived(name: string): bool {
@@ -164,7 +164,7 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
   it("flags a BARE resource-op statement in a domainService operation body", async () => {
     expect(
       await codes(`
-        aggregate Order with crudish { name: string }
+        aggregate Order with crud { name: string }
         repository Orders for Order { }
         domainService Archiver {
           operation stash(name: string) { salesFiles.put("orders/" + name, name) }
@@ -176,7 +176,7 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
   it("names the SERVICE and operation in the domainService diagnostic", async () => {
     const d = (
       await diagnostics(`
-        aggregate Order with crudish { name: string }
+        aggregate Order with crud { name: string }
         repository Orders for Order { }
         domainService Archiver {
           operation stash(name: string) { salesFiles.put("orders/" + name, name) }
@@ -236,7 +236,7 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
   it("flags a resource-op in a VALUE OBJECT `test` block", async () => {
     expect(
       await codes(`
-        aggregate Order with crudish { name: string }
+        aggregate Order with crud { name: string }
         repository Orders for Order { }
         valueObject Label {
           text: string
@@ -249,7 +249,7 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
   it("flags a resource-op in a domainService `test` block", async () => {
     expect(
       await codes(`
-        aggregate Order with crudish { name: string }
+        aggregate Order with crud { name: string }
         repository Orders for Order { }
         domainService Naming {
           operation tag(name: string): string { return "order-" + name }
@@ -262,7 +262,7 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
   it("flags a resource-op in a CONTEXT-level `test` block", async () => {
     expect(
       await codes(`
-        aggregate Order with crudish { name: string }
+        aggregate Order with crud { name: string }
         repository Orders for Order { }
         test "context test" { salesFiles.put("t", "x") }
       `),
@@ -290,7 +290,7 @@ describe("loom.resource-op-outside-workflow — what it must NOT flag", () => {
   it("POSITIVE CONTROL: the same call inside a workflow is clean", async () => {
     expect(
       await codes(`
-        aggregate Order with crudish { name: string }
+        aggregate Order with crud { name: string }
         repository Orders for Order { }
         workflow archive {
           create(name: string) {
@@ -305,7 +305,7 @@ describe("loom.resource-op-outside-workflow — what it must NOT flag", () => {
   it("POSITIVE CONTROL: a domainService that touches no resource is clean", async () => {
     expect(
       await codes(`
-        aggregate Order with crudish { name: string }
+        aggregate Order with crud { name: string }
         repository Orders for Order { }
         domainService Naming {
           operation tag(name: string): string { return "order-" + name }

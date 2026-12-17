@@ -13,8 +13,8 @@ system S {
   tenancy by user.tenantId of Org
   subdomain M {
     context C {
-      aggregate Org with crudish { name: string  steward: string? }
-      aggregate Doc with tenantOwned, crudish { title: string  reader: string }
+      aggregate Org with crud { name: string  steward: string? }
+      aggregate Doc with tenantOwned, crud { title: string  reader: string }
       ${members}
       policy { ${policy} }
       policy { write Org requires currentUser.role == "admin" }
@@ -23,8 +23,8 @@ system S {
 }`;
 
 const SHARE =
-  "aggregate DocShare with tenantOwned, crudish { doc: Doc id  grantee: string  write: bool }";
-const GUARDED_SHARE = `aggregate DocShare with tenantOwned, crudish(updateOnly: true) {
+  "aggregate DocShare with tenantOwned, crud { doc: Doc id  grantee: string  write: bool }";
+const GUARDED_SHARE = `aggregate DocShare with tenantOwned, crud(updateOnly: true) {
   doc: Doc id  grantee: string  write: bool
   create(doc: Doc id, grantee: string, write: bool) {
     requires exists Doc for write as x where x.id == doc

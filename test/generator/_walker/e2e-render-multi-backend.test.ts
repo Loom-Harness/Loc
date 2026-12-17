@@ -29,7 +29,7 @@ const BANK = `
   system Bank {
     subdomain Accounts {
       context Banking {
-        aggregate Account with crudish {
+        aggregate Account with crud {
           balance: int
           derived display: string = "acct"
           operation deposit(amount: int) { balance := balance + amount }
@@ -39,7 +39,7 @@ const BANK = `
     }
     subdomain Marketing {
       context Promo {
-        aggregate Campaign with crudish {
+        aggregate Campaign with crud {
           name: string
           derived display: string = name
         }
@@ -141,7 +141,7 @@ const TO_THROW = `
   system Pay {
     subdomain Accounts {
       context Banking {
-        aggregate Account with crudish {
+        aggregate Account with crud {
           balance: int
           invariant balance >= 0
           derived display: string = "acct"
@@ -232,7 +232,7 @@ const SAME_INSTANT = `
   system Log {
     subdomain S {
       context C {
-        aggregate Entry with crudish {
+        aggregate Entry with crud {
           at: datetime
         }
         repository Entries for Entry { }

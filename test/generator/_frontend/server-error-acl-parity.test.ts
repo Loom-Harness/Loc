@@ -57,8 +57,8 @@ const FIELD_ERROR = REJECTION?.body.errors?.[0];
 // fronted by a CreateForm, so the pointer names a real form field.
 const DOMAIN = `
   subdomain Work {
-    context Tracker with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tracker with handlers {
+      aggregate Ticket with crud {
         title: string
         estimate: int?
         invariant estimateNonNegative: estimate == null || estimate >= 0
@@ -66,7 +66,7 @@ const DOMAIN = `
       repository Tickets for Ticket { }
     }
   }
-  api WorkApi with scaffoldApi(of: Work)`;
+  api WorkApi with routes(of: Work)`;
 
 // --- targets -----------------------------------------------------------------
 

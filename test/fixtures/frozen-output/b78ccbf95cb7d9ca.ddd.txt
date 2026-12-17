@@ -1,6 +1,6 @@
 system Ports {
   subdomain Harbour {
-    context Docking with scaffoldHandlers {
+    context Docking with handlers {
       enum Side { Port, Starboard }
       valueObject Coord {
         lat: decimal
@@ -19,7 +19,7 @@ system Ports {
         side: Side
         invariant label.length > 0
       }
-      aggregate Dock with crudish {
+      aggregate Dock with crud {
         name: string
         berth: Berth
         alt: Berth?
@@ -40,7 +40,7 @@ system Ports {
       }
     }
   }
-  api DockingApi with scaffoldApi(of: Harbour)
+  api DockingApi with routes(of: Harbour)
   storage primary { type: postgres }
   resource dockingState { for: Docking, kind: state, use: primary }
   deployable d {

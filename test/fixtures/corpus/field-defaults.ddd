@@ -25,8 +25,8 @@
 // every OTHER field in this fixture and wrong only here.
 system Defaults {
   subdomain Catalog {
-    context Items with scaffoldHandlers {
-      aggregate Item with crudish {
+    context Items with handlers {
+      aggregate Item with crud {
         name: string
         qty: int = 1
         note: string = "none"
@@ -36,7 +36,7 @@ system Defaults {
 
         // A COMMAND over the same bools (RS-26): every parameter is required
         // input, and no wire default may stand in for an omitted one.  The
-        // crudish `update` is the merge-patch twin (RS-47), where an omitted
+        // crud `update` is the merge-patch twin (RS-47), where an omitted
         // bool keeps its stored value instead.
         operation configure(active: bool, archived: bool, flag: bool) {
           active := active
@@ -61,7 +61,7 @@ system Defaults {
       repository Items for Item { }
     }
   }
-  api ItemsApi with scaffoldApi(of: Catalog)
+  api ItemsApi with routes(of: Catalog)
   storage primary { type: postgres }
   resource itemsState { for: Items, kind: state, use: primary }
   deployable d {

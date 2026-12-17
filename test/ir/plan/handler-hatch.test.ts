@@ -18,7 +18,7 @@ system S {
     command Place { code: string }
     query Quote { sku: string }
     command Poke { code: string }
-    aggregate Order with crudish { code: string }
+    aggregate Order with crud { code: string }
     repository Orders for Order
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;
@@ -138,7 +138,7 @@ describe("hand-written code's gates and declared errors on the frozen backends",
   const gated = (platform: string) => `
 system S {
   subdomain M { context C {
-    aggregate Order with crudish {
+    aggregate Order with crud {
       code: string
       operation ship() extern { requires true  precondition code != "" }
       operation hold() extern { precondition code != "" }

@@ -1,9 +1,9 @@
 import { fx, type SlotRow } from "./name-slot-census.rows.js";
 
 /** One aggregate in a context — the smallest model the fixtures below hang a defect on. */
-const thing = (agg = "aggregate Thing with crudish { name: string }", extra = ""): string => `
+const thing = (agg = "aggregate Thing with crud { name: string }", extra = ""): string => `
 system S {
-  subdomain D { context C with scaffoldHandlers {
+  subdomain D { context C with handlers {
     ${agg}
     repository Things for Thing
 ${extra}
@@ -13,11 +13,11 @@ ${extra}
 /** A web ui over one api, so a page body and a menu can be authored. */
 const ui = (body: string): string => `
 system S {
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Thing with crudish { name: string }
+  subdomain D { context C with handlers {
+    aggregate Thing with crud { name: string }
     repository Things for Thing
   } }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
@@ -38,9 +38,9 @@ system S {
   tenancy by user.tenantId of Org
   subdomain Core {
     context Catalog {
-      aggregate Org with crudish { name: string }
-      aggregate Category with tenantOwned, crudish { name: string }
-      aggregate CategoryShare with tenantOwned, crudish { category: Category id  grantee: string }
+      aggregate Org with crud { name: string }
+      aggregate Category with tenantOwned, crud { name: string }
+      aggregate CategoryShare with tenantOwned, crud { category: Category id  grantee: string }
       policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
       policy {
         ${rule}
@@ -83,11 +83,11 @@ export const ROWS_B: Record<string, SlotRow> = {
   },
   "MacroArg.name": {
     resolves: "loom.macro-arg-unknown",
-    fixture: fx(thing("aggregate Thing with crudish(nope: 1) { name: string }"), "nope"),
+    fixture: fx(thing("aggregate Thing with crud(nope: 1) { name: string }"), "nope"),
   },
   "MacroArgRef.ref": {
     resolves: "loom.macro-arg-unresolved-ref",
-    fixture: fx(thing("aggregate Thing with crudish(requires: Nope) { name: string }"), "Nope"),
+    fixture: fx(thing("aggregate Thing with crud(requires: Nope) { name: string }"), "Nope"),
   },
   "MacroArgRefList.refs": {
     resolves: "loom.macro-arg-unresolved-ref",
@@ -103,13 +103,13 @@ export const ROWS_B: Record<string, SlotRow> = {
       `
 system Shop {
   subdomain Sales {
-    context Sales with scaffoldGet(of: Item, key: "nope") {
+    context Sales with getHandler(of: Item, key: "nope") {
       aggregate Item { sku: string  unique (sku) }
       repository Items for Item { }
     }
   }
 }`,
-      "scaffoldGet",
+      "getHandler",
     ),
   },
 
@@ -138,11 +138,11 @@ ${thing()}`,
     fixture: fx(
       `
 system S {
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Thing with crudish { name: string }
+  subdomain D { context C with handlers {
+    aggregate Thing with crud { name: string }
     repository Things for Thing
   } }
-  api A with scaffoldApi(of: D) { route GET "/x" send C.Nope }
+  api A with routes(of: D) { route GET "/x" send C.Nope }
 }`,
       "Nope",
     ),
@@ -155,8 +155,8 @@ system S {
 system S {
   subdomain D {
     permissions { edit implies nope }
-    context C with scaffoldHandlers {
-      aggregate Thing with crudish { name: string }
+    context C with handlers {
+      aggregate Thing with crud { name: string }
       repository Things for Thing
     }
   }
@@ -170,7 +170,7 @@ system S {
       `
 system S {
   user { id: guid  role: string }
-  subdomain D { context Vault with scaffoldHandlers {
+  subdomain D { context Vault with handlers {
     aggregate Secret { body: string }
     repository Secrets for Secret
     policy { view Secret requires true }
@@ -196,28 +196,28 @@ system S {
   "NameRef.name": {
     resolves: "loom.unknown-name",
     fixture: fx(
-      thing("aggregate Thing with crudish { name: string  operation go() { name := nope } }"),
+      thing("aggregate Thing with crud { name: string  operation go() { name := nope } }"),
       "nope",
     ),
   },
   "MemberSuffix.member": {
     resolves: "loom.unknown-primitive-member",
     fixture: fx(
-      thing("aggregate Thing with crudish { name: string  operation go() { name := name.nope } }"),
+      thing("aggregate Thing with crud { name: string  operation go() { name := name.nope } }"),
       "nope",
     ),
   },
   "LValue.head": {
     resolves: "loom.unresolved-lvalue-head",
     fixture: fx(
-      thing('aggregate Thing with crudish { name: string  operation go() { nope := "x" } }'),
+      thing('aggregate Thing with crud { name: string  operation go() { nope := "x" } }'),
       "nope",
     ),
   },
   "LValue.tail": {
     resolves: "loom.unresolved-member",
     fixture: fx(
-      thing('aggregate Thing with crudish { name: string  operation go() { name.nope := "x" } }'),
+      thing('aggregate Thing with crud { name: string  operation go() { name.nope := "x" } }'),
       "nope",
     ),
   },
@@ -226,7 +226,7 @@ system S {
     resolves: "loom.retrieval-sort-unknown-field",
     fixture: fx(
       thing(
-        "aggregate Thing with crudish { name: string  contains lines: Line[]  entity Line { qty: int } }",
+        "aggregate Thing with crud { name: string  contains lines: Line[]  entity Line { qty: int } }",
         "    retrieval R of Thing { where true sort: [lines.nope asc] }",
       ),
       "lines.nope",

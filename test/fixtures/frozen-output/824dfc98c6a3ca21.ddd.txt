@@ -29,7 +29,7 @@
 // floor no fixture can reach.
 system TphCrossings {
   subdomain Depot {
-    context Depot with scaffoldHandlers {
+    context Depot with handlers {
       abstract aggregate Shipment inheritanceUsing: sharedTable {
         reference: string
       }
@@ -37,12 +37,12 @@ system TphCrossings {
       // and `deleted_at` are the subtype's OWN columns, so the shared table
       // declares both nullable.
       //
-      // `softDelete` owns the destroy, so `crudish` drops to `updateOnly`
+      // `softDelete` owns the destroy, so `crud` drops to `updateOnly`
       // beside it — which also suppresses the canonical create, so the create is
       // author-declared (the shape `scaffold-macros.ddd` spells out, and for the
       // same reason: without it no row can be minted through the API and the
       // lifecycle this fixture exists for never runs).
-      aggregate Parcel extends Shipment with crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Parcel extends Shipment with crud(updateOnly: true), softDeletable, softDelete {
         courier: string
         create(reference: string, courier: string) {
           reference := reference
@@ -52,7 +52,7 @@ system TphCrossings {
       // The SIBLING discriminator, with no capability at all — the control that
       // says the filter stays scoped to the rows of its own `kind` rather than
       // narrowing the whole shared table.
-      aggregate Crate extends Shipment with crudish {
+      aggregate Crate extends Shipment with crud {
         weightKg: int = 0
       }
       repository Parcels for Parcel { }
@@ -67,7 +67,7 @@ system TphCrossings {
       repository Crates for Crate { }
     }
   }
-  api DepotApi with scaffoldApi(of: Depot) {
+  api DepotApi with routes(of: Depot) {
     route GET "/parcels/by_courier/{c}" -> Depot.ListParcelsByCourier
   }
   storage primary { type: postgres }

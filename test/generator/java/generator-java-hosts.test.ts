@@ -25,15 +25,15 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 function src(framework: "react" | "vue" | "svelte" | "angular" | "feliz", design: string): string {
   return `system JH {
   subdomain D {
-    context Shop with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Shop with handlers {
+      aggregate Product with crud {
         name: string
         price: money
       }
       repository Products for Product { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   ui Store {
     framework: ${framework}
     page Products {

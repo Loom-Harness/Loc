@@ -45,12 +45,12 @@ const TARGETS = [
 const SYSTEM = (framework: string): string => `
 system Shop {
   subdomain S {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish { code: string }
+    context Sales with handlers {
+      aggregate Order with crud { code: string }
       repository Orders for Order
     }
   }
-  api SalesApi with scaffoldApi(of: S)
+  api SalesApi with routes(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   ui Web {

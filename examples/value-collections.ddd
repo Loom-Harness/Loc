@@ -3,8 +3,8 @@
 // Phoenix/Ash.  Minimal single-context example so the build gates compile
 // the child-table / EF OwnsMany / Ash embedded-array paths end to end.
 subdomain Invoicing {
-context Invoicing with scaffoldHandlers {
-    aggregate Invoice with crudish {
+context Invoicing with handlers {
+    aggregate Invoice with crud {
         reference: string
         lineItems: Money[]
         surcharges: Money[]?
@@ -18,6 +18,6 @@ context Invoicing with scaffoldHandlers {
 system Invoicing {
   storage db { type: postgres }
   resource invoicingState { for: Invoicing, kind: state, use: db }
-  api InvoicingApi with scaffoldApi(of: Invoicing)
+  api InvoicingApi with routes(of: Invoicing)
   deployable invoicing { platform: node, contexts: [Invoicing], dataSources: [invoicingState], serves: InvoicingApi }
 }

@@ -20,7 +20,7 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SRC = `
 system Acme {
   subdomain Sales {
-    context S with scaffoldHandlers {
+    context S with handlers {
       aggregate Project {
         name: string
         contains pipelines: Pipeline[]
@@ -29,7 +29,7 @@ system Acme {
       repository Projects for Project { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage primarySql { type: postgres }
   resource sState { for: S, kind: state, use: primarySql }
   deployable api {
@@ -77,7 +77,7 @@ describe("hono drizzle schema — containment FK matches the migration", () => {
 const VC_SRC = `
 system Acme {
   subdomain Ordering {
-    context Ord with scaffoldHandlers {
+    context Ord with handlers {
       valueObject LineVO { sku: string  qty: int }
       aggregate Order {
         note: string
@@ -88,7 +88,7 @@ system Acme {
       repository Orders for Order { }
     }
   }
-  api OrdApi with scaffoldApi(of: Ordering)
+  api OrdApi with routes(of: Ordering)
   storage primarySql { type: postgres }
   resource ordState { for: Ord, kind: state, use: primarySql }
   deployable api {

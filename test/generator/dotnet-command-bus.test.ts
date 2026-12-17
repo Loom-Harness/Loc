@@ -15,7 +15,7 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const SOURCE = `system Shop {
   subdomain Sales {
     context Ordering {
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         carrier: string = ""
         operation ship(c: string) { carrier := c }

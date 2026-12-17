@@ -22,8 +22,8 @@ import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends }
 
 const SRC = `
 system S {
-  subdomain D { context Shop with scaffoldHandlers {
-    aggregate Item with crudish { sku: string  qty: int  unique (sku) }
+  subdomain D { context Shop with handlers {
+    aggregate Item with crud { sku: string  qty: int  unique (sku) }
     repository Items for Item { }
     criterion Big(n: int) of Item = this.qty > n
     queryHandler GetItemBySku(sku: string): Item { return Items.getBy(sku: sku) }
@@ -37,7 +37,7 @@ system S {
     }
     commandHandler Sweep(n: int) { for o in Items.all(Big(n)) { o.update(o.sku, 0) } }
   }}
-  api A with scaffoldApi(of: D) {
+  api A with routes(of: D) {
     route GET "/by_sku" -> Shop.GetItemBySku
     route GET "/one/{itemId}" -> Shop.GetItem
     route GET "/all" -> Shop.AllItems

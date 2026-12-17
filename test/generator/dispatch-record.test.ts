@@ -10,8 +10,8 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/i
 
 const SOURCE = `system SendRoutes {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering with handlers {
+      aggregate Order with crud {
         code: string
         carrier: string = ""
         operation consign(c: string) { carrier := c }
@@ -29,7 +29,7 @@ const SOURCE = `system SendRoutes {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi with routes(of: Sales) {
     route POST "/orders/{id}/dispatch" send Ordering.ShipOrder
     route POST "/orders/{id}/dispatch-again" send Ordering.ShipOrder
     route GET "/orders/{id}/carrier" send Ordering.GetOrderCarrier

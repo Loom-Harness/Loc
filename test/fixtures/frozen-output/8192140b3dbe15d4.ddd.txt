@@ -40,8 +40,8 @@
 //
 system IntrinsicsSystem {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Catalog with handlers {
+      aggregate Product with crud {
         name: string
         price: money
         qty: int
@@ -104,7 +104,7 @@ system IntrinsicsSystem {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog) {
+  api CatalogApi with routes(of: Catalog) {
     route GET "/products/by_exact_name/{q}" -> Catalog.ListProductsByExactName
     route GET "/products/by_lower_name/{q}" -> Catalog.ListProductsByLowerName
     route GET "/products/by_floor_price/{whole}" -> Catalog.ListProductsByFloorPrice

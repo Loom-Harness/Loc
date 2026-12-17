@@ -20,12 +20,12 @@ system Sharing {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Catalog with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Catalog with handlers {
+      aggregate Org with crud {
         name: string
         implements tenantRegistry
       }
-      aggregate Category with tenantOwned, auditable, shareable, softDeletable, softDelete, crudish {
+      aggregate Category with tenantOwned, auditable, shareable, softDeletable, softDelete, crud {
         name: string
         secret: string? mask unless currentUser.role == "manager"
         operation rename(to: string) {
@@ -59,7 +59,7 @@ system Sharing {
     }
   }
 
-  api CatalogApi with scaffoldApi(of: Core)
+  api CatalogApi with routes(of: Core)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

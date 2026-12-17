@@ -3,10 +3,10 @@
 // table and no instance routes.  Here placing an order creates a shipment.
 system StatelessReactor {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales with handlers {
       event OrderPlaced { order: Order id, ref: string }
 
-      aggregate Order with crudish {
+      aggregate Order with crud {
         ref: string
         status: string
 
@@ -18,7 +18,7 @@ system StatelessReactor {
       }
       repository Orders for Order { }
 
-      aggregate Shipment with crudish {
+      aggregate Shipment with crud {
         orderRef: string
         status: string
       }
@@ -38,7 +38,7 @@ system StatelessReactor {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
   deployable d {

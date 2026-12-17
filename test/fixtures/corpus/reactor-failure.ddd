@@ -7,10 +7,10 @@
 // own effects (here: the Survey + the saga row) are simply absent.
 system ReactorFailure {
   subdomain Desk {
-    context Desk with scaffoldHandlers {
+    context Desk with handlers {
       event TicketResolved { ticket: Ticket id, email: string }
 
-      aggregate Ticket with crudish {
+      aggregate Ticket with crud {
         email: string
         status: string
 
@@ -22,7 +22,7 @@ system ReactorFailure {
       }
       repository Tickets for Ticket { }
 
-      aggregate Survey with crudish {
+      aggregate Survey with crud {
         ticket: Ticket id
         email: string
       }
@@ -47,7 +47,7 @@ system ReactorFailure {
     }
   }
 
-  api DeskApi with scaffoldApi(of: Desk)
+  api DeskApi with routes(of: Desk)
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
   deployable d {

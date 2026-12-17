@@ -68,12 +68,12 @@ describe("toolkit: generate", () => {
 const SYS_V1 = `system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  api SellingApi with scaffoldApi(of: Selling)
+  api SellingApi with routes(of: Selling)
   deployable api { platform: node, contexts: [Sales], serves: SellingApi, dataSources: [st] }
 
   subdomain Selling {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales with handlers {
+      aggregate Order with crud {
         reference: string
         total: int
       }
@@ -115,14 +115,14 @@ describe("toolkit: diff (evolution)", () => {
     const twoModules = (extra: string) => `system Shop {
   storage primary { type: postgres }
   subdomain Selling {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish { reference: string ${extra} }
+    context Sales with handlers {
+      aggregate Order with crud { reference: string ${extra} }
       repository Orders for Order { }
     }
   }
   subdomain Stocking {
     context Stock {
-      aggregate Item with crudish { sku: string ${extra} }
+      aggregate Item with crud { sku: string ${extra} }
       repository Items for Item { }
     }
   }

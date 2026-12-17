@@ -32,10 +32,10 @@ import { parseString } from "../../_helpers/parse.js";
 const SOURCE = (persistence = ""): string => `
 system V {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C with handlers {
       valueObject Stamp { atTime: datetime  who: string }
       valueObject Audit { made: Stamp  note: string? }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         customerId: string
         operation place() {
           emit OrderPlaced {
@@ -56,7 +56,7 @@ system V {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource state { for: C, kind: state, use: pg }
   deployable d {
@@ -141,8 +141,8 @@ describe("node folded projection — a value-object row field", () => {
       await generateSystemFiles(`
 system N {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Order with crudish {
+    context C with handlers {
+      aggregate Order with crud {
         customerId: string
         operation place() { emit OrderPlaced { orderRef: id, at: now() } }
       }
@@ -155,7 +155,7 @@ system N {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A with routes(of: S)
   storage pg { type: postgres }
   resource state { for: C, kind: state, use: pg }
   deployable d { platform: node  contexts: [C]  dataSources: [state]  serves: A  port: 4000 }

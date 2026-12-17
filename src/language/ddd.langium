@@ -612,11 +612,11 @@ AreaMember:
 // ---- api declaration (system-level) ----------------------------
 //
 // First-class API contract.  Its surface comes from a `with` macro such as
-// `scaffoldApi(of: <Subdomain>)`, or from explicit `route` lines; an api with
+// `routes(of: <Subdomain>)`, or from explicit `route` lines; an api with
 // neither is refused (`loom.api-no-surface`).  `from <Subdomain>` still parses
 // so the validator can refuse it with the rewrite (`loom.api-from-removed`).
 //
-//   api SalesApi with scaffoldApi(of: Sales)
+//   api SalesApi with routes(of: Sales)
 //
 // Peer to subdomain / ui / deployable.  Consumers (ui, deployable) reference
 // it by name; a deployable that `serves:` it must host the contexts it serves
@@ -1276,7 +1276,7 @@ MacroArg:
     name=MacroArgName ':' value=MacroArgValue;
 
 // Macro-arg names, and ONLY macro-arg names, additionally admit
-// `requires` — so `with crudish(requires: CatalogManager)` names the
+// `requires` — so `with crud(requires: CatalogManager)` names the
 // authorization gate with the same word the gate itself uses.  It is
 // deliberately NOT folded into `LooseName`: that rule also backs
 // `Parameter.name`, `Property.name`, `CallArg.name` and friends, and
@@ -1446,7 +1446,7 @@ PolicyDecl:
 // the list `GET /<aggs>`, the by-id `GET /<aggs>/{id}`, each repository find's
 // route, the audit history read, and the scaffolded List page.  It is evaluated
 // BEFORE the load (403, no existence oracle), so it may reference only
-// `currentUser` and constants.  An exposure-level gate (`scaffoldPaged(requires:)`,
+// `currentUser` and constants.  An exposure-level gate (`pagedHandler(requires:)`,
 // a route / handler `requires`) still ANDs on top.  `read` is NOT a keyword —
 // it is far too common an identifier (a permission, an operation, `let read`)
 // to reserve — so the rule head is an `ID` the validator pins to `read`

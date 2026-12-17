@@ -56,12 +56,12 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const src = `
 system PB {
   subdomain D {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish { name: string }
+    context Sales with handlers {
+      aggregate Order with crud { name: string }
       repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A with routes(of: D)
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
   deployable d { platform: java, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }

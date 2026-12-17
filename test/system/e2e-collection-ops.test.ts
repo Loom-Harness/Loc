@@ -21,7 +21,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 
 const SRC = `system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C with handlers {
       aggregate Order {
         reference: string
         quantity: int
@@ -35,7 +35,7 @@ const SRC = `system S {
       criterion OrdersByReference(reference: string) of Order = this.reference == reference
     }
   }
-  api A with scaffoldApi(of: M)
+  api A with routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable d {

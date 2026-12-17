@@ -14,7 +14,7 @@
 system MockedCatalog {
   subdomain Catalog {
     context Catalog {
-      aggregate Product with crudish {
+      aggregate Product with crud {
         sku: string check skuIsTooLong: sku.length <= 64
         name: string check nameIsRequired: name.trim().length > 0
         invariant skuIsRequired: sku.trim().length > 0

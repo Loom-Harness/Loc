@@ -85,7 +85,7 @@ const platformFor = (format: Exclude<A11yFormat, "heex">): string =>
   format === "feliz" ? "feliz" : "web";
 
 /** Shared scaffold system for the non-React frameworks — one subdomain, two
- *  crudish aggregates, `scaffold` UI (list / new / detail / home).  The ui's
+ *  crud aggregates, `scaffold` UI (list / new / detail / home).  The ui's
  *  `framework:` and the deployable's `platform:` are filled per framework;
  *  `injectDesign` adds the pack.  Same shape the vue/svelte/angular build
  *  gates exercise, so it is known to generate + build on every framework. */
@@ -94,12 +94,12 @@ function scaffoldSystem(profile: FrameworkProfile): string {
   return `
     system A11yShowcase {
       subdomain Sales {
-        context Orders with scaffoldHandlers {
-          aggregate Customer with crudish {
+        context Orders with handlers {
+          aggregate Customer with crud {
             name: string
             email: string
           }
-          aggregate Order with crudish {
+          aggregate Order with crud {
             total: int
           }
         }
@@ -107,7 +107,7 @@ function scaffoldSystem(profile: FrameworkProfile): string {
       ui WebApp with scaffold(subdomains: [Sales]) { ${frameworkClause} }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi with routes(of: Sales)
       deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
       deployable web { platform: ${profile.platform}${designClauseFor(profile.framework)}, targets: api, ui: WebApp, port: 3009 }
     }

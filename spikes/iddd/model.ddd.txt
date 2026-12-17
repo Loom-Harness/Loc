@@ -42,7 +42,7 @@ system SaaSOvation {
     // Who may administer identity.  Upstream's application services check
     // nothing; the caller's rights come from the IdP's role claims here.
     permissions { administerPlatform, administerTenant implies viewIdentity, viewIdentity }
-    context Identity with scaffoldHandlers {
+    context Identity with handlers {
       policy {
         read DeadLetter requires currentUser.role == "ops"
         write DeadLetter requires currentUser.role == "ops"
@@ -495,7 +495,7 @@ system SaaSOvation {
     // Team: ProductOwner / TeamMember, mirrored from IdentityAccess role
     // assignments (the upstream's RabbitMQ*Listener anti-corruption layer).
     // ------------------------------------------------------------------
-    context Team with scaffoldHandlers {
+    context Team with handlers {
       policy {
         read ProductOwner requires currentUser.permissions.contains(permissions.scrumTeamMember)
         write ProductOwner requires currentUser.isSystem || currentUser.permissions.contains(permissions.scrumProductOwner)
@@ -677,7 +677,7 @@ system SaaSOvation {
     // ------------------------------------------------------------------
     // Products: Product, BacklogItem (+Task), Release, Sprint.
     // ------------------------------------------------------------------
-    context Products with scaffoldHandlers {
+    context Products with handlers {
       policy {
         read DeadLetter requires currentUser.role == "ops"
         write DeadLetter requires currentUser.role == "ops"
@@ -1379,7 +1379,7 @@ system SaaSOvation {
   // ------------------------------------------------------------------
   subdomain Collaboration {
     permissions { moderate implies collaborate, collaborate }
-    context Forums with scaffoldHandlers {
+    context Forums with handlers {
       policy {
         read DeadLetter requires currentUser.role == "ops"
         write DeadLetter requires currentUser.role == "ops"
@@ -1612,9 +1612,9 @@ system SaaSOvation {
     }
   }
 
-  api IdentityApi with scaffoldApi(of: IdentityAccess)
-  api AgilePMApi with scaffoldApi(of: AgilePM)
-  api CollaborationApi with scaffoldApi(of: Collaboration)
+  api IdentityApi with routes(of: IdentityAccess)
+  api AgilePMApi with routes(of: AgilePM)
+  api CollaborationApi with routes(of: Collaboration)
 
   storage pg { type: postgres }
   storage bus { type: rabbitmq }

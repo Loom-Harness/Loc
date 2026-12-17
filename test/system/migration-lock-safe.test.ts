@@ -31,7 +31,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const shop = (platform: string, v2: boolean, backfill = "Order.priority := 1") => `system Market {
   subdomain Commerce { context Store {
     enum OrderStatus { Open, Paid }
-    aggregate Order with crudish {
+    aggregate Order with crud {
       ref: string  status: OrderStatus  qty: int ${v2 ? "priority: int" : ""}
     }
     repository Orders for Order { }

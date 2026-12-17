@@ -7,8 +7,8 @@
 // dummy predicates (`name != ""`) that read as if they meant something.
 system CriterionMatchAll {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Item with crudish {
+    context Catalog with handlers {
+      aggregate Item with crud {
         name: string
         hits: int
 
@@ -30,7 +30,7 @@ system CriterionMatchAll {
     }
   }
 
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi with routes(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

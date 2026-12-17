@@ -19,7 +19,7 @@ system Mem {
   subdomain Core {
     sensitivity { pii }
     context People {
-      aggregate Org with crudish { name: string }
+      aggregate Org with crud { name: string }
       ${body}
       policy { write Org requires currentUser.tenantId == "root" }
     }

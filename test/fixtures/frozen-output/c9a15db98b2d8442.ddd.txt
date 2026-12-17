@@ -3,16 +3,16 @@ system Cached {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Catalog with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Item with tenantOwned, crudish {
+    context Catalog with handlers {
+      aggregate Org with crud { name: string }
+      aggregate Item with tenantOwned, crud {
         name: string
         cost: int mask unless currentUser.role == "manager"
       }
       policy { write Org requires currentUser.role == "admin" }
     }
   }
-  api CatalogApi with scaffoldApi(of: Core)
+  api CatalogApi with routes(of: Core)
   storage primary { type: postgres }
   storage hot { type: redis }
   resource catalogState { for: Catalog, kind: state, use: primary }

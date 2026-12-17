@@ -13,8 +13,8 @@
 // `create` body.
 system NotFoundStatement {
   subdomain Help {
-    context Desk with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Desk with handlers {
+      aggregate Ticket with crud {
         customer: string
         open: bool
         escalated: bool
@@ -55,7 +55,7 @@ system NotFoundStatement {
     }
   }
 
-  api DeskApi with scaffoldApi(of: Help) {
+  api DeskApi with routes(of: Help) {
     route POST "/customers/{customer}/escalations" -> Desk.EscalateOpen
     route POST "/customers/{customer}/closures" -> Desk.CloseOpen
   }
@@ -85,7 +85,7 @@ system NotFoundStatement {
     api.escalateFirst.run({ customer: "ann" })
     expect(api.escalateFirst.run({ customer: "bob" })).toThrow(404)
 
-    // The rest of the crudish surface, so every derived route has a caller.
+    // The rest of the crud surface, so every derived route has a caller.
     api.desk.closeOpen("ann")
     api.tickets.escalate(t)
     api.tickets.update(t, { customer: "ann", open: false, escalated: true })

@@ -31,11 +31,11 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system Mon {
   subdomain S {
-    context Ord with scaffoldHandlers {
+    context Ord with handlers {
       valueObject Bid {
         offer: money
       }
-      aggregate Order with crudish {
+      aggregate Order with crud {
         code: string
         price: money
         due: datetime
@@ -49,7 +49,7 @@ system Mon {
       }
     }
   }
-  api OrdApi with scaffoldApi(of: S)
+  api OrdApi with routes(of: S)
   storage primary { type: postgres }
   resource ordState { for: Ord, kind: state, use: primary }
   deployable d {

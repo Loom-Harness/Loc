@@ -1,7 +1,7 @@
 // React canonical-destroy consumption — the per-aggregate API module emits
 // a `useDelete<Agg>` mutation hook, and the shared client gains an
 // `api.delete` helper, ONLY when some served aggregate has a canonical
-// (unnamed) destroy (declared or via `crudish`).  Plain aggregates'
+// (unnamed) destroy (declared or via `crud`).  Plain aggregates'
 // modules — and projects with no hard-delete at all — stay byte-identical.
 // Mirrors the Hono / .NET destroy slices.
 
@@ -11,8 +11,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const FIXTURE = `
   system S {
     subdomain Ops {
-      context Ops with scaffoldHandlers {
-        aggregate Widget with crudish {
+      context Ops with handlers {
+        aggregate Widget with crud {
           label: string
           size: int
         }
@@ -21,7 +21,7 @@ const FIXTURE = `
         repository Gadgets for Gadget { }
       }
     }
-    api OpsApi with scaffoldApi(of: Ops)
+    api OpsApi with routes(of: Ops)
     ui WebApp {
       api Ops: OpsApi
       page List {
@@ -40,7 +40,7 @@ const FIXTURE = `
 `;
 
 describe("React canonical-destroy → useDelete hook", () => {
-  it("emits useDelete<Agg> for the crudish aggregate", async () => {
+  it("emits useDelete<Agg> for the crud aggregate", async () => {
     const files = await generateSystemFiles(FIXTURE);
     const mod = files.get("web/src/api/widget.ts");
     expect(mod, "widget.ts api module should be emitted").toBeDefined();

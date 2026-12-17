@@ -1,5 +1,5 @@
-// `scaffoldHandlers` prints the event-stream read of every event-sourced
-// aggregate that folds an event, and `scaffoldApi` routes it at
+// `handlers` prints the event-stream read of every event-sourced
+// aggregate that folds an event, and `routes` routes it at
 // `GET /<aggs>/{id}/events`.  The stream's behaviour is gated by the
 // `event-stream` corpus fixture; this pins what the macros print (unfold) and
 // how an authored name is treated.
@@ -13,7 +13,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = (extra = "") => `
   system Bank {
     subdomain Ops {
-      context Ledger with scaffoldHandlers {
+      context Ledger with handlers {
         event Opened { account: Account id, owner: string }
         aggregate Account persistedAs: eventLog {
           owner: string
@@ -24,14 +24,14 @@ const SRC = (extra = "") => `
         ${extra}
       }
     }
-    api BankApi with scaffoldApi(of: Ops)
+    api BankApi with routes(of: Ops)
     storage pg { type: postgres }
     resource log { for: Ledger, kind: eventLog, use: pg }
     deployable d { platform: node, contexts: [Ledger], dataSources: [log], serves: BankApi, port: 5001 }
   }
 `;
 
-describe("scaffoldHandlers — the event-stream read", () => {
+describe("handlers — the event-stream read", () => {
   it("prints the paged handler over the aggregate's repository", async () => {
     const { model } = await parseString(SRC(), { validate: false });
     const h = [...AstUtils.streamAllContents(model)]
@@ -43,7 +43,7 @@ describe("scaffoldHandlers — the event-stream read", () => {
     expect(src).toContain("return e");
   });
 
-  it("is routed by scaffoldApi at GET /<aggs>/{id}/events", async () => {
+  it("is routed by routes at GET /<aggs>/{id}/events", async () => {
     const { model } = await parseString(SRC(), { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi)!;
     const r = api.routes.filter((x) => x.target?.handler === "AccountEvents");

@@ -16,10 +16,10 @@ import { parseString } from "../_helpers/parse.js";
 
 const src = (action: string, web: string): string => `
 system Shop {
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi with routes(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
-      aggregate Product with crudish { name: string }
+    context Cat with handlers {
+      aggregate Product with crud { name: string }
       repository Products for Product { }
     }
   }

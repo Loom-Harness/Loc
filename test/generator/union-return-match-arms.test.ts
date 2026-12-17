@@ -21,7 +21,7 @@ const FIXTURE = readFileSync("test/fixtures/corpus/union-match-arms.ddd", "utf8"
 
 /** The fixture plus a domain service answering per arm. */
 const SERVICE = FIXTURE.replace(
-  "      aggregate Ticket with crudish {",
+  "      aggregate Ticket with crud {",
   `      domainService Triage {
         operation triage(kind: string, notes: string): Repaired or Rejected {
           return match {
@@ -31,14 +31,14 @@ const SERVICE = FIXTURE.replace(
         }
       }
 
-      aggregate Ticket with crudish {`,
+      aggregate Ticket with crud {`,
 );
 
 /** The fixture plus a variant-form `return match` over a sibling op's union
  *  (elixir refuses the `let`-bound op call, `loom.vanilla-op-call-position`). */
 const VARIANT = FIXTURE.replace(
-  "      aggregate Ticket with crudish {",
-  `      aggregate Ticket with crudish {
+  "      aggregate Ticket with crud {",
+  `      aggregate Ticket with crud {
         operation swap(kind: string, notes: string): Repaired or Replaced {
           let r = resolve(kind, notes)
           return match r {

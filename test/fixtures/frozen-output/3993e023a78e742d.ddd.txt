@@ -13,10 +13,10 @@
 // java and python).
 system SortOrder {
   subdomain Shop {
-    context Shelves with scaffoldHandlers {
+    context Shelves with handlers {
       enum Status { Open, Closed, Archived }
 
-      aggregate Rack with crudish {
+      aggregate Rack with crud {
         label: string
         words: string[]
         contains items: Item[]
@@ -40,7 +40,7 @@ system SortOrder {
       }
       repository Racks for Rack { }
 
-      aggregate Card with crudish {
+      aggregate Card with crud {
         name: string
         rank: int?
         status: Status
@@ -71,7 +71,7 @@ system SortOrder {
 
       // A document carrier sorts in memory: its paged `?sort=` read and its
       // retrievals follow the same rule.
-      aggregate Note shape: document, with crudish {
+      aggregate Note shape: document, with crud {
         name: string
         rank: int?
         status: Status
@@ -93,7 +93,7 @@ system SortOrder {
     }
   }
 
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi with routes(of: Shop) {
     route GET "/cards/by-name" -> Shelves.CardsByName
     route GET "/cards/by-name-down" -> Shelves.CardsByNameDown
     route GET "/cards/by-rank" -> Shelves.CardsByRank

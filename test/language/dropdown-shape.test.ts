@@ -15,12 +15,12 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 const sys = (body: string, framework = "react"): string => `
 system W {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders with handlers {
       aggregate Customer { name: string }
       repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ui WebApp {

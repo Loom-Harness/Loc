@@ -12,9 +12,9 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const DDD = `
 system SortShop {
   user { id: string  role: string }
-  subdomain Sales { context Orders with scaffoldHandlers {
+  subdomain Sales { context Orders with handlers {
     enum Tier { Gold, Silver }
-    aggregate Customer with versioned, crudish {
+    aggregate Customer with versioned, crud {
       name: string
       tier: Tier
       salary: money mask unless currentUser.role == "admin"
@@ -28,7 +28,7 @@ system SortShop {
     }
     repository Customers for Customer { }
   } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi with routes(of: Sales)
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }
   ui WebApp with scaffold(subdomains: [Sales]) { api Sales: SalesApi }

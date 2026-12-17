@@ -5,8 +5,8 @@ system Denials {
     level: int
   }
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales with handlers {
+      aggregate Order with crud {
         total: int
         status: string
 
@@ -24,7 +24,7 @@ system Denials {
       criterion OrdersRecent of Order = this.total > 0
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) { httpStatus NotFound -> 410 }
+  api SalesApi with routes(of: Sales) { httpStatus NotFound -> 410 }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable d {

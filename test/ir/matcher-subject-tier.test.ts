@@ -43,8 +43,8 @@ async function codesFor(src: string): Promise<string[]> {
 const system = (opts: { unitBody?: string; e2eTest?: string }): string => `
 system Probe {
   subdomain D {
-    context C with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context C with handlers {
+      aggregate Ticket with crud {
         title: string
         estimate: int?
         tags: string[]
@@ -62,7 +62,7 @@ ${opts.unitBody}
     }
   }
 
-  api TicketApi with scaffoldApi(of: D)
+  api TicketApi with routes(of: D)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 

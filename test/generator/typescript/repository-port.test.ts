@@ -10,7 +10,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
   system S {
     subdomain D { context C {
-      aggregate Order with crudish { total: int }
+      aggregate Order with crud { total: int }
       repository OrderRepo for Order { }
       criterion OrdersByMin(m: int) of Order = this.total > m
       queryHandler ListByMin(m: int): Order[] {
