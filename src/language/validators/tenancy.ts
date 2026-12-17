@@ -46,7 +46,7 @@ const TENANCY_ENTRY_KINDS = ["membership", "partnership"] as const;
 /** `tenancy using <Registry> { … }` in a subdomain: the registry is declared in
  *  that subdomain, agrees with the system's `tenancy by … of <Registry>`, and
  *  each entry is one known kind, at most once, binding an aggregate. */
-export function checkTenancyBlocks(system: System, accept: ValidationAcceptor): void {
+function checkTenancyBlocks(system: System, accept: ValidationAcceptor): void {
   const by = system.members.find(isTenancyDecl)?.registry?.$refText;
   const aggregates = new Map<string, AstNode>();
   for (const sub of system.members.filter(isSubdomain))
