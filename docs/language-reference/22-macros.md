@@ -257,9 +257,6 @@ ui WebApp has scaffoldSubdomain(of: Sales) {
       ),
       testid: "home"
     )
-    menu {
-      hidden: true
-    }
   }
 }
 ```

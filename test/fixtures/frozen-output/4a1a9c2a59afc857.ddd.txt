@@ -51,12 +51,6 @@ system Ledgerfront {
         }
       }
     }
-    menu {
-      section "Main" {
-        link Price,
-        link Plain
-      }
-    }
   }
 
   deployable phoenixApp {

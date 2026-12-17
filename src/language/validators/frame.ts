@@ -13,14 +13,11 @@
 //     (`loom.frame-banner-field`);
 //   - an area's frame has no not-found region (`loom.frame-not-found-area`):
 //     an area adds no route prefix, so no unknown address belongs to it;
-//   - a ui with a frame refuses `layout:` on its pages (`loom.frame-layout`):
-//     one shell mechanism per ui;
 //   - `NavLink { Page() }` names a page without parameters
 //     (`loom.link-navlink-target`, `loom.link-navlink-params`) and has a label:
 //     its own `label:` or the page's constant title (`loom.link-navlink-label`).
 
 import type { AstNode, ValidationAcceptor } from "langium";
-import { AstUtils } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
   type Area,
@@ -29,7 +26,6 @@ import {
   isFrameClause,
   isNameRef,
   isObjectLit,
-  isPage,
   isSubframeClause,
   isUi,
   type Model,
@@ -48,7 +44,6 @@ export function checkFrames(model: Model, accept: ValidationAcceptor): void {
     if (isBuilderCall(node) && node.type === FRAME) checkFrameCall(node, accept);
     if (isBuilderCall(node) && node.type === SUBFRAME) checkSubframeCall(node, accept);
     if (isBuilderCall(node) && node.type === NAV_LINK) checkNavLink(node, accept);
-    if (isPage(node)) checkPageLayout(node, accept);
   }
 }
 
@@ -193,22 +188,4 @@ function checkNavLink(call: Parameters<typeof navLinkTarget>[0], accept: Validat
       code: "loom.link-navlink-label",
     });
   }
-}
-
-function checkPageLayout(page: AstNode & { props: AstNode[] }, accept: ValidationAcceptor): void {
-  const layout = page.props.find((p) => p.$type === "LayoutProp");
-  if (!layout) return;
-  const ui = AstUtils.getContainerOfType(page, isUi);
-  if (!ui || !uiHasFrame(ui)) return;
-  accept("error", diagMessage("loom.frame-layout", { ui: ui.name }), {
-    node: layout,
-    code: "loom.frame-layout",
-  });
-}
-
-/** True when the ui or any of its areas declares a `frame:` or a `subframe:`. */
-function uiHasFrame(ui: Ui): boolean {
-  const walk = (members: readonly AstNode[]): boolean =>
-    members.some((m) => isFrameClause(m) || isSubframeClause(m) || (isArea(m) && walk(m.members)));
-  return walk(ui.members);
 }

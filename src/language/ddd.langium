@@ -566,15 +566,14 @@ AuthMode returns string:
 // Page metamodel
 //
 // `ui` is a SystemMember peer to `module` / `deployable` / `theme` /
-// `user`.  It owns pages, components, scaffold directives, and an
-// optional sidebar menu.  Six declaration keywords are introduced:
-//   ui, page, component, scaffold, state, menu
+// `user`.  It owns pages, components, scaffold directives and the frame.
+// Five declaration keywords are introduced:
+//   ui, page, component, scaffold, state
 // Plus two expression-level reserved tokens (later in the grammar):
 //   match, else
 //
-// `section` and `link` inside `menu`, and `framework` inside the `ui`
-// declaration, are soft keywords scoped to their parent block — they
-// remain free as ordinary identifiers elsewhere.
+// `framework` inside the `ui` declaration is a soft keyword scoped to its
+// parent block — it remains free as an ordinary identifier elsewhere.
 // ---------------------------------------------------------------------------
 
 Ui:
@@ -871,28 +870,16 @@ OgImageProp:
 CanonicalProp:
     'canonical' ':' value=STRING;
 
-// Per-page layout selector.  Bare `ID` admits two preset values
-// (`default`, `none`) plus the name of any `layout <Name> { … }`
-// SystemMember declared in the same system.  The validator + lowerer
-// distinguish presets from named refs by the literal value; cross-ref
-// scoping is per-system because layouts are SystemMembers.
+// The removed `layout:` page property.  It still parses so the validator can
+// refuse it with the replacement (`loom.removed-layout`); `frame:` is the one
+// shell mechanism.
 LayoutProp:
-    'layout' ':' value=LooseName;
+    legacySpelling?='layout' ':' value=LooseName;
 
-// Named layout declaration.  A page or ui can opt into a named layout
-// (`layout: AdminFrame`) which lowers to a wrapping React Router
-// layout-route around the page body, similar to the default AppShell but
-// built from user-defined slots.  Reserved names `default` and `none` cannot
-// be redeclared (validator).
-//
-// Each slot's body is a single Expression evaluated in the same
-// scope as a page body — so it can reference walker-stdlib primitives
-// (Sticky, Container, Group, …) and user-declared components.
-// `main` is a special slot with no body — it marks
-// where React Router's `<Outlet />` lands; every layout must declare
-// exactly one `main`.  Validator enforces.
+// The removed system-level `layout <Name> { … }` declaration — parsed only so
+// the validator can refuse it (`loom.removed-layout`).
 Layout:
-    'layout' name=ID '{'
+    legacySpelling?='layout' name=ID '{'
         slots+=LayoutSlot+
     '}';
 
@@ -908,16 +895,13 @@ LayoutMainSlot:
 LayoutSlotName returns string:
     'header' | 'sidebar' | 'footer';
 
-// Per-page sidebar metadata.  Read by the menu emitter when
-// no explicit `ui`-level `menu { ... }` block is declared.  Recognised
-// keys are `section` (string), `label` (string), `order` (int),
-// `hidden` (bool).  We accept any `ID` here and let the validator
-// enforce the allowed names — same pattern `ThemeProp` uses.
-// Promoting these to grammar-level keywords would pollute the lexer and
-// break user fields named `order` / `label` / `hidden` in domain
-// aggregates (e.g. `event LineAdded { order: Id<Order> }`).
+// Per-page sidebar metadata for the generated default shell: `section`
+// (string), `label` (string), `order` (int), `hidden` (bool).  The scaffold
+// macros synthesise it without `legacySpelling`; the written `menu { … }`
+// spelling is removed and refused (`loom.removed-menu`), `frame:` carries a
+// ui's navigation.
 PageMenuMeta:
-    'menu' '{'
+    legacySpelling?='menu' '{'
         (entries+=MenuMetaEntry (','? entries+=MenuMetaEntry)* ','?)?
     '}';
 
@@ -980,12 +964,10 @@ StateFieldName returns string:
 
 // ---- menu ---------------------------------------------------------------
 
-// Optional `ui`-level sidebar block.  When present, it is the source
-// of truth for sidebar structure; when absent, sidebar is derived
-// from per-page `menu { … }` metadata (PageMenuMeta) grouped by
-// `section`.
+// The removed `ui`-level `menu { … }` sidebar block — parsed only so the
+// validator can refuse it (`loom.removed-menu`).
 MenuBlock:
-    'menu' '{'
+    legacySpelling?='menu' '{'
         sections+=MenuSection*
     '}';
 
