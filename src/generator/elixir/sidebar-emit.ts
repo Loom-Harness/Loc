@@ -6,9 +6,9 @@
 // renders the application's sidebar navigation.
 //
 // The section/link structure is derived from the UI IR using
-// `deriveSidebarFromUi` (the same React menu-emitter derivation), so explicit
-// `ui.menu { section ... }` blocks and per-page `menuMeta` annotations both
-// drive the Phoenix sidebar just as they drive the React sidebar.
+// `deriveSidebarFromUi` (the same React menu-emitter derivation), so per-page
+// `menuMeta` annotations drive the Phoenix sidebar just as they drive the React
+// sidebar.
 //
 // The MARKUP is design vocabulary and belongs to the deployable's HEEx design
 // pack: this module prepares the VM (sections, entries, per-link gates) and
@@ -68,7 +68,7 @@ export function renderSidebarComponent(args: RenderSidebarComponentArgs): string
   const { ui, appName, appModule, nameCtx, authEnabled = false, pack, i18nEnabled = false } = args;
 
   /** A nav label in HEEx TEXT position.  An AUTHORED label (one the extraction
-   *  pass keyed into the catalog — `menu.link.*` / `page.<P>.menu.label.*`)
+   *  pass keyed into the catalog — `page.<P>.menu.label.*`)
    *  binds through gettext under i18n; an emitter-DERIVED label (the default
    *  aggregate/workflow sidebar) has no key, so it stays the escaped literal —
    *  byte-identical to the pre-i18n sidebar.  A13b. */
@@ -76,10 +76,8 @@ export function renderSidebarComponent(args: RenderSidebarComponentArgs): string
     i18nEnabled && key ? `<%= ${pgettextCall(key, label)} %>` : escapeHeex(label);
 
   // The Phoenix default is one link per routed page, so a custom page is
-  // already in it; the shared emitter MERGES its `menu { … }`-carrying pages
-  // into that default and drops the default copy of any route the merge
-  // already claims (M-FT.6 / finding C1) — before, a single page-level
-  // `menu { … }` block replaced the whole sidebar.
+  // already in it; the shared emitter MERGES the custom pages into that default
+  // and drops the default copy of any route the merge already claims.
   const defaults = buildDefaultSections(ui, nameCtx);
   const navSections: NavSectionVM[] = deriveSidebarFromUi(ui, nameCtx, false, defaults) ?? defaults;
 
@@ -91,7 +89,7 @@ export function renderSidebarComponent(args: RenderSidebarComponentArgs): string
   const gateByRoute = authEnabled ? buildGatesByRoute(ui, appModule) : new Map<string, string>();
 
   // Section h3 wrappers appear when there is more than one labelled section,
-  // or when the heading is AUTHORED (a `menu { section "…" }` — it carries a
+  // or when the heading is AUTHORED (page menu metadata — it carries a
   // catalog key): a lone derived section renders its entries directly.
   const multi = navSections.length > 1;
   const sections = navSections.map((section) => ({
@@ -171,9 +169,9 @@ function buildDefaultSections(ui: UiIR, nameCtx: PageNameCtx): NavSectionVM[] {
     .filter((p) => p.route && isDefaultNavPage(p, nameCtx))
     .map((p) => ({
       to: p.route ?? "/",
-      // A page's own `menu { label: … }` (a scaffold List page's "Products")
+      // A page's own menu-metadata `label` (a scaffold List page's "Products")
       // names its link; `deriveSidebarFromUi` keys it and groups it under the
-      // page's `menu { section: … }`.
+      // page's menu-metadata `section`.
       label: menuMetaString(p, "label") ?? p.name,
       testId: `nav-${pageEmitName(p, nameCtx).toLowerCase()}`,
       activeArgs: JSON.stringify(p.route ?? "/"),

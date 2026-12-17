@@ -6,6 +6,10 @@ import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
   isColumnStep,
+  isLayout,
+  isLayoutProp,
+  isMenuBlock,
+  isPageMenuMeta,
   isPayloadDecl,
   isRetrieval,
   isValueObject,
@@ -42,6 +46,20 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         node,
         property: "legacyBar",
         code: "loom.removed-union-bar",
+      });
+    }
+    if ((isLayout(node) || isLayoutProp(node)) && node.legacySpelling) {
+      accept("error", diagMessage("loom.removed-layout", {}), {
+        node,
+        keyword: "layout",
+        code: "loom.removed-layout",
+      });
+    }
+    if ((isMenuBlock(node) || isPageMenuMeta(node)) && node.legacySpelling) {
+      accept("error", diagMessage("loom.removed-menu", {}), {
+        node,
+        keyword: "menu",
+        code: "loom.removed-menu",
       });
     }
     if (isRetrieval(node) && node.legacyColon) {

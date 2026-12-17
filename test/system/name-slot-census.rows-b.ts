@@ -114,12 +114,10 @@ system Shop {
   },
 
   "MenuMetaEntry.name": {
-    resolves: "loom.page-menu-key-unknown",
-    fixture: fx(ui(page("menu { bogus: 1 }")), "bogus"),
+    free: "a menu-metadata key the scaffold macros set; the written `menu { }` spelling is refused whole by loom.removed-menu",
   },
   "MenuLinkProp.name": {
-    resolves: "loom.menu-link-property-unknown",
-    fixture: fx(ui(`${page("")}\n    menu { section "S" { link Home { bogus: 1 } } }`), "bogus"),
+    free: "a removed spelling: `menu { }` is refused whole by loom.removed-menu, its link properties are never resolved",
   },
   "RequirementProp.name": {
     resolves: "loom.requirement-property-unknown",

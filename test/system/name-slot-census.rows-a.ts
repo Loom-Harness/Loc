@@ -212,11 +212,7 @@ export const ROWS_A: Record<string, SlotRow> = {
     fixture: fx(deployed().replace("use: pg", "use: pg index: [Ghost.name]"), "Ghost"),
   },
   "LayoutProp.value": {
-    resolves: "loom.page-layout-unknown",
-    fixture: fx(
-      uiWith(`page P { route: "/a" layout: ghost body: Stack { Text { "x" } } }`),
-      "ghost",
-    ),
+    free: "a removed spelling: `layout:` is refused whole by loom.removed-layout, its name is never resolved",
   },
   "LiteralAuthValue.value": {
     free: "a literal issuer URL or client id; compared with the IdP at runtime, not a declared name",

@@ -1,7 +1,7 @@
 import type { TestClauses, TestStmtIR } from "./aggregate.js";
 import type { DataSourceIR, DeployableIR, SubdomainIR } from "./deployment.js";
 import type { FieldIR } from "./members.js";
-import type { ApiIR, LayoutIR, UiIR } from "./ui.js";
+import type { ApiIR, UiIR } from "./ui.js";
 
 /** A deployment plan: subdomains grouping bounded contexts, plus the
  * deployable artefacts that ship subsets of those contexts. */
@@ -73,11 +73,6 @@ export interface SystemIR {
    *  here): the backend deployable whose `migrationsOwner` owns the for-event's
    *  context emits the scheduler, so single-fire lock and DB owner coincide. */
   timerSources: TimerSourceIR[];
-  /** Named `layout <Name> { … }` SystemMembers.  Pages
-   *  reference one via `layout: <Name>` — the React generator emits
-   *  one `<Name>Layout` wrapper component per entry and routes
-   *  matching pages through it. */
-  layouts: LayoutIR[];
 }
 
 /** Physical binding of a `channel` to a `storage` (channels.md).

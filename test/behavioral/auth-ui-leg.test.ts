@@ -5,7 +5,7 @@
 // outside `npm test`, so what can rot between its runs is its SUBJECT, not its
 // code: a fixture that loses a `requires`, gains an `auth { oidc }` block (so the
 // backend stops registering the dev stub the leg authenticates through), or
-// drops the menu, keeps the leg green while it proves less.  This file is the
+// drops a gated page, keeps the leg green while it proves less.  This file is the
 // ratchet on the fixture, read off the lowered IR rather than a regex, plus the
 // runner's own contract with it (the three principals it drives are the three
 // roles the gates name).
@@ -72,7 +72,6 @@ describe("runtime auth-UI leg — the fixture it drives", () => {
     }
     expect(page("Public")?.requires, "Public is the ungated control").toBeUndefined();
     expect(page("Job")?.route).toBe("/jobs/:id");
-    expect(ui.menu, "the menu-gate probes read the menu block").toBeDefined();
     const job = allContexts(enrichLoomModel(lowerModel(await parseValid(read(FIXTURE)))))
       .flatMap((c) => c.aggregates)
       .find((a) => a.name === "Job");

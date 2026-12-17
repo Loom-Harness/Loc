@@ -8,7 +8,7 @@ Everything below was generated from one scratch system (`system Shop` — one `O
 
 ## `system`
 
-`'system' name=ID '{' members* '}'` — the top-level deployment grouping. Its member vocabulary (`SystemMember`) is: `subdomain`, `context`, `deployable`, `storage`, `resource`, `channelSource`, `timerSource`, `api`, `ui`, `layout`, `theme`, `i18n`, `user`, `auth`, `tenancy by …`, `capability`, a top-level `function`, and `test e2e`. Most of these are *also* admissible at file top level and fold into the project's single `system`; the exceptions that only parse **inside** `system { … }` are `tenancy by …` (see [Tenancy](#tenancy-by-userclaim-of-registry)) and `timerSource`.
+`'system' name=ID '{' members* '}'` — the top-level deployment grouping. Its member vocabulary (`SystemMember`) is: `subdomain`, `context`, `deployable`, `storage`, `resource`, `channelSource`, `timerSource`, `api`, `ui`, `theme`, `i18n`, `user`, `auth`, `tenancy by …`, `capability`, a top-level `function`, and `test e2e`. Most of these are *also* admissible at file top level and fold into the project's single `system`; the exceptions that only parse **inside** `system { … }` are `tenancy by …` (see [Tenancy](#tenancy-by-userclaim-of-registry)) and `timerSource`.
 
 ```ddd
 system Shop {

@@ -10,12 +10,6 @@ system Acme {
   ui Web {
     page Admin { route: "/admin" requires currentUser.role == "agent" body: Stack { Heading("Admin", level: 1) } }
     page Public { route: "/public" body: Stack { Heading("Public", level: 1) } }
-    menu {
-      section "Main" {
-        link Admin
-        link Public
-      }
-    }
   }
   api SalesApi with routes(of: Sales)
   storage primary { type: postgres }

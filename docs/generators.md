@@ -544,8 +544,8 @@ component.
 Every routed page is its own chunk; only the shell (layouts, sidebar,
 NotFound, error boundary) is in the entry bundle.  `App.tsx` binds each page
 as `const OrderList = React.lazy(() => import("./pages/orders/list"))` and
-wraps each layout's `<Outlet />` — plus the whole `<Routes>`, for `layout:
-none` pages — in `<React.Suspense fallback={<RouteLoading />}>`, where
+wraps each layout's `<Outlet />` — plus the whole `<Routes>`, for pages
+under `frame: none` — in `<React.Suspense fallback={<RouteLoading />}>`, where
 `RouteLoading` renders the pack's own loader (`Loader` / `CircularProgress` /
 `Spinner` / `Loader2`) with `data-testid="route-loading"`.  The generated
 smoke spec waits for that fallback to clear before asserting the page did not
@@ -663,7 +663,7 @@ generator uses (`src/generator/_walker/walker-core.ts`) with
 
 | Concern | Emission |
 |---|---|
-| Routing | SvelteKit file routing — `/orders/:id` → `src/routes/(app)/orders/[id]/+page.svelte` (one chunk per route, by SvelteKit's own splitting); route groups `(app)` (chrome) / `(bare)` (`layout: none`) carry the layout selectors.  A named `layout <Name>` lowers to its own route group `(<name>)/+layout.svelte`, rendering the header/sidebar/footer slots around `{@render children()}`; pages selecting it via `layout: <Name>` route into that group (`src/generator/svelte/layouts-emitter.ts`). |
+| Routing | SvelteKit file routing — `/orders/:id` → `src/routes/(app)/orders/[id]/+page.svelte` (one chunk per route, by SvelteKit's own splitting); route group `(app)` carries the chrome. |
 | Data | `@tanstack/svelte-query` v6 factories with the React hook names (`useAllCustomers`, …) — `createQuery(() => opts)` returns a runes-reactive object with the `.data`/`.isPending`/`.mutate` surface.  Zod schemas are byte-identical with the react modules (shared `src/generator/_frontend/zod-schemas.ts`). |
 | State | `let x = $state<T>(init)`; walker `:=` writes lower to plain assignments; page `title:` becomes a `$effect`.  Money page-state imports `decimal.js` so `Decimal` initial values compile (matches the react fix). |
 | Forms | Hand-rolled runes + zod helper (`src/lib/forms.svelte.ts`): `createForm(schema, defaults)` → `values` (deep-reactive bind targets), `errors` (dotted-path map), `submit`, `applyServerErrors` (RFC 7807 422 decode).  Field templates bind `form.values.<path>`. |
@@ -705,7 +705,6 @@ web_app/
 │   ├── components/<Name>.vue # user components — typed defineProps SFC, walked <template>
 │   ├── lib/_extern/<extern>.ts + <extern>.signature.ts  # extern frontend fns (shim + signature)
 │   ├── components/ui/      # shadcnVue only: source-copied SFCs + index.ts barrel
-│   ├── layouts/<Name>.vue + layouts/DefaultLayout.vue  # named layouts only: chrome moves out of App.vue, router nests
 │   └── pages/**/*.vue      # SFC pages — <script setup lang="ts"> + walked <template>
 └── e2e/                    # identical harness/page objects to React (testid/DOM only)
 ```
@@ -742,11 +741,6 @@ web_app/
   op-dialog host + per-op LoomForm transplant from the page shell, with
   the instance `idExpr` read off the aggregate-typed prop (`order.id` →
   `props.order.id`).
-- Named layouts (`layout <Name> { header / main / footer }`) restructure
-  into nested vue-router routes: the layout SFC's inner `<router-view />`
-  is the `main` outlet, `layout: none` mounts top-level, and the default
-  chrome moves to `src/layouts/DefaultLayout.vue` with App.vue a thin
-  host.  Default-only uis keep the flat chrome-in-App.vue shape.
 - A `slot` param on an extern component maps to a typed `<Name>Slots`
   contract (for `defineSlots`), kept out of `<Name>Props` (Vue slots are
   `<slot>` template content, not props).

@@ -20,7 +20,6 @@ import type {
   EventDecl,
   Expression,
   FunctionDecl,
-  Layout,
   LoadPath,
   Model,
   ObjectLit,
@@ -70,7 +69,6 @@ import {
   isFunctionDecl,
   isI18nBlock,
   isInvariant,
-  isLayout,
   isMigration,
   isObjectLit,
   isOperation,
@@ -132,7 +130,6 @@ import type {
   ExprIR,
   FieldIR,
   I18nIR,
-  LayoutIR,
   LoadPlanIR,
   LoadSegmentIR,
   PayloadIR,
@@ -233,7 +230,7 @@ import {
   setAmbientDeclIndex,
   withLocal,
 } from "./lower-types.js";
-import { lowerComponent, lowerLayout, lowerUi } from "./lower-ui.js";
+import { lowerComponent, lowerUi } from "./lower-ui.js";
 import { lowerCommandHandler, lowerQueryHandler, lowerWorkflow } from "./lower-workflow.js";
 import { originFor } from "./origin.js";
 import { buildExpandContext, type WalkerExpandContext } from "./walker-primitive-expander.js";
@@ -447,7 +444,6 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
       | ThemeBlock
       | UserBlock
       | Api
-      | Layout
       | TestE2E =>
       isSubdomain(m) ||
       isBoundedContext(m) ||
@@ -459,7 +455,6 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
       isThemeBlock(m) ||
       isUserBlock(m) ||
       isApi(m) ||
-      isLayout(m) ||
       isTestE2E(m),
   );
   const compose = systemNodes.length === 1;
@@ -916,10 +911,6 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         config: d.config.map(lowerConfigEntry),
       };
     });
-  // Named `layout <Name> { … }` SystemMembers.  Each slot's
-  // body is a page-body-shaped expression lowered against the same
-  // env shape pages use.  No params or state — layouts are static
-  // wrappers, not parametric components.
   const channelSources = members
     .filter((m): m is ChannelSource => m.$type === "ChannelSource")
     .map(
@@ -950,9 +941,6 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         ...(ts.overlap ? { overlap: true } : {}),
       }),
     );
-  const layouts = members
-    .filter((m): m is Layout => m.$type === "Layout")
-    .map((l): LayoutIR => lowerLayout(l));
   const built: SystemIR = {
     name: sys.name,
     subdomains,
@@ -969,7 +957,6 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
     dataSources,
     channelSources,
     timerSources,
-    layouts,
   };
   // Scaffold post-passes.  A page's kind (`<Agg>` list/new/detail, `<Wf>`
   // form/instances, `<View>`, the singleton dashboards, or `custom`) is derived

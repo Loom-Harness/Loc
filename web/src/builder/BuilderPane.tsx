@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Badge, Box, Button, Checkbox, Divider, Group, Popover, Select, Stack, Text, TextInput } from "@mantine/core";
+import { Badge, Box, Button, Divider, Group, Popover, Select, Stack, Text, TextInput } from "@mantine/core";
 import { AstUtils } from "langium";
 import { NO_PAGES, SCAFFOLD } from "../layout/vocabulary";
 import { listScaffoldedPages, mayHaveScaffoldedPages, unfoldScaffoldedPage, type ScaffoldedPage } from "./page/scaffold";
@@ -20,12 +20,9 @@ import { collectBodies } from "./page/bodies";
 import { seedFromBody, emitBody, enumStateFields, type BuilderNode } from "./page/model";
 import { toCraft, fromCraft } from "./page/serialize";
 import {
-  availableLayouts,
   pageProps,
   setPageCanonical,
   setPageDescription,
-  setPageLayout,
-  setPageMenuMeta,
   setPageOgImage,
   setPageRequires,
   setPageRoute,
@@ -34,24 +31,17 @@ import {
 } from "./page/page-props";
 import {
   addArea,
-  addMenuLink,
-  addMenuSection,
   addPage,
   addStore,
   addStoreField,
-  deleteMenuLink,
-  deleteMenuSection,
   deleteStore,
   listAreas,
   listStores,
-  menuInfo,
-  menuLinkTargets,
   movePageToArea,
   setStorePersist,
   STORE_PERSIST_MODES,
   type AreaInfo,
   type AreaTree,
-  type MenuInfo,
   type StoreInfo,
   type StorePersist,
 } from "./page/ui-decl";
@@ -230,16 +220,15 @@ function BuilderPaneView({ ctx }: { ctx: LayoutCtx }): JSX.Element {
     [current, enumCases],
   );
 
-  // The current page's scalar props (`route:` / `title:` / … / `menu { }`) and
-  // the layout names selectable for `layout:`.  Keyed off the same `parsed`
-  // revision as everything else, so one re-parse per source change — the panel
-  // must not re-read on every render (see the `parsed` memo's note).
-  const layouts = useMemo(() => availableLayouts(parsed.ast), [parsed]);
+  // The current page's scalar props (`route:` / `title:` / …).  Keyed off the
+  // same `parsed` revision as everything else, so one re-parse per source
+  // change — the panel must not re-read on every render (see the `parsed`
+  // memo's note).
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const pagePropsInfo = useMemo(() => (current?.page ? pageProps(ctx.getSource(), current.name) : null), [parsed, current]);
 
   // The `ui` the current page belongs to, and its DECLARATION-level structure
-  // (stores / areas / menu) — the surface `page/ui-decl.ts` edits.  Read once
+  // (stores / areas) — the surface `page/ui-decl.ts` edits.  Read once
   // per parse revision, like `pagePropsInfo` above.
   const uiName = useMemo(
     () => (current?.page ? AstUtils.getContainerOfType(current.page, isUi)?.name : undefined),
@@ -251,9 +240,7 @@ function BuilderPaneView({ ctx }: { ctx: LayoutCtx }): JSX.Element {
     const source = ctx.getSource();
     const stores = listStores(source, uiName);
     const areas = listAreas(source, uiName);
-    const menu = menuInfo(source, uiName);
-    const linkTargets = menuLinkTargets(source, uiName);
-    return stores && areas && menu && linkTargets ? { stores, areas, menu, linkTargets } : null;
+    return stores && areas ? { stores, areas } : null;
   }, [parsed, uiName]);
 
   // LSP diagnostics that fall within the current body's source range — surfaced
@@ -414,7 +401,6 @@ function BuilderPaneView({ ctx }: { ctx: LayoutCtx }): JSX.Element {
               <PagePropsPanel
                 pageName={current.name}
                 info={pagePropsInfo}
-                layouts={layouts}
                 getSource={() => ctx.getSource()}
                 onApply={applyState}
               />
@@ -460,34 +446,15 @@ function BuilderPaneView({ ctx }: { ctx: LayoutCtx }): JSX.Element {
 //
 // A "Page settings" popover next to the State popover in the page-builder
 // chrome: the page's scalar props (`route:` / `title:` / `requires` /
-// `layout:` / `description:` / `ogImage:` / `canonical:`) plus its
-// `menu { … }` metadata.  Every edit is a narrow CST splice through
+// `description:` / `ogImage:` / `canonical:`).  Every edit is a narrow CST splice through
 // `page/page-props.ts`; a refused mutation returns null and `applyState`
 // leaves the source untouched, matching the existing handlers.  Desktop-only
 // (it lives inside the `ctx.isDesktop` chrome), so the compact/mobile
 // rendering is unchanged.
 
-/** Render a plain string as `.ddd` STRING-literal source. */
-const quoteText = (v: string): string => JSON.stringify(v);
-
-/** Inverse of `quoteText` for display: unwrap a string literal, pass anything
- *  else (a computed `title:` expression, a numeric menu `order`) through. */
-function unquoteText(raw: string | undefined): string {
-  if (!raw) return "";
-  if (raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')) {
-    try {
-      return JSON.parse(raw) as string;
-    } catch {
-      return raw;
-    }
-  }
-  return raw;
-}
-
-function PagePropsPanel({ pageName, info, layouts, getSource, onApply }: {
+function PagePropsPanel({ pageName, info, getSource, onApply }: {
   pageName: string;
   info: PagePropsInfo;
-  layouts: string[];
   getSource: () => string;
   onApply: (next: string | null) => void;
 }): JSX.Element {
@@ -495,8 +462,6 @@ function PagePropsPanel({ pageName, info, layouts, getSource, onApply }: {
   const commit = (
     set: (source: string, page: string, value: string | null) => string | null,
   ) => (value: string | null): void => onApply(set(getSource(), pageName, value));
-  const menu = (key: "section" | "label" | "order" | "hidden") => (value: string | null): void =>
-    onApply(setPageMenuMeta(getSource(), pageName, key, value));
   return (
     <Popover position="bottom-start" withArrow shadow="md" trapFocus>
       <Popover.Target>
@@ -509,37 +474,9 @@ function PagePropsPanel({ pageName, info, layouts, getSource, onApply }: {
             edited so `"Orders for " + customer.name` stays editable. */}
         <PropRow key={`title:${info.title ?? ""}`} label="title" value={info.title ?? ""} placeholder={'"Orders"'} testid="c4props-title" onCommit={commit(setPageTitle)} />
         <PropRow key={`requires:${info.requiresText ?? ""}`} label="requires" value={info.requiresText ?? ""} placeholder="currentUser.permissions.contains(p)" testid="c4props-requires" onCommit={commit(setPageRequires)} />
-        <Group gap={6} mb={4} wrap="nowrap">
-          <Text size="xs" style={{ width: 78, fontFamily: "monospace" }} truncate>layout</Text>
-          <Select
-            size="xs"
-            style={{ flex: 1 }}
-            clearable
-            searchable
-            placeholder="default"
-            data={[...new Set([...layouts, info.layout].filter((v): v is string => !!v))]}
-            value={info.layout ?? null}
-            data-testid="c4props-layout"
-            onChange={(v) => commit(setPageLayout)(v)}
-          />
-        </Group>
         <PropRow key={`description:${info.description ?? ""}`} label="description" value={info.description ?? ""} placeholder="page summary" testid="c4props-description" onCommit={commit(setPageDescription)} />
         <PropRow key={`ogImage:${info.ogImage ?? ""}`} label="ogImage" value={info.ogImage ?? ""} placeholder="/og.png" testid="c4props-ogimage" onCommit={commit(setPageOgImage)} />
         <PropRow key={`canonical:${info.canonical ?? ""}`} label="canonical" value={info.canonical ?? ""} placeholder="https://…" testid="c4props-canonical" onCommit={commit(setPageCanonical)} />
-        <Divider my={6} />
-        <Text size="xs" tt="uppercase" c="dimmed" mb={6}>Sidebar menu</Text>
-        <PropRow key={`section:${info.menu.section ?? ""}`} label="section" value={unquoteText(info.menu.section)} placeholder="Sales" testid="c4props-menu-section" onCommit={(v) => menu("section")(v === null ? null : quoteText(v))} />
-        <PropRow key={`label:${info.menu.label ?? ""}`} label="label" value={unquoteText(info.menu.label)} placeholder="All orders" testid="c4props-menu-label" onCommit={(v) => menu("label")(v === null ? null : quoteText(v))} />
-        {/* `order` is a numeric expression — written through verbatim. */}
-        <PropRow key={`order:${info.menu.order ?? ""}`} label="order" value={info.menu.order ?? ""} placeholder="0" testid="c4props-menu-order" onCommit={menu("order")} />
-        <Checkbox
-          size="xs"
-          mt={4}
-          label="hidden"
-          checked={info.menu.hidden === "true"}
-          data-testid="c4props-menu-hidden"
-          onChange={(e) => menu("hidden")(e.currentTarget.checked ? "true" : null)}
-        />
       </Popover.Dropdown>
     </Popover>
   );
@@ -549,8 +486,7 @@ function PagePropsPanel({ pageName, info, layouts, getSource, onApply }: {
 //
 // A "UI structure" popover beside "Page settings": the `ui { … }` members that
 // sit AROUND the pages — `store`s (with their `persist:` mode and state-field
-// count), the `area { }` tree (with a move-a-page-here select), and the
-// ui-level `menu { section … }` sidebar.  An INSPECTOR, not a designer: every
+// count) and the `area { }` tree (with a move-a-page-here select).  An INSPECTOR, not a designer: every
 // control is one call into `page/ui-decl.ts`, whose refused edits return null
 // and leave the source untouched via `applyState`.  Desktop-only, like its
 // sibling (it renders inside the `ctx.isDesktop` chrome).
@@ -558,9 +494,6 @@ function PagePropsPanel({ pageName, info, layouts, getSource, onApply }: {
 interface UiStructure {
   stores: StoreInfo[];
   areas: AreaTree;
-  menu: MenuInfo;
-  /** Names a `menu { link … }` can resolve — bare and area-qualified. */
-  linkTargets: string[];
 }
 
 /** Depth-first flattening of the area tree, so the panel can render it as an
@@ -575,10 +508,9 @@ function UiStructurePanel({ uiName, structure, getSource, onApply }: {
   getSource: () => string;
   onApply: (next: string | null) => void;
 }): JSX.Element {
-  const { stores, areas, menu, linkTargets } = structure;
+  const { stores, areas } = structure;
   const [areaName, setAreaName] = useState("");
   const [areaParent, setAreaParent] = useState<string | null>(null);
-  const [sectionLabel, setSectionLabel] = useState("");
   const flatAreas = flattenAreas(areas.areas);
   const allPages = [...areas.rootPages, ...flatAreas.flatMap((a) => a.pages)];
 
@@ -677,65 +609,6 @@ function UiStructurePanel({ uiName, structure, getSource, onApply }: {
             onClick={() => {
               onApply(addArea(getSource(), uiName, areaName, areaParent ?? undefined));
               setAreaName("");
-            }}
-          >
-            Add
-          </Button>
-        </Group>
-
-        <Divider my={6} />
-        <Text size="xs" fw={600} mb={4}>Sidebar menu</Text>
-        {!menu.hasMenu && <Text size="xs" c="dimmed" mb={4}>derived from per-page menu metadata</Text>}
-        {menu.sections.map((s) => (
-          <Box key={s.label} mb={4}>
-            <Group gap={6} wrap="nowrap">
-              <Text size="xs" fw={500} style={{ flex: 1 }} truncate>{s.label}</Text>
-              <Select
-                size="xs"
-                style={{ width: 150 }}
-                searchable
-                placeholder="+ link page"
-                data={linkTargets}
-                value={null}
-                data-testid={`uidecl-menu-addlink-${s.label}`}
-                onChange={(v) => v && onApply(addMenuLink(getSource(), uiName, s.label, { page: v }))}
-              />
-              <DeleteButton
-                spec={confirmSites.uiMemberDelete("menu section", s.label)}
-                testid={`uidecl-menu-delsection-${s.label}`}
-                onConfirm={() => onApply(deleteMenuSection(getSource(), uiName, s.label))}
-              />
-            </Group>
-            {s.entries.map((e, i) => (
-              <Group key={`${s.label}:${i}:${e.kind === "page" ? e.page : e.url}`} gap={6} pl={14} wrap="nowrap">
-                <Text size="xs" c="dimmed" style={{ flex: 1, fontFamily: "monospace" }} truncate>
-                  {e.kind === "page" ? e.page : `${e.label} → ${e.url}`}
-                </Text>
-                <DeleteButton
-                  spec={confirmSites.uiMemberDelete("menu link", e.kind === "page" ? e.page : e.label)}
-                  testid={`uidecl-menu-dellink-${s.label}-${i}`}
-                  onConfirm={() => onApply(deleteMenuLink(getSource(), uiName, s.label, i))}
-                />
-              </Group>
-            ))}
-          </Box>
-        ))}
-        <Group gap={6} wrap="nowrap">
-          <TextInput
-            size="xs"
-            style={{ flex: 1 }}
-            placeholder="new section"
-            value={sectionLabel}
-            data-testid="uidecl-menu-section"
-            onChange={(e) => setSectionLabel(e.currentTarget.value)}
-          />
-          <Button
-            size="compact-xs"
-            variant="default"
-            data-testid="uidecl-menu-addsection"
-            onClick={() => {
-              onApply(addMenuSection(getSource(), uiName, sectionLabel));
-              setSectionLabel("");
             }}
           >
             Add

@@ -1575,12 +1575,11 @@ itself instead of firing a read that 403s.  Sound because both are
 `currentUser`-only by validation, which is exactly what a page gate can evaluate
 client-side.
 
-**Caveat — menu-link hiding is not automatic.**  A nav link is hidden from the
-page's OWN `requires`, and only for links derived from an explicit `menu { … }`
-block.  The DEFAULT sidebar is built from the aggregate/workflow lists rather
-than from the pages, so it stays visible even when the page behind it is gated:
-a denied principal sees the link, clicks it, and gets `<Forbidden/>`.  Write a
-`menu { … }` block if the link itself must disappear.  Tracked as **C3** in
+**Caveat — link hiding in the default sidebar is not automatic.**  The DEFAULT
+sidebar is built from the aggregate/workflow lists rather than from the pages,
+so it stays visible even when the page behind it is gated: a denied principal
+sees the link, clicks it, and gets `<Forbidden/>`.  A `NavLink` in the frame's
+`nav:` is hidden from the linked page's OWN `requires`.  Tracked as **C3** in
 [`#3347`](https://github.com/Loom-Harness/Loc/issues/3347).
 
 `currentUser` is in scope wherever an expression evaluates **per

@@ -6777,8 +6777,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
         "$type": "Group",
         "elements": [
           {
-            "$type": "Keyword",
-            "value": "layout"
+            "$type": "Assignment",
+            "feature": "legacySpelling",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "layout"
+            }
           },
           {
             "$type": "Keyword",
@@ -6809,8 +6814,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
         "$type": "Group",
         "elements": [
           {
-            "$type": "Keyword",
-            "value": "layout"
+            "$type": "Assignment",
+            "feature": "legacySpelling",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "layout"
+            }
           },
           {
             "$type": "Assignment",
@@ -6976,8 +6986,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
         "$type": "Group",
         "elements": [
           {
-            "$type": "Keyword",
-            "value": "menu"
+            "$type": "Assignment",
+            "feature": "legacySpelling",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "menu"
+            }
           },
           {
             "$type": "Keyword",
@@ -7439,8 +7454,13 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
         "$type": "Group",
         "elements": [
           {
-            "$type": "Keyword",
-            "value": "menu"
+            "$type": "Assignment",
+            "feature": "legacySpelling",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "menu"
+            }
           },
           {
             "$type": "Keyword",

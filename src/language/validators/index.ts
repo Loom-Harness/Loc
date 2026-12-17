@@ -131,8 +131,6 @@ export {
   checkApiBodyRefs,
   checkComponent,
   checkI18nBlock,
-  checkLayout,
-  checkMenuBlock,
   checkPage,
   checkTheme,
   checkUi,

@@ -9,9 +9,7 @@
 // `site` is one front door over the back office and the operations console:
 // one origin, so one sign-in serves both, and the language chosen in one is
 // the language of the other.  Each lists the apps `site` offers through
-// `Apps {}`: the back office in its `Shell` layout; the console on a page,
-// because the Angular frontend does not render a `layout`'s slots yet
-// (#4003) — a workaround, not the intended place (row 439).
+// `Apps {}`, each on its own `Launcher` page.
 
 system MultiFrontend {
   user {
@@ -38,17 +36,11 @@ system MultiFrontend {
     }
   }
 
-  layout Shell {
-    header { Apps {} }
-    main
-  }
-
   ui Backoffice with scaffold(subdomains: [Catalog]) {
     page Launcher {
       route: "/apps"
       title: "Apps"
-      layout: Shell
-      body: Text { "The apps behind this front door." }
+      body: Stack { Apps {}, Text { "The apps behind this front door." } }
     }
   }
 

@@ -56,7 +56,7 @@ export function buildUiCatalog(
 ): Record<string, string> {
   const byKey = new Map<string, string>();
   // Same key ⇒ same content hash ⇒ same message; collapses repeats.
-  for (const { key, message } of collectUiMessages(ui, scope?.layouts)) byKey.set(key, message);
+  for (const { key, message } of collectUiMessages(ui)) byKey.set(key, message);
   if (byKey.size > 0) {
     for (const [key, message] of Object.entries(chromeMergedWhenEnabled(ui, scope)))
       byKey.set(key, message);

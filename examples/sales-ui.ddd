@@ -12,7 +12,6 @@
 //   4. a wizard by composition — `state` + `action` + `match`, no wizard keyword
 //   5. a dashboard            — `Stat` / `Card` tiles over repository reads
 //   6. `match` in a component — a predicate-arms expression
-//   7. an explicit `menu`     — regroups the derived sidebar
 
 system SalesAdminApp {
 
@@ -110,7 +109,6 @@ system SalesAdminApp {
         empty: Empty { "No orders yet" },
         data: rows => Stack { For { each: rows, o => OrderPanel(order: o) } }
       }
-      menu { section: "Sales", label: "Order console" }
     }
 
     // ── 4. Wizard via composition ──────────────────────────────────
@@ -134,7 +132,6 @@ system SalesAdminApp {
         }
         else => Empty { "Unknown step" }
       } }
-      menu { section: "Sales", label: "New order" }
     }
 
     // ── 5. Dashboard ───────────────────────────────────────────────
@@ -152,7 +149,6 @@ system SalesAdminApp {
           }
         }
       }
-      menu { section: "Reports", label: "Dashboard", order: 0 }
     }
 
     // ── 6. `match` inside a component ──────────────────────────────
@@ -162,18 +158,6 @@ system SalesAdminApp {
         amount > 1000 => "medium"
         else => "low"
       } }
-    }
-
-    // ── 7. Explicit menu ───────────────────────────────────────────
-    menu {
-      section "Sales" {
-        link Home,
-        link OrderConsole,
-        link PlaceOrderWizard
-      }
-      section "External" {
-        link "Loom docs" -> "https://docs.acme.com"
-      }
     }
   }
 

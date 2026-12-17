@@ -72,12 +72,6 @@ system Ledgerfront {
         data: rows => Table(Column("Label", o => o.label), rows: rows, filter: q)
       }
     }
-    menu {
-      section "Main" {
-        link Price,
-        link Plain
-      }
-    }
   }
 
   deployable web {

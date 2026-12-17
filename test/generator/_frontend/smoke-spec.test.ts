@@ -13,7 +13,7 @@
 //     at least one test, for the same non-zero-exit reason.
 //
 // NOTE on the selection rule.  The wave brief described this as "one assertion
-// per NON-HIDDEN page"; the module does not consult `menu { hidden: true }` at
+// per NON-HIDDEN page"; the module does not consult the `hidden` menu metadata at
 // all, and should not — `hidden` means "absent from the SIDEBAR", not
 // "unreachable", and a hidden page is still a route the app must serve.  The
 // actual rule, pinned below, is: skip a page with route PARAMS or a `:` in its
@@ -29,8 +29,8 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 const CTX: PageNameCtx = { aggregateNames: ["Order"], workflowNames: [] };
 
 // Scaffolded Order pages (list `/orders`, new `/orders/new`, detail
-// `/orders/:id`, home `/`) plus a custom page inside `area Ops` and a
-// `menu { hidden: true }` page.
+// `/orders/:id`, home `/`) plus a custom page inside `area Ops` and a plain
+// custom page.
 const SRC = `
 system Shop {
   subdomain Sales {
@@ -48,7 +48,7 @@ system Shop {
     area Ops {
       page Dashboard { route: "/ops/dashboard" body: Heading { "Ops" } }
     }
-    page Secret { route: "/secret" menu { hidden: true } body: Heading { "Secret" } }
+    page Secret { route: "/secret" body: Heading { "Secret" } }
   }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }
 }
@@ -105,11 +105,11 @@ describe("smokeSpec — one navigation assertion per param-less route", () => {
     expect(titles(spec)).not.toContain("OrderDetail loads");
   });
 
-  it("still covers a `menu { hidden: true }` page — hidden is a SIDEBAR fact, not a route fact", async () => {
+  it("still covers a page the scaffold hides from the sidebar — hidden is a SIDEBAR fact, not a route fact", async () => {
     const ui = await loadUi();
-    const secret = ui.pages.find((p) => p.name === "Secret");
-    expect(secret?.menuMeta?.entries.some((e) => e.name === "hidden")).toBe(true);
-    expect(gotos(smokeSpec(ui, CTX))).toContain("/secret");
+    const created = ui.pages.find((p) => p.route === "/orders/new");
+    expect(created?.menuMeta?.entries.some((e) => e.name === "hidden")).toBe(true);
+    expect(gotos(smokeSpec(ui, CTX))).toContain("/orders/new");
   });
 
   it("titles each test by the page's EMIT name, not its role-scoped page name", async () => {

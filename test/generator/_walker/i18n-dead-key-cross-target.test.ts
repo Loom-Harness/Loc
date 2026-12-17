@@ -8,7 +8,7 @@
 // showing in English at every locale.  Nothing in the pipeline could see it:
 // the catalog is complete, the page renders, and the two simply never meet.
 //
-// Two holes, both closed here:
+// The holes closed here:
 //
 //   (a) THE MODAL TRIGGER LABEL.  `Modal { trigger: Button { "Confirm it" } }`
 //       is a `Button` call, so the extractor keys its label `<Ui>.page.<P>.button.
@@ -16,10 +16,7 @@
 //       HEEx the raw read sat two lines below the modal TITLE, which IS
 //       translated.
 //
-//   (b) THE SIDEBAR.  `menu { section "Sales" { link Home { label: "All orders" },
-//       link "Docs" -> "…" } }` yields `menu.section.<hash>` / `menu.link.<hash>`
-//       entries; `menu-emitter.ts` handed the shells a raw string and every pack
-//       spelled it `{{label}}`.
+//   (c) THE PAGE TITLE, read back through the key its extraction wrote.
 //
 // The assertions are deliberately KEY-EXACT: each expected key is recomputed
 // from the emitted catalog rather than hardcoded, so a change to the hashing or
@@ -34,12 +31,6 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 const UI = `
     ui Web {
       api Ops: DemoApi
-      menu {
-        section "Sales" {
-          link Home { label: "All orders" }
-          link "Docs" -> "https://example.com/docs"
-        }
-      }
       // A DETAIL route: the by-name \`OperationForm { of:, op: }\` targets the
       // record the route \`:id\` names, and \`loom.op-form-needs-route-id\`
       // rejects it on a page that declares none.
@@ -192,49 +183,8 @@ describe("A13c — the page title renders through the catalog key it owns", () =
   }
 });
 
-// Feliz's navbar is derived from the ui's PAGES (not from a `menu { … }`
-// block), and Flutter's shell has no sidebar at all, so neither consumes the
-// menu-emitter VM this fix routes through.  The five that do:
-const MENU_TARGETS = [
-  { name: "react", source: () => spa("react") },
-  { name: "vue", source: () => spa("vue") },
-  { name: "svelte", source: () => spa("svelte") },
-  { name: "angular", source: () => spa("angular") },
-  { name: "phoenixLiveView", source: () => phoenix },
-] as const;
-
-describe("A13b — sidebar section + link labels render through their catalog keys", () => {
-  for (const { name, source } of MENU_TARGETS) {
-    it(`${name}: an internal link's authored label is translated`, async () => {
-      const files = await generateSystemFiles(source());
-      const key = keyFor(files, "All orders");
-      expect(key).toMatch(/^Web\.menu\.link\./);
-      expect(appSource(files)).toContain(CALL[name]!(key, "All orders"));
-    });
-
-    it(`${name}: an external link's label is translated`, async () => {
-      const files = await generateSystemFiles(source());
-      const key = keyFor(files, "Docs");
-      expect(key).toMatch(/^Web\.menu\.link\./);
-      expect(appSource(files)).toContain(CALL[name]!(key, "Docs"));
-    });
-  }
-
-  // The section heading renders on the four JS shells; the HEEx sidebar only
-  // emits a heading when there is more than one section, so it is excluded
-  // rather than asserted vacuously.
-  for (const { name, source } of MENU_TARGETS.filter((t) => t.name !== "phoenixLiveView")) {
-    it(`${name}: the section heading is translated`, async () => {
-      const files = await generateSystemFiles(source());
-      const key = keyFor(files, "Sales");
-      expect(key).toMatch(/^Web\.menu\.section\./);
-      expect(appSource(files)).toContain(CALL[name]!(key, "Sales"));
-    });
-  }
-});
-
 describe("a label with no catalog key stays raw", () => {
-  // The DEFAULT sidebar (no `menu { … }` block) labels every entry from the
+  // The DEFAULT sidebar labels every entry from the
   // aggregate/workflow names the emitter derives — text no translator ever
   // sees, and text the extraction pass therefore never records.  Binding those
   // through `t()` would emit a key that resolves to nothing, so they must stay

@@ -124,6 +124,20 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   LiteralConnectionSource: "storage `connection: literal(…)` is reserved and not emitted",
   SecretConnectionSource: "storage `connection: secret(…)` is reserved and not emitted",
   ServiceConnectionSource: "storage `connection: service(…)` is reserved and not emitted",
+  // The removed `layout` and `menu { }` spellings still parse so the validator can
+  // refuse them (`loom.removed-layout`, `loom.removed-menu`); no fixture may author
+  // them, and the one that proves the refusal does not count as authoring.
+  Layout: "the removed `layout <Name> { … }` declaration, refused by loom.removed-layout",
+  LayoutMainSlot: "slot of the removed `layout` declaration",
+  LayoutNamedSlot: "slot of the removed `layout` declaration",
+  LayoutProp: "the removed page property `layout:`, refused by loom.removed-layout",
+  MenuBlock: "the removed ui-level `menu { }` block, refused by loom.removed-menu",
+  MenuLink: "link of the removed `menu { }` block",
+  MenuLinkProp: "property of a link of the removed `menu { }` block",
+  MenuMetaEntry: "entry of the page menu metadata the scaffold macros synthesise; never written",
+  MenuSection: "section of the removed `menu { }` block",
+  PageMenuMeta:
+    "page menu metadata only the scaffold macros synthesise; written, it is refused by loom.removed-menu",
 };
 
 describe("clause census — what the corpus authors, and what it never does", () => {

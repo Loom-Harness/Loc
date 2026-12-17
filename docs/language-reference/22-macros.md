@@ -260,9 +260,6 @@ ui WebApp with scaffoldSubdomain(of: Sales) {
       ),
       testid: "home"
     )
-    menu {
-      hidden: true
-    }
   }
 }
 ```

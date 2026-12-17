@@ -61,5 +61,31 @@
       "src/generator/python/routes-builder.ts": "35aaa1d7984b20783b7ed8013594670bfeb97227cbdcec67eca6b9669ea6ef4e",
       "src/generator/vue/walker/destroy-form.ts": "5eea4f37d5d5dacaa9381c3fda2f59d63aa4714ae00025f1f60ae7fa59192100"
     }
+  },
+  {
+    "kind": "refusal",
+    "why": "layout declarations, a page's layout: and a ui's explicit menu { } are refused by the language (loom.removed-layout, loom.removed-menu), so the frozen emitters' named-layout, route-group, nested-router and explicit-menu rendering is deleted; the default shell is unchanged",
+    "reviewUntil": "2027-01-16",
+    "files": {
+      "src/generator/angular/from-contract.ts": "327528c45348e100dce94f54a7a582f739efee75c9ad657e14fc5c0c868cff59",
+      "src/generator/elixir/sidebar-emit.ts": "596829c4c6469fca428994dc106074ad2573d7c56bc7edaf46005e92708c4065",
+      "src/generator/feliz/from-contract.ts": "e92525623461151ad5c9d3430c29c13ad26aa37bc579b08d60c66d4487412b42",
+      "src/generator/flutter/from-contract.ts": "703d819bf95e762e9810c276f83042cc366a9cf43f05d61837c318d531417750",
+      "src/generator/flutter/menu-emit.ts": "09168330ca200f1a81408449a6a853e8b05f9856b5204f6bde494735beb8ce6e",
+      "src/generator/svelte/from-contract.ts": "699c73fa6e562f49ecd1dbaf9d499272a7b396fd11bdeaeda136eb00c7abe035",
+      "src/generator/svelte/layouts-emitter.ts": null,
+      "src/generator/svelte/routes-emitter.ts": "17651e1c8015a85d7cedb22cacd1ddc0a54e3fca6eb974c48e83af3359482955",
+      "src/generator/vue/from-contract.ts": "343a8a8db43867f2aae32bf5a39a2542c58876393e4b2787993b5b7bd700b987",
+      "src/generator/vue/layouts-emitter.ts": null,
+      "vue/app-root.hbs": null
+    }
+  },
+  {
+    "kind": "byte-identical",
+    "why": "localeSwitcherImport loses its export: the svelte layouts emitter that imported it is deleted, so only page-shell uses it; no emitted byte changes",
+    "reviewUntil": "2027-01-16",
+    "files": {
+      "src/generator/svelte/walker/page-shell.ts": "3853d1d7638b31120c4b802836eca2f07ef16e375e5cbc00e7f12e71a8b5b3d9"
+    }
   }
 ]

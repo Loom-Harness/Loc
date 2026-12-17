@@ -34,7 +34,7 @@ shape of the compiler pipeline that turns these features into code.
 | 12 | *(retired)* | The `view` chapter went with the `view` feature (#2200); its successor, `projection`, lives in chapter 10 today (see the gaps list below for the folded form). |
 | 13 | [Workflows](13-workflows.md) | `create`/`on`/`apply`, `persistedAs: eventLog`, `transactional`, isolation, resource consumption. |
 | 14 | [APIs, storage, resources & channels](14-apis-storage-resources-channels.md) | `api`, `storage`, `resource`, `channel`, `channelSource`. |
-| 15 | [UI: pages & structure](15-ui-pages-structure.md) | `ui`, `page`, `component`, `area`, `state`, `derived`, `action`, `menu`, `layout`, `scaffold`. |
+| 15 | [UI: pages & structure](15-ui-pages-structure.md) | `ui`, `page`, `component`, `area`, `state`, `derived`, `action`, `frame`, `scaffold`. |
 | 16 | [UI: the walker primitive library](16-ui-walker-primitives.md) | Layout/display/input/action/formatter primitives, `Form`, `match`, `For`, `QueryView`. |
 | 17 | [Authentication & authorization](17-auth.md) | `user`, `auth` (OIDC providers, PKCE, refresh rotation), `permissions … implies …`, `policy { allow / deny … }` and named policy functions, `requires` in all five positions, `mask unless`, `currentUser`, `sensitive` fields, tenancy stances, the dev-stub verifier. |
 | 18 | [Testing](18-testing.md) | `test`, `test e2e`, matchers, automatic api/ui dispatch. |

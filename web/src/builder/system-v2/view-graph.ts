@@ -28,7 +28,6 @@ import type {
   EnumDecl,
   FilterDecl,
   ImplementsDecl,
-  Layout,
   Migration,
   Model,
   PayloadDecl,
@@ -137,7 +136,6 @@ export type ViewKind =
   | "channelsource"
   | "timer"
   | "capability"
-  | "layout"
   | "teste2e"
   // model (root) members:
   | "migration"
@@ -560,7 +558,6 @@ const SYSTEM_ORDER: readonly ViewKind[] = [
   "channelsource",
   "timer",
   "capability",
-  "layout",
   "teste2e",
 ];
 
@@ -686,18 +683,6 @@ function systemView(ast: Model, name: string): ViewGraph {
           kind: "capability",
           name: c.name,
           summary: [plural(c.members.length, "member")],
-        });
-        break;
-      }
-      case "Layout": {
-        const l = m as Layout;
-        items.push({
-          id: nid("layout", l.name),
-          kind: "layout",
-          name: l.name,
-          summary: [
-            `slots: ${l.slots.map((s) => (s.$type === "LayoutMainSlot" ? "main" : s.name)).join(", ")}`,
-          ],
         });
         break;
       }
