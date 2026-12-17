@@ -154,6 +154,21 @@ describe("the reference OpenAPI document", () => {
       expect((op.responses as Record<string, unknown>)["403"], id).toBeDefined();
     }
   });
+
+  it("declares x-access-reason and its 400 where a switch leaves the home org and is recorded", async () => {
+    const [text] = (await documents(fixture("org-context", "node"))).values();
+    const doc = JSON.parse(text as string) as Doc;
+    expect(doc.components.parameters?.AccessReason).toMatchObject({
+      name: "x-access-reason",
+      in: "header",
+    });
+    const ops = operations(doc);
+    expect(ops.length).toBeGreaterThan(0);
+    for (const { id, op } of ops) {
+      expect(op.parameters, id).toContainEqual({ $ref: "#/components/parameters/AccessReason" });
+      expect((op.responses as Record<string, unknown>)["400"], id).toBeDefined();
+    }
+  });
 });
 
 describe("the contracts/ directory", () => {

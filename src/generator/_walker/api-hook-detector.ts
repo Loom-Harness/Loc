@@ -112,7 +112,14 @@ export function tryDetectApiHook(
   // positional order the aggregate-rooted read hooks take.
   if (expr.kind === "call" && expr.callKind === "page-api-op") {
     const op = expr.pageApiOp;
-    if (op.kind !== "getById" && op.kind !== "find" && op.kind !== "operation") return null;
+    if (
+      op.kind !== "getById" &&
+      op.kind !== "find" &&
+      op.kind !== "operation" &&
+      op.kind !== "gateProbe"
+    ) {
+      return null;
+    }
     const names = expr.argNames ?? [];
     const argOf = (name: string): ExprIR | undefined => {
       const i = names.indexOf(name);

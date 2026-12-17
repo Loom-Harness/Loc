@@ -16,8 +16,21 @@ import { inRowTenant } from "../row-tenant.js";
 /** `searchPath`: the schemas the migration chain puts this deployable's tables
  *  in (`searchPathSchemas`).  The entities name their tables unqualified, so
  *  every pooled connection starts with that `search_path`. */
-export function renderMikroConfig(searchPath: readonly string[] = ["public"]): string {
+export function renderMikroConfig(
+  searchPath: readonly string[] = ["public"],
+  /** The deployable keeps state in several databases: the config of each
+   *  further database's connection is `mikroConfigFor(<its url>)`. */
+  severalDatabases = false,
+): string {
   const path = searchPath.map((s) => `"${s}"`).join(",");
+  const options = [
+    "  entities,",
+    "  // No RequestContext middleware in the generated server, so repositories",
+    "  // fork the EntityManager per call instead of relying on the global EM.",
+    "  allowGlobalContext: true,",
+    "  // The migrations create each context's tables in its own schema.",
+    `  driverOptions: { options: ${JSON.stringify(`-c search_path=${path}`)} },`,
+  ];
   return (
     lines(
       "// Auto-generated.  MikroORM configuration (persistence: mikroorm).",
@@ -31,15 +44,28 @@ export function renderMikroConfig(searchPath: readonly string[] = ["public"]): s
       "  );",
       "}",
       "",
-      "export default defineConfig({",
-      "  clientUrl: process.env.DATABASE_URL,",
-      "  entities,",
-      "  // No RequestContext middleware in the generated server, so repositories",
-      "  // fork the EntityManager per call instead of relying on the global EM.",
-      "  allowGlobalContext: true,",
-      "  // The migrations create each context's tables in its own schema.",
-      `  driverOptions: { options: ${JSON.stringify(`-c search_path=${path}`)} },`,
-      "});",
+      ...(severalDatabases
+        ? [
+            "/** The configuration of the connection to `url`: every database of the",
+            " *  deployable maps every entity, and each context's code runs on its own.",
+            " *  Each further database names its own `contextName`, so a transaction open",
+            " *  on one database never becomes the context of another's EntityManager. */",
+            'export function mikroConfigFor(url: string, contextName = "default") {',
+            "  return defineConfig({",
+            "    clientUrl: url,",
+            "    contextName,",
+            ...options.map((l) => `  ${l}`),
+            "  });",
+            "}",
+            "",
+            "export default mikroConfigFor(process.env.DATABASE_URL);",
+          ]
+        : [
+            "export default defineConfig({",
+            "  clientUrl: process.env.DATABASE_URL,",
+            ...options,
+            "});",
+          ]),
     ) + "\n"
   );
 }

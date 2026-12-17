@@ -2096,12 +2096,14 @@ export function repositoryDecl(name: string, aggregateName: string): Repository 
 export function criterionDecl(
   name: string,
   params: Parameter[],
-  aggregateName: string,
+  aggregateName: string | TypeRef,
   body: Expression,
 ): Criterion & ContextMember {
   const origin = currentOrigin();
-  const target = namedType(aggregateName);
-  (target.base as { target: unknown }).target = linkableRef<NamedDecl>(aggregateName);
+  // A `TypeRef` is the candidate as written (the `AuditEntry` keyword).
+  const target = typeof aggregateName === "string" ? namedType(aggregateName) : aggregateName;
+  if (typeof aggregateName === "string")
+    (target.base as { target: unknown }).target = linkableRef<NamedDecl>(aggregateName);
   const node: Criterion = tag(
     mkAst<Criterion>({ $type: "Criterion", name, params, target, body }),
     origin,

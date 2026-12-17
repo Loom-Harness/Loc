@@ -18,6 +18,7 @@ export const segments = [
   "shareable",
   "share",
   "access",
+  "with",
 ] as const;
 
 export const messages = {
@@ -42,6 +43,24 @@ export const messages = {
   "loom.tenant-scope-outside-tenantless": (p: { body: unknown }) =>
     `\`as tenant\` in ${p.body}: the body already runs in its caller's tenant.  A tenant scope ` +
     `belongs to a tenant-less body — a reaction to a timer tick or a \`crossTenant\` event.`,
+  "loom.with-provider#current-user": (_p: Record<string, never>) =>
+    "`with currentUser = …` is not available yet: the service-principal form (`user X`) it takes " +
+    "has no declaration.  Use `with organizationContext.org = <org id> { … }`.",
+  "loom.with-provider#unknown": (p: { provider: unknown }) =>
+    `\`with ${p.provider} = …\`: only \`organizationContext.org\` and \`currentUser\` can be ` +
+    "reconfigured by `with`.",
+  "loom.with-placement": (p: { owner: unknown }) =>
+    `\`with organizationContext.org = …\` is written in a workflow or handler body; this one is in ${p.owner}.`,
+  "loom.with-org-without-tenancy": (p: { system: unknown }) =>
+    `\`with organizationContext.org = …\` in system '${p.system}', which declares no tenancy: ` +
+    "there is no org to run in.",
+  "loom.with-org-value": (p: { got: unknown }) =>
+    `\`with organizationContext.org = …\` takes an org id (the registry's id, or the string claim ` +
+    `a registry row's \`id\` carries), not ${p.got}.`,
+  "loom.with-org-override": (p: { body: unknown }) =>
+    `\`with organizationContext.org = …\` in ${p.body}: the frame already has an org, and the block ` +
+    "replaces it.  An explicit, audited escape hatch (every entry writes an `org-override` line " +
+    "naming provider, value, site and `causedBy`).",
   "loom.tenant-scope-row": (p: { aggregate: unknown }) =>
     `\`as tenant\` over a '${p.aggregate}' row: it names no tenant.  Scope over a registry row ` +
     `(its own tenant) or a tenant-owned row read under \`ignoring tenantOwned\`.`,
@@ -95,7 +114,7 @@ export const messages = {
     `Host '${p.targetContext}' in '${p.deployable}' on the ` +
     `same storage as '${p.context}', move the reference into '${p.targetContext}' beside ` +
     `'${p.target}', carry a value the model owns instead of the id, or declare the field ` +
-    `\`unchecked\` (\`${p.field}: ${p.target} id unchecked\`) to store the id as given.  (An error under \`enforcement: denyByDefault\`; a warning under \`enforcement: opt\`.)`,
+    `\`unchecked\` (\`${p.field}: ${p.target} id unchecked\`) to store the id as given.`,
   // ----------------------------------------------------------------------
   // `shareable` (D-SHARING) — src/macros/expander.ts and
   // src/ir/validate/checks/policy-scope-checks.ts
@@ -250,11 +269,23 @@ export const messages = {
     crossTenant: unknown;
     scoped: unknown;
   }) =>
-    `Projection '${p.ctxName}.${p.name}' folds events of crossTenant aggregate(s) ${p.crossTenant} ` +
-    `and of tenant-scoped producer(s) ${p.scoped}. A folded projection under 'tenancy by' ` +
+    `Projection '${p.ctxName}.${p.name}' folds the crossTenant event(s) ${p.crossTenant} ` +
+    `and the tenant event(s) ${p.scoped}. A folded projection under 'tenancy by' ` +
     `keys and reads its rows by the event's tenant, and a crossTenant event carries no tenant, ` +
     `so the two cannot share one read model. Split it into two projections: one over the ` +
-    `crossTenant events (exempt from tenant scoping) and one over the tenant-scoped events.`,
+    `crossTenant events (exempt from tenant scoping) and one over the tenant events.`,
+  // Org-less (shared) data is read by every org, so an id it holds into tenant
+  // data would show one org's row to every other org.
+  "loom.tenancy-orgless-ref": (p: {
+    kind: unknown;
+    owner: unknown;
+    field: unknown;
+    target: unknown;
+  }) =>
+    `The crossTenant ${p.kind} '${p.owner}' is shared by every org, but its field '${p.field}' ` +
+    `references the tenant-owned aggregate '${p.target}', so every org would see another org's ` +
+    `'${p.target}' ids. Move the reference into tenant data (a \`tenantOwned\` aggregate or a ` +
+    `tenant event), or reference the registry or other crossTenant data instead.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/tenancy-checks.ts
