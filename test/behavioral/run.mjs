@@ -52,6 +52,7 @@ import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
 import { runWorkflowRunChecks } from "./workflow-runs.mjs";
+import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
 // this leg relied on it being on by default, so it now opts in explicitly.
@@ -519,9 +520,32 @@ const exampleCases = JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8"))
   .filter((c) => !String(c.ddd).startsWith("corpus:") && (c.api || c.unit))
   .map((c) => ({ name: c.name, source: readFileSync(join(REPO, c.ddd), "utf8"), locales: localesBeside(join(REPO, c.ddd)) }));
 
-const corpus = [...features, ...shared, ...exampleCases].filter(
-  (c) => only.length === 0 || only.includes(c.name),
-);
+// CI runs this leg as `LOOM_BH_SHARD=i/N` slices (shard.mjs); unset, one slice
+// holds every case.  Every shard re-proves the split covers the whole list
+// exactly once before running its own slice, so a split that drops or repeats
+// a case fails the leg on every shard rather than passing with a hole.
+const SHARD = parseShard(process.env.LOOM_BH_SHARD);
+const allCases = [...features, ...shared, ...exampleCases];
+const slices = partition(allCases, SHARD.count);
+const splitProblems = coverageProblems(allCases, slices);
+if (splitProblems.length) {
+  process.stdout.write(`\n✗ the shard split is unsound:\n${splitProblems.map((p) => `    - ${p}`).join("\n")}\n`);
+  process.exit(1);
+}
+const corpus = slices[SHARD.index].filter((c) => only.length === 0 || only.includes(c.name));
+if (SHARD.count > 1) {
+  process.stdout.write(
+    `shard ${SHARD.index}/${SHARD.count}: ${corpus.length} of ${allCases.length} case(s)` +
+      `${SHARD.index === 0 ? ", plus the run-level checks" : ""}\n`,
+  );
+}
+// `--list` prints this slice's case names and stops (the split's local check).
+if (process.argv.includes("--list")) {
+  process.stdout.write(`${corpus.map((c) => c.name).join("\n")}\n`);
+  process.exit(0);
+}
+/** The run-level checks below boot their own systems; the first shard owns them. */
+const runsCheck = (name) => SHARD.index === 0 && (only.length === 0 || only.includes(name));
 
 // Stand up the in-process mock OIDC issuer once if any case carries an
 // `auth {}` (OIDC) block — the `auth:` in `auth: required` is a plain marker
@@ -562,7 +586,11 @@ function requirementFailures(out) {
 // makes is recorded at the dispatch chokepoint and compared to the committed
 // canonical golden.  node is the ORACLE the goldens are captured from, so here
 // the gate doubles as "the golden still describes the reference backend".
-const wire = makeWireGate("node", WORK);
+const allNames = allCases.map((c) => c.name);
+const wire = makeWireGate("node", WORK, {
+  owns: (name) => shardOf(name, allNames, SHARD.count) === SHARD.index,
+  sharded: SHARD.count > 1,
+});
 const loop = makeCaseLoop("node", wire);
 for (const c of corpus) {
   // A unit-only case (a `test` block, no `test e2e`) stays OUT of the wire
@@ -582,7 +610,7 @@ await oidc?.stop();
 // delivery and rollback on the generated relay, which no `test e2e` block can
 // drive (it needs a stopped relay, a redelivery and a poison event).
 let deliveryFailed = 0;
-if (only.length === 0 || only.includes("delivery-relay")) {
+if (runsCheck("delivery-relay")) {
   process.stdout.write("\n▶ delivery-relay\n");
   const checks = await runDeliveryChecks();
   for (const c of checks) {
@@ -595,7 +623,7 @@ if (only.length === 0 || only.includes("delivery-relay")) {
 // The built-in DeadLetter aggregate's runtime checks (dead-letters.mjs): a
 // park needs five failed attempts on the relay's backoff, which outlasts a
 // `test e2e` block's per-request settle.
-if (only.length === 0 || only.includes("dead-letters")) {
+if (runsCheck("dead-letters")) {
   process.stdout.write("\n▶ dead-letters\n");
   const checks = await runDeadLetterChecks();
   for (const c of checks) {
@@ -607,7 +635,7 @@ if (only.length === 0 || only.includes("dead-letters")) {
 
 // The history actors' runtime checks (history-actors.mjs): the pseudonym arm
 // needs the org-switch headers, which no `test e2e` block can send.
-if (only.length === 0 || only.includes("history-actors")) {
+if (runsCheck("history-actors")) {
   process.stdout.write("\n▶ history-actors\n");
   const checks = await runHistoryActorChecks();
   for (const c of checks) {
@@ -620,7 +648,7 @@ if (only.length === 0 || only.includes("history-actors")) {
 // The workflow-run checks (workflow-runs.mjs): a crash is a request that
 // never returns and a sweep that takes the run over, which no `test e2e`
 // block can drive.
-if (only.length === 0 || only.includes("workflow-runs")) {
+if (runsCheck("workflow-runs")) {
   process.stdout.write("\n▶ workflow-runs\n");
   const checks = await runWorkflowRunChecks();
   for (const c of checks) {
@@ -633,7 +661,7 @@ if (only.length === 0 || only.includes("workflow-runs")) {
 // The api-call-step checks (api-call-steps.mjs): two deployables in one
 // process, and a crash between a call and the commit after it, which no
 // `test e2e` block can drive.
-if (only.length === 0 || only.includes("api-call-steps")) {
+if (runsCheck("api-call-steps")) {
   process.stdout.write("\n▶ api-call-steps\n");
   const checks = await runApiCallStepChecks();
   for (const c of checks) {
@@ -646,7 +674,7 @@ if (only.length === 0 || only.includes("api-call-steps")) {
 // The cross-database send checks (cross-database-sends.mjs): a request
 // retried with its key, against two databases, which a \`test e2e\` block
 // cannot send.
-if (only.length === 0 || only.includes("cross-database-sends")) {
+if (runsCheck("cross-database-sends")) {
   process.stdout.write("\n▶ cross-database-sends\n");
   const checks = await runCrossDatabaseSendChecks();
   for (const c of checks) {
@@ -658,7 +686,7 @@ if (only.length === 0 || only.includes("cross-database-sends")) {
 
 // The browser-backplane checks (browser-backplane.mjs): two replicas over one
 // broker, a browser on each, which a single-app \`test e2e\` block cannot boot.
-if (only.length === 0 || only.includes("browser-backplane")) {
+if (runsCheck("browser-backplane")) {
   process.stdout.write("\n▶ browser-backplane\n");
   const checks = await runBrowserBackplaneChecks();
   for (const c of checks) {

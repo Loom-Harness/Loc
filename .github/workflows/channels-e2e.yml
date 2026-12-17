@@ -166,6 +166,7 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
 
       - uses: actions/setup-node@v6
         with:
@@ -264,6 +265,7 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
 
       - uses: actions/setup-node@v6
         with:

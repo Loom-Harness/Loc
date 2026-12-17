@@ -70,7 +70,6 @@ const FIXTURES: readonly string[] = [
   "eventsourced-workflow",
   "eventsourced-workflow-body",
   "field-mask",
-  "foreign-id-field",
   "handler-aggregate-ops",
   "operator-grouping",
   "optional-let",

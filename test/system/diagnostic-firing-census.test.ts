@@ -791,6 +791,23 @@ system S {
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
 `,
+  "loom.api-call-unrouted-probe": `
+system S {
+  subdomain Notes { context NotesCtx with scaffoldHandlers {
+    aggregate Note with crudish { title: string }
+    repository Notes for Note { }
+  } }
+  api NotesApi with scaffoldApi(of: Notes)
+  storage db { type: postgres }
+  resource notesState { for: NotesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
+  ui Web { page Board { route: "/board"
+    state { blocked: bool = true }
+    action go() { blocked := !(can NotesApi.createNote("x")) }
+    body: Stack { Button { "Go", onClick: go } } } }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}
+`,
   "loom.api-call-unserved": `
 system S {
   subdomain Notes { context NotesCtx with scaffoldHandlers {
@@ -1556,6 +1573,11 @@ system P {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { name: string }
       repository Orders for Order
+      projection InvoiceCount {
+        n: int
+        from Billing.Invoice as i
+        select n = count()
+      }
     }
     context Billing with scaffoldHandlers {
       aggregate Invoice with crudish { total: int }
@@ -1567,7 +1589,7 @@ system P {
   storage pg2 { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   resource st2 { for: Billing, kind: state, use: pg2 }
-  deployable api { platform: node { persistence: mikroorm } contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
+  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
 }`,
 
   "loom.default-deny-by-id-ungated": `
@@ -4995,30 +5017,32 @@ system S {
   deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required }
 }`,
 
-  // A folded projection over events of a `crossTenant` aggregate AND a
-  // `tenantOwned` one: the fold row cannot be both shared and tenant-keyed.
+  // A folded projection over a `crossTenant` event AND a tenant event: the
+  // fold row cannot be both shared and tenant-keyed.
   "loom.tenancy-folded-projection-mixed": `
 system S {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain D { context C with scaffoldHandlers {
-    event Paid { acct: Acct id, amount: int }
+    event Paid { ref: string, amount: int }
+    event Booked crossTenant { ref: string, amount: int }
     aggregate Org with crudish { name: string }
     aggregate Acct with tenantOwned, crudish {
       owner: string
-      operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
+      operation pay(amount: int) { emit Paid { ref: owner, amount: amount } }
     }
     aggregate Ledger crossTenant with crudish {
-      acct: Acct id
-      operation book(amount: int) { emit Paid { acct: acct, amount: amount } }
+      code: string
+      operation book(amount: int) { emit Booked { ref: code, amount: amount } }
     }
     repository Accts for Acct { }
     repository Ledgers for Ledger { }
     repository Orgs for Org { }
-    projection Totals keyed by acct {
-      acct: Acct id
+    projection Totals keyed by ref {
+      ref: string
       paid: int
       on(e: Paid) { paid := e.amount }
+      on(e: Booked) { paid := e.amount }
     }
     policy { write Org requires currentUser.isSystem }
   } }
@@ -5027,7 +5051,6 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
 }`,
-
   // A subtype taking the OPPOSITE tenancy stance from the base it inherits.
   // The base's `tenantOwned` reaches the subtype, so it would be both tenant
   // data and shared data.
@@ -5047,6 +5070,27 @@ system S {
   storage pg { type: postgres }
   resource st { for: Vehicles, kind: state, use: pg }
   deployable d { platform: node contexts: [Vehicles] dataSources: [st] serves: Api port: 3000 auth: required }
+}`,
+
+  // Shared (`crossTenant`) data holding an id of tenant data: every org would
+  // see another org's row ids.
+  "loom.tenancy-orgless-ref": `
+system S {
+  user { id: guid  tenantId: string }
+  tenancy by user.tenantId of Org
+  subdomain D { context C with scaffoldHandlers {
+    aggregate Org with crudish { name: string }
+    aggregate Acct with tenantOwned, crudish { owner: string }
+    aggregate Plan crossTenant with crudish { code: string  acct: Acct id }
+    repository Accts for Acct { }
+    repository Plans for Plan { }
+    repository Orgs for Org { }
+    policy { write Org requires currentUser.isSystem }
+  } }
+  api Api with scaffoldApi(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
 }`,
 
   // A query-time projection over a tenant-scoped fold: the raw-table query
@@ -5860,6 +5904,17 @@ system Unconstructible {
       }
     }
     repository Orders for Order`),
+  // `ignoring tenantOwned` keeps a key global across orgs; on an aggregate
+  // that is not tenant-owned there is no org scope to ignore.
+  "loom.unique-ignoring-invalid": `
+system UniqueIgnoring {
+  subdomain S { context Catalog {
+    aggregate Product {
+      sku: string
+      unique (sku) ignoring tenantOwned
+    }
+  } }
+}`,
   // A `unique (…)` on an abstract TPC base lands on each concrete TABLE, so it
   // cannot stop the same value existing once per sibling subtype.
   "loom.unique-tpc-not-hierarchy-wide": `
