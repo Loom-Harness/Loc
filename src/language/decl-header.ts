@@ -27,8 +27,10 @@ export function headerCalls(header: DeclHeader | undefined): MacroCall[] {
   return (header?.items ?? []).flatMap((i) => (i.call ? [i.call] : []));
 }
 
-/** The word a call sits under. */
+/** The word a call sits under.  A call outside a header (a `tenancy using`
+ *  entry's binding) applies a macro, so it reads as `has`. */
 export function callWord(call: MacroCall): HeaderWord {
+  if (call.$container?.$type !== "HeaderItem") return "has";
   const item = call.$container as HeaderItem;
   return itemWord(item.$container as DeclHeader, item);
 }
