@@ -21,18 +21,17 @@ system R {
   auth { provider: keycloak  enforcement: opt  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") } }
   subdomain S {
     permissions { readClinical }
-    context C with scaffoldHandlers {
-      aggregate Patient with crudish {
+    context C has scaffoldHandlers {
+      aggregate Patient has crudish {
         fullName: string
         insuranceNo: string mask unless currentUser.permissions.contains(permissions.readClinical)
       }
-      repository Patients for Patient
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  ui W with scaffold(subdomains: [S]) { ${isWeb(frontend) ? `framework: ${frontend}` : ""} api S: A }
+  ui W has scaffold(subdomains: [S]) { ${isWeb(frontend) ? `framework: ${frontend}` : ""} api S: A }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
   deployable web { platform: ${isWeb(frontend) ? "web" : frontend}${designClauseFor(frontend)} targets: api ui: W { S: api } port: 3001 }
 }`;

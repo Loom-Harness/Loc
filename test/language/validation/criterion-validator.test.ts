@@ -14,8 +14,6 @@ const ctx = (body: string) => `
       status: OrderStatus
       operation close() { status := Closed }
     }
-    repository Customers for Customer { }
-    repository Orders for Order { }
     ${body}
   }
 `;
@@ -82,8 +80,6 @@ describe("validator — criterion", () => {
       context Sales {
         aggregate Customer { active: bool }
         aggregate Order { total: int  invariant ActiveCustomer }
-        repository Customers for Customer { }
-        repository Orders for Order { }
         criterion ActiveCustomer of Customer = active
       }
     `);

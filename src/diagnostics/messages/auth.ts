@@ -203,7 +203,7 @@ export const messages = {
     opName: unknown;
     macroName: unknown;
   }) =>
-    `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Its body comes from \`with ${p.macroName}(...)\`, so there is no member here to add one to — name the gate as a \`policy\` and hand it to the macro (\`with ${p.macroName}(requires: <Policy>)\`), or drop \`with ${p.macroName}\` and hand-write the member with its own \`requires\`.`,
+    `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Its body comes from \`has ${p.macroName}(...)\`, so there is no member here to add one to — name the gate as a \`policy\` and hand it to the macro (\`has ${p.macroName}(requires: <Policy>)\`), or drop \`has ${p.macroName}\` and hand-write the member with its own \`requires\`.`,
   "loom.default-deny-ungated#denybydefault-workflow": (p: { label: unknown }) =>
     `denyByDefault: workflow '${p.label}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` (use \`requires true\` to allow anonymous access).`,
   "loom.default-deny-ungated#denybydefault-find-is-reachable": (p: {
@@ -261,7 +261,7 @@ export const messages = {
     macroName: unknown;
     source: unknown;
   }) =>
-    `denyByDefault: projection '${p.name}' (from \`with ${p.macroName}\`) is served as a read endpoint on an 'auth: required' deployable but has no read gate — it summarises '${p.source}', which declares no \`policy { read ${p.source} requires <expr> }\` rule. Add that rule to the context: \`${p.macroName}\` copies it onto the projection, and it gates every other read of '${p.source}' too (use \`requires true\` to allow anonymous access).`,
+    `denyByDefault: projection '${p.name}' (from \`has ${p.macroName}\`) is served as a read endpoint on an 'auth: required' deployable but has no read gate — it summarises '${p.source}', which declares no \`policy { read ${p.source} requires <expr> }\` rule. Add that rule to the context: \`${p.macroName}\` copies it onto the projection, and it gates every other read of '${p.source}' too (use \`requires true\` to allow anonymous access).`,
   "loom.default-deny-ungated#denybydefault-workflow-instances": (p: { name: unknown }) =>
     `denyByDefault: workflow '${p.name}' serves its instance reads (\`/workflows/${String(p.name).toLowerCase()}/instances\`) on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` to the workflow header (use \`requires true\` to allow anonymous access) — it gates the READS; the command entries keep their own body gates.`,
   "loom.default-deny-ungated#denybydefault-handler": (p: {
@@ -487,7 +487,7 @@ export const messages = {
     aggregate: unknown;
   }) =>
     `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', which ` +
-    `is not \`with tenantOwned\`.  A read rule composes with the tenant floor, so it applies only ` +
+    `is not \`is tenantOwned\`.  A read rule composes with the tenant floor, so it applies only ` +
     `to tenant-owned aggregates (crossTenant / unscoped / the registry have no tenant scope).`,
   "loom.policy-target-not-tenant-owned#row": (p: {
     name: unknown;
@@ -495,7 +495,7 @@ export const messages = {
     aggregate: unknown;
   }) =>
     `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', which is neither ` +
-    `\`with tenantOwned\` nor the tenant registry.  Its default visibility is already every ` +
+    `\`is tenantOwned\` nor the tenant registry.  Its default visibility is already every ` +
     `row, so a row rule would add nothing; narrow it with \`deny\` or a \`filter\` instead.`,
   "loom.policy-target-not-tenant-owned#write": (p: {
     name: unknown;
@@ -503,7 +503,7 @@ export const messages = {
     aggregate: unknown;
   }) =>
     `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', which ` +
-    `is not \`with tenantOwned\`.  A write rule composes with the tenant floor, so it applies only ` +
+    `is not \`is tenantOwned\`.  A write rule composes with the tenant floor, so it applies only ` +
     `to tenant-owned aggregates.`,
   // Row rules, `when` and `own` (D-SHARING) — src/ir/validate/checks/policy-scope-checks.ts
   // ----------------------------------------------------------------------
@@ -511,7 +511,7 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.policy-share-not-shareable": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: '${p.aggregate}' is not \`shareable\` — there is no share to gate.  ` +
-    `Add \`with shareable\` to '${p.aggregate}', or drop the rule.`,
+    `Add \`has shareable\` to '${p.aggregate}', or drop the rule.`,
   "loom.policy-row-not-queryable": (p: { source: unknown; why: unknown }) =>
     `\`${p.source}\`: the row predicate is compiled into every read of the aggregate, so it ` +
     `must be queryable — ${p.why}.  Use field comparisons, \`exists <Aggregate> as s where …\` ` +
@@ -543,7 +543,7 @@ export const messages = {
     })[String(p.kind)] ?? String(p.kind),
   "loom.policy-own-no-creator": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: 'own' admits the rows the caller created, but '${p.aggregate}' records no ` +
-    `creator.  Add \`with auditable\` (its \`createdBy\` is stamped from the principal).`,
+    `creator.  Add \`is auditable\` (its \`createdBy\` is stamped from the principal).`,
   "loom.policy-scope-inheritance-unsupported": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: '${p.aggregate}' is part of an inheritance hierarchy, whose read scope is ` +
     `hosted on the hierarchy root; row rules, \`own\` and \`when\` are not composed there.  ` +

@@ -44,11 +44,10 @@ system FindAllShape {
   subdomain S {
     context C {
       aggregate Doc${shape} { title: string  derived display: string = title }
-      repository Docs for Doc
-      workflow touch { create(doc: Doc id) { let d = Docs.get(doc) } }
+      workflow touch { create(doc: Doc id) { let d = Doc.get(doc) } }
     }
   }
-  ui Web with scaffold(subdomains: [S]) { ${framework} }
+  ui Web has scaffold(subdomains: [S]) { ${framework} }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api {

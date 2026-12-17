@@ -14,17 +14,16 @@ async function fired(op: string): Promise<string[]> {
   system S {
     roles { agent }
     user { id: guid  role: string }
-    subdomain M { context C with scaffoldHandlers {
+    subdomain M { context C has scaffoldHandlers {
       aggregate A {
         total: int
         create(total: int) { total := total }
         ${op}
       }
-      repository As for A { }
     } }
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
-    api Api with scaffoldApi(of: M)
+    api Api has scaffoldApi(of: M)
     deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000, auth: required }
   }`;
   const { model } = await parseString(src, { validate: false });

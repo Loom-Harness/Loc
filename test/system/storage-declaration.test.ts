@@ -35,12 +35,11 @@ async function parse(source: string) {
 
 const SALES_DOMAIN = `
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Customer { name: string }
-      repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
 `;
 
 describe.skip("storage declarations + module-storage map (legacy — superseded by D-STORAGE-SPLIT)", () => {
@@ -216,17 +215,17 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
     it("multi-module deployable with separate storage allocations", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context SalesOps with scaffoldHandlers { } }
-          subdomain Marketing { context MktgOps with scaffoldHandlers { } }
-          api SalesApi with scaffoldApi(of: Sales)
-          api MktgApi with scaffoldApi(of: Marketing)
+          subdomain Sales { context SalesOps has scaffoldHandlers { } }
+          subdomain Marketing { context MktgOps has scaffoldHandlers { } }
+          api SalesApi has scaffoldApi(of: Sales)
+          api MktgApi has scaffoldApi(of: Marketing)
           storage salesPg  { type: postgres }
           storage mktgPg   { type: postgres }
           storage shared   { type: postgres }
           resource salesState { for: SalesOps, kind: state, use: salesPg }
           resource mktgState  { for: MktgOps,  kind: state, use: mktgPg }
-          resource salesBi    { for: SalesOps, kind: replica, use: shared }
-          resource mktgBi     { for: MktgOps,  kind: replica, use: shared }
+          resource salesBi    { for: SalesOps, kind: state, use: shared }
+          resource mktgBi     { for: MktgOps,  kind: state, use: shared }
           deployable api {
             platform: node
             contexts: [SalesOps, MktgOps]
@@ -242,8 +241,8 @@ describe.skip("storage declarations + module-storage map (legacy — superseded 
     it("backward compat: bare-list `contexts: [C], Marketing` still works", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context C with scaffoldHandlers { } }
-          subdomain Marketing { context C with scaffoldHandlers { } }
+          subdomain Sales { context C has scaffoldHandlers { } }
+          subdomain Marketing { context C has scaffoldHandlers { } }
           deployable api {
             platform: node
             contexts: [Sales, Marketing]

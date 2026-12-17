@@ -99,6 +99,7 @@ import {
   checkRemovedForms,
   checkRepoKeyLookups,
   checkRepoVerbs,
+  checkReservedAggregateVerbs,
   checkReservedBuiltinNames,
   checkReservedTypeNames,
   checkRoles,
@@ -342,6 +343,7 @@ export class DddValidator {
     // silently replaces / retypes the first.
     guard("duplicate-names", model, () => checkDuplicateNames(model, accept));
     guard("reserved-builtin-names", model, () => checkReservedBuiltinNames(model, accept));
+    guard("reserved-aggregate-verbs", model, () => checkReservedAggregateVerbs(model, accept));
     // A domain type named like a name the generated code binds (`Page`,
     // `Promise`, FastAPI's `Request`, …) is refused on every target
     // (`loom.reserved-type-name`, src/util/reserved-type-names.ts).
@@ -628,7 +630,7 @@ export class DddValidator {
             apiNamesSeen.set(api.name, api);
           }
           // `from <Subdomain>` is not part of the language: a whole-subdomain
-          // api is `with scaffoldApi(of: S)`.  The keyword still parses so the
+          // api is `has scaffoldApi(of: S)`.  The keyword still parses so the
           // refusal can name the rewrite.
           if (api.source) {
             accept(
@@ -640,8 +642,8 @@ export class DddValidator {
               { node: api, property: "source", code: "loom.api-from-removed" },
             );
           }
-          // An api with neither a `with` macro nor a route serves nothing.
-          if (!api.source && !api.withClause && api.routes.length === 0) {
+          // An api with neither a `has` macro nor a route serves nothing.
+          if (!api.source && !api.header && api.routes.length === 0) {
             accept("error", diagMessage("loom.api-no-surface", { name: api.name }), {
               node: api,
               property: "name",
@@ -699,7 +701,7 @@ export class DddValidator {
         //   - Names unique within the system.
         //   - kind ↔ storage.type compatibility (e.g. kind: cache
         //     requires redis or inMemory).
-        //   - per-kind config knobs (ttl, every/retain, isolation-
+        //   - per-kind config knobs (ttl, isolation-
         //     Level) match the declared kind.
         //   - storage-shaped knobs (schema, tablePrefix, keyPrefix)
         //     match the resolved storage's type.

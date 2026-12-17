@@ -4,7 +4,7 @@
 //
 //   loom.policy-unknown-aggregate         a row rule's target is not an aggregate
 //                                         of the context (`#read` / `#write`)
-//   loom.policy-target-not-tenant-owned   …or is neither `with tenantOwned` nor
+//   loom.policy-target-not-tenant-owned   …or is neither `is tenantOwned` nor
 //                                         the tenant registry: an unscoped
 //                                         aggregate's default is already every
 //                                         row, so a rule would add nothing

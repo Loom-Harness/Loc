@@ -343,13 +343,12 @@ describe(".NET generator", () => {
     const files = await generateSystemFiles(`
       system S {
         subdomain Sales {
-          context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
+          context Orders has scaffoldHandlers, scaffoldGet(of: ByCode) {
             aggregate Order { code: string }
-            repository Orders for Order
             criterion ByCode(code: string) of Order = this.code == code
           }
         }
-        api SalesApi with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode) { }
+        api SalesApi has scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode) { }
         storage pg { type: postgres }
         resource st { for: Orders, kind: state, use: pg }
         deployable api { platform: dotnet  contexts: [Orders]  dataSources: [st]  serves: SalesApi  port: 8080 }
@@ -397,7 +396,6 @@ describe(".NET generator", () => {
             precondition isMutable()
           }
         }
-        repository Orders for Order { }
       }
     `,
       "dotnet",
@@ -859,13 +857,11 @@ describe(".NET generator", () => {
           status: OrderStatus
           placedAt: datetime
         }
-        repository Customers for Customer { }
-        repository Orders for Order { }
         event OrderPlaced { order: Order id, at: datetime }
         workflow placeOrder {
       create(customerId: Customer id, amount: decimal, placedAt: datetime) {
           precondition amount > 0
-          let customer = Customers.get(customerId)
+          let customer = Customer.get(customerId)
           customer.deductCredit(amount)
           let order = Order.create(
             customerId: customerId,
@@ -959,7 +955,6 @@ describe(".NET generator", () => {
           memo: string?
           rank: int = 3
         }
-        repository Tickets for Ticket { }
         workflow openTicket {
       create(subject: string) {
           let ticket = Ticket.create(subject: subject)
@@ -991,10 +986,9 @@ describe(".NET generator", () => {
           function isMutable(): bool = status == Draft
           operation confirm() extern { precondition isMutable() }
         }
-        repository Orders for Order { }
         workflow placeAndConfirm {
       create(orderId: Order id) {
-          let order = Orders.get(orderId)
+          let order = Order.get(orderId)
           order.confirm()
         }
     }
@@ -1035,7 +1029,6 @@ describe(".NET generator", () => {
             precondition qty > 0
           }
         }
-        repository Orders for Order { }
       }
     `,
       "dotnet",
@@ -1070,10 +1063,9 @@ describe(".NET generator", () => {
             precondition amount > 0
           }
         }
-        repository Orders for Order { }
         workflow chargeOrder {
       create(orderId: Order id, amount: decimal) {
-          let order = Orders.get(orderId)
+          let order = Order.get(orderId)
           order.deduct(amount)
         }
     }
@@ -1100,34 +1092,33 @@ describe(".NET generator", () => {
             creditLimit := creditLimit + amount
           }
         }
-        repository Customers for Customer { }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
@@ -1197,7 +1188,7 @@ describe(".NET generator", () => {
           role: string
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               customerId: string
               status: string
@@ -1206,7 +1197,6 @@ describe(".NET generator", () => {
                 status := "cancelled"
               }
             }
-            repository Orders for Order { }
           }
         }
         deployable api {
@@ -1224,9 +1214,8 @@ describe(".NET generator", () => {
         roles { manager admin }
         user { id: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order { customerId: string }
-            repository Orders for Order { }
           }
         }
         deployable api {
@@ -1270,12 +1259,11 @@ describe(".NET generator", () => {
           claims: { role: "realm_access.roles" }
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               status: string
               operation cancel() { requires currentUser.role == admin  status := "cancelled" }
             }
-            repository Orders for Order { }
           }
         }
         deployable api { platform: dotnet contexts: [Orders] port: 8080 auth: required   serves: none
@@ -1357,7 +1345,7 @@ describe(".NET generator", () => {
         roles { admin }
         user { id: string  role: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               customerId: string
               status: string
@@ -1369,7 +1357,6 @@ describe(".NET generator", () => {
                 status := "touched"
               }
             }
-            repository Orders for Order { }
             workflow archiveAll {
       create() {
               requires currentUser.role == admin
@@ -1502,7 +1489,7 @@ describe(".NET generator", () => {
           role: string
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               status: string
               operation cancel() {
@@ -1510,7 +1497,6 @@ describe(".NET generator", () => {
                 status := "cancelled"
               }
             }
-            repository Orders for Order { }
           }
         }
         deployable api {
@@ -1601,7 +1587,6 @@ describe(".NET generator", () => {
               derived display: string = title
               body:  string
             }
-            repository Notes for Note { }
           }
         `,
         "dotnet",
@@ -1631,7 +1616,6 @@ describe(".NET generator", () => {
               invariant email.matches("^[^@]+@.+$")
               create(email: string) { email := email }
             }
-            repository Users for User { }
           }
         `,
         "dotnet",
@@ -1649,7 +1633,6 @@ describe(".NET generator", () => {
               derived display: string = email
               invariant email.matches("^[^@]+@.+$")
             }
-            repository Users for User { }
           }
         `,
         "dotnet",
@@ -1668,7 +1651,6 @@ describe(".NET generator", () => {
               derived display: string = username
               private invariant username.length >= 3
             }
-            repository Users for User { }
           }
         `,
         "dotnet",
@@ -1693,7 +1675,6 @@ describe(".NET generator", () => {
               invariant fromTime < toTime
               create(fromTime: int, toTime: int) { fromTime := fromTime  toTime := toTime }
             }
-            repository Reservations for Reservation { }
           }
         `,
         "dotnet",
@@ -1725,15 +1706,14 @@ describe(".NET generator", () => {
         system S {
           subdomain D {
             context Roster {
-              aggregate Pokemon with crudish { species: string }
-              aggregate Trainer with crudish {
+              aggregate Pokemon has crudish { species: string }
+              aggregate Trainer has crudish {
                 name: string
                 party: Pokemon id[]
               }
-              repository Trainers for Trainer
               criterion TrainersHoldingInParty(pokemon: Pokemon id) of Trainer = this.party.contains(pokemon)
               queryHandler holding(pokemon: Pokemon id): Trainer[] {
-                let r = Trainers.all(TrainersHoldingInParty(pokemon))
+                let r = Trainer.all(TrainersHoldingInParty(pokemon))
                 return r
               }
             }

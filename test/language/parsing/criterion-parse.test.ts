@@ -14,8 +14,6 @@ describe("parsing — criterion declaration", () => {
         enum OrderStatus { Draft, Confirmed, Closed }
         aggregate Customer { active: bool  region: string }
         aggregate Order { status: OrderStatus }
-        repository Customers for Customer { }
-        repository Orders for Order { }
 
         criterion ActiveCustomer of Customer = active
         criterion InRegion(region: string) of Customer = region == region
@@ -39,7 +37,6 @@ describe("parsing — criterion declaration", () => {
     const { model, errors } = await parseString(`
       context Sales {
         aggregate Order { region: string }
-        repository Orders for Order { }
         criterion InRegion(rgn: string) of Order as o = o.region == rgn
       }
     `);
@@ -53,7 +50,6 @@ describe("parsing — criterion declaration", () => {
     const { errors } = await parseString(`
       context Sales {
         aggregate Customer { active: bool  region: string }
-        repository Customers for Customer { }
         criterion ActiveCustomer of Customer = active
         criterion InRegion(region: string) of Customer = region == region
         criterion EligibleEu of Customer = ActiveCustomer && InRegion("EU")

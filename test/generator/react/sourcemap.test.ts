@@ -15,17 +15,16 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = `
   system Shop {
     subdomain Sales {
-      context Orders with scaffoldHandlers {
+      context Orders has scaffoldHandlers {
         aggregate Widget {
           name: string
         }
-        repository Widgets for Widget { }
       }
     }
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
-    api SalesApi with scaffoldApi(of: Sales)
-    ui WebApp with scaffold(subdomains: [Sales]) {
+    api SalesApi has scaffoldApi(of: Sales)
+    ui WebApp has scaffold(subdomains: [Sales]) {
       component StatusPill(label: string) {
         body: Stack { Badge { label } }
       }

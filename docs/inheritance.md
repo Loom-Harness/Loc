@@ -79,7 +79,7 @@ The first subtype that shares the table brings the discriminator, and the
 migration chain adds it; dropping the last one drops it again:
 
 ```ddd
-aggregate Lathe extends Asset with crudish { spindles: int }
+aggregate Lathe extends Asset has crudish { spindles: int }
 ```
 
 ```sql
@@ -172,12 +172,11 @@ available there.
 rendered from `readScopeFor`), and the repositories state only their own `where`:
 
 ```ddd
-abstract aggregate Vehicle inheritanceUsing: sharedTable with tenantOwned { plate: string }
-aggregate Car extends Vehicle with tenantOwned, softDeletable, softDelete {
+abstract aggregate Vehicle inheritanceUsing: sharedTable is tenantOwned { plate: string }
+aggregate Car extends Vehicle is tenantOwned, softDeletable has softDelete {
   seats: int
   filter this.seats > 0
 }
-repository Cars for Car { }
 criterion CarsByPlateAll(p: string) of Car = this.plate == p
 criterion CarsByPlate(p: string) of Car = this.plate == p
 ```
@@ -274,8 +273,8 @@ abstract aggregate Party inheritanceUsing: ownTable {
   email: string
   unique (email)
 }
-aggregate Customer extends Party inheritanceUsing: ownTable with crudish { creditLimit: decimal }
-aggregate Supplier extends Party inheritanceUsing: ownTable with crudish { rating: int }
+aggregate Customer extends Party inheritanceUsing: ownTable has crudish { creditLimit: decimal }
+aggregate Supplier extends Party inheritanceUsing: ownTable has crudish { rating: int }
 ```
 ```sql
 CREATE UNIQUE INDEX "customers_email_uq" ON "parties"."customers" ("email");
@@ -304,8 +303,8 @@ with it (`<table>_<kind>_<cols>_uq`):
 
 ```ddd
 abstract aggregate Machine inheritanceUsing: sharedTable { serial: string  unique (serial) }
-aggregate Lathe extends Machine with crudish { model: string  unique (model) }
-aggregate Press extends Machine with crudish { model: string }
+aggregate Lathe extends Machine has crudish { model: string  unique (model) }
+aggregate Press extends Machine has crudish { model: string }
 ```
 ```sql
 CREATE UNIQUE INDEX "machines_serial_uq" ON "floor"."machines" ("serial");
@@ -340,7 +339,7 @@ the 409 and the cross-concrete 201 on all five SQL backends.
 | `loom.polymorphic-id-ref-unsupported` | a `<Base> id` reference to an `ownTable` (TPC) base |
 | `loom.unique-tpc-not-hierarchy-wide` | **warning** — an `ownTable` (TPC) base with two or more concretes declares `unique (…)`. Each concrete table enforces the key on its own, but nothing spans the sibling tables (see [below](#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide)) |
 | `loom.es-tph-forced-own-table` | event-sourced / document / embedded opt-out forces `ownTable` on a TPH member (D-EMBEDDED-TPH) |
-| `loom.tenancy-inherited-stance-conflict` | a subtype declares the opposite tenancy stance from the base it inherits it from (`abstract … with tenantOwned` + `… extends … crossTenant`) |
+| `loom.tenancy-inherited-stance-conflict` | a subtype declares the opposite tenancy stance from the base it inherits it from (`abstract … is tenantOwned` + `… extends … crossTenant`) |
 | (storage gate) | a `sharedTable` (TPH) hierarchy whose context has no node/Hono, .NET, Phoenix, Python, or Java host |
 
 ## Capabilities and inheritance — a base's capabilities apply to every subtype
@@ -352,10 +351,9 @@ capability tags and tenancy stance onto each concrete (D-INHERITED-CAPABILITIES)
 ([above](#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide)).
 
 ```ddd
-abstract aggregate Vehicle with softDeletable { name: string  plate: string }
+abstract aggregate Vehicle is softDeletable { name: string  plate: string }
 aggregate Car   extends Vehicle { seats: int }
 aggregate Truck extends Vehicle { payload: int }
-repository Trucks for Truck { }
 criterion TrucksByPlate(plate: string) of Truck = this.plate == plate
 // … let all = Trucks.all(TrucksByPlate(plate)) ignoring softDeletable
 ```
@@ -369,8 +367,7 @@ criterion TrucksByPlate(plate: string) of Truck = this.plate == plate
 
 - **`ignoring <baseCap>` works on a subtype.** The capability is the subtype's
   own as far as the bypass validator is concerned.
-- **The tenancy stance is inherited too.** `abstract aggregate Vehicle with
-  tenantOwned` makes every subtype tenant-owned (filter, stamp and stance); an
+- **The tenancy stance is inherited too.** `abstract aggregate Vehicle is tenantOwned` makes every subtype tenant-owned (filter, stamp and stance); an
   unmarked subtype is fine. A subtype declaring the opposite stance (`crossTenant`
   under a `tenantOwned` base) is `loom.tenancy-inherited-stance-conflict`.
 - **Repeating the base's capability on a subtype is harmless.** The inherited
@@ -393,9 +390,8 @@ translates the guard; the `AppDbContext` exposes no `DbSet<Car>` at all, so a
 read naming one does not compile.
 
 ```ddd
-abstract aggregate Vehicle inheritanceUsing: sharedTable with tenantOwned { plate: string }
-aggregate Car extends Vehicle with softDeletable, softDelete { seats: int }
-repository Cars for Car { }
+abstract aggregate Vehicle inheritanceUsing: sharedTable is tenantOwned { plate: string }
+aggregate Car extends Vehicle is softDeletable has softDelete { seats: int }
 criterion CarsByPlateAll(p: string) of Car = this.plate == p
 ```
 

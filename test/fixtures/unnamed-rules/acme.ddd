@@ -56,7 +56,7 @@ system Acme {
     }
 
     subdomain Catalog {
-        context Products with scaffoldHandlers {
+        context Products has scaffoldHandlers {
 
             valueObject Cost {
                 amount: decimal
@@ -65,26 +65,25 @@ system Acme {
                 invariant currency.length == 3
             }
 
-            aggregate Product with crudish {
+            aggregate Product has crudish {
                 sku: string
                 price: Cost
                 invariant sku.length > 0
                 derived display: string = sku
             }
 
-            repository Products for Product { }
             criterion ProductsBySku(sku: string) of Product = this.sku == sku
         }
     }
 
     subdomain Sales {
-        context Orders with scaffoldHandlers {
+        context Orders has scaffoldHandlers {
 
             enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
             event OrderConfirmed { order: Order id, at: datetime }
 
-            aggregate Order with crudish {
+            aggregate Order has crudish {
                 customerId: string
                 status: OrderStatus
                 placedAt: datetime
@@ -129,10 +128,9 @@ system Acme {
                 }
             }
 
-            repository Orders for Order { }
             criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
             queryHandler ListOrdersByCustomer(customerId: string): Order[] {
-              let r = Orders.all(OrdersByCustomer(customerId))
+              let r = Order.all(OrdersByCustomer(customerId))
               return r
             }
 
@@ -181,9 +179,9 @@ system Acme {
     // explicitly opt out of the wire layers via `private invariant`.
     // ------------------------------------------------------------------
     subdomain CustomerMgmt {
-        context Customers with scaffoldHandlers {
+        context Customers has scaffoldHandlers {
 
-            aggregate Customer with crudish {
+            aggregate Customer has crudish {
 
                 // Inline `check` per-property sugar — desugars to an
                 // invariant on the parent.  Single-field shapes get
@@ -229,7 +227,6 @@ system Acme {
                 derived display: string = username
             }
 
-            repository Customers for Customer { }
             criterion CustomersByEmail(email: string) of Customer = this.email == email
         }
     }
@@ -237,7 +234,7 @@ system Acme {
     // ──────────────────────────────────────────────────────────────
     // Layered architecture (slices 11.24–11.27).
     //
-    // - `api X with scaffoldApi(of: M)` declares a contract derived from a module.
+    // - `api X has scaffoldApi(of: M)` declares a contract derived from a module.
     // - `storage X { type: T }` declares a typed storage instance
     //   reusable across deployables.
     // - `ui WebApp { api X: Y }` declares the UI's api dependencies.
@@ -251,11 +248,11 @@ system Acme {
     // (e.g. `body: Sales.Customer.all.data`).
     // ──────────────────────────────────────────────────────────────
 
-    api CatalogApi with scaffoldApi(of: Catalog)
-    api SalesApi with scaffoldApi(of: Sales) {
+    api CatalogApi has scaffoldApi(of: Catalog)
+    api SalesApi has scaffoldApi(of: Sales) {
       route GET "/orders/by_customer/{customerId}" -> Orders.ListOrdersByCustomer
     }
-    api CustomerMgmtApi with scaffoldApi(of: CustomerMgmt)
+    api CustomerMgmtApi has scaffoldApi(of: CustomerMgmt)
 
     storage primarySql { type: postgres }
     resource productsState  { for: Products, kind: state, use: primarySql }
@@ -283,7 +280,7 @@ system Acme {
     // through the legacy path and don't reference these params yet;
     // future explicit `page` declarations on the same UI can use
     // them directly (e.g. `body: Sales.Customer.all.data`).
-    ui WebApp with scaffold(subdomains: [Catalog, Sales, CustomerMgmt]) {
+    ui WebApp has scaffold(subdomains: [Catalog, Sales, CustomerMgmt]) {
         api Catalog:      CatalogApi
         api Sales:        SalesApi
         api CustomerMgmt: CustomerMgmtApi

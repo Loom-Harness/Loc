@@ -19,14 +19,13 @@ system Tx {
   subdomain Core {
     context Jobs {
       event Pinged { job: Job id }
-      aggregate Job with crudish {
+      aggregate Job has crudish {
         name: string
       }
       criterion ByName(n: string) of Job = name == n
-      repository Jobs for Job { }
       workflow sweep transactional {
         create(needle: string) {
-          let matched = Jobs.all(ByName(needle), page: { offset: 0, limit: 100 })
+          let matched = Job.all(ByName(needle), page: { offset: 0, limit: 100 })
           for j in matched {
             ${loopBody}
           }

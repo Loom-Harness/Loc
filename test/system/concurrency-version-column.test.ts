@@ -1,6 +1,6 @@
 // Versioning is default-on (M-T3.4): EVERY aggregate's state table carries a
 // `version INTEGER NOT NULL DEFAULT 1` column (optimistic concurrency), whether
-// or not it writes `with versioned` — the expander auto-applies the capability.
+// or not it writes `is versioned` — the expander auto-applies the capability.
 // The column is derived ONCE in the shared MigrationsIR builder
 // (migrations-builder.ts, gated on `aggregateIsVersioned`) and rendered by every
 // backend that owns schema migrations: Postgres DDL via `sql-pg` (TS/.NET/Java/
@@ -15,15 +15,14 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const nodeSystem = (cap: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Customer ${cap} {
           email: string
           name: string
         }
-        repository Customers for Customer { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {
@@ -39,12 +38,11 @@ const nodeSystem = (cap: string) => `
 const elixirSystem = (cap: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Customer ${cap} {
           email: string
           name: string
         }
-        repository Customers for Customer { }
       }
     }
     storage loomDb { type: postgres }
@@ -66,14 +64,14 @@ const sqlOf = (files: Map<string, string>): string =>
 
 describe("versioned → Postgres version column DDL", () => {
   it("emits `version INTEGER NOT NULL DEFAULT 1` on the state table", async () => {
-    const files = await generateSystemFiles(nodeSystem("with versioned"));
+    const files = await generateSystemFiles(nodeSystem("is versioned"));
     // Identifiers are quote-always in the DDL; assert quote-agnostically.
     expect(sqlOf(files)).toMatch(/"?row_version"? INTEGER NOT NULL DEFAULT 1/);
   });
 
   it("emits the version column by DEFAULT — every aggregate is versioned (M-T3.4)", async () => {
     // Versioning is default-on infrastructure: a plain aggregate with no
-    // `with versioned` still carries the optimistic-concurrency column.
+    // `is versioned` still carries the optimistic-concurrency column.
     const files = await generateSystemFiles(nodeSystem(""));
     expect(sqlOf(files)).toMatch(/"?row_version"? INTEGER NOT NULL DEFAULT 1/);
   });
@@ -81,7 +79,7 @@ describe("versioned → Postgres version column DDL", () => {
 
 describe("versioned → Ecto version column", () => {
   it("adds the version column with default: 1 in the create migration", async () => {
-    const files = await generateSystemFiles(elixirSystem("with versioned"));
+    const files = await generateSystemFiles(elixirSystem("is versioned"));
     const migration = [...files.entries()].find(
       ([p]) => p.includes("priv/repo/migrations/") && p.endsWith("create_customers.exs"),
     )?.[1];

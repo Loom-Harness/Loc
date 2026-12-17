@@ -52,12 +52,12 @@ system FindBypass {
   tenancy by user.tenantId of Organization
 
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldGet(of: Scoped) {
+    context Orders has scaffoldHandlers, scaffoldGet(of: Scoped) {
       // RELATIONAL: the predicates are columns, so each backend pushes them
       // into the query it emits for the read.
       // `softDelete` owns the destroy, so `crudish` drops to `updateOnly`
       // and the create is author-declared.
-      aggregate Order with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Order is tenantOwned, softDeletable has crudish(updateOnly: true), softDelete {
         code: string
         total: money
         create(code: string, total: money) {
@@ -68,20 +68,19 @@ system FindBypass {
 
       // DOCUMENT: one jsonb blob, no queryable columns — every predicate is
       // evaluated in-app over the rehydrated aggregate.
-      aggregate Note shape: document with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Note shape: document is tenantOwned, softDeletable has crudish(updateOnly: true), softDelete {
         body: string
         create(body: string) {
           body := body
         }
       }
 
-      repository Orders for Order
       // No clause: BOTH conjuncts (`scaffoldGet` reads it as declared).
       criterion Scoped(c: string) of Order = this.code == c
       criterion ByCode(c: string) of Order = this.code == c
       // Named bypass: the tenant conjunct goes, not-deleted stays.
       queryHandler GetOrderByAnyTenant(c: string): Order {
-        if let x = Orders.find(ByCode(c)) ignoring tenantOwned {
+        if let x = Order.find(ByCode(c)) ignoring tenantOwned {
           return x
         } else {
           notFound "not_found"
@@ -89,7 +88,7 @@ system FindBypass {
       }
       // `ignoring *`: both conjuncts go.
       queryHandler GetOrderByUnfiltered(c: string): Order {
-        if let x = Orders.find(ByCode(c)) ignoring * {
+        if let x = Order.find(ByCode(c)) ignoring * {
           return x
         } else {
           notFound "not_found"
@@ -100,7 +99,7 @@ system FindBypass {
       // `tenantOwned` stays.  Unlike `ignoring tenantOwned` above (invisible in
       // a one-tenant run), this one is observable: a soft-deleted row comes back.
       queryHandler GetOrderIncludingDeleted(c: string): Order {
-        if let x = Orders.find(ByCode(c)) ignoring softDeletable {
+        if let x = Order.find(ByCode(c)) ignoring softDeletable {
           return x
         } else {
           notFound "not_found"
@@ -109,7 +108,7 @@ system FindBypass {
       // The LIST read's bypass runs its own retrieval, so it is a separate
       // emission site from the single-row `find` above.
       queryHandler ListOrdersIncludingDeleted(c: string): Order[] {
-        let xs = Orders.all(ByCode(c)) ignoring softDeletable
+        let xs = Order.all(ByCode(c)) ignoring softDeletable
         return xs
       }
       // A query-time projection's `ignoring` rides its synthesised source read;
@@ -125,25 +124,24 @@ system FindBypass {
         select code = o.code
       }
 
-      repository Notes for Note
       criterion NoteBody(b: string) of Note = this.body == b
       // The same two bypasses over the document shape.
       queryHandler GetNoteByAnyTenant(b: string): Note {
-        if let x = Notes.find(NoteBody(b)) ignoring tenantOwned {
+        if let x = Note.find(NoteBody(b)) ignoring tenantOwned {
           return x
         } else {
           notFound "not_found"
         }
       }
       queryHandler GetNoteByUnfiltered(b: string): Note {
-        if let x = Notes.find(NoteBody(b)) ignoring * {
+        if let x = Note.find(NoteBody(b)) ignoring * {
           return x
         } else {
           notFound "not_found"
         }
       }
     }
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       // The tenant registry only has to exist for `tenancy … of Organization`;
       // it serves only its collection read.
       aggregate Organization {
@@ -152,7 +150,7 @@ system FindBypass {
     }
   }
 
-  api OrdersApi with scaffoldApi(of: Sales), scaffoldGetApi(of: Scoped) {
+  api OrdersApi has scaffoldApi(of: Sales), scaffoldGetApi(of: Scoped) {
     route GET "/orders/any_tenant" -> Orders.GetOrderByAnyTenant
     route GET "/orders/unfiltered" -> Orders.GetOrderByUnfiltered
     route GET "/orders/including_deleted" -> Orders.GetOrderIncludingDeleted

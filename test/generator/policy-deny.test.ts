@@ -12,30 +12,26 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/g
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // `Secret` is READ-denied (invisible); `Account` is WRITE-denied (read-only).
-// Both `with crudish` so update/destroy command-loads (the writeScopeFilter seam)
+// Both `has crudish` so update/destroy command-loads (the writeScopeFilter seam)
 // are emitted.
 const system = (platform: string) => `
   system Shop {
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Account with tenantOwned, crudish { balance: int }
-        aggregate Secret with tenantOwned, crudish { code: string }
-        aggregate Org {
+      context C has scaffoldHandlers {
+        aggregate Account is tenantOwned has crudish { balance: int }
+        aggregate Secret is tenantOwned has crudish { code: string }
+        aggregate Org is tenantRegistry {
           name: string
-          implements tenantRegistry
         }
-        repository Accounts for Account { }
-        repository Secrets for Secret { }
-        repository Orgs for Org { }
         policy {
           deny on Secret
           deny write on Account
         }
       }
     }
-    api ShopApi with scaffoldApi(of: S)
+    api ShopApi has scaffoldApi(of: S)
     storage primarySql { type: postgres }
     resource shopState { for: C, kind: state, use: primarySql }
     deployable api {
@@ -87,36 +83,32 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
       user { id: guid  tenantId: string }
       tenancy by user.tenantId of Org
       subdomain S {
-        context C with scaffoldHandlers {
+        context C has scaffoldHandlers {
           event Opened { ledger: Ledger id, owner: string }
-          aggregate Emb shape: embedded, with crudish, tenantOwned {
+          aggregate Emb shape: embedded, is tenantOwned has crudish {
             code: string
             contains lines: Line[]
             entity Line { label: string }
           }
-          aggregate Doc shape: document, with crudish, tenantOwned { code: string }
+          aggregate Doc shape: document, is tenantOwned has crudish { code: string }
           aggregate Ledger crossTenant persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
             operation rename(owner: string) { emit Opened { ledger: id, owner: owner } }
             apply(e: Opened) { owner := e.owner }
           }
-          repository Embs for Emb { }
-          repository Docs for Doc { }
-          repository Ledgers for Ledger { }
           policy {
             deny write on Emb
             deny write on Doc
             deny write on Ledger
           }
         }
-        context Registry with scaffoldHandlers {
-          aggregate Org with crudish { name: string  implements tenantRegistry }
-          repository Orgs for Org { }
+        context Registry has scaffoldHandlers {
+          aggregate Org is tenantRegistry has crudish { name: string }
           policy { write Org requires currentUser.isSystem }
         }
       }
-      api ShopApi with scaffoldApi(of: S)
+      api ShopApi has scaffoldApi(of: S)
       storage primarySql { type: postgres }
       resource shopState { for: C, kind: state, use: primarySql }
       resource shopLog { for: C, kind: eventLog, use: primarySql }
@@ -221,29 +213,26 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
       user { id: guid  tenantId: string }
       tenancy by user.tenantId of Org
       subdomain S {
-        context C with scaffoldHandlers {
+        context C has scaffoldHandlers {
           event Opened { ledger: Ledger id, owner: string }
-          aggregate Doc shape: document, with crudish, tenantOwned { code: string }
+          aggregate Doc shape: document, is tenantOwned has crudish { code: string }
           aggregate Ledger crossTenant persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
             operation rename(owner: string) { emit Opened { ledger: id, owner: owner } }
             apply(e: Opened) { owner := e.owner }
           }
-          repository Docs for Doc { }
-          repository Ledgers for Ledger { }
           policy {
             deny write on Doc
             deny write on Ledger
           }
         }
-        context Registry with scaffoldHandlers {
-          aggregate Org with crudish { name: string  implements tenantRegistry }
-          repository Orgs for Org { }
+        context Registry has scaffoldHandlers {
+          aggregate Org is tenantRegistry has crudish { name: string }
           policy { write Org requires currentUser.isSystem }
         }
       }
-      api ShopApi with scaffoldApi(of: S)
+      api ShopApi has scaffoldApi(of: S)
       storage primarySql { type: postgres }
       resource shopState { for: C, kind: state, use: primarySql }
       resource shopLog { for: C, kind: eventLog, use: primarySql }

@@ -13,10 +13,9 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string): string => `
 system FieldOps {
   subdomain Ops {
-    context Ops with scaffoldHandlers {
-      aggregate Site with crudish { name: string }
-      repository Sites for Site
-      aggregate WorkOrder with crudish {
+    context Ops has scaffoldHandlers {
+      aggregate Site has crudish { name: string }
+      aggregate WorkOrder has crudish {
         reference: string
         region: string
         site: Site id
@@ -24,19 +23,18 @@ system FieldOps {
         unique (region, reference)
         unique (site)
       }
-      repository WorkOrders for WorkOrder
       queryHandler ByRef(reference: string): WorkOrder {
-        if let w = WorkOrders.findBy(reference: reference) { return w } else { notFound }
+        if let w = WorkOrder.findBy(reference: reference) { return w } else { notFound }
       }
       queryHandler ByRegionAndRef(region: string, reference: string): WorkOrder {
-        if let w = WorkOrders.findBy(region: region, reference: reference) { return w } else { notFound }
+        if let w = WorkOrder.findBy(region: region, reference: reference) { return w } else { notFound }
       }
       queryHandler BySite(site: Site id): WorkOrder {
-        if let w = WorkOrders.findBy(site: site) { return w } else { notFound }
+        if let w = WorkOrder.findBy(site: site) { return w } else { notFound }
       }
     }
   }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has scaffoldApi(of: Ops)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   deployable app { platform: ${platformSource(platform)}, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 4000 }

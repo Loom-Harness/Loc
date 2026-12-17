@@ -14,15 +14,14 @@ function sys(readClause: string): string {
     roles { agent }
     user { id: string role: string }
     subdomain S {
-      context Tickets with scaffoldHandlers, scaffoldGet(of: BySubject) {
+      context Tickets has scaffoldHandlers, scaffoldGet(of: BySubject) {
         aggregate Ticket { subject: string open: bool }
-        repository Tickets for Ticket
         criterion BySubject(s: string) of Ticket = this.subject == s${readClause ? `\n        policy { read Ticket ${readClause}}` : ""}
       }
     }
     storage primary { type: postgres }
     resource st { for: Tickets, kind: state, use: primary }
-    api Api with scaffoldApi(of: S), scaffoldGetApi(of: BySubject)
+    api Api has scaffoldApi(of: S), scaffoldGetApi(of: BySubject)
     deployable api { platform: node  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
   }
 `;

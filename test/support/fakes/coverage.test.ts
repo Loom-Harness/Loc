@@ -52,17 +52,16 @@ function requiredPairs(): { pair: string; unbindable: boolean }[] {
 function refusalProbe(sourceType: string, kind: string): string {
   return `system Probe {
   subdomain D {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Account persistedAs: eventLog {
         balance: int = 0
         create() { emit Opened { account: id } }
         apply(e: Opened) { }
       }
-      repository Accounts for Account { }
       event Opened { account: Account id }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   storage probe { type: ${sourceType} }
   resource cState { for: C, kind: state, use: pg }

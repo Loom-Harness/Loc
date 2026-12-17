@@ -16,6 +16,7 @@ import { lowerFirst, plural, snake } from "../../util/naming.js";
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { builtinDecl, builtinEnumsDeclaring } from "../builtin-libraries.js";
+import { headerCalls } from "../decl-header.js";
 import type {
   Aggregate,
   Api,
@@ -115,7 +116,7 @@ export class DeclIndex {
   readonly roleDecls: RoleDecl[] = [];
   /** `tenancy by … of <Registry>` — composed like `users` (one system). */
   readonly tenancies: TenancyDecl[] = [];
-  /** Aggregates declared `with tenantMembership(...)`. */
+  /** Aggregates declared `has tenantMembership(...)`. */
   readonly membershipHosts: Aggregate[] = [];
   readonly resources: Resource[] = [];
   readonly apis: Api[] = [];
@@ -170,7 +171,7 @@ export class DeclIndex {
       else if (isApi(n)) this.apis.push(n);
       else if (isAggregate(n)) {
         this.add(n.name, n);
-        if (n.withClause?.calls.some((c) => c.name === TENANT_MEMBERSHIP_CAPABILITY))
+        if (headerCalls(n.header).some((c) => c.name === TENANT_MEMBERSHIP_CAPABILITY))
           this.membershipHosts.push(n);
         for (const p of n.members) if (isEntityPart(p)) this.add(p.name, p);
       } else if (isEnumDecl(n)) {

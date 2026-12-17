@@ -18,14 +18,13 @@ system Helpdesk {
   user { id: string role: string }
   ${authBlock}
   subdomain Support {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket { open: bool  operation close() { requires currentUser.role == agent  open := false } }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SApi with scaffoldApi(of: Support)
+  api SApi has scaffoldApi(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SApi dataSources: [st] port: 8080 auth: required }
 }`;
 }
@@ -39,16 +38,15 @@ system Helpdesk {
   user { id: string role: string }
   ${authBlock}
   subdomain Support {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       policy Staff(): bool = currentUser.id != ""
-      aggregate Ticket with crudish(requires: Staff) { open: bool  derived display: string = "t" }
-      repository Tickets for Ticket { }
+      aggregate Ticket has crudish(requires: Staff) { open: bool  derived display: string = "t" }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SApi with scaffoldApi(of: Support)
-  ui Web with scaffold(subdomains: [Support]) { framework: react  api Support: SApi }
+  api SApi has scaffoldApi(of: Support)
+  ui Web has scaffold(subdomains: [Support]) { framework: react  api Support: SApi }
   deployable api { platform: node contexts: [Tickets] serves: SApi dataSources: [st] port: 8080 auth: required }
   deployable web { platform: web design: mantine targets: api ui: Web { Support: api } port: 3007 auth: ui }
 }`;
@@ -89,14 +87,13 @@ system Helpdesk {
   user { id: string role: string }
   ${KEYCLOAK}
   subdomain Support {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket { open: bool  operation close() { requires currentUser.role == agent  open := false } }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SApi with scaffoldApi(of: Support)
+  api SApi has scaffoldApi(of: Support)
   deployable api { platform: java contexts: [Tickets] serves: SApi dataSources: [st] port: 8081 auth: required }
 }`;
     const compose = (await filesFor(src)).get("docker-compose.yml")!;
@@ -177,15 +174,14 @@ system Helpdesk {
     claims: { roles: "realm_access.roles", email: "email" }
   }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       policy Staff(): bool = currentUser.id != ""
-      aggregate Ticket with crudish(requires: Staff) { subject: string  derived display: string = subject }
-      repository Tickets for Ticket { }
+      aggregate Ticket has crudish(requires: Staff) { subject: string  derived display: string = subject }
     }
   }
   storage p { type: postgres }
   resource r { for: Tickets, kind: state, use: p }
-  api SApi with scaffoldApi(of: Support)
+  api SApi has scaffoldApi(of: Support)
   deployable api { platform: node contexts: [Tickets] dataSources: [r] serves: SApi auth: required port: 3000 }
 }`);
     const realm = JSON.parse(files.get("keycloak/realm.json")!) as {
@@ -219,15 +215,14 @@ system FieldOps {
   auth { provider: keycloak  oidc { issuer: env("I")  clientId: env("C") } }
   subdomain Ops {
     permissions { workOrderWrite }
-    context Work with scaffoldHandlers {
+    context Work has scaffoldHandlers {
       policy Staff(): bool = currentUser.id != ""
-      aggregate Job with crudish(requires: Staff) { title: string  derived display: string = title }
-      repository Jobs for Job { }
+      aggregate Job has crudish(requires: Staff) { title: string  derived display: string = title }
     }
   }
   storage p { type: postgres }
   resource r { for: Work, kind: state, use: p }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has scaffoldApi(of: Ops)
   deployable api { platform: node contexts: [Work] dataSources: [r] serves: OpsApi auth: required port: 3000 }
 }`);
     const realm = JSON.parse(files.get("keycloak/realm.json")!) as {
@@ -299,15 +294,14 @@ system FieldOps {
   user { id: string  technicianId: string }
   auth { provider: keycloak  oidc { issuer: env("I")  clientId: env("C") } }
   subdomain Ops {
-    context Work with scaffoldHandlers {
+    context Work has scaffoldHandlers {
       policy Staff(): bool = currentUser.id != ""
-      aggregate Job with crudish(requires: Staff) { title: string  derived display: string = title }
-      repository Jobs for Job { }
+      aggregate Job has crudish(requires: Staff) { title: string  derived display: string = title }
     }
   }
   storage p { type: postgres }
   resource r { for: Work, kind: state, use: p }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has scaffoldApi(of: Ops)
   deployable api { platform: node contexts: [Work] dataSources: [r] serves: OpsApi auth: required port: 3000 }
 }`);
     const verifier = files.get("api/platform/auth/oidc.ts")!;
@@ -447,8 +441,7 @@ system Claims {
     permissions { manageAgents  payClaims }
     context A {
       policy Staff(): bool = currentUser.id != ""
-      aggregate Agent with crudish(requires: Staff) { name: string }
-      repository Agents for Agent { }
+      aggregate Agent has crudish(requires: Staff) { name: string }
     }
   }
   storage primary { type: postgres }

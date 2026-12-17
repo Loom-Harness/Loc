@@ -34,7 +34,6 @@ describe("seederAggregate — event-sourced aggregates", () => {
       create open(owner: string) { emit Opened { account: id, owner: owner } }
       apply(e: Opened) { owner := e.owner  balance := 0 }
     }
-    repository Accounts for Account { }
   `);
 
   it("derives createParams from the `create` action's OWN params, not the field set", async () => {
@@ -57,7 +56,6 @@ describe("seederAggregate — event-sourced aggregates", () => {
           owner: string
           apply(e: Opened) { owner := e.owner }
         }
-        repository Accounts for Account { }
       `),
     );
     const agg = ctx.aggregates.find((a) => a.name === "Account")!;
@@ -72,7 +70,6 @@ describe("seederAggregate — event-sourced aggregates", () => {
           owner: string
           apply(e: Opened) { owner := e.owner }
         }
-        repository Accounts for Account { }
       `),
     );
     expect(seederAggregates(ctx).has("Account")).toBe(false);
@@ -83,11 +80,10 @@ describe("seederAggregate — relational / state aggregates", () => {
   it("derives createParams from the full create-input field set", async () => {
     const ctx = await contextOf(
       wrap(`
-        aggregate Product with crudish {
+        aggregate Product has crudish {
           sku: string
           stock: int
         }
-        repository Products for Product { }
       `),
     );
     const agg = ctx.aggregates.find((a) => a.name === "Product")!;
@@ -100,8 +96,7 @@ describe("seederAggregate — relational / state aggregates", () => {
     const ctx = await contextOf(
       wrap(`
         abstract aggregate Base { name: string }
-        aggregate Child extends Base with crudish { extra: int }
-        repository Children for Child { }
+        aggregate Child extends Base has crudish { extra: int }
       `),
     );
     const base = ctx.aggregates.find((a) => a.name === "Base")!;
@@ -112,8 +107,7 @@ describe("seederAggregate — relational / state aggregates", () => {
   it("derives persistenceKind: document for a `shape: document` aggregate", async () => {
     const ctx = await contextOf(
       wrap(`
-        aggregate Article shape: document, with crudish { title: string }
-        repository Articles for Article { }
+        aggregate Article shape: document has crudish { title: string }
       `),
     );
     const agg = ctx.aggregates.find((a) => a.name === "Article")!;
@@ -125,11 +119,10 @@ describe("seederAggregate — omission values", () => {
   it("a field/param with an explicit default omits to that default", async () => {
     const ctx = await contextOf(
       wrap(`
-        aggregate Product with crudish {
+        aggregate Product has crudish {
           sku: string
           stock: int = 0
         }
-        repository Products for Product { }
       `),
     );
     const agg = ctx.aggregates.find((a) => a.name === "Product")!;
@@ -140,11 +133,10 @@ describe("seederAggregate — omission values", () => {
   it("a bare optional field/param omits to null", async () => {
     const ctx = await contextOf(
       wrap(`
-        aggregate Product with crudish {
+        aggregate Product has crudish {
           sku: string
           note: string?
         }
-        repository Products for Product { }
       `),
     );
     const agg = ctx.aggregates.find((a) => a.name === "Product")!;
@@ -155,11 +147,10 @@ describe("seederAggregate — omission values", () => {
   it("a bare non-optional bool field/param omits to false", async () => {
     const ctx = await contextOf(
       wrap(`
-        aggregate Product with crudish {
+        aggregate Product has crudish {
           sku: string
           active: bool
         }
-        repository Products for Product { }
       `),
     );
     const agg = ctx.aggregates.find((a) => a.name === "Product")!;

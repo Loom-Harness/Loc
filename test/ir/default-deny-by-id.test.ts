@@ -34,15 +34,14 @@ system S {
   roles { admin }
   user { id: guid  role: string }
   auth { enforcement: ${opts.enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain D { context Vault with scaffoldHandlers {
+  subdomain D { context Vault has scaffoldHandlers {
     aggregate Secret {
       body: string
       create() { requires currentUser.role == admin }
     }
-    repository Secrets for Secret
     ${opts.readGate ? `policy { read Secret requires ${opts.readGate} }` : ""}
   } }
-  api Api with scaffoldApi(of: D)
+  api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Vault, kind: state, use: pg }
   deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000${opts.authRequired === false ? "" : " auth: required"} }
@@ -73,14 +72,12 @@ system S {
   roles { admin }
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain Fleet { context Vehicles with scaffoldHandlers {
+  subdomain Fleet { context Vehicles has scaffoldHandlers {
     abstract aggregate Vehicle { name: string }
     aggregate Car extends Vehicle { doors: int }
     aggregate Van extends Vehicle { volume: int }
-    repository Cars for Car
-    repository Vans for Van
   } }
-  api Api with scaffoldApi(of: Fleet)
+  api Api has scaffoldApi(of: Fleet)
   storage pg { type: postgres }
   resource st { for: Vehicles, kind: state, use: pg }
   deployable api { platform: node contexts: [Vehicles] dataSources: [st] serves: Api port: 3000 auth: required }

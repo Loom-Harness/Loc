@@ -29,8 +29,8 @@ system Gatekeeper {
   user { id: string  role: string }
 
   subdomain Ops {
-    context Work with scaffoldHandlers {
-      aggregate Job with crudish {
+    context Work has scaffoldHandlers {
+      aggregate Job has crudish {
         title: string
         status: string
         operation approve() {
@@ -38,14 +38,13 @@ system Gatekeeper {
           status := "approved"
         }
       }
-      repository Jobs for Job { }
     }
   }
 
   storage primary { type: postgres }
   resource jobState { for: Work, kind: state, use: primary }
 
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has scaffoldApi(of: Ops)
   deployable api {
     platform: node
     contexts: [Work]

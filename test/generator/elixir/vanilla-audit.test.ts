@@ -22,7 +22,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = `
 system Auditing {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       error NotFound { resource: string }
 
       aggregate Order {
@@ -38,10 +38,9 @@ system Auditing {
         }
         destroy audited { }
       }
-      repository Orders for Order { }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource orderState { for: Orders, kind: state, use: pg }
   deployable api {
@@ -60,15 +59,14 @@ system Auditing {
 const PLAIN = `
 system Plain {
   subdomain Core {
-    context Stock with scaffoldHandlers {
-      aggregate Item with crudish {
+    context Stock has scaffoldHandlers {
+      aggregate Item has crudish {
         count: int
         operation bump() { count := count + 1 }
       }
-      repository Items for Item { }
     }
   }
-  api StockApi with scaffoldApi(of: Core)
+  api StockApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource itemState { for: Stock, kind: state, use: pg }
   deployable api {
@@ -88,7 +86,7 @@ system Plain {
 const DOC = `
 system DocAudit {
   subdomain Sales {
-    context Carts with scaffoldHandlers {
+    context Carts has scaffoldHandlers {
       aggregate Cart shape: document {
         reference: string
         create(reference: string) audited {
@@ -96,10 +94,9 @@ system DocAudit {
         }
         destroy audited { }
       }
-      repository Carts for Cart { }
     }
   }
-  api CartsApi with scaffoldApi(of: Sales)
+  api CartsApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource cartState { for: Carts, kind: state, use: pg }
   deployable api {
@@ -122,16 +119,15 @@ system MaskedAudit {
   user { id: string role: string }
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order {
         status: string
         secretNote: string mask unless currentUser.role == admin
         operation cancel() audited { status := "cancelled" }
       }
-      repository Orders for Order { }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource orderState { for: Orders, kind: state, use: pg }
   deployable api {
@@ -152,17 +148,16 @@ system MaskedAudit {
 const WIRE = `
 system WireAudit {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order {
         commitSha: string
         buildState: string
         operation cancel() audited { buildState := "cancelled" }
         create(commitSha: string, buildState: string) audited { commitSha := commitSha }
       }
-      repository Orders for Order { }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource orderState { for: Orders, kind: state, use: pg }
   deployable api {

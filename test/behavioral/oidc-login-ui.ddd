@@ -16,18 +16,17 @@ system OidcLoginUi {
     claims: { role: "realm_access.roles" }
   }
   subdomain Sales {
-    context Customers with scaffoldHandlers {
-      aggregate Customer with crudish {
+    context Customers has scaffoldHandlers {
+      aggregate Customer has crudish {
         name: string
         derived display: string = name
       }
-      repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource customerState { for: Customers, kind: state, use: primary }
-  ui Shop with scaffold(subdomains: [Sales]) { __FRAMEWORK__ }
+  ui Shop has scaffold(subdomains: [Sales]) { __FRAMEWORK__ }
   deployable api {
     platform: node
     contexts: [Customers]

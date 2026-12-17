@@ -11,7 +11,7 @@
 // system (`withBackendSystem`), matching the other fixtures in this suite.
 context Carts {
 
-  aggregate Cart shape: document with crudish {
+  aggregate Cart shape: document has crudish {
     customer: string
     contains boxes: Box[]
 
@@ -29,6 +29,5 @@ context Carts {
     }
   }
 
-  repository Carts for Cart { }
   criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
 }

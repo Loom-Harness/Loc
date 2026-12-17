@@ -26,33 +26,29 @@ system InheritanceReadGates {
   user { id: guid  role: string }
 
   subdomain Fleet {
-    context Fleet with scaffoldHandlers {
+    context Fleet has scaffoldHandlers {
       // ── TPH: one shared table ───────────────────────────────────────────
       abstract aggregate Vehicle inheritanceUsing: sharedTable {
         plate: string
       }
-      aggregate Car extends Vehicle with crudish {
+      aggregate Car extends Vehicle has crudish {
         seats: int
       }
-      aggregate Truck extends Vehicle with crudish {
+      aggregate Truck extends Vehicle has crudish {
         payloadKg: int = 0
         vin: string mask unless currentUser.role == auditor
       }
-      repository Cars for Car
-      repository Trucks for Truck
 
       // ── TPC: a table per concrete ─────────────────────────────────────────
       abstract aggregate Crew inheritanceUsing: ownTable {
         name: string
       }
-      aggregate Driver extends Crew inheritanceUsing: ownTable with crudish {
+      aggregate Driver extends Crew inheritanceUsing: ownTable has crudish {
         licence: string mask unless currentUser.role == auditor
       }
-      aggregate Dispatcher extends Crew inheritanceUsing: ownTable with crudish {
+      aggregate Dispatcher extends Crew inheritanceUsing: ownTable has crudish {
         desk: int = 0
       }
-      repository Drivers for Driver
-      repository Dispatchers for Dispatcher
 
       policy {
         read Car requires currentUser.role == agent
@@ -61,7 +57,7 @@ system InheritanceReadGates {
     }
   }
 
-  api FleetApi with scaffoldApi(of: Fleet)
+  api FleetApi has scaffoldApi(of: Fleet)
 
   storage pg { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: pg }

@@ -2,13 +2,12 @@
 system Desk {
   roles { admin }
   user { id: string  role: string }
-  subdomain Ops { context Work with scaffoldHandlers {
-    aggregate Job with crudish { title: string }
-    repository Jobs for Job { }
+  subdomain Ops { context Work has scaffoldHandlers {
+    aggregate Job has crudish { title: string }
   } }
   storage db { type: postgres }
   resource st { for: Work, kind: state, use: db }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has scaffoldApi(of: Ops)
   deployable api { platform: node contexts: [Work] serves: OpsApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: feliz

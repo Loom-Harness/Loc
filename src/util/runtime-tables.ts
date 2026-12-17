@@ -24,12 +24,12 @@ export const RUNTIME_TABLES = {
   migrations: "_migrations",
   /** The ship-once seed-dataset marker. */
   seed: "_seed",
-  /** One row per run of a workflow body that commits more than once: its
-   *  committed steps, lease and status (`src/ir/plan/workflow-run.ts`). */
-  workflowRun: "_workflow_run",
   /** A callee's idempotency-key store: one row per key a caller sent, with the
    *  first answer (`src/ir/plan/effect-key.ts`). */
   idempotencyKey: "_idempotency_key",
+  /** The result of each workflow `send` to another database of the
+   *  deployable, under its effect key (`src/ir/plan/effect-key.ts`). */
+  sendResult: "_send_result",
 } as const;
 
 /** Whether a table name is in the runtime's reserved `_` namespace. */

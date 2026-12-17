@@ -5,7 +5,7 @@
 // Verified live (create → addSection → bump → read-back).
 system DocSys {
   subdomain Cms {
-    context Cms with scaffoldHandlers {
+    context Cms has scaffoldHandlers {
       aggregate Article shape: document {
         title: string
         viewCount: int
@@ -16,11 +16,10 @@ system DocSys {
         }
         operation bump() { viewCount := viewCount + 1 }
       }
-      repository Articles for Article
       criterion ArticlesPopular(min: int) of Article = this.viewCount >= min
     }
   }
-  api CmsApi with scaffoldApi(of: Cms)
+  api CmsApi has scaffoldApi(of: Cms)
   storage primary { type: postgres }
   resource cmsState { for: Cms, kind: state, use: primary }
   deployable api {

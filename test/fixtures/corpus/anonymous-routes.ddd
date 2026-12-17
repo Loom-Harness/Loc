@@ -22,11 +22,10 @@ system AnonymousRoutes {
     claims: { role: "realm_access.roles" }
   }
   subdomain Board {
-    context Board with scaffoldHandlers {
-      aggregate Notice with crudish {
+    context Board has scaffoldHandlers {
+      aggregate Notice has crudish {
         text: string
       }
-      repository Notices for Notice { }
       policy {
         read Notice requires true
         write Notice requires currentUser.role == agent
@@ -35,7 +34,7 @@ system AnonymousRoutes {
   }
   storage primary { type: postgres }
   resource boardState { for: Board, kind: state, use: primary }
-  api BoardApi with scaffoldApi(of: Board)
+  api BoardApi has scaffoldApi(of: Board)
   deployable d {
     platform: __PLATFORM__
     contexts: [Board]

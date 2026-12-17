@@ -26,8 +26,8 @@ system Helpdesk {
   }
 
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket has crudish {
         subject: string
         open: bool
       }
@@ -37,7 +37,6 @@ system Helpdesk {
       // [user, agent] (no admin), so the admin-gated `AdminScoped` projection
       // denies (403) while Ticket's agent-gated list (`GET /tickets`) passes (200 —
       // the gate-satisfied control).
-      repository Tickets for Ticket { }
       policy { read Ticket requires currentUser.roles.contains(agent) }
       projection AdminScoped requires currentUser.roles.contains(admin) {
         subject: string
@@ -50,7 +49,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
 
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable phoenixApp {
     platform: elixir
     design: coreComponents

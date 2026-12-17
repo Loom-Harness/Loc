@@ -27,7 +27,7 @@ import { policyReadGate } from "./_policy-inline.js";
 /** Emit the read model a DASHBOARD reads: one SINGLETON query-time
  * `projection` per aggregate, aggregating the whole table in SQL.
  *
- *   context Sales with scaffoldDashboard {
+ *   context Sales has scaffoldDashboard {
  *     aggregate Order { code: string  total: money  lineCount: int  … }
  *   }
  *

@@ -26,12 +26,12 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
   system S {
     subdomain Core {
-      context Catalog with scaffoldHandlers {
+      context Catalog has scaffoldHandlers {
         error ProjectNotFound { resource: string }
 
         criterion ActiveNamed(needle: string) of Project = this.active == true && this.name == needle
 
-        aggregate Project with crudish {
+        aggregate Project has crudish {
           name: string
           description: string?
           active: bool
@@ -42,11 +42,10 @@ const SRC = `
           }
         }
 
-        repository Projects for Project
 
         workflow touchActive {
           create(needle: string) {
-              if let p = Projects.find(ActiveNamed(needle)) {
+              if let p = Project.find(ActiveNamed(needle)) {
                   p.addTag("found")
               } else {
                   precondition needle.length > 0
@@ -59,7 +58,7 @@ const SRC = `
         }
       }
     }
-    api A with scaffoldApi(of: Core)
+    api A has scaffoldApi(of: Core)
     storage pg { type: postgres }
     resource catalogState { for: Catalog, kind: state, use: pg }
     deployable svc { platform: dotnet  contexts: [Catalog]  dataSources: [catalogState]  serves: A  port: 8080 }
@@ -120,8 +119,8 @@ describe(".NET showcase compile regressions (conformance-parity breakers)", () =
           }
           operation addTag(t: string) {`,
     ).replace(
-      "aggregate Project with crudish {",
-      "aggregate Project with crudish {\n          entity Step { label: string }",
+      "aggregate Project has crudish {",
+      "aggregate Project has crudish {\n          entity Step { label: string }",
     );
     const files = await generateSystemFiles(src);
     const carrier = find(files, "Domain/Projects/ProjectOrProjectNotFound.cs");

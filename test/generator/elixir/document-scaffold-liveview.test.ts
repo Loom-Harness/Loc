@@ -9,13 +9,12 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
   system Shop {
     subdomain S {
-      context Shop with scaffoldHandlers {
-        aggregate Order shape: document, with crudish { code: string  total: int }
-        repository Orders for Order
+      context Shop has scaffoldHandlers {
+        aggregate Order shape: document, has crudish { code: string  total: int }
       }
     }
-    api ShopApi with scaffoldApi(of: S)
-    ui Web with scaffold(aggregates: [Order]) { api S: ShopApi }
+    api ShopApi has scaffoldApi(of: S)
+    ui Web has scaffold(aggregates: [Order]) { api S: ShopApi }
     storage pg { type: postgres }
     resource st { for: Shop, kind: state, use: pg }
     deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: ShopApi, port: 4000, ui: Web { S: api } }

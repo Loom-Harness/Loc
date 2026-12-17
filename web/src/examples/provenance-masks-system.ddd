@@ -52,11 +52,11 @@ system Payroll {
   }
 
   subdomain People {
-    context Staff with scaffoldHandlers, scaffoldPaged(of: TopPerformers), scaffoldPaged(of: HighEarners) {
+    context Staff has scaffoldHandlers, scaffoldPaged(of: TopPerformers), scaffoldPaged(of: HighEarners) {
 
       enum Level { Junior, Mid, Senior }
 
-      aggregate Department with crudish {
+      aggregate Department has crudish {
         name: string check departmentNameIsRequired: name.trim().length > 0
         budget: money mask unless currentUser.role == hr || currentUser.role == admin
         headcount: int provenanced immutable
@@ -82,9 +82,8 @@ system Payroll {
         }
         derived display: string = name
       }
-      repository Departments for Department { }
 
-      aggregate Employee with crudish {
+      aggregate Employee has crudish {
         name: string check employeeNameIsRequired: name.trim().length > 0
         title: string check jobTitleIsRequired: title.trim().length > 0
         level: Level
@@ -112,7 +111,6 @@ system Payroll {
         }
         derived display: string = name
       }
-      repository Employees for Employee { }
 
       seed default raw {
         Department { id: "0f000000-0000-4000-8000-000000000001", name: "Engineering", budget: 400000, headcount: 0, payroll: 0, costPerHead: 0 }
@@ -131,9 +129,9 @@ system Payroll {
       workflow closeMonth transactional {
         create(department: Department id) {
           requires currentUser.role == hr || currentUser.role == admin
-          let d = Departments.get(department)
+          let d = Department.get(department)
           d.startMonth()
-          let staff = Employees.all(InDepartment(department), page: { offset: 0, limit: 500 })
+          let staff = Employee.all(InDepartment(department), page: { offset: 0, limit: 500 })
           for e in staff { d.addCost(e.salary + e.bonus) }
           d.finishMonth()
         }
@@ -141,9 +139,9 @@ system Payroll {
     }
   }
 
-  api PayrollApi with scaffoldApi(of: People), scaffoldPagedApi(of: TopPerformers), scaffoldPagedApi(of: HighEarners)
+  api PayrollApi has scaffoldApi(of: People), scaffoldPagedApi(of: TopPerformers), scaffoldPagedApi(of: HighEarners)
 
-  ui PayrollWeb with scaffold(subdomains: [People]) {
+  ui PayrollWeb has scaffold(subdomains: [People]) {
     api People: PayrollApi
 
     // A hand-written explanation page: each provenanced value with its rule

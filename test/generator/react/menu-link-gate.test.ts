@@ -24,14 +24,13 @@ system Helpdesk {
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
   }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish { subject: string }
-      repository Tickets for Ticket
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket has crudish { subject: string }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     page Secret {
@@ -150,17 +149,16 @@ system Helpdesk {
   user { id: string role: string }
   auth { enforcement: opt, provider: keycloak  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish { subject: string }
-      repository Tickets for Ticket
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket has crudish { subject: string }
       ${gated ? "policy { read Ticket requires currentUser.role == agent }" : ""}
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
-  ui WebApp with scaffold(subdomains: [Support]) { api Support: SupportApi }
+  ui WebApp has scaffold(subdomains: [Support]) { api Support: SupportApi }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Support: api } port: 3001${authUi ? " auth: ui" : ""} }
 }
 `;

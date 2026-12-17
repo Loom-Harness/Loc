@@ -18,8 +18,7 @@ const CODE = "loom.workflow-load-array-unsupported";
 async function hits(body: string) {
   const { model, errors } = await parseString(`
     context Shop {
-      aggregate Item with crudish { sku: string  qty: int }
-      repository Items for Item { }
+      aggregate Item has crudish { sku: string  qty: int }
       criterion Big(n: int) of Item = this.qty > n
       ${body}
     }
@@ -32,13 +31,13 @@ describe(`${CODE} — a whole-table read in a handler body`, () => {
   it.each([
     [
       "a `let`",
-      "queryHandler AllItems(): Item[] { let x = Items.all()  return x }",
+      "queryHandler AllItems(): Item[] { let x = Item.all()  return x }",
       "Shop/AllItems",
     ],
-    ["a `return`", "queryHandler AllItems(): Item[] { return Items.all() }", "Shop/AllItems"],
+    ["a `return`", "queryHandler AllItems(): Item[] { return Item.all() }", "Shop/AllItems"],
     [
       "a `for` iterable",
-      "commandHandler Sweep() { for o in Items.all() { o.update(o.sku, 0) } }",
+      "commandHandler Sweep() { for o in Item.all() { o.update(o.sku, 0) } }",
       "Shop/Sweep",
     ],
   ])("refuses %s", async (_label, handler, where) => {
@@ -49,13 +48,13 @@ describe(`${CODE} — a whole-table read in a handler body`, () => {
   });
 
   it("refuses it in a workflow body the same way", async () => {
-    const found = await hits("workflow W { create(n: int) { let xs = Items.all() } }");
+    const found = await hits("workflow W { create(n: int) { let xs = Item.all() } }");
     expect(found).toHaveLength(1);
   });
 
   it("leaves a criterion read alone", async () => {
     expect(
-      await hits("queryHandler BigItems(n: int): Item[] { let x = Items.all(Big(n))  return x }"),
+      await hits("queryHandler BigItems(n: int): Item[] { let x = Item.all(Big(n))  return x }"),
     ).toEqual([]);
   });
 });

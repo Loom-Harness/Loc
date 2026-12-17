@@ -20,7 +20,6 @@ system S {
   ${opts.user ? "user { id: guid  role: string }" : ""}
   subdomain D { context Ops {
     aggregate Order { ref: string }
-    repository Orders for Order { }
     event OrderPaid { order: Order id }
     channel bus { carries: OrderPaid  delivery: broadcast  retention: ephemeral }
 ${body}

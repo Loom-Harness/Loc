@@ -18,7 +18,7 @@ system G {
   user { id: guid  role: string }
   subdomain S {
     context C {
-      aggregate Ticket with crudish {
+      aggregate Ticket has crudish {
         open: bool
         limit: int
         function isOpenNow(): bool = open
@@ -32,7 +32,6 @@ system G {
           open := true
         }
       }
-      repository Tickets for Ticket { }
       aggregate Shipment {
         quantity: int
         create(quantity: int) { quantity := quantity }
@@ -41,7 +40,6 @@ system G {
           requires quantity == 0
         }
       }
-      repository Shipments for Shipment { }
       aggregate Budget {
         amount: int
         create(amount: int) { amount := amount }
@@ -51,7 +49,6 @@ system G {
           amount := amount
         }
       }
-      repository Budgets for Budget { }
     }
   }
 }

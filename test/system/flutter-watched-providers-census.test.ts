@@ -31,9 +31,9 @@ const TRACKED: ReadonlyArray<{ path: string; floor: number }> = [
 const WORKFLOW_INSTANCES = `
 system W {
   subdomain Ops {
-    context Shipping with scaffoldHandlers {
-      aggregate Quote with crudish { ref: string  derived display: string = ref  operation accept() { emit QuoteAccepted { quote: id } } }
-      aggregate Shipment with crudish { quote: Quote id }
+    context Shipping has scaffoldHandlers {
+      aggregate Quote has crudish { ref: string  derived display: string = ref  operation accept() { emit QuoteAccepted { quote: id } } }
+      aggregate Shipment has crudish { quote: Quote id }
       event QuoteAccepted { quote: Quote id }
       workflow Book {
         quoteId: Quote id
@@ -41,8 +41,8 @@ system W {
       }
     }
   }
-  api OpsApi with scaffoldApi(of: Ops)
-  ui Web with scaffold(subdomains: [Ops]) { }
+  api OpsApi has scaffoldApi(of: Ops)
+  ui Web has scaffold(subdomains: [Ops]) { }
   storage db { type: postgres }
   resource st { for: Shipping, kind: state, use: db }
   deployable api { platform: node  contexts: [Shipping]  dataSources: [st]  serves: OpsApi  port: 3000 }

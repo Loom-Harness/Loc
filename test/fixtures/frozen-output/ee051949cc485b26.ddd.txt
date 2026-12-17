@@ -17,7 +17,7 @@ system EmbTenancy {
   user { id: guid  tenantId: string }
 
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Order shape: embedded {
         tenantId: string
         code: string
@@ -29,16 +29,15 @@ system EmbTenancy {
           items += Item { sku: sku, qty: qty }
         }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(code: string) of Order = this.code == code
       queryHandler ListByCode(code: string): Order paged {
-        let r = Orders.all(OrdersByCode(code))
+        let r = Order.all(OrdersByCode(code))
         return r
       }
     }
   }
 
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable embApi {

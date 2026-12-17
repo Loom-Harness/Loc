@@ -31,17 +31,17 @@ function posAt(source: string, needle: string, from = 0): Position {
 const SRC = `
 capability tenantRegistry { parent: Self id? }
 system D { subdomain M { context C {
-  aggregate Org with tenantRegistry { name: string }
-  aggregate Region { label: string  implements tenantRegistry }
+  aggregate Org is tenantRegistry { name: string }
+  aggregate Region is tenantRegistry { label: string }
 }}}
 `;
 
 describe("capability LSP navigation (typed-capabilities.md Phase 5)", () => {
-  it("go-to-definition: `with tenantRegistry` → the capability declaration", async () => {
+  it("go-to-definition: `is tenantRegistry` → the capability declaration", async () => {
     const Ddd = freshServices();
     const { document } = await validationHelper(Ddd)(SRC);
     const uri = document.textDocument.uri;
-    const pos = posAt(SRC, "tenantRegistry", SRC.indexOf("with tenantRegistry"));
+    const pos = posAt(SRC, "tenantRegistry", SRC.indexOf("is tenantRegistry"));
     const links = await Ddd.lsp.DefinitionProvider!.getDefinition(document, {
       textDocument: { uri },
       position: pos,
@@ -52,11 +52,11 @@ describe("capability LSP navigation (typed-capabilities.md Phase 5)", () => {
     expect(links![0]!.targetSelectionRange.start.line).toBe(declLine);
   });
 
-  it("go-to-definition: `implements tenantRegistry` → the capability declaration", async () => {
+  it("go-to-definition: `is tenantRegistry` → the capability declaration", async () => {
     const Ddd = freshServices();
     const { document } = await validationHelper(Ddd)(SRC);
     const uri = document.textDocument.uri;
-    const pos = posAt(SRC, "tenantRegistry", SRC.indexOf("implements tenantRegistry"));
+    const pos = posAt(SRC, "tenantRegistry", SRC.indexOf("is tenantRegistry"));
     const links = await Ddd.lsp.DefinitionProvider!.getDefinition(document, {
       textDocument: { uri },
       position: pos,
@@ -74,20 +74,20 @@ describe("capability LSP navigation (typed-capabilities.md Phase 5)", () => {
       position: pos,
       context: { includeDeclaration: false },
     });
-    // The `with tenantRegistry` and `implements tenantRegistry` use sites.
+    // The `is tenantRegistry` and `is tenantRegistry` use sites.
     expect(refs.length).toBe(2);
   });
 
   it("go-to-definition returns nothing for a built-in capability (no source decl)", async () => {
     const src = `
 system D { subdomain M { context C {
-  aggregate Order with auditable { subject: string }
+  aggregate Order is auditable { subject: string }
 }}}
 `;
     const Ddd = freshServices();
     const { document } = await validationHelper(Ddd)(src);
     const uri = document.textDocument.uri;
-    const pos = posAt(src, "auditable", src.indexOf("with auditable"));
+    const pos = posAt(src, "auditable", src.indexOf("is auditable"));
     const links = await Ddd.lsp.DefinitionProvider!.getDefinition(document, {
       textDocument: { uri },
       position: pos,

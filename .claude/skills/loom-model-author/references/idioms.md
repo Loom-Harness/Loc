@@ -17,13 +17,13 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | Calling a factory as a statement: `Tenant.create(…)` | `let t = Tenant.create(…)` |
 | Domain events published by hand | `emit OrderSubmitted { order: id, … }` inside the operation; `event OrderSubmitted { … }` in the context |
 | Hangfire / Quartz / `setInterval` | `timerSource name { for: TickEvent, cron: "*/5 * * * *" }` at system scope plus a workflow reacting to the tick (`examples/timers.ddd`). There is no `every:` |
-| Optimistic concurrency (`rowversion`, `@Version`) | Already on by default on node; `with versioned` adds nothing there (#7448) |
+| Optimistic concurrency (`rowversion`, `@Version`) | Already on by default on node; `is versioned` adds nothing there (#7448) |
 
 ## Reading data
 
 | You bring | Loom |
 | --- | --- |
-| `IOrderRepository.FindByBuyer(…)`, Spring Data finders | `repository Orders for Order { }` (empty body) + `criterion ForBuyer(b: string) of Order = this.buyer == b` + `Orders.all(ForBuyer(x))`. Reads: `get(id)`, `find(Criterion)` (optional), `all(Criterion)`. The `{ find … }` body in `docs/language.md` is stale |
+| `IOrderRepository.FindByBuyer(…)`, Spring Data finders | `criterion ForBuyer(b: string) of Order = this.buyer == b` + `Order.all(ForBuyer(x))`. Reads: `get(id)`, `find(Criterion)` (optional), `all(Criterion)`. The `{ find … }` body in `docs/language.md` is stale |
 | "Only the caller's own rows" | `criterion Mine() of Order = this.buyer == currentUser.id` + `queryHandler MyOrders(): Order[] { return Orders.all(Mine()) }`. Row rules (`allow own`) need tenancy today (#7422) |
 | LINQ `First(pred)`, JS `find(pred)` | `xs.where(x => …).first` (or `.firstOrNull`). `first(pred)` is accepted and drops the predicate (#7426) |
 | `Any(pred)` over child rows in a query | Not queryable over parts yet (#7424); fine in an in-memory body |
@@ -51,7 +51,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | A unique index | `unique (sku)` on the aggregate (not yet on `shape: document`, #7451) |
 | An index for a filter | `index: [Order.buyer]` on the context's `resource … kind: state`; the parser suggests it |
 | `[Authorize(Roles = "Admin")]` | `permissions { ordersAdmin }` in the subdomain + `policy IsAdmin(): bool = currentUser.permissions.contains(permissions.ordersAdmin)` + `requires IsAdmin()` |
-| `crudish(requires: currentUser.role == admin)` | Name it: `policy CatalogAdmin(): bool = …` then `with crudish(requires: CatalogAdmin)` |
+| `crudish(requires: currentUser.role == admin)` | Name it: `policy CatalogAdmin(): bool = …` then `has crudish(requires: CatalogAdmin)` |
 | Reading the `Authorization` header | The deployable's `auth: required` and the system's `auth { oidc { … } }`. Header bindings for auth are not the model's job (#7445) |
 | An internal-only command a job calls | No system-only operation yet (#3844, #4053); gate it with a permission the job's principal holds and say so |
 | A message broker between services | `channel` + `channelSource` (`docs/channels.md`) |

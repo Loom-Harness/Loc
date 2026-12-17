@@ -13,12 +13,11 @@ const BASE = (uiPages: string) => `
 system Storefront {
   roles { admin guest }
   user { id: string  role: string  permissions: string[] }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
     permissions { ops }
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       aggregate Product { name: string  price: money }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }
@@ -113,12 +112,11 @@ describe("feliz UI auth gate", () => {
 system Storefront {
   roles { admin guest }
   user { id: string  role: string  seats: long }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
     permissions { ops }
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       aggregate Product { name: string  price: money }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }

@@ -41,8 +41,8 @@ system ReadGates {
   roles { agent }
   user { id: guid  role: string }
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         code: string
         total: money
         open: bool
@@ -60,7 +60,6 @@ system ReadGates {
           open := true
         }
       }
-      repository Orders for Order
       // (1) The LIST read and (4) the BY-ID read, both gated by this one line:
       // every backend renders the gate on `GET /orders` and `GET /orders/{id}`
       // before the load.
@@ -104,7 +103,7 @@ system ReadGates {
   }
   storage primary { type: postgres }
   resource orderState { for: Orders, kind: state, use: primary }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Orders]

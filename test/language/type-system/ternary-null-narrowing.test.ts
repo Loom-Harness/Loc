@@ -26,7 +26,6 @@ const agg = (body: string) => `
       label: string
       ${body}
     }
-    repository Things for Thing { }
   }
 `;
 

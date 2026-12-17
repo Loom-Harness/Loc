@@ -16,7 +16,7 @@ import type { OriginRef } from "../types/origin.js";
 import { macroNameOf } from "../types/origin.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { routeContext, routeHandlerName } from "./route-handler.js";
-import { sendsIn } from "./workflow-steps.js";
+import { sendsIn } from "./workflow-sends.js";
 
 const SCAFFOLD_API = "scaffoldApi";
 const SCAFFOLD_HANDLERS = "scaffoldHandlers";

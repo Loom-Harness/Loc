@@ -25,18 +25,16 @@ async function emit(src: string) {
 const TWO_SERVICES = `
 system Acme {
   subdomain Core {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string  status: string }
-      repository Orders for Order { }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { code: string  status: string }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish { orderCode: string  status: string }
-      repository Shipments for Shipment { }
+      aggregate Shipment has crudish { orderCode: string  status: string }
     }
   }
-  api OrdersApi with scaffoldApi(of: Core)
+  api OrdersApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   // Two services, two databases: each deployable binds a storage of its own.
   storage shipping { type: postgres }

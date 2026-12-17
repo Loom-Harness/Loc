@@ -58,7 +58,7 @@ a `<Workflow>Command` entry for each command-started workflow built from its
 `create` parameters. So
 
 ```
-aggregate Order with crudish {
+aggregate Order has crudish {
   label: string
   qty: int
   note: string?

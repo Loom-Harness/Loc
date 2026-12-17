@@ -20,27 +20,22 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const source = (caller: string): string => `
 system Poly {
   subdomain D {
-    context Fleet with scaffoldHandlers {
+    context Fleet has scaffoldHandlers {
       abstract aggregate Vehicle inheritanceUsing: sharedTable { plate: string }
-      aggregate Car extends Vehicle with crudish { seats: int }
-      aggregate Truck extends Vehicle with crudish { payloadKg: int = 0 }
-      repository Cars for Car { }
-      repository Trucks for Truck { }
+      aggregate Car extends Vehicle has crudish { seats: int }
+      aggregate Truck extends Vehicle has crudish { payloadKg: int = 0 }
 
       abstract aggregate Crew inheritanceUsing: ownTable { name: string }
-      aggregate Driver extends Crew inheritanceUsing: ownTable with crudish { licence: string }
-      aggregate Dispatcher extends Crew inheritanceUsing: ownTable with crudish { desk: int = 0 }
-      repository Drivers for Driver { }
-      repository Dispatchers for Dispatcher { }
+      aggregate Driver extends Crew inheritanceUsing: ownTable has crudish { licence: string }
+      aggregate Dispatcher extends Crew inheritanceUsing: ownTable has crudish { desk: int = 0 }
     }
   }
   subdomain Y {
     context Yard {
-      aggregate Slot with crudish { label: string }
-      repository Slots for Slot { }
+      aggregate Slot has crudish { label: string }
     }
   }
-  api FleetApi with scaffoldApi(of: D)
+  api FleetApi has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: pg }
   resource yardState  { for: Yard,  kind: state, use: pg }

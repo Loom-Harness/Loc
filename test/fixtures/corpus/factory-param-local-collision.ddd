@@ -13,12 +13,11 @@
 // point is that nothing else moves.
 system FactoryLocal {
   subdomain Work {
-    context Work with scaffoldHandlers {
-      aggregate Point with crudish {
+    context Work has scaffoldHandlers {
+      aggregate Point has crudish {
         e: int
         s: string
       }
-      repository Points for Point { }
 
       event Opened { tally: Tally id, e: int }
       aggregate Tally persistedAs: eventLog {
@@ -26,11 +25,10 @@ system FactoryLocal {
         create open(e: int) { emit Opened { tally: id, e: e } }
         apply(ev: Opened) { e := ev.e }
       }
-      repository Tallies for Tally
     }
   }
 
-  api WorkApi with scaffoldApi(of: Work)
+  api WorkApi has scaffoldApi(of: Work)
   storage pg { type: postgres }
   resource workState { for: Work, kind: state, use: pg }
   resource workLog { for: Work, kind: eventLog, use: pg }

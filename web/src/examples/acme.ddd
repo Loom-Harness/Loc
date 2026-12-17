@@ -8,9 +8,9 @@
 system Acme {
 
     subdomain Catalog {
-        context Products with scaffoldHandlers {
+        context Products has scaffoldHandlers {
 
-            aggregate Product with crudish {
+            aggregate Product has crudish {
                 sku: string check skuIsRequired: sku.trim().length > 0
                 price: Money
                 invariant skuIsTooLong: sku.length <= 64
@@ -28,19 +28,18 @@ system Acme {
                 derived display: string = sku
             }
 
-            repository Products for Product { }
             criterion ProductsBySku(sku: string) of Product = this.sku == sku
         }
     }
 
     subdomain Sales {
-        context Orders with scaffoldHandlers {
+        context Orders has scaffoldHandlers {
 
             enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
             event OrderConfirmed { order: Order id, at: datetime }
 
-            aggregate Order with crudish {
+            aggregate Order has crudish {
                 customerId: string check customerIdIsRequired: customerId.trim().length > 0
                 status: OrderStatus
                 placedAt: datetime
@@ -72,10 +71,9 @@ system Acme {
                 }
             }
 
-            repository Orders for Order { }
             criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
             queryHandler ListOrdersByCustomer(customerId: string): Order[] {
-                let r = Orders.all(OrdersByCustomer(customerId))
+                let r = Order.all(OrdersByCustomer(customerId))
                 return r
             }
         }
@@ -88,8 +86,8 @@ system Acme {
     // a state-persisted aggregate with nothing to persist it in.
     // The wire contracts.  `SalesApi` routes the by-customer read: a
     // criterion has no route of its own, so a queryHandler over it carries one.
-    api CatalogApi with scaffoldApi(of: Catalog)
-    api SalesApi with scaffoldApi(of: Sales) {
+    api CatalogApi has scaffoldApi(of: Catalog)
+    api SalesApi has scaffoldApi(of: Sales) {
         route GET "/orders/by_customer/{customerId}" -> Orders.ListOrdersByCustomer
     }
 
@@ -107,7 +105,7 @@ system Acme {
         port: 8080
     }
 
-    ui WebApp with scaffold(subdomains: [Catalog, Sales]) {
+    ui WebApp has scaffold(subdomains: [Catalog, Sales]) {
     }
 
     // React + React Query + Zod + Mantine frontend.  Inherits its

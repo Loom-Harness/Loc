@@ -29,17 +29,16 @@ function system(opts: { auth: boolean; gate?: string }): string {
 system Acme {
   roles { manager }
 ${authBits}  subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Customer {
         name: string
         status: string
         operation confirm() { ${gateClause}  status := "confirmed" }
         operation cancel() { status := "cancelled" }
       }
-      repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   ui SalesAdmin {
     api Sales: SalesApi
     page Detail {

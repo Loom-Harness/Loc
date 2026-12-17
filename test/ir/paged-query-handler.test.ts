@@ -21,17 +21,16 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (platform = "node"): string => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order { code: string  region: string }
-      repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
       queryHandler ListInRegion(rgn: string): Order paged {
-        let r = Orders.all(InRegion(rgn))
+        let r = Order.all(InRegion(rgn))
         return r
       }
     }
   }
-  api A with scaffoldApi(of: Sales) { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
+  api A has scaffoldApi(of: Sales) { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
@@ -101,19 +100,18 @@ describe("paged queryHandler — Hono emission", () => {
 const SYS_RETRIEVAL = (platform: string, aggHeader = "", extra = ""): string => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order${aggHeader} { code: string  region: string }
-      repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
       retrieval RegionByCode(rgn: string) of Order { where InRegion(rgn)  sort: [code desc] }
       queryHandler ListViaRetrieval(rgn: string): Order paged {
         ${extra}
-        let r = Orders.all(RegionByCode(rgn))
+        let r = Order.all(RegionByCode(rgn))
         return r
       }
     }
   }
-  api A with scaffoldApi(of: Sales) { route GET "/orders/via-retrieval" -> Orders.ListViaRetrieval }
+  api A has scaffoldApi(of: Sales) { route GET "/orders/via-retrieval" -> Orders.ListViaRetrieval }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }

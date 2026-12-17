@@ -31,43 +31,39 @@ system InheritanceBaseReads {
   }
 
   subdomain Fleet {
-    context Fleet with scaffoldHandlers {
+    context Fleet has scaffoldHandlers {
       // ── TPH ────────────────────────────────────────────────────────────
-      abstract aggregate Vehicle inheritanceUsing: sharedTable with archivable {
+      abstract aggregate Vehicle inheritanceUsing: sharedTable is archivable {
         plate: string
       }
-      aggregate Car extends Vehicle with crudish {
+      aggregate Car extends Vehicle has crudish {
         seats: int
         operation archive() {
           archived := true
         }
       }
-      aggregate Truck extends Vehicle with crudish {
+      aggregate Truck extends Vehicle has crudish {
         payloadKg: int = 0
         operation archive() {
           archived := true
         }
       }
-      repository Cars for Car { }
-      repository Trucks for Truck { }
 
       // A second TPH hierarchy, read ONLY by the polymorphic-read block below:
       // the booted legs share one database across a case's blocks, so a
       // hierarchy of its own is what lets that block count from zero.
-      abstract aggregate Equipment inheritanceUsing: sharedTable with archivable {
+      abstract aggregate Equipment inheritanceUsing: sharedTable is archivable {
         tag: string
       }
-      aggregate Crane extends Equipment with crudish {
+      aggregate Crane extends Equipment has crudish {
         reachM: int
       }
-      aggregate Forklift extends Equipment with crudish {
+      aggregate Forklift extends Equipment has crudish {
         liftKg: int = 0
         operation archive() {
           archived := true
         }
       }
-      repository Cranes for Crane { }
-      repository Forklifts for Forklift { }
 
       projection EquipmentCount {
         n: int
@@ -76,24 +72,22 @@ system InheritanceBaseReads {
       }
 
       // ── TPC ────────────────────────────────────────────────────────────
-      abstract aggregate Crew inheritanceUsing: ownTable with archivable {
+      abstract aggregate Crew inheritanceUsing: ownTable is archivable {
         name: string
       }
-      aggregate Driver extends Crew inheritanceUsing: ownTable with crudish {
+      aggregate Driver extends Crew inheritanceUsing: ownTable has crudish {
         licence: string
         operation archive() {
           archived := true
         }
       }
-      aggregate Dispatcher extends Crew inheritanceUsing: ownTable with crudish {
+      aggregate Dispatcher extends Crew inheritanceUsing: ownTable has crudish {
         desk: int = 0
       }
-      repository Drivers for Driver { }
-      repository Dispatchers for Dispatcher { }
     }
   }
 
-  api FleetApi with scaffoldApi(of: Fleet)
+  api FleetApi has scaffoldApi(of: Fleet)
 
   storage pg { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: pg }

@@ -191,7 +191,7 @@ describe("aggregate inheritance — validator (I1)", () => {
     expect(codes(errors)).not.toContain("loom.abstract-aggregate-contains");
   });
 
-  it("rejects a repository for an abstract base (loom.abstract-repository)", async () => {
+  it("refuses a hand-written repository for an abstract base (loom.removed-repository)", async () => {
     const { errors } = await parse(`
       context T {
         abstract aggregate Party { name: string }
@@ -199,7 +199,7 @@ describe("aggregate inheritance — validator (I1)", () => {
         repository Parties for Party { }
       }
     `);
-    expect(codes(errors)).toContain("loom.abstract-repository");
+    expect(codes(errors)).toContain("loom.removed-repository");
   });
 
   it("forces ownTable for an eventLog concrete of a sharedTable base (loom.es-tph-forced-own-table)", async () => {
@@ -396,14 +396,14 @@ describe("aggregate inheritance — storage gate + ownTable emission (I2/I3)", (
   const OWN_TABLE = `
 system Sys {
   subdomain Parties {
-    context Parties with scaffoldHandlers {
+    context Parties has scaffoldHandlers {
       abstract aggregate Party inheritanceUsing: ownTable { name: string email: string }
       aggregate Customer extends Party inheritanceUsing: ownTable { creditLimit: decimal }
     }
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary }
-  api PartiesApi with scaffoldApi(of: Parties)
+  api PartiesApi has scaffoldApi(of: Parties)
   deployable api {
     platform: node
     contexts: [Parties]
@@ -513,7 +513,7 @@ system Sys {
   const TPC_TWO_CONCRETE = (platform: string, port: number) => `
 system Sys {
   subdomain Parties {
-    context Parties with scaffoldHandlers {
+    context Parties has scaffoldHandlers {
       abstract aggregate Party inheritanceUsing: ownTable { name: string email: string }
       aggregate Customer extends Party inheritanceUsing: ownTable { creditLimit: decimal }
       aggregate Supplier extends Party inheritanceUsing: ownTable { rating: int }
@@ -521,7 +521,7 @@ system Sys {
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary }
-  api PartiesApi with scaffoldApi(of: Parties)
+  api PartiesApi has scaffoldApi(of: Parties)
   deployable api { platform: ${platformSource(platform)} contexts: [Parties] dataSources: [partiesState] port: ${port} serves: PartiesApi }
 }`;
 
@@ -590,7 +590,7 @@ describe("aggregate inheritance — sharedTable/TPH emission on Hono (I2)", () =
   const TPH = `
 system Sys {
   subdomain Parties {
-    context Parties with scaffoldHandlers {
+    context Parties has scaffoldHandlers {
       abstract aggregate Party inheritanceUsing: sharedTable { name: string email: string }
       aggregate Customer extends Party { creditLimit: decimal }
       aggregate Supplier extends Party { taxId: string }
@@ -598,7 +598,7 @@ system Sys {
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary }
-  api PartiesApi with scaffoldApi(of: Parties)
+  api PartiesApi has scaffoldApi(of: Parties)
   deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
 }`;
 
@@ -767,7 +767,7 @@ system Sys {
     const SRC = `
 system Sys {
   subdomain Parties {
-    context Parties with scaffoldHandlers {
+    context Parties has scaffoldHandlers {
       abstract aggregate Party inheritanceUsing: sharedTable { name: string email: string }
       aggregate Customer extends Party {
         creditLimit: decimal
@@ -779,7 +779,7 @@ system Sys {
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary }
-  api PartiesApi with scaffoldApi(of: Parties)
+  api PartiesApi has scaffoldApi(of: Parties)
   deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
 }`;
     const files = await generateSystemFiles(SRC);

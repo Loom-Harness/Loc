@@ -11,7 +11,7 @@
 // (test/e2e/generated-dotnet-build.test.ts) and `tsc + tsup`
 // (test/e2e/generated-build.test.ts).
 subdomain Shopping {
-context Shopping with scaffoldHandlers {
+context Shopping has scaffoldHandlers {
 
   enum CartStatus { Open, CheckedOut }
 
@@ -71,10 +71,8 @@ context Shopping with scaffoldHandlers {
     }
   }
 
-  repository Carts for Cart { }
   criterion CartsByCustomer(customerId: Customer id) of Cart = this.customerId == customerId
 
-  repository Customers for Customer { }
 
   // shape: embedded — the root (customerId, label) stays queryable
   // columns; the contained WishItem parts fold into a JSONB column.
@@ -102,7 +100,6 @@ context Shopping with scaffoldHandlers {
     }
   }
 
-  repository Wishlists for Wishlist { }
   criterion WishlistsByCustomer(customerId: Customer id) of Wishlist = this.customerId == customerId
 }
 }
@@ -111,6 +108,6 @@ context Shopping with scaffoldHandlers {
 system Shopping {
   storage db { type: postgres }
   resource shoppingState { for: Shopping, kind: state, use: db }
-  api ShoppingApi with scaffoldApi(of: Shopping)
+  api ShoppingApi has scaffoldApi(of: Shopping)
   deployable shopping { platform: dotnet, contexts: [Shopping], dataSources: [shoppingState], serves: ShoppingApi }
 }

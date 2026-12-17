@@ -41,19 +41,18 @@ const PACKS: ReadonlyArray<{ pack: string; framework: string }> = [
 // list page's loading Skeleton.
 const system = (pack: string, framework: string): string => `
   system Shop {
-    api ShopApi with scaffoldApi(of: Catalog)
+    api ShopApi has scaffoldApi(of: Catalog)
     subdomain Catalog {
-      context Cat with scaffoldHandlers {
-        aggregate Product with crudish {
+      context Cat has scaffoldHandlers {
+        aggregate Product has crudish {
           name: string
           operation archive() { }
         }
-        repository Products for Product { }
       }
     }
     storage db { type: postgres }
     resource s { for: Cat, kind: state, use: db }
-    ui WebApp with scaffold(aggregates: [Product]) { framework: ${framework} api Shop: ShopApi }
+    ui WebApp has scaffold(aggregates: [Product]) { framework: ${framework} api Shop: ShopApi }
     deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
     deployable web { platform: web design: "${pack}" targets: api ui: WebApp { Shop: api } port: 3005 }
   }

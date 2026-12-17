@@ -11,10 +11,10 @@ system TenantOwned {
   tenancy by user.tenantId of Organization
 
   subdomain Core {
-    context Billing with scaffoldHandlers {
+    context Billing has scaffoldHandlers {
       payload Settled { note: string }
       payload Deferred { reason: string }
-      aggregate Invoice with tenantOwned, crudish {
+      aggregate Invoice is tenantOwned has crudish {
         number: string
         amountDue: int
         // Returning operations load the row through the tenant scope like
@@ -26,24 +26,22 @@ system TenantOwned {
           return this.amountDue
         }
       }
-      aggregate Plan crossTenant with crudish {
+      aggregate Plan crossTenant has crudish {
         code: string
         monthlyPrice: int
       }
-      repository Invoices for Invoice { }
       // Request-supplied references (docs/tenancy.md → "Reference
       // admission"): every `X id` that enters through a create, an update, an
       // operation parameter or a workflow parameter resolves in the target's
       // scope.  `Invoice` is tenant-owned, so only an invoice of the caller's
       // operating tenant is admitted; `Plan` is `crossTenant`, so any plan is.
       // A foreign tenant's invoice answers exactly like a missing one.
-      aggregate Payment with tenantOwned, crudish {
+      aggregate Payment is tenantOwned has crudish {
         invoice: Invoice id
         plan: Plan id?
         amount: int
         operation relink(to: Invoice id) { invoice := to }
       }
-      repository Payments for Payment { }
       workflow payInvoice {
         create(inv: Invoice id, amt: int) {
           let p = Payment.create(invoice: inv, amount: amt)
@@ -51,19 +49,19 @@ system TenantOwned {
       }
       criterion InvoicesByNumber(n: string) of Invoice = this.number == n
       queryHandler ListInvoicesByNumber(n: string): Invoice[] {
-        let r = Invoices.all(InvoicesByNumber(n))
+        let r = Invoice.all(InvoicesByNumber(n))
         return r
       }
     }
-    context Accounts with scaffoldHandlers {
-      aggregate Organization with crudish {
+    context Accounts has scaffoldHandlers {
+      aggregate Organization has crudish {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Organization requires currentUser.role == admin || currentUser.role == agent }
     }
   }
-  api BillingApi with scaffoldApi(of: Core) {
+  api BillingApi has scaffoldApi(of: Core) {
     route GET "/invoices/by_number/{n}" -> Billing.ListInvoicesByNumber
   }
   storage primary { type: postgres }

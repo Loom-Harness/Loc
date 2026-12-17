@@ -30,16 +30,14 @@ system Desk {
   subdomain S {
     context T {
       enum Tier { Gold, Basic }
-      aggregate Customer with crudish { name: string }
-      aggregate Ticket with crudish {
+      aggregate Customer has crudish { name: string }
+      aggregate Ticket has crudish {
         subject: string
         customer: Customer id
         filter currentUser.role == agent || currentUser.tier == Gold || (currentUser.customerId != null && this.customer == currentUser.customerId)
       }
       criterion HasSubject of Ticket = subject != ""
       retrieval Recent of Ticket { where HasSubject }
-      repository Tickets for Ticket
-      repository Customers for Customer
     }
   }
   storage primary { type: postgres }

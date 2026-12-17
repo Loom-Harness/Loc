@@ -22,8 +22,8 @@ const MASKED = `system S {
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
-    context C with scaffoldHandlers {
-      aggregate Employee audited with versioned, auditable {
+    context C has scaffoldHandlers {
+      aggregate Employee audited is versioned, auditable {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
         create(name: string, salary: decimal) {
@@ -32,11 +32,10 @@ const MASKED = `system S {
         }
         operation rename(name: string) { name := name }
       }
-      repository Employees for Employee
       policy { read Employee requires currentUser.role == hr }
     }
   }
-  api A with scaffoldApi(of: M)
+  api A has scaffoldApi(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 8080  auth: required }

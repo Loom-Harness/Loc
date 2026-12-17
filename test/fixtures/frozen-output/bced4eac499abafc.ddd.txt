@@ -3,13 +3,12 @@ system Fixture {
   user { name: string  role: string }
   subdomain Fixture {
 
-  context Sales with scaffoldHandlers {
+  context Sales has scaffoldHandlers {
     aggregate Customer {
       active: bool
       region: string
       name: string
     }
-    repository Customers for Customer { }
     criterion ActiveCustomer of Customer = active
     criterion InRegion(rgn: string) of Customer = region == rgn
     criterion Matchy of Customer = name.matches("x")
@@ -18,7 +17,7 @@ system Fixture {
   }
 
   }
-  api FixtureApi with scaffoldApi(of: Fixture)
+  api FixtureApi has scaffoldApi(of: Fixture)
   storage pg { type: postgres }
   resource SalesState { for: Sales, kind: state, use: pg }
   deployable app {

@@ -19,10 +19,9 @@ system Payroll {
   user { role: string }
   subdomain HR {
     context People {
-      aggregate Person with crudish {
+      aggregate Person has crudish {
 ${fields}
       }
-      repository People for Person { }
     }
   }
 }`;

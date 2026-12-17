@@ -15,44 +15,41 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system Shelf {
   subdomain S {
-    context Store with scaffoldHandlers {
-      aggregate Doc shape: document with crudish(updateOnly: true), softDeletable, softDelete {
+    context Store has scaffoldHandlers {
+      aggregate Doc shape: document is softDeletable has crudish(updateOnly: true), softDelete {
         label: string
       }
-      aggregate Emb shape: embedded with crudish {
+      aggregate Emb shape: embedded has crudish {
         label: string
         contains lines: Line[]
         entity Line { sku: string }
       }
-      repository Docs for Doc { }
-      repository Embs for Emb { }
       criterion DocsByLabel(l: string) of Doc = this.label == l
       criterion EmbsByLabel(l: string) of Emb = this.label == l
       queryHandler ListDocs(l: string): Doc[] {
-        let r = Docs.all(DocsByLabel(l))
+        let r = Doc.all(DocsByLabel(l))
         return r
       }
       queryHandler ListEmbs(l: string): Emb[] {
-        let r = Embs.all(EmbsByLabel(l))
+        let r = Emb.all(EmbsByLabel(l))
         return r
       }
     }
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       event Opened { entry: Entry id, label: string }
       aggregate Entry persistedAs: eventLog {
         label: string
         create open(label: string) { emit Opened { entry: id, label: label } }
         apply(e: Opened) { label := e.label }
       }
-      repository Entries for Entry { }
       criterion EntriesByLabel(l: string) of Entry = this.label == l
       queryHandler ListEntries(l: string): Entry[] {
-        let r = Entries.all(EntriesByLabel(l))
+        let r = Entry.all(EntriesByLabel(l))
         return r
       }
     }
   }
-  api ShelfApi with scaffoldApi(of: S)
+  api ShelfApi has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Store, kind: state, use: pg }
   resource ev { for: Ledger, kind: eventLog, use: pg }
@@ -100,7 +97,10 @@ describe("criterion reads on document, embedded and event-log repositories", () 
     // Elixir refuses `shape: document` with `softDeletable` (loom.target-unsupported),
     // so its leg reads the document aggregate without the capability.
     const files = await generateSystemFiles(
-      src("elixir").replace(", softDeletable, softDelete {", " {"),
+      src("elixir").replace(
+        "is softDeletable has crudish(updateOnly: true), softDelete {",
+        "has crudish(updateOnly: true) {",
+      ),
     );
     for (const { agg, crit } of AGGS) {
       const ret = `find_all_by_${snake(crit)}`;

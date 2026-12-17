@@ -3,19 +3,17 @@
 // `unchecked`, it is an id-only column.  The gate walks the chain both ways.
 system FkToggle {
   subdomain Shop {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering has scaffoldHandlers {
+      aggregate Order has crudish {
         item: string
         product: Catalog.Product id
       }
-      repository Orders for Order { }
     }
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish { name: string }
-      repository Products for Product { }
+    context Catalog has scaffoldHandlers {
+      aggregate Product has crudish { name: string }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage pg { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: pg }
   resource catalogState { for: Catalog, kind: state, use: pg }

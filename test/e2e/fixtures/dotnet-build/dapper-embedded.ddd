@@ -7,13 +7,13 @@
 // Build under `dotnet build /warnaserror`.
 
 system DapperEmbedded {
-  api CartsApi with scaffoldApi(of: Sales)
+  api CartsApi has scaffoldApi(of: Sales)
 
   subdomain Sales {
-    context Carts with scaffoldHandlers {
+    context Carts has scaffoldHandlers {
       enum LineKind { Physical, Digital }
 
-      aggregate Cart shape: embedded with crudish {
+      aggregate Cart shape: embedded has crudish {
         customer: string
         total:    Money
         note:     string?
@@ -33,7 +33,6 @@ system DapperEmbedded {
         }
       }
 
-      repository Carts for Cart { }
       criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
     }
   }

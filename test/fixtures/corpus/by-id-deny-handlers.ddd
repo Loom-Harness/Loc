@@ -31,30 +31,28 @@ system ByIdDenyHandlers {
   }
 
   subdomain Ops {
-    context Store with scaffoldHandlers {
+    context Store has scaffoldHandlers {
       aggregate Secret {
         body: string
         create(body: string) { requires currentUser.role == agent }
       }
-      repository Secrets for Secret { }
 
       aggregate Note {
         text: string
         create(text: string) { requires currentUser.role == agent }
       }
-      repository Notes for Note { }
 
       policy { read Note requires currentUser.role == agent }
 
       queryHandler FetchSecret(id: Secret id): Secret {
         requires currentUser.role == agent
-        let o = Secrets.get(id)
+        let o = Secret.get(id)
         return o
       }
 
       queryHandler FetchNote(id: Note id): Note {
         requires currentUser.role == agent
-        let o = Notes.get(id)
+        let o = Note.get(id)
         return o
       }
     }
@@ -79,7 +77,7 @@ system ByIdDenyHandlers {
     expect(api.notes.all().total).toBe(1)
   }
 
-  api StoreApi with scaffoldApi(of: Ops) {
+  api StoreApi has scaffoldApi(of: Ops) {
     route GET "/store/secrets/{id}" -> Store.FetchSecret
     route GET "/store/notes/{id}" -> Store.FetchNote
   }

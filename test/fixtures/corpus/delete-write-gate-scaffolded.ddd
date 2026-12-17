@@ -11,11 +11,10 @@ system DeleteWriteGateScaffolded {
   user { id: string  role: string }
 
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         code: string
       }
-      repository Orders for Order { }
       policy {
         read Order requires currentUser.role == agent || currentUser.role == auditor
         write Order requires currentUser.role == agent || currentUser.role == manager
@@ -23,7 +22,7 @@ system DeleteWriteGateScaffolded {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource orderState { for: Orders, kind: state, use: primary }
   deployable d {

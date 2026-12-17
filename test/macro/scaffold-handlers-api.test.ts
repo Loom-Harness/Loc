@@ -35,19 +35,18 @@ import { parseString } from "../_helpers/parse.js";
 
 // Level-0 surface: the whole application/transport layer is scaffolded — the
 // context declares only the domain (aggregate + repository), the api only the
-// `with scaffoldApi(of: Sales)` call.
+// `has scaffoldApi(of: Sales)` call.
 const MACRO = `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Order {
           status: string
           operation cancel() { status := "cancelled" }
         }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -59,32 +58,31 @@ const MACRO = `
 const EXPLICIT = `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Order {
           status: string
           operation cancel() { status := "cancelled" }
         }
-        repository Orders for Order { }
         query GetOrderByIdQuery { id: Order id }
         command CancelOrderCommand { id: Order id }
         response OrderResponse { status: string }
         queryHandler GetOrderById(query: GetOrderByIdQuery): OrderResponse {
-          let o = Orders.get(query.id)
+          let o = Order.get(query.id)
           return o
         }
         commandHandler CancelOrder(cmd: CancelOrderCommand) {
-          let o = Orders.get(cmd.id)
+          let o = Order.get(cmd.id)
           o.cancel()
         }
         // Every row, paged through the list read, routed at
         // GET /orders.
         queryHandler ListOrders(): Order paged {
-          let r = Orders.all()
+          let r = Order.all()
           return r
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales) {
+    api SalesApi has scaffoldApi(of: Sales) {
       route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
       route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
       route GET  "/orders"             -> Ordering.ListOrders
@@ -110,7 +108,7 @@ describe("scaffoldHandlers + scaffoldApi — expansion (operation + get-by-id)",
     // One record param, `cmd: CancelOrderCommand`, whose `id` the route's
     // `{id}` binds.
     expect(cmd.params.map((p) => p.name)).toEqual(["cmd"]);
-    // Body: `let o = Orders.get(cmd.id)` then `o.cancel()`.
+    // Body: `let o = Order.get(cmd.id)` then `o.cancel()`.
     expect(cmd.body.map((s) => s.$type)).toEqual(["LetStmt", "AssignOrCallStmt"]);
     expect(cmd.returnType).toBeUndefined();
   });
@@ -223,7 +221,7 @@ describe("scaffoldHandlers + scaffoldApi — equivalence with explicit form", ()
 const A32 = `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Order {
           code: string
           // The default lives on the FIELD: a create-body assignment is not
@@ -237,10 +235,9 @@ const A32 = `
         }
         // NON-optional, so the handler body dereferences it directly; list
         // finds are removed.
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -296,7 +293,7 @@ describe("scaffoldHandlers + scaffoldApi — A3.2 create source kind", () => {
       .find((c) => c.name === "DestroyOrder") as CommandHandler;
     expect(cmd).toBeDefined();
     expect(cmd.params.map((p) => p.name)).toEqual(["cmd"]);
-    // Body: `let o = Orders.get(cmd.id)` then `Orders.remove(o)`.
+    // Body: `let o = Order.get(cmd.id)` then `Orders.remove(o)`.
     expect(cmd.body.map((s) => s.$type)).toEqual(["LetStmt", "AssignOrCallStmt"]);
     // Void — no return value after a delete.
     expect(cmd.returnType).toBeUndefined();
@@ -355,23 +352,22 @@ describe("scaffoldHandlers — a narrowed create's params are the command record
 
 // `scaffoldHandlers` and `scaffoldApi` share one eligibility predicate
 // (`servedAggregates`) and both expand after every aggregate-level `with`
-// clause has spliced, so a `with crudish` aggregate is served by both or reported
+// clause has spliced, so a `has crudish` aggregate is served by both or reported
 // as skipped — never routed to handlers that were not emitted.
 describe("scaffoldHandlers + scaffoldApi — crudish aggregates and repository-less aggregates", () => {
   const src = (opts: { repo: boolean; apiFirst?: boolean }): string => {
-    const api = "api SalesApi with scaffoldApi(of: Sales)";
+    const api = "api SalesApi has scaffoldApi(of: Sales)";
     return `
   system Shop {
     ${opts.apiFirst ? api : ""}
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Order {
           status: string
           operation cancel() { status := "cancelled" }
         }
-        repository Orders for Order { }
-        aggregate Item with crudish { name: string }
-        ${opts.repo ? "repository Items for Item { }" : ""}
+        aggregate Item has crudish { name: string }
+        ${opts.repo ? "" : ""}
       }
     }
     ${opts.apiFirst ? "" : api}
@@ -395,18 +391,10 @@ describe("scaffoldHandlers + scaffoldApi — crudish aggregates and repository-l
     });
   }
 
-  it("warns (never silently skips) a repository-less aggregate with a write surface", async () => {
-    const { errors, warnings } = await parseString(src({ repo: false }));
-    expect(errors).toEqual([]);
-    const w = warnings.filter((m) => m.includes("skip aggregate 'Item'"));
-    expect(w).toHaveLength(1);
-    expect(w[0]).toContain("repository Items for Item");
-  });
-
   it("skips a repository-less aggregate with no write surface in both macros", async () => {
     const plain = src({ repo: true })
-      .replace("aggregate Item with crudish { name: string }", "aggregate Item { name: string }")
-      .replace("repository Items for Item { }", "");
+      .replace("aggregate Item has crudish { name: string }", "aggregate Item { name: string }")
+      .replace("", "");
     const { errors, warnings } = await parseString(plain);
     expect(errors).toEqual([]);
     expect(warnings.filter((m) => m.includes("skip aggregate"))).toEqual([]);

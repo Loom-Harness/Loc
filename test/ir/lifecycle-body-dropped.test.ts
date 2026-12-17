@@ -37,7 +37,6 @@ system P {
       enum Priority { low  high }
       valueObject Cost { amount: decimal  currency: string }
 ${agg}
-      repository Orders for Order
     }
   }
   storage pg { type: postgres }
@@ -60,7 +59,6 @@ system P {
       enum Priority { low  high }
       valueObject Cost { amount: decimal  currency: string }
 ${agg}
-      repository Orders for Order
       policy { read Order requires true }
     }
   }

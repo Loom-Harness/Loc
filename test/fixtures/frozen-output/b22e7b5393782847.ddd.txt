@@ -3,16 +3,15 @@ system S {
   user { id: guid  role: string  permissions: string[] }
   subdomain Core {
     permissions { unmask }
-    context Main with scaffoldHandlers {
+    context Main has scaffoldHandlers {
       abstract aggregate ThingBase inheritanceUsing: sharedTable { note: string }
-      aggregate Thing extends ThingBase with crudish {
+      aggregate Thing extends ThingBase has crudish {
         label: string
         ssn: string mask unless currentUser.permissions.contains(permissions.unmask)
       }
-      repository Things for Thing { }
     }
   }
-  api MainApi with scaffoldApi(of: Core)
+  api MainApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource mainState { for: Main, kind: state, use: primary }
   deployable d { platform: python  contexts: [Main]  dataSources: [mainState]  serves: MainApi  port: 4000  auth: required }

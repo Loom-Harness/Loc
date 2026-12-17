@@ -28,8 +28,8 @@ system Ledgers {
   roles { auditor }
   user { id: string  role: string }
   subdomain Books {
-    context Accounts with scaffoldHandlers {
-      aggregate Ledger with crudish {
+    context Accounts has scaffoldHandlers {
+      aggregate Ledger has crudish {
         title: string
         amount: money mask unless currentUser.role == auditor
         flagged: bool mask unless currentUser.role == auditor
@@ -41,13 +41,12 @@ system Ledgers {
           score := n
         }
       }
-      repository Ledgers for Ledger { }
     }
   }
   storage db { type: postgres }
   resource ledgerState { for: Accounts, kind: state, use: db }
-  ui Web with scaffold(subdomains: [Books]) { ${frameworkLine} }
-  api BooksApi with scaffoldApi(of: Books)
+  ui Web has scaffold(subdomains: [Books]) { ${frameworkLine} }
+  api BooksApi has scaffoldApi(of: Books)
   deployable api { platform: node, contexts: [Accounts], dataSources: [ledgerState], serves: BooksApi, port: 3000, auth: required }
   deployable web { platform: web design: ${design}, targets: api, ui: Web, port: 3001 }
 }

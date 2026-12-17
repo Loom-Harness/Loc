@@ -8,7 +8,7 @@ system Gatekeeper {
   user { id: string  role: string }
 
   subdomain Ops {
-    context Work with scaffoldHandlers {
+    context Work has scaffoldHandlers {
       aggregate Job {
         title: string
         status: string
@@ -17,14 +17,13 @@ system Gatekeeper {
           status := "approved"
         }
       }
-      repository Jobs for Job { }
     }
   }
 
   storage primary { type: postgres }
   resource jobState { for: Work, kind: state, use: primary }
 
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has scaffoldApi(of: Ops)
 
   ui WebApp {
     api Ops: OpsApi

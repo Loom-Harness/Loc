@@ -20,7 +20,7 @@ import {
 const MODEL = `system Shop {
   subdomain Core {
     context Projects {
-      aggregate Project with crudish {
+      aggregate Project has crudish {
         name: string
         budget: int
         price: money?
@@ -28,11 +28,10 @@ const MODEL = `system Shop {
         derived display: string = name
         test "a project keeps its name" { let p = Project.create(name: "x", budget: 3)  expect(p.name).toBe("x") }
       }
-      repository Projects for Project { }
     }
   }
   test e2e "create a project" against api { let p = api.projects.create({ name: "A", budget: 2 })  let r = api.projects.getById(p)  expect(r.name).toBe("A") }
-  ui WebApp with scaffold(subdomains: [Core]) { }
+  ui WebApp has scaffold(subdomains: [Core]) { }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
   deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000 }

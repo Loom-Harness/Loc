@@ -58,29 +58,27 @@ system PolicyDocument {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Main with scaffoldHandlers {
+    context Main has scaffoldHandlers {
       // The tenant floor on a document-shaped aggregate.
-      aggregate Thing shape: document, with crudish, tenantOwned {
+      aggregate Thing shape: document, is tenantOwned has crudish {
         label: string
         amount: int = 0
       }
       // The deny carve-out on a document-shaped aggregate — invisible to
       // every caller, mutations 404.
-      aggregate Note shape: document, with crudish, tenantOwned {
+      aggregate Note shape: document, is tenantOwned has crudish {
         body: string
       }
 
-      repository Things for Thing { }
       // The floor must be AND-ed into the author's own `where`, not only
       // into the auto-`findAll`.
       criterion ThingsByLabel(l: string) of Thing = this.label == l
       // PAGED: a non-relational repository serves a criterion read through the
       // synthesised paged find; an unpaged `run` has no repository method there.
       queryHandler ListThingsByLabel(l: string): Thing paged {
-        let r = Things.all(ThingsByLabel(l))
+        let r = Thing.all(ThingsByLabel(l))
         return r
       }
-      repository Notes for Note { }
 
       policy {
         allow local on Thing
@@ -89,18 +87,16 @@ system PolicyDocument {
     }
     // The registry lives in its own context so its state resource is separate
     // from the document-shaped subject's.
-    context Registry with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Registry has scaffoldHandlers {
+      aggregate Org is tenantRegistry has crudish {
         name: string
-        implements tenantRegistry
       }
-      repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.role == admin }
     }
   }
 
-  api MainApi with scaffoldApi(of: Core) {
+  api MainApi has scaffoldApi(of: Core) {
     route GET "/things/by_label/{l}" -> Main.ListThingsByLabel
   }
   storage primary { type: postgres }

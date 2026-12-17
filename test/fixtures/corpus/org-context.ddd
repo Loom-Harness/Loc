@@ -31,8 +31,8 @@ system OrgContext {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Books with scaffoldHandlers {
-      aggregate Account with tenantOwned, crudish {
+    context Books has scaffoldHandlers {
+      aggregate Account is tenantOwned has crudish {
         label: string
         scope: string?
         // Records the operating org the call ran under, on the wire.
@@ -40,10 +40,9 @@ system OrgContext {
           scope := organizationContext.org
         }
       }
-      aggregate Org with crudish {
+      aggregate Org is tenantRegistry has crudish {
         name: string
         steward: string?
-        implements tenantRegistry
       }
       policy {
         allow crossTenant read on Org as o where o.steward == currentUser.tenantId
@@ -51,17 +50,15 @@ system OrgContext {
 
       // The steward rule lets a caller operate in an org other than its home
       // org, so the system records each such switch (`x-access-reason`).
-      aggregate AccessRecord with tenantOwned, accessRecord { }
+      aggregate AccessRecord is tenantOwned, accessRecord { }
       policy { read AccessRecord requires currentUser.role == admin }
 
-      repository Accounts for Account { }
-      repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.role == admin }
     }
   }
 
-  api BooksApi with scaffoldApi(of: Core)
+  api BooksApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {

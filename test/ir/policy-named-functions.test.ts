@@ -28,7 +28,6 @@ const system = (body: string) => `
             status := OrderStatus.Approved
           }
         }
-        repository Orders for Order { }
       }
     }
     storage s { type: postgres }

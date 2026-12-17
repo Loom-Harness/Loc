@@ -1,7 +1,7 @@
 // An `observe` body appends a row with `X.create(…)`: the row is built by its
 // aggregate's factory and written on the observed save's transaction, after
 // the observed write.  Only an aggregate that refuses every update and delete
-// (`with appendOnly`) takes an appended row.
+// (`is appendOnly`) takes an appended row.
 //
 //   - a quantity change appends one ledger row carrying the order's title and
 //     new quantity (named arguments); a rename holds the guard back, so it
@@ -14,29 +14,27 @@
 //     (409) is written after the order's UPDATE, and both roll back.
 system ObserveAppendSys {
   subdomain Shop {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       error Locked { }
 
-      aggregate Ledger with appendOnly {
+      aggregate Ledger is appendOnly {
         note: string
         qty: int
         invariant qty >= 0
         unique (note)
         create(note: string, qty: int) { }
       }
-      repository Ledgers for Ledger { }
 
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         title: string
         qty: int
         precondition onUpdate, onDelete persisted.title != "locked" else Locked
         observe onUpdate when qty != persisted.qty { Ledger.create(note: title, qty: qty) }
         observe onDelete { Ledger.create(title, 0) }
       }
-      repository Orders for Order { }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi has scaffoldApi(of: Shop) {
     httpStatus Locked -> 409
   }
   storage pg { type: postgres }

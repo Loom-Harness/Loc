@@ -41,12 +41,11 @@ const PAGE_OF: Record<string, RegExp> = {
 const SYSTEM = (framework: string, body: string): string => `
 system S {
   subdomain D {
-    context C with scaffoldHandlers {
-      aggregate A with crudish { name: string  price: money }
-      repository As for A { }
+    context C has scaffoldHandlers {
+      aggregate A has crudish { name: string  price: money }
     }
   }
-  api Api with scaffoldApi(of: D)
+  api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui W {
@@ -105,8 +104,8 @@ describe("money intrinsics render in a page body on every JS frontend", () => {
     // The import is conditional, so a money-free page stays byte-identical.
     const files = await generateSystemFiles(`
       system S2 {
-        subdomain D { context C with scaffoldHandlers { aggregate A with crudish { name: string } repository As for A { } } }
-        api Api with scaffoldApi(of: D)
+        subdomain D { context C has scaffoldHandlers { aggregate A has crudish { name: string } } }
+        api Api has scaffoldApi(of: D)
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
         ui W {
@@ -146,12 +145,11 @@ function decimalImportLines(src: string): string[] {
 const MONEY_FORM_SYSTEM = (framework: string): string => `
 system MF {
   subdomain D {
-    context C with scaffoldHandlers {
-      aggregate A with crudish { name: string  price: money  derived display: string = name }
-      repository As for A { }
+    context C has scaffoldHandlers {
+      aggregate A has crudish { name: string  price: money  derived display: string = name }
     }
   }
-  api Api with scaffoldApi(of: D)
+  api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui W {
@@ -230,17 +228,16 @@ describe("the FormState alias rides a type-only import specifier (M-T1.23)", () 
     const files = await generateSystemFiles(`
       system OF {
         subdomain D {
-          context C with scaffoldHandlers {
-            aggregate A with crudish {
+          context C has scaffoldHandlers {
+            aggregate A has crudish {
               name: string
               price: money
               derived display: string = name
               operation reprice(price: money) { }
             }
-            repository As for A { }
           }
         }
-        api Api with scaffoldApi(of: D)
+        api Api has scaffoldApi(of: D)
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
         ui W {
@@ -272,12 +269,11 @@ describe("a React component brings its own `Decimal` into scope (M-T1.23)", () =
     const files = await generateSystemFiles(`
       system CM {
         subdomain D {
-          context C with scaffoldHandlers {
-            aggregate A with crudish { name: string  price: money  derived display: string = name }
-            repository As for A { }
+          context C has scaffoldHandlers {
+            aggregate A has crudish { name: string  price: money  derived display: string = name }
           }
         }
-        api Api with scaffoldApi(of: D)
+        api Api has scaffoldApi(of: D)
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
         ui W {
@@ -318,17 +314,16 @@ describe("the Svelte api module exports the dual FormState/Payload aliases (M-T1
   const MONEY_SYSTEM = `
     system SM {
       subdomain D {
-        context C with scaffoldHandlers {
-          aggregate A with crudish {
+        context C has scaffoldHandlers {
+          aggregate A has crudish {
             name: string
             price: money
             derived display: string = name
             operation reprice(price: money) { }
           }
-          repository As for A { }
         }
       }
-      api Api with scaffoldApi(of: D)
+      api Api has scaffoldApi(of: D)
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
       ui W { framework: svelte  api C: Api  page P { route: "/p" body: CreateForm(of: A) } }
@@ -355,12 +350,11 @@ describe("the Svelte api module exports the dual FormState/Payload aliases (M-T1
     const files = await generateSystemFiles(`
       system SN {
         subdomain D {
-          context C with scaffoldHandlers {
-            aggregate B with crudish { name: string  derived display: string = name }
-            repository Bs for B { }
+          context C has scaffoldHandlers {
+            aggregate B has crudish { name: string  derived display: string = name }
           }
         }
-        api Api with scaffoldApi(of: D)
+        api Api has scaffoldApi(of: D)
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
         ui W { framework: svelte  api C: Api  page P { route: "/p" body: CreateForm(of: B) } }

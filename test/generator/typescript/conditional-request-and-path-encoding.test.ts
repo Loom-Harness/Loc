@@ -28,13 +28,12 @@ const emit = generateSystemFiles;
 const SRC = (caps: string) => `
 system Acme {
   subdomain Core {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish${caps} { code: string  status: string }
-      repository Orders for Order { }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish${caps} { code: string  status: string }
     }
   }
-  api OrdersApi with scaffoldApi(of: Core)
-  ui Console with scaffold(aggregates: [Order]) {
+  api OrdersApi has scaffoldApi(of: Core)
+  ui Console has scaffold(aggregates: [Order]) {
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
@@ -59,7 +58,7 @@ system Acme {
 const ES_SRC = `
 system Ledger {
   subdomain Core {
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       event Renamed { account: Account id, code: string }
       aggregate Account persistedAs: eventLog {
         code: string
@@ -67,10 +66,9 @@ system Ledger {
         operation rename(newCode: string) { emit Renamed { account: id, code: newCode } }
         apply(e: Renamed) { code := e.code }
       }
-      repository Accounts for Account { }
     }
   }
-  api AccountsApi with scaffoldApi(of: Core)
+  api AccountsApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: primary }
   deployable api {
@@ -91,7 +89,7 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
 
 describe("conditional requests — ETag out, If-Match in", () => {
   it("a versioned aggregate's by-id read publishes the tag the write expects back", async () => {
-    const files = await emit(SRC(", versioned"));
+    const files = await emit(SRC(" is versioned"));
     const routes = fileEndingWith(files, "-api/routes.ts");
     const dispatch = fileEndingWith(files, "/dispatch.ts");
     // The read hands the client a tag...
@@ -110,7 +108,7 @@ describe("conditional requests — ETag out, If-Match in", () => {
   });
 
   it("parseIfMatch accepts the RFC forms and rejects the rest with a 400", async () => {
-    const files = await emit(SRC(", versioned"));
+    const files = await emit(SRC(" is versioned"));
     const problem = fileEndingWith(files, "platform/problem-details.ts");
     expect(problem).toContain("export function versionETag(version: number): string {");
     expect(problem).toContain('return `"${version}"`;');

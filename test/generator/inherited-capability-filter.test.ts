@@ -26,17 +26,15 @@ function model(platform: string, layout: Layout, extra = ""): string {
 system Fleets {
   subdomain D {
     context Fleet {
-      abstract aggregate Vehicle inheritanceUsing: ${layout} with softDeletable {
+      abstract aggregate Vehicle inheritanceUsing: ${layout} is softDeletable {
         name: string
         plate: string
         unique (plate)
       }
       aggregate Car extends Vehicle { seats: int }
       aggregate Truck extends Vehicle { payload: int }
-      repository Cars for Car
-      repository Trucks for Truck
       queryHandler PlateAll(plate: string): Truck {
-        let t = Trucks.getBy(plate: plate) ignoring softDeletable
+        let t = Truck.getBy(plate: plate) ignoring softDeletable
         return t
       }
       ${extra}

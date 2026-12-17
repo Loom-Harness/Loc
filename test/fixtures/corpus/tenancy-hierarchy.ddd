@@ -4,7 +4,7 @@
 // proves the tenant floor on its own); this fixture proves a `parent` field on
 // the registry carries no access meaning: the registry is flat.
 //
-//   - `Org implements tenantRegistry`; its `parent` is an ordinary field.
+//   - `Org is tenantRegistry`; its `parent` is an ordinary field.
 //     `signUpChild` is the signUp-style create factory (load the parent via
 //     repo-let → create the child with its `parent` field), compiled +
 //     exercised through every backend's workflow emitter.
@@ -25,60 +25,54 @@ system TenantHierarchy {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Books with scaffoldHandlers {
+    context Books has scaffoldHandlers {
       // The own-org floor (no rule) — a parent org never sees a child's rows.
-      aggregate Account with tenantOwned, crudish {
+      aggregate Account is tenantOwned has crudish {
         label: string
         amount: int
         operation touch() { amount := amount + 1 }
       }
       // The own-org floor (no rule).
-      aggregate Entry with tenantOwned, crudish {
+      aggregate Entry is tenantOwned has crudish {
         label: string
       }
       // `allow local` — the floor, spelled out.
-      aggregate Memo with tenantOwned, crudish {
+      aggregate Memo is tenantOwned has crudish {
         label: string
       }
       // deny write — readable, never mutated.
-      aggregate Note with tenantOwned, crudish {
+      aggregate Note is tenantOwned has crudish {
         label: string
         hits: int
         operation touch() { hits := hits + 1 }
       }
       // The tenant registry; `parent` is an ordinary optional field.
-      aggregate Org with crudish {
+      aggregate Org is tenantRegistry has crudish {
         name: string
         parent: Org id?
-        implements tenantRegistry
       }
-      repository Accounts for Account { }
-      repository Entries for Entry { }
-      repository Memos for Memo { }
-      repository Notes for Note { }
       criterion AnyAccount of Account = amount >= 0
       criterion AnyNote of Note = hits >= 0
       // Bulk mutation over every row the caller can READ.
       workflow touchAccounts {
         create() {
-          let rows = Accounts.all(AnyAccount, sort: [label asc], page: { offset: 0, limit: 100 })
+          let rows = Account.all(AnyAccount, sort: [label asc], page: { offset: 0, limit: 100 })
           for a in rows { a.touch() }
         }
       }
       workflow touchNotes transactional {
         create() {
-          let rows = Notes.all(AnyNote, page: { offset: 0, limit: 100 })
+          let rows = Note.all(AnyNote, page: { offset: 0, limit: 100 })
           for n in rows { n.touch() }
         }
       }
-      repository Orgs for Org { }
       // The child-signup create factory: load the parent via repo-let, then
       // create the child with its `parent` field and a name derived off the
       // parent's.  Compiled + emitted on every backend (structural leg of the
       // signUp-style create factory).
       workflow signUpChild {
         create(nm: string, seg: string, par: Org id) {
-          let loaded = Orgs.get(par)
+          let loaded = Org.get(par)
           let child = Org.create(name: loaded.name + "." + seg + "." + nm, parent: par)
         }
       }
@@ -91,7 +85,7 @@ system TenantHierarchy {
     }
   }
 
-  api BooksApi with scaffoldApi(of: Core)
+  api BooksApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {

@@ -40,12 +40,11 @@ system P {
   user { role: string }
   ${opts.authBlock ? `auth { oidc { issuer: "https://idp.example.com"  clientId: "app" } }` : ""}
   subdomain D {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
 ${opts.agg ?? AGG}
-      repository Docs for Doc { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A ${opts.depAuth ? "auth: required" : ""} port: 3000 }
@@ -91,13 +90,12 @@ system P {
   roles { editor }
   user { role: string }
   subdomain D {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Doc { title: string }
-      repository Docs for Doc
       policy { read Doc requires currentUser.role == editor }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }

@@ -28,7 +28,6 @@ const ONE = `
 system Alpha {
   subdomain S { context Ops {
     aggregate Job { name: string }
-    repository Jobs for Job { }
   } }
 }`;
 
@@ -37,7 +36,6 @@ const TWO = `${ONE}
 system Beta {
   subdomain T { context Other {
     aggregate Task { title: string }
-    repository Tasks for Task { }
   } }
 }`;
 

@@ -25,21 +25,20 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers, scaffoldPaged(of: OrdersByFlag) {
+    context Ordering has scaffoldHandlers, scaffoldPaged(of: OrdersByFlag) {
       aggregate Order {
         code: string
         flagged: bool
         operation mark(wanted: bool) { flagged := wanted }
       }
-      repository Orders for Order
       criterion OrdersByFlag(f: bool) of Order = this.flagged == f
       queryHandler CountFlagged(wanted: bool): int {
-        let all = Orders.all(OrdersByFlag(wanted))
+        let all = Order.all(OrdersByFlag(wanted))
         return all.count()
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales), scaffoldPagedApi(of: OrdersByFlag) {
+  api SalesApi has scaffoldApi(of: Sales), scaffoldPagedApi(of: OrdersByFlag) {
     route GET "/orders/flagged/{wanted}" -> Ordering.CountFlagged
   }
   storage pg { type: postgres }

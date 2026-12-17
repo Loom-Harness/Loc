@@ -16,11 +16,11 @@ system CacheById {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
       aggregate Org {
         name: string
       }
-      aggregate Item with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Item is tenantOwned, softDeletable has crudish(updateOnly: true), softDelete {
         name: string
         cost: int mask unless currentUser.role == manager
         create(name: string, cost: int) {
@@ -31,13 +31,12 @@ system CacheById {
           name := to
         }
       }
-      aggregate Note with tenantOwned, auditable, crudish {
+      aggregate Note is tenantOwned, auditable has crudish {
         body: string
       }
-      repository Items for Item
       workflow relabel {
         create(item: Item id, to: string) {
-          let i = Items.get(item)
+          let i = Item.get(item)
           i.rename(to)
         }
       }
@@ -47,11 +46,11 @@ system CacheById {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Core)
+  api CatalogApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   storage hot { type: inMemory }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  resource catalogCache { for: Catalog, kind: cache, use: hot, ttl: 300 }
+  resource catalogCache { for: Catalog, kind: cache, use: hot, ttl: 5m }
   deployable d {
     platform: python
     contexts: [Catalog]

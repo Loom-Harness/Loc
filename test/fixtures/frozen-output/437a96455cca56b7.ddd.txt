@@ -7,15 +7,14 @@ system Banking {
         currency: string
         invariant amount >= 0
       }
-      aggregate Account with crudish {
+      aggregate Account has crudish {
         holder: string
         balance: Cost
       }
-      repository Accounts for Account { }
       criterion AccountsByHolder(holder: string) of Account = this.holder == holder
       domainService Registration {
         operation isEmailAvailable(holder: string): bool {
-          return Accounts.find(AccountsByHolder(holder)) == null
+          return Account.find(AccountsByHolder(holder)) == null
         }
       }
       domainService FeeQuote {

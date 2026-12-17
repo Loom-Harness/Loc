@@ -15,24 +15,22 @@
 // The block ends with the row still there, so the probe has something to write.
 system ConcurrencyTwoWritersSystem {
   subdomain Docs {
-    context Docs with scaffoldHandlers {
-      aggregate Doc with crudish {
+    context Docs has scaffoldHandlers {
+      aggregate Doc has crudish {
         title: string
 
         operation rename(t: string) { title := t }
         operation retitle(t: string): string { title := t  return title }
       }
-      repository DocRepo for Doc { }
 
-      aggregate Memo shape: document with crudish {
+      aggregate Memo shape: document has crudish {
         body: string
 
         operation rewrite(b: string) { body := b }
       }
-      repository MemoRepo for Memo { }
     }
   }
-  api DocsApi with scaffoldApi(of: Docs)
+  api DocsApi has scaffoldApi(of: Docs)
   storage pg { type: postgres }
   resource docsState { for: Docs, kind: state, use: pg }
   deployable d {

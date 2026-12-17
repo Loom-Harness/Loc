@@ -31,18 +31,17 @@ function model(gate: string, reads = true, enforcement = ""): string {
     ${enforcement}oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
   }
   subdomain S {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket {
         open: bool
         operation close() { ${gate}open := false }
       }
-      repository Tickets for Ticket { }
       ${reads ? "policy { read Ticket requires true }" : ""}
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: S)
+  api SupportApi has scaffoldApi(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
 `;

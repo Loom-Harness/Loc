@@ -32,18 +32,17 @@ const sys = (statusField: string, op: string) => `
     user { id: string  role: string  permissions: string[] }
     subdomain Claims {
       permissions { claimsApprove }
-      context Core with scaffoldHandlers {
+      context Core has scaffoldHandlers {
         enum ClaimStatus { Submitted, UnderReview, Approved, Denied }
-        aggregate Claim with crudish {
+        aggregate Claim has crudish {
           ${statusField}
           description: string
           derived display: string = description
           ${op}
         }
-        repository Claims for Claim { }
       }
     }
-    api ClaimsApi with scaffoldApi(of: Claims)
+    api ClaimsApi has scaffoldApi(of: Claims)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
     deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: ClaimsApi  port: 3000  auth: required }
@@ -136,7 +135,7 @@ describe("loom.update-gate-suggestion", () => {
     roles { admin }
     user { id: string  role: string }
     subdomain Claims {
-      context Core with scaffoldHandlers {
+      context Core has scaffoldHandlers {
         enum ClaimStatus { Submitted, UnderReview, Approved, Denied }
         aggregate Claim {
           status: ClaimStatus
@@ -151,10 +150,9 @@ describe("loom.update-gate-suggestion", () => {
             status := Approved
           }
         }
-        repository Claims for Claim { }
       }
     }
-    api ClaimsApi with scaffoldApi(of: Claims)
+    api ClaimsApi has scaffoldApi(of: Claims)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
     deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: ClaimsApi  port: 3000  auth: required }
@@ -195,19 +193,18 @@ describe("loom.update-gate-suggestion", () => {
 const helpdesk = (statusField: string, extra = "") => `
   system Helpdesk {
     subdomain Support {
-      context Core with scaffoldHandlers {
+      context Core has scaffoldHandlers {
         enum TicketStatus { New, Open, Resolved, Closed }
-        aggregate Ticket with crudish {
+        aggregate Ticket has crudish {
           title: string
           ${statusField}
           operation resolve() when status == Open { status := Resolved }
           operation close() when status == Resolved { status := Closed }
           ${extra}
         }
-        repository Tickets for Ticket { }
       }
     }
-    api HelpdeskApi with scaffoldApi(of: Support)
+    api HelpdeskApi has scaffoldApi(of: Support)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
     deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: HelpdeskApi  port: 3000 }

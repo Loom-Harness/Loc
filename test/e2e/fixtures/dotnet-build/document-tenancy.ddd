@@ -21,7 +21,7 @@ system DotnetDocTenancy {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Books with scaffoldHandlers {
+    context Books has scaffoldHandlers {
       // The tenant floor on reads, and a `deny write` carve-out on both twins:
       // the narrowed write scope is what makes `GetByIdForWriteAsync` exist,
       // so the document repository has to implement it (CS0535 otherwise).
@@ -36,7 +36,7 @@ system DotnetDocTenancy {
       // blob and the floor must run in-app.  `crudish` gives it
       // the update/destroy command loads, which is what actually reaches the
       // write-scope seam.
-      aggregate Note shape: document, with tenantOwned, crudish {
+      aggregate Note shape: document, is tenantOwned has crudish {
         title: string
         body: string
         contains tags: Tag[]
@@ -45,31 +45,27 @@ system DotnetDocTenancy {
       }
 
       // The RELATIONAL control — identical capability + policy, real columns.
-      aggregate Ledger with tenantOwned, crudish {
+      aggregate Ledger is tenantOwned has crudish {
         label: string
         amount: int
       }
 
       // The tenant registry, opted into the tree.
-      aggregate Org with crudish {
+      aggregate Org is tenantRegistry has crudish {
         name: string
-        implements tenantRegistry
       }
 
-      repository Notes for Note { }
       // A named find on the document aggregate: the capability predicate has
       // to narrow the rehydrated set BEFORE the author's own `where` runs,
       // not just on the auto `findAll`.
       criterion NotesByTitle(t: string) of Note = this.title == t
-      repository Ledgers for Ledger { }
       criterion LedgersByLabel(l: string) of Ledger = this.label == l
-      repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.role == admin }
     }
   }
 
-  api BooksApi with scaffoldApi(of: Core)
+  api BooksApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
   deployable api {

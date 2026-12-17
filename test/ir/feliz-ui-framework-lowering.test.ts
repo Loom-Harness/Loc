@@ -17,12 +17,11 @@ import { parseValid } from "../_helpers/index.js";
 const SRC = `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Customer { name: string }
-      repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   ui WebApp {
     api Sales: SalesApi

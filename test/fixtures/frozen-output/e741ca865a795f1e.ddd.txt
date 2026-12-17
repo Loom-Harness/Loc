@@ -41,16 +41,16 @@ system InheritanceReadRestrictions {
   tenancy by user.tenantId of Organization
 
   subdomain Fleet {
-    context Fleet with scaffoldHandlers, scaffoldGet(of: ByPlate), scaffoldGet(of: ByName) {
+    context Fleet has scaffoldHandlers, scaffoldGet(of: ByPlate), scaffoldGet(of: ByName) {
       // ── TPH: one shared `vehicles` table, discriminated by `kind` ────────
-      abstract aggregate Vehicle inheritanceUsing: sharedTable with tenantOwned {
+      abstract aggregate Vehicle inheritanceUsing: sharedTable is tenantOwned {
         plate: string
       }
 
       // The restricted subtype.  `softDelete` owns the destroy, so `crudish`
       // drops to `updateOnly` and the create is author-declared (the shape
       // `tph-crossings.ddd` uses, for the same reason).
-      aggregate Car extends Vehicle with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Car extends Vehicle is tenantOwned, softDeletable has crudish(updateOnly: true), softDelete {
         seats: int
         // A filter over a column only Car has.  On the shared table `seats` is
         // NULL on every Truck row, so an unguarded predicate empties Truck too.
@@ -62,16 +62,15 @@ system InheritanceReadRestrictions {
       }
 
       // The control: same table, no capability, no filter of its own.
-      aggregate Truck extends Vehicle with tenantOwned, crudish {
+      aggregate Truck extends Vehicle is tenantOwned has crudish {
         payloadKg: int = 0
       }
 
-      repository Cars for Car { }
       // No clause: every conjunct (kind, seats, not-deleted, tenant).
       criterion ByPlate(p: string) of Car = this.plate == p
       // Drops ONLY the not-deleted conjunct.
       queryHandler GetCarByPlateAll(p: string): Car {
-        if let x = Cars.find(ByPlate(p)) ignoring softDeletable {
+        if let x = Car.find(ByPlate(p)) ignoring softDeletable {
           return x
         } else {
           notFound "not_found"
@@ -80,50 +79,47 @@ system InheritanceReadRestrictions {
       // Drops ONLY the tenant conjunct.  Deliberate for this fixture: it is
       // the one surface where tenant `globex` must SEE acme's row.
       queryHandler GetCarByPlateAnyTenant(p: string): Car {
-        if let x = Cars.find(ByPlate(p)) ignoring tenantOwned {
+        if let x = Car.find(ByPlate(p)) ignoring tenantOwned {
           return x
         } else {
           notFound "not_found"
         }
       }
-      repository Trucks for Truck { }
 
       // ── TPC: one table per concrete, per-concrete ids ─────────────────────
-      abstract aggregate Crew inheritanceUsing: ownTable with tenantOwned {
+      abstract aggregate Crew inheritanceUsing: ownTable is tenantOwned {
         name: string
       }
-      aggregate Driver extends Crew inheritanceUsing: ownTable with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Driver extends Crew inheritanceUsing: ownTable is tenantOwned, softDeletable has crudish(updateOnly: true), softDelete {
         licence: string
         create(name: string, licence: string) {
           name := name
           licence := licence
         }
       }
-      aggregate Dispatcher extends Crew inheritanceUsing: ownTable with tenantOwned, crudish {
+      aggregate Dispatcher extends Crew inheritanceUsing: ownTable is tenantOwned has crudish {
         desk: int = 0
       }
-      repository Drivers for Driver { }
       criterion ByName(n: string) of Driver = this.name == n
       queryHandler GetDriverByNameAll(n: string): Driver {
-        if let x = Drivers.find(ByName(n)) ignoring softDeletable {
+        if let x = Driver.find(ByName(n)) ignoring softDeletable {
           return x
         } else {
           notFound "not_found"
         }
       }
-      repository Dispatchers for Dispatcher { }
     }
 
     // The tenant registry only has to exist for `tenancy … of Organization`;
     // it serves no route, so the fixture's surface stays the hierarchy's.
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       aggregate Organization {
         name: string
       }
     }
   }
 
-  api FleetApi with scaffoldApi(of: Fleet), scaffoldGetApi(of: ByPlate), scaffoldGetApi(of: ByName) {
+  api FleetApi has scaffoldApi(of: Fleet), scaffoldGetApi(of: ByPlate), scaffoldGetApi(of: ByName) {
     route GET "/cars/by_plate_all" -> Fleet.GetCarByPlateAll
     route GET "/cars/by_plate_any_tenant" -> Fleet.GetCarByPlateAnyTenant
     route GET "/drivers/by_name_all" -> Fleet.GetDriverByNameAll

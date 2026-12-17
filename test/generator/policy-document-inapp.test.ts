@@ -37,35 +37,31 @@ const system = (platform: string) => `
     user { id: guid  role: string  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Thing shape: document, with crudish, tenantOwned {
+      context C has scaffoldHandlers {
+        aggregate Thing shape: document has crudish, is tenantOwned {
           label: string
           amount: int = 0
         }
-        aggregate Note shape: document, with crudish, tenantOwned {
+        aggregate Note shape: document has crudish, is tenantOwned {
           body: string
         }
-        repository Things for Thing
         criterion Labelled(l: string) of Thing = this.label == l
         queryHandler GetLabelled(l: string): Thing {
-          if let t = Things.find(Labelled(l)) { return t } else { notFound }
+          if let t = Thing.find(Labelled(l)) { return t } else { notFound }
         }
-        repository Notes for Note
         policy {
           allow local on Thing
           deny on Note
         }
       }
-      context R with scaffoldHandlers {
-        aggregate Org with crudish {
+      context R has scaffoldHandlers {
+        aggregate Org is tenantRegistry has crudish {
           name: string
-          implements tenantRegistry
         }
-        repository Orgs for Org
         policy { write Org requires currentUser.role == admin }
       }
     }
-    api DocApi with scaffoldApi(of: S) { route GET "/things/labelled" -> C.GetLabelled }
+    api DocApi has scaffoldApi(of: S) { route GET "/things/labelled" -> C.GetLabelled }
     storage primarySql { type: postgres }
     resource cState { for: C, kind: state, use: primarySql }
     resource rState { for: R, kind: state, use: primarySql }

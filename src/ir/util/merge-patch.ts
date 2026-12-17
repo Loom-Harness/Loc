@@ -4,7 +4,7 @@
 //
 // An aggregate's `update` operation whose body does nothing but assign each
 // parameter to the same-named field (`update(title, note) { title := title
-// note := note }` — what `with crudish` synthesises) is a request to SET
+// note := note }` — what `has crudish` synthesises) is a request to SET
 // fields, so its body follows RFC 7396 on every backend:
 //
 //   - a key the body leaves out keeps the stored value;

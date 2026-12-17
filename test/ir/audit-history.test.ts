@@ -33,7 +33,7 @@ const SRC = `system S {
   subdomain M {
     permissions { unmask }
     context C {
-      aggregate Employee audited with versioned {
+      aggregate Employee audited is versioned {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
         ssn: string secret
@@ -48,10 +48,9 @@ const SRC = `system S {
         }
         operation rename(name: string) { name := name }
       }
-      repository Employees for Employee
       criterion EmployeesByName(name: string) of Employee = this.name == name
 
-      aggregate Plain with crudish {
+      aggregate Plain has crudish {
         code: string
       }
     }

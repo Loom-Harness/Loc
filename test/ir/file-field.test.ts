@@ -20,16 +20,15 @@ function fileSystem(opts: { objectStore: boolean }): string {
   return `
 system Uploads {
   subdomain Media {
-    context Docs with scaffoldHandlers {
+    context Docs has scaffoldHandlers {
       aggregate Attachment {
         title: string
         blob: File
         thumbnail: File?
       }
-      repository Attachments for Attachment { }
     }
   }
-  api DocsApi with scaffoldApi(of: Media)
+  api DocsApi has scaffoldApi(of: Media)
   storage pg { type: postgres }
   storage uploads { type: localDisk }
   resource docsState { for: Docs, kind: state, use: pg }
@@ -64,7 +63,6 @@ describe("File primitive — parsing", () => {
         aggregate Doc {
           file: string
         }
-        repository Docs for Doc { }
       }
     `),
     ).toEqual([]);

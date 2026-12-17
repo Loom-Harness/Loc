@@ -3,26 +3,23 @@
 // finds its parent; it is saved once, not again at the exit.
 system WorkflowParentFirst {
   subdomain Fanout {
-    context Fanout with scaffoldHandlers {
-      aggregate Batch with crudish {
+    context Fanout has scaffoldHandlers {
+      aggregate Batch has crudish {
         name: string
       }
-      aggregate Seed with crudish {
+      aggregate Seed has crudish {
         label: string
       }
-      aggregate Line with crudish {
+      aggregate Line has crudish {
         batch: Batch id
         label: string
       }
-      repository Batches for Batch { }
-      repository Seeds for Seed { }
-      repository Lines for Line { }
       criterion AnySeed of Seed = label != ""
 
       workflow fanOut {
         create(name: string) {
           let b = Batch.create(name: name)
-          let rows = Seeds.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
+          let rows = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
           for s in rows {
             let l = Line.create(batch: b.id, label: s.label)
           }
@@ -31,7 +28,7 @@ system WorkflowParentFirst {
     }
   }
 
-  api FanoutApi with scaffoldApi(of: Fanout)
+  api FanoutApi has scaffoldApi(of: Fanout)
   storage pg { type: postgres }
   resource fanoutState { for: Fanout, kind: state, use: pg }
   deployable d {

@@ -8,7 +8,7 @@ have Loom implicitly attach the `tenantOwned` capability, injecting
 
 **Decision.** **No silent default.** An unmarked aggregate under a `tenancy by`
 system is **unscoped**; a **lint** flags it and suggests the explicit marker
-(`with tenantOwned` or `crossTenant`). Fields only ever come from an explicit,
+(`is tenantOwned` or `crossTenant`). Fields only ever come from an explicit,
 unfoldable capability. The lint's **severity is the fail-open/fail-closed knob**:
 **error** (recommended — the common case is tenant data, so the unmarked fallback
 is the dangerous one) gives fail-closed without magic; **warning** is fail-open.

@@ -1,19 +1,18 @@
 
 system Shop {
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       valueObject LineItem { sku: string  qty: int }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         reference: string
         items: LineItem[]
       }
-      repository Orders for Order { }
     }
   }
   storage db { type: postgres }
   resource ordState { for: Ordering, kind: state, use: db }
-  ui WebApp with scaffold(subdomains: [Sales]) { framework: angular, api Shop: ShopApi }
+  ui WebApp has scaffold(subdomains: [Sales]) { framework: angular, api Shop: ShopApi }
   deployable api { platform: node contexts: [Ordering] dataSources: [ordState] serves: ShopApi port: 3000 }
   deployable web { platform: web targets: api ui: WebApp { Shop: api } port: 3005 design: spartanNg }
 }

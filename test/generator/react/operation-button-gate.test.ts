@@ -32,8 +32,8 @@ system Helpdesk {
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
   }
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation confirm() {
@@ -44,10 +44,9 @@ system Helpdesk {
         }
         derived display: string = customerId
       }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {
@@ -58,7 +57,7 @@ system Helpdesk {
     port: 8080
     auth: required
   }
-  ui WebApp with scaffold(aggregates: [Order]) {
+  ui WebApp has scaffold(aggregates: [Order]) {
     api Sales: SalesApi
     page OrderConsole {
       route: "/console/:id"
@@ -168,22 +167,21 @@ system Helpdesk {
   user { id: string role: string }
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation confirm() { requires currentUser.role == manager }
         operation cancel() { }
         derived display: string = customerId
       }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 8080 auth: required }
-  ui WebApp with scaffold(aggregates: [Order]) {
+  ui WebApp has scaffold(aggregates: [Order]) {
     api Sales: SalesApi
     component OrderActions(order: Order) {
       body: Toolbar { Action { order.confirm }, Action { order.cancel } }

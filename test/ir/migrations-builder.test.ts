@@ -49,8 +49,6 @@ system Shop {
       aggregate Customer {
         name: string
       }
-      repository Orders for Order { }
-      repository Customers for Customer { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -85,7 +83,6 @@ describe("schemaFromModule", () => {
         subdomain S {
           context C {
             aggregate Order { total: int }
-            repository Orders for Order { }
             event OrderPlaced { order: Order id, at: datetime }
             channel L { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
             workflow Fulfillment {
@@ -128,7 +125,6 @@ describe("schemaFromModule", () => {
         subdomain Cost {
           context Cost {
             aggregate Invoice { subtotal: money }
-            repository Invoices for Invoice { }
           }
         }
         deployable api { platform: node, contexts: [Cost], port: 3000, serves: none
@@ -168,11 +164,9 @@ describe("schemaFromModule", () => {
         subdomain Sales {
           context Orders {
             aggregate Order { customerId: string }
-            repository Orders for Order { }
           }
           context Shipping {
             aggregate Shipment { orderRef: Orders.Order id }
-            repository Shipments for Shipment { }
           }
         }
         deployable api { platform: node, contexts: [Orders, Shipping], port: 3000, serves: none
@@ -738,8 +732,6 @@ system Shop {
         amount: int
         currency: string
       }
-      repository Orders for ${aggName} { }
-      repository Tags for Tag { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -829,13 +821,11 @@ system Shop {
   subdomain Sales {
     context Orders {
       aggregate ${aggName} { total: int }
-      repository Orders for ${aggName} { }
     }
   }
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment { parcels: Orders.${aggName} id[] }
-      repository Shipments for Shipment { }
     }
   }
   deployable sales { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -912,7 +902,6 @@ system Shop {
   subdomain Sales {
     context Orders {
       aggregate Order { quantity: int }
-      repository Orders for Order { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -969,7 +958,6 @@ system Reg {
       aggregate Customer extends Party {
         creditCap: int
       }
-      repository Customers for Customer { }
     }
   }
   deployable api { platform: node, contexts: [Parties], port: 3000, serves: none
@@ -1075,9 +1063,8 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
 
   // A context body with an event-sourced (`_events`) and a correlation-state
   // (`tallies`) saga workflow; `BIND` sets the state resource (or nothing).
-  const src = (bind: string) => `system S { subdomain M { context Ord with scaffoldHandlers {
+  const src = (bind: string) => `system S { subdomain M { context Ord has scaffoldHandlers {
   aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
-  repository Orders for Order { }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
   workflow Tally persistedAs: eventLog {
@@ -1091,7 +1078,7 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
     seen: int
     create(p: OrderPlaced) by p.order { }
   }
-} } api A with scaffoldApi(of: M) storage pg { type: postgres }
+} } api A has scaffoldApi(of: M) storage pg { type: postgres }
   ${bind}
   deployable api { platform: node contexts: [Ord] serves: A ${bind ? "dataSources: [ordState] " : ""}port: 3000 } }`;
 
@@ -1135,7 +1122,7 @@ describe("migrationsOwner enrichment", () => {
   it("D-STORAGE-SPLIT: migrationsOwner picks the first needsDb deployable hosting the subdomain's contexts", async () => {
     const loom = await buildLoomModel(`
 system S {
-  subdomain M { context C with scaffoldHandlers { aggregate X { n: int } } }
+  subdomain M { context C has scaffoldHandlers { aggregate X { n: int } } }
   storage pg { type: postgres }
   deployable first { platform: node, contexts: [C], port: 3000, serves: none
 }
@@ -1181,8 +1168,6 @@ system Shop {
         entity CartLine { quantity: int }
       }
       aggregate Customer { name: string }
-      repository Carts for Cart { }
-      repository Customers for Customer { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -1231,8 +1216,6 @@ system Shop {
         entity CartLine { quantity: int }
       }
       aggregate Customer { name: string }
-      repository Carts for Cart { }
-      repository Customers for Customer { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -1268,7 +1251,6 @@ system Shop {
   subdomain Sales {
     context Orders {
       aggregate Cart shape: relational { total: int }
-      repository Carts for Cart { }
     }
   }
   storage pg { type: postgres }
@@ -1315,11 +1297,9 @@ system Shop {
   subdomain Commerce {
     context Sales {
       aggregate Order { total: int }
-      repository SalesOrders for Order { }
     }
     context Billing {
       aggregate Order { amount: int }
-      repository BillingOrders for Order { }
     }
   }
   deployable api { platform: node, contexts: [Sales, Billing], port: 3000, serves: none
@@ -1338,11 +1318,9 @@ system Shop {
   subdomain Commerce {
     context Sales {
       aggregate Order { total: int }
-      repository SalesOrders for Order { }
     }
     context Billing {
       aggregate Order { amount: int }
-      repository BillingOrders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -1857,7 +1835,6 @@ system Shop {
   subdomain Sales {
     context Orders {
       aggregate Order { quantity: int  status: string }
-      repository Orders for Order { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -1976,7 +1953,6 @@ system Shop {
   subdomain Sales {
     context Orders {
       aggregate Order { quantity: int  status: string }
-      repository Orders for Order { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -2021,7 +1997,6 @@ system Shop {
   subdomain Sales {
     context Orders {
       aggregate Order { quantity: int  status: string  note: string? }
-      repository Orders for Order { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -2033,7 +2008,6 @@ system Shop {
   subdomain Sales {
     context Orders {
       aggregate Order { quantity: int  state: string  note: string  placedAt: datetime }
-      repository Orders for Order { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -2128,8 +2102,6 @@ system Fleet {
       abstract aggregate Party inheritanceUsing: sharedTable { name: string }
       aggregate Customer extends Party { creditLimit: decimal }
       aggregate Sponsor extends Party { rating: int }
-      repository Customers for Customer { }
-      repository Sponsors for Sponsor { }
     }
   }
   deployable api { platform: node, contexts: [Reg], port: 3000, serves: none
@@ -2195,8 +2167,6 @@ system Fleet {
       abstract aggregate Vehicle inheritanceUsing: ownTable { name: string }
       aggregate ${name} extends Vehicle { doors: int }
       aggregate Truck extends Vehicle { axles: int }
-      repository Cars for ${name} { }
-      repository Trucks for Truck { }
     }
   }
   deployable api { platform: node, contexts: [Reg], port: 3000, serves: none
@@ -2219,8 +2189,6 @@ system Shop {
     context Orders {
       aggregate ${name} shape: document { customer: Customer id  total: int }
       aggregate Customer { name: string }
-      repository Carts for ${name} { }
-      repository Customers for Customer { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -2246,8 +2214,6 @@ system Shop {
         entity Line { qty: int }
       }
       aggregate Customer { name: string }
-      repository Carts for ${name} { }
-      repository Customers for Customer { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -2334,8 +2300,6 @@ system Shop {
         total: int
       }
       aggregate Customer { name: string }
-      repository Carts for Cart { }
-      repository Customers for Customer { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
@@ -2427,8 +2391,6 @@ system Fleet {
       abstract aggregate Party inheritanceUsing: ${layout} { name: string }
       aggregate Customer extends Party { creditLimit: decimal }
       aggregate Sponsor extends Party { rating: int }
-      repository Customers for Customer { }
-      repository Sponsors for Sponsor { }
     }
   }
   deployable api { platform: node, contexts: [Reg], port: 3000, serves: none }
@@ -2473,13 +2435,12 @@ system Shop {
         contains items: Item[]
         entity Item { name: string }
       }
-      repository Carts for Cart { }
       ${extra}
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
 }`;
-  const ORDER = "aggregate Order { cart: Cart id }\n      repository Orders for Order { }";
+  const ORDER = "aggregate Order { cart: Cart id }\n     ";
 
   it("backs up the owned child tables too (parts + value collections) — none is dropped", async () => {
     const baseline = schemaFromModule(
@@ -2589,7 +2550,6 @@ system Shop {
       aggregate Order {
         total: money
       }
-      repository Orders for Order { }
     }
   }
 }
@@ -2718,7 +2678,6 @@ system P {
     context Ord {
       valueObject LineVO { sku: string  qty: int }
       aggregate Order { note: string }
-      repository Orders for Order { }
     }
   }
   deployable api { platform: node, contexts: [Ord], port: 3000, serves: none
@@ -2818,7 +2777,6 @@ system P {
     context C {
       enum Tier { Free, Pro }
       aggregate A { ${aggBody} }
-      repository As for A { }
     }
   }
   deployable api { platform: node, contexts: [C], port: 3000, serves: none }
@@ -3063,7 +3021,6 @@ system P {
         contains legs: Leg[]
         entity Leg { code: string ${part} }
       }
-      repository As for A { }
     }
   }
   deployable api { platform: node, contexts: [C], port: 3000, serves: none }
@@ -3388,7 +3345,6 @@ system M {
   subdomain S {
     context C {
       aggregate Part { sku: string  supplierRef: string }
-      repository Parts for Part { }
     }
   }
   deployable api { platform: node, contexts: [C], port: 3000, serves: none }
@@ -3607,7 +3563,6 @@ system M {
   subdomain S {
     context C {
       aggregate Part { sku: string  ${field}: string }
-      repository Parts for Part { }
     }
   }
   deployable api { platform: node, contexts: [C], port: 3000, serves: none

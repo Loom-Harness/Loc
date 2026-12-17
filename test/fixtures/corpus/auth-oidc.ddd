@@ -27,8 +27,8 @@ system Helpdesk {
   }
   subdomain Support {
     permissions { close }
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket has crudish {
         subject: string
         open: bool
         operation close() {
@@ -69,12 +69,11 @@ system Helpdesk {
           open := true
         }
       }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable d {
     platform: __PLATFORM__
     contexts: [Tickets]

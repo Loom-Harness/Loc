@@ -4,8 +4,8 @@ system SimpleAuth {
   roles { agent auditor }
   user { id: guid  role: string }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket has crudish {
         subject: string
         open: bool
         operation close() {
@@ -38,7 +38,6 @@ system SimpleAuth {
           open := false
         }
       }
-      repository Tickets for Ticket { }
 
       // The generic `update` carries a gate too: the second-identity ladder
       // (`AUTHZ_LADDERS`) must see it refused for a non-agent principal, on
@@ -53,11 +52,9 @@ system SimpleAuth {
         }
         create(body: string) { body := body }
       }
-      repository Memos for Memo { }
-      aggregate Note with crudish(requires: AgentOnly) {
+      aggregate Note has crudish(requires: AgentOnly) {
         text: string
       }
-      repository Notes for Note { }
 
       // A merge-patch `update` whose `requires` reads a parameter: the gate
       // reads the MERGED value (RS-47), so a body that omits `amount` is
@@ -72,13 +69,12 @@ system SimpleAuth {
         }
         create(label: string, amount: int) { label := label  amount := amount }
       }
-      repository Budgets for Budget { }
 
       // A merge-patch `update` with a `mask unless` write gate: the gate runs
       // after the SCOPED load, so a missing id and a row outside the read
       // scope (soft-deleted) answer 404 before it; a visible row answers its
       // 403.  No harness principal is an auditor.
-      aggregate Vault with crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Vault is softDeletable has crudish(updateOnly: true), softDelete {
         label: string
         secret: string mask unless currentUser.role == auditor
         create(label: string, secret: string) {
@@ -86,12 +82,11 @@ system SimpleAuth {
           secret := secret
         }
       }
-      repository Vaults for Vault { }
     }
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Tickets]

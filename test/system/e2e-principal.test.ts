@@ -13,8 +13,8 @@ system H {
   roles { agent admin }
   user { id: guid  role: string  roles: string[] }
   subdomain S {
-    context Desk with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Desk has scaffoldHandlers {
+      aggregate Ticket has crudish {
         title: string
         note: string mask unless currentUser.roles.contains(admin)
         status: string immutable
@@ -22,10 +22,9 @@ system H {
           status := "closed"
         }
       }
-      repository Tickets for Ticket { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
   deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required }

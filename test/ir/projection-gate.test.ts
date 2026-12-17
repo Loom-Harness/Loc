@@ -24,16 +24,15 @@ system Sys {
   roles { admin }
   user { id: string role: string }
   subdomain S {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Order { status: string }
-      repository Orders for Order { }
       event Placed { order: Order id }
       ${projBody}
     }
   }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  api Api with scaffoldApi(of: S)
+  api Api has scaffoldApi(of: S)
   deployable api { platform: node contexts: [Sales] serves: Api dataSources: [st] port: 8080 auth: required }
 }
 `;

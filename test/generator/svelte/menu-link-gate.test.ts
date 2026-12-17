@@ -14,16 +14,15 @@ system Helpdesk {
   user { id: string role: string }
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish { subject: string }
-      repository Tickets for Ticket
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket has crudish { subject: string }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
-  ui WebApp${opts.menu ? "" : " with scaffold(subdomains: [Support])"} {
+  ui WebApp${opts.menu ? "" : " has scaffold(subdomains: [Support])"} {
     framework: svelte
     page Secret { route: "/secret" requires currentUser.role == agent body: Heading { "secret" } }
     page Public { route: "/public" body: Heading { "public" } }

@@ -32,10 +32,10 @@ import { parseString } from "../../_helpers/parse.js";
 const SOURCE = (persistence = ""): string => `
 system V {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       valueObject Stamp { atTime: datetime  who: string }
       valueObject Audit { made: Stamp  note: string? }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: string
         operation place() {
           emit OrderPlaced {
@@ -45,7 +45,6 @@ system V {
           }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id, st: Stamp, au: Audit }
       projection OrderBoard keyed by orderRef {
         orderRef: Order id
@@ -56,7 +55,7 @@ system V {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource state { for: C, kind: state, use: pg }
   deployable d {
@@ -141,12 +140,11 @@ describe("node folded projection — a value-object row field", () => {
       await generateSystemFiles(`
 system N {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Order with crudish {
+    context C has scaffoldHandlers {
+      aggregate Order has crudish {
         customerId: string
         operation place() { emit OrderPlaced { orderRef: id, at: now() } }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id, at: datetime }
       projection Plain keyed by orderRef {
         orderRef: Order id
@@ -155,7 +153,7 @@ system N {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource state { for: C, kind: state, use: pg }
   deployable d { platform: node  contexts: [C]  dataSources: [state]  serves: A  port: 4000 }

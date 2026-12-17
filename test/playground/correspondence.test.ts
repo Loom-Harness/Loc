@@ -106,9 +106,9 @@ describe("correspondence — `.ddd` position → generated files (across targets
   it("maps the `ui WebApp` declaration onto the React frontend's pages", async () => {
     const { map, dddPath, source } = await fixture(ACME);
     // The scaffolded pages record their origin as a MACRO ref whose call site
-    // is the `with scaffold(...)` clause — the frontend half of the mapping,
+    // is the `has scaffold(...)` clause — the frontend half of the mapping,
     // and the one that proves macro-produced output is reachable too.
-    const at = correspondenceAt(map, dddPath, lineOf(source, "ui WebApp with scaffold"), source);
+    const at = correspondenceAt(map, dddPath, lineOf(source, "ui WebApp has scaffold"), source);
 
     expect(at).not.toBeNull();
     const files = at!.files.map((f) => f.file);
@@ -158,12 +158,14 @@ describe("correspondence — `.ddd` position → generated files (across targets
     const at = correspondenceAt(map, dddPath, lineOf(source, "aggregate Product"), source);
     expect(at).not.toBeNull();
 
-    // sales-system deploys one Hono backend.  The repository file is
-    // deliberately NOT expected: its region's origin is the `repository`
-    // declaration, not the aggregate — the map says what each file came
-    // from, and this test does not paper over that.
+    // sales-system deploys one Hono backend; the aggregate's own repository
+    // (its read surface) is generated from the aggregate declaration.
     const paths = at!.files.map((f) => f.file);
-    expect(paths).toEqual(["api/sales-api/product.routes.ts", "api/sales/product.ts"]);
+    expect(paths).toEqual([
+      "api/sales-api/product.routes.ts",
+      "api/sales/product.repository.ts",
+      "api/sales/product.ts",
+    ]);
 
     const routes = at!.files.find((f) => f.file === "api/sales-api/product.routes.ts")!;
     const lines = files.get("api/sales-api/product.routes.ts")!.split("\n").length;

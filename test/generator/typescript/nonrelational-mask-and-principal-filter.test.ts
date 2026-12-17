@@ -47,17 +47,16 @@ system MaskShape {
   user { id: string  role: string  permissions: string[] }
   subdomain Cms {
     permissions { unmask }
-    context Cms with scaffoldHandlers {
+    context Cms has scaffoldHandlers {
       aggregate Article ${shapeClause} {
         title: string
         secretNote: string mask unless currentUser.permissions.contains(permissions.unmask)
         viewCount: int = 0
         ${extra}
       }
-      repository Articles for Article { }
     }
   }
-  api CmsApi with scaffoldApi(of: Cms)
+  api CmsApi has scaffoldApi(of: Cms)
   storage primary { type: postgres }
   resource cmsState { for: Cms, kind: __KIND__, use: primary }
   deployable d {
@@ -71,9 +70,9 @@ system MaskShape {
 }
 `;
 
-const DOCUMENT_SRC = maskSource("shape: document, with crudish", "").replace("__KIND__", "state");
+const DOCUMENT_SRC = maskSource("shape: document, has crudish", "").replace("__KIND__", "state");
 const EMBEDDED_SRC = maskSource(
-  "shape: embedded, with crudish",
+  "shape: embedded, has crudish",
   "contains sections: Section[]\n        entity Section { heading: string }",
 ).replace("__KIND__", "state");
 const EVENTLOG_SRC = maskSource(
@@ -85,8 +84,8 @@ const EVENTLOG_SRC = maskSource(
 )
   .replace("__KIND__", "eventLog")
   .replace(
-    "    context Cms with scaffoldHandlers {",
-    `    context Cms with scaffoldHandlers {
+    "    context Cms has scaffoldHandlers {",
+    `    context Cms has scaffoldHandlers {
       event Opened { article: Article id, title: string, secretNote: string }
       event Bumped { article: Article id }`,
   );
@@ -97,16 +96,15 @@ const MIKRO_DOC_SRC = `
 system TenancyDocMikro {
   user { id: guid  tenantId: string }
   subdomain Core {
-    context Ledger with scaffoldHandlers {
-      aggregate Account shape: document, with crudish {
+    context Ledger has scaffoldHandlers {
+      aggregate Account shape: document, has crudish {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
     }
   }
-  api LedgerApi with scaffoldApi(of: Core)
+  api LedgerApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
   deployable d {

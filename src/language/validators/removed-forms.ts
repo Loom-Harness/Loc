@@ -6,21 +6,79 @@ import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
   isColumnStep,
+  isHeaderItem,
+  isImplementsDecl,
   isPayloadDecl,
+  isRepository,
+  isResource,
   isRetrieval,
   isValueObject,
   isWorkflow,
   type Model,
+  type Resource,
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
+/** The dropped knobs of a `resource`, as (AST property, keyword the author wrote). */
+const REMOVED_KNOBS = [
+  ["legacyEvery", "every"],
+  ["legacyRetain", "retain"],
+  ["legacyTtl", "ttl"],
+] as const;
+
+function checkRemovedResource(node: Resource, accept: ValidationAcceptor): void {
+  if (node.legacyKind) {
+    accept("error", diagMessage("loom.removed-resource-kind", { kind: node.legacyKind }), {
+      node,
+      property: "legacyKind",
+      code: "loom.removed-resource-kind",
+    });
+  }
+  for (const [property, knob] of REMOVED_KNOBS) {
+    if (node[property] != null) {
+      accept("error", diagMessage("loom.removed-resource-knob", { knob }), {
+        node,
+        property,
+        code: "loom.removed-resource-knob",
+      });
+    }
+  }
+}
+
 export function checkRemovedForms(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
+    if (isResource(node)) checkRemovedResource(node, accept);
     if (isValueObject(node) && node.legacySpelling) {
       accept("error", diagMessage("loom.removed-valueobject", {}), {
         node,
         keyword: "valueobject",
         code: "loom.removed-valueobject",
+      });
+    }
+    // An aggregate's own repository node is spliced in by the macro layer
+    // (`macros/stdlib/aggregate-repositories.ts`) and carries no source text; one
+    // an author wrote does.
+    if (isRepository(node) && node.$cstNode) {
+      accept("error", diagMessage("loom.removed-repository", { name: node.name }), {
+        node,
+        property: "name",
+        code: "loom.removed-repository",
+      });
+    }
+    if (isHeaderItem(node) && node.legacyWith) {
+      accept("error", diagMessage("loom.removed-with-header", {}), {
+        node,
+        property: "legacyWith",
+        code: "loom.removed-with-header",
+      });
+    }
+    // A capability application a macro emitted carries no source text; one an
+    // author wrote does.
+    if (isImplementsDecl(node) && node.$cstNode) {
+      accept("error", diagMessage("loom.removed-implements", { cap: node.cap }), {
+        node,
+        property: "cap",
+        code: "loom.removed-implements",
       });
     }
     if (isWorkflow(node) && node.legacyEventSourced) {

@@ -16,10 +16,10 @@ system Mem {
   tenancy by user.tenantId of Org
   subdomain Core {
     sensitivity { pii }
-    context People with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
+    context People has scaffoldHandlers {
+      aggregate Org has crudish { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member with tenantOwned, tenantMembership(profileReaders: Readers) {
+      aggregate Member is tenantOwned has tenantMembership(profileReaders: Readers) {
         operation rename(to: string) {
           requires currentUser.role == admin
           name := to
@@ -27,7 +27,7 @@ system Mem {
       }
     }
   }
-  api MemApi with scaffoldApi(of: Core)
+  api MemApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {

@@ -6,7 +6,7 @@
 // bootJar` (the java-build gate).
 system DocFilter {
   subdomain D {
-    context Cms with scaffoldHandlers {
+    context Cms has scaffoldHandlers {
       aggregate Article shape: document {
         title: string
         isDeleted: bool
@@ -16,16 +16,15 @@ system DocFilter {
         entity Section { heading: string  body: string }
         operation softDelete() { isDeleted := true }
       }
-      repository Articles for Article { }
       criterion ArticlesByTitle(t: string) of Article = this.title == t
       criterion ArticlesFirst(t: string) of Article = this.title == t
       queryHandler FirstByTitle(t: string): Article? {
-        let a = Articles.find(ArticlesByTitle(t))
+        let a = Article.find(ArticlesByTitle(t))
         return a
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Cms, kind: state, use: primary }
   deployable api1 {

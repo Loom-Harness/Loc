@@ -27,8 +27,6 @@ system Shop {
         ref: guid
       }
       aggregate Doc shape: document { body: string }
-      repository Orders for Order { }
-      repository Docs for Doc { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none

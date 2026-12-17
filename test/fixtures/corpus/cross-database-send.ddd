@@ -1,0 +1,80 @@
+// A workflow `send` to a context in another database of the same deployable:
+// `Sales` keeps its state on `main`, `Billing` on `ledger`.  The send runs as
+// one transaction in Billing's database and commits there by itself; the
+// handler's result is bound and usable.  The send carries an effect key, and
+// the result is stored under it in Billing's database, so a re-run of the
+// body under the same key (a request retried with its `Idempotency-Key`)
+// returns the stored result instead of opening a second bill.
+system CrossDatabaseSend {
+  subdomain Shop {
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish {
+        ref: string
+        bill: Billing.Bill id
+      }
+
+      // One commit: the effect key's base is the request's
+      // `Idempotency-Key`.  The bound id is the create's answer.
+      workflow OpenOnly {
+        create(ref: string, amt: int): Billing.Bill id {
+          let b = send Billing.OpenBill { ref: ref, amt: amt }
+          return b
+        }
+      }
+
+      // The send to Billing commits there by itself; the order is then written
+      // in Sales's own database when the body ends.
+      workflow Checkout {
+        create(ref: string, amt: int) {
+          let b = send Billing.OpenBill { ref: ref, amt: amt }
+          let o = Order.create(ref: ref, bill: b)
+        }
+      }
+    }
+    context Billing has scaffoldHandlers {
+      aggregate Bill has crudish {
+        ref: string
+        amt: int
+      }
+
+      published command OpenBill { ref: string, amt: int }
+      commandHandler OpenBillHandler(cmd: OpenBill): Bill id {
+        let b = Bill.create(ref: cmd.ref, amt: cmd.amt)
+        return b.id
+      }
+    }
+  }
+  api ShopApi has scaffoldApi(of: Shop)
+  storage main { type: postgres }
+  storage ledger { type: postgres }
+  resource salesState { for: Sales, kind: state, use: main }
+  resource billingState { for: Billing, kind: state, use: ledger }
+  deployable shop {
+    platform: __PLATFORM__
+    contexts: [Sales, Billing]
+    dataSources: [salesState, billingState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a send to another database commits there and its result is usable" against shop {
+    let bill = api.openOnly.run({ ref: "b0", amt: 3 })
+    expect(api.bills.getById(bill).amt).toBe(3)
+    api.checkout.run({ ref: "o1", amt: 5 })
+    let orders = api.orders.all({ sort: "ref", dir: "asc" })
+    expect(orders.items.length).toBe(1)
+    let bills = api.bills.all({ sort: "ref", dir: "asc" })
+    expect(bills.items.length).toBe(2)
+    expect(api.bills.getById(orders.items.first().bill).amt).toBe(5)
+  }
+
+  test e2e "each context's own routes run on its own database" against shop {
+    let b = api.bills.create({ ref: "x", amt: 1 })
+    api.bills.update(b, { amt: 2 })
+    let o = api.orders.create({ ref: "x", bill: b.id })
+    expect(api.orders.getById(o).ref).toBe("x")
+    api.orders.update(o, { ref: "y" })
+    api.orders.destroy(o)
+    api.bills.destroy(b)
+  }
+}

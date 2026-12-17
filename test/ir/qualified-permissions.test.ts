@@ -25,7 +25,7 @@ system S {
 
 const body = (perm: string) => `
     context Customers {
-      aggregate Customer with crudish {
+      aggregate Customer has crudish {
         name: string
         email: string mask unless currentUser.permissions.contains(${perm}.seePII)
         operation close() requires currentUser.permissions.contains(${perm}.cancel) { name := "closed" }

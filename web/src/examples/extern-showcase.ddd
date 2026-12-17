@@ -21,13 +21,13 @@
 system ExternShowcase {
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
 
       enum OrderStatus { Draft, Confirmed, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         reference: string
         status: OrderStatus
         riskScore: int check riskScoreMustBeFromZeroToOneHundred: riskScore >= 0 && riskScore <= 100
@@ -54,7 +54,6 @@ system ExternShowcase {
         }
       }
 
-      repository Orders for Order { }
       criterion OrdersDraft of Order = this.status == Draft
 
       // Workflows can drive a parameterless extern op — the generator
@@ -62,7 +61,7 @@ system ExternShowcase {
       // dance the auto HTTP route does.
       workflow confirmOrder {
         create(orderId: Order id) {
-          let order = Orders.get(orderId)
+          let order = Order.get(orderId)
           order.confirm()
         }
       }
@@ -88,7 +87,7 @@ system ExternShowcase {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   deployable api {
     platform: node contexts: [Sales]
     dataSources: [salesState] port: 3000

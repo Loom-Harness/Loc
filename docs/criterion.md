@@ -62,8 +62,6 @@ context Sales {
   enum OrderStatus { Draft, Confirmed, Closed }
   aggregate Customer { active: bool, region: string }
   aggregate Order { status: OrderStatus }
-  repository Customers for Customer { }
-  repository Orders for Order { }
 
   // Single-line form. `of Customer` names the candidate; inside the
   // body, bare field names (and `this`) resolve against the candidate
@@ -171,7 +169,6 @@ reusable object:
 ```ddd
 criterion NamedLike(needle: string) of Customer = this.name == needle
 retrieval ByName(needle: string) of Customer { where NamedLike(needle) sort: [name asc] }
-repository Customers for Customer { }
 // … Customers.all(NamedLike(needle)) and Customers.all(ByName(needle)) share it
 ```
 

@@ -1,6 +1,7 @@
 // The system tables of a backend deployable — where the generated runtime keeps
 // its own rows (the outbox, the consumer inbox, the timer claim and watermark,
-// the migration ledger, the seed marker, workflow runs, idempotency keys).
+// the migration ledger, the seed marker, workflow runs, idempotency keys, the
+// results of sends to another database).
 //
 // One answer per deployable, read by the migration builder (which creates the
 // tables), the migration chains (where a chain keeps its ledger), the shared
@@ -30,11 +31,11 @@ export type SystemTableRole =
   | "timerRuns"
   | "migrations"
   | "seed"
-  | "workflowRun"
-  | "idempotencyKey";
+  | "idempotencyKey"
+  | "sendResult";
 
 /** The indexes the migration builder creates over the system tables. */
-export type SystemIndexRole = "outboxPending" | "outboxKey" | "workflowRunLease";
+export type SystemIndexRole = "outboxPending" | "outboxKey";
 
 /** Where one deployable keeps its system tables. */
 export interface SystemTables {
@@ -67,7 +68,6 @@ function systemTables(
     index: {
       outboxPending: `${name.outbox}_pending_idx`,
       outboxKey: `${name.outbox}_key_idx`,
-      workflowRunLease: `${name.workflowRun}_lease_idx`,
     },
     historySchema: schema ?? PUBLIC_SCHEMA,
     ref: (role) => (quoted === undefined ? name[role] : `${quoted}.${name[role]}`),
@@ -85,8 +85,8 @@ export const FROZEN_SYSTEM_TABLES: SystemTables = systemTables(undefined, {
   timerRuns: RUNTIME_TABLES.timerRuns,
   migrations: RUNTIME_TABLES.migrations,
   seed: RUNTIME_TABLES.seed,
-  workflowRun: RUNTIME_TABLES.workflowRun,
   idempotencyKey: RUNTIME_TABLES.idempotencyKey,
+  sendResult: RUNTIME_TABLES.sendResult,
 });
 
 /** The system tables of `deployable`.  Without a deployable (a schema-only
@@ -104,8 +104,8 @@ export function systemTablesOf(
       timerRuns: "__timer_runs",
       migrations: "__migrations",
       seed: "__seed",
-      workflowRun: "__workflow_run",
       idempotencyKey: "__idempotency_key",
+      sendResult: "__send_result",
     });
   }
   return FROZEN_SYSTEM_TABLES;

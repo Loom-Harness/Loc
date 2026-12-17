@@ -90,10 +90,10 @@ end
 `aggregate <X> extends <Base>` is a concrete subtype. `<Base>` must be an `abstract aggregate` in the **same context** (`loom.extends-non-abstract`, `loom.extends-self`; a longer loop is `loom.extends-cycle`). The subtype gets an ordinary repository, routes, and DTO; the enrichment pass merges its `wireShape` as **`id` → base fields (declaration order) → own fields → `version`**, so every backend's DTO for a subtype is the same shape. A like-named own field shadows the base field (the own declaration simply wins — no override semantics).
 
 ```ddd
-aggregate Customer extends Party with crudish {
+aggregate Customer extends Party has crudish {
   creditLimit: decimal
 }
-aggregate Supplier extends Party with crudish {
+aggregate Supplier extends Party has crudish {
   rating: int
 }
 ```
@@ -402,7 +402,7 @@ end
 A `<Base> id` cross-aggregate reference is an FK to the base. Under **TPH** the shared table carries a single identity, so the FK target is unambiguous and the reference is allowed:
 
 ```ddd
-aggregate Order with crudish { payer: Party id }   // Party is sharedTable
+aggregate Order has crudish { payer: Party id }   // Party is sharedTable
 ```
 
 ```sql
@@ -436,7 +436,7 @@ or change 'Asset' to inheritanceUsing: sharedTable (TPH) to allow polymorphic re
 
 Both strategies emit on **all five backends** (node/Hono, .NET, Phoenix, Python, Java). The one storage gate (`loom.tph-backend-unsupported`) fires only when a `sharedTable` hierarchy's context is hosted on **no DB backend** — there is no emission target — and suggests a DB host or `inheritanceUsing: ownTable`.
 
-**Tenancy stance is per concrete.** A base's `with tenantOwned` contributes the `tenant_id NOT NULL` column to every subtype's row, but the *stance* is read off each aggregate's own capability list: nothing stamps or filters until the concrete says `with tenantOwned` too (a silent subtype is `loom.tenancy-stance-unmarked`; one that says `crossTenant` against a `tenantOwned` base is `loom.tenancy-inherited-stance-conflict`, an error — the column would be NOT NULL with nothing writing it).
+**Tenancy stance is per concrete.** A base's `is tenantOwned` contributes the `tenant_id NOT NULL` column to every subtype's row, but the *stance* is read off each aggregate's own capability list: nothing stamps or filters until the concrete says `is tenantOwned` too (a silent subtype is `loom.tenancy-stance-unmarked`; one that says `crossTenant` against a `tenantOwned` base is `loom.tenancy-inherited-stance-conflict`, an error — the column would be NOT NULL with nothing writing it).
 
 **.NET EF hosts TPH filters on the root.** EF Core registers a query filter on the **root** entity type only, so under TPH the .NET backend hosts every `filter` in the hierarchy on the root config — a subtype's own one type-guarded (`!(x is Car) || !((Car)x).IsDeleted`) and name-prefixed — and reads every concrete from the root set (`_db.Vehicles.OfType<Car>()`), where EF translates the guard. A subtype filter may read a column only that subtype declares.
 

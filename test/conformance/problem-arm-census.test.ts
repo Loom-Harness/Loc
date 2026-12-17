@@ -44,8 +44,8 @@ const SOURCE = (platform: string) => `
 system Census {
   user { id: string  level: int }
   subdomain S {
-    context S with scaffoldHandlers {
-      aggregate Item with crudish {
+    context S has scaffoldHandlers {
+      aggregate Item has crudish {
         name: string
         qty: int
         invariant qty >= 0
@@ -55,10 +55,9 @@ system Census {
           qty := qty + 1
         }
       }
-      repository Items for Item { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }
   deployable api {
@@ -158,8 +157,8 @@ describe("M-T9.25 — the 7807 arm census", () => {
     // the same trap the sibling denial-ladder suite documents.
     const files = await generateSystemFiles(
       SOURCE("node").replace(
-        "api A with scaffoldApi(of: S)",
-        "api A with scaffoldApi(of: S) { httpStatus DomainError -> 418 }",
+        "api A has scaffoldApi(of: S)",
+        "api A has scaffoldApi(of: S) { httpStatus DomainError -> 418 }",
       ),
     );
     const routers = [...files.keys()].filter((k) => isRouter(k) && !k.endsWith("host/app.ts"));
@@ -206,14 +205,13 @@ describe("M-T9.25 — the 7807 arm census", () => {
   const LADDER_SOURCE = `
 system LadderCensus {
   subdomain S {
-    context S with scaffoldHandlers {
-      aggregate Item with crudish, versioned {
+    context S has scaffoldHandlers {
+      aggregate Item is versioned has crudish {
         name: string
         qty: int
         unique (name)
         operation bump() { qty := qty + 1 }
       }
-      repository Items for Item { }
       event ItemBumped { item: Item id }
       channel Lifecycle {
         carries: ItemBumped
@@ -228,7 +226,7 @@ system LadderCensus {
       commandHandler PlaceItem(name: string): Item id extern;
     }
   }
-  api A with scaffoldApi(of: S) {
+  api A has scaffoldApi(of: S) {
     route POST "/place" -> S.PlaceItem
   }
   storage pg { type: postgres }

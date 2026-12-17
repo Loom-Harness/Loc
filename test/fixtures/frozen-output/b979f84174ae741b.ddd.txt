@@ -13,10 +13,10 @@
 // alias semantics here, so the row is ALL: nothing else may move.
 system Claims {
   subdomain Intake {
-    context Claims with scaffoldHandlers {
+    context Claims has scaffoldHandlers {
       enum ClaimStatus { Open, Closed }
 
-      aggregate Clm with crudish {
+      aggregate Clm has crudish {
         ref: string
         status: ClaimStatus
         operation relink(r: string) {
@@ -24,7 +24,6 @@ system Claims {
           ref := r
         }
       }
-      repository Clms for Clm { }
       // Not `byRef`: .NET's analyzer refuses an interface member named like
       // the VB keyword `ByRef` (CA1716 under /warnaserror) — a separate
       // defect, kept out of this row.
@@ -39,11 +38,10 @@ system Claims {
         }
         apply(e: Filed) { total := e.amount }
       }
-      repository Ledgers for Ledger { }
     }
   }
 
-  api ClaimsApi with scaffoldApi(of: Intake)
+  api ClaimsApi has scaffoldApi(of: Intake)
   storage pg { type: postgres }
   resource claimsState { for: Claims, kind: state, use: pg }
   resource claimsLog { for: Claims, kind: eventLog, use: pg }

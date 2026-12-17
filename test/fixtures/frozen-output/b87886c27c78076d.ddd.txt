@@ -1,19 +1,18 @@
 
   system Shop {
     subdomain Sales {
-      context Catalog with scaffoldHandlers {
+      context Catalog has scaffoldHandlers {
         valueObject Note { text: string  tags: string[] }
         valueObject Stop { label: string  tags: string[] }
         valueObject Route { name: string  tags: string[]  stops: Stop[] }
-        aggregate Venue with crudish {
+        aggregate Venue has crudish {
           name: string
           note: Note
           operation plan(route: Route, routes: Route[]) { }
         }
-        repository Venues for Venue { }
       }
     }
-    api CatalogApi with scaffoldApi(of: Sales)
+    api CatalogApi has scaffoldApi(of: Sales)
     ui WebApp {
       framework: angular
       api Sales: CatalogApi

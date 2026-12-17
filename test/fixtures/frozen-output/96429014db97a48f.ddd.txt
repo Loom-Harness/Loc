@@ -3,25 +3,21 @@ system Fleet {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain D {
-    context Fleet with scaffoldHandlers {
+    context Fleet has scaffoldHandlers {
       
       abstract aggregate Asset inheritanceUsing: ownTable { label: string }
-      aggregate Machine extends Asset with crudish, tenantOwned { serial: string }
-      aggregate Rig extends Asset shape: document, with crudish, tenantOwned { tag: string }
-      repository Machines for Machine
-      repository Rigs for Rig
+      aggregate Machine extends Asset is tenantOwned has crudish { serial: string }
+      aggregate Rig extends Asset shape: document, is tenantOwned has crudish { tag: string }
 
     }
-    context Registry with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Registry has scaffoldHandlers {
+      aggregate Org is tenantRegistry has crudish {
         name: string
-        implements tenantRegistry
       }
-      repository Orgs for Org
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary }
   resource rt { for: Registry, kind: state, use: primary }

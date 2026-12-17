@@ -294,21 +294,20 @@ function source(fw: Frontend, indices: readonly number[]): string {
   return `
 system Census {
   subdomain S {
-    context C with scaffoldHandlers, scaffoldPaged(of: OrdersByCustomer), scaffoldPaged(of: OrdersByCustomers) {
+    context C has scaffoldHandlers, scaffoldPaged(of: OrdersByCustomer), scaffoldPaged(of: OrdersByCustomers) {
       error OrderMissing { missingRef: string }
       valueObject Addr { city: string  function caption(): string { return city } }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: string
         operation reserve(): Order or OrderMissing {
           return OrderMissing { missingRef: customerId }
         }
       }
-      repository Orders for Order
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       criterion OrdersByCustomers(ids: string[]) of Order = this.customerId != ""
     }
   }
-  api A with scaffoldApi(of: S), scaffoldPagedApi(of: OrdersByCustomer), scaffoldPagedApi(of: OrdersByCustomers) {
+  api A has scaffoldApi(of: S), scaffoldPagedApi(of: OrdersByCustomer), scaffoldPagedApi(of: OrdersByCustomers) {
     httpStatus OrderMissing -> 404
   }
   ui Web {

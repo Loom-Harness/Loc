@@ -1,8 +1,8 @@
 
 system KwSys {
   subdomain Words {
-    context Hostile with scaffoldHandlers {
-      aggregate Kw with crudish {
+    context Hostile has scaffoldHandlers {
+      aggregate Kw has crudish {
         after: int
         end: int
         fn: string
@@ -17,7 +17,6 @@ system KwSys {
           quote := quote
         }
       }
-      repository Kws for Kw { }
       criterion EndsAt(end: int) of Kw = this.end == end
       command Shift {
         end: int
@@ -48,7 +47,7 @@ system KwSys {
       workflow Spawn {
         create(end: int, fn: string, receive: string) {
           let do = fn
-          let rows = Kws.all(EndsAt(end), page: { offset: 0, limit: 10 })
+          let rows = Kw.all(EndsAt(end), page: { offset: 0, limit: 10 })
           for catch in rows {
             let k2 = Kw.create(after: catch.after, end: end, fn: do, do: do, quote: receive)
           }
@@ -57,11 +56,10 @@ system KwSys {
         }
       }
     }
-    context Caller with scaffoldHandlers {
-      aggregate Note with crudish {
+    context Caller has scaffoldHandlers {
+      aggregate Note has crudish {
         text: string
       }
-      repository Notes for Note { }
       workflow ping {
         create(quote: string, kw: string) {
           let moved = kws.moveKw(kw, 1, 2, quote, quote, quote)
@@ -70,13 +68,13 @@ system KwSys {
       }
     }
   }
-  api HostileApi with scaffoldApi(of: Words) {
+  api HostileApi has scaffoldApi(of: Words) {
     route POST "/shift" -> Hostile.DoShift
     route GET "/span/{end}/{after}" -> Hostile.Span
   }
   // Scaffold only what 'api' hosts: a page over Caller's Note would read an
   // aggregate this self-hosting deployable cannot serve (loom.ui-aggregate-unserved).
-  ui WebApp with scaffold(contexts: [Hostile]) {
+  ui WebApp has scaffold(contexts: [Hostile]) {
     api Words: HostileApi
     store Box {
       state {

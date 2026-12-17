@@ -19,7 +19,6 @@ const ctx = (body: string) => `
           amount: money
           status: OrderStatus
         }
-        repository Orders for Order { }
         ${body}
       }
     }
