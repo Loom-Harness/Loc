@@ -134,7 +134,7 @@ function genShallowModel(seed: number): string {
       fields.push({ name: `${target.toLowerCase()}Id`, type: `${target} id` });
     }
 
-    const crudish = r() < 0.6 ? " with crudish" : "";
+    const crudish = r() < 0.6 ? " has crudish" : "";
     const decls = fields.map((f) => `        ${f.name}: ${f.type}`).join("\n");
 
     // A hand-written create when `crudish` did not supply one.
@@ -165,7 +165,7 @@ function genShallowModel(seed: number): string {
       reads =
         `\n      criterion ${crit}(v: ${f.type}) of ${agg} = this.${f.name} == v` +
         `\n      queryHandler Get${crit}(v: ${f.type}): ${agg} {` +
-        `\n        if let x = ${agg}s.find(${crit}(v)) { return x } else { notFound "not_found" }` +
+        `\n        if let x = ${agg}.find(${crit}(v)) { return x } else { notFound "not_found" }` +
         `\n      }`;
     }
 
@@ -190,16 +190,16 @@ function genShallowModel(seed: number): string {
 
     parts.push(
       `      aggregate ${agg}${crudish} {\n${decls}${optional}${derived}${invariant}${contains}${create}${ops}\n      }\n` +
-        `      repository ${agg}s for ${agg}${reads}`,
+        reads,
     );
   }
   return `system Fuzz${seed} {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
 ${enumDecl}${parts.join("\n")}
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: __PLATFORM__ contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -410,7 +410,7 @@ function emitAgg(agg: AggSpec): string {
         return (
           head +
           `\n      queryHandler Get${crit}(v: ${f.fieldType}): ${agg.name} {` +
-          `\n        if let x = ${repo}.find(${crit}(v)) { return x } else { notFound "not_found" }` +
+          `\n        if let x = ${agg.name}.find(${crit}(v)) { return x } else { notFound "not_found" }` +
           `\n      }`
         );
       }
@@ -418,14 +418,14 @@ function emitAgg(agg: AggSpec): string {
       return (
         head +
         `\n      queryHandler List${crit}(v: ${f.fieldType}): ${ret} {` +
-        `\n        let r = ${repo}.all(${crit}(v))\n        return r\n      }`
+        `\n        let r = ${agg.name}.all(${crit}(v))\n        return r\n      }`
       );
     })
     .join("");
   return (
-    `      aggregate ${agg.name}${agg.crudish ? " with crudish" : ""} {\n` +
+    `      aggregate ${agg.name}${agg.crudish ? " has crudish" : ""} {\n` +
     `${decls}${derived}${invariant}${part}${create}${op}\n      }\n` +
-    `      repository ${repo} for ${agg.name}${reads}`
+    reads
   );
 }
 
@@ -518,11 +518,11 @@ export function emitModel(spec: ModelSpec): string {
   ].filter((s) => s !== "");
   return `system Fuzz${spec.seed} {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
 ${decls.join("\n")}
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable ${spec.deployName} { platform: __PLATFORM__ contexts: [C] dataSources: [st] serves: A port: 4000 }

@@ -1,14 +1,13 @@
 
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering has scaffoldHandlers {
+      aggregate Order has crudish {
         ref: string
         qty: int
         total: decimal
         rush: bool
       }
-      repository Orders for Order { }
       workflow PlaceOrder transactional {
         create(ref: string, qty: int, unitTotal: decimal, rush: bool) {
           let o = Order.create(ref: ref, qty: qty, total: unitTotal, rush: rush)
@@ -19,7 +18,7 @@ system Shop {
       }
     }
   }
-  api OrderingApi with scaffoldApi(of: Sales)
+  api OrderingApi has scaffoldApi(of: Sales)
   ui Live {
     api Ordering: OrderingApi
     page NewOrder { route: "/orders/new" title: "New" body: WorkflowForm { runs: PlaceOrder, testid: "place-order" } }

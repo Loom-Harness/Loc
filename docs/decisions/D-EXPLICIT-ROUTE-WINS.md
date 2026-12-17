@@ -4,8 +4,7 @@
 
 **Question.** An api's explicit `route <METHOD> <PATH> -> <Ctx>.<Handler>` can
 land on the same router slot (method + shape-normalised path) as a route of the
-always-on auto-derived REST surface. `with scaffoldHandlers` + `with
-scaffoldApi` does it for every create / operation / find / get-by-id / destroy;
+always-on auto-derived REST surface. `has scaffoldHandlers` + `has scaffoldApi` does it for every create / operation / find / get-by-id / destroy;
 a hand-written route that shadows `GET /orders/{id}` does it once. Two
 registrations on one slot break differently per framework: elixir fails `mix
 compile --warnings-as-errors`, .NET and java throw ambiguity errors at request

@@ -163,7 +163,7 @@ export function operationBody(op: OperationIR): StmtIR[] {
  *  ordering carries no meaning and collecting only the leading run would
  *  silently drop the gate in
  *
- *      create(name: string) { name := name  requires currentUser.role == "admin" }
+ *      create(name: string) { name := name  requires currentUser.role == admin }
  *
  *  — an open route with a `requires` in the source, which is the exact bug
  *  class this gate closes.

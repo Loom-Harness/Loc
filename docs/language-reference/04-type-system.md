@@ -326,7 +326,6 @@ aggregate Patient {
     nextVisit := visit
   }
 }
-repository Patients for Patient
 criterion PatientsBornBefore(cutoff: date) of Patient = this.birthDate < cutoff
 ```
 
@@ -807,7 +806,7 @@ paged(T)    → { items: T[]; page: int; pageSize: int; total: int; totalPages: 
 queryHandler ListOrders(region: string): Order paged { let r = Orders.all(InRegion(region))  return r }
 ```
 
-> A carrier appears in a transport position — a `queryHandler` return or a payload field.  Repository reads are the contract verbs ([Repositories & queries](10-repositories-and-queries.md#repository--the-read-contract)); the implicit list read `all` is `T paged`.
+> A carrier appears in a transport position — a `queryHandler` return or a payload field.  Repository reads are the contract verbs ([Repositories & queries](10-repositories-and-queries.md#reads-go-through-the-aggregate)); the implicit list read `all` is `T paged`.
 
 ### `paged`
 
@@ -877,11 +876,10 @@ return httpCtx.json(orders.toWire(o) as z.infer<typeof OrderResponse>, 200);
 
 ```ddd
 context Sales {
-  aggregate Order with crudish { ref: string }
-  repository Orders for Order { }
+  aggregate Order has crudish { ref: string }
   criterion ByRef(ref: string) of Order = this.ref == ref
   queryHandler OrderByRef(ref: string): Order? {
-    return Orders.find(ByRef(ref))
+    return Order.find(ByRef(ref))
   }
 }
 ```

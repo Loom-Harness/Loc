@@ -20,10 +20,9 @@ import { parseString } from "../_helpers/parse.js";
 const SYS = (wf: string, extra = ""): string => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum Status { Draft, Cancelled }
       aggregate Order { code: string  status: Status  region: string }
-      repository Orders for Order { }
       criterion ActiveOrder of Order = status != Cancelled
       criterion InRegion(rgn: string) of Order = region == rgn
       retrieval Recent of Order = status != Cancelled
@@ -32,7 +31,7 @@ system S {
       workflow W { create(c: C) { ${wf} } }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
@@ -50,7 +49,7 @@ function primaryStmts(m: Awaited<ReturnType<typeof enriched>>): WorkflowStmtIR[]
 
 describe("Repo.run(<Criterion>) — lowering", () => {
   it("a parameterless criterion run lowers to a synthCriterion repo-run (findAllBy<Criterion>)", async () => {
-    const m = await enriched(`let xs = Orders.all(ActiveOrder)`);
+    const m = await enriched(`let xs = Order.all(ActiveOrder)`);
     const run = primaryStmts(m).find((s) => s.kind === "repo-run");
     if (run?.kind !== "repo-run") throw new Error("expected repo-run");
     expect(run.synthCriterion).toEqual({ name: "ActiveOrder" });
@@ -60,7 +59,7 @@ describe("Repo.run(<Criterion>) — lowering", () => {
 
   it("a parameterised criterion run carries the args (identical to findAll)", async () => {
     const m = await enriched(
-      `let xs = Orders.all(InRegion(c.region), page: { offset: 0, limit: 10 })`,
+      `let xs = Order.all(InRegion(c.region), page: { offset: 0, limit: 10 })`,
     );
     const run = primaryStmts(m).find((s) => s.kind === "repo-run");
     if (run?.kind !== "repo-run") throw new Error("expected repo-run");
@@ -77,7 +76,7 @@ describe("Repo.run(<Criterion>) — lowering", () => {
   it("retrieval precedence — a declared retrieval name stays a retrieval, NOT a criterion", async () => {
     // `Recent` is a declared retrieval; `run(Recent)` must keep the retrieval
     // meaning (no synthCriterion), preserving back-compat.
-    const m = await enriched(`let xs = Orders.all(Recent)`);
+    const m = await enriched(`let xs = Order.all(Recent)`);
     const run = primaryStmts(m).find((s) => s.kind === "repo-run");
     if (run?.kind !== "repo-run") throw new Error("expected repo-run");
     expect(run.retrievalName).toBe("Recent");
@@ -94,7 +93,7 @@ describe("Repo.run(<Criterion>) — validation", () => {
   }
 
   it("a criterion run is accepted — no unknown-retrieval error (the pre-slice-1 failure)", async () => {
-    const errs = await codes(`let xs = Orders.all(ActiveOrder, page: { offset: 0, limit: 10 })`);
+    const errs = await codes(`let xs = Order.all(ActiveOrder, page: { offset: 0, limit: 10 })`);
     expect(errs).not.toContain("loom.workflow-run-unknown-retrieval");
     expect(errs).toEqual([]);
   });
@@ -102,7 +101,7 @@ describe("Repo.run(<Criterion>) — validation", () => {
   it("a criterion/aggregate mismatch is still caught via the findall gate", async () => {
     // InRegion is `of Order`; running it on a Customer repo would mismatch — but
     // there's only one repo here, so instead check arity: too few args.
-    const errs = await codes(`let xs = Orders.all(InRegion())`);
+    const errs = await codes(`let xs = Order.all(InRegion())`);
     expect(errs).toContain("loom.findall-criterion-arity");
   });
 });
@@ -111,9 +110,9 @@ describe("Repo.run(<Criterion>) — domain-service reading tier", () => {
   it("a criterion run in a reading service lowers to a repo-read carrying synthCriterion", async () => {
     const extra = `
       domainService Reads {
-        operation listActive(): Order[] { return Orders.all(ActiveOrder) }
+        operation listActive(): Order[] { return Order.all(ActiveOrder) }
       }`;
-    const m = await enriched(`let xs = Orders.all(ActiveOrder)`, extra);
+    const m = await enriched(`let xs = Order.all(ActiveOrder)`, extra);
     const svc = allContexts(m)[0]!.domainServices.find((s) => s.name === "Reads");
     expect(svc).toBeDefined();
     // The reading-tier read resolves to a `repo-read` Call carrying the same

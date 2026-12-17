@@ -1,17 +1,16 @@
 
   system Demo {
     subdomain M {
-      context C with scaffoldHandlers {
+      context C has scaffoldHandlers {
         enum OrderStatus { A, B }
-        aggregate Order with crudish {
+        aggregate Order has crudish {
           status: OrderStatus
           notes: string
           derived display: string = notes
         }
-        repository Orders for Order { }
       }
     }
-    api DemoApi with scaffoldApi(of: M)
+    api DemoApi has scaffoldApi(of: M)
     ui DemoUi {
       page NewOrder {
         route: "/orders/new"

@@ -1,15 +1,13 @@
 
 system Acme {
   subdomain Core {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string  status: string  spec: File? }
-      repository Orders for Order
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { code: string  status: string  spec: File? }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish { orderCode: string  status: string }
-      repository Shipments for Shipment
+      aggregate Shipment has crudish { orderCode: string  status: string }
       workflow fulfil {
         create(orderId: string) {
           let o = orders.getOrderById(orderId)
@@ -18,7 +16,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Core)
+  api OrdersApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   storage blobs   { type: localDisk }
   resource ordersState   { for: Orders,   kind: state, use: primary }

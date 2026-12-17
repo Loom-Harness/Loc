@@ -437,10 +437,6 @@ export class DotnetLayout {
       case ROLE.handlers:
       case ROLE.projections:
       case ROLE.entryResults: {
-        // The step runner and its failure type name no context; Platform's
-        // exception filter answers the failure.
-        if (dir === ROLE.workflows && file === "WorkflowSteps.cs")
-          return this.platform("Workflows", file);
         const sub = dir.slice(`${ROLE.application}/`.length);
         return owner.context
           ? this.inContext(owner.context, `Application/${sub}`, file)

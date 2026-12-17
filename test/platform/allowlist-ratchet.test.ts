@@ -122,12 +122,20 @@ const REGISTERED: Ratchet[] = [
     // five; covered by the observe-write corpus fixture (#7261, open).
     // 28 -> 26: -CommandHandler -HandlerRef — showcase.ddd's `api … from`
     // now emits the scaffolded handlers on node.
-    // 26 -> 30: +TenantSource +TestOrgContext +TestInEntry — a deployable's
+    // 26 -> 27: +ImplementsDecl — the removed `implements` form parses only
+    // to be refused, and a macro-applied capability has no source text, so
+    // showcase.ddd never parses the node (#7593, open).
+    // 27 -> 28: +WithStmt — `with organizationContext.org` needs `tenancy by`,
+    // which showcase.ddd does not declare; covered by the tenant-with corpus
+    // fixture.
+    // 28 -> 30: +ShapeEntry, +LayoutEntry — a binding's per-aggregate layout
+    // map moves a table layout no conformance probe observes (#7594, open).
+    // 30 -> 33: +TenantSource +TestOrgContext +TestInEntry — a deployable's
     // `tenant:` source and a test's `in { org }` line name an org of a tenant
     // registry, which showcase.ddd does not declare (it carries no tenancy);
     // covered by corpus/tenant-source and corpus/tenant-source-path with their
     // wire goldens.
-    max: 30,
+    max: 33,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

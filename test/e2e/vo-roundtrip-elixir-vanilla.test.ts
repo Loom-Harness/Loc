@@ -104,7 +104,7 @@ function isListening(raw: string): boolean {
 // an invariant, so its validating constructor runs over the canonical value.
 const FIXTURE_DDD = `system VoRoundTrip {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       enum Grade { Gold, Silver }
       valueObject Cost { amount: int  currency: string }
       valueObject Tag {
@@ -113,7 +113,7 @@ const FIXTURE_DDD = `system VoRoundTrip {
         weight: decimal
         invariant weight >= 0
       }
-      aggregate Invoice with crudish {
+      aggregate Invoice has crudish {
         ref: string
         total: Cost
         tag: Tag
@@ -123,10 +123,9 @@ const FIXTURE_DDD = `system VoRoundTrip {
         derived tagIsGold: bool = tag.grade == Gold
         derived hasFortyTwoLine: bool = lines.any(l => l == Cost { amount: 4200, currency: "USD" })
       }
-      repository Invoices for Invoice { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {

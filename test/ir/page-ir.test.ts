@@ -72,7 +72,7 @@ describe("page metamodel — IR shape", () => {
     expect(firstSystem(loom).uis.map((u) => u.name)).toEqual(["A", "B", "C"]);
   });
 
-  it("`with scaffold(subdomains: [...])` synthesises pages by AST time", async () => {
+  it("`has scaffold(subdomains: [...])` synthesises pages by AST time", async () => {
     // The `scaffold` macro splices Page AST nodes into the ui's
     // members at the IndexedContent phase; by the time we lower
     // to IR, every page is a regular PageIR with no special
@@ -81,8 +81,8 @@ describe("page metamodel — IR shape", () => {
     // the Phase 4 finalisation commit).
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context A { aggregate Order with crudish { x: int } repository Orders for Order { } } }
-        ui WebApp with scaffold(subdomains: [M]) {
+        subdomain M { context A { aggregate Order has crudish { x: int } } }
+        ui WebApp has scaffold(subdomains: [M]) {
         }
       }
     `);
@@ -160,7 +160,7 @@ describe("page metamodel — IR shape", () => {
     // route param is exercised end-to-end.
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context C { aggregate Customer { name: string } repository Customers for Customer { } } }
+        subdomain M { context C { aggregate Customer { name: string } } }
         ui WebApp {
           page CustomerDetail(id: Customer id) {
             route: "/customers/:id"
@@ -202,7 +202,7 @@ describe("page metamodel — IR shape", () => {
   it("lowers a `component` declaration with params + body + state", async () => {
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context C { aggregate Order { x: int } repository Orders for Order { } } }
+        subdomain M { context C { aggregate Order { x: int } } }
         ui WebApp {
           component OrderPanel(order: Order) {
             state { tab: string = "summary" }
@@ -310,7 +310,6 @@ describe("page metamodel — IR shape", () => {
                 else            => "Closed"
               }
             }
-            repository Orders for Order { }
           }
         }
       }
@@ -330,7 +329,6 @@ describe("page metamodel — IR shape", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
             criterion OrdersExpensive(min: int) of Order = x > min
           }
         }
@@ -348,7 +346,6 @@ describe("page metamodel — IR shape", () => {
               derived count: int = items.filter(i => i.flag).count
               entity Item { flag: bool }
             }
-            repository Bags for Bag { }
           }
         }
       }

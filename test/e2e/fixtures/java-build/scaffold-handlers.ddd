@@ -1,5 +1,5 @@
 // M-T5.10 handler-param rewrite — Java compile gate for the SCAFFOLDED explicit
-// application/transport layer.  `with scaffoldHandlers` synthesises a
+// application/transport layer.  `has scaffoldHandlers` synthesises a
 // commandHandler/queryHandler per create / operation / find / get-by-id /
 // destroy, each taking a single `command`/`query` record param.  On Java the
 // `@Service handle(...)` FLATTENS the request record's fields (byte-identical to
@@ -9,7 +9,7 @@
 // record.
 system HandlerScaffold {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       enum Priority { low  high }
 
       aggregate Order {
@@ -34,12 +34,11 @@ system HandlerScaffold {
         operation cancel() { status := "cancelled" }
         destroy { }
       }
-      repository Orders for Order { }
       criterion OrdersByStatus(status: string) of Order = this.status == status
       criterion OrdersByPriority(level: Priority) of Order = this.priority == level
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has scaffoldApi(of: Sales) {
     // Written by hand, so a frozen backend renders these routes and the
     // scaffolded handlers they reach (a route the scaffold writes is served
     // there through the derived surface instead).

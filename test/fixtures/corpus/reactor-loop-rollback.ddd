@@ -6,11 +6,11 @@
 // through the consumer inbox.  The triggering command keeps its 2xx.
 system ReactorLoopRollback {
   subdomain Stock {
-    context Stock with scaffoldHandlers {
+    context Stock has scaffoldHandlers {
       event BinCleared { bin: Bin id }
       event BinDrained { bin: Bin id }
 
-      aggregate Bin with crudish {
+      aggregate Bin has crudish {
         name: string
 
         operation clear() {
@@ -21,9 +21,8 @@ system ReactorLoopRollback {
           emit BinDrained { bin: id }
         }
       }
-      repository Bins for Bin { }
 
-      aggregate Item with crudish {
+      aggregate Item has crudish {
         bin: Bin id
         status: string
 
@@ -32,7 +31,6 @@ system ReactorLoopRollback {
           status := "archived"
         }
       }
-      repository Items for Item { }
       criterion InBin(b: Bin id) of Item = bin == b
 
       channel StockEvents {
@@ -47,7 +45,7 @@ system ReactorLoopRollback {
       workflow ArchiveBin {
         bin: Bin id
         create(e: BinCleared) by e.bin {
-          let rows = Items.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
+          let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
             i.archive()
           }
@@ -55,7 +53,7 @@ system ReactorLoopRollback {
 
         // The same loop in an `on` reactor of a started workflow.
         on(e: BinDrained) by e.bin {
-          let rows = Items.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
+          let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
             i.archive()
           }
@@ -64,7 +62,7 @@ system ReactorLoopRollback {
     }
   }
 
-  api StockApi with scaffoldApi(of: Stock)
+  api StockApi has scaffoldApi(of: Stock)
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg, index: [Item.bin] }
   deployable d {

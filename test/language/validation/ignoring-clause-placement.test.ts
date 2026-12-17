@@ -30,16 +30,14 @@ const withProjection = (clauses: string) => `
     subdomain Sales {
       context Orders {
         enum OrderStatus { Draft Confirmed Cancelled }
-        aggregate Customer with crudish { name: string  derived display: string = name }
-        aggregate Order with crudish, softDeletable {
+        aggregate Customer has crudish { name: string  derived display: string = name }
+        aggregate Order is softDeletable has crudish {
           code: string
           total: money
           status: OrderStatus
           customerId: Customer id
           derived display: string = code
         }
-        repository Orders for Order
-        repository Customers for Customer
         projection SalesByStatus {
           status: OrderStatus
           orders: int
@@ -58,13 +56,12 @@ const LEGAL_READS = `
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C {
       criterion BigOrders() of Order = this.total > 0
-      aggregate Order with softDeletable { total: int }
-      repository OrderRepo for Order
+      aggregate Order is softDeletable { total: int }
       criterion OrdersRecent of Order = this.total > 0
       workflow Sweep {
         create(x: int) {
-          let xs = OrderRepo.all(BigOrders()) ignoring softDeletable
-          let ys = OrderRepo.all(BigOrders()) ignoring *
+          let xs = Order.all(BigOrders()) ignoring softDeletable
+          let ys = Order.all(BigOrders()) ignoring *
           for o1 in xs { }
           for o2 in ys { }
         }
@@ -139,7 +136,7 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
     // as one on a `group by` operand.
     const { diagnostics } = await parseString(
       LEGAL_READS.replace(
-        "let ys = OrderRepo.all(BigOrders()) ignoring *",
+        "let ys = Order.all(BigOrders()) ignoring *",
         "let n = o1.total.abs() ignoring softDeletable",
       ),
     );
@@ -152,11 +149,10 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
         capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
         subdomain D { context C {
           criterion Big(min: int) of Order = this.total > min
-          aggregate Order with softDeletable {
+          aggregate Order is softDeletable {
             total: int
             operation bump() { total := total + 1 }
           }
-          repository Orders for Order
           domainService Q {
             operation probe(id: Order id, min: int): bool { ${svcBody} }
           }
@@ -173,11 +169,11 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
     it("accepts `if let o = Repo.find(C) ignoring …` — the if-let source reads it", async () => {
       expect(
         await errorsOf(
-          singleRow("if let o = Orders.find(Big(min)) ignoring softDeletable { o.bump() }"),
+          singleRow("if let o = Order.find(Big(min)) ignoring softDeletable { o.bump() }"),
         ),
       ).toEqual([]);
       expect(
-        await errorsOf(singleRow("if let o = Orders.find(Big(min)) ignoring * { o.bump() }")),
+        await errorsOf(singleRow("if let o = Order.find(Big(min)) ignoring * { o.bump() }")),
       ).toEqual([]);
     });
 
@@ -186,7 +182,7 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
         await errorsOf(
           singleRow(
             "",
-            "return Orders.find(id) ignoring * != null && Orders.find(Big(min)) ignoring softDeletable == null",
+            "return Order.find(id) ignoring * != null && Order.find(Big(min)) ignoring softDeletable == null",
           ),
         ),
       ).toEqual([]);
@@ -194,7 +190,7 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
 
     it("accepts `find(id) … ignoring` as a workflow `if let` source — it calls its own method", async () => {
       expect(
-        await errorsOf(singleRow("if let o = Orders.find(id) ignoring * { o.bump() }")),
+        await errorsOf(singleRow("if let o = Order.find(id) ignoring * { o.bump() }")),
       ).toEqual([]);
     });
 
@@ -202,7 +198,7 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
       expect(
         await errorsOf(
           singleRow(
-            "let a = Orders.find(Big(min)) ignoring softDeletable\n let b = Orders.find(id) ignoring *\n if let x = a { x.bump() }\n if let y = b { y.bump() }",
+            "let a = Order.find(Big(min)) ignoring softDeletable\n let b = Order.find(id) ignoring *\n if let x = a { x.bump() }\n if let y = b { y.bump() }",
           ),
         ),
       ).toEqual([]);
@@ -219,7 +215,7 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
     it("errors on `find(C) … ignoring` in an aggregate unit test — nothing reads it there", async () => {
       const src = singleRow("").replace(
         "operation bump() { total := total + 1 }",
-        'operation bump() { total := total + 1 }\n test "t" { let o = Orders.find(Big(1)) ignoring * }',
+        'operation bump() { total := total + 1 }\n test "t" { let o = Order.find(Big(1)) ignoring * }',
       );
       expect(codesOf((await parseString(src)).diagnostics)).toContain(CODE);
     });
@@ -227,19 +223,19 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
     it("accepts `all(C) … ignoring` in a domain-service expression and `let` — it runs its own retrieval", async () => {
       expect(
         await errorsOf(
-          singleRow("", "return (Orders.all(Big(min)) ignoring softDeletable).count > 0"),
+          singleRow("", "return (Order.all(Big(min)) ignoring softDeletable).count > 0"),
         ),
       ).toEqual([]);
       expect(
         await errorsOf(
-          singleRow("", "let xs = Orders.all(Big(min)) ignoring *\n return xs.count > 0"),
+          singleRow("", "let xs = Order.all(Big(min)) ignoring *\n return xs.count > 0"),
         ),
       ).toEqual([]);
     });
 
     it("errors on a bare `all() … ignoring` in a domain service — the whole-collection read carries no stance", async () => {
       const { diagnostics } = await parseString(
-        singleRow("", "return (Orders.all() ignoring softDeletable).count > 0"),
+        singleRow("", "return (Order.all() ignoring softDeletable).count > 0"),
       );
       expect(codesOf(diagnostics)).toContain(CODE);
     });

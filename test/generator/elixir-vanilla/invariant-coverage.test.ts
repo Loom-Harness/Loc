@@ -49,7 +49,6 @@ system S {
   subdomain Shop {
     context Shop {
       ${body}
-      repository Orders for Order { }
       ${extra}
     }
   }
@@ -105,7 +104,7 @@ describe("vanilla — invariant coverage (#3023)", () => {
           invariant members.count <= 6
         }`,
         `aggregate Member { nick: string }
-         repository Members for Member { }`,
+        `,
       ),
     );
     const mine = d.filter((x) => x.code === "loom.elixir-invariant-unenforced");
@@ -141,7 +140,6 @@ system S {
   subdomain Shop {
     context Shop {
       aggregate Order { sku: string  owner: string  invariant owner == currentUser.id }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

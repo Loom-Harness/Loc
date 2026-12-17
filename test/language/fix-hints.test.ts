@@ -169,7 +169,7 @@ describe("fix-hints", () => {
   it("web-deployable-missing-ui: appends `ui: <Name>` (single ui, round-trip clean)", async () => {
     const SYS = `system S {
   context Sales { aggregate Order { total: int } }
-  ui Web with scaffold(subdomains: [Sales]) {}
+  ui Web has scaffold(subdomains: [Sales]) {}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [st] port: 3000   serves: none
@@ -208,8 +208,8 @@ describe("fix-hints", () => {
   it("deployable-missing-ui: offers a `choose` when several ui blocks exist", async () => {
     const SYS = `system S {
   context Sales { aggregate Order { total: int } }
-  ui Web with scaffold(subdomains: [Sales]) {}
-  ui Admin with scaffold(subdomains: [Sales]) {}
+  ui Web has scaffold(subdomains: [Sales]) {}
+  ui Admin has scaffold(subdomains: [Sales]) {}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [st] port: 3000   serves: none
@@ -234,37 +234,6 @@ describe("fix-hints", () => {
     expect(applied.ok).toBe(true);
     const { diagnostics: after } = await parseString(applied.text);
     expect(after.some((d) => d.code === "loom.web-deployable-missing-ui")).toBe(false);
-  });
-
-  it("es-tph-forced-own-table: header-end inserts inheritanceUsing: ownTable", async () => {
-    const TPH = `context Sales {
-  abstract aggregate Party inheritanceUsing: sharedTable { name: string }
-  aggregate Customer extends Party persistedAs: eventLog { credit: int }
-}`;
-    const { doc, model, diagnostics } = await parseString(TPH);
-    const report = buildValidateReport({
-      modelPath: "m.ddd",
-      langiumDiagnostics: diagnostics,
-      doc,
-      irDiagnostics: [],
-      model,
-    });
-    const hint = report.diagnostics.find((d) => d.code === "loom.es-tph-forced-own-table");
-    expect(hint?.fixHint?.patch).toMatchObject({
-      op: "insert",
-      target: "aggregate Sales.Customer",
-      position: "header-end",
-      source: "inheritanceUsing: ownTable",
-    });
-
-    const applied = await applyPatches(TPH, [hint?.fixHint?.patch as ModelPatch]);
-    expect(applied.ok).toBe(true);
-    expect(applied.text).toContain("persistedAs: eventLog inheritanceUsing: ownTable {");
-    // The es-tph diagnostic clears and the result parses (remaining errors, if
-    // any, are orthogonal backend-support constraints, not this fix).
-    const { diagnostics: after } = await parseString(applied.text);
-    expect(after.some((d) => d.code === "loom.es-tph-forced-own-table")).toBe(false);
-    expect(after.some((d) => (d.data as { code?: string })?.code === "parsing-error")).toBe(false);
   });
 
   // -------------------------------------------------------------------------
@@ -337,14 +306,13 @@ describe("fix-hints", () => {
     const fixed = await closesTheLoop(
       `system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { name: string }
-      repository Orders for Order { }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { name: string }
     }
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   ui Admin {
     area Back {
       page Board {
@@ -517,7 +485,7 @@ describe("fix-hints", () => {
     // trailing `with …` clause and no longer parse.
     const report = await reportFor(`context Core {
   event Bumped { counter: Counter id, by: int }
-  aggregate Counter with auditable {
+  aggregate Counter is auditable {
     total: int
     operation bump(by: int) { emit Bumped { counter: id, by: by } }
     apply(e: Bumped) { total += e.by }

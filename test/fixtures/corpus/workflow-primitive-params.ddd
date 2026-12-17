@@ -30,15 +30,14 @@
 // suite's `@NotNull` pin and the Schemathesis legs.
 system WfPrimSys {
   subdomain Core {
-    context Wallet with scaffoldHandlers {
+    context Wallet has scaffoldHandlers {
       enum Tier { Gold, Silver }
-      aggregate Account with crudish {
+      aggregate Account has crudish {
         holder: string
         balance: int
         active: bool
         tier: Tier
       }
-      repository Accounts for Account { }
       workflow topUp {
         create(
           holder: string,
@@ -56,7 +55,7 @@ system WfPrimSys {
       }
     }
   }
-  api WalletApi with scaffoldApi(of: Core)
+  api WalletApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource walletState { for: Wallet, kind: state, use: pg }
   deployable d {

@@ -26,15 +26,14 @@ async function errorsWithCode(source: string, code: string): Promise<string[]> {
 const actionSys = (op: string) => `
   system S {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales has scaffoldHandlers {
         aggregate Order {
           customerId: string
           ${op}
         }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     ui WebApp {
       api Sales: SalesApi
       component OrderPanel(order: Order) {
@@ -97,12 +96,11 @@ describe("method-call receiver resolution (F2)", () => {
     const src = `
       system S {
         subdomain Sales {
-          context Sales with scaffoldHandlers {
+          context Sales has scaffoldHandlers {
             aggregate Order { customerId: string }
-            repository Orders for Order { }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi has scaffoldApi(of: Sales)
         ui WebApp {
           api Sales: SalesApi
           page X {

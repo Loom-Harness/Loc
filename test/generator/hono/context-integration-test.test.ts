@@ -11,16 +11,15 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
 system Shop {
-  subdomain Sales { context Ordering with scaffoldHandlers {
+  subdomain Sales { context Ordering has scaffoldHandlers {
     aggregate Order { code: string  qty: int }
-    repository Orders for Order { }
     test "persists and reads back an order" {
       let o = Order.create(code: "abc", qty: 2)
       let found = Order.find(o.id)
       expect(found.qty).toBe(2)
     }
   } }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
@@ -61,14 +60,12 @@ describe("Hono: context integration test emission (Phase 3a)", () => {
   it("wires the SYNCHRONOUS in-process dispatcher when the context runs workflows", async () => {
     const withWorkflow = `
 system Ship {
-  subdomain F { context Fulfillment with scaffoldHandlers {
+  subdomain F { context Fulfillment has scaffoldHandlers {
     aggregate Order {
       customerId: string  status: string
       operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id, at: now() } }
     }
-    repository Orders for Order { }
     aggregate Shipment { orderRef: Order id  status: string }
-    repository Shipments for Shipment { }
     event OrderPlaced { order: Order id, at: datetime }
     channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
     workflow OrderFulfillment {
@@ -82,7 +79,7 @@ system Ship {
       expect(found.status).toBe("Placed")
     }
   } }
-  api FApi with scaffoldApi(of: F)
+  api FApi has scaffoldApi(of: F)
   storage pg { type: postgres }
   resource st { for: Fulfillment, kind: state, use: pg }
   deployable d { platform: node contexts: [Fulfillment] serves: FApi dataSources: [st] port: 4000 }
@@ -108,12 +105,11 @@ system Ship {
   it("a workflow with no event subscription uses the no-op dispatcher (no factory is emitted)", async () => {
     const noReactor = `
 system Shop {
-  subdomain Sales { context Ordering with scaffoldHandlers {
+  subdomain Sales { context Ordering has scaffoldHandlers {
     aggregate Order {
       code: string  qty: int
       operation bump() { qty := qty + 1  emit OrderBumped { order: id } }
     }
-    repository Orders for Order { }
     event OrderBumped { order: Order id }
     workflow placeOrder {
       create(code: string) { let o = Order.create(code: code, qty: 1) }
@@ -124,7 +120,7 @@ system Shop {
       expect(found.qty).toBe(2)
     }
   } }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
@@ -146,20 +142,17 @@ system Shop {
 // neither imports neither, so the header stays unused-import clean.
 const DOCKING = (body: string) => `
 system Ports {
-  subdomain Harbour { context Docking with scaffoldHandlers {
+  subdomain Harbour { context Docking has scaffoldHandlers {
     enum Size { Small, Large }
-    aggregate Ship with crudish { name: string  size: Size }
+    aggregate Ship has crudish { name: string  size: Size }
     valueObject Berth { ship: Ship id  position: int }
-    aggregate Dock with crudish { name: string  berth: Berth }
-    repository Ships for Ship { }
-    repository Docks for Dock { }
-    aggregate Crew with crudish { name: string }
-    repository Crews for Crew { }
+    aggregate Dock has crudish { name: string  berth: Berth }
+    aggregate Crew has crudish { name: string }
     test "a dock holds a berth naming a ship" {
 ${body}
     }
   } }
-  api DockingApi with scaffoldApi(of: Harbour)
+  api DockingApi has scaffoldApi(of: Harbour)
   storage primary { type: postgres }
   resource dState { for: Docking, kind: state, use: primary }
   deployable d { platform: node contexts: [Docking] dataSources: [dState] serves: DockingApi port: 4000 }

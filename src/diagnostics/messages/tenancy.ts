@@ -164,7 +164,7 @@ export const messages = {
     `Declare the tenancy, or drop \`shareable\`.`,
   "loom.shareable-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is \`shareable\` but not \`tenantOwned\`: its rows are already visible to every ` +
-    `caller, so a share opens nothing.  Add \`with tenantOwned\`, or drop \`shareable\`.`,
+    `caller, so a share opens nothing.  Add \`is tenantOwned\`, or drop \`shareable\`.`,
   // ----------------------------------------------------------------------
   // `tenantMembership` — src/macros/stdlib/tenantMembership/tenantMembership.ts
   // ----------------------------------------------------------------------
@@ -174,7 +174,7 @@ export const messages = {
     `Declare the tenancy, or drop \`tenantMembership\`.`,
   "loom.tenant-membership-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is a \`tenantMembership\` but not \`tenantOwned\`: a membership belongs to one tenant, ` +
-    `and erasing a user fans out across those tenants.  Add \`with tenantOwned\`, or drop \`tenantMembership\`.`,
+    `and erasing a user fans out across those tenants.  Add \`is tenantOwned\`, or drop \`tenantMembership\`.`,
   "loom.tenant-membership-no-readers": (p: { name: unknown }) =>
     `aggregate '${p.name}' is a \`tenantMembership\` with no \`profileReaders\`: its \`name\` and \`email\` are served, ` +
     `and a served sensitive field must say who reads it.  \`mask unless\` sees only \`currentUser\`, so name the policy: ` +
@@ -185,11 +185,11 @@ export const messages = {
   "loom.access-record-required": (p: { registry: unknown }) =>
     `the tenancy registry '${p.registry}' has a \`crossTenant\` read rule (a rung or a row rule), so a caller it admits may switch the ` +
     `operating org to an org other than its home org, and no aggregate records those switches.  ` +
-    `Declare one: \`aggregate AccessRecord with tenantOwned, accessRecord { }\`, with a \`policy { read AccessRecord ` +
+    `Declare one: \`aggregate AccessRecord is tenantOwned, accessRecord { }\`, with a \`policy { read AccessRecord ` +
     `requires … }\` that names who may read it.`,
   "loom.access-record-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is an \`accessRecord\` but not \`tenantOwned\`: the record is written in the org the caller ` +
-    `switched into, and that org is the row's tenant.  Add \`with tenantOwned\`, or drop \`accessRecord\`.`,
+    `switched into, and that org is the row's tenant.  Add \`is tenantOwned\`, or drop \`accessRecord\`.`,
   "loom.access-record-wrong-context": (p: {
     name: unknown;
     context: unknown;
@@ -221,7 +221,7 @@ export const messages = {
     `'${p.name}' is the tenant registry ('tenancy by user.<claim> of ${p.name}') but nothing can ` +
     `create one: it declares no 'create', no workflow saves one, and no seed names it, so the ` +
     `generated API is read-only. A tenant's claim value IS a ${p.name} row's id, so with no way ` +
-    `to create one the first tenant can never exist. Add 'with crudish' (or declare a 'create') ` +
+    `to create one the first tenant can never exist. Add 'has crudish' (or declare a 'create') ` +
     `to open the signup loop, or seed the registry if tenants are provisioned out of band.`,
 
   // ----------------------------------------------------------------------
@@ -338,7 +338,7 @@ export const messages = {
   "loom.tenant-registry-without-tenancy": (p: { agg: unknown; name: unknown }) =>
     `aggregate '${p.agg}' implements 'tenantRegistry' but system '${p.name}' declares no ` +
     `'tenancy by user.<claim> of <Registry>' line.  The registry marker is ` +
-    `only meaningful under a tenancy declaration — add it, or drop 'implements tenantRegistry'.`,
+    `only meaningful under a tenancy declaration — add it, or drop 'is tenantRegistry'.`,
   "loom.tenancy-registry-duplicate": (p: {
     name: unknown;
     length: unknown;
@@ -351,7 +351,7 @@ export const messages = {
   "loom.tenancy-registry-not-target": (p: { agg: unknown; registryName: unknown }) =>
     `aggregate '${p.agg}' implements 'tenantRegistry' but the tenancy registry is ` +
     `'${p.registryName}' ('tenancy by … of ${p.registryName}').  The marker ` +
-    `belongs on the registry itself — move 'implements tenantRegistry' onto ` +
+    `belongs on the registry itself — move 'is tenantRegistry' onto ` +
     `'${p.registryName}'.`,
   "loom.tenancy-claim-type-mismatch": (p: {
     name: unknown;
@@ -370,12 +370,12 @@ export const messages = {
     `stamp/filter comparison mis-compiles typed backends.  Declare the claim as ` +
     `'${p.claimField}: string' (guid values round-trip as text).`,
   "loom.tenancy-conflicting-stance": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is marked both 'crossTenant' and 'with tenantOwned'; ` +
+    `aggregate '${p.name}' is marked both 'crossTenant' and 'is tenantOwned'; ` +
     `the stances are mutually exclusive — keep exactly one.`,
   "loom.tenant-owned-without-tenancy": (p: { name: unknown; sysName: unknown }) =>
     `aggregate '${p.name}' implements 'tenantOwned' but system '${p.sysName}' ` +
     `declares no 'tenancy by user.<claim> of <Registry>' line.  Add the tenancy ` +
-    `declaration, or drop 'with tenantOwned'.`,
+    `declaration, or drop 'is tenantOwned'.`,
   "loom.cross-tenant-without-tenancy": (p: { name: unknown; sysName: unknown }) =>
     `aggregate '${p.name}' is marked 'crossTenant' but system '${p.sysName}' ` +
     `declares no 'tenancy by' line — there is no tenant scoping to opt out of, ` +
@@ -387,7 +387,7 @@ export const messages = {
     `self-keyed; drop the marker.`,
   "loom.tenancy-stance-unmarked": (p: { name: unknown }) =>
     `aggregate '${p.name}' declares no tenancy stance; add ` +
-    `\`with tenantOwned\` (tenant data) or \`crossTenant\` (shared data).`,
+    `\`is tenantOwned\` (tenant data) or \`crossTenant\` (shared data).`,
   "loom.tenancy-inherited-stance-conflict": (p: {
     name: unknown;
     base: unknown;

@@ -21,26 +21,25 @@
 //     fixture keeps the compile tier reaching the pairing.
 system Sales {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order shape: document {
+    context Sales has scaffoldHandlers {
+      aggregate Order {
         code: string
         total: money
         derived display: string = code
       }
       // `shape: document`: the `all` is NOT paged — the whole point of this
       // fixture.
-      repository Orders for Order
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
 
-  ui SalesAdmin with scaffold(subdomains: [Sales]) {
+  ui SalesAdmin has scaffold(subdomains: [Sales]) {
     api Sales: SalesApi
   }
 
   storage primary { type: postgres }
-  resource salesState { for: Sales, kind: state, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary, shape: { Order: document } }
 
   deployable phoenixApp {
     platform: elixir

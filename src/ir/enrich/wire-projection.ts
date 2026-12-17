@@ -82,7 +82,7 @@ export function createInputFields(agg: AggregateIR): FieldIR[] {
  *
  *  Event-sourced creates are excluded: their params are already the command
  *  payload, on a separate path that never reads `createInput`.  So is a
- *  macro-synthesized create (`with crudish`): its list is built from the
+ *  macro-synthesized create (`has crudish`): its list is built from the
  *  aggregate's OWN writable fields at the AST layer, before `extends` is
  *  resolved, so on a concrete it omits the inherited ones — it states "the
  *  full input", not a narrowing.

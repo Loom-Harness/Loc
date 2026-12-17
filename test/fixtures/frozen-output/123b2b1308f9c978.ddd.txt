@@ -1,7 +1,7 @@
 system Fixture {
   subdomain Fixture {
 
-      context T with scaffoldHandlers {
+      context T has scaffoldHandlers {
         aggregate Customer {
           name: string
           derived display: string = name
@@ -11,41 +11,40 @@ system Fixture {
             creditLimit := creditLimit + amount
           }
         }
-        repository Customers for Customer { }
         workflow ser transactional(serializable) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
         workflow rr transactional(repeatableRead) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
         workflow ru transactional(readUncommitted) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
         workflow rc transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
         workflow plain transactional {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
       }
     
   }
-  api FixtureApi with scaffoldApi(of: Fixture)
+  api FixtureApi has scaffoldApi(of: Fixture)
   storage pg { type: postgres }
   resource TState { for: T, kind: state, use: pg }
   deployable app {

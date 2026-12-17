@@ -37,22 +37,21 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 const propSystem = (framework: string): string => `
   system Props {
     subdomain Shop {
-      context Shop with scaffoldHandlers {
+      context Shop has scaffoldHandlers {
         valueObject Address {
           street: string
           zip: string
         }
-        aggregate Product with crudish {
+        aggregate Product has crudish {
           sku: string
           price: money
           brochure: File
           shipTo: Address
           derived display: string = sku
         }
-        repository Products for Product { }
       }
     }
-    api ShopApi with scaffoldApi(of: Shop)
+    api ShopApi has scaffoldApi(of: Shop)
     ui Web {
       framework: ${framework}
       api Shop: ShopApi
@@ -159,15 +158,14 @@ describe("a component parameter may be money / File / a value object", () => {
     const moneyPropOnly = `
       system PropOnly {
         subdomain Shop {
-          context Shop with scaffoldHandlers {
-            aggregate Product with crudish {
+          context Shop has scaffoldHandlers {
+            aggregate Product has crudish {
               sku: string
               derived display: string = sku
             }
-            repository Products for Product { }
           }
         }
-        api ShopApi with scaffoldApi(of: Shop)
+        api ShopApi has scaffoldApi(of: Shop)
         ui Web {
           api Shop: ShopApi
           component PriceTag(amount: money) { body: Text { string(amount) } }

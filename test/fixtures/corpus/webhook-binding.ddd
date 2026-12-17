@@ -10,13 +10,12 @@
 // answers the declared `InvalidSignature` (401) and keeps nothing.
 system WebhookBinding {
   subdomain Billing {
-    context Billing with scaffoldHandlers {
+    context Billing has scaffoldHandlers {
       // Rows are written only by the hand-written `ReceiveHook` body.
       aggregate Delivery {
         signature: string
         size: int
       }
-      repository Deliveries for Delivery { }
       error InvalidSignature { }
       command StripeEvent {
         payload: bytes(max: 64)
@@ -37,7 +36,7 @@ system WebhookBinding {
       commandHandler MeasureAttachment(cmd: Attach): int extern;
     }
   }
-  api BillingApi with scaffoldApi(of: Billing) {
+  api BillingApi has scaffoldApi(of: Billing) {
     httpStatus InvalidSignature -> 401
     route POST "/hooks/stripe" send Billing.StripeEvent { payload: raw body, signature: header "Stripe-Signature" }
     route POST "/hooks/ping" send Billing.Ping { trace: header "X-Trace" }

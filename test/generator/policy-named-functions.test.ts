@@ -15,7 +15,7 @@ const system = (platform: string) => `
     user { id: string  role: string  permissions: string[] }
     subdomain Sales {
       permissions { approve, manage }
-      context Orders with scaffoldHandlers {
+      context Orders has scaffoldHandlers {
         enum OrderStatus { Draft, Approved }
         policy CanApprove(cap: money): bool =
           currentUser.permissions.contains(permissions.approve) && cap <= 10000
@@ -29,12 +29,11 @@ const system = (platform: string) => `
             status := OrderStatus.Approved
           }
         }
-        repository Orders for Order { }
       }
     }
     storage s { type: postgres }
     resource st { for: Orders, kind: state, use: s }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     deployable api {
       platform: ${platformSource(platform)}
       contexts: [Orders]
@@ -67,14 +66,13 @@ describe("named policy functions — per-backend requires enforcement", () => {
     const plain = `
       system Plain {
         subdomain S {
-          context C with scaffoldHandlers {
+          context C has scaffoldHandlers {
             aggregate Item { name: string }
-            repository Items for Item { }
           }
         }
         storage s { type: postgres }
         resource st { for: C, kind: state, use: s }
-        api SApi with scaffoldApi(of: S)
+        api SApi has scaffoldApi(of: S)
         deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080 serves: SApi }
       }
     `;

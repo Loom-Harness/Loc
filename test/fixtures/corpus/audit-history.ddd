@@ -55,9 +55,8 @@ system AuditHistorySystem {
     stamp onUpdate { updatedAt := now() }
   }
   subdomain Ordering {
-    context Ordering with scaffoldHandlers, scaffoldGet(of: ByReference) {
-      aggregate Order audited with versioned {
-        implements timestamped
+    context Ordering has scaffoldHandlers, scaffoldGet(of: ByReference) {
+      aggregate Order audited is versioned, timestamped {
         reference: string
         quantity: int
         // `status` defaults on the FIELD, not in the create body: a create-body
@@ -92,17 +91,15 @@ system AuditHistorySystem {
       // it differently per backend.  The success arm is the crossing this
       // fixture exists to pin.
       error NotFound { resource: string }
-      repository Orders for Order { }
       criterion ByReference(reference: string) of Order = this.reference == reference
       // The REACHABILITY witness.  `softDeletable` puts a not-deleted predicate
       // on every read of the row, and the history route resolves the entity
       // through that same read before it touches `audit_records` — so a hidden
       // row's trail is a 404, not a disclosure.
-      aggregate Memo audited with softDeletable, softDelete {
+      aggregate Memo audited is softDeletable has softDelete {
         text: string
         create(text: string) { text := text }
       }
-      repository Memos for Memo { }
       // LIFECYCLE-ONLY audit (the behavioural form of the per-backend
       // audit pins): nothing is audited aggregate-wide — only the
       // `create` and the `destroy` — so this aggregate is the one whose
@@ -116,27 +113,26 @@ system AuditHistorySystem {
         destroy audited { }
         operation pay() { paid := true }
       }
-      repository Invoices for Invoice { }
       // The history read as a handler contribution: `Repo.history(id)` binds
       // the same trail the derived route serves, through the same reader, so
       // the count matches the route's and a hidden row answers the same 404.
       queryHandler OrderChangeCount(orderId: Order id): int {
-        let h = Orders.history(orderId)
+        let h = Order.history(orderId)
         return h.count
       }
       queryHandler MemoChangeCount(memoId: Memo id): int {
-        let h = Memos.history(memoId)
+        let h = Memo.history(memoId)
         return h.count
       }
       // The trail itself, returned as the built-in `AuditEntry[]`: the same
       // entries, in the same order, as the derived history route.
       queryHandler OrderTrail(orderId: Order id): AuditEntry[] {
-        let h = Orders.history(orderId)
+        let h = Order.history(orderId)
         return h
       }
     }
   }
-  api OrderingApi with scaffoldApi(of: Ordering), scaffoldGetApi(of: ByReference) {
+  api OrderingApi has scaffoldApi(of: Ordering), scaffoldGetApi(of: ByReference) {
     route GET "/orders/{orderId}/change-count" -> Ordering.OrderChangeCount
     route GET "/memos/{memoId}/change-count" -> Ordering.MemoChangeCount
     route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail

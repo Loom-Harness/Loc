@@ -18,20 +18,19 @@ Every tab below is from one five-deployable generation (node / dotnet / python /
 
 ```ddd
 context Accounts {
-  aggregate Account with crudish {
+  aggregate Account has crudish {
     holder: string
     balance: Money
     operation withdraw(amount: Money) { balance := balance - amount }
     operation deposit(amount: Money)  { balance := balance + amount }
   }
-  repository Accounts for Account { }
   criterion AccountsByHolder(holder: string) of Account = this.holder == holder
 
   domainService FeeQuote {                        // pure
     operation forAmount(amount: Money): Money { return amount }
   }
   domainService Registration {                    // reading
-    operation isHolderFree(holder: string): bool { return Accounts.find(AccountsByHolder(holder)) == null }
+    operation isHolderFree(holder: string): bool { return Account.find(AccountsByHolder(holder)) == null }
   }
   domainService Transfer {                        // mutating
     operation run(source: Account, dest: Account, amount: Money) {
@@ -341,7 +340,6 @@ aggregate Account persistedAs: eventLog {
   create open(owner: string) { emit Opened { account: id, owner: owner } }
   apply(e: Opened) { owner := e.owner  balance := 0 }
 }
-repository Accounts for Account { }
 
 seed default { Account { owner: "seeded-alice" } }
 ```

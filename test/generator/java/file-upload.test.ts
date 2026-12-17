@@ -15,15 +15,14 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system FileSys {
   subdomain Docs {
-    context Docs with scaffoldHandlers {
+    context Docs has scaffoldHandlers {
       aggregate Doc {
         title: string
         blob: File
       }
-      repository Docs for Doc { }
     }
   }
-  api DocsApi with scaffoldApi(of: Docs)
+  api DocsApi has scaffoldApi(of: Docs)
 
   storage pg   { type: postgres }
   storage disk { type: localDisk }

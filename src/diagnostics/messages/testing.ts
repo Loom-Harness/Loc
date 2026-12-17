@@ -348,7 +348,7 @@ export const messages = {
   "loom.e2e-unrouted-verb#create": (p: { magicId: unknown; slug: unknown; aggregate: unknown }) =>
     `e2e: '${p.magicId}.${p.slug}.create(…)' has no route — '${p.aggregate}' declares no create ` +
     `action, so no backend mounts 'POST /api/${p.slug}' and the generated suite would call a ` +
-    `route this same compilation did not emit (405). Add 'with crudish' to '${p.aggregate}', ` +
+    `route this same compilation did not emit (405). Add 'has crudish' to '${p.aggregate}', ` +
     `or give it an explicit 'create(...) { … }'.`,
   "loom.e2e-call-options#shape": (p: { slug: unknown; verb: unknown }) =>
     `e2e: 'api.${p.slug}.${p.verb}(id, body, options)' — the optional options argument (the third; the second of a 'destroy') must be ` +
@@ -368,12 +368,12 @@ export const messages = {
     `aggregate is checked against its stream version, never the header). Drop the options argument.`,
   "loom.e2e-unrouted-verb#destroy": (p: { slug: unknown; aggregate: unknown }) =>
     `e2e: 'api.${p.slug}.destroy(…)' has no route — '${p.aggregate}' declares no canonical ` +
-    `'destroy { }', so no backend mounts 'DELETE /api/${p.slug}/{id}'. Add 'with crudish' to ` +
+    `'destroy { }', so no backend mounts 'DELETE /api/${p.slug}/{id}'. Add 'has crudish' to ` +
     `'${p.aggregate}', or give it an unnamed 'destroy { … }' (a NAMED destroy is a domain ` +
     `command and gets no DELETE route).`,
   "loom.e2e-unrouted-verb#history": (p: { slug: unknown; aggregate: unknown }) =>
     `e2e: 'api.${p.slug}.history(…)' has no route — '${p.aggregate}' is not audited, so no ` +
-    `backend mounts 'GET /api/${p.slug}/{id}/history'. Add 'with auditable' to '${p.aggregate}'.`,
+    `backend mounts 'GET /api/${p.slug}/{id}/history'. Add 'is auditable' to '${p.aggregate}'.`,
   "loom.e2e-unrouted-verb#find": (p: { slug: unknown; verb: unknown; aggregate: unknown }) =>
     `e2e: 'api.${p.slug}.${p.verb}(…)' has no route — the find '${p.verb}' on '${p.aggregate}' is ` +
     `compiler-synthesized (an internal retrieval materialised behind a criterion read), and the ` +

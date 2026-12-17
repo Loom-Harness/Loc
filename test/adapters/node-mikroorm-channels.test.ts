@@ -36,10 +36,10 @@ async function emit(src: string): Promise<Map<string, string>> {
  *  emitter, a consumer loop on the reactor host). */
 const sys = (persistence: string, transport = "redis") => `
 system M {
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -47,7 +47,6 @@ system M {
           emit OrderPlaced { orderRef: id, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
       workflow Fulfil {
@@ -77,10 +76,10 @@ system M {
  *  relay (slice 1), not the inline tee. */
 const durableProducer = (persistence: string) => `
 system M {
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -88,7 +87,6 @@ system M {
           emit OrderPlaced { orderRef: id, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
     }

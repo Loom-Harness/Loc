@@ -8,9 +8,8 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 // create + on on DIFFERENT events — no pairing, so the starter must NOT guard.
-const UNPAIRED = `system S { subdomain O { context O with scaffoldHandlers {
+const UNPAIRED = `system S { subdomain O { context O has scaffoldHandlers {
   aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
-  repository Orders for Order { }
   event OrderPlaced { order: Order id }
   event PaymentReceived { order: Order id, amount: int }
   channel L { carries: [OrderPlaced, PaymentReceived]  delivery: broadcast  retention: ephemeral }
@@ -21,7 +20,7 @@ const UNPAIRED = `system S { subdomain O { context O with scaffoldHandlers {
     on(pr: PaymentReceived) by pr.order { emit PaymentReceived { order: pr.order, amount: total } }
     apply(pr: PaymentReceived) { total := total + pr.amount }
   }
-} } api A with scaffoldApi(of: O) storage pg { type: postgres }
+} } api A has scaffoldApi(of: O) storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
   deployable api { platform: node contexts: [O] serves: A dataSources: [oState] port: 8080 } }`;
 

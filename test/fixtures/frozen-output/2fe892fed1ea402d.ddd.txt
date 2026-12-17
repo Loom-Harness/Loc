@@ -2,7 +2,7 @@
 // a derived field, an invariant, an operation, and a custom find.
 system CoreShop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum Status { Draft, Placed, Cancelled }
       valueObject Price {
         amount: decimal
@@ -17,7 +17,7 @@ system CoreShop {
         function plus(other: Price): Price = Price { amount: amount + other.amount, currency: currency }
       }
       event OrderPlaced { code: string }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         status: Status
         total: Price
@@ -64,15 +64,14 @@ system CoreShop {
           expect(o.total.amount).toBe(5.00)
         }
       }
-      repository Orders for Order { }
       criterion OrdersByStatus(s: Status) of Order = this.status == s
       queryHandler ListOrdersByStatus(s: Status): Order[] {
-        let r = Orders.all(OrdersByStatus(s))
+        let r = Order.all(OrdersByStatus(s))
         return r
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales) {
+  api OrdersApi has scaffoldApi(of: Sales) {
     route GET "/orders/by_status/{s}" -> Orders.ListOrdersByStatus
   }
   storage primary { type: postgres }

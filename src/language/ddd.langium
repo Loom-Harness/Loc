@@ -137,7 +137,7 @@ TableRename:
     | (fromTable=ID '->' to=ID);
 
 SystemMember:
-    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock;
+    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | RolesBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock;
 
 // System-level i18n settings.  `source` names the language the `.ddd` text is
 // written in (a BCP-47 tag); it defaults to `en` when the block is absent.  At
@@ -205,7 +205,9 @@ UserFieldName returns string:
     // soft in field-name position so a domain field named `migration` parses.
     | 'migration'
     // The model-text intrinsics' words: a claim may still be called `label`.
-    | 'label' | 'plural';
+    | 'label' | 'plural'
+    // The catalogue words: a claim may still be called `roles`.
+    | 'roles' | 'grants';
 
 // System-level OIDC authentication config.  Sibling to `user { … }`: the
 // user block declares the claim SHAPE, this block declares WHO issues the
@@ -301,6 +303,23 @@ SensitivityCatalogue:
     'sensitivity' '{'
         (tags+=ID (','? tags+=ID)* ','?)?
     '}';
+
+// The system's role catalogue: every role a principal's `role` claim may hold,
+// each with the permissions it carries.  A role is named bare
+// (`currentUser.role == clerk`); a string role is `loom.removed-string-role`.
+// `grants` names permissions of any subdomain's catalogue — bare when the name
+// is unique across the system, `Sub.permissions.name` otherwise.  One block per
+// system (`loom.roles-duplicate-block`).
+RolesBlock:
+    'roles' '{'
+        (decls+=RoleDecl (','? decls+=RoleDecl)* ','?)?
+    '}';
+
+RoleDecl:
+    name=NameRefIdent ('grants' '[' (grants+=RoleGrant (',' grants+=RoleGrant)* ','?)? ']')?;
+
+RoleGrant returns string:
+    ID ('.' 'permissions' '.' ID)?;
 
 // Per-subdomain permission catalogue.  Each declaration becomes a typed
 // identifier (`permissions.<name>`) usable in operation / workflow /
@@ -451,27 +470,43 @@ type ResourceTarget = Storage | Api;
 // `storage` — the configured realization of a logical need.  All `for:` /
 // `kind:` / `use:` are required by the validator; declared as optional in the
 // grammar so missing-field diagnostics are friendlier than a hard parse
-// error.  Per-kind config keys (schema, every, retain, …) are validated
-// against the resolved storage's `type`.
+// error.  Per-kind config keys (schema, ttl, …) are validated against the
+// resolved storage's `type`.  `ttl` is a duration; a unitless `ttl`, `every`
+// and `retain` (the dropped snapshot-policy knobs) still parse as `legacy…` so
+// the error lands on the keyword the author wrote.
 Resource:
     'resource' name=LooseName '{'
         (
           ('for'  ':' context=[BoundedContext:ID] ','?)
-          | ('kind' ':' kind=DataSourceKind ','?)
+          | ('kind' ':' (kind=DataSourceKind | legacyKind=RemovedDataSourceKind) ','?)
           | ('use'  ':' use=[ResourceTarget:LooseName] ','?)
           | ('schema'         ':' schema=STRING ','?)
           | ('tablePrefix'    ':' tablePrefix=STRING ','?)
           | ('keyPrefix'      ':' keyPrefix=STRING ','?)
-          | ('ttl'            ':' ttl=INT ','?)
-          | ('every'          ':' every=INT ','?)
-          | ('retain'         ':' retain=INT ','?)
+          | ('ttl'            ':' (ttl=DURATION | legacyTtl=INT) ','?)
+          | ('every'          ':' legacyEvery=INT ','?)
+          | ('retain'         ':' legacyRetain=INT ','?)
           | ('isolationLevel' ':' isolationLevel=IsolationLevel ','?)
           | ('readonly'       ':' readonly?='true' ','?)
-          | ('shape'          ':' shape=SavingShape ','?)
+          | ('shape'          ':' ('{' (shapes+=ShapeEntry (',' shapes+=ShapeEntry)* ','?)? '}' | legacyShape=SavingShape) ','?)
+          | ('inheritanceUsing' ':' '{' (layouts+=LayoutEntry (',' layouts+=LayoutEntry)* ','?)? '}' ','?)
           | ('index' ':' '[' indexes+=IndexSpec (',' indexes+=IndexSpec)* ','? ']' ','?)
           | ('config' ':' '{' (config+=ConfigEntry (',' config+=ConfigEntry)* ','?)? '}' ','?)
         )*
     '}';
+
+// One entry of a binding's `shape: { Cart: document }` map — the physical
+// saving shape of one aggregate of the bound context.  The aggregate is named
+// by plain identifier: the validator resolves it against the bound context, so
+// an unknown or event-sourced name is refused with the binding as the target.
+ShapeEntry:
+    aggregate=ID ':' shape=SavingShape;
+
+// One entry of a binding's `inheritanceUsing: { PaymentMethod: sharedTable }`
+// map — the table layout of an inheritance hierarchy's `abstract` base or one
+// `extends` subtype of the bound context.
+LayoutEntry:
+    aggregate=ID ':' layout=InheritanceLayout;
 
 // A manual performance index on the storage binding — pure infrastructure,
 // never on the aggregate.  The target entity is named EXPLICITLY
@@ -485,8 +520,13 @@ IndexSpec:
     entity=ID '.' ('(' columns+=LooseName (',' columns+=LooseName)* ','? ')' | columns+=LooseName);
 
 DataSourceKind returns string:
-    'state' | 'eventLog' | 'snapshot' | 'cache' | 'replica'
+    'state' | 'eventLog' | 'cache'
     | 'objectStore' | 'queue' | 'api' | 'mailer';
+
+// The dropped kinds: they still parse so the error names the kind the author
+// wrote (`loom.removed-resource-kind`).
+RemovedDataSourceKind returns string:
+    'snapshot' | 'replica';
 
 UiSugarBinding:
     'ui' ':' ref=[Ui:UiName] ','?;
@@ -551,7 +591,7 @@ AuthMode returns string:
 // ---------------------------------------------------------------------------
 
 Ui:
-    'ui' name=UiName withClause=WithClause? '{'
+    'ui' name=UiName header=DeclHeader? '{'
         // The UI's framework is part of its own technical identity, not
         // derived from the host.  Absent, the ui renders in its host
         // platform's default framework (`react` on `web` and on the
@@ -624,18 +664,18 @@ AreaMember:
 
 // ---- api declaration (system-level) ----------------------------
 //
-// First-class API contract.  Its surface comes from a `with` macro such as
+// First-class API contract.  Its surface comes from a `has` macro such as
 // `scaffoldApi(of: <Subdomain>)`, or from explicit `route` lines; an api with
 // neither is refused (`loom.api-no-surface`).  `from <Subdomain>` still parses
 // so the validator can refuse it with the rewrite (`loom.api-from-removed`).
 //
-//   api SalesApi with scaffoldApi(of: Sales)
+//   api SalesApi has scaffoldApi(of: Sales)
 //
 // Peer to subdomain / ui / deployable.  Consumers (ui, deployable) reference
 // it by name; a deployable that `serves:` it must host the contexts it serves
 // (`loom.serves-context-unhosted`).
 Api:
-    'api' name=ID withClause=WithClause? ('from' source=[Subdomain:ID])?
+    'api' name=ID header=DeclHeader? ('from' source=[Subdomain:ID])?
         ('{'
             (
                 ('urlStyle' ':' urlStyle=('literal' | 'resource') ','?)
@@ -1085,7 +1125,7 @@ type Targetable =
   | Property | Containment | DerivedProp | Invariant | PreconditionStmt | FunctionDecl
   | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
   | DomainService | DomainServiceOperation | Channel | ChannelSource | Storage | Resource
-  | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl | StepStmt
+  | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl
   | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction | Layout
   | LayoutNamedSlot | Capability | UserField;
 
@@ -1094,7 +1134,7 @@ type Targetable =
 // ---------------------------------------------------------------------------
 
 BoundedContext:
-    'context' name=ContextName withClause=WithClause? '{'
+    'context' name=ContextName header=DeclHeader? '{'
         members+=ContextMember*
     '}';
 
@@ -1153,7 +1193,7 @@ EnumDecl:
 // and Dart), so they stay admissible as value names; so is `published`, the
 // declaration prefix, which is a common status value.
 EnumValue:
-    name=(ID | 'step' | 'undo' | 'final' | 'published' | 'bytes' | 'unchecked');
+    name=(ID | 'step' | 'undo' | 'final' | 'published' | 'bytes' | 'unchecked' | 'is' | 'has');
 
 ValueObject:
     (published?='published')? (legacySpelling?='valueobject' | 'valueObject') name=ID '{'
@@ -1166,12 +1206,12 @@ ValueObjectMember:
     // normalizers / functions (test-placement.md, Phase 2).
     | TestBlock;
 
-// `abstract` base + `extends` subtype + `inheritanceUsing:` layout are
-// the aggregate-inheritance surface.  An `abstract` base can never be
-// instantiated, has no repository, and emits no table of its own; `extends
-// <Base>` may only target an `abstract` aggregate.  `inheritanceUsing:` is a
-// header colon modifier — all aggregate config lives on the header, alongside
-// `persistedAs:` / `shape:`.
+// `abstract` base + `extends` subtype are the aggregate-inheritance surface.
+// An `abstract` base can never be instantiated, has no repository, and emits no
+// table of its own; `extends <Base>` may only target an `abstract` aggregate.
+// The table layout (`inheritanceUsing:`) and the saving shape (`shape:`) are
+// storage facts: they are written on the `resource` binding, never on the
+// header, which keeps only `persistedAs:` and the participation flags.
 Aggregate:
     // The aggregate id is always a `guid` — Loom mints it.
     //
@@ -1191,11 +1231,10 @@ Aggregate:
     // `persistedAs:`.  The three regions are now:
     //
     //   prefix          what the declaration IS, at the type level  → `abstract`
-    //   header region   how it PARTICIPATES / is realized           → `crossTenant`,
-    //                   (after the name, order-independent)           `persistedAs:`,
-    //                                                                 `shape:`,
-    //                                                                 `inheritanceUsing:`
-    //   `with`          what is MIXED IN                            → capabilities, macros
+    //   header region   how it PARTICIPATES                         → `crossTenant`,
+    //                   (after the name, order-independent)           `audited`,
+    //                                                                 `persistedAs:`
+    //   `is` / `has`    what is MIXED IN                            → capabilities, macros
     //
     // `abstract` stays prefix — it is what the aggregate is, and `abstract
     // aggregate` reads the way every OO language spells it.  `crossTenant` is a
@@ -1203,8 +1242,8 @@ Aggregate:
     // order-independence:
     //
     //   aggregate Plan crossTenant { … }
-    //   aggregate Invoice crossTenant with stamped { … }
-    //   abstract aggregate Document persistedAs: eventLog inheritanceUsing: ownTable { … }
+    //   aggregate Invoice crossTenant is stamped { … }
+    //   aggregate Invoice persistedAs: eventLog crossTenant { … }
     //
     // `crossTenant` itself declares shared-reference data that opts out of the
     // tenant filter under a `tenancy by` system (multi-tenancy Phase 1a); it is
@@ -1227,17 +1266,17 @@ Aggregate:
     (isAbstract?='abstract')? 'aggregate' name=ID ('extends' superType=[Aggregate:ID])?
         (
             ('persistedAs' ':' persistedAs=TruthKind ','?)
-          | ('shape' ':' shape=SavingShape ','?)
-          | ('inheritanceUsing' ':' inheritanceUsing=InheritanceLayout ','?)
+          | ('shape' ':' legacyShape=SavingShape ','?)
+          | ('inheritanceUsing' ':' legacyInheritanceUsing=InheritanceLayout ','?)
           | (crossTenant?='crossTenant' ','?)
           | (audited?='audited' ','?)
         )*
-        withClause=WithClause? '{'
+        header=DeclHeader? '{'
         (members+=AggregateMember (','? members+=AggregateMember)* ','?)?
     '}';
 
-// Inheritance table layout — a header colon modifier on aggregates
-// participating in inheritance.
+// Inheritance table layout — the value of a binding's `inheritanceUsing: { … }`
+// entry for an aggregate participating in inheritance.
 //   - `sharedTable` — TPH: one table for the whole hierarchy + a `kind`
 //     discriminator column.  `Party id` refs target the single base table.
 //   - `ownTable`    — TPC: one table per concrete; no base table.  Bare
@@ -1245,7 +1284,7 @@ Aggregate:
 // Only valid on an `abstract` base or an `extends` subtype.  A
 // `persistedAs: eventLog` or `shape: document` concrete of a `sharedTable`
 // base is forced to `ownTable` — a validator error, so the author writes the
-// forced modifier explicitly.
+// forced layout explicitly.
 InheritanceLayout returns string:
     'sharedTable' | 'ownTable';
 
@@ -1256,10 +1295,9 @@ InheritanceLayout returns string:
 TruthKind returns string:
     'eventLog' | 'state';
 
-// Saving shape of the materialised read model / snapshot — how the
-// aggregate's hierarchy is physically laid out.  Header colon modifier on the
-// aggregate (`shape: document`); colon entry on the `dataSource` binding
-// (`shape: document`).  Three points on the relational↔document spectrum
+// Saving shape of an aggregate's read model — how its hierarchy is physically
+// laid out.  Written per aggregate on the `resource` binding
+// (`shape: { Cart: document }`).  Three points on the relational↔document spectrum
 // (default absent = `relational`):
 //   - `relational` — table-per-entity (root columns + child tables + join tables)
 //   - `embedded`   — queryable root row + contained parts folded into JSONB columns
@@ -1267,16 +1305,40 @@ TruthKind returns string:
 SavingShape returns string:
     'relational' | 'embedded' | 'document';
 
-// ---- macro `with` clause ----------------------------------------
+// ---- declaration header: `is` capabilities, `has` macros ------------------
 //
-// Attaches one or more macro invocations to an aggregate (later: ui,
-// property).  Macro names resolve against a TS-side registry loaded
-// from the toolchain stdlib and from project-local `.loom/macros/*.ts`
-// modules.  Expansion runs at the AST level (see the macro expander)
-// before linking, so synthesised members participate in scope resolution
-// and validation as if user-written.
-WithClause:
-    'with' calls+=MacroCall (',' calls+=MacroCall)*;
+// One header after the declaration name lists what the declaration is made of.
+// `is` names capabilities (pure mixins: fields + filter + stamp); `has` names
+// macros, with their arguments.  Items come in any order, either word may
+// repeat, and a bare name after a comma continues the previous word:
+//
+//   aggregate Note is tenantOwned, auditable has crudish(requires: P), softDelete(requires: P) { … }
+//   aggregate Note is tenantOwned, is auditable, has crudish(requires: P) { … }
+//
+// Macro names resolve against a TS-side registry loaded from the toolchain
+// stdlib and from project-local `.loom/macros/*.ts` modules; capability names
+// against the document-wide capability inventory.  Expansion runs at the AST
+// level (see the macro expander) before linking, so synthesised members
+// participate in scope resolution and validation as if user-written.
+//
+// An `event` header takes `is` items only.  The old `with` word still parses
+// (`legacyWith`) so the error lands on the keyword the author wrote.
+DeclHeader:
+    items+=WordedItem ((',' items+=BareItem) | (','? items+=WordedItem))*;
+
+interface HeaderItem {
+    word?: 'is' | 'has'
+    legacyWith: boolean
+    call: MacroCall
+}
+
+// One header item, written under its own word.
+WordedItem returns HeaderItem:
+    (word='is' | word='has' | legacyWith?='with') call=MacroCall;
+
+// A bare name after a comma: it continues the word of the item before it.
+BareItem returns HeaderItem:
+    call=MacroCall;
 
 MacroCall:
     name=ID ('(' (args+=MacroArg (',' args+=MacroArg)* ','?)? ')')?;
@@ -1289,7 +1351,7 @@ MacroArg:
     name=MacroArgName ':' value=MacroArgValue;
 
 // Macro-arg names, and ONLY macro-arg names, additionally admit
-// `requires` — so `with crudish(requires: CatalogManager)` names the
+// `requires` — so `has crudish(requires: CatalogManager)` names the
 // authorization gate with the same word the gate itself uses.  It is
 // deliberately NOT folded into `LooseName`: that rule also backs
 // `Parameter.name`, `Property.name`, `CallArg.name` and friends, and
@@ -1505,12 +1567,13 @@ PolicyVerb returns string:
 ReadLevel returns string:
     'local' | 'own';
 
-// `implements <Cap>` is the typed capability-application form — a synonym of
-// `with <Cap>`: the expander splices the referenced capability's fields +
-// filter + stamp into the host aggregate (or, at context scope, every
-// aggregate in the context).  Resolved by the expander's document-wide
-// capability inventory, like `with` (see `Capability` below), not a Langium
-// cross-reference.
+// `implements <Cap>` is a removed spelling of `is <Cap>` (`legacy` parse only,
+// refused by `loom.removed-implements`).  A macro that needs a capability on its
+// host emits the same member without source text.  The expander splices the
+// referenced capability's fields + filter + stamp into the host aggregate (or,
+// at context scope, every aggregate in the context), resolved by its
+// document-wide capability inventory like an `is` item (see `Capability`
+// below), not a Langium cross-reference.
 ImplementsDecl:
     'implements' cap=ID;
 
@@ -1525,9 +1588,9 @@ ImplementsDecl:
 // same AST member nodes a macro emits (`Property`/`FilterDecl`/
 // `StampDecl`).
 //
-// Aggregates opt in via the `with` / `implements` clause.  References are
+// Aggregates opt in via the `is` header clause.  References are
 // resolved by the macro expander's document-wide inventory (like macro
-// names + macro-arg refs — see `WithClause` / `MacroArgValue` above and
+// names + macro-arg refs — see `DeclHeader` / `MacroArgValue` above and
 // the rationale at `MacroArgValue`), NOT a Langium cross-reference: macro
 // expansion runs before linking, so the expander splices a referenced
 // capability's members into the host aggregate's `members[]`,
@@ -1624,7 +1687,7 @@ EntityPartMember:
 // and a reaction to it is a tenant-less body.  An event without the word is a
 // tenant event (tenancy.md).
 EventDecl:
-    (published?='published')? 'event' name=ID (crossTenant?='crossTenant')? '{'
+    (published?='published')? 'event' name=ID (crossTenant?='crossTenant')? header=DeclHeader? '{'
         (fields+=Property (','? fields+=Property)* ','?)?
     '}';
 
@@ -1712,7 +1775,7 @@ Repository:
 // query-filter(s), keyed on the CAPABILITY name.  `ignoring *` bypasses every
 // capability filter on the aggregate; `ignoring A, B` bypasses exactly those
 // capabilities' filters.  Capability names are bare IDs resolved by name
-// (like `with` / `implements`), NOT Langium cross-references — the expander
+// (like `is` / `has` items), NOT Langium cross-references — the expander
 // resolves capabilities by its document-wide inventory, so there is no
 // Langium scope for them.  `ignoring` is a SOFT keyword (it stays admissible
 // as a NameRef / member name elsewhere), so existing identifiers named
@@ -1948,7 +2011,7 @@ SeedRow:
 //
 //   criterion ActiveCustomer of Customer = active
 //   criterion InRegion(region: string) of Customer = region == region
-//   criterion HasManagerRole of bool = currentUser.role == "manager"
+//   criterion HasManagerRole of bool = currentUser.role == manager
 //   criterion CanForceClose of Order = status != Closed
 //
 // `of <T>` names the candidate type.  Inside the body, bare names and
@@ -2051,7 +2114,7 @@ DomainService:
 // NOT carry `private` / `extern` / `audited` / `when` — those are
 // aggregate-operation-only.
 DomainServiceOperation:
-    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'bytes' | 'unchecked') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'bytes' | 'unchecked' | 'is' | 'has') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
     (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         stmts+=Statement*
     '}';
@@ -2200,9 +2263,11 @@ Invariant:
 // so the compiler DERIVES its enforcement: a DB unique index (partial under
 // `softDeletable`) plus a per-backend 23505 → 409 conflict mapping.  Columns
 // are bare aggregate field names (flat list, not cross-refs — the validator
-// resolves them against the aggregate's fields with a did-you-mean hint).
+// resolves them against the aggregate's fields with a did-you-mean hint).  On a
+// `tenantOwned` aggregate the key is unique per org (its index leads with
+// `tenant_id`); `ignoring tenantOwned` keeps it unique across every org.
 Unique:
-    'unique' '(' columns+=LooseName (',' columns+=LooseName)* ','? ')';
+    'unique' '(' columns+=LooseName (',' columns+=LooseName)* ','? ')' ('ignoring' ignoring=ID)?;
 
 // ---------------------------------------------------------------------------
 // The callable surface (M-T5.21)
@@ -2259,7 +2324,7 @@ FunctionDecl:
 // `{ allowed }`.  Distinct from `requires` (auth, 403) and `precondition`
 // (argument validation inside the body, 400).
 Operation:
-    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final' | 'bytes' | 'unchecked') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final' | 'bytes' | 'unchecked' | 'is' | 'has') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         body+=Statement*
     '}';
@@ -2373,9 +2438,9 @@ SoftKeywordsExceptSort returns string:
       | 'design' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir'
       | 'embedded' | 'enforcement' | 'entitles' | 'env' | 'ephemeral' | 'error' | 'event'
       | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
-      | 'flutter' | 'footer' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'group' | 'header' | 'hosts' | 'httpStatus'
+      | 'flutter' | 'footer' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus'
       | 'i18n' | 'immutable' | 'implements' | 'implies' | 'index' | 'inheritanceUsing' | 'instance'
-      | 'internal' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyed'
+      | 'internal' | 'is' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyed'
       | 'keyPrefix' | 'kind' | 'label' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
       | 'mailer' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
       | 'modules' | 'money' | 'node' | 'none' | 'objectStore' | 'observe' | 'of' | 'ogImage' | 'oidc'
@@ -2385,7 +2450,7 @@ SoftKeywordsExceptSort returns string:
       | 'python' | 'query' | 'queryHandler' | 'queue' | 'raw' | 'react' | 'readCommitted'
       | 'readonly' | 'readUncommitted' | 'relational' | 'repeatableRead' | 'replica'
       | 'required' | 'requirement' | 'resource' | 'response' | 'retain' | 'retention'
-      | 'retrieval' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select'
+      | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select'
       | 'send' | 'sensitive' | 'sensitivity' | 'serializable' | 'serves' | 'service' | 'sessions' | 'share'
       | 'shape' | 'sharedTable' | 'sidebar' | 'slot' | 'snapshot'
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
@@ -2537,8 +2602,8 @@ Statement:
   // `let` all start other statements too (`step := 1` assigns a property
   // named `step`; `let x = …` binds an expression), and only these rules
   // continue with a record name (`send X {`) or a step name and a block
-  // (`step pay {`).  A workflow body sends; the validators refuse them
-  // anywhere else.
+  // (`step pay {`).  A workflow body sends; the validators refuse a send
+  // anywhere else and a `step` everywhere.
   | SendStmt
   | StepStmt
   | AsTenantStmt
@@ -2710,11 +2775,10 @@ SendRhs:
 SendTarget:
     (context=[BoundedContext:ID] '.')? record=ID;
 
-// `step <name> { send … } undo { send … }` / `step <name> { … } final` — a
-// named group of sends that commits as one transaction.  A step that anything
-// able to fail follows carries `undo { … }` (its compensation) or `final`
-// (it is never undone); the validators say when.  There is no one-line form:
-// every undoable step has a name the logs and the failure answer show.
+// `step <name> { … } undo { … }` / `step <name> { … } final` — a legacy
+// spelling.  Workflow steps come in a later language version, so the parser
+// keeps the form only to let the validator refuse it at the author's keyword
+// (`loom.workflow-steps-later-version`); nothing downstream renders it.
 StepStmt:
     'step' name=(ID | CommonSoftKeywords) '{'
         body+=Statement*

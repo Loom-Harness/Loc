@@ -4,7 +4,7 @@
 // targets from the CURRENT statement level only.  A workflow that loads an
 // aggregate, then mutates it inside a loop over a different collection —
 //
-//   let acct = Accounts.get(id)
+//   let acct = Account.get(id)
 //   for o in orders { o.markShipped(); acct.charge(o.total) }
 //
 // — saved `o` per iteration (the loop-local) but NEVER saved `acct`: the
@@ -17,25 +17,23 @@ import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
   context Shipping {
-    aggregate Account with crudish {
+    aggregate Account has crudish {
       balance: decimal
       operation charge(amount: decimal) { balance := balance - amount }
     }
-    repository Accounts for Account { }
 
-    aggregate Order with crudish {
+    aggregate Order has crudish {
       total: decimal
       shipped: bool
       operation markShipped() { shipped := true }
     }
-    repository Orders for Order { }
     criterion Unshipped of Order = shipped == false
     retrieval Pending of Order = Unshipped
 
     workflow ShipAll {
       create(acctId: Account id) {
-        let acct = Accounts.get(acctId)
-        let orders = Orders.all(Pending)
+        let acct = Account.get(acctId)
+        let orders = Order.all(Pending)
         for o in orders {
           o.markShipped()
           acct.charge(o.total)

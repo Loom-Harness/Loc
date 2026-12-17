@@ -10,7 +10,6 @@ import { buildLoomModel } from "../_helpers/index.js";
 const SRC = `
   context Sales {
     aggregate Customer { active: bool  region: string }
-    repository Customers for Customer { }
     criterion ActiveInline of Customer = active
     criterion ActiveViaCriterion of Customer = ActiveCustomer
     criterion InRegionInline(r: string) of Customer = region == r

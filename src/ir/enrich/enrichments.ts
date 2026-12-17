@@ -188,7 +188,7 @@ function enrichSystem(
   rootPayloads: PayloadIR[] = [],
 ): EnrichedSystemIR {
   // Resolve each subdomain's lifecycle URL style from the api(s) that
-  // surface it (`api X with scaffoldApi(of: <subdomain>)`).  An aggregate belongs to one
+  // surface it (`api X has scaffoldApi(of: <subdomain>)`).  An aggregate belongs to one
   // subdomain, so this uniquely determines its actions' route slugs.
   // First-declared api wins if two surface the same subdomain with
   // differing styles (the validator warns — see checkApiUrlStyle).
@@ -1482,7 +1482,6 @@ function tailBindType(stmt: WorkflowStmtIR): TypeIR | undefined {
     case "requires":
     case "resource-call":
     case "send":
-    case "step":
     case "as-tenant":
     case "with-org":
       return undefined;

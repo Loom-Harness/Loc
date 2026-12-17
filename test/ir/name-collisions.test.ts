@@ -30,7 +30,7 @@ async function irDiagnostics(source: string): Promise<{ code?: string; message: 
 }
 
 const TAIL = (platform: string, ctxs: string, ds: string) => `
-  api A with scaffoldApi(of: O)
+  api A has scaffoldApi(of: O)
   storage pg { type: postgres }
 ${ds}
   deployable d { platform: ${platformSource(platform)}  contexts: [${ctxs}]  serves: A  dataSources: [${ds
@@ -41,11 +41,10 @@ ${ds}
 
 const oneContext = (aggregateBody: string, platform = "node"): string => `
 system S {
-  subdomain O { context C with scaffoldHandlers {
-    aggregate Order with crudish {
+  subdomain O { context C has scaffoldHandlers {
+    aggregate Order has crudish {
 ${aggregateBody}
     }
-    repository Orders for Order { }
   } }
 ${TAIL(platform, "C", "  resource st { for: C, kind: state, use: pg }")}
 }`;
@@ -63,7 +62,7 @@ describe("loom.member-name-collision — one member namespace per aggregate", ()
 
   it("refuses a value object function named like its field", async () => {
     const { errors } = await parseString(`
-      system S { subdomain O { context C with scaffoldHandlers {
+      system S { subdomain O { context C has scaffoldHandlers {
         valueObject Cost { amt: int  function amt(): int = 1 }
       } } }`);
     expect(errors.join("\n")).toMatch(
@@ -114,21 +113,20 @@ describe("loom.member-name-collision — one member namespace per aggregate", ()
 const twoContexts = (second: string, depPlatform = "node", sameDeployable = true): string => `
 system S {
   subdomain O {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       enum Status { open, closed }
       valueObject Cost2 { amt: int }
       event Done { n: int }
-      aggregate Order with crudish { qty: int }
-      repository Orders for Order { }
+      aggregate Order has crudish { qty: int }
       workflow place { create(n: int) { precondition n > 0 } }
-      commandHandler bumpIt(orderId: Order id) { let o = Orders.get(orderId) }
+      commandHandler bumpIt(orderId: Order id) { let o = Order.get(orderId) }
       payload Ping { a: int }
     }
-    context Billing with scaffoldHandlers {
+    context Billing has scaffoldHandlers {
 ${second}
     }
   }
-  api A with scaffoldApi(of: O)
+  api A has scaffoldApi(of: O)
   storage pg { type: postgres }
   resource s { for: Sales, kind: state, use: pg }
   resource b { for: Billing, kind: state, use: pg }
@@ -145,14 +143,14 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
     ds.filter((d) => d.code === "loom.hosted-type-name-collision");
 
   for (const [label, decl] of [
-    ["aggregate", "aggregate Order with crudish { amt: int }\n repository BO for Order { }"],
+    ["aggregate", "aggregate Order has crudish { amt: int }\n"],
     ["enum", "enum Status { open, closed, paid }"],
     ["value object", "valueObject Cost2 { amt: int  cur: string }"],
     ["event", "event Done { n: int  m: string }"],
     ["workflow", "workflow place { create(n: int) { precondition n > 1 } }"],
     [
       "handler",
-      "aggregate Inv with crudish { z: int }\n repository Invs for Inv { }\n commandHandler bumpIt(i: Inv id) { let o = Invs.get(i) }",
+      "aggregate Inv has crudish { z: int }\n\n commandHandler bumpIt(i: Inv id) { let o = Inv.get(i) }",
     ],
     ["payload", "payload Ping { b: int }"],
   ] as const) {
@@ -169,10 +167,10 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
     const src = `
 system S {
   subdomain O {
-    context Sales with scaffoldHandlers { aggregate Order with crudish { n: int } repository Orders for Order { } }
-    context Billing with scaffoldHandlers { aggregate Order with crudish { n: int } repository BO for Order { } }
+    context Sales has scaffoldHandlers { aggregate Order has crudish { n: int } }
+    context Billing has scaffoldHandlers { aggregate Order has crudish { n: int } }
   }
-  api A with scaffoldApi(of: O)
+  api A has scaffoldApi(of: O)
   storage pg { type: postgres }
   resource s1 { for: Sales, kind: state, use: pg }
   resource s2 { for: Billing, kind: state, use: pg }
@@ -191,16 +189,10 @@ system S {
   });
 
   it("NON-VACUITY: the same names on SEPARATE deployables, and distinct names, are legal", async () => {
-    const decl = "aggregate Order with crudish { amt: int }\n repository BO for Order { }";
+    const decl = "aggregate Order has crudish { amt: int }\n";
     expect(codes(await irDiagnostics(twoContexts(decl, "node", false)))).toEqual([]);
     expect(
-      codes(
-        await irDiagnostics(
-          twoContexts(
-            "aggregate Invoice with crudish { amt: int }\n repository BI for Invoice { }",
-          ),
-        ),
-      ),
+      codes(await irDiagnostics(twoContexts("aggregate Invoice has crudish { amt: int }\n"))),
     ).toEqual([]);
   });
 
@@ -208,9 +200,10 @@ system S {
     const src = `
 valueObject Shared { amt: int }
 enum Tier { a, b }
-${twoContexts(
-  "aggregate Invoice with crudish { s: Shared  t: Tier }\n repository BI for Invoice { }",
-).replace("valueObject Cost2 { amt: int }", "")}`;
+${twoContexts("aggregate Invoice has crudish { s: Shared  t: Tier }\n").replace(
+  "valueObject Cost2 { amt: int }",
+  "",
+)}`;
     expect(codes(await irDiagnostics(src))).toEqual([]);
   });
 
@@ -224,13 +217,12 @@ ${twoContexts(
 const dotnetMail = (aggName: string, extra = "", platform = "dotnet"): string => `
 system P {
   subdomain O {
-    context C with scaffoldHandlers {
-      aggregate ${aggName} with crudish { name: string${extra} }
-      repository Rs for ${aggName} { }
+    context C has scaffoldHandlers {
+      aggregate ${aggName} has crudish { name: string${extra} }
       workflow remind { create(to: string) { mail.send(to, "Hi", "Hello") } }
     }
   }
-  api A with scaffoldApi(of: O)
+  api A has scaffoldApi(of: O)
   storage pg { type: postgres }
   storage mailServer { type: smtp, config: { from: "no-reply@p.test" } }
   resource st { for: C, kind: state, use: pg }
@@ -276,18 +268,17 @@ describe("loom.dotnet-name-collision — package namespaces and case-only member
 describe("dotnet commandHandler type and file names", () => {
   const src = (handler: string) => `
 system S {
-  subdomain O { context O with scaffoldHandlers {
-    aggregate Order with crudish {
+  subdomain O { context O has scaffoldHandlers {
+    aggregate Order has crudish {
       qty: int
       operation bump(n: int) { qty := qty + n }
     }
-    repository Orders for Order { }
     commandHandler ${handler}(orderId: Order id, n: int) {
-      let o = Orders.get(orderId)
+      let o = Order.get(orderId)
       o.bump(n)
     }
   } }
-  api A with scaffoldApi(of: O) { route POST "/orders/{orderId}/bump" -> O.${handler} }
+  api A has scaffoldApi(of: O) { route POST "/orders/{orderId}/bump" -> O.${handler} }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable d { platform: dotnet  contexts: [O]  serves: A  dataSources: [s]  port: 8080 }

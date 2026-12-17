@@ -13,7 +13,6 @@ system Shop {
     context Orders {
       enum OrderStatus { Pending, Confirmed }
       aggregate Order { quantity: int  status: OrderStatus  firstName: string  lastName: string }
-      repository Orders for Order { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
@@ -76,7 +75,6 @@ migration "fixup" {
       parseErrorsOf(`
 context Reports {
   aggregate Query { sql: string }
-  repository Queries for Query { }
 }`),
     ).toEqual([]);
   });

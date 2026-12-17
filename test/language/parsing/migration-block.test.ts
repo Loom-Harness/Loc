@@ -14,7 +14,6 @@ system Shop {
         quantity: int
         fulfilledAt: datetime
       }
-      repository Orders for Order { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
@@ -49,7 +48,6 @@ context C {
     migration: string
     operation rename(v: string) { migration := v }
   }
-  repository As for A { }
 }
 `);
     expect(errors).toEqual([]);

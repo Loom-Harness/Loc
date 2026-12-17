@@ -2,7 +2,7 @@
 // (`T or E`).  The generated commandHandler returns the operation's result —
 //
 //   commandHandler SettleOrder(cmd: SettleOrderCommand): int or Unsettled {
-//     let o = OrderRepo.get(cmd.id)
+//     let o = Order.get(cmd.id)
 //     let r = o.settle()
 //     match r { int v => { return v }  Unsettled v => { return v } }
 //   }
@@ -12,9 +12,9 @@
 // the aggregate itself (`close` returns `this`) answers its `OrderResponse`.
 system ScaffoldHandlersOrE {
   subdomain Shop {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       error Unsettled { code: string }
-      aggregate Order with crudish(updateOnly: true) {
+      aggregate Order has crudish(updateOnly: true) {
         code: string
         paid: int
         create(code: string, paid: int) {
@@ -36,10 +36,9 @@ system ScaffoldHandlersOrE {
           return this
         }
       }
-      repository OrderRepo for Order { }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi has scaffoldApi(of: Shop) {
     httpStatus Unsettled -> 409
     route POST "/settle/{id}" send Sales.SettleOrderCommand
     route POST "/close/{id}" send Sales.CloseOrderCommand

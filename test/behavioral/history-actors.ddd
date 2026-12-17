@@ -15,31 +15,29 @@
 // Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
 system HistoryActors {
+  roles { admin }
   user { id: string  tenantId: string  email: string?  staff: bool }
 
   tenancy by user.tenantId of Org
 
   subdomain Core {
     sensitivity { pii }
-    context People with scaffoldHandlers {
-      aggregate Org {
+    context People has scaffoldHandlers {
+      aggregate Org is tenantRegistry {
         name: string
-        implements tenantRegistry
         create(name: string) { name := name }
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) {
+      aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) {
         operation rename(to: string) {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           name := to
         }
       }
-      aggregate Account audited with tenantOwned, crudish { label: string }
-      aggregate AccessRecord with tenantOwned, accessRecord { }
+      aggregate Account audited is tenantOwned has crudish { label: string }
+      aggregate AccessRecord is tenantOwned, accessRecord { }
 
-      repository Accounts for Account { }
-      repository AccessRecords for AccessRecord { }
 
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "A1" }
@@ -59,11 +57,11 @@ system HistoryActors {
       policy {
         write Org requires currentUser.tenantId == "root"
         allow crossTenant on Org when currentUser.staff == true
-        read AccessRecord requires currentUser.role == "admin"
+        read AccessRecord requires currentUser.role == admin
       }
     }
   }
-  api PeopleApi with scaffoldApi(of: Core)
+  api PeopleApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {

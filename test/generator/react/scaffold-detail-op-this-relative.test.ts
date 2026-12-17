@@ -11,17 +11,16 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = (design = "") => `
   system S {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales has scaffoldHandlers {
         aggregate Order {
           customerId: string
           note:       string
           operation retag(memo: string = this.customerId) { note := memo }
         }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
-    ui WebApp with scaffold(aggregates: [Order]) { api Sales: SalesApi }
+    api SalesApi has scaffoldApi(of: Sales)
+    ui WebApp has scaffold(aggregates: [Order]) { api Sales: SalesApi }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
@@ -57,16 +56,15 @@ describe("scaffolded Detail op-modal this-relative seeding", () => {
     const src = `
       system S {
         subdomain Sales {
-          context Sales with scaffoldHandlers {
+          context Sales has scaffoldHandlers {
             aggregate Order {
               status: string
               operation flag(label: string = "urgent") { status := label }
             }
-            repository Orders for Order { }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
-        ui WebApp with scaffold(aggregates: [Order]) { api Sales: SalesApi }
+        api SalesApi has scaffoldApi(of: Sales)
+        ui WebApp has scaffold(aggregates: [Order]) { api Sales: SalesApi }
         storage loomDb { type: postgres }
         resource salesState { for: Sales, kind: state, use: loomDb }
         deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }

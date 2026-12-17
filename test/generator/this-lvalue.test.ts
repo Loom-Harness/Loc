@@ -38,7 +38,7 @@ import { javaFile } from "../_helpers/java-layout.js";
 const SHADOWED = `
 system Shop {
   subdomain Sales {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
       aggregate Product {
         name: string
         total: money
@@ -49,10 +49,9 @@ system Shop {
           this.total := 0.50
         }
       }
-      repository Products for Product { }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: db }
   deployable honoApi   { platform: node   contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
@@ -146,8 +145,7 @@ describe("G3 — `this.` on the left of `:=`", () => {
     const src = `
       system S { subdomain D { context C {
         valueObject LineItem { sku: string }
-        aggregate Order with crudish { reference: string  items: LineItem[] }
-        repository Orders for Order { }
+        aggregate Order has crudish { reference: string  items: LineItem[] }
       } } }`;
     const { diagnostics } = await parseString(src, { validate: true });
     expect(diagnostics.filter((d) => d.code === "loom.assign-type-mismatch")).toEqual([]);
@@ -242,7 +240,6 @@ describe("G3 — a this-rooted call is never resolved as a free name", () => {
         this.rate.scaled(2)
       }
     }
-    repository Quotes for Quote { }
     // Same name as the aggregate's rate FIELD -- legal, and exactly the
     // collision the early branch exists to survive.
     domainService rate {

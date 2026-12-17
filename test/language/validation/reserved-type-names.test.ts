@@ -14,12 +14,11 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const inContext = (members: string, platform = "node") => `
 system S {
-  subdomain Sub { context C with scaffoldHandlers {
-    aggregate Holder with crudish { label: string }
-    repository Holders for Holder
+  subdomain Sub { context C has scaffoldHandlers {
+    aggregate Holder has crudish { label: string }
 ${members}
   } }
-  api A with scaffoldApi(of: Sub)
+  api A has scaffoldApi(of: Sub)
   deployable d { platform: ${platformSource(platform)} contexts: [C] serves: A port: 4000 }
 }`;
 
@@ -30,10 +29,7 @@ const reservedCodes = async (source: string): Promise<string[]> => {
 
 describe("validator: loom.reserved-type-name", () => {
   const KINDS: readonly [string, (n: string) => string][] = [
-    [
-      "aggregate",
-      (n) => `    aggregate ${n} with crudish { label: string }\n    repository ${n}Repo for ${n}`,
-    ],
+    ["aggregate", (n) => `    aggregate ${n} has crudish { label: string }\n`],
     [
       "entity",
       (n) =>
@@ -99,13 +95,13 @@ ${inContext("")}`);
           "    valueObject Kernel { v: string }",
           "    valueObject Column { v: string }",
           "    enum Optional { Yes, No }",
-          "    aggregate Page with crudish { label: string }",
-          "    repository PageRepo for Page",
+          "    aggregate Page has crudish { label: string }",
+          "   ",
           "    enum TaskStatus { Open, Done }",
-          "    aggregate Pages with crudish { label: string }",
-          "    repository PagesRepo for Pages",
-          "    aggregate Request with crudish { label: string }",
-          "    repository RequestRepo for Request",
+          "    aggregate Pages has crudish { label: string }",
+          "   ",
+          "    aggregate Request has crudish { label: string }",
+          "   ",
           "    valueObject Depends { v: string }",
           "    valueObject DateTime { v: string }",
           "    valueObject HTTPException { v: string }",
@@ -118,9 +114,8 @@ ${inContext("")}`);
   it("refuses a context named `permissions` (ambiguous with `Ctx.permissions.x`)", async () => {
     const msgs = await reservedCodes(`
 system S {
-  subdomain Sub { context permissions with scaffoldHandlers {
-    aggregate Holder with crudish { label: string }
-    repository Holders for Holder
+  subdomain Sub { context permissions has scaffoldHandlers {
+    aggregate Holder has crudish { label: string }
   } }
 }`);
     expect(msgs).toHaveLength(1);
@@ -131,13 +126,12 @@ system S {
   it("does not refuse a field, operation or context of a reserved name", async () => {
     const msgs = await reservedCodes(`
 system S {
-  subdomain Sub { context Page with scaffoldHandlers {
-    aggregate Holder with crudish {
+  subdomain Sub { context Page has scaffoldHandlers {
+    aggregate Holder has crudish {
       Promise: string
       operation Request(Record: int) { label := "x" }
       label: string
     }
-    repository Holders for Holder
   } }
 }`);
     expect(msgs).toEqual([]);

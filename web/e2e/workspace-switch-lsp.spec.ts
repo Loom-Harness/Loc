@@ -2,7 +2,7 @@
 // workspace's documents — no network.
 //
 // Acme ERP and Acme (multi-deployable) both declare `valueObject Cost`, and
-// Acme's `aggregate Product with crudish { price: Cost }` assigns through a
+// Acme's `aggregate Product has crudish { price: Cost }` assigns through a
 // macro-synthesised body.  When the previous workspace's documents stayed in
 // the server, that body linked to one `Cost` and the field to the other, so
 // the second workspace reported `Cannot assign 'Cost' to 'Cost'` — though

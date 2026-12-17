@@ -22,36 +22,35 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOFT = `
 system S {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Order with softDeletable { code: string  total: int
+  subdomain D { context C has scaffoldHandlers {
+    aggregate Order is softDeletable { code: string  total: int
       operation close() { total := 0 }
     }
-    repository Orders for Order { }
     criterion ByCode(c: string) of Order = this.code == c
     criterion Big of Order = this.total > 10
     queryHandler ListAny(): Order[] {
-      let xs = Orders.all(Big()) ignoring softDeletable
+      let xs = Order.all(Big()) ignoring softDeletable
       return xs
     }
     queryHandler ListPlain(): Order[] {
-      let xs = Orders.all(Big())
+      let xs = Order.all(Big())
       return xs
     }
     queryHandler PageAny(): Order paged {
-      let r = Orders.all(Big()) ignoring *
+      let r = Order.all(Big()) ignoring *
       return r
     }
     commandHandler CloseIt(c: string, oid: Order id) {
-      let j = Orders.find(ByCode(c)) ignoring softDeletable
+      let j = Order.find(ByCode(c)) ignoring softDeletable
       if let k = j { k.close() }
-      if let m = Orders.find(oid) ignoring * { m.close() }
+      if let m = Order.find(oid) ignoring * { m.close() }
     }
     workflow Sweep { create(c: string) {
-      let j = Orders.find(ByCode(c)) ignoring softDeletable
+      let j = Order.find(ByCode(c)) ignoring softDeletable
       if let k = j { k.close() }
     } }
   }}
-  api SApi with scaffoldApi(of: D) {
+  api SApi has scaffoldApi(of: D) {
     route GET "/orders/any" -> C.ListAny
     route GET "/orders/plain" -> C.ListPlain
     route GET "/orders/page-any" -> C.PageAny
@@ -126,9 +125,9 @@ describe("node — a widened list read runs its own retrieval", () => {
 
   it("MikroORM on an embedded root switches the filter off on the widened retrieval only", async () => {
     const embedded = SOFT.replace(
-      "aggregate Order with softDeletable { code: string  total: int",
-      "aggregate Order shape: embedded with softDeletable { code: string  total: int\n      contains lines: Line[]\n      entity Line { sku: string }",
-    );
+      "aggregate Order is softDeletable { code: string  total: int",
+      "aggregate Order is softDeletable { code: string  total: int\n      contains lines: Line[]\n      entity Line { sku: string }",
+    ).replace(/(resource \w+ \{[^}]*\buse: \w+)/, "$1, shape: { Order: embedded }");
     expect(embedded).not.toBe(SOFT);
     const repo = file(
       await gen(embedded, "node { persistence: mikroorm }"),
@@ -162,39 +161,37 @@ system T {
   }
   tenancy by user.tenantId of Organization
   subdomain D {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Organization { name: string }
-      repository Organizations for Organization { }
       policy { read Organization requires true }
-      aggregate Order with tenantOwned, softDeletable { code: string  total: int
+      aggregate Order is tenantOwned, softDeletable { code: string  total: int
         operation close() requires true { total := 0 }
       }
-      repository Orders for Order { }
       policy { read Order requires true }
       criterion ByCode(c: string) of Order = this.code == c
       criterion Mine of Order = this.code == currentUser.id
       queryHandler AnyCode(c: string): Order[] {
         requires true
-        let xs = Orders.all(ByCode(c)) ignoring *
+        let xs = Order.all(ByCode(c)) ignoring *
         return xs
       }
       queryHandler ScopedCode(c: string): Order[] {
         requires true
-        let xs = Orders.all(ByCode(c))
+        let xs = Order.all(ByCode(c))
         return xs
       }
       queryHandler MyFirst(): Order {
         requires true
-        if let w = Orders.find(Mine) ignoring * { return w } else { notFound }
+        if let w = Order.find(Mine) ignoring * { return w } else { notFound }
       }
       workflow w { create(c: string) requires true {
-        if let o = Orders.find(ByCode(c)) { o.close() }
+        if let o = Order.find(ByCode(c)) { o.close() }
       } }
     }
   }
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
-  api CApi with scaffoldApi(of: D) {
+  api CApi has scaffoldApi(of: D) {
     route GET "/orders/any" -> C.AnyCode
     route GET "/orders/scoped" -> C.ScopedCode
     route GET "/orders/mine" -> C.MyFirst
@@ -218,16 +215,15 @@ describe("python — a widened currentUser criterion read reads the ambient prin
 const INTEGRATION = `
 system Shop {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-  subdomain Sales { context Ordering with scaffoldHandlers {
-    aggregate Order with softDeletable { code: string  qty: int }
-    repository Orders for Order { }
+  subdomain Sales { context Ordering has scaffoldHandlers {
+    aggregate Order is softDeletable { code: string  qty: int }
     test "reads back a soft-deleted order" {
       let o = Order.create(code: "abc", qty: 2, isDeleted: true)
       let found = Order.find(o.id) ignoring softDeletable
       expect(found.qty).toBe(2)
     }
   } }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
@@ -276,25 +272,24 @@ describe("context integration test — `Agg.find(id) ignoring …` reads through
 const SERVICE = `
 system S {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-  subdomain D { context C with scaffoldHandlers {
+  subdomain D { context C has scaffoldHandlers {
     criterion Big(min: int) of Order = this.total > min
     retrieval Recent() of Order { where this.total > 0 }
-    aggregate Order with crudish, softDeletable { total: int }
-    repository Orders for Order
+    aggregate Order is softDeletable has crudish { total: int }
     domainService Q {
       operation viaLet(min: int): int {
-        let xs = Orders.all(Big(min)) ignoring softDeletable
+        let xs = Order.all(Big(min)) ignoring softDeletable
         return xs.count
       }
       operation viaExpr(min: int): bool {
-        return (Orders.all(Big(min)) ignoring softDeletable).count > 0
+        return (Order.all(Big(min)) ignoring softDeletable).count > 0
       }
       operation declared(): int {
-        let ys = Orders.all(Recent()) ignoring *
+        let ys = Order.all(Recent()) ignoring *
         return ys.count
       }
       operation plain(min: int): int {
-        let zs = Orders.all(Big(min))
+        let zs = Order.all(Big(min))
         return zs.count
       }
     }

@@ -9,7 +9,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
 system Shop {
-  subdomain Sales { context Orders with scaffoldHandlers {
+  subdomain Sales { context Orders has scaffoldHandlers {
     valueObject Cost {
       amount: decimal  currency: string  invariant amount >= 0.0
       test "rejects negative" { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }
@@ -19,9 +19,8 @@ system Shop {
       operation withTax(base: decimal): decimal { return base * 1.1 }
       test "adds ten percent" { expect(Pricing.withTax(100.0)).toBe(110.0) }
     }
-    repository Orders for Order { }
   } }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }
   deployable api { platform: java contexts: [Orders] serves: ShopApi dataSources: [st] port: 8082 }

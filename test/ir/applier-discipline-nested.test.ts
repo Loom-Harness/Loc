@@ -52,7 +52,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 function sys(applierBody: string, platform: string): string {
   return `
 system Ledger {
-  subdomain Accounts { context Accounts with scaffoldHandlers {
+  subdomain Accounts { context Accounts has scaffoldHandlers {
     aggregate Account persistedAs: eventLog {
       owner: string
       balance: int
@@ -64,11 +64,10 @@ system Ledger {
       apply(e: Opened) { owner := e.owner  balance := 0 }
       apply(e: Deposited) { ${applierBody} }
     }
-    repository Accounts for Account { }
     event Opened { account: Account id, owner: string }
     event Deposited { account: Account id, amount: int }
   } }
-  api LedgerApi with scaffoldApi(of: Accounts)
+  api LedgerApi has scaffoldApi(of: Accounts)
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
   deployable d {

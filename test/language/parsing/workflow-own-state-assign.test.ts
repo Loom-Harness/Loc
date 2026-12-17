@@ -26,7 +26,6 @@ const SRC = `
           attempts: int
           create(p: OrderPlaced) by p.order { attempts := 1 }
         }
-        repository Orders for Order {}
       }
     }
   }

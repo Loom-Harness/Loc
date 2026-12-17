@@ -4,10 +4,9 @@
 // migration creates the table twice.
 system R {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Sweep with crudish { at: datetime }
+    context C has scaffoldHandlers {
+      aggregate Sweep has crudish { at: datetime }
       event Tick { sweep: Sweep id, at: datetime }
-      repository Sweeps for Sweep { }
       workflow sweep {
         sweep: Sweep id
         create(t: Tick) by t.sweep { }
@@ -16,6 +15,6 @@ system R {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api SApi with scaffoldApi(of: S)
+  api SApi has scaffoldApi(of: S)
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: SApi }
 }

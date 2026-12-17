@@ -30,21 +30,20 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 
-/** `unpaged`: a `shape: document` aggregate, whose implicit `all` is a bare
+/** `unpaged`: a document-shaped aggregate (`shape: { Order: document }` on its binding), whose implicit `all` is a bare
  *  array rather than the paged envelope. */
 function system(pageBody: string, unpaged = false): string {
   return `
     system Demo {
       subdomain Sales {
-        context Sales with scaffoldHandlers {
-          aggregate Order${unpaged ? " shape: document" : ""} {
+        context Sales has scaffoldHandlers {
+          aggregate Order {
             qty: int
             label: string
           }
-          repository Orders for Order
         }
       }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi has scaffoldApi(of: Sales)
       ui Web {
         api Sales: SalesApi
         page Detail {
@@ -54,7 +53,7 @@ function system(pageBody: string, unpaged = false): string {
         page Home { route: "/" body: Heading { "home", level: 1 } }
       }
       storage primary { type: postgres }
-      resource salesState { for: Sales, kind: state, use: primary }
+      resource salesState { for: Sales, kind: state, use: primary${unpaged ? ", shape: { Order: document }" : ""} }
       deployable api {
         platform: node
         contexts: [Sales]

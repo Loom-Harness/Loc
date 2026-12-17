@@ -57,7 +57,6 @@ describe("optional assignability — validation (assignment statements)", () => 
           b: string?
           operation op() { a := b }
         }
-        repository As for A { }
       }
     `);
     expect(errors.some((e) => /Cannot assign/.test(e) && /int/.test(e))).toBe(true);
@@ -71,7 +70,6 @@ describe("optional assignability — validation (assignment statements)", () => 
           b: int?
           operation op() { a := b }
         }
-        repository As for A { }
       }
     `);
     expect(errors).toEqual([]);
@@ -84,7 +82,6 @@ describe("optional assignability — validation (assignment statements)", () => 
           a: int?
           operation op() { a := null }
         }
-        repository As for A { }
       }
     `);
     expect(errors).toEqual([]);
@@ -98,7 +95,6 @@ describe("optional assignability — validation (assignment statements)", () => 
           b: int
           operation op() { a := b }
         }
-        repository As for A { }
       }
     `);
     expect(errors).toEqual([]);
@@ -112,7 +108,6 @@ describe("optional assignability — validation (assignment statements)", () => 
           b: int?
           operation op() { a := b }
         }
-        repository As for A { }
       }
     `);
     expect(errors).toEqual([]);
@@ -130,7 +125,6 @@ describe("optional assignability — validation (emit field shape)", () => {
             emit Done { n: s }
           }
         }
-        repository As for A { }
       }
     `);
     expect(errors.some((e) => /Done|int|string/.test(e))).toBe(true);

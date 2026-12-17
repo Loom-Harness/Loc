@@ -26,12 +26,11 @@ const SOURCE = (platform: string) => `
   system NullFilter {
     subdomain S {
       context C {
-        aggregate Step with crudish {
+        aggregate Step has crudish {
           label: string
           answeredAt: datetime?
           derived display: string = label
         }
-        repository Steps for Step { }
         criterion OpenSteps() of Step = answeredAt == null
         criterion ClosedSteps() of Step = answeredAt != null
         retrieval PendingSteps() of Step { where OpenSteps() sort: [label asc] }
@@ -67,11 +66,10 @@ describe("F-039 — a null test in a criterion", () => {
       system Ord {
         subdomain S {
           context C {
-            aggregate Step with crudish {
+            aggregate Step has crudish {
               label: string
               derived display: string = label
             }
-            repository Steps for Step { }
             criterion Named() of Step = label == "x"
             retrieval NamedSteps() of Step { where Named() sort: [label asc] }
           }
