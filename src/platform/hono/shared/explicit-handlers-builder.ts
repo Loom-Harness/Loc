@@ -849,8 +849,12 @@ function emitRouteHandler(
   out.push(`  }),`);
   out.push(`  async (httpCtx) => {`);
   // A port effect is keyed under the request's Idempotency-Key, else this
-  // execution (`PORT_EFFECT_KEY_BASES`).
-  if (!h.extern && bodyPorts(h.statements, [h.returnValue]).some((p) => p.kind === "effect"))
+  // execution (`PORT_EFFECT_KEY_BASES`).  A hand-written body's calls are not
+  // known, so a body whose `ctx` carries ports is keyed whenever it runs.
+  const keyed = h.extern
+    ? (handlerHatch(h, ctx, hatchHost)?.ctx.ports.length ?? 0) > 0
+    : bodyPorts(h.statements, [h.returnValue]).some((p) => p.kind === "effect");
+  if (keyed)
     out.push(`    ${T.beginPortKeys}(httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}));`);
   if (pathSlots.length > 0) out.push(`    const params = httpCtx.req.valid("param");`);
   if (querySlots.length > 0) out.push(`    const __query = httpCtx.req.valid("query");`);

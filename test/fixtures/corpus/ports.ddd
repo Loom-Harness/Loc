@@ -31,16 +31,21 @@ system Ports {
       error CardDeclined { reason: string }
       payload ChargeRef { ref: string }
       command PayCharge { token: string }
+      command HandPay { token: string }
       port PaymentGateway {
         effect charge(token: string, amount: int): ChargeRef or CardDeclined
         effect notify(ref: string)
         read charges(): int
         read calls(): int
+        read lastKey(): string
       }
       commandHandler Pay(cmd: PayCharge): ChargeRef or CardDeclined {
         let r = PaymentGateway.charge(token: cmd.token, amount: 500)
         return r
       }
+      // A hand-written body reaches the port through `ctx.ports`, keyed like a
+      // Loom body's call, and the key's base as `ctx.idempotencyKey`.
+      commandHandler PayByHand(cmd: HandPay): ChargeRef or CardDeclined extern { }
       queryHandler ChargesMade(): int {
         let made = PaymentGateway.charges()
         return made
@@ -67,6 +72,7 @@ system Ports {
   api BillingApi with scaffoldApi(of: Billing) {
     httpStatus CardDeclined -> 402
     route POST "/pay" send Billing.PayCharge
+    route POST "/pay-by-hand" send Billing.HandPay
     route GET "/charges-made" -> Billing.ChargesMade
     route GET "/charge-calls" -> Billing.ChargeCalls
   }
@@ -115,5 +121,13 @@ system Ports {
     api.receipts.destroy(m)
     api.orders.destroy(o)
     expect(api.receipts.all().items.length).toBe(0)
+  }
+
+  test e2e "a hand-written body calls the port under its own effect key" against d {
+    let made = api.billing.chargesMade()
+    let r = api.billing.payByHand({ token: "tok_h" })
+    expect(r.ref).toBe("ch_4")
+    expect(api.billing.chargesMade()).toBe(made + 1)
+    expect(api.billing.payByHand({ token: "boom" })).toThrow(502)
   }
 }

@@ -147,6 +147,32 @@ export function emitPortsRuntime(
     byContext.set(b.context, list);
   });
   const portsValue = [...byContext].flatMap(([c, lines]) => [`  ${c}: {`, ...lines, `  },`]);
+  // What a hand-written body's `ctx.ports` holds: each operation of each
+  // bound port, called through `callPort` so it is keyed, timed and answered
+  // like a Loom body's call; the key is the wrapper's, not the body's.
+  const callsValue = [...byContext].flatMap(([c]) => [
+    `  ${c}: {`,
+    ...bindings
+      .filter((b) => b.context === c)
+      .flatMap((b) => [
+        `    ${b.port.name}: {`,
+        ...b.port.operations.map((op) => {
+          const effect = op.kind === "effect";
+          const target = `ports.${c}.${b.port.name}.${op.name}`;
+          return effect
+            ? `      ${op.name}: (...a) => callPort(${JSON.stringify(b.port.name)}, ${JSON.stringify(op.name)}, true, (opts) => ${target}(...a, opts)),`
+            : `      ${op.name}: (...a) => callPort(${JSON.stringify(b.port.name)}, ${JSON.stringify(op.name)}, false, () => ${target}(...a)),`;
+        }),
+        `    },`,
+      ]),
+    `  },`,
+  ]);
+  const callsType = [...byContext].flatMap(([c]) => {
+    const ps = bindings.filter((b) => b.context === c);
+    return [
+      `  ${c}: { ${ps.map((b) => `${b.port.name}: ${T.PortCallsOf}<${portInterfaceName(c, b.port.name)}>`).join("; ")} };`,
+    ];
+  });
   const portsType = [...byContext].flatMap(([c]) => {
     const ps = bindings.filter((b) => b.context === c);
     return [
@@ -198,13 +224,24 @@ export function emitPortsRuntime(
     `  keyScope.enterWith({ base: base ?? ${ref(tsNamed("node:crypto", "randomUUID"))}(), position: 0 });`,
     `}`,
     "",
-    `function nextKey(step: string): string {`,
+    `function keys(): { base: string; position: number } {`,
     `  let scope = keyScope.getStore();`,
     `  if (!scope) {`,
     `    scope = { base: ${ref(tsNamed("node:crypto", "randomUUID"))}(), position: 0 };`,
     `    keyScope.enterWith(scope);`,
     `  }`,
+    `  return scope;`,
+    `}`,
+    "",
+    `function nextKey(step: string): string {`,
+    `  const scope = keys();`,
     `  return scope.base + ${sep} + step + ${sep} + scope.position++;`,
+    `}`,
+    "",
+    `/** The base of this execution's effect keys: what a hand-written body`,
+    ` *  receives as \`ctx.idempotencyKey\`. */`,
+    `export function currentKeyBase(): string {`,
+    `  return keys().base;`,
     `}`,
     "",
     `/** One call on a port: an effect gets its key, the call runs under a`,
@@ -241,26 +278,42 @@ export function emitPortsRuntime(
     `    span.end();`,
     `  }`,
     `}`,
+    "",
+    `/** Each hosted port's operations as a hand-written body calls them. */`,
+    `export const portCalls: {`,
+    ...callsType,
+    `} = {`,
+    ...callsValue,
+    `};`,
   ];
   // An id type renders as `Ids.<Agg>Id`; spelled through the namespace
   // symbol, the module imports `Ids` exactly when a port names an id.
   out.set(resourceFile("ports"), `${lines.join("\n").replace(/\bIds\./g, `${TT.Ids}.`)}\n`);
 
-  // The failure lives in a module of its own, which binds no model name, so
-  // a domain record of the same name is imported beside it under an alias.
+  // The failure and the calls type live in a module of their own, which binds
+  // no model name, so a domain record of the same name is imported beside them
+  // under an alias.
   out.set(
-    resourceFile("upstream-failed"),
+    resourceFile("port-kit"),
     [
+      `/** A port as a hand-written body calls it: an effect without its options,`,
+      ` *  which the generated wrapper supplies. */`,
+      `export type PortCallsOf<I> = {`,
+      `  [K in keyof I]: I[K] extends (...a: infer P) => infer R`,
+      `    ? (...a: P extends [...infer A, { idempotencyKey: string }] ? A : P) => R`,
+      `    : never;`,
+      `};`,
+      "",
       `/** A port call that threw or timed out, which its operation does not`,
       ` *  declare: the request answers 502. */`,
       `export class UpstreamFailed extends Error {`,
-      `  constructor(`,
-      `    readonly port: string,`,
-      `    readonly op: string,`,
-      `    cause: unknown,`,
-      `  ) {`,
+      `  readonly port: string;`,
+      `  readonly op: string;`,
+      `  constructor(port: string, op: string, cause: unknown) {`,
       "    super(`${port}.${op} failed`, { cause });",
       `    this.name = "UpstreamFailed";`,
+      `    this.port = port;`,
+      `    this.op = op;`,
       `  }`,
       `}`,
       "",

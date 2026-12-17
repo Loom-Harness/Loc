@@ -8,11 +8,13 @@ import type { Billing$PaymentGateway, FakeGatewaySettings } from "../platform/re
 const byKey = new Map<string, string>();
 const notified = new Set<string>();
 let calls = 0;
+let lastKey = "";
 
 export function fakeGateway(_settings: FakeGatewaySettings): Billing$PaymentGateway {
   return {
     async charge(token, _amount, opts) {
       calls += 1;
+      lastKey = opts.idempotencyKey;
       if (token === "boom") throw new Error("provider unreachable");
       if (token === "declined") return { type: "CardDeclined", reason: "insufficient funds" };
       const kept = byKey.get(opts.idempotencyKey);
@@ -31,6 +33,9 @@ export function fakeGateway(_settings: FakeGatewaySettings): Billing$PaymentGate
     },
     async calls() {
       return calls;
+    },
+    async lastKey() {
+      return lastKey;
     },
   };
 }

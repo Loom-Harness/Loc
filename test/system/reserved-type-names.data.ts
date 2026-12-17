@@ -28,10 +28,12 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The database registry (`platform/databases.ts`) binds no model name; a
     // domain type of either name is imported under an alias beside it.
     "DATABASES",
-    // A port call's failure (`platform/resources/upstream-failed.ts`) binds no
-    // model name; `ports.ts` and the error ladder import it under an alias
+    // The port kit (`platform/resources/port-kit.ts`: a port call's failure and
+    // the calls type of a hand-written body) binds no model name; `ports.ts`,
+    // the error ladder and a handler's contract import them under an alias
     // beside a domain type of the same name.
     "UpstreamFailed",
+    "PortCallsOf",
     "DatabaseName",
     "SpanKind",
     "ATTR_SERVICE_NAME",

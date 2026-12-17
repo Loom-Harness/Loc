@@ -272,6 +272,44 @@
     },
     {
       "seq": 26,
+      "method": "GET",
+      "path": "/api/charges-made",
+      "status": 200,
+      "body": 3
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/pay-by-hand",
+      "status": 200,
+      "body": {
+        "ref": "ch_4",
+        "type": "ChargeRef"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/charges-made",
+      "status": 200,
+      "body": 4
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/pay-by-hand",
+      "status": 502,
+      "body": {
+        "code": "problem.upstream-failed",
+        "detail": "An outside system this request depends on failed.",
+        "instance": "/api/pay-by-hand",
+        "status": 502,
+        "title": "Bad Gateway",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
       "method": "PATCH",
       "path": "/api/pay",
       "status": 405,
@@ -285,7 +323,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 31,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -299,7 +337,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 32,
       "method": "POST",
       "path": "/api/pay",
       "status": 400,
@@ -313,7 +351,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 33,
       "method": "POST",
       "path": "/api/orders/{id}/checkout",
       "status": 404,
@@ -330,7 +368,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 34,
       "method": "POST",
       "path": "/api/orders/{id}/checkout",
       "status": 404,
@@ -347,7 +385,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 35,
       "method": "POST",
       "path": "/api/orders/{id}/checkout",
       "status": 404,
@@ -364,7 +402,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 36,
       "method": "POST",
       "path": "/api/orders/{id}/update",
       "status": 404,
