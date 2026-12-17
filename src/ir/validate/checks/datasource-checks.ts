@@ -762,21 +762,7 @@ export function validateSeveralDatabases(sys: SystemIR, diags: LoomDiagnostic[])
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   const subdomainOf = subdomainLookup(sys);
   for (const dep of sys.deployables) {
-    const dbs = databasesOf(sys, dep);
-    if (dbs.length < 2) continue;
-    const databases = dbs.map((db) => `'${db.name}'`).join(", ");
-    const at = { source: `${sys.name}/${dep.name}`, origin: dep.origin };
-    if (dep.persistence === "mikroorm") {
-      diags.push({
-        severity: "error",
-        code: "loom.datasource-several-databases-unsupported",
-        message: diagMessage("loom.datasource-several-databases-unsupported#mikroorm", {
-          name: dep.name,
-          databases,
-        }),
-        ...at,
-      });
-    }
+    if (databasesOf(sys, dep).length < 2) continue;
     for (const ctxName of dep.contextNames) {
       const ctx = contexts.find((c) => c.name === ctxName);
       if (!ctx) continue;

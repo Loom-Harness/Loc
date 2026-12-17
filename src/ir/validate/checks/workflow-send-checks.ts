@@ -302,6 +302,22 @@ function checkDelivery(
     for (const send of sendsIn(body.statements)) {
       if (inScope.has(send)) continue;
       const delivery = sendDelivery(send, sender, d, sys);
+      if (delivery.kind === "own-database" && d.persistence === "mikroorm") {
+        // The effect-keyed send renders on drizzle only.
+        diags.push({
+          severity: "error",
+          code: "loom.datasource-several-databases-unsupported",
+          message: diagMessage("loom.datasource-several-databases-unsupported#send", {
+            owner,
+            record: `${send.context}.${send.record}`,
+            database: delivery.database,
+            deployable: d.name,
+          }),
+          source: where,
+          origin: send.origin,
+        });
+        continue;
+      }
       if (delivery.kind === "own-database") {
         // Legal: it runs as its own transaction on the target's database, and
         // its effect key makes a re-run return the stored result.

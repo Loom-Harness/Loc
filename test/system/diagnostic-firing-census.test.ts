@@ -1521,6 +1521,11 @@ system P {
   subdomain D {
     context Orders has scaffoldHandlers {
       aggregate Order has crudish { name: string }
+      projection InvoiceCount {
+        n: int
+        from Billing.Invoice as i
+        select n = count()
+      }
     }
     context Billing has scaffoldHandlers {
       aggregate Invoice has crudish { total: int }
@@ -1531,7 +1536,7 @@ system P {
   storage pg2 { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   resource st2 { for: Billing, kind: state, use: pg2 }
-  deployable api { platform: node { persistence: mikroorm } contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
+  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
 }`,
 
   "loom.default-deny-by-id-ungated": `

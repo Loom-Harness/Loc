@@ -554,8 +554,13 @@ async function migrateChain(em: EntityManager, root: string, chain: string, sche
   }
 }
 
-export async function migrate(em: EntityManager, config: { migrationsFolder: string }): Promise<void> {
-  for (const chain of readChains(config.migrationsFolder)) {
+// \`database\` names the database \`em\` connects to on a deployable with several:
+// only the chains that go in it are applied there.
+export async function migrate(em: EntityManager, config: { migrationsFolder: string; database?: string }): Promise<void> {
+  const chains = readChains(config.migrationsFolder).filter(
+    (c) => config.database === undefined || c.databases === undefined || c.databases.includes(config.database),
+  );
+  for (const chain of chains) {
     await migrateChain(em, config.migrationsFolder, chain.folder, chain.schema);
   }
 }
