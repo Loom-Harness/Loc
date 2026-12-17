@@ -737,8 +737,8 @@ subdomain Ops {
   permissions { orgsLink }
   tenancy using Org { partnership using Partner(manage: orgsLink) }
   context Directory {
-    aggregate Org with crudish { name: string }
-    aggregate Partner with tenantOwned { note: string? }
+    aggregate Org has crudish { name: string }
+    aggregate Partner is tenantOwned { note: string? }
     seed default raw {
       Org { id: "…acme", name: "Acme" }
       Org { id: "…initech", name: "Initech" }

@@ -3570,7 +3570,7 @@ system S {
     permissions { manage }
     context C {
       aggregate Org { name: string }
-      aggregate Partner with tenantOwned, partnership(manage: manage) { note: string? }
+      aggregate Partner is tenantOwned, has partnership(manage: manage) { note: string? }
       policy { write Org requires currentUser.permissions.contains(permissions.manage) }
     }
   }
