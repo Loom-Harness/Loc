@@ -25,8 +25,6 @@ system D {
         operation restock(by: int) { quantity := Rules.clamp(quantity + by) }
       }
       aggregate Plain with crudish { label: string }
-      repository Orders for Order { }
-      repository Plains for Plain { }
     }
   }
   api DApi with scaffoldApi(of: S)

@@ -8,7 +8,6 @@ system Fixture {
       region: string
       name: string
     }
-    repository Customers for Customer { }
     criterion ActiveCustomer of Customer = active
     criterion InRegion(rgn: string) of Customer = region == rgn
     criterion Matchy of Customer = name.matches("x")

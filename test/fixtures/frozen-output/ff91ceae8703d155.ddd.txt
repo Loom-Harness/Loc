@@ -52,7 +52,6 @@ system Crew {
           skills := next
         }
       }
-      repository Techs for Tech { }
     }
   }
   api DispatchApi with scaffoldApi(of: Field)

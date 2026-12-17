@@ -39,13 +39,11 @@ const displaySystem = (target: string): string => `
           name: string
           derived display: string = name
         }
-        repository Projects for Project { }
         aggregate Task with crudish {
           title: string
           project: Project id
           derived display: string = title
         }
-        repository Tasks for Task { }
       }
     }
     ui WebApp with scaffold(subdomains: [Core]) { ${frameworkClause(target)} }
@@ -64,7 +62,6 @@ const noDisplaySystem = (target: string): string => `
     subdomain M {
       context C {
         aggregate Customer { name: string }
-        repository Customers for Customer { }
       }
     }
     ui WebApp {

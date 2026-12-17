@@ -29,7 +29,6 @@ system DefProbe {
   subdomain Ops {
     context Ops with scaffoldHandlers {
       ${body}
-      repository Metrics for Metric { }
     }
   }
   api OpsApi with scaffoldApi(of: Ops)

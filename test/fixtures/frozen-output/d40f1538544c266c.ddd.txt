@@ -69,17 +69,15 @@ system PolicyDocument {
         body: string
       }
 
-      repository Things for Thing { }
       // The floor must be AND-ed into the author's own `where`, not only
       // into the auto-`findAll`.
       criterion ThingsByLabel(l: string) of Thing = this.label == l
       // PAGED: a non-relational repository serves a criterion read through the
       // synthesised paged find; an unpaged `run` has no repository method there.
       queryHandler ListThingsByLabel(l: string): Thing paged {
-        let r = Things.all(ThingsByLabel(l))
+        let r = Thing.all(ThingsByLabel(l))
         return r
       }
-      repository Notes for Note { }
 
       policy {
         allow local on Thing
@@ -93,7 +91,6 @@ system PolicyDocument {
         name: string
         implements tenantRegistry
       }
-      repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.role == "admin" }
     }

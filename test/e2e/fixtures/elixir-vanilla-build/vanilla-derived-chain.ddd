@@ -21,7 +21,6 @@ system Shop {
         derived withTax: int = subtotal + subtotal
         derived label: string = "n=" + withTax
       }
-      repository Orders for Order { }
     }
   }
   api OrderingApi with scaffoldApi(of: Sales)

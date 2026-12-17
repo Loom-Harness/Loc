@@ -3,15 +3,12 @@
         subdomain M {
           context C with scaffoldHandlers {
             aggregate Customer { name: string  derived display: string = name }
-            repository Customers for Customer { }
             aggregate Product with crudish { sku: string  derived display: string = sku }
-            repository Products for Product { }
             aggregate Order with crudish {
               customerId: Customer id
               productId: Product id
               derived display: string = "ord"
             }
-            repository Orders for Order { }
           }
         }
         api DemoApi with scaffoldApi(of: M)

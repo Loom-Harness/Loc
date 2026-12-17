@@ -26,7 +26,6 @@ const SRC = `system Shop {
         status: OrderStatus
         derived display: string = code
       }
-      repository Orders for Order { }
       criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
       projection SalesByStatus {
         status: OrderStatus
@@ -70,7 +69,6 @@ const GATED = `system S {
   subdomain D { context C with scaffoldHandlers {
     enum OrderStatus { Draft Confirmed }
     aggregate Order { status: OrderStatus  total: money }
-    repository Orders for Order { }
     projection AdminSalesByStatus requires currentUser.role == "admin" {
       status: OrderStatus
       orders: int

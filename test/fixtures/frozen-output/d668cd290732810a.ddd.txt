@@ -117,13 +117,9 @@ system StorefrontPhoenix {
         }
       }
 
-      repository Customers for Customer { }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
-      repository Products for Product { }
-      repository Wallets for Wallet { }
       criterion WalletsByOwner(owner: Customer id) of Wallet = this.ownerId == owner
       criterion WalletsOpenByOwner(owner: Customer id) of Wallet = this.ownerId == owner && this.status == Open
-      repository Orders for Order { }
 
       // A `transactional` workflow lowers to a `Repo.transaction`, so a
       // failing precondition rolls both the order creation and the
@@ -131,7 +127,7 @@ system StorefrontPhoenix {
       workflow checkout transactional {
         create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
           precondition quantityMustBePositive: qty > 0
-          let wallet = Wallets.get(walletId)
+          let wallet = Wallet.get(walletId)
           let order = Order.create(
             customerId: customerId,
             status: Draft,

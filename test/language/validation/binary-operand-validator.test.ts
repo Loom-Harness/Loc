@@ -29,7 +29,6 @@ describe("validator — generic invalid arithmetic operands", () => {
           age:  int
           derived label: string = name + age
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -43,7 +42,6 @@ describe("validator — generic invalid arithmetic operands", () => {
           rate: decimal
           derived weird: decimal = flag * rate
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/incompatible operand types/);
@@ -57,7 +55,6 @@ describe("validator — generic invalid arithmetic operands", () => {
           tag: string
           derived gone: int = n - tag
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/incompatible operand types/);
@@ -74,7 +71,6 @@ describe("validator — generic invalid arithmetic operands", () => {
           derived sum:    int    = a + b
           derived concat: string = x + y
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -88,7 +84,6 @@ describe("validator — generic invalid arithmetic operands", () => {
           r: decimal
           derived sum: decimal = n + r
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -104,7 +99,6 @@ describe("validator — generic invalid comparison operands", () => {
           age:  int
           derived bad: bool = name == age
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/cannot compare 'string' with 'int'/);
@@ -118,7 +112,6 @@ describe("validator — generic invalid comparison operands", () => {
           n:    int
           derived bad: bool = flag > n
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/cannot compare/);
@@ -134,7 +127,6 @@ describe("validator — generic invalid comparison operands", () => {
           s: Shape
           derived bad: bool = c == s
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/cannot compare/);
@@ -148,7 +140,6 @@ describe("validator — generic invalid comparison operands", () => {
           b: long
           derived less: bool = a < b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -162,7 +153,6 @@ describe("validator — generic invalid comparison operands", () => {
           c: Colour
           derived isRed: bool = c == Colour.Red
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -178,7 +168,6 @@ describe("validator — invalid logical operands", () => {
           flag: bool
           derived bad: bool = n && flag
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/requires boolean operands/);
@@ -192,7 +181,6 @@ describe("validator — invalid logical operands", () => {
           b: bool
           derived both: bool = a && b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -302,7 +290,6 @@ describe("validator — cascade prevention", () => {
           n: int
           derived broken: int = n + nonExistent
         }
-        repository Foos for Foo { }
       }
     `);
     // Exactly one error about the unresolved name; nothing about
@@ -338,7 +325,6 @@ describe("validator — a declaration shadowing an enum case", () => {
         }
       }
       ${decl}
-      repository Tasks for Task { }
     }
   `;
 
@@ -368,7 +354,6 @@ describe("validator — a declaration shadowing an enum case", () => {
     const { errors } = await parseString(`
       context X {
         aggregate Foo { name: string  age: int  derived bad: bool = name == age }
-        repository Foos for Foo { }
       }
     `);
     const cmp = errors.filter((e) => /cannot compare/.test(e));

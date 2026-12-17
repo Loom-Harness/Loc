@@ -31,7 +31,6 @@ const src = (platformDecl: string, authLine = ", auth: required") => `
     user { id: guid  name: string }
     subdomain D { context Shop with scaffoldHandlers {
       aggregate Order with auditable { code: string }
-      repository Orders for Order { }
     }}
     api A with scaffoldApi(of: D)
     storage primary { type: postgres }
@@ -114,8 +113,6 @@ describe("lifecycle-stamp backend support gate", () => {
           apply(e: Opened) { opened := true }
         }
         aggregate Org with crudish { name: string }
-        repository Ledgers for Ledger { }
-        repository Orgs for Org { }
         policy { write Org requires currentUser.isSystem }
       }}
       api A with scaffoldApi(of: S)
@@ -159,7 +156,6 @@ describe("lifecycle-stamp backend support gate", () => {
       system PS {
         subdomain D { context Shop with scaffoldHandlers {
           aggregate Order { code: string }
-          repository Orders for Order { }
         }}
         api A with scaffoldApi(of: D)
         storage primary { type: postgres }

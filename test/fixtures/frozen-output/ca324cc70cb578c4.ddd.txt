@@ -26,7 +26,6 @@ system EsFold {
         apply(e: Charged) { charges += Cost { amount: e.amt, currency: "USD" } }
         apply(e: Boxed) { boxes += Box { label: e.label } }
       }
-      repository Orders for Order { }
       criterion OrdersByCustomer(customer: string) of Order = this.customer == customer
     }
   }

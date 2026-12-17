@@ -42,7 +42,6 @@ system ShopEvo {
         status: Status
         stage: Stage
       }
-      repository Products for Product { }
     }
   }
   api CatalogApi with scaffoldApi(of: Catalog)

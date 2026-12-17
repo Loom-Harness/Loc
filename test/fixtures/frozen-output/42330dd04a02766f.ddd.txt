@@ -3,7 +3,6 @@ system Shop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Provider with crudish { name: string }
-      repository Rows for Provider { }
     }
   }
   api ShopApi with scaffoldApi(of: Sales)

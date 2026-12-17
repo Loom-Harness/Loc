@@ -3,7 +3,6 @@ system Acme {
   subdomain Core {
     context Ops with scaffoldHandlers {
       aggregate Tech with crudish { name: string }
-      repository Techs for Tech
       aggregate WorkOrder with crudish {
         title: string
         technicianId: Tech id?
@@ -13,7 +12,6 @@ system Acme {
       criterion Unassigned() of WorkOrder = null == this.technicianId
       retrieval AssignedOrders() of WorkOrder { where Assigned() }
       retrieval UnassignedOrders() of WorkOrder { where Unassigned() }
-      repository WorkOrders for WorkOrder
     }
   }
   api OpsApi with scaffoldApi(of: Core)

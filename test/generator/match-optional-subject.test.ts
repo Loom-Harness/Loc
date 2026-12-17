@@ -16,7 +16,6 @@ system S {
       note: string?
       operation caption(): string { return match note { string s => s, else => "none" } }
     }
-    repository Orders for Order { }
   } }
   api A with scaffoldApi(of: D)
   storage pg { type: postgres }

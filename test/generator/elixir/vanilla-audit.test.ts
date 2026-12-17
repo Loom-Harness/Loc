@@ -38,7 +38,6 @@ system Auditing {
         }
         destroy audited { }
       }
-      repository Orders for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)
@@ -65,7 +64,6 @@ system Plain {
         count: int
         operation bump() { count := count + 1 }
       }
-      repository Items for Item { }
     }
   }
   api StockApi with scaffoldApi(of: Core)
@@ -96,7 +94,6 @@ system DocAudit {
         }
         destroy audited { }
       }
-      repository Carts for Cart { }
     }
   }
   api CartsApi with scaffoldApi(of: Sales)
@@ -127,7 +124,6 @@ system MaskedAudit {
         secretNote: string mask unless currentUser.role == "admin"
         operation cancel() audited { status := "cancelled" }
       }
-      repository Orders for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)
@@ -158,7 +154,6 @@ system WireAudit {
         operation cancel() audited { buildState := "cancelled" }
         create(commitSha: string, buildState: string) audited { commitSha := commitSha }
       }
-      repository Orders for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)

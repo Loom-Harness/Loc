@@ -42,7 +42,6 @@ system Demo {
           expect(p.rename("")).toThrow()
         }
       }
-      repository ProjectRepo for Project { }
     }
   }
   api ProjectsApi with scaffoldApi(of: Projects)

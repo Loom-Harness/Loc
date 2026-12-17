@@ -54,7 +54,6 @@ system Probe {
         }
       }
 
-      repository WorkOrders for WorkOrder { }
     }
   }
 

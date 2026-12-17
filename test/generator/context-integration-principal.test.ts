@@ -21,8 +21,6 @@ system P {
     context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
       aggregate Note with tenantOwned, crudish { text: string }
-      repository Notes for Note { }
-      repository Orgs for Org { }
       test "a note reads back" {
         let n = Note.create(text: "hi")
         let r = Note.get(n.id)
@@ -82,7 +80,6 @@ describe("context integration tests bind a principal", () => {
 system P {
   subdomain S { context C with scaffoldHandlers {
     aggregate Note with crudish { text: string }
-    repository Notes for Note { }
     test "a note reads back" {
       let n = Note.create(text: "hi")
       let r = Note.get(n.id)

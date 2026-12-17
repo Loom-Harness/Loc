@@ -14,10 +14,9 @@ const SOURCE = (aggregateHeader: string): string => `system S {
         text: string
         operation rename(t: string) { text := t }
       }
-      repository NoteRepo for Note { }
       command Touch { id: Note id }
       commandHandler TouchHandler(cmd: Touch) {
-        let n = NoteRepo.get(cmd.id)
+        let n = Note.get(cmd.id)
         n.rename("x")
       }
     }

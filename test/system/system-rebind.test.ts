@@ -14,7 +14,6 @@ import { parseRaw as parse } from "../_helpers/index.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel: string): string => readFileSync(path.join(here, "..", "..", rel), "utf8");
-const sales = read("examples/sales.ddd");
 const acme = read("examples/acme.ddd");
 
 function find(m: Model, type: string, name: string): AstNode {
@@ -33,33 +32,19 @@ function* walk(node: { $type: string }): Generator<{ $type: string }> {
 }
 
 describe("System builder — rebind a construct's reference", () => {
-  it("rebinds a repository's target aggregate", () => {
-    const out = rebindReference(sales, "repository", "Orders", "Customer");
-    expect(out).toMatch(/repository Orders for Customer\b/);
-    // Only the `for` reference token moved: the empty body stays, and the
-    // criterion over `Order` beside it (its `Customer id` param included) is
-    // untouched.
-    expect(out).toMatch(/repository Orders for Customer \{ \}/);
-    expect(out).toMatch(
-      /criterion OrdersByCustomer\(customerId: Customer id\) of Order = this\.customerId == customerId/,
-    );
-  });
-
   it("rebinds an api's source module", () => {
     const out = rebindReference(acme, "api", "CustomerMgmtApi", "Sales");
     expect(out).toMatch(/api CustomerMgmtApi with scaffoldApi\(of: Sales\)/);
   });
 
   it("reports the current target and the candidate set", () => {
-    const repo = find(parse(sales), "Repository", "Orders");
-    expect(currentTarget(repo, "repository")).toBe("Order");
-    const aggs = rebindTargets(parse(sales), "repository" satisfies RebindKind);
-    expect(aggs).toEqual(expect.arrayContaining(["Customer", "Order", "Product"]));
+    const api = find(parse(acme), "Api", "CustomerMgmtApi");
+    expect(currentTarget(api, "api" satisfies RebindKind)).toBe("CustomerMgmt");
     const mods = rebindTargets(parse(acme), "api");
     expect(mods).toEqual(expect.arrayContaining(["CustomerMgmt", "Sales"]));
   });
 
   it("returns null for an unknown construct", () => {
-    expect(rebindReference(sales, "repository", "Nope", "Customer")).toBeNull();
+    expect(rebindReference(acme, "api", "Nope", "Sales")).toBeNull();
   });
 });

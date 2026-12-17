@@ -19,7 +19,6 @@ system Shop {
           return this
         }
       }
-      repository Carts for Cart { }
     }
   }
   api ShopApi with scaffoldApi(of: Sales) { httpStatus TooMany -> 409 }

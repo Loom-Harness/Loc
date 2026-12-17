@@ -19,7 +19,6 @@ system Helpdesk {
   subdomain Support {
     context Tickets with scaffoldHandlers {
       aggregate Ticket { open: bool  operation close() { requires currentUser.role == "agent"  open := false } }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }
@@ -40,7 +39,6 @@ system Helpdesk {
     context Tickets with scaffoldHandlers {
       policy Staff(): bool = currentUser.id != ""
       aggregate Ticket with crudish(requires: Staff) { open: bool  derived display: string = "t" }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }
@@ -88,7 +86,6 @@ system Helpdesk {
   subdomain Support {
     context Tickets with scaffoldHandlers {
       aggregate Ticket { open: bool  operation close() { requires currentUser.role == "agent"  open := false } }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }
@@ -176,7 +173,6 @@ system Helpdesk {
     context Tickets with scaffoldHandlers {
       policy Staff(): bool = currentUser.id != ""
       aggregate Ticket with crudish(requires: Staff) { subject: string  derived display: string = subject }
-      repository Tickets for Ticket { }
     }
   }
   storage p { type: postgres }
@@ -217,7 +213,6 @@ system FieldOps {
     context Work with scaffoldHandlers {
       policy Staff(): bool = currentUser.id != ""
       aggregate Job with crudish(requires: Staff) { title: string  derived display: string = title }
-      repository Jobs for Job { }
     }
   }
   storage p { type: postgres }
@@ -296,7 +291,6 @@ system FieldOps {
     context Work with scaffoldHandlers {
       policy Staff(): bool = currentUser.id != ""
       aggregate Job with crudish(requires: Staff) { title: string  derived display: string = title }
-      repository Jobs for Job { }
     }
   }
   storage p { type: postgres }
@@ -441,7 +435,6 @@ system Claims {
     context A {
       policy Staff(): bool = currentUser.id != ""
       aggregate Agent with crudish(requires: Staff) { name: string }
-      repository Agents for Agent { }
     }
   }
   storage primary { type: postgres }

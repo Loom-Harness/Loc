@@ -5,7 +5,6 @@ system HostilePage {
         name: string
         stock: int
       }
-      repository Products for Product { }
     }
   }
   api CatalogApi with scaffoldApi(of: Catalog)

@@ -92,7 +92,6 @@ system AuditHistorySystem {
       // it differently per backend.  The success arm is the crossing this
       // fixture exists to pin.
       error NotFound { resource: string }
-      repository Orders for Order { }
       criterion ByReference(reference: string) of Order = this.reference == reference
       // The REACHABILITY witness.  `softDeletable` puts a not-deleted predicate
       // on every read of the row, and the history route resolves the entity
@@ -102,7 +101,6 @@ system AuditHistorySystem {
         text: string
         create(text: string) { text := text }
       }
-      repository Memos for Memo { }
       // LIFECYCLE-ONLY audit (PROMOTED from the `lifecycle-audit.test.ts`
       // string copies, M-T9.42): nothing is audited aggregate-wide — only the
       // `create` and the `destroy` — so this aggregate is the one whose
@@ -116,22 +114,21 @@ system AuditHistorySystem {
         destroy audited { }
         operation pay() { paid := true }
       }
-      repository Invoices for Invoice { }
       // The history read as a handler contribution: `Repo.history(id)` binds
       // the same trail the derived route serves, through the same reader, so
       // the count matches the route's and a hidden row answers the same 404.
       queryHandler OrderChangeCount(orderId: Order id): int {
-        let h = Orders.history(orderId)
+        let h = Order.history(orderId)
         return h.count
       }
       queryHandler MemoChangeCount(memoId: Memo id): int {
-        let h = Memos.history(memoId)
+        let h = Memo.history(memoId)
         return h.count
       }
       // The trail itself, returned as the built-in `AuditEntry[]`: the same
       // entries, in the same order, as the derived history route.
       queryHandler OrderTrail(orderId: Order id): AuditEntry[] {
-        let h = Orders.history(orderId)
+        let h = Order.history(orderId)
         return h
       }
     }

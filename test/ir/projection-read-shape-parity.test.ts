@@ -93,10 +93,7 @@ const FLAVORS: { file: string; text: string }[] = [
         claimId: Claim id
         total: money
         on(e: Filed) by e.claimId { total := total + e.amount }
-      }`).replace(
-      "      repository Claims for Claim { }",
-      "      repository Claims for Claim { }\n      event Filed { claimId: Claim id, amount: money }",
-    ),
+      }`).replace("     ", "     \n      event Filed { claimId: Claim id, amount: money }"),
   },
   {
     // FOLDED and UNKEYED — a running total with no correlation column.  This
@@ -108,10 +105,7 @@ const FLAVORS: { file: string; text: string }[] = [
     text: model(`      projection RunningTotal {
         total: money
         on(e: Filed) { total := total + e.amount }
-      }`).replace(
-      "      repository Claims for Claim { }",
-      "      repository Claims for Claim { }\n      event Filed { claimId: Claim id, amount: money }",
-    ),
+      }`).replace("     ", "     \n      event Filed { claimId: Claim id, amount: money }"),
   },
   {
     // PER-ROW: no aggregate, no `group by`.  The frontend read shape and the
@@ -145,7 +139,6 @@ system S {
         claimedTotal: money
         derived display: string = reference
       }
-      repository Claims for Claim { }
 ${projection}
     }
   }

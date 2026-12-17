@@ -24,12 +24,10 @@ const SYS = (handlers: string, routes: string) => `
           status: string
           operation cancel() { status := "cancelled" }
         }
-        repository Orders for Order { }
         aggregate Customer {
           status: string
           operation deactivate() { status := "inactive" }
         }
-        repository Customers for Customer { }
         ${handlers}
       }
     }
@@ -51,12 +49,12 @@ async function codesFor(handlers: string, routes: string): Promise<string[]> {
 
 const OK_CMD = `
   commandHandler CancelOrder(orderId: Order id) {
-    let o = Orders.get(orderId)
+    let o = Order.get(orderId)
     o.cancel()
   }`;
 const OK_QRY = `
   queryHandler GetOrder(orderId: Order id): Order {
-    let o = Orders.get(orderId)
+    let o = Order.get(orderId)
   }`;
 const OK_ROUTES = `
   route POST "/orders/{id}/cancellations" -> Ordering.CancelOrder
@@ -129,13 +127,13 @@ describe("explicit api handlers — lowering", () => {
     // as a resolved `returnValue` ExprIR, with no sentinel in the body.
     const cmd = `
       commandHandler CancelOrder(orderId: Order id): Order id {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         o.cancel()
         return o.id
       }`;
     const qry = `
       queryHandler GetStatus(orderId: Order id): string {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o.status
       }`;
     const { model } = await parseString(SYS(`${cmd}\n${qry}`, ""), { validate: false });
@@ -157,8 +155,8 @@ describe("explicit api handlers — lowering", () => {
     // would stamp aggName:"Unknown" and re-save the just-removed row at exit).
     const cmd = `
       commandHandler DestroyOrder(orderId: Order id) {
-        let o = Orders.get(orderId)
-        Orders.remove(o)
+        let o = Order.get(orderId)
+        Order.remove(o)
       }`;
     const { model } = await parseString(
       SYS(cmd, `route DELETE "/orders/{id}" -> Ordering.DestroyOrder`),
@@ -204,7 +202,7 @@ describe("explicit api handlers — layering gates", () => {
   it("loom.query-handler-saves — a queryHandler that mutates", async () => {
     const bad = `
       queryHandler BadQuery(orderId: Order id): Order {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         o.cancel()
       }`;
     const codes = await codesFor(bad, `route GET "/orders/{id}" -> Ordering.BadQuery`);
@@ -216,16 +214,16 @@ describe("explicit api handlers — layering gates", () => {
     // (permitted in a commandHandler, which has no no-mutation gate).
     const bad = `
       queryHandler BadDelete(orderId: Order id): Order {
-        let o = Orders.get(orderId)
-        Orders.remove(o)
+        let o = Order.get(orderId)
+        Order.remove(o)
       }`;
     const codes = await codesFor(bad, `route DELETE "/orders/{id}" -> Ordering.BadDelete`);
     expect(codes).toContain("loom.query-handler-saves");
     // The same body in a commandHandler is accepted (delete is a legal command mutation).
     const ok = `
       commandHandler OkDelete(orderId: Order id) {
-        let o = Orders.get(orderId)
-        Orders.remove(o)
+        let o = Order.get(orderId)
+        Order.remove(o)
       }`;
     expect(await codesFor(ok, `route DELETE "/orders/{id}" -> Ordering.OkDelete`)).not.toContain(
       "loom.query-handler-saves",
@@ -238,11 +236,11 @@ describe("explicit api handlers — layering gates", () => {
     // (which a handler has no receiver for).
     const handlers = `
       commandHandler CancelIt(id: Order id) {
-        let o = Orders.get(id)
+        let o = Order.get(id)
         o.cancel()
       }
       queryHandler LookIt(id: Order id): Order {
-        let o = Orders.get(id)
+        let o = Order.get(id)
         return o
       }`;
     const routes = `route POST "/orders/{id}/cancel" -> Ordering.CancelIt
@@ -264,8 +262,8 @@ describe("explicit api handlers — layering gates", () => {
   it("loom.command-handler-multi-aggregate — a commandHandler touching two aggregates", async () => {
     const bad = `
       commandHandler TransferThing(oid: Order id, cid: Customer id) {
-        let o = Orders.get(oid)
-        let c = Customers.get(cid)
+        let o = Order.get(oid)
+        let c = Customer.get(cid)
         o.cancel()
         c.deactivate()
       }`;
@@ -301,7 +299,7 @@ describe("handler lowering — the trailing single-row guard", () => {
     const guard = `
       criterion ByCode(code: string) of Order = this.code == code
       queryHandler GetOrderByCode(code: string): Order {
-        if let x = Orders.find(ByCode(code)) {
+        if let x = Order.find(ByCode(code)) {
           return x
         } else {
           notFound

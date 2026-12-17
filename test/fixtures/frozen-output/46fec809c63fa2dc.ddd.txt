@@ -22,7 +22,6 @@ system ServerDefaultsScaffolded {
 
         create(title: string, openedAt: datetime, owner: string) { }
       }
-      repository Tickets for Ticket { }
     }
   }
 

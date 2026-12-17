@@ -35,7 +35,6 @@ const system = (platform: string, bare: boolean, gate: string) => `system Shop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order${bare ? " shape: document" : ""} { code: string }
-      repository Orders for Order
       ${gate ? `policy { read Order ${gate} }` : ""}
     }
   }

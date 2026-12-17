@@ -40,7 +40,6 @@ system SagaRedelivery {
           emit ProductLogged { product: id, at: now() }
         }
       }
-      repository Products for Product { }
       published event ProductLogged { product: Product id, at: datetime }
       channel History { carries: ProductLogged delivery: queue retention: work }
 ${crossContext ? "" : feedContext("      ")}    }
@@ -71,7 +70,7 @@ ${crossContext ? "  resource adminState { for: AdminFeed, kind: state, use: pg }
 function feedContext(indent: string): string {
   return [
     "aggregate Note with crudish { text: string }",
-    "repository Notes for Note { }",
+    "",
     "workflow Feed {",
     "  productId: Catalog.Product id",
     "  seen: int",

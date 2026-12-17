@@ -25,7 +25,6 @@ const SOURCE = `system Shipping {
           emit ParcelSent { parcel: id }
         }
       }
-      repository Parcels for Parcel { }
     }
   }
 

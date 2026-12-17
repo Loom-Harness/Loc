@@ -125,8 +125,7 @@ describe("aggregatesCanTripReferencedDelete — BOTH halves required", () => {
     const aggs = await aggsOf(`
     aggregate Customer with crudish { name: string }
     aggregate Order with crudish { customer: Customer id }
-    repository Customers for Customer { }
-    repository Orders for Order { }`);
+   `);
     // Vacuity guard: the fixture really has a destroy route.
     expect(aggs.some((a) => canonicalDestroy(a) != null)).toBe(true);
     expect(aggregatesCanTripReferencedDelete(aggs)).toBe(true);
@@ -136,8 +135,7 @@ describe("aggregatesCanTripReferencedDelete — BOTH halves required", () => {
     const aggs = await aggsOf(`
     aggregate Customer { name: string  create(name: string) { } }
     aggregate Order { customer: Customer id  create(customer: Customer id) { } }
-    repository Customers for Customer { }
-    repository Orders for Order { }`);
+   `);
     expect(aggs.every((a) => canonicalDestroy(a) == null)).toBe(true);
     expect(aggregatesCanTripReferencedDelete(aggs)).toBe(false);
   });
@@ -145,7 +143,7 @@ describe("aggregatesCanTripReferencedDelete — BOTH halves required", () => {
   it("is false with a destroy but NO in-scope reference (the reference half)", async () => {
     const aggs = await aggsOf(`
     aggregate Customer with crudish { name: string }
-    repository Customers for Customer { }`);
+   `);
     expect(aggregatesCanTripReferencedDelete(aggs)).toBe(false);
   });
 
@@ -153,14 +151,12 @@ describe("aggregatesCanTripReferencedDelete — BOTH halves required", () => {
     const opt = await aggsOf(`
     aggregate Customer with crudish { name: string }
     aggregate Order with crudish { customer: Customer id? }
-    repository Customers for Customer { }
-    repository Orders for Order { }`);
+   `);
     expect(aggregatesCanTripReferencedDelete(opt)).toBe(true);
     const arr = await aggsOf(`
     aggregate Tag with crudish { label: string }
     aggregate Post with crudish { tags: Tag id[] }
-    repository Tags for Tag { }
-    repository Posts for Post { }`);
+   `);
     expect(aggregatesCanTripReferencedDelete(arr)).toBe(true);
   });
 
@@ -168,8 +164,7 @@ describe("aggregatesCanTripReferencedDelete — BOTH halves required", () => {
     const aggs = await aggsOf(`
     aggregate Customer with crudish { name: string }
     aggregate Order with crudish { customer: Customer id }
-    repository Customers for Customer { }
-    repository Orders for Order { }`);
+   `);
     // Only Order in scope: its `Customer id` names a table the scope does not own.
     expect(aggregatesCanTripReferencedDelete([byName(aggs, "Order")])).toBe(false);
   });
@@ -180,8 +175,7 @@ describe("aggregatesCanTripDanglingReference / aggregateCanTripDanglingReference
     const aggs = await aggsOf(`
     aggregate Customer { name: string  create(name: string) { } }
     aggregate Order { customer: Customer id  create(customer: Customer id) { } }
-    repository Customers for Customer { }
-    repository Orders for Order { }`);
+   `);
     // The twin of the delete gate, NOT gated on a destroy route.
     expect(aggregatesCanTripDanglingReference(aggs)).toBe(true);
     const names = new Set(aggs.map((a) => a.name));
@@ -200,8 +194,7 @@ describe("aggregatesCanTripDanglingReference / aggregateCanTripDanglingReference
       entity Line { product: Product id  qty: int }
       create() { }
     }
-    repository Products for Product { }
-    repository Orders for Order { }`);
+   `);
     const order = byName(aggs, "Order");
     const names = new Set(aggs.map((a) => a.name));
     // Vacuity guard: the reference is on the part, not the root.
@@ -214,7 +207,7 @@ describe("aggregatesCanTripDanglingReference / aggregateCanTripDanglingReference
   it("a SELF reference (`parent: Self id?`, the registry tree) counts", async () => {
     const aggs = await aggsOf(`
     aggregate Node { name: string  parent: Node id?  create(name: string) { } }
-    repository Nodes for Node { }`);
+   `);
     expect(aggregatesCanTripDanglingReference(aggs)).toBe(true);
     expect(outboundReferenceFields(aggs[0]!.fields, new Set(["Node"])).map((f) => f.name)).toEqual([
       "parent",
@@ -224,13 +217,12 @@ describe("aggregatesCanTripDanglingReference / aggregateCanTripDanglingReference
   it("is false with no reference, and for a reference whose target is out of scope", async () => {
     const plainAggs = await aggsOf(`
     aggregate Customer { name: string  create(name: string) { } }
-    repository Customers for Customer { }`);
+   `);
     expect(aggregatesCanTripDanglingReference(plainAggs)).toBe(false);
     const aggs = await aggsOf(`
     aggregate Customer { name: string  create(name: string) { } }
     aggregate Order { customer: Customer id  create(customer: Customer id) { } }
-    repository Customers for Customer { }
-    repository Orders for Order { }`);
+   `);
     expect(aggregatesCanTripDanglingReference([byName(aggs, "Order")])).toBe(false);
     expect(aggregateCanTripDanglingReference(byName(aggs, "Order"), new Set(["Order"]))).toBe(
       false,
@@ -241,8 +233,7 @@ describe("aggregatesCanTripDanglingReference / aggregateCanTripDanglingReference
     const aggs = await aggsOf(`
     aggregate A { name: string  create(name: string) { } }
     aggregate B { first: A id  note: string  second: A id?  tags: A id[]  create(first: A id) { } }
-    repository As for A { }
-    repository Bs for B { }`);
+   `);
     const names = new Set(aggs.map((a) => a.name));
     expect(outboundReferenceFields(byName(aggs, "B").fields, names).map((f) => f.name)).toEqual([
       "first",

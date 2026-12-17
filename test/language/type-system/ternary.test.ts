@@ -22,7 +22,6 @@ describe("validator — ternary condition", () => {
           name: string
           derived pick: int = name ? 1 : 2
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/[Tt]ernary condition must be of type 'bool'/);
@@ -35,7 +34,6 @@ describe("validator — ternary condition", () => {
           n: int
           derived pick: int = n ? 1 : 2
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/[Tt]ernary condition must be of type 'bool'/);
@@ -48,7 +46,6 @@ describe("validator — ternary condition", () => {
           flag: bool
           derived pick: int = flag ? 1 : 2
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -63,7 +60,6 @@ describe("validator — ternary branches", () => {
           flag: bool
           derived pick: int = flag ? 1 : "oops"
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/[Tt]ernary branches have incompatible types/);
@@ -78,7 +74,6 @@ describe("validator — ternary branches", () => {
           b: long
           derived pick: long = flag ? a : b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -93,7 +88,6 @@ describe("validator — ternary branches", () => {
           note: string?
           derived pick: string? = flag ? name : note
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -107,7 +101,6 @@ describe("validator — ternary branches", () => {
           name: string
           derived pick: string? = flag ? name : null
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -125,7 +118,6 @@ describe("validator — ternary result type (join) flows into the assignment tar
           flag: bool
           derived pick: string = flag ? 1 : 2
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/declared type is 'string'|type 'int'/);
@@ -140,7 +132,6 @@ describe("validator — ternary result type (join) flows into the assignment tar
           b: long
           derived pick: long = flag ? a : b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);

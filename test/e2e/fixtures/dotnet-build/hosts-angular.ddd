@@ -15,7 +15,6 @@ system HostsAngular {
         name: string
         derived display: string = name
       }
-      repository Customers for Customer { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

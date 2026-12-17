@@ -15,7 +15,6 @@ system VA {
         name: string
         charges: Cost[]
       }
-      repository Orders for Order { }
     }
   }
   api SApi with scaffoldApi(of: S)
@@ -140,7 +139,6 @@ system VB {
         note: string?
         surcharges: Cost[]?
       }
-      repository Bills for Bill { }
     }
   }
   api SApi with scaffoldApi(of: S)

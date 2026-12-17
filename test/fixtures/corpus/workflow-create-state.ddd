@@ -51,7 +51,6 @@ system WorkflowCreateState {
           expect(bad.ship()).toThrow()
         }
       }
-      repository Orders for Order { }
 
       event OrderShipped { orderId: Order id, at: datetime }
 

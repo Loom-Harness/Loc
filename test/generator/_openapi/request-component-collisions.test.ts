@@ -51,7 +51,6 @@ const COLLIDING_SRC = `system Probe {
           this.scheduled := true
         }
       }
-      repository WorkOrders for WorkOrder { }
 
       workflow scheduleWorkOrder {
         create(note: string) {
@@ -198,7 +197,6 @@ describe("phoenix request-component modules (F-026)", () => {
           scheduled := true
         }
       }
-      repository WorkOrders for WorkOrder { }
 
       workflow scheduleWorkOrder transactional {
         create(note: string) {
@@ -250,7 +248,6 @@ describe("the create request is an owner too (F-026)", () => {
         scheduled: bool
         operation schedule(at: string) { scheduled := true }
       }
-      repository WorkOrders for WorkOrder { }
       workflow createWorkOrder {
         create(note: string) { let w = WorkOrder.create(title: note, scheduled: false) }
       }

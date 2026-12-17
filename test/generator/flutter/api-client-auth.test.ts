@@ -44,7 +44,6 @@ system Secure {
     aggregate Order with crudish { code: string  operation approve() { } }
     event OrderPlaced { code: string }
     channel live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
-    repository Orders for Order {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

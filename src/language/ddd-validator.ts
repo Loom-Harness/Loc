@@ -99,6 +99,7 @@ import {
   checkRemovedForms,
   checkRepoKeyLookups,
   checkRepoVerbs,
+  checkReservedAggregateVerbs,
   checkReservedBuiltinNames,
   checkReservedTypeNames,
   checkSavePreconditions,
@@ -341,6 +342,7 @@ export class DddValidator {
     // silently replaces / retypes the first.
     guard("duplicate-names", model, () => checkDuplicateNames(model, accept));
     guard("reserved-builtin-names", model, () => checkReservedBuiltinNames(model, accept));
+    guard("reserved-aggregate-verbs", model, () => checkReservedAggregateVerbs(model, accept));
     // A domain type named like a name the generated code binds (`Page`,
     // `Promise`, FastAPI's `Request`, …) is refused on every target
     // (`loom.reserved-type-name`, src/util/reserved-type-names.ts).
@@ -697,7 +699,7 @@ export class DddValidator {
         //   - Names unique within the system.
         //   - kind ↔ storage.type compatibility (e.g. kind: cache
         //     requires redis or inMemory).
-        //   - per-kind config knobs (ttl, every/retain, isolation-
+        //   - per-kind config knobs (ttl, isolation-
         //     Level) match the declared kind.
         //   - storage-shaped knobs (schema, tablePrefix, keyPrefix)
         //     match the resolved storage's type.

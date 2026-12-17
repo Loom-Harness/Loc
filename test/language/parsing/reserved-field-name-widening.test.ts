@@ -146,7 +146,10 @@ system S {
   deployable web { platform: web, targets: api, ui: Web, port: 3001 }
 }`;
 
-/** Batch 4's sample: the declaration heads of the words that were held hard
+/** (Parser-only samples: the `repository … for` heads still parse, and the AST snapshot
+ *  pins them; `loom.removed-repository` is a validator refusal these never reach.)
+ *
+ *  Batch 4's sample: the declaration heads of the words that were held hard
  *  only because a generated backend broke on them — `import`, `system`,
  *  `enum`, `abstract aggregate … extends`, `repository … for`, and the
  *  `platform: web` value. */

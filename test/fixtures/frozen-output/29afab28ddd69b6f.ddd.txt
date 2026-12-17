@@ -34,7 +34,6 @@ system TenantGated {
         code: string
         monthlyPrice: int
       }
-      repository Invoices for Invoice { }
       // Request-supplied references (docs/tenancy.md → "Reference
       // admission"): every `X id` that enters through a create, an update, an
       // operation parameter or a workflow parameter resolves in the target's
@@ -47,7 +46,6 @@ system TenantGated {
         amount: int
         operation relink(to: Invoice id) { invoice := to }
       }
-      repository Payments for Payment { }
       workflow payInvoice {
         create(inv: Invoice id, amt: int) {
           let p = Payment.create(invoice: inv, amount: amt)
@@ -55,7 +53,7 @@ system TenantGated {
       }
       criterion InvoicesByNumber(n: string) of Invoice = this.number == n
       queryHandler ListInvoicesByNumber(n: string): Invoice[] {
-        let r = Invoices.all(InvoicesByNumber(n))
+        let r = Invoice.all(InvoicesByNumber(n))
         return r
       }
     }

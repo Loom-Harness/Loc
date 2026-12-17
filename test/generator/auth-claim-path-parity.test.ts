@@ -44,7 +44,6 @@ system FieldOps {
   subdomain Ops {
     context Work with scaffoldHandlers {
       aggregate Job with crudish { title: string  derived display: string = title }
-      repository Jobs for Job { }
     }
   }
   storage p { type: postgres }

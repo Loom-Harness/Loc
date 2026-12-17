@@ -26,7 +26,6 @@ system EventLogNamedCreate {
         apply(e: Opened) { owner := e.owner  balance := e.amount }
         apply(e: Deposited) { balance := balance + e.amount }
       }
-      repository Accounts for Account
     }
   }
   api LedgerApi with scaffoldApi(of: Core)

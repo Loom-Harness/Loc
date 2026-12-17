@@ -2,7 +2,7 @@
 // commandHandler returns the operation's result —
 //
 //   commandHandler BumpCounter(cmd: BumpCounterCommand): int {
-//     let o = Counters.get(cmd.id)
+//     let o = Counter.get(cmd.id)
 //     let r = o.bump(cmd.by)
 //     return r
 //   }
@@ -38,7 +38,6 @@ system ScaffoldHandlersValueOps {
           retired := true
         }
       }
-      repository Counters for Counter { }
     }
   }
   api TallyApi with scaffoldApi(of: Tally)

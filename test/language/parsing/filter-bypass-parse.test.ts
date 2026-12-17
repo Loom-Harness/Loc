@@ -51,7 +51,7 @@ async function letRead(source: string): Promise<PostfixChain> {
 }
 
 const sweep = (read: string) =>
-  wrap(`repository R for Order { }
+  wrap(`
       workflow Sweep {
         create(x: int) {
           let o = ${read}
@@ -79,10 +79,10 @@ describe("ignoring filter-bypass clause parses", () => {
   });
 
   it("inline read: `Repo.findAll(...) ignoring <Cap>` is a PostfixChain bypass", async () => {
-    const source = wrap(`repository R for Order { }
+    const source = wrap(`
       workflow Sweep {
         create(x: int) {
-          let xs = R.all(BigOrders()) ignoring softDeletable
+          let xs = Order.all(BigOrders()) ignoring softDeletable
           for o in xs { }
         }
       }`);
@@ -104,10 +104,10 @@ describe("ignoring filter-bypass clause parses", () => {
   });
 
   it("inline read: `Repo.findAll(...) ignoring *` sets bypassAll on the chain", async () => {
-    const source = wrap(`repository R for Order { }
+    const source = wrap(`
       workflow Sweep {
         create(x: int) {
-          let ys = R.all(BigOrders()) ignoring *
+          let ys = Order.all(BigOrders()) ignoring *
           for o in ys { }
         }
       }`);

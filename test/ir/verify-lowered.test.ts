@@ -18,7 +18,6 @@ system R { subdomain S { context C {
     status: St
 ${body}
   }
-  repository Cases for Case { }
 } } }
 `;
 

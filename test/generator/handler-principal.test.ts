@@ -27,7 +27,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const USER_HANDLERS = `
       queryHandler FindForAgent(s: string): Ticket[] {
         requires currentUser.role == "agent"
-        let r = Tickets.all(BySubject(s))
+        let r = Ticket.all(BySubject(s))
         return r
       }
       queryHandler WhoAmI(): string {
@@ -45,10 +45,9 @@ system Sys {
   subdomain S {
     context Tickets with scaffoldHandlers {
       aggregate Ticket with crudish { subject: string open: bool }
-      repository Tickets for Ticket { }
       criterion BySubject(s: string) of Ticket = this.subject == s${withUser ? USER_HANDLERS : ""}
       queryHandler FindPlain(s: string): Ticket[] {
-        let r = Tickets.all(BySubject(s))
+        let r = Ticket.all(BySubject(s))
         return r
       }
     }
@@ -70,7 +69,6 @@ system Sys {
   subdomain S {
     context Tickets with scaffoldHandlers, scaffoldGet(of: BySubject) {
       aggregate Ticket { subject: string open: bool }
-      repository Tickets for Ticket { }
       criterion BySubject(s: string) of Ticket = this.subject == s
       policy { read Ticket requires currentUser.role == "agent" }
     }
@@ -172,10 +170,9 @@ system Ten {
   subdomain Sales {
     context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
       aggregate Order with tenantOwned, crudish { code: string }
-      repository Orders for Order { }
       criterion ByCode(c: string) of Order = this.code == c
       queryHandler CodeTaken(c: string): bool {
-        let o = Orders.find(ByCode(c))
+        let o = Order.find(ByCode(c))
         return o != null
       }
     }

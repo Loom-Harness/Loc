@@ -8,7 +8,7 @@ import { validate } from "../../../src/api/index.js";
 const SRC = (
   audited: boolean,
   ret = "AuditEntry[]",
-  body = "let h = Orders.history(orderId)\n return h",
+  body = "let h = Order.history(orderId)\n return h",
 ) => `
 system S {
   subdomain Sales {
@@ -17,7 +17,6 @@ system S {
         code: string
         operation rename(c: string) ${audited ? "audited " : ""}{ code := c }
       }
-      repository Orders for Order
       queryHandler OrderTrail(orderId: Order id): ${ret} {
         ${audited ? body : "return []"}
       }
@@ -48,7 +47,7 @@ describe("loom.audit-entry-position", () => {
 
   it("refuses a single AuditEntry return", async () => {
     const found = await messages(
-      SRC(true, "AuditEntry", "let h = Orders.history(orderId)\n return h"),
+      SRC(true, "AuditEntry", "let h = Order.history(orderId)\n return h"),
     );
     expect(found.some((d) => d.message.includes("answers a list"))).toBe(true);
   });

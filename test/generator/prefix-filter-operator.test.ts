@@ -41,10 +41,9 @@ system Tree {
         path: string
         filter UnderRoot
       }
-      repository Docs for Doc
       criterion Under(prefix: string) of Doc = this.path.startsWith(prefix)
       queryHandler ListUnder(prefix: string): Doc[] {
-        let r = Docs.all(Under(prefix))
+        let r = Doc.all(Under(prefix))
         return r
       }
     }

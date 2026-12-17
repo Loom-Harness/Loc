@@ -38,7 +38,6 @@ system Acme {
           total := qty * price
         }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

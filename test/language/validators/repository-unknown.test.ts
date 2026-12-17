@@ -28,50 +28,30 @@ async function errors(src: string): Promise<{ code: string; message: string }[]>
 }
 
 describe("loom.repository-unknown", () => {
-  it("names an undeclared repository and the declaration that fixes it", async () => {
+  it("names an undeclared aggregate and the aggregates the context reads", async () => {
     const errs = await errors(
       model(
-        `queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainers.all(HasPoke(p))  return x }`,
+        `queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainerz.all(HasPoke(p))  return x }`,
       ),
     );
     expect(errs.map((e) => e.code)).toEqual(["loom.repository-unknown"]);
-    expect(errs[0]!.message).toContain("no repository named 'Trainers' is declared in context 'C'");
-    expect(errs[0]!.message).toContain("`repository Trainers for Trainer { }`");
+    expect(errs[0]!.message).toContain("no aggregate named 'Trainerz' is declared in context 'C'");
+    expect(errs[0]!.message).toContain("'Pokemon', 'Trainer'");
     // Not the misleading quantifier typing.
     expect(errs[0]!.message).not.toContain("bool");
   });
 
-  it("reports `get` on an undeclared repository too", async () => {
+  it("reports `get` on an undeclared name too", async () => {
     const errs = await errors(
-      model(`queryHandler One(t: Trainer id): Trainer { let x = Trainers.get(t)  return x }`),
+      model(`queryHandler One(t: Trainer id): Trainer { let x = Trainerz.get(t)  return x }`),
     );
     expect(errs.map((e) => e.code)).toEqual(["loom.repository-unknown"]);
   });
 
-  it("names the declared repository when a body reads by aggregate name", async () => {
+  it("stays silent on a read through the aggregate's own name", async () => {
     const errs = await errors(
       model(
         `queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainer.all(HasPoke(p))  return x }`,
-        "repository Roster for Trainer { }",
-      ),
-    );
-    expect(errs.map((e) => e.code)).toEqual(["loom.repository-unknown"]);
-    expect(errs[0]!.message).toContain("`Roster.all(…)`");
-  });
-
-  it("asks for a repository when the aggregate has none", async () => {
-    const errs = await errors(
-      model(`queryHandler One(t: Trainer id): Trainer { let x = Trainer.get(t)  return x }`),
-    );
-    expect(errs.map((e) => e.code)).toEqual(["loom.repository-unknown"]);
-    expect(errs[0]!.message).toContain("`repository Trainers for Trainer { }`");
-  });
-
-  it("stays silent on a declared repository", async () => {
-    const errs = await errors(
-      model(
-        `queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainers.all(HasPoke(p))  return x }`,
-        "repository Trainers for Trainer { }",
       ),
     );
     expect(errs).toEqual([]);
@@ -80,8 +60,7 @@ describe("loom.repository-unknown", () => {
   it("leaves a collection quantifier on a value alone", async () => {
     const errs = await errors(
       model(
-        `queryHandler Any(t: Trainer id, p: Pokemon id): bool { let x = Trainers.get(t)  return x.party.all(q => q == p) }`,
-        "repository Trainers for Trainer { }",
+        `queryHandler Any(t: Trainer id, p: Pokemon id): bool { let x = Trainer.get(t)  return x.party.all(q => q == p) }`,
       ),
     );
     expect(errs).toEqual([]);
@@ -93,7 +72,6 @@ system P {
   subdomain S {
     context C with scaffoldHandlers {
       aggregate Note with crudish { text: string }
-      repository Notes for Note { }
       criterion Long of Note = this.text == "long"
       test "notes" {
         ${body}

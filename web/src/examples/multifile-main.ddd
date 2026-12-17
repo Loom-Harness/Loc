@@ -19,7 +19,6 @@ system MultiFileStore {
         invariant skuIsRequired: sku.trim().length > 0
         derived display: string = sku
       }
-      repository Products for Product { }
       criterion ProductsBySku(sku: string) of Product = this.sku == sku
     }
   }

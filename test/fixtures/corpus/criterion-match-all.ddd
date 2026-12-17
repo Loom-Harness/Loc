@@ -16,12 +16,11 @@ system CriterionMatchAll {
           hits := hits + 1
         }
       }
-      repository Items for Item { }
       criterion Everything of Item = true
 
       workflow bumpAll transactional {
         create() {
-          let xs = Items.all(Everything, page: { offset: 0, limit: 100 })
+          let xs = Item.all(Everything, page: { offset: 0, limit: 100 })
           for x in xs {
             x.bump()
           }

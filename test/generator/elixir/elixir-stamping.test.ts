@@ -27,7 +27,6 @@ const NON_PRINCIPAL = `system ST {
         createdAt: datetime
         updatedAt: datetime
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)
@@ -43,7 +42,6 @@ const PRINCIPAL = `system PS {
   subdomain D {
     context Shop with scaffoldHandlers {
       aggregate Order with auditable, crudish { code: string }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)
@@ -120,7 +118,6 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
           balance: int
           filter this.tenantId == currentUser.tenantId
         }
-        repository Accounts for Account { }
       }}
       api A with scaffoldApi(of: D)
       storage primary { type: postgres }
@@ -160,7 +157,6 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
             create place(code: string) { emit OrderPlaced { order: id, code: code } }
             apply(e: OrderPlaced) { code := e.code }
           }
-          repository Orders for Order { }
         }
       }
       api A with scaffoldApi(of: D)

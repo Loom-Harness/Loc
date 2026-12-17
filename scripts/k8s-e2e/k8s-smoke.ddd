@@ -19,7 +19,6 @@ system K8sSmoke {
         name: string
         quantity: int
       }
-      repository Widgets for Widget { }
     }
   }
 

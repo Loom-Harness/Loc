@@ -24,18 +24,17 @@ const SRC = `
 system S {
   subdomain D { context Shop with scaffoldHandlers {
     aggregate Item with crudish { sku: string  qty: int  unique (sku) }
-    repository Items for Item { }
     criterion Big(n: int) of Item = this.qty > n
-    queryHandler GetItemBySku(sku: string): Item { return Items.getBy(sku: sku) }
-    queryHandler GetItem(itemId: Item id): Item { return Items.get(itemId) }
-    queryHandler AllItems(): Item[] { return Items.all(Big(0)) }
-    queryHandler CountBig(n: int): int { return Items.all(Big(n)).count }
-    queryHandler SkuOf(itemId: Item id): string { return Items.get(itemId).sku }
+    queryHandler GetItemBySku(sku: string): Item { return Item.getBy(sku: sku) }
+    queryHandler GetItem(itemId: Item id): Item { return Item.get(itemId) }
+    queryHandler AllItems(): Item[] { return Item.all(Big(0)) }
+    queryHandler CountBig(n: int): int { return Item.all(Big(n)).count }
+    queryHandler SkuOf(itemId: Item id): string { return Item.get(itemId).sku }
     commandHandler Touch(itemId: Item id) {
-      precondition Items.get(itemId).qty >= 0
-      requires Items.all(Big(0)).count >= 0
+      precondition Item.get(itemId).qty >= 0
+      requires Item.all(Big(0)).count >= 0
     }
-    commandHandler Sweep(n: int) { for o in Items.all(Big(n)) { o.update(o.sku, 0) } }
+    commandHandler Sweep(n: int) { for o in Item.all(Big(n)) { o.update(o.sku, 0) } }
   }}
   api A with scaffoldApi(of: D) {
     route GET "/by_sku" -> Shop.GetItemBySku

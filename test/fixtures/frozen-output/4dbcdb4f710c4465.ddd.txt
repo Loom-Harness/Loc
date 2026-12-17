@@ -16,7 +16,6 @@ system Extern501Scaffolded {
         label: string
         operation ship() extern { }
       }
-      repository Parcels for Parcel { }
     }
   }
   api PostApi with scaffoldApi(of: Post)

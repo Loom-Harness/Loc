@@ -92,7 +92,7 @@ function criterionReads(criteria: Record<string, string>): string {
       ([name, where]) => `
         criterion ${name} of Item = ${where}
         queryHandler List${name}(): Item[] {
-          let r = Items.all(${name}())
+          let r = Item.all(${name}())
           return r
         }`,
     )
@@ -149,7 +149,6 @@ const FINDS = `
         aggregate Item with crudish {
           qty: int
         }
-        repository Items for Item { }
 ${criterionReads({
   LtRight: "100 < this.qty",
   LtLeft: "this.qty > 100",
@@ -211,9 +210,8 @@ const POSITIONS = `
         retrieval Bulk() of Item {
           where 500 <= this.qty
         }
-        repository Items for Item { }
         queryHandler ListCheap(): Item[] {
-          let r = Items.all(Cheap())
+          let r = Item.all(Cheap())
           return r
         }
 `;

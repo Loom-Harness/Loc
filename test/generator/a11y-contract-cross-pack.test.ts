@@ -48,7 +48,6 @@ const system = (pack: string, framework: string): string => `
           name: string
           operation archive() { }
         }
-        repository Products for Product { }
       }
     }
     storage db { type: postgres }

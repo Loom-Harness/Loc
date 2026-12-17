@@ -22,10 +22,9 @@ const SOURCE = (touchBody: string): string => `system S {
         pokes: int?
         operation rename(t: string) { text := t }
       }
-      repository NoteRepo for Note { }
       command Touch { id: Note id }
       commandHandler TouchHandler(cmd: Touch) {
-        let n = NoteRepo.get(cmd.id)
+        let n = Note.get(cmd.id)
         ${touchBody}
       }
     }

@@ -35,7 +35,6 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYSTEM = (platform: string) => `system IntAgg {
   subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order { code: string  qty: int  sold: long  weight: decimal }
-    repository Orders for Order { }
 
     // Every integral shape in one projection: a row count, a sum over an
     // \`int\` column, a sum over a \`long\` column, and a \`decimal\` mean beside

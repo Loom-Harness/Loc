@@ -526,15 +526,6 @@ function wfCases(): Record<WorkflowStmtIR["kind"], () => WfCase> {
         wfChildren: [],
       };
     },
-    step: () => {
-      const b = sentWf();
-      const u = sentWf();
-      return {
-        node: { kind: "step", name: "s", body: [b], compensation: { kind: "undo", body: [u] } },
-        exprChildren: [],
-        wfChildren: [b, u],
-      };
-    },
     "with-org": () => {
       const org = sent();
       const b = sentWf();

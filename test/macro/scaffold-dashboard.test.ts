@@ -25,7 +25,6 @@ const system = (
         note: string?
         derived display: string = code
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)
@@ -137,7 +136,6 @@ describe("scaffoldDashboard — agreement between the halves", () => {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string  total: money  derived display: string = code }
-      repository Orders for Order { }
       projection OrderTotals { placed: int
         from Order as o
         select placed = count() }
@@ -163,7 +161,6 @@ describe("scaffoldDashboard — agreement between the halves", () => {
   subdomain Sales {
     context Orders with scaffoldHandlers, scaffoldDashboard {
       aggregate Order { code: string  derived display: string = code }
-      repository Orders for Order { }
       projection OrderTotals { placed: int
         from Order as o
         select placed = count() }

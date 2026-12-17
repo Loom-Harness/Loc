@@ -8,7 +8,6 @@ system MoneyApp {
         rate: decimal
         create(name: string, price: money, rate: decimal) { }
       }
-      repository Products for Product { }
     }
   }
   api OpsApi with scaffoldApi(of: S)

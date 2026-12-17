@@ -29,7 +29,7 @@ describe("loom.persisted-table-reserved", () => {
   it("refuses an aggregate whose table would start with '_'", async () => {
     const msgs = await reserved(
       system(`aggregate _Ledger with crudish { label: string }
-      repository Ledgers for _Ledger { }`),
+     `),
     );
     expect(msgs).toHaveLength(1);
     expect(msgs[0]).toContain("aggregate '_Ledger' persists to table '_ledgers'");
@@ -38,7 +38,7 @@ describe("loom.persisted-table-reserved", () => {
   it("refuses an entity part whose table would start with '_'", async () => {
     const msgs = await reserved(
       system(`aggregate Cart with crudish { label: string  contains lines: _Line[]  entity _Line { qty: int } }
-      repository Carts for Cart { }`),
+     `),
     );
     expect(msgs).toHaveLength(1);
     expect(msgs[0]).toContain("entity '_Line' of aggregate 'Cart' persists to table '_lines'");
@@ -48,7 +48,7 @@ describe("loom.persisted-table-reserved", () => {
     const msgs = await reserved(
       system(
         `aggregate Ledger with crudish { label: string }
-      repository Ledgers for Ledger { }`,
+     `,
         `, tablePrefix: "_b"`,
       ),
     );
@@ -61,7 +61,7 @@ describe("loom.persisted-table-reserved", () => {
       await reserved(
         system(
           `aggregate Ledger_Entry with crudish { label: string }
-      repository Entries for Ledger_Entry { }`,
+     `,
           `, tablePrefix: "b_"`,
         ),
       ),

@@ -43,7 +43,6 @@ system Helpdesk {
         }
         derived display: string = customerId
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)
@@ -174,7 +173,6 @@ system Helpdesk {
         operation cancel() { }
         derived display: string = customerId
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

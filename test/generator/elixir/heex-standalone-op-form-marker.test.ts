@@ -31,7 +31,6 @@ system HeexOpForm {
         name: string
         operation rename(newName: string) { name := newName }
       }
-      repository Items for Item { }
     }
   }
   api ShopApi with scaffoldApi(of: S)

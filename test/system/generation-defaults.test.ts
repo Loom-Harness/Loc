@@ -59,7 +59,6 @@ system Shop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { total: int }
-      repository Orders for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)
@@ -201,7 +200,7 @@ describe("G7 — the base compose stack is the app, nothing else", () => {
     // not there.
     const files = await filesFor(`
 system Static {
-  subdomain S { context C with scaffoldHandlers { aggregate A with crudish { n: int } repository As for A { } } }
+  subdomain S { context C with scaffoldHandlers { aggregate A with crudish { n: int } } }
   api Api with scaffoldApi(of: S)
 }`);
     expect(files.has("docker-compose.obs.yml")).toBe(false);

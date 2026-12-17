@@ -30,7 +30,7 @@ const hostFor = (framework: string): string =>
 
 const source = (framework: string, pageBody: string, componentBody = 'Text { "x" }'): string => `
 system P {
-  subdomain S { context Ops with scaffoldHandlers { aggregate Job { name: string } repository Jobs for Job { } } }
+  subdomain S { context Ops with scaffoldHandlers { aggregate Job { name: string } } }
   ui App {
     framework: ${framework}
     component Bare() { body: ${componentBody} }

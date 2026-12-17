@@ -204,17 +204,10 @@ function resourceUses(
 }
 
 /** The persistence kinds a relational store backs. */
-const RELATIONAL_KINDS: ReadonlySet<string> = new Set(["state", "snapshot", "eventLog"]);
-
-const kindUses =
-  (kind: string): BackendDetector =>
-  (ctx, sys) =>
-    resourceUses(ctx, sys, (ds) =>
-      ds.kind === kind ? `kind: ${kind}, storage '${ds.storageName}'` : undefined,
-    );
+const RELATIONAL_KINDS: ReadonlySet<string> = new Set(["state", "eventLog"]);
 
 const knobUses =
-  (knob: "every" | "retain" | "readonly"): BackendDetector =>
+  (knob: "readonly"): BackendDetector =>
   (ctx, sys) =>
     resourceUses(ctx, sys, (ds) =>
       ds[knob] !== undefined ? `sets \`${knob}:\`, kind: ${ds.kind}` : undefined,
@@ -301,14 +294,14 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
         ...wf.subscriptions.map((s) => ({ label: `on(${s.event})`, body: s.statements })),
       ];
       for (const { label, body } of bodies) {
-        const found: Extract<WorkflowStmtIR, { kind: "send" | "step" }>[] = [];
+        const found: Extract<WorkflowStmtIR, { kind: "send" }>[] = [];
         for (const st of body)
           walkWorkflowStmtsDeep(st, (n) => {
-            if (n.kind === "send" || n.kind === "step") found.push(n);
+            if (n.kind === "send") found.push(n);
           });
         const first = found[0];
         if (!first) continue;
-        const spelled = first.kind === "send" ? `send ${first.record}` : `step ${first.name}`;
+        const spelled = `send ${first.record}`;
         out.push({
           what: `workflow '${wf.name}' ${label}: \`${spelled}\``,
           source: `${ctx.name}/${wf.name}`,
@@ -364,10 +357,6 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
         source: `${ctx.name}/aggregate ${agg.name}`,
         origin: agg.origin,
       })),
-  "resource:replica@resource": (ctx, sys) =>
-    resourceUses(ctx, sys, (ds) =>
-      ds.kind === "replica" ? `kind: replica, storage '${ds.storageName}'` : undefined,
-    ),
   // A cache resource changes only the deployables that wire it: one a backend
   // cannot realize is refused there, and a sibling backend that does not list
   // it reads the database as before.
@@ -378,9 +367,6 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
         ? `kind: cache, storage '${ds.storageName}'`
         : undefined,
     ),
-  "resource:snapshot@resource": kindUses("snapshot"),
-  "knob:every@resource": knobUses("every"),
-  "knob:retain@resource": knobUses("retain"),
   "knob:readonly@resource": knobUses("readonly"),
   "resource:eventLog-on-kafka@resource": (ctx, sys) =>
     resourceUses(ctx, sys, (ds, t) =>

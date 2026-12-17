@@ -6,7 +6,6 @@ system S {
         title: string
         done: bool
       }
-      repository Events for Event { }
       
     }
   }

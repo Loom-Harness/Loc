@@ -31,7 +31,6 @@ system CanScaffold {
           owner := to
         }
       }
-      repository Tickets for Ticket { }
     }
   }
   api DeskApi with scaffoldApi(of: Desk)

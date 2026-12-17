@@ -15,7 +15,6 @@ function shop(bound: boolean): string {
       subdomain Shipping {
         context Fulfillment with scaffoldHandlers {
           aggregate Order { customerId: string  status: string }
-          repository Orders for Order { }
           event OrderPlaced { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
         }

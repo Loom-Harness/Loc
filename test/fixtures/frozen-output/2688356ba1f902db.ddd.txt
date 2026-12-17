@@ -5,7 +5,6 @@ system Ship {
       customerId: string  status: string
       operation place() { precondition status == "Draft"  status := "Placed" }
     }
-    repository Orders for Order { }
     test "placing transitions to Placed" {
       let o = Order.create(customerId: "c1", status: "Draft")
       o.place()

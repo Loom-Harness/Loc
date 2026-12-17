@@ -37,17 +37,14 @@ const source = (platform: string, transactional: boolean): string => `system R {
       }
     }
     aggregate Transfer { reference: string  source: Acct id  unique (reference) }
-    repository Accts for Acct { }
-    repository Transfers for Transfer { }
     aggregate Audit { note: string }
-    repository Audits for Audit { }
     workflow onDebit {
       a: Acct id
       create(e: Debited) by e.acct { let x = Audit.create(note: "debited") }
     }
     workflow pay ${transactional ? "transactional " : ""}{
       create(src: Acct id, reference: string) {
-        let s = Accts.get(src)
+        let s = Acct.get(src)
         s.debit(money("10"))
         let t = Transfer.create(reference: reference, source: src)
       }

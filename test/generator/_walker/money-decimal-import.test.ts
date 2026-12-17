@@ -43,7 +43,6 @@ system S {
   subdomain D {
     context C with scaffoldHandlers {
       aggregate A with crudish { name: string  price: money }
-      repository As for A { }
     }
   }
   api Api with scaffoldApi(of: D)
@@ -105,7 +104,7 @@ describe("money intrinsics render in a page body on every JS frontend", () => {
     // The import is conditional, so a money-free page stays byte-identical.
     const files = await generateSystemFiles(`
       system S2 {
-        subdomain D { context C with scaffoldHandlers { aggregate A with crudish { name: string } repository As for A { } } }
+        subdomain D { context C with scaffoldHandlers { aggregate A with crudish { name: string } } }
         api Api with scaffoldApi(of: D)
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
@@ -148,7 +147,6 @@ system MF {
   subdomain D {
     context C with scaffoldHandlers {
       aggregate A with crudish { name: string  price: money  derived display: string = name }
-      repository As for A { }
     }
   }
   api Api with scaffoldApi(of: D)
@@ -237,7 +235,6 @@ describe("the FormState alias rides a type-only import specifier (M-T1.23)", () 
               derived display: string = name
               operation reprice(price: money) { }
             }
-            repository As for A { }
           }
         }
         api Api with scaffoldApi(of: D)
@@ -274,7 +271,6 @@ describe("a React component brings its own `Decimal` into scope (M-T1.23)", () =
         subdomain D {
           context C with scaffoldHandlers {
             aggregate A with crudish { name: string  price: money  derived display: string = name }
-            repository As for A { }
           }
         }
         api Api with scaffoldApi(of: D)
@@ -325,7 +321,6 @@ describe("the Svelte api module exports the dual FormState/Payload aliases (M-T1
             derived display: string = name
             operation reprice(price: money) { }
           }
-          repository As for A { }
         }
       }
       api Api with scaffoldApi(of: D)
@@ -357,7 +352,6 @@ describe("the Svelte api module exports the dual FormState/Payload aliases (M-T1
         subdomain D {
           context C with scaffoldHandlers {
             aggregate B with crudish { name: string  derived display: string = name }
-            repository Bs for B { }
           }
         }
         api Api with scaffoldApi(of: D)

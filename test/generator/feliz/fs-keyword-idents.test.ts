@@ -27,7 +27,6 @@ const system = (aggName: string) => `
           label: string
           derived display: string = label
         }
-        repository ${aggName}s for ${aggName} { }
       }
     }
     ui W with scaffold(subdomains: [S]) { }
@@ -82,8 +81,6 @@ const OP_SYSTEM = `
             owner := to
           }
         }
-        repository Targets for Target { }
-        repository Items for Item { }
       }
     }
     ui W with scaffold(subdomains: [S]) { }

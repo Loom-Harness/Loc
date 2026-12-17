@@ -49,7 +49,7 @@ describe("currentUser gate typing — bare boolean claim gates type-check", () =
   it("accepts a bare permission gate on a repository `find`", async () => {
     const e = await errs(
       `aggregate Ticket with crudish { status: string }`,
-      `repository Tickets for Ticket { }
+      `
 criterion TicketsSecure of Ticket = status == "open"
       policy { read Ticket requires currentUser.permissions.contains(permissions.manage) }`,
     );
@@ -67,7 +67,7 @@ criterion TicketsSecure of Ticket = status == "open"
   it("rejects a non-bool `find` gate (`requires 42`) that previously slipped through", async () => {
     const e = await errs(
       `aggregate Ticket with crudish { status: string }`,
-      `repository Tickets for Ticket { }
+      `
 criterion TicketsSecure of Ticket = status == "open"
       policy { read Ticket requires 42 }`,
     );

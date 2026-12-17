@@ -39,7 +39,6 @@ system ClaimReview {
       aggregate Agency with crudish {
         name: string
       }
-      repository Agencies for Agency { }
 
       aggregate Claim with crudish {
         reference: string
@@ -47,7 +46,6 @@ system ClaimReview {
           emit ClaimFiled { claim: id, at: now() }
         }
       }
-      repository Claims for Claim { }
 
       event ClaimFiled { claim: Claim id, at: datetime }
       channel ClaimLifecycle {

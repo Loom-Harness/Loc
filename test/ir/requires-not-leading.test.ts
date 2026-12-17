@@ -19,7 +19,6 @@ async function fired(op: string): Promise<string[]> {
         create(total: int) { total := total }
         ${op}
       }
-      repository As for A { }
     } }
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }

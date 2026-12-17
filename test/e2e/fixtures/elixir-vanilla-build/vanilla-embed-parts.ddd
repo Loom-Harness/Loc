@@ -17,7 +17,6 @@ system VanillaEmbedParts {
           lines += Line { sku: sku, qty: qty }
         }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(c: string) of Order = this.code == c
     }
   }

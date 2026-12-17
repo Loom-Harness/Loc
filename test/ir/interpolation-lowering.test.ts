@@ -18,7 +18,6 @@ async function derivedExpr(body: string, name: string): Promise<ExprIR> {
         customerName: string
         ${body}
       }
-      repository Orders for Order { }
     }
   `;
   const { model } = await parseString(src, { validate: false });

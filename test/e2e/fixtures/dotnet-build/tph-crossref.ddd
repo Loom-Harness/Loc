@@ -41,9 +41,6 @@ system TphRef {
         amount: int
       }
 
-      repository Customers for Customer { }
-      repository Vendors for Vendor { }
-      repository Invoices for Invoice { }
 
       event InvoiceRaised { invoice: Invoice id, customer: Customer id }
       channel Bus { carries: InvoiceRaised }
@@ -59,8 +56,8 @@ system TphRef {
         // names the correlation field, so the saga is addressable.
         create(invoiceRef: Invoice id) { }
         on(e: InvoiceRaised) by e.invoice {
-          let cust = Customers.get(e.customer)
-          let inv = Invoices.get(e.invoice)
+          let cust = Customer.get(e.customer)
+          let inv = Invoice.get(e.invoice)
         }
       }
     }

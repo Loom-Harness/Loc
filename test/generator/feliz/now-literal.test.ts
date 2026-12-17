@@ -22,7 +22,6 @@ const sys = (pages: string) => `
 system P {
   subdomain S { context C with scaffoldHandlers {
     aggregate Order { name: string }
-    repository Orders for Order { }
   } }
   api A with scaffoldApi(of: S)
   ui WebApp {

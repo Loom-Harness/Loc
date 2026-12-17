@@ -82,14 +82,14 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
   scaffoldPaged: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers, scaffoldPaged(of: InRegion, zzzNotAParam: 1) { aggregate T { region: string } repository Ts for T { } criterion InRegion(rgn: string) of T = region == rgn } } }`,
+      `system S { subdomain D { context C with scaffoldHandlers, scaffoldPaged(of: InRegion, zzzNotAParam: 1) { aggregate T { region: string } criterion InRegion(rgn: string) of T = region == rgn } } }`,
       "zzzNotAParam",
     ),
   },
   scaffoldPagedApi: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T { region: string } repository Ts for T { } criterion InRegion(rgn: string) of T = region == rgn } } api A with scaffoldApi(of: D), scaffoldPagedApi(of: InRegion, zzzNotAParam: 1) { } }`,
+      `system S { subdomain D { context C with scaffoldHandlers { aggregate T { region: string } criterion InRegion(rgn: string) of T = region == rgn } } api A with scaffoldApi(of: D), scaffoldPagedApi(of: InRegion, zzzNotAParam: 1) { } }`,
       "zzzNotAParam",
     ),
   },

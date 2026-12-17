@@ -40,8 +40,6 @@ const source = (platform: string, shape = ""): string => `system Desk {
         stamp onCreate { dueAt := now() + hours(slaHours()) }
         implements auditable
       }
-      repository Notes for Note { }
-      repository Tickets for Ticket { }
     }
   }
   api A with scaffoldApi(of: S)

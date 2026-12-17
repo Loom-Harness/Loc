@@ -31,7 +31,6 @@ const CANONICAL = genericShape("paged")
 const CONTEXT = `
   context Orders {
     aggregate Order { code: string  region: string }
-    repository Orders for Order
   }
 `;
 
@@ -42,7 +41,6 @@ system PagedShop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string  region: string }
-      repository Orders for Order
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)

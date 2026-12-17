@@ -11,7 +11,6 @@ system OrderDefaults {
         note: string
         ref: guid
       }
-      repository Orders for Order { }
     }
   }
   api OrdApi with scaffoldApi(of: Ordering)

@@ -14,14 +14,12 @@ system VanillaLiveViewRead {
         email: string
         invariant email.length > 0
       }
-      repository Customers for Customer { }
 
       aggregate Product {
         sku: string
         title: string
         invariant sku.length > 0
       }
-      repository Products for Product { }
     }
   }
 

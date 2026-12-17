@@ -26,19 +26,18 @@ system Catalog {
         customerId: string
         total: int
       }
-      repository Orders for Order
       criterion Recent of Order = this.total > 0
       criterion AllRows of Order = this.total >= 0
       criterion Normal of Order = this.total > 0
       queryHandler GetRecent(): Order {
-        if let x = Orders.find(Recent()) ignoring softDeletable {
+        if let x = Order.find(Recent()) ignoring softDeletable {
           return x
         } else {
           notFound "not_found"
         }
       }
       queryHandler GetAnyRow(): Order {
-        if let x = Orders.find(AllRows()) ignoring * {
+        if let x = Order.find(AllRows()) ignoring * {
           return x
         } else {
           notFound "not_found"
@@ -46,8 +45,8 @@ system Catalog {
       }
       workflow Sweep {
         create(min: int) {
-          let xs = Orders.all(BigOrders()) ignoring softDeletable
-          let ys = Orders.all(BigOrders()) ignoring *
+          let xs = Order.all(BigOrders()) ignoring softDeletable
+          let ys = Order.all(BigOrders()) ignoring *
           for o in xs { }
           for o in ys { }
         }

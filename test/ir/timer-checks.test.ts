@@ -178,12 +178,10 @@ describe("timerSource IR validation", () => {
     system T {
       subdomain Up { context Clock {
         aggregate Run with crudish { label: string }
-        repository Runs for Run { }
         event Tick { run: Run id, at: datetime }
         ${channel ? "channel Ticks { carries: Tick }" : ""} } }
       subdomain Down { context Billing {
         aggregate Cut with crudish { at: datetime }
-        repository Cuts for Cut { }
         workflow OnTick { run: Run id  create(t: Tick) by t.run { let c = Cut.create(at: t.at) } } } }
       storage pg { type: postgres }
       storage bus { type: redis }

@@ -27,10 +27,9 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            repository Customers for Customer { }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customers.get(customerId)
+              let c = Customer.get(customerId)
               c.addCredit(amount)
             }
     }
@@ -68,10 +67,9 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            repository Customers for Customer { }
             workflow bumpCredit transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customers.get(customerId)
+              let c = Customer.get(customerId)
               c.addCredit(amount)
             }
     }
@@ -109,10 +107,9 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            repository Customers for Customer { }
             workflow bumpCredit {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customers.get(customerId)
+              let c = Customer.get(customerId)
               c.addCredit(amount)
             }
     }
@@ -148,10 +145,9 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            repository Customers for Customer { }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customers.get(customerId)
+              let c = Customer.get(customerId)
               c.addCredit(amount)
             }
     }
@@ -198,10 +194,9 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            repository Customers for Customer { }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customers.get(customerId)
+              let c = Customer.get(customerId)
               c.addCredit(amount)
             }
     }
@@ -243,10 +238,9 @@ describe("resource isolationLevel — end-to-end emit", () => {
               creditLimit := creditLimit + amount
             }
           }
-          repository Customers for Customer { }
           workflow ${workflowHeader} {
             create(customerId: Customer id, amount: decimal) {
-              let c = Customers.get(customerId)
+              let c = Customer.get(customerId)
               c.addCredit(amount)
             }
           }

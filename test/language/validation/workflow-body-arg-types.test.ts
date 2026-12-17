@@ -25,7 +25,6 @@ system Demo {
         qty: int
         price: Coin
       }
-      repository Orders for Order { }
       ${members}
     }
   }

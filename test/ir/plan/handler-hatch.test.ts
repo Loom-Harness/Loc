@@ -19,7 +19,6 @@ system S {
     query Quote { sku: string }
     command Poke { code: string }
     aggregate Order with crudish { code: string }
-    repository Orders for Order
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;
     commandHandler Bump(n: int, note: string) extern;
@@ -143,7 +142,6 @@ system S {
       operation ship() extern { requires true  precondition code != "" }
       operation hold() extern { precondition code != "" }
     }
-    repository Orders for Order
     error OutOfStock { code: string }
     commandHandler PlaceOrder(code: string): Order id extern { requires true }
     commandHandler Plain(code: string): Order id extern;

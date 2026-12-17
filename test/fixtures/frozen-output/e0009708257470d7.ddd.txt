@@ -6,9 +6,7 @@ system S {
         title: string
         done: bool
       }
-      repository Tasks for Task { }
       aggregate Order with crudish { ref: string }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

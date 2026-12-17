@@ -33,12 +33,10 @@ system Acme {
         note: string
         placedAt: datetime = now()
       }
-      repository Orders for Order
       criterion OrdersByQty(min: int) of Order = this.qty >= min
       aggregate Tag with crudish {
         label: string
       }
-      repository Tags for Tag
       queryHandler Heavy(): int { return 1 }
     }
   }

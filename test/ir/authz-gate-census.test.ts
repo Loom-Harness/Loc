@@ -743,7 +743,6 @@ system Mut {
           name := to
         }
       }
-      repository Widgets for Widget { }
     }
   }
   api OpsApi with scaffoldApi(of: Core)
@@ -867,15 +866,13 @@ system MutHandler {
     context Ops with scaffoldHandlers {
       aggregate Widget with crudish { name: string }
       aggregate Gadget with crudish { name: string }
-      repository Widgets for Widget
-      repository Gadgets for Gadget
       criterion ByName(name: string) of Widget = this.name == name
       policy { read Widget requires currentUser.role == "agent" }
       queryHandler GetWidget(name: string): Widget {
-        if let w = Widgets.find(ByName(name)) { return w } else { notFound }
+        if let w = Widget.find(ByName(name)) { return w } else { notFound }
       }
       queryHandler GetGadget(gadgetId: Gadget id): Gadget {
-        let g = Gadgets.get(gadgetId)
+        let g = Gadget.get(gadgetId)
         return g
       }
     }

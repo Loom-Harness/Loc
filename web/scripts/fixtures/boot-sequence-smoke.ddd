@@ -39,9 +39,6 @@ system BootSmoke {
         at: datetime
       }
 
-      repository Products for Product { }
-      repository Notices for Notice { }
-      repository Beats for Beat { }
 
       event ProductAnnounced { product: Product id, sku: string }
       event Pulsed { beat: Beat id, at: datetime }

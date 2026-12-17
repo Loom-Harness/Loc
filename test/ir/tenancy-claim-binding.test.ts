@@ -50,11 +50,9 @@ const src = (claim: string) => `
     subdomain Billing {
       context Invoicing {
         aggregate Invoice with tenantOwned { number: string }
-        repository Invoices for Invoice { }
       }
       context Accounts {
         aggregate Organization { name: string }
-        repository Organizations for Organization { }
       }
     }
   }
@@ -100,7 +98,6 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
           subdomain Billing {
             context Invoicing {
               aggregate Invoice with tenantOwned { number: string }
-              repository Invoices for Invoice { }
             }
           }
         }
@@ -130,11 +127,9 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
               legacyTenant: string
               filter this.legacyTenant == currentUser.tenantId
             }
-            repository Invoices for Invoice { }
           }
           context Accounts {
             aggregate Organization { name: string }
-            repository Organizations for Organization { }
           }
         }
       }

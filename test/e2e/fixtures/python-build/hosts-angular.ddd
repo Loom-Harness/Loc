@@ -13,7 +13,6 @@ system PyHostsAngular {
         name: string
         price: money
       }
-      repository Products for Product { }
     }
   }
 

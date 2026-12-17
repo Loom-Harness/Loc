@@ -48,7 +48,6 @@ system RU {
         operation reject(): string or NotFound { return NotFound { resource: code, attemptedCode: code } }
         operation hold(): string or OutOfStock { return OutOfStock { sku: code } }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D) { httpStatus OutOfStock -> 409 }

@@ -49,7 +49,6 @@ system TextParsing {
         }
       }
 
-      repository Readings for Reading { }
     }
   }
 

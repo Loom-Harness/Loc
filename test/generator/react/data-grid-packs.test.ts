@@ -20,7 +20,7 @@ async function genPage(design: string): Promise<string> {
     system S {
       subdomain Sales { context Orders with scaffoldHandlers {
         aggregate Customer { name: string  tier: int }
-        repository Customers for Customer { } } }
+ } }
       api SalesApi with scaffoldApi(of: Sales)
       storage pg { type: postgres }
       ui WebApp {

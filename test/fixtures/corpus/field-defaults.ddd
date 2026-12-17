@@ -58,7 +58,6 @@ system Defaults {
           expect(i.active).toBe(false)
         }
       }
-      repository Items for Item { }
     }
   }
   api ItemsApi with scaffoldApi(of: Catalog)

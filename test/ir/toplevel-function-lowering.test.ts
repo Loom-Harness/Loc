@@ -18,7 +18,6 @@ async function derivedExpr(top: string, member: string, name: string): Promise<E
         customerName: string
         ${member}
       }
-      repository Orders for Order { }
     }
   `;
   const { model } = await parseString(src, { validate: false });

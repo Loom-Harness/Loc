@@ -91,7 +91,6 @@ const FIXTURE_DDD = `system VanillaObs {
         name: string
         email: string
       }
-      repository Customers for Customer { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

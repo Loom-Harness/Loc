@@ -28,8 +28,6 @@ context Catalog with scaffoldHandlers {
     label: string check labelIsRequired: label.trim().length > 0
   }
 
-  repository Widgets for Widget { }
-  repository Gadgets for Gadget { }
 
   seed default {
     Widget { name: "Alpha", size: 1, tier: Free }

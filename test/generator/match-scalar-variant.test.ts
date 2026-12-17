@@ -22,7 +22,6 @@ system Demo {
         return msg + "!"
       }
     }
-    repository Things for Thing { }
   } }
   api A with scaffoldApi(of: S) { httpStatus Nope -> 409 }
   storage pg { type: postgres }

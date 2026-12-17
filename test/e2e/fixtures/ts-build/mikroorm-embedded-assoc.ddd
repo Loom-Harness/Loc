@@ -13,8 +13,6 @@ system Roster {
         contains badges: Badge[]
         entity Badge { label: string  rank: Rank }
       }
-      repository Players for Player { }
-      repository Teams for Team { }
       criterion TeamsByName(name: string) of Team = this.name == name
     }
   }

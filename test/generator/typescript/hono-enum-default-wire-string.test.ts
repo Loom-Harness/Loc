@@ -22,7 +22,6 @@ const SRC = `
           reference: string
           status: OrderStatus = Draft
         }
-        repository Orders for Order {}
       }
     }
     storage primary { type: postgres }

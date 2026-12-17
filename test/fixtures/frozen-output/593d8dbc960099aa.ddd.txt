@@ -68,7 +68,6 @@ system MaskedAudit {
           grade := newGrade
         }
       }
-      repository Employees for Employee { }
       criterion ByName(name: string) of Employee = this.name == name
       // A read that FILTERS on a masked field answers whether a guessed value
       // exists (200 vs 404) — so it inherits the mask as its read gate.

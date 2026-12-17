@@ -17,7 +17,6 @@ const SRC = `
       derived plain: string = \`no holes\`
       derived greeting: string = \`Hi {customerName}!\`
     }
-    repository Orders for Order { }
   }
 `;
 

@@ -7,15 +7,14 @@ system Probe2 {
         category: string
         price: int
       }
-      repository Products for Product { }
       criterion ProductsByCategory(case: string) of Product = this.category == case
       criterion ProductsByPrice(x: int) of Product = this.price == x
       queryHandler FirstByCategory(case: string): Product? {
-        let p = Products.find(ProductsByCategory(case))
+        let p = Product.find(ProductsByCategory(case))
         return p
       }
       queryHandler FirstByPrice(x: int): Product? {
-        let p = Products.find(ProductsByPrice(x))
+        let p = Product.find(ProductsByPrice(x))
         return p
       }
       retrieval Cheap(case: string, x: int) of Product {
@@ -30,10 +29,9 @@ system Probe2 {
         }
         apply(e: Opened) { owner := e.owner }
       }
-      repository Accounts for Account { }
       criterion AccountsByOwner(final: string) of Account = this.owner == final
       queryHandler FirstByOwner(final: string): Account? {
-        let a = Accounts.find(AccountsByOwner(final))
+        let a = Account.find(AccountsByOwner(final))
         return a
       }
     }

@@ -40,12 +40,10 @@ system Fulfil {
   subdomain F {
     context F with scaffoldHandlers, scaffoldGet(of: ShipmentsByOrder) {
       aggregate Order with crudish { code: string }
-      repository Orders for Order { }
       aggregate Shipment with crudish {
         orderRef: Order id
         status: string
       }
-      repository Shipments for Shipment { }
       criterion ShipmentsByOrder(order: Order id) of Shipment = this.orderRef == order
     }
   }

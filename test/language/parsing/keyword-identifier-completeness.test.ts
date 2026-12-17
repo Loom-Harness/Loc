@@ -241,7 +241,6 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
     const doc = await parse(`system S {
       subdomain D { context C with scaffoldHandlers {
         aggregate Claim with crudish { title: string }
-        repository Claims for Claim { }
       } }
       api A with scaffoldApi(of: D)
       storage pg { type: postgres }

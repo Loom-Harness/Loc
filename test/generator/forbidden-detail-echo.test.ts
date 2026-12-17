@@ -37,7 +37,6 @@ system Helpdesk {
           open := false
         }
       }
-      repository Tickets for Ticket
       policy { read Ticket requires true }
     }
   }

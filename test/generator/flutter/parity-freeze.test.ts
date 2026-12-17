@@ -53,7 +53,6 @@ system Par {
       flags: bool[]
       colors: Color[]
     }
-    repository Items for Item {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

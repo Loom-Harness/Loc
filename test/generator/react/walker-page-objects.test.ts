@@ -115,7 +115,6 @@ describe("walker-side e2e page-object emitter", () => {
               derived display: string = customerId
               quantity:   int
             }
-            repository Orders for Order { }
           }
         }
         ui WebApp {
@@ -148,7 +147,6 @@ describe("walker-side e2e page-object emitter", () => {
               customerId: string
               derived display: string = customerId
             }
-            repository Orders for Order { }
           }
         }
         ui WebApp {
@@ -181,7 +179,6 @@ describe("walker-side e2e page-object emitter", () => {
               customerId: string
               derived display: string = customerId
             }
-            repository Orders for Order { }
           }
         }
         ui WebApp with scaffold(aggregates: [Order]) {

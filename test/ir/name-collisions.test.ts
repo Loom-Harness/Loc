@@ -45,7 +45,6 @@ system S {
     aggregate Order with crudish {
 ${aggregateBody}
     }
-    repository Orders for Order { }
   } }
 ${TAIL(platform, "C", "  resource st { for: C, kind: state, use: pg }")}
 }`;
@@ -119,9 +118,8 @@ system S {
       valueObject Cost2 { amt: int }
       event Done { n: int }
       aggregate Order with crudish { qty: int }
-      repository Orders for Order { }
       workflow place { create(n: int) { precondition n > 0 } }
-      commandHandler bumpIt(orderId: Order id) { let o = Orders.get(orderId) }
+      commandHandler bumpIt(orderId: Order id) { let o = Order.get(orderId) }
       payload Ping { a: int }
     }
     context Billing with scaffoldHandlers {
@@ -145,14 +143,14 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
     ds.filter((d) => d.code === "loom.hosted-type-name-collision");
 
   for (const [label, decl] of [
-    ["aggregate", "aggregate Order with crudish { amt: int }\n repository BO for Order { }"],
+    ["aggregate", "aggregate Order with crudish { amt: int }\n"],
     ["enum", "enum Status { open, closed, paid }"],
     ["value object", "valueObject Cost2 { amt: int  cur: string }"],
     ["event", "event Done { n: int  m: string }"],
     ["workflow", "workflow place { create(n: int) { precondition n > 1 } }"],
     [
       "handler",
-      "aggregate Inv with crudish { z: int }\n repository Invs for Inv { }\n commandHandler bumpIt(i: Inv id) { let o = Invs.get(i) }",
+      "aggregate Inv with crudish { z: int }\n\n commandHandler bumpIt(i: Inv id) { let o = Inv.get(i) }",
     ],
     ["payload", "payload Ping { b: int }"],
   ] as const) {
@@ -169,8 +167,8 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
     const src = `
 system S {
   subdomain O {
-    context Sales with scaffoldHandlers { aggregate Order with crudish { n: int } repository Orders for Order { } }
-    context Billing with scaffoldHandlers { aggregate Order with crudish { n: int } repository BO for Order { } }
+    context Sales with scaffoldHandlers { aggregate Order with crudish { n: int } }
+    context Billing with scaffoldHandlers { aggregate Order with crudish { n: int } }
   }
   api A with scaffoldApi(of: O)
   storage pg { type: postgres }
@@ -191,16 +189,10 @@ system S {
   });
 
   it("NON-VACUITY: the same names on SEPARATE deployables, and distinct names, are legal", async () => {
-    const decl = "aggregate Order with crudish { amt: int }\n repository BO for Order { }";
+    const decl = "aggregate Order with crudish { amt: int }\n";
     expect(codes(await irDiagnostics(twoContexts(decl, "node", false)))).toEqual([]);
     expect(
-      codes(
-        await irDiagnostics(
-          twoContexts(
-            "aggregate Invoice with crudish { amt: int }\n repository BI for Invoice { }",
-          ),
-        ),
-      ),
+      codes(await irDiagnostics(twoContexts("aggregate Invoice with crudish { amt: int }\n"))),
     ).toEqual([]);
   });
 
@@ -208,9 +200,10 @@ system S {
     const src = `
 valueObject Shared { amt: int }
 enum Tier { a, b }
-${twoContexts(
-  "aggregate Invoice with crudish { s: Shared  t: Tier }\n repository BI for Invoice { }",
-).replace("valueObject Cost2 { amt: int }", "")}`;
+${twoContexts("aggregate Invoice with crudish { s: Shared  t: Tier }\n").replace(
+  "valueObject Cost2 { amt: int }",
+  "",
+)}`;
     expect(codes(await irDiagnostics(src))).toEqual([]);
   });
 
@@ -226,7 +219,6 @@ system P {
   subdomain O {
     context C with scaffoldHandlers {
       aggregate ${aggName} with crudish { name: string${extra} }
-      repository Rs for ${aggName} { }
       workflow remind { create(to: string) { mail.send(to, "Hi", "Hello") } }
     }
   }
@@ -281,9 +273,8 @@ system S {
       qty: int
       operation bump(n: int) { qty := qty + n }
     }
-    repository Orders for Order { }
     commandHandler ${handler}(orderId: Order id, n: int) {
-      let o = Orders.get(orderId)
+      let o = Order.get(orderId)
       o.bump(n)
     }
   } }

@@ -331,7 +331,6 @@ const SYSTEM = (design: string, heading: string) => `
     subdomain Sales {
       context Sales with scaffoldHandlers {
         aggregate Order with crudish { status: string }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -396,7 +395,6 @@ describe("pack-declared chrome — catalogs and emission", () => {
           tags: Tag[]
           operation retag(newTags: Tag[]) { status := "tagged" }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

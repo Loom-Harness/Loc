@@ -65,7 +65,6 @@ system InventorySystem {
         derived display: string = code
       }
 
-      repository Warehouses for Warehouse { }
       criterion WarehousesByCode(code: string) of Warehouse = this.code == code
 
       // Workflow: demonstrates non-transactional orchestration —
@@ -78,7 +77,7 @@ system InventorySystem {
         create(warehouseId: Warehouse id, sku: string, qty: int) {
           precondition quantityMustBePositive: qty > 0
           precondition skuIsRequired: sku.trim().length > 0
-          let warehouse = Warehouses.get(warehouseId)
+          let warehouse = Warehouse.get(warehouseId)
           warehouse.reserve(sku, qty)
         }
       }

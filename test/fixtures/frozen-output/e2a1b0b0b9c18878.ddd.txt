@@ -7,7 +7,6 @@ system Shop {
         currency: string
       }
       aggregate Order with crudish { status: string }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: S)

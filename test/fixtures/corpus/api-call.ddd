@@ -18,7 +18,6 @@ system AC {
         code: string
         status: string
       }
-      repository Orders for Order
     }
   }
   subdomain Shipping {
@@ -27,7 +26,6 @@ system AC {
         orderCode: string
         status: string
       }
-      repository Shipments for Shipment { }
       workflow fulfil {
         // `Order id`, not `string`: a foreign aggregate id the caller does NOT
         // host, so the deployable has to declare the brand itself — the shape

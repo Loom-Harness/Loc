@@ -48,7 +48,6 @@ system S {
         status: string
         unique (code)
       }
-      repository Orders for Order
       criterion ByStatus(status: string) of Order = this.status == status
     }
   }

@@ -49,15 +49,14 @@ const SRC = `
         return d
       }
     }
-    repository Orders for Order { }
     criterion OrdersByName(name: string) of Order = this.name == name
     commandHandler Archive(oid: Order id, label: string): int {
-      let o = Orders.get(oid)
-      let all = Orders.all(OrdersByName(label))
+      let o = Order.get(oid)
+      let all = Order.all(OrdersByName(label))
       return all.count
     }
     queryHandler Lookup(oid: Order id): int {
-      let o = Orders.get(oid)
+      let o = Order.get(oid)
       return o.qty
     }
   }
@@ -124,12 +123,11 @@ const withMember = (where: "agg" | "cmd" | "qry", member: string) => `
       name: string
       qty: int
       operation probe(oid: Order id) {
-        ${where === "agg" ? `let o = Orders.get(oid)  if (o.${member} != null) { name := "x" }` : `name := "y"`}
+        ${where === "agg" ? `let o = Order.get(oid)  if (o.${member} != null) { name := "x" }` : `name := "y"`}
       }
     }
-    repository Orders for Order
-    ${where === "cmd" ? `commandHandler Probe(oid: Order id): bool { let o = Orders.get(oid)  return o.${member} != null }` : ""}
-    ${where === "qry" ? `queryHandler Probe(oid: Order id): bool { let o = Orders.get(oid)  return o.${member} != null }` : ""}
+    ${where === "cmd" ? `commandHandler Probe(oid: Order id): bool { let o = Order.get(oid)  return o.${member} != null }` : ""}
+    ${where === "qry" ? `queryHandler Probe(oid: Order id): bool { let o = Order.get(oid)  return o.${member} != null }` : ""}
   }
 `;
 
@@ -155,7 +153,6 @@ describe("handler bodies: the type gates reach them", () => {
     const src = `
       context Shop {
         aggregate Order with crudish { name: string  qty: int }
-        repository Orders for Order { }
         commandHandler Probe(oid: Order id): bool { return oid.notAField != null }
       }`;
     expect((await parseString(src)).errors.join("\n")).toMatch(

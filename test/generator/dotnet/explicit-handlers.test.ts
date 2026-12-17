@@ -37,7 +37,6 @@ system Shop {
   subdomain Sales {
     context Ordering with scaffoldHandlers {
       aggregate Order { code: string }
-      repository Orders for Order { }
       commandHandler PlaceOrder(code: string): Order id extern;
       queryHandler GetQuote(orderId: Order id): string extern;
     }
@@ -98,7 +97,6 @@ system Shop {
         create(code: string, status: string) { }
         operation setNote(note: string) { status := note }
       }
-      repository Orders for Order { }
       criterion OrdersByStatus(status: string) of Order = this.status == status
     }
   }
@@ -156,10 +154,9 @@ system S {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string  region: string }
-      repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
       queryHandler ListInRegion(rgn: string): Order paged {
-        let r = Orders.all(InRegion(rgn))
+        let r = Order.all(InRegion(rgn))
         return r
       }
     }
@@ -200,7 +197,6 @@ system S {
   subdomain Sales {
     context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
       aggregate Order with crudish { code: string  ${field} }
-      repository Orders for Order
       criterion ByCode(code: string) of Order = this.code == code
     }
   }

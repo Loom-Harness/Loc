@@ -31,13 +31,11 @@ function system(body: string): string {
   subdomain Core {
     context Ops with scaffoldHandlers {
       aggregate Tech with crudish { name: string }
-      repository Techs for Tech { }
       aggregate WorkOrder with crudish {
         title: string
         technicianId: Tech id?
       }
 ${body}
-      repository WorkOrders for WorkOrder { }
     }
   }
   api OpsApi with scaffoldApi(of: Core)

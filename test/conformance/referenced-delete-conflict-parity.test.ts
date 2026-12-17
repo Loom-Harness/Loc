@@ -48,13 +48,11 @@ system Refd {
       aggregate Project with crudish {
         name: string
       }
-      repository Projects for Project { }
 
       aggregate Issue with crudish {
         project: Project id
         title: string
       }
-      repository Issues for Issue { }
     }
   }
   api RefdApi with scaffoldApi(of: M)
@@ -177,7 +175,6 @@ system Plain {
   subdomain M {
     context C with scaffoldHandlers {
       aggregate Note with crudish { body: string }
-      repository Notes for Note { }
     }
   }
   api PlainApi with scaffoldApi(of: M)

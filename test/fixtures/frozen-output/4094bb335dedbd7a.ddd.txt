@@ -26,7 +26,6 @@ system ValueObjectEquality {
           sameAsGiven := home == given
         }
       }
-      repository People for Person { }
     }
   }
 

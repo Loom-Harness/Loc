@@ -31,7 +31,6 @@ system Shop {
     context Cat with scaffoldHandlers {
       valueObject Gadget { label: string }
       aggregate Product with crudish { name: string }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }

@@ -21,14 +21,12 @@ system S {
         status: Status
         operation complete() { status := Done }
       }
-      repository Tasks for Task { }
       workflow Onboard {
         create start(who: string) { }
       }
     }
     context Billing {
       aggregate Customer with crudish { name: string }
-      repository Customers for Customer { }
     }
     ${extra}
   }
@@ -106,7 +104,7 @@ describe("label(…) / plural(…) validation", () => {
   it("loom.model-text-unresolved — a type two contexts declare, unqualified", async () => {
     const both = SYSTEM(
       `Text { label(Task) }`,
-      `context Other { aggregate Task with crudish { x: string }  repository OtherTasks for Task { } }`,
+      `context Other { aggregate Task with crudish { x: string }  }`,
     );
     const { diagnostics } = await parseString(both);
     const hit = diagnostics.find((d) => d.code === "loom.model-text-unresolved");
@@ -127,7 +125,6 @@ describe("label(…) / plural(…) validation", () => {
       `Text { "x" }`,
       `context Notes {
         aggregate Note with crudish { body: string  derived caption: string = label(Note) }
-        repository NotesRepo for Note { }
       }`,
     );
     expect(await codesOf(src)).toEqual(["loom.model-text-outside-ui"]);

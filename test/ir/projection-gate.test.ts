@@ -25,7 +25,6 @@ system Sys {
   subdomain S {
     context Sales with scaffoldHandlers {
       aggregate Order { status: string }
-      repository Orders for Order { }
       event Placed { order: Order id }
       ${projBody}
     }

@@ -24,7 +24,6 @@ system PrincipalNamedAggregate {
           promotedBy := currentUser.role
         }
       }
-      repository Users for User { }
     }
   }
   storage primary { type: postgres }

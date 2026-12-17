@@ -19,7 +19,6 @@ system Shop {
       operation withTax(base: decimal): decimal { return base * 1.1 }
       test "adds ten percent" { expect(Pricing.withTax(100.0)).toBe(110.0) }
     }
-    repository Orders for Order { }
   } }
   api ShopApi with scaffoldApi(of: Sales)
   storage db { type: postgres }

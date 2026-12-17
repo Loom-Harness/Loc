@@ -82,7 +82,6 @@ ${stmts}
         apply(e: Opened) { owner := e.owner  balance := 0 }
         apply(e: Deposited) { balance := balance + e.amount }
       }
-      repository Accounts for Account { }
     }
   }
   api LedgerApi with scaffoldApi(of: Core)
@@ -105,7 +104,6 @@ function elixirOps(stmts: string, platform = "elixir"): string {
 ${stmts}
         }
       }
-      repository Counters for Counter { }
     }
   }
   api CoreApi with scaffoldApi(of: Core)
@@ -121,7 +119,6 @@ function domainService(stmts: string): string {
   subdomain Core {
     context Core with scaffoldHandlers {
       aggregate Thing { label: string  create(label: string) { } }
-      repository Things for Thing { }
       domainService Pricing {
         operation quote(base: int): int {
           let out = base
@@ -154,7 +151,6 @@ function vanillaDocument(stmts: string): string {
 ${stmts}
         }
       }
-      repository Articles for Article { }
     }
   }
   api CmsApi with scaffoldApi(of: Cms)
@@ -170,7 +166,6 @@ function page(slot: string): string {
   subdomain Core {
     context Core with scaffoldHandlers {
       aggregate Thing { label: string  create(label: string) { } }
-      repository Things for Thing { }
     }
   }
   api CoreApi with scaffoldApi(of: Core)

@@ -18,7 +18,6 @@ system Shop {
         status: string
         operation place() { precondition status == "Draft"  status := "Placed" }
       }
-      repository Orders for Order { }
       test "places an order and reads it back" {
         let o = Order.create(customerId: "c1", status: "Draft")
         o.place()

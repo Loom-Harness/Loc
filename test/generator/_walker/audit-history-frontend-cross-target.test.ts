@@ -61,7 +61,6 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
           reference: string
           quantity: int
         }
-        repository Orders for Order { }
       }
     }
     ui Web with scaffold(subdomains: [Ordering]) { ${framework} }

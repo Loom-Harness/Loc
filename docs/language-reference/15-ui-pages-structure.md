@@ -26,7 +26,6 @@ system Frontends {
         operation confirm() { }
         operation cancel() { }
       }
-      repository Orders for Order { }
     }
   }
 

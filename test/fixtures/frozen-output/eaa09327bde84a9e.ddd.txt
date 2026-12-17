@@ -8,7 +8,6 @@ system Files {
         blob: File
         thumb: File?
       }
-      repository Docs for Doc { }
     }
   }
   storage db { type: postgres }

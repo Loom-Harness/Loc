@@ -44,7 +44,6 @@ system D2 {
       im: string internal = "hidden"
       mm: money managed = money("2.50")
     }
-    repository As for A { }
   }
   storage primary { type: postgres }
   resource s { for: D, kind: state, use: primary }

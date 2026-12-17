@@ -73,9 +73,6 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
         contains lines: Line[]
         entity Line { sku: string }
       }
-      repository Docs for Doc { }
-      repository Arts for Art { }
-      repository Ords for Ord { }
     }
   }
   api A with scaffoldApi(of: S)

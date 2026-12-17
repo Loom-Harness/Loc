@@ -11,7 +11,6 @@ system Carting {
         itemCount: int
         invariant itemCount >= 0
       }
-      repository Carts for Cart { }
     }
   }
   api CartsApi with scaffoldApi(of: Sales)

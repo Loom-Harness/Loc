@@ -23,7 +23,6 @@ system Tasks {
         addrs: Addr[]
 ${ops}
       }
-      repository Tasks for Task { }
     }
   }
   api TA with scaffoldApi(of: P)
@@ -100,7 +99,6 @@ describe("loom.member-unresolved", () => {
 system X {
   subdomain S { context C with scaffoldHandlers {
     aggregate Order with crudish { total: int  derived display: string = "x" }
-    repository Orders for Order { }
   } }
   api OrderApi with scaffoldApi(of: S)
   ui Web with scaffold(subdomains: [S]) {

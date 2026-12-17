@@ -32,7 +32,6 @@ system PS {
         updatedAt: datetime
         createdBy: guid
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)
@@ -74,7 +73,6 @@ system TS {
         balance: int
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
     }
   }
   api A with scaffoldApi(of: D)
@@ -111,7 +109,6 @@ system PS {
   subdomain D {
     context Orgs with scaffoldHandlers {
       aggregate Org with crudish { name: string  derived display: string = name }
-      repository Orgs for Org { }
       policy { write Org requires currentUser.isSystem }
     }
     context Shop with scaffoldHandlers {
@@ -119,7 +116,6 @@ system PS {
         name: string
         derived display: string = name
       }
-      repository Things for Thing { }
     }
   }
   storage primary { type: postgres }

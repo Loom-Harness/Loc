@@ -29,7 +29,6 @@ const SRC = `
           code: string
           test "agg test" verifies TC-4 { expect(1).toBe(1) }
         }
-        repository Orders for Order { }
         domainService Calc {
           operation twice(n: int): int { return n * 2 }
           test "twice doubles" verifies TC-3 { expect(Calc.twice(2)).toBe(4) }

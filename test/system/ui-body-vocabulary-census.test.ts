@@ -303,7 +303,6 @@ system Census {
           return OrderMissing { missingRef: customerId }
         }
       }
-      repository Orders for Order
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       criterion OrdersByCustomers(ids: string[]) of Order = this.customerId != ""
     }

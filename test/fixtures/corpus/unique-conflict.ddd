@@ -30,8 +30,6 @@ system UniqueConflictSystem {
         title: string
         unique (sku, region)
       }
-      repository Members for Member {}
-      repository Listings for Listing {}
     }
   }
   api DirectoryApi with scaffoldApi(of: Directory)

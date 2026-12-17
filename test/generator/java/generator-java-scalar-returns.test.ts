@@ -34,7 +34,6 @@ const SRC = `system RU {
           return true
         }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

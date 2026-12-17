@@ -10,7 +10,6 @@
           invariant quantity >= 1
           operation restock(amount: int) { precondition amount >= 1 }
         }
-        repository Products for Product { }
       }
     }
     api CatalogApi with scaffoldApi(of: Sales)

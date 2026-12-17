@@ -7,7 +7,6 @@
           customerId: string
           operation cancel() { }
         }
-        repository Orders for Order { }
       }
     }
     ui WebApp {

@@ -71,7 +71,6 @@ system NestedValueObject {
         derived display: string = name
       }
 
-      repository Persons for Person { }
     }
   }
 

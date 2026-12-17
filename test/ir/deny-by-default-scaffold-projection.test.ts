@@ -37,7 +37,6 @@ system Shop {
         total: money
         createdAt: datetime
       }
-      repository Orders for Order { }
       ${opts.policy ?? POLICY}${opts.extra ?? ""}
     }
   }

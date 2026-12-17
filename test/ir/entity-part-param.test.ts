@@ -37,7 +37,6 @@ const wrap = (ctxBody: string) => `
 system S {
   subdomain D { context Ops {
 ${ctxBody}
-    repository Orders for Order { }
   } }
 }`;
 

@@ -36,7 +36,6 @@ system VoDecimalSys {
         derived topLevel: decimal = weight * weight
         derived footprint: decimal = size.width * size.height
       }
-      repository Products for Product { }
     }
   }
   api CatalogApi with scaffoldApi(of: Catalog)

@@ -34,7 +34,6 @@ system ZO {
     context C {
       valueObject Outer { a: Code  b: Code }
       aggregate Thing with crudish { spec: Outer }
-      repository R for Thing { }
     }
   }
   ui U  with scaffold(subdomains: [S]) { }
@@ -95,11 +94,9 @@ system FeEnum {
   subdomain S1 { context Owner {
     published enum Grade { A, B }
     aggregate Home with crudish { g: Grade }
-    repository RH for Home { }
   } }
   subdomain S2 { context Consumer {
     aggregate Away with crudish { g: Owner.Grade }
-    repository RA for Away { }
   } }
   ui U with scaffold(subdomains: [S1, S2]) { }
   storage primary { type: postgres }

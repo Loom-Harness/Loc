@@ -23,7 +23,6 @@ const SRC = `system S {
         qty: int
         operation bump() { let n = nope  qty := qty + 1 }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

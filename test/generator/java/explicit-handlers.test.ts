@@ -47,7 +47,6 @@ system Shop {
         operation cancel() { status := "cancelled" }
         destroy { }
       }
-      repository Orders for Order { }
       criterion OrdersByStatus(status: string) of Order = this.status == status
     }
   }

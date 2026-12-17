@@ -73,7 +73,6 @@ system VoRootKernel {
         derived display: string = reference
       }
 
-      repository Shipments for Shipment { }
     }
   }
 

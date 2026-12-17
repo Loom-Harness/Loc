@@ -43,8 +43,6 @@ const CROSS_TENANT = `system X {
         apply(e: Opened) { opened := true }
       }
       aggregate Org with crudish { name: string }
-      repository Ledgers for Ledger { }
-      repository Orgs for Org { }
       policy { write Org requires currentUser.isSystem }
     }
   }

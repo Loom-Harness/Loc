@@ -44,9 +44,8 @@ system Shop {
         }
         operation touch() { code := "t" }
       }
-      repository Orders for Order
       commandHandler Close(orderId: Order id) {
-        let o = Orders.find(orderId)
+        let o = Order.find(orderId)
         match o {
           Order x => { x.touch() }
           else => { notFound }
@@ -54,7 +53,7 @@ system Shop {
       }
       workflow Settle {
         create(orderId: Order id, code: string) {
-          let o = Orders.get(orderId)
+          let o = Order.get(orderId)
           let q = Pricing.quote(code)
           match q {
             Receipt rc => { o.touch() }
@@ -232,9 +231,8 @@ system Shop {
         }
         operation touch() { code := "t" }
       }
-      repository Orders for Order
       commandHandler Close(orderId: Order id) {
-        let o = Orders.find(orderId)
+        let o = Order.find(orderId)
         match o {
           Order x => { x.touch() }
           else => { notFound }
@@ -242,7 +240,7 @@ system Shop {
       }
       workflow Settle {
         create(orderId: Order id, code: string) {
-          let o = Orders.get(orderId)
+          let o = Order.get(orderId)
           let q = Pricing.quote(code)
           match q {
             Receipt rc => { o.touch() }
@@ -258,7 +256,7 @@ system Shop {
         orderId: Order id
         create(e: Settled) by e.orderId { }
         on(e: Settled) {
-          let o = Orders.find(e.orderId)
+          let o = Order.find(e.orderId)
           match o {
             Order x => { x.touch() }
             else => { }

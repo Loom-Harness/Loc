@@ -37,7 +37,6 @@ system Claims {
         claimedTotal: money
         derived display: string = reference
       }
-      repository Claims for Claim { }
 ${projection}
     }
   }

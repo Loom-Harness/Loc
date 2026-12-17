@@ -21,13 +21,11 @@ system Acme {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  status: string }
-      repository Orders for Order { }
     }
   }
   subdomain Fulfilment {
     context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish { orderCode: string  status: string }
-      repository Shipments for Shipment { }
       workflow fulfil {
         create(orderId: string) {
           let o = orders.getOrderById(orderId)
@@ -90,8 +88,8 @@ describe("Hono typed in-system api client", () => {
   it("types a collection operation argument as an array, not unknown", async () => {
     const files = await emit(
       SRC.replace(
-        "code: string  status: string }\n      repository Orders",
-        "code: string  status: string  tags: string[] }\n      repository Orders",
+        "aggregate Order with crudish { code: string  status: string }",
+        "aggregate Order with crudish { code: string  status: string  tags: string[] }",
       ),
     );
     const src = files.get("shipping_svc/platform/resources/api-clients.ts") ?? "";

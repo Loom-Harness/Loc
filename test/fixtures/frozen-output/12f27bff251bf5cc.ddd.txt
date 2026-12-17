@@ -29,7 +29,6 @@ system DurationUnits {
         }
       }
 
-      repository Stays for Stay { }
     }
   }
 

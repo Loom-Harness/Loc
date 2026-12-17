@@ -11,7 +11,6 @@
           code := next
         }
       }
-      repository Orders for Order { }
     }}
     api A with scaffoldApi(of: D)
     storage primary { type: postgres }

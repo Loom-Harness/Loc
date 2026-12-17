@@ -20,14 +20,13 @@ system OrderingSystem {
         create(reference: string, total: int)
         operation reprice(price: int) { total := price }
       }
-      repository Orders for Order
       criterion RefIs(r: string) of Order = reference == r
       retrieval ByRef(r: string) of Order {
         where RefIs(r)
       }
       workflow repriceAll transactional {
         create(ref: string, price: int) {
-          let xs = Orders.all(ByRef(ref))
+          let xs = Order.all(ByRef(ref))
           for o in xs {
             o.reprice(price)
           }
@@ -35,7 +34,7 @@ system OrderingSystem {
       }
       workflow repriceOne {
         create(orderId: Order id, price: int) {
-          if let o = Orders.find(orderId) {
+          if let o = Order.find(orderId) {
             o.reprice(price)
           } else {
             notFound

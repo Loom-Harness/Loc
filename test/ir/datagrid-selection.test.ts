@@ -31,7 +31,6 @@ system S {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Customer { name: string  tier: int }
-      repository Customers for Customer { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

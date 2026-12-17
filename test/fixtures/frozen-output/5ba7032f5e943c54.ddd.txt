@@ -62,7 +62,6 @@ system AuditHistoryGuarded {
           grade := grade + 1
         }
       }
-      repository Employees for Employee
 
       // A gated operation called INSIDE an `if let` branch of a workflow.  The
       // inline call renders the operation's hoisted `requires` gate at the call
@@ -71,13 +70,13 @@ system AuditHistoryGuarded {
       // The same gated operation called from a routed command handler: the
       // handler renders the hoisted gate too, so it binds the principal.
       commandHandler PromoteNow(employee: Employee id) {
-        let e = Employees.get(employee)
+        let e = Employee.get(employee)
         e.promote()
       }
 
       workflow PromoteIfPresent {
         create(employee: Employee id) {
-          if let e = Employees.find(employee) { e.promote() }
+          if let e = Employee.find(employee) { e.promote() }
         }
       }
 
@@ -93,7 +92,6 @@ system AuditHistoryGuarded {
           amount := amount
         }
       }
-      repository Payslips for Payslip
       policy { read Payslip requires currentUser.role == "agent" }
 
       // The UNAUDITED sibling — same context, same deployable, no history.
@@ -101,7 +99,6 @@ system AuditHistoryGuarded {
         label: string
         create(label: string) { label := label }
       }
-      repository Desks for Desk
     }
   }
   api OpsApi with scaffoldApi(of: Ops) {

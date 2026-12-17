@@ -31,10 +31,8 @@ system MikroNode {
         note:       string?
       }
 
-      repository Customers for Customer { }
       criterion CustomersByName(name: string) of Customer = this.name == name
 
-      repository Orders for Order { }
       criterion OrdersByCustomer(customerId: Customer id) of Order = this.customerId == customerId
       criterion OrdersByQuantity(quantity: int) of Order = this.quantity >= quantity
 

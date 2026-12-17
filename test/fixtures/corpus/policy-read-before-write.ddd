@@ -51,7 +51,6 @@ system PolicyReadBeforeWrite {
           hits := hits + 1
         }
       }
-      repository TaskRepo for Task { }
       policy {
         read Task requires currentUser.role == "agent"
         allow local on Task as t where t.name != "hidden"

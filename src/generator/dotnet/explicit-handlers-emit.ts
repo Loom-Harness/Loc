@@ -152,7 +152,7 @@ import {
   workflowInstanceReadsClass,
   workflowReadingServiceCallResolver,
 } from "./workflow-emit.js";
-import type { SentRecordResolver } from "./workflow-steps-emit.js";
+import type { SentRecordResolver } from "./workflow-send-emit.js";
 
 const INDENT = "        ";
 

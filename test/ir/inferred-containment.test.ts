@@ -15,7 +15,6 @@ const src = (line: string) => `
       ${line}
       entity OrderLine { sku: string }
     }
-    repository Orders for Order { }
   }
 `;
 
@@ -64,7 +63,6 @@ describe("inferred containment (`contains` optional)", () => {
       context C {
         aggregate Order { code: string  buyer: Customer id }
         aggregate Customer { name: string }
-        repository Orders for Order { }
       }
     `);
     const agg = allAggregates(loom).find((a) => a.name === "Order")!;

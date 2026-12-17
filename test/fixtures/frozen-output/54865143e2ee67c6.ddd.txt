@@ -9,7 +9,6 @@ system S {
         operation rename(name: string) audited { emit Touched { who: name } }
         apply(e: Touched) { name := e.who }
       }
-      repository Docs for Doc { }
     }
   }
   api A with scaffoldApi(of: O)

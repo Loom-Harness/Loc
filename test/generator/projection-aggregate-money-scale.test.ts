@@ -29,7 +29,6 @@ const SYSTEM = (platform: string) => `system MoneyAgg {
   subdomain Sales { context Orders with scaffoldHandlers {
     enum OrderStatus { Draft Confirmed }
     aggregate Order { code: string  total: money  lineCount: int  status: OrderStatus }
-    repository Orders for Order { }
 
     // Singleton: every select aggregates, no grouping.
     projection SalesTotals {

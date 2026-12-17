@@ -47,7 +47,6 @@ system OpGuard {
           expect(o.status).toBe("cancelled")
         }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: Sales)

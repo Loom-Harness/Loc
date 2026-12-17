@@ -25,7 +25,6 @@ system FullstackDemo {
       name: string
       derived display: string = name
     }
-    repository Orders for Order { }
   } }
   ui WebApp with scaffold(subdomains: [Sales]) { }
   storage pg { type: postgres }
@@ -42,7 +41,6 @@ const BACKEND_ONLY_SOURCE = `system BackendOnly {
         name: string
         derived display: string = name
       }
-      repository Orders for Order { }
     }
   }
 

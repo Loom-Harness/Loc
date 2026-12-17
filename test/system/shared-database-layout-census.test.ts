@@ -62,8 +62,6 @@ system Shared {
         tags: Tag id[]
         entity Line { sku: string  qty: int }
       }
-      repository Items for Item { }
-      repository Tags for Tag { }
     }
   }
   api CatalogApi with scaffoldApi(of: Sales)

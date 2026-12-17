@@ -11,24 +11,21 @@ system DeliverySys {
           emit Posted { account: id, label: label, poison: poison, ghost: ghost }
         }
       }
-      repository Accounts for Account { }
       aggregate Entry with crudish {
         account: Account id
         label: string
       }
-      repository Entries for Entry { }
       aggregate Tag with crudish {
         name: string
         unique (name)
       }
-      repository Tags for Tag { }
       // Writes at its end, in one transaction: the account's post (a branch
       // write, staged), the tag (whose unique name can refuse the commit), the
       // state row and the outbox rows of both `Posted` events.
       workflow Stamp {
         account: Account id
         create(account: Account id, label: string) {
-          let a = Accounts.get(account)
+          let a = Account.get(account)
           if label != "" {
             a.post(label, false, account)
           }
@@ -40,9 +37,9 @@ system DeliverySys {
       // for the end commit, so the tag stays.
       workflow Untag {
         create(tag: Tag id, ghost: Account id) {
-          let k = Tags.get(tag)
-          Tags.remove(k)
-          let g = Accounts.get(ghost)
+          let k = Tag.get(tag)
+          Tag.remove(k)
+          let g = Account.get(ghost)
         }
       }
       event Posted { account: Account id, label: string, poison: bool, ghost: Account id }
@@ -57,7 +54,7 @@ system DeliverySys {
         create(e: Posted) by e.account {
           let entry = Entry.create(account: e.account, label: e.label)
           if e.poison {
-            let ghost = Accounts.get(e.ghost)
+            let ghost = Account.get(e.ghost)
           }
         }
       }

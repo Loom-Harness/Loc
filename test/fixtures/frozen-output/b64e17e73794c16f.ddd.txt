@@ -3,7 +3,6 @@ system Shop {
   subdomain Sales {
     context Ordering with scaffoldHandlers {
       aggregate Order { code: string }
-      repository Orders for Order { }
       commandHandler PlaceOrder(code: string): Order id extern;
       queryHandler GetQuote(orderId: Order id): string extern;
     }

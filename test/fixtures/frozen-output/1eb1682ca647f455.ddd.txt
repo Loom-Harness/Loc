@@ -24,7 +24,6 @@ system Claims {
           ref := r
         }
       }
-      repository Clms for Clm { }
       // Not `byRef`: .NET's analyzer refuses an interface member named like
       // the VB keyword `ByRef` (CA1716 under /warnaserror) — a separate
       // defect, kept out of this row.
@@ -39,7 +38,6 @@ system Claims {
         }
         apply(e: Filed) { total := e.amount }
       }
-      repository Ledgers for Ledger { }
     }
   }
 

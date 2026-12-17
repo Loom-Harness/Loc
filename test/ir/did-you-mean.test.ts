@@ -43,7 +43,7 @@ system S {
         operation bump() { total := total + 1 }
         ${s.agg ?? ""}
       }
-      repository Orders for Order { ${s.repo ?? ""} }
+      ${s.repo ?? ""}
       workflow Fulfillment {
         orderId: Order id
         status: string
@@ -179,7 +179,7 @@ describe("IR unknown-name diagnostics suggest the nearest real name", () => {
 
   it("loom.workflow-unknown-operation", async () => {
     const m = await messageOf("loom.workflow-unknown-operation", {
-      ctx: `workflow W { create(orderId: Order id) { let o = Orders.get(orderId)  o.bmp() } }`,
+      ctx: `workflow W { create(orderId: Order id) { let o = Order.get(orderId)  o.bmp() } }`,
     });
     expect(m).toContain("has no operation 'bmp'. Did you mean 'bump'?");
   });

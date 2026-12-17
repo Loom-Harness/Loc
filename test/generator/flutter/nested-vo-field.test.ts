@@ -28,7 +28,6 @@ system S {
       name: string
       addr: Addr
     }
-    repository Places for Place {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

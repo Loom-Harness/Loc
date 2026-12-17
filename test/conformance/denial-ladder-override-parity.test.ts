@@ -53,7 +53,6 @@ system Denials {
           total := 0
         }
       }
-      repository Orders for Order { }
       projection OrderTotals {
         rowCount: int
         from Order as o

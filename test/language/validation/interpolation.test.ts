@@ -18,7 +18,6 @@ const wrap = (body: string): string => `
       tags: string[]
       ${body}
     }
-    repository Orders for Order { }
   }
 `;
 
@@ -233,9 +232,8 @@ describe("validation — A6 interpolation format suffix", () => {
 system S {
   subdomain Core { context C {
     aggregate Order with crudish { quantity: int  note: string }
-    repository Orders for Order { }
     commandHandler Tag(o: Order id, n: int) {
-      let x = Orders.get(o)
+      let x = Order.get(o)
       let t = \`{n, number, ::integer-width/000000}\`
     }
     workflow Label {
@@ -261,7 +259,6 @@ system S {
 system S {
   subdomain Core { context C {
     aggregate Order with crudish { quantity: int }
-    repository Orders for Order { }
   } }
   ui Web {
     page Home(count: int) { route: "/:count"

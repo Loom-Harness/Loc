@@ -4,7 +4,7 @@
 //   payload CanResult { allowed: bool }
 //   query CanCloseTicketQuery { id: Ticket id }
 //   queryHandler canCloseTicket(query: CanCloseTicketQuery): CanResult {
-//     let o = Tickets.get(query.id)
+//     let o = Ticket.get(query.id)
 //     return CanResult { allowed: can o.close() }
 //   }
 //
@@ -31,7 +31,6 @@ system CanScaffold {
           owner := to
         }
       }
-      repository Tickets for Ticket { }
     }
   }
   api DeskApi with scaffoldApi(of: Desk)

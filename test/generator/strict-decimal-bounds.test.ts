@@ -27,7 +27,6 @@ system Demo {
         invariant weight < 2.0
         invariant qty > 4
       }
-      repository ParcelRepo for Parcel { }
     }
   }
   api ParcelApi with scaffoldApi(of: S)

@@ -7,7 +7,6 @@ system P {
         status: string
         operation list() { status := "listed" }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: D) { }

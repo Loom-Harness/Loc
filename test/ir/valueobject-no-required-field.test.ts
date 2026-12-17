@@ -29,7 +29,6 @@ const sys = (header: string, body: string, extra = "") => `
           name: string
           ${body}
         }
-        repository People for Person { }
         ${extra}
       }
     }

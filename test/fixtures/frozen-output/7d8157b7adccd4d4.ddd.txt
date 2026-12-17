@@ -2,7 +2,6 @@
 system Shop {
   subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Product { label: string }
-    repository Products for Product { }
   } }
   api ShopApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }

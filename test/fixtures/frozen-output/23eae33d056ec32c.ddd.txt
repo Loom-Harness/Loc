@@ -10,7 +10,6 @@ system R {
         insuranceNo: string mask unless currentUser.permissions.contains(permissions.readClinical)
         derived card: string = fullName + " / " + insuranceNo
       }
-      repository Patients for Patient
     }
   }
   api A with scaffoldApi(of: S)
