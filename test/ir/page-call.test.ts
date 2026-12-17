@@ -218,8 +218,8 @@ describe("an explicit api route a page links to", () => {
   const model = (body: string, frontend = "react") =>
     `system S {
   subdomain Sales {
-    context SalesCtx has scaffoldHandlers {
-      aggregate Order has crudish { customerId: string }
+    context SalesCtx has handlers {
+      aggregate Order has crud { customerId: string }
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       queryHandler ListOrdersByCustomer(customerId: string): Order[] {
         let r = Order.all(OrdersByCustomer(customerId))
@@ -227,7 +227,7 @@ describe("an explicit api route a page links to", () => {
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     route GET "/orders/by_customer/{customerId}" -> SalesCtx.ListOrdersByCustomer
   }
   storage db { type: postgres }

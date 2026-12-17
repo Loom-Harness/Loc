@@ -17,16 +17,16 @@ system S {
   tenancy by user.tenantId of Org
   subdomain D {
     permissions { manage }
-    context C has scaffoldHandlers {
-      aggregate Org has crudish { name: string }
-      aggregate Plan crossTenant has crudish { code: string ${planMembers} }
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Plan crossTenant has crud { code: string ${planMembers} }
       policy {
         ${policy}
         write Org requires currentUser.role == admin
       }
     }
   }
-  api Api has scaffoldApi(of: D)
+  api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
