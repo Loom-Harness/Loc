@@ -848,6 +848,29 @@ page OrderDetail {
 It renders the same form as `OperationForm { of: Order, op: ship }`. Naming an operation without
 calling it anywhere else, or naming a read, is `loom.api-call-argument`.
 
+`onResult:` matches the write's result. The operation declares `Order or Rejected`; an arm names a
+variant and runs one `toast(<text>)`. The success arm replaces the default toast and the dialog then
+closes; an error arm shows its toast and leaves the dialog open. The error body names its record by
+`type`, so two error variants are told apart by the record and never by status.
+
+```ddd
+OperationForm { SalesApi.shipOrder, onResult: r => match r {
+  Order o    => toast("Shipped")
+  Rejected e => toast(e.reason)
+} }
+```
+
+```tsx
+const result = await mut.mutateAsync(vals);
+const o = result; sonnerToast.success("Shipped");
+// catch (e)
+const problem = (e as { body?: any }).body;
+if (problem?.type === "/errors/rejected") { const e = problem; sonnerToast.error(e.reason); return; }
+```
+
+An arm that is not a `toast`, a lambda that is not `r => match r { … }`, or `onResult:` on a form that
+names no api operation is `loom.api-call-argument`.
+
 A write that carries a `when` has a permission probe. `can SalesApi.shipOrder("o-1")` asks it, and a
 trigger gates on it explicitly:
 

@@ -73,6 +73,8 @@ export const messages = {
   "loom.api-call-unrouted-probe": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} asks \`can ${p.api}.${p.operation}(…)\`, but ${p.api} routes no probe for that ` +
     `operation.  A probe exists for a write that carries a \`when\`; name that write by its operation id.`,
+  "loom.api-call-argument#onresult": (p: { site: unknown; reason: unknown }) =>
+    `${p.site} has an \`onResult:\` a form cannot run: ${p.reason}.`,
   "loom.api-call-argument#bare": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} names \`${p.api}.${p.operation}\` without calling it.  Only an \`OperationForm\` takes ` +
     `an api operation by name, and only a write on an aggregate (\`OperationForm { ${p.api}.<operation> }\`).`,

@@ -217,3 +217,60 @@ system S {
     );
   });
 });
+
+describe("an OperationForm's onResult arms", () => {
+  const form = (formArgs: string) => `
+system S {
+  subdomain Sales {
+    context SalesCtx with scaffoldHandlers {
+      error Rejected { reason: string }
+      aggregate Order with crudish {
+        status: string
+        operation ship(carrier: string): Order or Rejected {
+          status := carrier
+          return this
+        }
+      }
+      repository Orders for Order { }
+    }
+  }
+  api SalesApi with scaffoldApi(of: Sales)
+  storage db { type: postgres }
+  resource st { for: SalesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  ui Web {
+    framework: react
+    page Board {
+      route: "/board/:id"
+      body: Stack { OperationForm { ${formArgs} } }
+    }
+  }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}`;
+  const problems = async (formArgs: string) =>
+    validateLoomModel(await lowered(form(formArgs)))
+      .filter((d) => d.severity === "error")
+      .map((d) => `${d.code}: ${d.message}`);
+
+  it("takes a toast for the success and the error variant", async () => {
+    expect(
+      await problems(
+        'SalesApi.shipOrder, onResult: r => match r { Order o => toast("Shipped"), Rejected e => toast(e.reason) }',
+      ),
+    ).toEqual([]);
+  });
+
+  it("refuses an arm that is not a form effect", async () => {
+    const found = await problems(
+      "SalesApi.shipOrder, onResult: r => match r { Order o => 1, Rejected e => toast(e.reason) }",
+    );
+    expect(found.join("\n")).toMatch(/loom\.api-call-argument: .*neither/);
+  });
+
+  it("refuses onResult on a form that names no api operation", async () => {
+    const found = await problems(
+      'of: Order, op: ship, onResult: r => match r { Order o => toast("x") }',
+    );
+    expect(found.join("\n")).toMatch(/loom\.api-call-argument: .*names an api operation/);
+  });
+});

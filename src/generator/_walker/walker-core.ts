@@ -989,6 +989,12 @@ export interface OperationFormState extends FormStateBase {
    *  call or a quoted literal): the per-operation whole sentence
    *  (`chrome.operationSucceeded.<op>`), resolved where a WalkContext exists. */
   successMessage?: string;
+  /** `onResult:` arms, as statements the op module's submit handler runs: after the write
+   *  resolves (`onResultSuccessJs`, with the response in `result`), and when it fails with a
+   *  variant's problem body (`onResultCatchJs`, with the error in `e`).  Absent ⇒ the default
+   *  toast and close. */
+  onResultSuccessJs?: string;
+  onResultCatchJs?: string;
   /** The accessible name of the dialog's close icon, as a target-native VALUE
    *  expression (a `t(…)` call or a quoted literal) for an attribute/prop slot
    *  — never equal to the submit label (`opDialogChrome`).  Read only by the
