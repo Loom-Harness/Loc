@@ -12,7 +12,6 @@ system Shop {
           check emailInvalid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
         private invariant handle.matches("^[a-z][a-z0-9_]*$")
       }
-      repository Engineers for Engineer { }
     }
   }
   api PeopleApi with scaffoldApi(of: Accounts)

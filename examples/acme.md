@@ -49,7 +49,6 @@ context Products {
         derived display: string = sku
     }
 
-    repository Products for Product { }
     criterion ProductsBySku(sku: string) of Product = this.sku == sku
 }
 ```
@@ -110,10 +109,9 @@ context Orders {
         }
     }
 
-    repository Orders for Order { }
     criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
     queryHandler ListOrdersByCustomer(customerId: string): Order[] {
-      let r = Orders.all(OrdersByCustomer(customerId))
+      let r = Order.all(OrdersByCustomer(customerId))
       return r
     }
 

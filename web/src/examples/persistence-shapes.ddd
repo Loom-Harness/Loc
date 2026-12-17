@@ -43,8 +43,6 @@ system PersistenceShapes {
         interestRate: decimal check interestRateMustBeBetweenZeroAndOne: interestRate >= 0 && interestRate <= 1
       }
 
-      repository CheckingAccounts for CheckingAccount { }
-      repository SavingsAccounts for SavingsAccount { }
 
       // --- money primitive -----------------------------------------------
       // `money` is the whole field (not wrapped in a value object).
@@ -65,7 +63,6 @@ system PersistenceShapes {
           subtotal := subtotal - amount
         }
       }
-      repository Invoices for Invoice { }
 
       // --- shape: document -----------------------------------------------
       // The whole aggregate (root + contained items) serialises to one
@@ -91,7 +88,6 @@ system PersistenceShapes {
           invariant receiptLineAmountMustBePositive: amount > 0
         }
       }
-      repository Receipts for Receipt { }
 
       // --- shape: embedded -----------------------------------------------
       // The root (owner, label) stays queryable columns; the contained
@@ -117,7 +113,6 @@ system PersistenceShapes {
           invariant tagNameIsRequired: name.trim().length > 0
         }
       }
-      repository TagLists for TagList { }
     }
   }
 

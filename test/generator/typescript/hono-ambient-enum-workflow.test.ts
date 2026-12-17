@@ -24,7 +24,6 @@ const SRC = `
           title: string
           priority: Priority
         }
-        repository Tasks for Task {}
         workflow makeTask transactional {
           create(title: string) {
             let t = Task.create(title: title, priority: Normal)

@@ -21,7 +21,6 @@ const HONO = (field: string, extra = "") => `
           customerId: string
           ${field}
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

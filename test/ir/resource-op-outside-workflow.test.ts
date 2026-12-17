@@ -69,7 +69,6 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
           name: string
           operation archive() { salesFiles.put("orders/" + this.name, this.name) }
         }
-        repository Orders for Order { }
       `),
     ).toContain(CODE);
   });
@@ -83,7 +82,6 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
             let prev = salesFiles.get("orders/" + this.name)
           }
         }
-        repository Orders for Order { }
       `),
     ).toContain(CODE);
   });
@@ -98,7 +96,6 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
           name: string
           create(name: string) { requires salesFiles.list("orders/").count == 0 }
         }
-        repository Orders for Order { }
       `),
     ).toContain(CODE);
   });
@@ -110,7 +107,6 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
           name: string
           derived backup: string = salesFiles.signedUrl(this.name)
         }
-        repository Orders for Order { }
       `),
     ).toContain(CODE);
   });
@@ -122,7 +118,6 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
           name: string
           operation archive() { salesFiles.put("k", this.name) }
         }
-        repository Orders for Order { }
       `)
     ).find((x) => x.code === CODE);
     expect(d?.severity).toBe("error");
@@ -150,7 +145,6 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
     expect(
       await codes(`
         aggregate Order with crudish { name: string }
-        repository Orders for Order { }
         domainService Archiver {
           operation archived(name: string): bool {
             let existing = salesFiles.list("orders/" + name)
@@ -165,7 +159,6 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
     expect(
       await codes(`
         aggregate Order with crudish { name: string }
-        repository Orders for Order { }
         domainService Archiver {
           operation stash(name: string) { salesFiles.put("orders/" + name, name) }
         }
@@ -177,7 +170,6 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
     const d = (
       await diagnostics(`
         aggregate Order with crudish { name: string }
-        repository Orders for Order { }
         domainService Archiver {
           operation stash(name: string) { salesFiles.put("orders/" + name, name) }
         }
@@ -212,7 +204,6 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
             expect(o.name).toBe("x")
           }
         }
-        repository Orders for Order { }
       `),
     ).toContain(CODE);
   });
@@ -228,7 +219,6 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
             expect(salesFiles.list("orders/").count).toBe(0)
           }
         }
-        repository Orders for Order { }
       `),
     ).toContain(CODE);
   });
@@ -237,7 +227,6 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
     expect(
       await codes(`
         aggregate Order with crudish { name: string }
-        repository Orders for Order { }
         valueObject Label {
           text: string
           test "vo test" { salesFiles.put("t", "x") }
@@ -250,7 +239,6 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
     expect(
       await codes(`
         aggregate Order with crudish { name: string }
-        repository Orders for Order { }
         domainService Naming {
           operation tag(name: string): string { return "order-" + name }
           test "svc test" { salesFiles.put("t", "x") }
@@ -263,7 +251,6 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
     expect(
       await codes(`
         aggregate Order with crudish { name: string }
-        repository Orders for Order { }
         test "context test" { salesFiles.put("t", "x") }
       `),
     ).toContain(CODE);
@@ -279,7 +266,6 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
             salesFiles.put("b", this.name)
           }
         }
-        repository Orders for Order { }
       `)
     ).filter((d) => d.code === CODE);
     expect(hits).toHaveLength(1);
@@ -291,7 +277,6 @@ describe("loom.resource-op-outside-workflow — what it must NOT flag", () => {
     expect(
       await codes(`
         aggregate Order with crudish { name: string }
-        repository Orders for Order { }
         workflow archive {
           create(name: string) {
             let prev = salesFiles.get("orders/" + name)
@@ -306,7 +291,6 @@ describe("loom.resource-op-outside-workflow — what it must NOT flag", () => {
     expect(
       await codes(`
         aggregate Order with crudish { name: string }
-        repository Orders for Order { }
         domainService Naming {
           operation tag(name: string): string { return "order-" + name }
         }
@@ -321,7 +305,6 @@ describe("loom.resource-op-outside-workflow — what it must NOT flag", () => {
           name: string
           operation rename(to: string) { name := to }
         }
-        repository Orders for Order { }
       `),
     ).not.toContain(CODE);
   });

@@ -65,7 +65,6 @@ system CreateContract {
         }
       }
 
-      repository Appointments for Appointment { }
     }
   }
 

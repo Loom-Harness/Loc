@@ -16,7 +16,6 @@ system FulfillmentSys {
         }
         operation archive() { emit OrderArchived { order: id } }
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
       event PaymentRegistered { order: Order id, amount: int }
       event FulfillmentCancelled { order: Order id }

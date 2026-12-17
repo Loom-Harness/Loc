@@ -18,15 +18,14 @@ const SRC = `
     subdomain D { context C {
       criterion BigOrders() of Order = this.total > 0
       aggregate Order with softDeletable { total: int }
-      repository OrderRepo for Order
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0
       workflow Sweep {
         create(x: int) {
-          let xs = OrderRepo.all(BigOrders()) ignoring softDeletable
-          let ys = OrderRepo.all(BigOrders()) ignoring *
-          if let a = OrderRepo.find(BigOrders()) ignoring softDeletable { }
-          if let b = OrderRepo.find(BigOrders()) ignoring * { }
+          let xs = Order.all(BigOrders()) ignoring softDeletable
+          let ys = Order.all(BigOrders()) ignoring *
+          if let a = Order.find(BigOrders()) ignoring softDeletable { }
+          if let b = Order.find(BigOrders()) ignoring * { }
           for o in xs { }
           for o in ys { }
         }

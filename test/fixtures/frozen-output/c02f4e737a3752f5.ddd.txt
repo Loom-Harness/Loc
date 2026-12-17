@@ -5,8 +5,6 @@
       context Orders with scaffoldHandlers {
         aggregate Item with crudish { name: string }
         aggregate Note with crudish { text: string }
-        repository Items for Item { }
-        repository Notes for Note { }
       }
     }
     ui WebApp {

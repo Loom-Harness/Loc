@@ -35,7 +35,6 @@ system Field {
           status := Done
         }
       }
-      repository WorkOrders for WorkOrder { }
     }
   }
 

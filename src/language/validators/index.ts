@@ -65,7 +65,7 @@ export { checkRemovedForms } from "./removed-forms.js";
 export { checkRepoKeyLookups } from "./repo-key-lookup.js";
 export { checkRepoVerbs } from "./repo-verbs.js";
 export { checkReadGates } from "./repository.js";
-export { checkReservedBuiltinNames } from "./reserved-names.js";
+export { checkReservedAggregateVerbs, checkReservedBuiltinNames } from "./reserved-names.js";
 export { checkReservedTypeNames } from "./reserved-type-names.js";
 export { checkSavePreconditions } from "./save-precondition.js";
 export { checkSeeds } from "./seed.js";

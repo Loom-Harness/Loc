@@ -49,7 +49,6 @@ const DOMAIN = `
         customerId: string
         priority: int
       }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }

@@ -20,7 +20,6 @@ system FileSys {
         title: string
         blob: File
       }
-      repository Docs for Doc { }
     }
   }
   api DocsApi with scaffoldApi(of: Docs)

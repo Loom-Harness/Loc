@@ -31,7 +31,6 @@ system P {
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(code: string) of Order = this.code == code
       criterion OrdersByRef(ref: string) of Order = this.code == ref
       policy { read Order requires currentUser.role == "admin" }
@@ -152,7 +151,6 @@ system P {
         create(code: string) { }
         destroy archive() { status := "archived" }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

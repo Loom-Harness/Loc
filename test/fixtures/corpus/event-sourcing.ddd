@@ -28,7 +28,6 @@ system Ledger {
         apply(e: Deposited) { balance := balance + e.amount }
         apply(e: Withdrawn) { balance := balance - e.amount }
       }
-      repository Accounts for Account
     }
   }
   api LedgerApi with scaffoldApi(of: Core)

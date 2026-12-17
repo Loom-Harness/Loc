@@ -29,10 +29,9 @@ describe("`matches` on a non-string receiver is the user's member", () => {
     city: string
     function matches(k: Kind, c: string): bool = kind == k && city == c
   }
-  repository Rules for Rule { }
   workflow pick {
     create(rid: Rule id, city: string): bool {
-      let r = Rules.get(rid)
+      let r = Rule.get(rid)
       ${call}
     }
   }`);
@@ -65,7 +64,6 @@ describe("`transactional-no-effect` and a refused statement", () => {
   const model = (body: string) =>
     ctx(`
   aggregate Claim with crudish { city: string  n: int  operation bump() { n := n + 1 } }
-  repository Claims for Claim { }
   criterion InCity(c: string) of Claim = this.city == c
   workflow sweep transactional {
     create(c: string) {
@@ -75,7 +73,7 @@ describe("`transactional-no-effect` and a refused statement", () => {
 
   it("is silent when the body holds a refused statement", async () => {
     const c = await codes(
-      model(`let xs = Claims.all(InCity(c))
+      model(`let xs = Claim.all(InCity(c))
       for x in xs {
         x.n := 5
       }`),

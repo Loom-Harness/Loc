@@ -34,7 +34,6 @@ system ObserveWriteSys {
           emit QtyChanged { order: id, before: persisted.qty, after: counted.n, revision: revision }
         }
       }
-      repository Orders for Order { }
 
       event Opened { order: Order id, qty: int, revision: int }
       event QtyChanged { order: Order id, before: int, after: int, revision: int }

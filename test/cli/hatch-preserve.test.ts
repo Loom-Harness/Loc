@@ -44,7 +44,6 @@ system S {
         status: string
         operation confirm() extern { precondition status == "draft" }
       }
-      repository Orders for Order { }
       queryHandler GetQuote(sku: string): string extern;
     }
   }

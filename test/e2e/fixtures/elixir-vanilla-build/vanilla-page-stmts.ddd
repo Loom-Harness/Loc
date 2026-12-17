@@ -10,7 +10,6 @@ system PageStmtCoverage {
       aggregate Counter with crudish {
         label: string
       }
-      repository Counters for Counter { }
     }
   }
   api CoverageApi with scaffoldApi(of: M)

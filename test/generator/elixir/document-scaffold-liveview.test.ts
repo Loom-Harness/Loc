@@ -11,7 +11,6 @@ const SRC = `
     subdomain S {
       context Shop with scaffoldHandlers {
         aggregate Order shape: document, with crudish { code: string  total: int }
-        repository Orders for Order
       }
     }
     api ShopApi with scaffoldApi(of: S)

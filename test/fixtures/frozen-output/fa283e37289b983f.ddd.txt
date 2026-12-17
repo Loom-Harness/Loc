@@ -76,7 +76,6 @@ system IfBranches {
           expect(p.stock).toBe(201)
         }
       }
-      repository Orders for Order { }
 
       // A provenanced field rides the wire as a `{ value, lineage }` carrier, so
       // it lives apart from `Order`, whose `ship` answers `this`.
@@ -92,7 +91,6 @@ system IfBranches {
           }
         }
       }
-      repository Tallies for Tally { }
 
       domainService Pricing {
         operation kindOf(n: int): string {
@@ -145,7 +143,6 @@ system IfBranches {
         }
         apply(e: Withdrawn) { balance := balance - e.amount }
       }
-      repository Accounts for Account
     }
   }
   api ShopApi with scaffoldApi(of: Shop) {

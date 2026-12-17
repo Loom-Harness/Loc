@@ -78,7 +78,6 @@ describe("validation", () => {
               invariant balance >= 0
               derived display: string = "acct"
             }
-            repository Accounts for Account { }
           }
         }
         deployable api { platform: node, contexts: [C], port: 3000   serves: none
@@ -302,7 +301,6 @@ describe("validation", () => {
                   expect(t.title).toBe("x")
                 }
               }
-              repository Tasks for Task { }
             }
           }
         }
@@ -355,7 +353,7 @@ describe("validation", () => {
       // validation as an unknown builder type.
       const { errors } = await parse(`
         system S {
-          subdomain M { context C with scaffoldHandlers { aggregate Order { name: string } repository Orders for Order {} } }
+          subdomain M { context C with scaffoldHandlers { aggregate Order { name: string } } }
           ui WebApp { page P { route: "/p"  body: scaffoldList { of: Order } } }
         }
       `);
@@ -563,7 +561,6 @@ describe("validation", () => {
           subdomain Sales {
             context Orders {
               aggregate Order { x: int }
-              repository Orders for Order { }
             }
           }
           ui WebApp with scaffold(subdomains: [Order]) {
@@ -583,7 +580,7 @@ describe("validation", () => {
       // silently.  Outcome is the same number of pages either way.
       const { errors, model } = await parse(`
         system S {
-          subdomain Sales { context Orders { aggregate Order { x: int } repository Orders for Order { } } }
+          subdomain Sales { context Orders { aggregate Order { x: int } } }
           ui WebApp with scaffold(aggregates: [Order, Order]) {
           }
         }
@@ -612,7 +609,6 @@ describe("validation", () => {
           subdomain Sales {
             context Orders {
               aggregate Order { status: string }
-              repository Orders for Order { }
             }
           }
           ui WebApp with scaffold(subdomains: [Sales], aggregates: [Order]) {
@@ -816,7 +812,6 @@ describe("validation", () => {
           subdomain M {
             context C with scaffoldHandlers {
               aggregate Order { x: int }
-              repository Orders for Order { }
               workflow closeAll { create() { } }
             }
           }
@@ -1250,7 +1245,6 @@ describe("validation", () => {
       const { errors } = await parse(`
         context T {
           aggregate Customer { name: string  derived display: string = name }
-          repository Customers for Customer { }
           criterion CustomersByName(n: string) of Customer = this.name == n
         }
       `);
@@ -1264,7 +1258,6 @@ describe("validation", () => {
       const { errors } = await parse(`
         context T {
           aggregate Order { total: int }
-          repository Orders for Order { }
           event PaymentReceived { order: Order id, amount: int }
           workflow Fulfillment {
             create(paid: PaymentReceived) by paid.order { let a = paid.amount }
@@ -1278,7 +1271,6 @@ describe("validation", () => {
       const { errors } = await parse(`
         context T {
           aggregate Order { total: int }
-          repository Orders for Order { }
           command SettleOrder { order: Order id, note: string }
           workflow Fulfillment {
             create(c: SettleOrder) { let n = c.note }
@@ -1459,7 +1451,7 @@ describe("validation", () => {
           storage pg { type: postgres }
           storage r { type: redis }
           resource cState { for: C, kind: state, use: pg }
-          resource cCache { for: C, kind: cache, use: r, ttl: 60 }
+          resource cCache { for: C, kind: cache, use: r, ttl: 1m }
         }
       `);
       expect(errors.filter((e) => /dataSource/.test(e))).toEqual([]);
@@ -1470,29 +1462,11 @@ describe("validation", () => {
         system S {
           subdomain M { context C with scaffoldHandlers { aggregate A { x: int } } }
           storage pg { type: postgres }
-          resource cState { for: C, kind: state, use: pg, ttl: 60 }
+          resource cState { for: C, kind: state, use: pg, ttl: 1m }
         }
       `);
       expect(
         errors.some((e) => /resource 'cState': 'ttl' is only meaningful on kind: cache/.test(e)),
-        errors.join("\n"),
-      ).toBe(true);
-    });
-
-    it("rejects 'every' and 'retain' on kind: state", async () => {
-      const { errors } = await parse(`
-        system S {
-          subdomain M { context C with scaffoldHandlers { aggregate A { x: int } } }
-          storage pg { type: postgres }
-          resource cState { for: C, kind: state, use: pg, every: 100, retain: 5 }
-        }
-      `);
-      expect(
-        errors.some((e) => /'every' is a snapshot-policy knob/.test(e)),
-        errors.join("\n"),
-      ).toBe(true);
-      expect(
-        errors.some((e) => /'retain' is a snapshot-policy knob/.test(e)),
         errors.join("\n"),
       ).toBe(true);
     });
@@ -1549,19 +1523,6 @@ describe("validation", () => {
         errors.some((e) => /'isolationLevel' is not meaningful on kind: cache/.test(e)),
         errors.join("\n"),
       ).toBe(true);
-    });
-
-    it("accepts 'every' / 'retain' on kind: eventLog", async () => {
-      const { errors } = await parse(`
-        system S {
-          subdomain M { context C with scaffoldHandlers {
-            aggregate A persistedAs: eventLog { x: int }
-          } }
-          storage pg { type: postgres }
-          resource cLog { for: C, kind: eventLog, use: pg, every: 100, retain: 5 }
-        }
-      `);
-      expect(errors.filter((e) => /dataSource/.test(e))).toEqual([]);
     });
 
     it("rejects duplicate resource names within a system", async () => {
@@ -1689,9 +1650,8 @@ describe("Loom IR validation (post-lowering)", async () => {
           contains lines: OrderLine[]
           entity OrderLine { qty: int }
         }
-        repository Orders for Order { }
         criterion OrdersBig of Order = this.lines.count > 0
-        workflow w { create(x: string) { if let o = Orders.find(OrdersBig) { } } }
+        workflow w { create(x: string) { if let o = Order.find(OrdersBig) { } } }
       }
     `);
     const diags = validateLoomModel(loom);
@@ -1714,9 +1674,8 @@ describe("Loom IR validation (post-lowering)", async () => {
           contains lines: OrderLine[]
           entity OrderLine { qty: int }
         }
-        repository Orders for Order { }
         criterion OrdersAnyBig of Order = this.lines.any(l => l.qty > 5)
-        workflow w { create(x: string) { if let o = Orders.find(OrdersAnyBig) { } } }
+        workflow w { create(x: string) { if let o = Order.find(OrdersAnyBig) { } } }
       }
     `);
     const diags = validateLoomModel(loom);
@@ -1734,7 +1693,6 @@ describe("Loom IR validation (post-lowering)", async () => {
           customerId: string
           status: OrderStatus
         }
-        repository Orders for Order { }
         criterion OrdersActiveForCustomer(c: string) of Order = this.customerId == c && this.status == Open
       }
     `);
@@ -1905,9 +1863,8 @@ describe("Loom IR validation (post-lowering)", async () => {
     const loom = await loomFrom(`
       context T {
         aggregate Task { name: string  derived display: string = name }
-        repository Tasks for Task { }
         criterion TasksByUnknown(p: string) of Task = this.unknownField == p
-        workflow w { create(x: string) { if let t = Tasks.find(TasksByUnknown(x)) { } } }
+        workflow w { create(x: string) { if let t = Task.find(TasksByUnknown(x)) { } } }
       }
     `);
     const diags = validateLoomModel(loom);
@@ -1924,9 +1881,8 @@ describe("Loom IR validation (post-lowering)", async () => {
     const loom = await loomFrom(`
       context T {
         aggregate Task { name: string, alt: string  derived display: string = name }
-        repository Tasks for Task { }
         criterion TasksBoth of Task = this.name == this.alt
-        workflow w { create(x: string) { if let t = Tasks.find(TasksBoth) { } } }
+        workflow w { create(x: string) { if let t = Task.find(TasksBoth) { } } }
       }
     `);
     const diags = validateLoomModel(loom);
@@ -1984,13 +1940,11 @@ describe("Loom IR validation (post-lowering)", async () => {
           status: OrderStatus
           placedAt: datetime
         }
-        repository Customers for Customer { }
-        repository Orders for Order { }
         event OrderPlaced { order: Order id, at: datetime }
         workflow placeOrder {
       create(customerId: Customer id, amount: decimal, placedAt: datetime) {
           precondition amount > 0
-          let customer = Customers.get(customerId)
+          let customer = Customer.get(customerId)
           customer.deductCredit(amount)
           let order = Order.create(
             customerId: customerId,
@@ -2018,11 +1972,10 @@ describe("Loom IR validation (post-lowering)", async () => {
             creditLimit := creditLimit + amount
           }
         }
-        repository Customers for Customer { }
         workflow topUp transactional {
       create(customerId: Customer id, amount: decimal) {
           precondition amount > 0
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.addCredit(amount)
         }
     }
@@ -2040,10 +1993,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           derived display: string = name
           private operation hush() { }
         }
-        repository Customers for Customer { }
         workflow w {
       create(customerId: Customer id) {
-          let c = Customers.get(id)
+          let c = Customer.get(id)
           c.hush()
         }
     }
@@ -2064,10 +2016,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           derived display: string = name
           operation confirm() extern { precondition name.length > 0 }
         }
-        repository Customers for Customer { }
         workflow w {
       create(customerId: Customer id) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.confirm()
         }
     }
@@ -2086,10 +2037,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           creditLimit: decimal
           operation deduct(amount: decimal) extern { precondition amount > 0 }
         }
-        repository Customers for Customer { }
         workflow w {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customers.get(customerId)
+          let c = Customer.get(customerId)
           c.deduct(amount)
         }
     }
@@ -2103,7 +2053,6 @@ describe("Loom IR validation (post-lowering)", async () => {
     const loom = await loomFrom(`
       context T {
         aggregate Customer { name: string  derived display: string = name }
-        repository Customers for Customer { }
         workflow w {
       create(customerId: Customer id) {
           let c = Customers.byMagic(id)
@@ -2130,7 +2079,6 @@ describe("Loom IR validation (post-lowering)", async () => {
           derived display: string = name
           email: string
         }
-        repository Customers for Customer { }
         workflow makeOne {
       create(name: string) {
           let c = Customer.create(name: name)
@@ -2157,7 +2105,6 @@ describe("Loom IR validation (post-lowering)", async () => {
           derived display: string = subject
           openedAt: datetime managed
         }
-        repository Tickets for Ticket { }
         workflow open {
           create(subject: string) {
             let t = Ticket.create(subject: subject)
@@ -2180,7 +2127,6 @@ describe("Loom IR validation (post-lowering)", async () => {
           derived display: string = subject
           openedAt: datetime managed
         }
-        repository Tickets for Ticket { }
         workflow open {
           create(subject: string) {
             let t = Ticket.create(subject: subject, openedAt: "2026-01-01T00:00:00Z")
@@ -2203,10 +2149,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           derived display: string = name
           tier: string
         }
-        repository Customers for Customer
         workflow w {
       create(tier: string) {
-          let cs = Customers.all()
+          let cs = Customer.all()
         }
     }
       }
@@ -2226,7 +2171,6 @@ describe("Loom IR validation (post-lowering)", async () => {
     const loom = await loomFrom(`
       context T {
         aggregate Customer { name: string  derived display: string = name }
-        repository Customers for Customer { }
         workflow w {
       create(customerId: Customer id) {
           emit Nope { x: id }
@@ -2254,10 +2198,9 @@ describe("Loom IR validation (post-lowering)", async () => {
               creditLimit := creditLimit + amount
             }
           }
-          repository Customers for Customer { }
           workflow w transactional(${level}) {
       create(customerId: Customer id, amount: decimal) {
-            let c = Customers.get(customerId)
+            let c = Customer.get(customerId)
             c.addCredit(amount)
           }
     }
@@ -2277,10 +2220,9 @@ describe("Loom IR validation (post-lowering)", async () => {
           name: string
           derived display: string = name
         }
-        repository Customers for Customer { }
         workflow w {
       create(customerId: Customer id) {
-          let c = Customers.get(id)
+          let c = Customer.get(id)
           c.name := "X"
         }
     }
@@ -2309,7 +2251,6 @@ describe("Loom IR validation (post-lowering)", async () => {
             status := "cancelled"
           }
         }
-        repository Orders for Order { }
       }
     `);
     expect(errors.some((e) => /'requires' must be of type 'bool'/.test(e))).toBe(true);
@@ -2332,7 +2273,6 @@ describe("Loom IR validation (post-lowering)", async () => {
                 status := "cancelled"
               }
             }
-            repository Orders for Order { }
           }
         }
       }
@@ -2357,7 +2297,6 @@ describe("Loom IR validation (post-lowering)", async () => {
               customerId: string
               status: string
             }
-            repository Orders for Order { }
           }
         }
         storage pg { type: postgres }
@@ -2376,7 +2315,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("rejects auth: required when the system has no user block", async () => {
     const loom = await loomFrom(`
       system Acme {
-        subdomain M { context T with scaffoldHandlers { aggregate Order { x: int } repository Orders for Order { } } }
+        subdomain M { context T with scaffoldHandlers { aggregate Order { x: int } } }
         deployable api { platform: dotnet, contexts: [T], port: 8080, auth: required   serves: none
 }
       }
@@ -2401,7 +2340,7 @@ describe("Loom IR validation (post-lowering)", async () => {
           id: string
           id: int
         }
-        subdomain M { context T with scaffoldHandlers { aggregate Order { x: int } repository Orders for Order { } } }
+        subdomain M { context T with scaffoldHandlers { aggregate Order { x: int } } }
       }
     `);
     const diags = validateLoomModel(loom);
@@ -2424,7 +2363,6 @@ describe("Loom IR validation (post-lowering)", async () => {
               status: string
               invariant currentUser.role == "admin"
             }
-            repository Orders for Order { }
           }
         }
       }
@@ -2450,7 +2388,6 @@ describe("Loom IR validation (post-lowering)", async () => {
               x: string
               derived label: string = currentUser.id
             }
-            repository Orders for Order { }
           }
         }
       }
@@ -2479,7 +2416,6 @@ describe("Loom IR validation (post-lowering)", async () => {
                 status := "cancelled"
               }
             }
-            repository Orders for Order { }
           }
         }
       }
@@ -2495,10 +2431,9 @@ describe("Loom IR validation (post-lowering)", async () => {
         subdomain M {
           context T with scaffoldHandlers {
             aggregate Order { customerId: string }
-            repository Orders for Order
             criterion Mine of Order = customerId == currentUser.id
             queryHandler GetMine(): Order {
-              if let x = Orders.find(Mine) { return x } else { notFound "not_found" }
+              if let x = Order.find(Mine) { return x } else { notFound "not_found" }
             }
           }
         }
@@ -2525,7 +2460,6 @@ describe("Loom IR validation (post-lowering)", async () => {
                 status := "cancelled"
               }
             }
-            repository Orders for Order { }
           }
         }
       }
@@ -2564,7 +2498,6 @@ describe("Loom IR validation (post-lowering)", async () => {
                 status := "cancelled"
               }
             }
-            repository Orders for Order { }
           }
         }
       }
@@ -2590,7 +2523,6 @@ describe("Loom IR validation (post-lowering)", async () => {
           }
           context T {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
       }
@@ -2622,7 +2554,6 @@ describe("Loom IR validation (post-lowering)", async () => {
                 status := "cancelled"
               }
             }
-            repository Orders for Order { }
           }
         }
       }
@@ -2794,32 +2725,7 @@ describe("Loom IR validation (post-lowering)", async () => {
     ).toBe(true);
   });
 
-  it("warns on kind: snapshot binding when no aggregate is eventSourced", async () => {
-    const loom = await loomFrom(`
-      system S {
-        subdomain M { context C with scaffoldHandlers { aggregate A { x: int } } }
-        storage pg { type: postgres }
-        resource cState { for: C, kind: state, use: pg }
-        resource cSnap  { for: C, kind: snapshot, use: pg }
-        deployable api {
-          platform: node, contexts: [C],
-          dataSources: [cState, cSnap], port: 3000
-          serves: none
-}
-      }
-    `);
-    const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");
-    expect(
-      warnings.some(
-        (d) =>
-          /lists resource 'cSnap' \(kind: snapshot\)/.test(d.message) &&
-          /no aggregate is persistedAs: eventLog/.test(d.message),
-      ),
-      JSON.stringify(warnings),
-    ).toBe(true);
-  });
-
-  it("does NOT warn on kind: cache or kind: replica when an aggregate exists", async () => {
+  it("does NOT warn on kind: cache when an aggregate exists", async () => {
     const loom = await loomFrom(`
       system S {
         subdomain M { context C with scaffoldHandlers { aggregate A { x: int } } }
@@ -2827,12 +2733,10 @@ describe("Loom IR validation (post-lowering)", async () => {
         storage r  { type: redis }
         resource cState   { for: C, kind: state, use: pg }
         resource cCache   { for: C, kind: cache, use: r }
-        resource cReplica { for: C, kind: replica, use: pg }
         deployable api {
           platform: node, contexts: [C],
-          dataSources: [cState, cCache, cReplica], port: 3000
-          serves: none
-}
+          dataSources: [cState, cCache], port: 3000, serves: none
+        }
       }
     `);
     const warnings = validateLoomModel(loom).filter((d) => d.severity === "warning");
@@ -2884,7 +2788,7 @@ describe("Loom IR validation (post-lowering)", async () => {
         storage pg { type: postgres }
         storage r  { type: redis }
         resource cState { for: C, kind: state, use: pg }
-        resource cCache { for: C, kind: cache, use: r, ttl: 60 }
+        resource cCache { for: C, kind: cache, use: r, ttl: 1m }
         deployable api {
           platform: node, contexts: [C],
           dataSources: [cState, cCache], port: 3000
@@ -2894,32 +2798,6 @@ describe("Loom IR validation (post-lowering)", async () => {
     `);
     const errors = validateLoomModel(loom).filter((d) => d.code === "loom.target-unsupported");
     expect(errors, JSON.stringify(errors)).toEqual([]);
-  });
-
-  it("refuses 'every' and 'retain' on a kind: eventLog dataSource", async () => {
-    const loom = await loomFrom(`
-      system S {
-        subdomain M { context C with scaffoldHandlers {
-          aggregate A persistedAs: eventLog { x: int }
-        } }
-        storage pg { type: postgres }
-        resource cLog { for: C, kind: eventLog, use: pg, every: 100, retain: 5 }
-        deployable api {
-          platform: node, contexts: [C],
-          dataSources: [cLog], port: 3000
-          serves: none
-}
-      }
-    `);
-    const errors = validateLoomModel(loom).filter((d) => d.code === "loom.target-unsupported");
-    expect(
-      errors.some((d) => /resource 'cLog' \(sets `every:`/.test(d.message)),
-      JSON.stringify(errors),
-    ).toBe(true);
-    expect(
-      errors.some((d) => /resource 'cLog' \(sets `retain:`/.test(d.message)),
-      JSON.stringify(errors),
-    ).toBe(true);
   });
 
   it("does NOT warn when 'isolationLevel' is set on a kind: state resource (now wired through resolveWorkflowIsolation)", async () => {
@@ -2998,7 +2876,6 @@ describe("Loom IR validation (post-lowering)", async () => {
             email: string
             invariant email.matches("^[^@]+@.+$")
           }
-          repository As for A { }
         }
       `);
       expect(errors).toEqual([]);
@@ -3012,7 +2889,6 @@ describe("Loom IR validation (post-lowering)", async () => {
             pattern: string
             invariant email.matches(pattern)
           }
-          repository As for A { }
         }
       `);
       expect(errors.some((e) => /'matches' argument must be a string literal/.test(e))).toBe(true);
@@ -3025,7 +2901,6 @@ describe("Loom IR validation (post-lowering)", async () => {
             email: string
             invariant email.matches("[invalid")
           }
-          repository As for A { }
         }
       `);
       expect(errors.some((e) => /not a valid regular expression/.test(e))).toBe(true);
@@ -3038,7 +2913,6 @@ describe("Loom IR validation (post-lowering)", async () => {
             email: string check email.length <= 120
             derived display: string = email
           }
-          repository As for A { }
         }
       `);
       expect(errors).toEqual([]);
@@ -3050,7 +2924,6 @@ describe("Loom IR validation (post-lowering)", async () => {
           aggregate A {
             n: int check n + 1
           }
-          repository As for A { }
         }
       `);
       expect(errors.some((e) => /Property check on 'n'/.test(e) && /bool/.test(e))).toBe(true);
@@ -3063,7 +2936,6 @@ describe("Loom IR validation (post-lowering)", async () => {
             email: string
             private invariant email.matches("^[^@]+@.+$")
           }
-          repository As for A { }
         }
       `);
       expect(errors).toEqual([]);

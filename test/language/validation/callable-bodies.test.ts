@@ -18,7 +18,6 @@ system Demo {
         balance: int
         ${members}
       }
-      repository Accounts for Account { }
       ${contextMembers}
     }
   }
@@ -77,7 +76,7 @@ describe("callable returns", () => {
     const guard = `
        criterion Rich(n: int) of Account = this.balance > n
        queryHandler q(n: int): Account {
-         if let a = Accounts.find(Rich(n)) {
+         if let a = Account.find(Rich(n)) {
            return a
          } else {
            notFound
@@ -99,7 +98,7 @@ describe("callable returns", () => {
     const busy = `
        criterion Rich(n: int) of Account = this.balance > n
        queryHandler q(n: int): Account {
-         if let a = Accounts.find(Rich(n)) {
+         if let a = Account.find(Rich(n)) {
            let m = n
            return a
          } else {
@@ -120,17 +119,17 @@ describe("callable returns", () => {
       "",
       `response AccountResponse { balance: int }
        queryHandler get(accountId: Account id): AccountResponse {
-         let a = Accounts.get(accountId)
+         let a = Account.get(accountId)
          return a
        }
-       queryHandler all(): AccountResponse[] { let r = Accounts.all()  return r }`,
+       queryHandler all(): AccountResponse[] { let r = Account.all()  return r }`,
     );
     expect(c).not.toContain(MISMATCH);
     // The model must reach validation for that to mean anything.
     const wrong = await codes(
       "",
       `queryHandler get(accountId: Account id): Snap {
-         let a = Accounts.get(accountId)
+         let a = Account.get(accountId)
          return a
        }`,
     );

@@ -19,7 +19,6 @@ system Shop {
         operation confirm() { code := "confirmed" }
         operation rename(to: string) { code := to }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

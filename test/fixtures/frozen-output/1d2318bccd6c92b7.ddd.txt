@@ -15,13 +15,12 @@ system WorkflowOpTwiceEmitting {
           return stock
         }
       }
-      repository Bins for Bin { }
 
       event Taken { bin: Bin id, n: int }
 
       workflow drain {
         create(b: Bin id) {
-          let x = Bins.get(b)
+          let x = Bin.get(b)
           let a = x.take(1)
           x.take(2)
           precondition a >= 0

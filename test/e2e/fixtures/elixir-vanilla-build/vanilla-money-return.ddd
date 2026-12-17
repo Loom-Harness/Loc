@@ -7,7 +7,6 @@ system MoneyReturn {
           return subtotal
         }
       }
-      repository Invoices for Invoice { }
     }
   }
   api BillingApi with scaffoldApi(of: Core)

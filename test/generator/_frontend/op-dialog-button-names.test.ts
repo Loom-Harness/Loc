@@ -34,7 +34,6 @@ system Shop {
         operation cancel(reason: string) { status := "cancelled" }
         operation close() { status := "closed" }
       }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }

@@ -77,10 +77,8 @@ subdomain People {
 
     // Row-level visibility: both scope the result to the requesting
     // user's tenant via `currentUser`.
-    repository Employees for Employee { }
     criterion EmployeesInMyTenant of Employee = tenantId == currentUser.tenantId
     criterion EmployeesByDepartment(departmentRef: Department id) of Employee = this.departmentRef == departmentRef
-    repository Departments for Department { }
     criterion DepartmentsInMyTenant of Department = tenantId == currentUser.tenantId
   }
 }

@@ -78,7 +78,6 @@ context Billing with scaffoldHandlers {
     invariant subtotalCannotBeNegative: subtotal >= 0
   }
 
-  repository Invoices for Invoice { }
 }
 }
 

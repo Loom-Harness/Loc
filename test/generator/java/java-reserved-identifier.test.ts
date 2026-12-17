@@ -81,10 +81,9 @@ system RW {
         }
         invariant do >= 0
       }
-      repository Tickets for Ticket
       criterion ByCase(case: string) of Ticket = this.case == case
       queryHandler ListByCase(case: string): Ticket paged {
-        let r = Tickets.all(ByCase(case))
+        let r = Ticket.all(ByCase(case))
         return r
       }
     }

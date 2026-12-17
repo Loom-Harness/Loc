@@ -106,7 +106,6 @@ system PartRulesPrivateOp {
           expect(inv.total).toBe(10)
         }
       }
-      repository InvoiceRepo for Invoice { }
     }
   }
 

@@ -27,7 +27,6 @@ system Demo {
     context C with scaffoldHandlers {
       valueObject Cost { amount: decimal  currency: string }
       aggregate Customer { name: string }
-      repository Customers for Customer { }
     }
   }
   api A with scaffoldApi(of: S)

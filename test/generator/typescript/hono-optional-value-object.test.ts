@@ -51,7 +51,6 @@ system PS {
         code: string
         billing: Address?
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)
@@ -80,7 +79,6 @@ system PD {
         home: Addr
         office: Addr?
       }
-      repository Persons for Person { }
     }
   }
   api A with scaffoldApi(of: D)

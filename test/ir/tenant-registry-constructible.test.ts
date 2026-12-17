@@ -32,11 +32,9 @@ system Billder {
   subdomain Billing {
     context Invoicing {
       aggregate Invoice with tenantOwned { number: string  amountDue: decimal }
-      repository Invoices for Invoice { }
     }
     context Accounts {
       ${registry}
-      repository Organizations for Organization { }
 ${extra}
     }
   }

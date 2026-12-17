@@ -21,7 +21,6 @@ system ExternSys {
         operation flag(score: int) extern { precondition score >= 0 }
         operation cancel() { precondition isMutable()  status := OrderStatus.Cancelled }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

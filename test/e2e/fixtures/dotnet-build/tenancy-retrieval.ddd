@@ -17,7 +17,6 @@ system DotnetTenancyRetrieval {
         tenantId: string
         balance: int
       }
-      repository Accounts for Account { }
 
       // The criterion body reads the principal (tenancy scoping).
       criterion MyTenant of Account = tenantId == currentUser.tenantId

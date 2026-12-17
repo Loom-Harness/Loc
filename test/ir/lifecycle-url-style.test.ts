@@ -64,7 +64,6 @@ system S {
         status:  string
 ${members}
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)${apiBody}
@@ -165,7 +164,6 @@ describe("urlStyle — conflict validation", () => {
         subdomain Sales {
           context Sales with scaffoldHandlers {
             aggregate Order { status: string }
-            repository Orders for Order { }
           }
         }
         api SalesApi with scaffoldApi(of: Sales) { urlStyle: resource }
@@ -181,7 +179,6 @@ describe("urlStyle — conflict validation", () => {
         subdomain Sales {
           context Sales with scaffoldHandlers {
             aggregate Order { status: string }
-            repository Orders for Order { }
           }
         }
         api SalesApi with scaffoldApi(of: Sales) { urlStyle: resource }

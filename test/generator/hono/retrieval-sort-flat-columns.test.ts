@@ -10,7 +10,6 @@ system S {
   subdomain B { context Billing {
     valueObject Addr { city: string  zip: string }
     aggregate Invoice with crudish { total: Money  addr: Addr }
-    repository Invoices for Invoice
     criterion Any() of Invoice = true
     retrieval Biggest() of Invoice { where Any()  sort: [total desc, addr.city asc] }
     retrieval ByCurrency() of Invoice { where Any()  sort: [total.currency asc, total.amount desc] }

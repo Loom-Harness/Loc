@@ -54,8 +54,6 @@ system MacroShop {
         create(label: string) { label := label }
       }
 
-      repository Products for Product { }
-      repository Items for Item { }
     }
   }
 

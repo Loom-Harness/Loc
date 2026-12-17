@@ -21,7 +21,6 @@ system Ledgerfront {
           total := 42
         }
       }
-      repository Invoices for Invoice { }
     }
   }
 

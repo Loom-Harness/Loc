@@ -155,7 +155,6 @@ const SCAFFOLD: Case = {
             sellable: bool
             derived display: string = name
           }
-          repository Products for Product { }
         }
       }
       api SalesApi with scaffoldApi(of: Sales)
@@ -271,7 +270,6 @@ const GRID: Case = {
           sequence: int
           spend: money
         }
-        repository Customers for Customer { }
       } }
       api SalesApi with scaffoldApi(of: Sales)
       ui WebApp {

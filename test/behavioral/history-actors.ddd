@@ -38,8 +38,6 @@ system HistoryActors {
       aggregate Account audited with tenantOwned, crudish { label: string }
       aggregate AccessRecord with tenantOwned, accessRecord { }
 
-      repository Accounts for Account { }
-      repository AccessRecords for AccessRecord { }
 
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "A1" }

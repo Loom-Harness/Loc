@@ -20,7 +20,6 @@ system SourceMapDemo {
         customerName: string
         operation confirm() { }
       }
-      repository Orders for Order { }
     }
   }
 

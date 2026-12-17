@@ -75,10 +75,9 @@ describe("validation — scalar intrinsic calls", () => {
     const src = `
       context C {
         aggregate Product with crudish { name: string }
-        repository Products for Product { }
         criterion ProductsBad(q: string) of Product = this.name.substring(0, 3) == q
         queryHandler ListBad(q: string): Product[] {
-          let r = Products.all(ProductsBad(q))
+          let r = Product.all(ProductsBad(q))
           return r
         }
       }
@@ -160,7 +159,6 @@ describe("validation — scalar intrinsic calls", () => {
     const src = `
       context C {
         aggregate Product { qty: int amount: decimal }
-        repository Products for Product { }
         criterion ProductsQ1(n: int) of Product = this.qty.abs() > n
         criterion ProductsQ2(a: decimal) of Product = this.amount.round(2) == a
         criterion ProductsQ3(a: decimal) of Product = this.amount.min(a) == a
@@ -256,7 +254,6 @@ describe("validation — scalar intrinsic calls", () => {
     const src = `
       context C {
         aggregate Product { name: string }
-        repository Products for Product { }
         criterion ProductsByName(q: string) of Product = this.name.trim().toLower() == q
       }
     `;

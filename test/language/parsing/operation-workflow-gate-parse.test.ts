@@ -69,7 +69,6 @@ const wrap = (body: string) => `system Sys {
         subject: string  open: bool
         ${body}
       }
-      repository Tickets for Ticket { }
       workflow Triage {
         create open(subject: string) requires currentUser.role == "admin" {
           precondition subject.length > 0
@@ -123,7 +122,6 @@ describe("operation / workflow requires gate parsing", () => {
   system S { user { role: string } }
   context Sales {
     aggregate Ticket { open: bool }
-    repository Tickets for Ticket { }
     workflow Escalation requires currentUser.role == "supervisor" {
       ticket: Ticket id
       stage: string
@@ -151,7 +149,6 @@ describe("operation / workflow requires gate parsing", () => {
     const { errors: reErrors } = await parseString(`system S { user { role: string } }
   context Sales {
     aggregate Ticket { open: bool }
-    repository Tickets for Ticket { }
 ${printed}
   }`);
     expect(reErrors).toEqual([]);

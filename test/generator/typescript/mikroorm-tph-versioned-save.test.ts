@@ -35,12 +35,11 @@ const TPH = SRC(`
       abstract aggregate Vehicle inheritanceUsing: sharedTable with versioned { name: string }
       aggregate Car extends Vehicle with crudish, versioned { doors: int }
       aggregate Truck extends Vehicle with crudish, versioned { payloadKg: int }
-      repository Cars for Car { }
-      repository Trucks for Truck { }`);
+     `);
 
 const PLAIN = SRC(`
       aggregate Bike with crudish, versioned { name: string }
-      repository Bikes for Bike { }`);
+     `);
 
 async function repo(src: string, agg: string): Promise<string> {
   const all = await generateSystemFiles(src);

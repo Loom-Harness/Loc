@@ -46,7 +46,6 @@ system ProjectionImplicitSub {
           emit OrderShipped { orderRef: id, at: now() }
         }
       }
-      repository Orders for Order { }
 
       event OrderPlaced  { orderRef: Order id, at: datetime }
       event OrderShipped { orderRef: Order id, at: datetime }

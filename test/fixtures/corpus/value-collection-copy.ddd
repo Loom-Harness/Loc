@@ -22,19 +22,18 @@ system ValueCollectionCopy {
           rules := other
         }
       }
-      repository RuleSets for RuleSet { }
 
       workflow draftNext transactional {
         create(source: RuleSet id): RuleSet id {
-          let src = RuleSets.get(source)
+          let src = RuleSet.get(source)
           let next = RuleSet.create(name: "next", rules: src.rules)
           return next.id
         }
       }
       workflow adoptFrom transactional {
         create(target: RuleSet id, source: RuleSet id) {
-          let t = RuleSets.get(target)
-          let src = RuleSets.get(source)
+          let t = RuleSet.get(target)
+          let src = RuleSet.get(source)
           t.adopt(src.rules)
         }
       }

@@ -16,8 +16,6 @@ system S {
         billed: money
         placedAt: datetime
       }
-      repository Customers for Customer { }
-      repository Orders for Order { }
 
       event OrderPlaced { orderRef: Order id, units: int, at: datetime }
 

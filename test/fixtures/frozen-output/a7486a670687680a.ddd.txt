@@ -30,7 +30,6 @@ system ServiceDecimalChain {
           premium := Rating.premium(base, usage, level)
         }
       }
-      repository Policies for Policy { }
     }
   }
 

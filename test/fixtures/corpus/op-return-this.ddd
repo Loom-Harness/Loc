@@ -45,7 +45,6 @@ system OpReturnThis {
           return this
         }
       }
-      repository Accounts for Account
     }
   }
   api BankApi with scaffoldApi(of: Banking) {

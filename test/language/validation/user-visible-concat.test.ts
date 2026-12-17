@@ -15,7 +15,6 @@ async function diagsFor(body: string): Promise<{ code?: string | number; severit
       subdomain M {
         context C with scaffoldHandlers {
           aggregate Order with crudish { customerId: string }
-          repository Orders for Order { }
         }
       }
       api A with scaffoldApi(of: M)

@@ -87,7 +87,6 @@ system CollectionOpShapes {
 
       // Auto-`findAll` only — the derived fields above are what this fixture
       // is for, and they ride every read route.
-      repository Orders for Order { }
 
     }
   }

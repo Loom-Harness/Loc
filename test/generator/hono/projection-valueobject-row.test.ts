@@ -45,7 +45,6 @@ system V {
           }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id, st: Stamp, au: Audit }
       projection OrderBoard keyed by orderRef {
         orderRef: Order id
@@ -146,7 +145,6 @@ system N {
         customerId: string
         operation place() { emit OrderPlaced { orderRef: id, at: now() } }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id, at: datetime }
       projection Plain keyed by orderRef {
         orderRef: Order id

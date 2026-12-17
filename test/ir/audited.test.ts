@@ -55,7 +55,6 @@ system S {
         }
 ${extra}
       }
-      repository Carts for Cart
     }
   }
   storage pg { type: postgres }
@@ -140,7 +139,6 @@ system S {
         private operation recalc() { status := 0 }
         destroy { }
       }
-      repository Carts for Cart
     }
   }
   storage pg { type: postgres }
@@ -201,7 +199,6 @@ system S {
         label: string
         private operation recalc() { label := "x" }
       }
-      repository Carts for Cart { }
     }
   }
   storage pg { type: postgres }
@@ -324,7 +321,6 @@ system S {
         operation cancel(reason: int) audited { status := reason }
         operation touch(n: int) { status := n }
       }
-      repository Carts for Cart { }
       workflow buildCart {
         create(reason: int) {
           let cart = Cart.create(label: "seed", status: 0)
@@ -389,13 +385,11 @@ system S {
   subdomain M {
     context C with scaffoldHandlers {
       aggregate Order { customerId: string  status: string }
-      repository Orders for Order { }
       aggregate Shipment {
         orderRef: Order id
         status: string
         operation markTracked() audited { status := "Tracked" }
       }
-      repository Shipments for Shipment { }
       event OrderPlaced { order: Order id, at: datetime }
       event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, ShipmentRequested]  delivery: broadcast  retention: ephemeral }
@@ -406,7 +400,7 @@ system S {
           emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          let ship = Shipments.get(s.shipment)
+          let ship = Shipment.get(s.shipment)
           ship.markTracked()
         }
       }

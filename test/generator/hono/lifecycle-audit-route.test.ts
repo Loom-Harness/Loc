@@ -26,7 +26,6 @@ const SRC = `
           create(total: money) audited { total := total }
           destroy audited { }
         }
-        repository Invoices for Invoice { }
       }
     }
     storage primary { type: postgres }

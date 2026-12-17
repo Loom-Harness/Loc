@@ -40,7 +40,6 @@ context Accounts {
     apply(e: Withdrawn) { balance := balance - e.amount }
   }
 
-  repository Accounts for Account { }
 }
 `;
 
@@ -112,7 +111,7 @@ describe("Hono/Drizzle event-sourcing emission (persistedAs: eventLog)", () => {
     );
   });
 
-  it("does not emit a state-table repository helper for the event-sourced aggregate", async () => {
+  it("does not emit a state-table event-sourced aggregate", async () => {
     const repo = nodeFile(await generate(), "db/repositories/account-repository.ts")!;
     // No relational upsert / row projection — the event repo is append/fold only.
     expect(repo).not.toContain("toRow(");

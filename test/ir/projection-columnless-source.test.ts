@@ -65,7 +65,6 @@ system S {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       ${aggHeader}
-      repository Orders for Order { }
       ${projection}
     }
   }
@@ -185,7 +184,6 @@ system S {
     context Orders with scaffoldHandlers {
       abstract aggregate Payment inheritanceUsing: ownTable { amount: int }
       aggregate CardPayment extends Payment { last4: string }
-      repository Payments for Payment { }
       projection PayVolume {
         n: int
         revenue: int
@@ -219,8 +217,6 @@ system S {
     context Orders with scaffoldHandlers {
       aggregate Tenant with tenantRegistry, crudish { slug: string }
       aggregate Order shape: document, with tenantOwned, crudish { code: string  total: int }
-      repository Tenants for Tenant { }
-      repository Orders for Order { }
       projection OrderVolume {
         orders: int
         from Order as o
@@ -260,9 +256,6 @@ system S {
         operation place(t: int) { emit OrderPlaced { total: t } }
         apply(e: OrderPlaced) { total := e.total }
       }
-      repository Relationals for Relational { }
-      repository Docs for Doc { }
-      repository Streameds for Streamed { }
     }
   }
   api A with scaffoldApi(of: Sales)

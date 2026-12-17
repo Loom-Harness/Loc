@@ -28,18 +28,17 @@ system BypassShop {
         // bare capability-less filter — never bypassable, stays in @SQLRestriction.
         filter this.price > 0
       }
-      repository Products for Product
       criterion ProductsRecent of Product = this.name != ""
       criterion ProductsNormal of Product = this.name != ""
       criterion ProductsAllRows of Product = this.name != ""
       queryHandler Recent(): Product {
-        if let p = Products.find(ProductsRecent) ignoring softDeletable { return p } else { notFound }
+        if let p = Product.find(ProductsRecent) ignoring softDeletable { return p } else { notFound }
       }
       queryHandler AllRows(): Product {
-        if let p = Products.find(ProductsAllRows) ignoring * { return p } else { notFound }
+        if let p = Product.find(ProductsAllRows) ignoring * { return p } else { notFound }
       }
       queryHandler Normal(): Product {
-        if let p = Products.find(ProductsNormal) { return p } else { notFound }
+        if let p = Product.find(ProductsNormal) { return p } else { notFound }
       }
     }
   }

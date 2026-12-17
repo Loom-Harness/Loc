@@ -27,7 +27,6 @@ const sys = (members: string, extra = "") => `system S {
         ssn: string mask unless currentUser.role == "hr"
         ${members}
       }
-      repository Ps for P
       ${extra}
     }
   }
@@ -74,11 +73,11 @@ describe("visibility taint — read sinks", () => {
         "",
         `criterion BySsn(s: string) of P = this.ssn == s
       queryHandler GetBySsn(s: string): P {
-        if let p = Ps.find(BySsn(s)) { return p } else { notFound }
+        if let p = P.find(BySsn(s)) { return p } else { notFound }
       }
       criterion ByName(n: string) of P = this.name == n
       queryHandler GetByName(n: string): P {
-        if let p = Ps.find(ByName(n)) { return p } else { notFound }
+        if let p = P.find(ByName(n)) { return p } else { notFound }
       }`,
       ),
     );
@@ -95,7 +94,7 @@ describe("visibility taint — read sinks", () => {
         `criterion BySsn(s: string) of P = this.ssn == s
       workflow CheckSsn {
         create(s: string) {
-          let p = Ps.find(BySsn(s))
+          let p = P.find(BySsn(s))
         }
       }`,
       ),
@@ -112,7 +111,7 @@ describe("visibility taint — read sinks", () => {
         "",
         `criterion BySsn(s: string) of P = this.ssn == s
       domainService Lookup {
-        operation known(s: string): bool { return Ps.find(BySsn(s)) != null }
+        operation known(s: string): bool { return P.find(BySsn(s)) != null }
       }
       queryHandler Known(s: string): bool {
         let k = Lookup.known(s)
@@ -130,7 +129,7 @@ describe("visibility taint — read sinks", () => {
         "",
         `criterion Both(s: string, n: decimal) of P = this.ssn == s && this.salary > n
       queryHandler GetBoth(s: string, n: decimal): P {
-        if let p = Ps.find(Both(s, n)) { return p } else { notFound }
+        if let p = P.find(Both(s, n)) { return p } else { notFound }
       }`,
       ),
     );
@@ -233,7 +232,6 @@ const sinkSys = (aggBody: string, ctxExtra = "") => `system S {
       ssn: string mask unless currentUser.role == "hr"
       ${aggBody}
     }
-    repository Ps for P
     ${ctxExtra}
   } }
   storage db { type: postgres }
@@ -284,7 +282,6 @@ system S {
       name: string
       operation ping(ssn: string) { emit Pinged { p: id, ssn: ssn } }
     }
-    repository Ps for P
     event Pinged { p: P id  ssn: string mask unless currentUser.role == "hr" }
     channel Out { carries: Pinged  delivery: queue  retention: work }
   } }
@@ -324,7 +321,6 @@ const partSys = (partBody: string, aggBody = "", ctxExtra = "") => `system S {
       }
       ${aggBody}
     }
-    repository Ts for T
     ${ctxExtra}
   } }
   storage db { type: postgres }
@@ -384,7 +380,7 @@ describe("visibility taint — contained part fields", () => {
         "",
         `criterion HasInternal() of T = this.comments.any(c => c.internal)
       queryHandler Flagged(): T {
-        if let t = Ts.find(HasInternal()) { return t } else { notFound }
+        if let t = T.find(HasInternal()) { return t } else { notFound }
       }`,
       ),
     );

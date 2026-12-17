@@ -34,18 +34,16 @@ system EsTenancy {
         apply(e: Shelved) { title := e.title }
       }
 
-      repository Ledgers for Ledger { }
-      repository Books for Book { }
       criterion ByOwner(o: string) of Ledger = this.owner == o
       criterion Titled(t: string) of Book = this.title == t
       // A criterion read over the folded streams — scoped by `_loadAll`.
       queryHandler ListByOwner(o: string): Ledger paged {
-        let r = Ledgers.all(ByOwner(o))
+        let r = Ledger.all(ByOwner(o))
         return r
       }
       // A widened single-row read — its synthesized find loads unscoped.
       queryHandler AnyTitled(t: string): Book? {
-        let b = Books.find(Titled(t)) ignoring tenantOwned
+        let b = Book.find(Titled(t)) ignoring tenantOwned
         return b
       }
     }
@@ -54,7 +52,6 @@ system EsTenancy {
         name: string
         implements tenantRegistry
       }
-      repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.role == "admin" }
     }

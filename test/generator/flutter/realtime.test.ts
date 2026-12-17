@@ -28,7 +28,6 @@ system RtFlutterShop {
   subdomain Shipping {
     context Fulfillment with scaffoldHandlers {
       aggregate Order { customerId: string  status: string  total: int }
-      repository Orders for Order { }
 
       event OrderPlaced { order: Order id, at: datetime }
 

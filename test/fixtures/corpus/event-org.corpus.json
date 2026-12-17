@@ -5,11 +5,11 @@
   "apiCaller": {
     "//": "The fixture's subject is the org a tenant event carries into its fold; the registry (`Org`) serves no rows the harness principal can read.",
     "uncalled": {
-      "createOrg": "tenantRegistryRow",
-      "getOrgById": "tenantRegistryRow",
-      "destroyOrg": "tenantRegistryRow",
-      "updateOrg": "tenantRegistryRow",
-      "allOrg": "tenantRegistryRow"
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
+      "route:GET /api/orgs": "tenantRegistryRow"
     }
   },
   "authzGate": {
@@ -23,6 +23,14 @@
     "getById GET /api/invoices/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/invoices/{id}": "sharedTenancyIdentity",
     "operation POST /api/invoices/{id}/update": "sharedTenancyIdentity",
-    "find GET /api/invoices": "sharedTenancyIdentity"
+    "find GET /api/invoices": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/invoices/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/invoices/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/invoices": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler POST /api/invoices/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity"
   }
 }

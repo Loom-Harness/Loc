@@ -30,7 +30,6 @@ system S {
         }
         apply(e: Filed) { total := e.amount }
       }
-      repository Ledgers for Ledger { }
     }
   }
   api A with scaffoldApi(of: M)

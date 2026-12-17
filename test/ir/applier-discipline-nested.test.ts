@@ -64,7 +64,6 @@ system Ledger {
       apply(e: Opened) { owner := e.owner  balance := 0 }
       apply(e: Deposited) { ${applierBody} }
     }
-    repository Accounts for Account { }
     event Opened { account: Account id, owner: string }
     event Deposited { account: Account id, amount: int }
   } }

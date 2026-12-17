@@ -102,7 +102,6 @@ describe("formatter primitives", () => {
         subdomain M {
           context C {
             aggregate Customer { name: string }
-            repository Customers for Customer { }
           }
         }
         ui WebApp {
@@ -148,7 +147,6 @@ describe("formatter primitives", () => {
               total: money
               derived display: string = label
             }
-            repository Invoices for Invoice { }
           }
         }
         api ShopApi with scaffoldApi(of: Core)
@@ -181,7 +179,6 @@ describe("formatter primitives", () => {
         subdomain M {
           context C {
             aggregate Customer { name: string }
-            repository Customers for Customer { }
           }
         }
         ui WebApp {

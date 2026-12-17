@@ -35,7 +35,6 @@ system Sales {
       // frontend in client mode.  A paged `all` (a plain relational
       // aggregate's) emits the server leg instead (already covered by
       // `vanilla-list-read-gate.ddd`).
-      repository Orders for Order
     }
   }
 

@@ -10,7 +10,6 @@
           address: Address
           stops: Stop[]
         }
-        repository Venues for Venue { }
       }
     }
     api CatalogApi with scaffoldApi(of: Sales)

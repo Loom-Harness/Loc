@@ -153,7 +153,7 @@ describe("e2e route contract — the rest of the verb table stays reachable", ()
   it("`all` resolves to the bare-collection list route", async () => {
     expect(
       await codesFor("Order with crudish", `let xs = api.orders.all()`, {
-        repo: "repository Orders for Order { }",
+        repo: "",
       }),
     ).toEqual([]);
   });
@@ -190,7 +190,6 @@ const uiSys = (orderDecl: string, body: string) => `
         derived display: string = code
         operation bump() { }
       }
-      repository Orders for Order { }
     } }
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }

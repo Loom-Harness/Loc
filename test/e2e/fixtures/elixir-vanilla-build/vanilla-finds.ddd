@@ -11,7 +11,6 @@ system Catalog {
         customerId: string
         total: int
       }
-      repository Orders for Order
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       criterion ByCustomer(customerId: string) of Order = this.customerId == customerId
       criterion Latest of Order = this.total >= 0

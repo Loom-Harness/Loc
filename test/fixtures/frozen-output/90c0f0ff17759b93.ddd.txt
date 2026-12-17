@@ -44,7 +44,6 @@ system AuditingSystem {
         }
         destroy { }
       }
-      repository Orders for Order { }
       criterion ByReference(reference: string) of Order = this.reference == reference
 
       // Per-command form: only `dispatch` is audited.  `retag` is deliberately
@@ -59,7 +58,6 @@ system AuditingSystem {
           code := code
         }
       }
-      repository Shipments for Shipment { }
       criterion ByCode(code: string) of Shipment = this.code == code
     }
   }

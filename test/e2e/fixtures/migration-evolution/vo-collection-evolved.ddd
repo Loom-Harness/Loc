@@ -21,7 +21,6 @@ system OrderEvo {
         note: string
         lines: LineVO[]
       }
-      repository Orders for Order { }
     }
   }
   api OrdApi with scaffoldApi(of: Ordering)

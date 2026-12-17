@@ -33,7 +33,6 @@ system S {
     context Orders with scaffoldHandlers {
       enum OrderStatus { Draft, Confirmed, Cancelled }
       aggregate Order { code: string  status: OrderStatus }
-      repository Orders for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)

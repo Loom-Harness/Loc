@@ -22,17 +22,16 @@ system PS {
       aggregate Order with softDeletable {
         total: int
       }
-      repository Orders for Order
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0
       workflow Sweep {
         create(x: int) {
-          let scoped = Orders.all(BigOrders()) ignoring softDeletable
-          let everything = Orders.all(BigOrders()) ignoring *
+          let scoped = Order.all(BigOrders()) ignoring softDeletable
+          let everything = Order.all(BigOrders()) ignoring *
           for o in scoped { }
           for o in everything { }
-          if let recent = Orders.find(OrdersRecent()) ignoring softDeletable { }
-          if let normal = Orders.find(OrdersNormal()) ignoring * { }
+          if let recent = Order.find(OrdersRecent()) ignoring softDeletable { }
+          if let normal = Order.find(OrdersNormal()) ignoring * { }
         }
       }
     }

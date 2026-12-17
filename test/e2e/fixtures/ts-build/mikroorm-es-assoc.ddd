@@ -15,8 +15,6 @@ system Roster {
         apply(e: Named) { name := e.name }
         apply(e: Recruited) { roster += e.player }
       }
-      repository Players for Player { }
-      repository Squads for Squad { }
       criterion SquadsByName(name: string) of Squad = this.name == name
     }
   }

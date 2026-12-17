@@ -39,7 +39,6 @@ describe("Table primitive", () => {
         subdomain Sales {
           context C with scaffoldHandlers {
             aggregate Order { customerId: string }
-            repository Orders for Order { }
           }
         }
         ui WebApp {
@@ -92,7 +91,6 @@ describe("Table primitive", () => {
         subdomain Sales {
           context C with scaffoldHandlers {
             aggregate Order { customerId: string }
-            repository Orders for Order { }
           }
         }
         ui WebApp {
@@ -124,7 +122,6 @@ describe("Table primitive", () => {
         subdomain Sales {
           context C with scaffoldHandlers {
             aggregate Order { status: string }
-            repository Orders for Order { }
           }
         }
         ui WebApp {
@@ -162,7 +159,6 @@ describe("Table primitive", () => {
         subdomain Sales {
           context C with scaffoldHandlers {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
         ui WebApp {
@@ -200,7 +196,6 @@ describe("Table primitive", () => {
         subdomain Sales {
           context C with scaffoldHandlers {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
         ui WebApp {

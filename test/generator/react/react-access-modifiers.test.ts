@@ -22,7 +22,6 @@ system Demo {
         version: int token
         adminNotes: string internal
       }
-      repository Accounts for Account { }
     }
   }
   ui Web {

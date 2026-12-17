@@ -25,7 +25,6 @@ system AnonymousRoutes {
       aggregate Notice with crudish {
         text: string
       }
-      repository Notices for Notice { }
       policy {
         read Notice requires true
         write Notice requires currentUser.role == "agent"

@@ -46,7 +46,6 @@ system TabArg {
   subdomain S {
     context Ops with scaffoldHandlers {
       aggregate Item { name: string }
-      repository Items for Item { }
     }
   }
   ui App {

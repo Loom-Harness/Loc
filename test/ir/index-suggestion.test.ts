@@ -33,7 +33,6 @@ const sys = (agg: string, repo: string, extra = "") => `
     subdomain Sales {
       context Ordering with scaffoldHandlers {
         ${agg}
-        repository Customers for Customer
         ${read(repo)}
       }
     }
@@ -76,7 +75,6 @@ describe("loom.index-suggestion", () => {
         subdomain Sales {
           context Ordering with scaffoldHandlers {
             aggregate Customer with crudish { email: string  status: string }
-            repository Customers for Customer { }
             criterion CustomersByStatus(status: string) of Customer = this.status == status
           }
         }
@@ -121,10 +119,9 @@ describe("loom.index-suggestion", () => {
           context Accounts with scaffoldHandlers {
             aggregate Org with crudish { name: string }
             aggregate Invoice with crudish, tenantOwned { number: string }
-            repository Invoices for Invoice
             criterion ForTenant(t: string) of Invoice = this.tenantId == t
             queryHandler ListForTenant(t: string): Invoice[] {
-              let r = Invoices.all(ForTenant(t))
+              let r = Invoice.all(ForTenant(t))
               return r
             }
             policy { write Org requires currentUser.isSystem }
@@ -159,7 +156,6 @@ const CATALOG = (members: string) => `
       context Catalog with scaffoldHandlers {
         enum Stock { Active, Retired }
         aggregate Product with crudish { sku: string  status: Stock  stockOnHand: int }
-        repository Products for Product
         ${members}
       }
     }
@@ -196,7 +192,6 @@ describe("loom.index-suggestion — over criteria and retrievals", () => {
         subdomain Sales {
           context Catalog with scaffoldHandlers {
             aggregate Product with crudish { sku: string  live: bool  unique (sku) }
-            repository Products for Product { }
             criterion BySku(s: string) of Product = sku == s && live
           }
         }

@@ -40,7 +40,6 @@ const FIXTURE = `system Mini {
         derived display: string = name
         invariant name.length > 0
       }
-      repository Orders for Order { }
       workflow placeOrder {
       create(customerName: string) {
         precondition customerName.length > 0
@@ -168,7 +167,6 @@ const wrapAgg = (aggBody: string) => `
       ${aggBody}
       entity OrderLine { qty: int }
     }
-    repository Orders for Order { }
   }`;
 
 describe("validate-expr-integrity — A4 collection-op correctness gates", () => {
@@ -202,7 +200,6 @@ const wrapReduction = (aggBody: string) => `
       ${aggBody}
       entity OrderLine { qty: int  active: bool }
     }
-    repository Orders for Order { }
   }`;
 
 describe("validate-expr-integrity — A4 reduction (min/max) comparable gate", () => {

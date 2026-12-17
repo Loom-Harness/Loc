@@ -22,7 +22,6 @@ async function codes(body: string, platform = "node"): Promise<string[]> {
 system S {
   subdomain D { context C {
     aggregate Order { total: int  status: string  operation place() { emit OrderPlaced { order: id, total: 1 } } }
-    repository Orders for Order { }
     event OrderPlaced { order: Order id  total: int }
     projection OrderTotals keyed by orderId {
       orderId: Order id

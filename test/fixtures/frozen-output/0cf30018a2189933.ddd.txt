@@ -11,8 +11,6 @@ system TphLines {
       abstract aggregate Party inheritanceUsing: sharedTable { name: string }
       aggregate Customer extends Party with crudish { lines: Line[] }
       aggregate Sponsor extends Party { rating: int }
-      repository Customers for Customer { }
-      repository Sponsors for Sponsor { }
     }
   }
   api PartiesApi with scaffoldApi(of: Registry)

@@ -13,15 +13,15 @@
   "apiCaller": {
     "//": "The fixture's subject is the create gate and the criterion read across contexts; the registry's routes and Pass's own reads and update are driven elsewhere.",
     "uncalled": {
-      "createOrg": "tenantRegistryRow",
-      "getOrgById": "tenantRegistryRow",
-      "destroyOrg": "tenantRegistryRow",
-      "updateOrg": "tenantRegistryRow",
-      "allOrg": "tenantRegistryRow",
       "route:DELETE /api/passes/{id}": "destroy",
       "route:GET /api/docs/{id}": "getById",
       "route:GET /api/docs": "autoFindAll",
-      "route:GET /api/passes": "autoFindAll"
+      "route:GET /api/passes": "autoFindAll",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow"
     }
   },
   "authzGate": {
@@ -45,6 +45,10 @@
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "getById GET /api/passes/{id}": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
-    "operation POST /api/passes/{id}/update": "sharedTenancyIdentity"
+    "operation POST /api/passes/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity"
   }
 }

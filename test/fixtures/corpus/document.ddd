@@ -18,12 +18,11 @@ system DocSys {
         }
         operation bump() { viewCount := viewCount + 1 }
       }
-      repository Articles for Article { }
       criterion ArticlesPopular(min: int) of Article = this.viewCount >= min
       // PAGED: a non-relational repository serves a criterion read through the
       // synthesised paged find; an unpaged `run` has no repository method there.
       queryHandler ListArticlesPopular(min: int): Article paged {
-        let r = Articles.all(ArticlesPopular(min))
+        let r = Article.all(ArticlesPopular(min))
         return r
       }
       // A capability `filter` on a document aggregate (the behavioural form
@@ -39,7 +38,6 @@ system DocSys {
         filter !this.archived
         operation shelve() { archived := true }
       }
-      repository Drafts for Draft { }
 
       // A value-object collection NESTED inside a value object.  A relational
       // aggregate refuses it (a value object flattens into scalar columns), but
@@ -54,10 +52,9 @@ system DocSys {
         rules: Rule[]
         box: RuleBox
       }
-      repository Policies for Policy { }
       criterion DraftsByTitle(t: string) of Draft = this.title == t
       queryHandler ListDraftsByTitle(t: string): Draft paged {
-        let r = Drafts.all(DraftsByTitle(t))
+        let r = Draft.all(DraftsByTitle(t))
         return r
       }
     }

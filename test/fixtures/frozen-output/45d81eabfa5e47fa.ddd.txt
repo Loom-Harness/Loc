@@ -9,7 +9,6 @@ system Track {
         batch: guid?
         operation retag(serial: guid) { this.serial := serial }
       }
-      repository Assets for Asset
     }
   }
   storage db { type: postgres }

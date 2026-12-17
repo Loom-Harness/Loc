@@ -94,7 +94,6 @@ system Probe {
           expect(w.code).toBe("a")
         }
       }
-      repository Ws for W { }
     }
   }
   api WorkApi with scaffoldApi(of: Ops)

@@ -23,7 +23,6 @@ system WhenSys {
 
         function canCancel(): bool = status != "Cancelled" && status != "Shipped"
       }
-      repository Orders for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: Orders)

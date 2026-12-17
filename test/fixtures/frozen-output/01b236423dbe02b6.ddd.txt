@@ -20,7 +20,6 @@ system Denials {
           status := "open"
         }
       }
-      repository Orders for Order { }
       criterion OrdersRecent of Order = this.total > 0
     }
   }

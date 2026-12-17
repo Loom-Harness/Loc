@@ -52,7 +52,6 @@ system DocCollectionRead {
           lines += OrderLine { sku: sku, qty: qty }
         }
       }
-      repository Orders for Order { }
     }
   }
   api ShopApi with scaffoldApi(of: Sales)

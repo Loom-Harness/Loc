@@ -61,7 +61,6 @@ describe("capability source surface roundtrips through structural printer", () =
           isDeleted: bool
           filter !this.isDeleted
         }
-        repository Orders for Order { }
       }
     `);
     expect(printed).toMatch(/filter !this\.isDeleted/);
@@ -75,7 +74,6 @@ describe("capability source surface roundtrips through structural printer", () =
           subject: string
           isDeleted: bool
         }
-        repository Orders for Order { }
       }
     `);
     expect(printed).toMatch(/filter !this\.isDeleted/);
@@ -91,7 +89,6 @@ describe("capability source surface roundtrips through structural printer", () =
             createdAt := now()
           }
         }
-        repository Orders for Order { }
       }
     `);
     expect(printed).toMatch(/stamp onCreate \{/);
@@ -105,8 +102,6 @@ describe("capability source surface roundtrips through structural printer", () =
           subject: string
         }
         aggregate User { name: string }
-        repository Orders for Order { }
-        repository Users for User { }
       }
     `);
     expect(printed).toMatch(/context Sales with auditable, softDeleteByDefault \{/);
@@ -124,7 +119,6 @@ describe("capability source surface roundtrips through structural printer", () =
           isDeleted: bool
           createdAt: datetime
         }
-        repository Orders for Order { }
       }
     `);
     // Compare AST shapes by counting member types.

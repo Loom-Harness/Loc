@@ -26,7 +26,6 @@ system Shop {
   subdomain S {
     context C with scaffoldHandlers {
       aggregate Product with crudish { name: string  qty: int }
-      repository Products for Product { }
     }
   }
   api ShopApi with scaffoldApi(of: S)
@@ -202,7 +201,6 @@ system Shop {
   subdomain S {
     context C with scaffoldHandlers {
       aggregate Product with crudish { name: string  qty: int }
-      repository Products for Product { }
     }
   }
   api ShopApi with scaffoldApi(of: S)

@@ -33,15 +33,12 @@ system P {
         create open(owner: string) { emit Opened { ledger: id, owner: owner } }
         apply(e: Opened) { owner := e.owner }
       }
-      repository Embs for Emb { }
-      repository Docs for Doc { }
-      repository Ledgers for Ledger { }
       criterion EmbsByOwner(owner: string) of Emb = this.owner == owner
       criterion DocsInRegion(region: string) of Doc = this.region == region
       criterion LedgersByOwner(owner: string) of Ledger = this.owner == owner
-      queryHandler ListEmbsByOwner(owner: string): Emb paged { let r = Embs.all(EmbsByOwner(owner))  return r }
-      queryHandler ListDocsInRegion(region: string): Doc paged { let r = Docs.all(DocsInRegion(region))  return r }
-      queryHandler ListLedgersByOwner(owner: string): Ledger paged { let r = Ledgers.all(LedgersByOwner(owner))  return r }
+      queryHandler ListEmbsByOwner(owner: string): Emb paged { let r = Emb.all(EmbsByOwner(owner))  return r }
+      queryHandler ListDocsInRegion(region: string): Doc paged { let r = Doc.all(DocsInRegion(region))  return r }
+      queryHandler ListLedgersByOwner(owner: string): Ledger paged { let r = Ledger.all(LedgersByOwner(owner))  return r }
     }
   }
   api A with scaffoldApi(of: S) {

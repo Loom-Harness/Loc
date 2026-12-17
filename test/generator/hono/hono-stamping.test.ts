@@ -30,7 +30,6 @@ const SRC = `system AcmeStamp {
         createdAt: datetime
         updatedAt: datetime
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)
@@ -56,7 +55,6 @@ const PRINCIPAL_SRC = `system PrincipalStamp {
         code: string
         createdBy: guid
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)
@@ -87,7 +85,6 @@ const CLAIM_SRC = `system TenantStamp {
         balance: int
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
     }
   }
   api A with scaffoldApi(of: D)
@@ -115,13 +112,11 @@ const MIXED_SRC = `system MixedStamp {
         title: string
         ownerRole: string managed
       }
-      repository Tickets for Ticket { }
     }
     context Journal with scaffoldHandlers {
       aggregate Note with crudish, auditable {
         body: string
       }
-      repository Notes for Note { }
     }
   }
   api A with scaffoldApi(of: D)
@@ -277,7 +272,6 @@ describe("Hono (node) generator — lifecycle stamps", () => {
               code := e.code
             }
           }
-          repository Orders for Order { }
         }
       }
       api A with scaffoldApi(of: D)

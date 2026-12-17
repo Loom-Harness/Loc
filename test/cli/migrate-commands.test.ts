@@ -33,7 +33,6 @@ const model = (fields: string) => `system S {
   subdomain Sales {
     context Sales with scaffoldHandlers {
       aggregate Order with crudish { ${fields} }
-      repository Orders for Order {}
     }
   }
   api SalesApi with scaffoldApi(of: Sales)
@@ -235,7 +234,7 @@ describe("ddd migrate rebase", () => {
         .replace(
           "  api SalesApi with scaffoldApi(of: Sales)",
           invoice
-            ? "  subdomain Billing { context Billing { aggregate Invoice with crudish { total: int } repository Invoices for Invoice {} } }\n  api SalesApi with scaffoldApi(of: Sales)"
+            ? "  subdomain Billing { context Billing { aggregate Invoice with crudish { total: int } } }\n  api SalesApi with scaffoldApi(of: Sales)"
             : "  api SalesApi with scaffoldApi(of: Sales)",
         )
         .replace(

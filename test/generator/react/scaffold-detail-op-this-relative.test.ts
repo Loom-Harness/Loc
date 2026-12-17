@@ -17,7 +17,6 @@ const SRC = (design = "") => `
           note:       string
           operation retag(memo: string = this.customerId) { note := memo }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -62,7 +61,6 @@ describe("scaffolded Detail op-modal this-relative seeding", () => {
               status: string
               operation flag(label: string = "urgent") { status := label }
             }
-            repository Orders for Order { }
           }
         }
         api SalesApi with scaffoldApi(of: Sales)

@@ -10,7 +10,6 @@ system Desk {
         watcher: Customer id?
         qty: int = 1
       }
-      repository Tickets for Ticket { }
       workflow viaTernary {
         create(s: string, c: Customer id, n: int?) {
           requires true

@@ -30,7 +30,6 @@ system P {
     context Orders {
       event Opened { order: Order id  owner: string }
 ${agg}
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

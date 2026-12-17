@@ -19,7 +19,6 @@ system Sys {
   subdomain D {
     context Sales with scaffoldHandlers {
       aggregate Order with crudish { customerEmail: string }
-      repository Orders for Order { }
       workflow notify {
         create(customerEmail: string) {
           mail.send(customerEmail, "Order received", "Thanks for your order.")

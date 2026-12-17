@@ -43,7 +43,6 @@ describe("validator: web deployable", () => {
         subdomain M {
           context C {
             aggregate A { name: string  derived display: string = name }
-            repository As for A { }
           }
         }
         ui WebApp with scaffold(subdomains: [M]) { }

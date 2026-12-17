@@ -95,7 +95,6 @@ describe("A4 collection transformation ops — parse + validate clean", () => {
           derived names: string = lines.map(l => l.name).join(", ")
           entity OrderLine { qty: int  name: string }
         }
-        repository Orders for Order { }
       }
       `,
       { validation: true },
@@ -125,7 +124,6 @@ describe("A4 reductions (min/max) — parse + validate clean", () => {
           derived latest: datetime? = lines.max(l => l.at)
           entity OrderLine { qty: int  price: money  name: string  at: datetime }
         }
-        repository Orders for Order { }
       }
       `,
       { validation: true },
@@ -152,7 +150,6 @@ describe("A4 avg(λ) — parse + validate clean", () => {
           derived avgQty: decimal? = lines.avg(l => l.qty)
           entity OrderLine { qty: int  price: money }
         }
-        repository Orders for Order { }
       }
       `,
       { validation: true },
@@ -200,13 +197,11 @@ describe("parsing & validation of examples", () => {
           status: OrderStatus
           placedAt: datetime
         }
-        repository Customers for Customer { }
-        repository Orders for Order { }
         event OrderPlaced { order: Order id, at: datetime }
 
         workflow placeOrder {
       create(customerId: Customer id, placedAt: datetime) {
-          let customer = Customers.get(customerId)
+          let customer = Customer.get(customerId)
           let order = Order.create(
             customerId: customerId,
             status: Draft,
@@ -252,7 +247,6 @@ describe("parsing & validation of examples", () => {
               customerId: string
               status: string
             }
-            repository Orders for Order { }
           }
         }
 
@@ -303,7 +297,6 @@ describe("parsing & validation of examples", () => {
                 status := "cancelled"
               }
             }
-            repository Orders for Order { }
           }
         }
       }
@@ -331,7 +324,6 @@ describe("parsing & validation of examples", () => {
               customerId: string
               status: string
             }
-            repository Orders for Order { }
           }
         }
       }
@@ -621,7 +613,6 @@ describe("page metamodel — grammar smoke tests", () => {
                 else            => "Closed"
               }
             }
-            repository Orders for Order { }
           }
         }
       }
@@ -646,7 +637,6 @@ describe("page metamodel — grammar smoke tests", () => {
                 }
               }
             }
-            repository Orders for Order { }
           }
         }
       }
@@ -712,7 +702,6 @@ describe("page metamodel — grammar smoke tests", () => {
               hidden: bool
             }
             aggregate X { name: string }
-            repository Xs for X { }
           }
         }
       }
@@ -737,7 +726,6 @@ describe("page metamodel — grammar smoke tests", () => {
             }
             valueObject Snapshot { state: Status }
             event Changed { state: Status }
-            repository Orders for Order { }
           }
         }
       }
@@ -756,7 +744,6 @@ describe("page metamodel — grammar smoke tests", () => {
               title: string
               body: string
             }
-            repository Posts for Post { }
           }
         }
       }
@@ -780,7 +767,6 @@ describe("page metamodel — grammar smoke tests", () => {
               events: int
               bi: string
             }
-            repository Metrics for Metric { }
           }
         }
       }

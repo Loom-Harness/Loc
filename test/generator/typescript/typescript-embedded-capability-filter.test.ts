@@ -24,10 +24,9 @@ system EmbFilter {
         operation archive() { archived := true }
         entity WishItem { sku: string }
       }
-      repository Wishlists for Wishlist { }
       criterion WishlistsByLabel(l: string) of Wishlist = label == l
       queryHandler GetWishlistByLabel(l: string): Wishlist {
-        if let x = Wishlists.find(WishlistsByLabel(l)) { return x } else { notFound "not_found" }
+        if let x = Wishlist.find(WishlistsByLabel(l)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -106,10 +105,9 @@ system EmbTenancy {
         entity Item { sku: string }
         operation addItem(sku: string) { items += Item { sku: sku } }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(code: string) of Order = this.code == code
       queryHandler GetOrderByCode(code: string): Order {
-        if let x = Orders.find(OrdersByCode(code)) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersByCode(code)) { return x } else { notFound "not_found" }
       }
     }
   }

@@ -27,13 +27,11 @@ system Acme {
   subdomain Core {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  status: string }
-      repository Orders for Order { }
     }
   }
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string  status: string }
-      repository Shipments for Shipment { }
     }
   }
   api OrdersApi with scaffoldApi(of: Core)

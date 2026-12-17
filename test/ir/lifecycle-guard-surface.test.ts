@@ -69,7 +69,6 @@ system P {
   subdomain D {
     context Orders {
 ${agg}
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

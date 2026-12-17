@@ -36,8 +36,10 @@ const SRC_B = `system S {
 
 function aggregateNames(model: unknown): string[] {
   const out: string[] = [];
+  const seen = new Set<unknown>();
   const walk = (node: unknown): void => {
-    if (node === null || typeof node !== "object") return;
+    if (node === null || typeof node !== "object" || seen.has(node)) return;
+    seen.add(node);
     const rec = node as Record<string, unknown>;
     if (rec.$type === "Aggregate" && typeof rec.name === "string") out.push(rec.name);
     for (const [k, v] of Object.entries(rec)) {

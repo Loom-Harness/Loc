@@ -8,7 +8,6 @@
           notes: string
           derived display: string = notes
         }
-        repository Orders for Order { }
       }
     }
     api DemoApi with scaffoldApi(of: M)

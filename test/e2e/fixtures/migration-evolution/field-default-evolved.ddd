@@ -17,7 +17,6 @@ system OrderDefaults {
         note: string
         status: string = "pending"
       }
-      repository Orders for Order { }
     }
   }
   api OrdApi with scaffoldApi(of: Ordering)

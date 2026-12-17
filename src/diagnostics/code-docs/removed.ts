@@ -2,7 +2,10 @@
 
 export const anchors: Readonly<Record<string, string>> = {
   "loom.removed-as-tenant": "17-auth.md#the-with-statement",
+  "loom.removed-resource-kind": "14-apis-storage-resources-channels.md#resource",
+  "loom.removed-resource-knob": "14-apis-storage-resources-channels.md#resource",
   "loom.removed-union-bar": "09-payloads-and-unions.md#named-union--payload-foo--a-or-b",
+  "loom.removed-repository": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   "loom.removed-valueobject": "03-domain-modeling.md#valueobject",
   "loom.removed-backfill-equals": "../migrations.md#data-migrations-m-t23",
   "loom.removed-event-sourced": "13-workflows.md#apply--the-persistedas-eventlog-fold",

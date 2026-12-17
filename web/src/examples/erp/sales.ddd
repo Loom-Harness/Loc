@@ -150,12 +150,9 @@ subdomain Sales {
       sort:  [placedAt desc]
     }
 
-    repository Customers for Customer { }
     criterion CustomersByEmail(email: string) of Customer = this.contact.email == email
     criterion CustomersActive of Customer = this.active == true
-    repository SalesOrders for SalesOrder { }
     criterion SalesOrdersByCustomer(customerId: Customer id) of SalesOrder = this.customerId == customerId
-    repository Quotes for Quote { }
     criterion QuotesByCustomer(customerId: Customer id) of Quote = this.customerId == customerId
 
     // ── Transactional workflow: create + confirm an order atomically.

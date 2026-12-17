@@ -50,14 +50,14 @@ function model(variant: Variant, names: readonly string[], scaffolded = false): 
   if (variant === "aggregate") {
     for (const n of names) {
       decls.push(`      aggregate ${n} with crudish {\n${rich}\n      }`);
-      decls.push(`      repository ${n}Repo for ${n} { }`);
+      decls.push(``);
     }
   } else {
     const field = (n: string, i: number): string =>
       variant === "valueobject" ? `        f${i}: ${n}?` : `        f${i}: ${n}`;
     decls.push(
       `      aggregate Holder with crudish {\n${rich}\n${names.map(field).join("\n")}\n      }`,
-      "      repository Holders for Holder { }",
+      "     ",
     );
   }
   return `system Proof {

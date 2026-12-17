@@ -271,8 +271,6 @@ const DOMAIN = `
         product: Product id
         body: string
       }
-      repository Products for Product { }
-      repository Reviews for Review { }
     }
   }
   storage db { type: postgres }
@@ -884,7 +882,6 @@ system Helpdesk {
   subdomain Support {
     context Tickets with scaffoldHandlers {
       aggregate Ticket { subject: string }
-      repository Tickets for Ticket
       policy { read Ticket requires true }
     }
   }
@@ -948,7 +945,6 @@ const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string => `
         operation complete() { status := "Done" }
         invariant qtyNonNegative: qty >= 0
       }
-      repository Appts for Appt { }
     } }
     api A with scaffoldApi(of: S)
     storage db { type: postgres }
@@ -1054,7 +1050,6 @@ const backendSystem = (platform: string): string => `
             qty := qty + amount
           }
         }
-        repository Products for Product { }
       }
     }
     api CatApi with scaffoldApi(of: Sales)
@@ -1123,7 +1118,6 @@ const provSystem = (framework: string): string => `
           total: int provenanced
           derived display: string = reference
         }
-        repository Orders for Order { }
       }
     }
     ui Web with scaffold(subdomains: [Ordering]) {

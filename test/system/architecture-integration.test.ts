@@ -22,7 +22,6 @@ system Acme {
   subdomain Sales {
     context Orders with scaffoldHandlers, scaffoldPaged(of: Email) {
       aggregate Customer { name: string  email: string }
-      repository Customers for Customer
       criterion Email(email: string) of Customer = this.email == email
     }
   }

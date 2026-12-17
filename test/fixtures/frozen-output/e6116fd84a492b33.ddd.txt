@@ -5,7 +5,6 @@ system PS {
   subdomain D {
     context Orgs {
       aggregate Org with crudish { name: string  derived display: string = name }
-      repository Orgs for Org { }
       policy { write Org requires currentUser.isSystem }
     }
     context Shop {
@@ -13,7 +12,6 @@ system PS {
         name: string
         derived display: string = name
       }
-      repository Things for Thing { }
     }
   }
   storage primary { type: postgres }

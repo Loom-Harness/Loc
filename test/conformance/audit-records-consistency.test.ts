@@ -40,7 +40,6 @@ system S {
         operation rename(name: string) audited { name := name }
         destroy { }
       }
-      repository Docs for Doc { }
     }
   }
   api A with scaffoldApi(of: O)

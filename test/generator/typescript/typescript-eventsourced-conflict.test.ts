@@ -42,7 +42,6 @@ const esSystem = (platform: string) => `
           apply(e: Opened) { owner := e.owner  balance := 0 }
           apply(e: Deposited) { balance := balance + e.amount }
         }
-        repository Accounts for Account { }
       }
     }
     api LedgerApi with scaffoldApi(of: Ledger)
@@ -68,7 +67,6 @@ const relationalSystem = `
           email: string
           name: string
         }
-        repository Customers for Customer { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

@@ -41,7 +41,6 @@ system MoneyTestLiterals {
           expect(l.unitPrice).toBe(2.00)
         }
       }
-      repository Lines for Line { }
     }
   }
 

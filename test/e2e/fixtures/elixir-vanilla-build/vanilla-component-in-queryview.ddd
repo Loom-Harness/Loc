@@ -8,7 +8,6 @@ system Shop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { status: string }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }

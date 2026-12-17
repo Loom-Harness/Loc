@@ -22,14 +22,12 @@ system ConcurrencyTwoWritersSystem {
         operation rename(t: string) { title := t }
         operation retitle(t: string): string { title := t  return title }
       }
-      repository DocRepo for Doc { }
 
       aggregate Memo shape: document with crudish {
         body: string
 
         operation rewrite(b: string) { body := b }
       }
-      repository MemoRepo for Memo { }
     }
   }
   api DocsApi with scaffoldApi(of: Docs)

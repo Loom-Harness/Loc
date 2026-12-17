@@ -33,7 +33,6 @@ const SRC = `
         derived display: string = this.customer
         operation confirm() { }
       }
-      repository Orders for Order { }
     } }
     api SalesApi with scaffoldApi(of: Sales)
     ui WebApp {

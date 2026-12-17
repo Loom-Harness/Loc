@@ -13,7 +13,6 @@ system S { subdomain A { context One {
     p: Money
     ${op}
   }
-  repository Xs for X { }
 } } }`;
 
 const errors = async (src: string): Promise<string[]> =>

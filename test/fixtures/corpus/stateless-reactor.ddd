@@ -16,13 +16,11 @@ system StatelessReactor {
           emit OrderPlaced { order: id, ref: ref }
         }
       }
-      repository Orders for Order { }
 
       aggregate Shipment with crudish {
         orderRef: string
         status: string
       }
-      repository Shipments for Shipment { }
 
       channel SalesEvents {
         carries: OrderPlaced

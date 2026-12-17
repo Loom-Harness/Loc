@@ -7,7 +7,6 @@ system CF {
         filter !this.isDeleted
         operation softDelete() { isDeleted := true }
       }
-      repository Docs for Doc { }
     }
   }
   api A with scaffoldApi(of: D)

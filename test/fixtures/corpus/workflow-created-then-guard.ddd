@@ -13,18 +13,16 @@ system WorkflowCreatedThenGuard {
           stock := stock - n
         }
       }
-      repository Bins for Bin { }
 
       aggregate Receipt with crudish {
         bin: Bin id
         left: int
       }
-      repository Receipts for Receipt { }
 
       workflow settle {
         create(b: Bin id, n: int) {
           let r = Receipt.create(bin: b, left: 0)
-          let x = Bins.get(b)
+          let x = Bin.get(b)
           x.take(n)
         }
       }

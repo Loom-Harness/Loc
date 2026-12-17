@@ -9,7 +9,6 @@ system Acme {
         operation confirm() { requires currentUser.role == "manager"  status := "confirmed" }
         operation cancel() { status := "cancelled" }
       }
-      repository Customers for Customer { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

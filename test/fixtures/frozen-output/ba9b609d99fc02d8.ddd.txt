@@ -13,22 +13,18 @@ system W {
       create(subject: string, priority: Priority) { requires true }
       operation escalate() { priority := High  emit TicketEscalated { ticket: id } }
     }
-    repository Tickets for Ticket {}
     policy { read Ticket requires true }
     aggregate Note {
       body: string
       writtenAt: datetime managed
       stamp onCreate { writtenAt := now() }
     }
-    repository Notes for Note { }
     aggregate Tag { label: string }
-    repository Tags for Tag { }
     aggregate Pin {
       label: string
       touchedAt: datetime managed
       stamp onUpdate { touchedAt := now() }
     }
-    repository Pins for Pin { }
     event TicketEscalated { ticket: Ticket id }
     channel Lifecycle { carries: TicketEscalated  delivery: broadcast  retention: ephemeral }
     workflow openTicket {
@@ -40,7 +36,7 @@ system W {
     }
     workflow escalateTicket {
       create(id: Ticket id) {
-        let t = Tickets.get(id)
+        let t = Ticket.get(id)
         t.escalate()
       }
     }
@@ -51,7 +47,7 @@ system W {
         let p = Pin.create(label: "escalated")
       }
     }
-    commandHandler EscalateCmd(ticketId: Ticket id): Ticket id { let t = Tickets.get(ticketId)  t.escalate()  return t.id }
+    commandHandler EscalateCmd(ticketId: Ticket id): Ticket id { let t = Ticket.get(ticketId)  t.escalate()  return t.id }
   } }
   api A with scaffoldApi(of: S) { route POST "/tickets/{ticketId}/escalations" -> C.EscalateCmd }
   storage pg { type: postgres }

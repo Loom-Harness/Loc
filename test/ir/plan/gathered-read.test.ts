@@ -26,12 +26,10 @@ system S {
         name: string
         email: string mask unless currentUser.role == "ops"
       }
-      repository Customers for Customer
       policy { read Customer requires currentUser.role == "manager" }
     }
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { customer: Customers.Customer id  total: int }
-      repository Orders for Order
       projection OrdersWithName {
         total: int
         name: string

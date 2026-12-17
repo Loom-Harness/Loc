@@ -70,8 +70,6 @@ const hierarchy = (criterionBody: string): string => `
     aggregate Truck extends Vehicle {
       payloadKg: int
     }
-    repository Cars for Car { }
-    repository Trucks for Truck { }
   }
 `;
 
@@ -125,8 +123,6 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
             aggregate Truck extends Vehicle with tenantOwned {
               payloadKg: int
             }
-            repository Cars for Car { }
-            repository Trucks for Truck { }
           }
         }
         api A with scaffoldApi(of: D)
@@ -178,13 +174,15 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
 
   it("a query-time projection `from <TPH base>` applies each concrete's filter, kind-guarded", async () => {
     const src = hierarchy("!this.retired").replace(
-      "repository Cars for Car { }",
-      `repository Cars for Car { }
+      /\n {2}\}\n$/,
+      `
     projection VehicleCount {
       n: int
       from Vehicle as v
       select n = count()
-    }`,
+    }
+  }
+`,
     );
     const files = await gen(src);
     const proj = files.get("host/query-projections.ts") ?? "";

@@ -7,10 +7,9 @@ system Shop {
         derived cleanName: string = name.trim()
         invariant name.trim().length > 0
       }
-      repository Products for Product { }
       criterion ProductsByExactName(q: string) of Product = this.name == q.trim()
       queryHandler ListByExactName(q: string): Product paged {
-        let r = Products.all(ProductsByExactName(q))
+        let r = Product.all(ProductsByExactName(q))
         return r
       }
     }

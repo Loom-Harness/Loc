@@ -32,14 +32,12 @@ system SourceMapDemo {
           emit OrderPlaced { order: id }
         }
       }
-      repository Orders for Order { }
 
       aggregate Product {
         name: string
         price: int
         operation discontinue() { }
       }
-      repository Products for Product { }
     }
   }
 

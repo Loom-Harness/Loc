@@ -8,9 +8,7 @@ system ChildlessTph {
     context Shop with scaffoldHandlers {
       abstract aggregate Asset inheritanceUsing: sharedTable { label: string }
       aggregate Lathe extends Asset with crudish { spindles: int }
-      repository Lathes for Lathe { }
       aggregate Note with crudish { text: string }
-      repository Notes for Note { }
     }
   }
   api ShopApi with scaffoldApi(of: Shop)

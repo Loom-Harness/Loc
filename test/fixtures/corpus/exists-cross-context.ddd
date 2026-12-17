@@ -23,7 +23,6 @@ system ExistsCrossContext {
         topic: string
         open: bool
       }
-      repository Passes for Pass { }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.role == "admin" }
     }
@@ -34,7 +33,6 @@ system ExistsCrossContext {
           requires exists Pass as p where p.holder == currentUser.id && p.open
         }
       }
-      repository Docs for Doc { }
       criterion Passed of Doc = exists Pass as p where p.topic == this.title && p.open
       queryHandler PassedDocs(): Doc[] {
         let r = Docs.all(Passed())

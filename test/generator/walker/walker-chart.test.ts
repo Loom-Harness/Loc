@@ -31,7 +31,6 @@ system Shop {
         status: OrderStatus
         derived display: string = code
       }
-      repository Orders for Order {}
       projection SalesByStatus {
         status: OrderStatus
         orders: int

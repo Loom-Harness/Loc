@@ -21,7 +21,6 @@ const wrap = (agg: string) => `
       context Accounts {
         event Opened { account: Account id, owner: string }
         ${agg}
-        repository Accounts for Account { }
       }
     }
   }

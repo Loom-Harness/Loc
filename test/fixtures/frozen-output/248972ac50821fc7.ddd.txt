@@ -263,7 +263,7 @@ system TargetReservedWords {
         operation foreach(foreach: int) { tally := foreach }
         operation fun(fun: int) { tally := fun }
         operation functor(functor: int) { tally := functor }
-        operation get(get: int) { tally := get }
+        operation obtain(get: int) { tally := get }
         operation global(global: int) { tally := global }
         operation goto(goto: int) { tally := goto }
         operation hide(hide: int) { tally := hide }
@@ -375,8 +375,6 @@ system TargetReservedWords {
         operation takeStatic(static: int) { tally := static }
       }
 
-      repository KeywordsRepo for Keywords { }
-      repository VerbsRepo for Verbs { }
     }
   }
 

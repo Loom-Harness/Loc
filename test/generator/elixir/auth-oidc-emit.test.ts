@@ -51,7 +51,6 @@ function source(opts: { oidc: boolean }): string {
         subject: string
         open: bool
       }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }
@@ -79,7 +78,6 @@ function sourceWithUi(opts: { oidc: boolean }): string {
         subject: string
         open: bool
       }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }

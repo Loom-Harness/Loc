@@ -9,7 +9,6 @@ system Shop {
         operation confirm() { requires currentUser.role == "manager"  status := "confirmed" }
         operation cancel() { status := "cancelled" }
       }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }

@@ -9,7 +9,6 @@ system Notify {
       aggregate Order with crudish {
         customerEmail: string
       }
-      repository Orders for Order { }
       workflow confirm {
         create(customerEmail: string) {
           mail.send(customerEmail, "Order confirmed", "Thanks for your order.")

@@ -10,7 +10,6 @@ system Tasks {
           done := true
         }
       }
-      repository Tasks for Task { }
 
       workflow guardedCreate transactional {
         create(initialTitle: string) {

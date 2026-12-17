@@ -25,11 +25,9 @@ system Bank {
         }
       }
       aggregate Note with crudish { text: string }
-      repository Accounts for Account
-      repository Notes for Note
       workflow Pay {
         create(id: Account id, amt: int) {
-          let a = Accounts.get(id)
+          let a = Account.get(id)
           let r = a.withdraw(amt)
           match r {
             int left => { }
@@ -39,7 +37,7 @@ system Bank {
       }
       workflow TryPay {
         create(id: Account id, amt: int) {
-          let a = Accounts.get(id)
+          let a = Account.get(id)
           let r = a.withdraw(amt)
           match r {
             int left => { }
@@ -54,7 +52,7 @@ system Bank {
         accountId: Account id
         create(e: Paid) by e.accountId { }
         on(e: Paid) {
-          let a = Accounts.get(e.accountId)
+          let a = Account.get(e.accountId)
           let r = a.withdraw(1)
           match r {
             int left => { }
@@ -63,7 +61,7 @@ system Bank {
         }
       }
       commandHandler Charge(accountId: Account id, amt: int) {
-        let a = Accounts.get(accountId)
+        let a = Account.get(accountId)
         let r = a.withdraw(amt)
         match r {
           Insufficient e => { notFound }

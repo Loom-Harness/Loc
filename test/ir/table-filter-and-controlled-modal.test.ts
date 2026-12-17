@@ -56,7 +56,6 @@ system Demo {
         name: string
         operation activate() { }
       }
-      repository Items for Item { }
     }
   }
   api A with scaffoldApi(of: S)
@@ -79,7 +78,6 @@ system Demo {
         name: string
         operation activate() { }
       }
-      repository Items for Item { }
     }
   }
   api A with scaffoldApi(of: S)

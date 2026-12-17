@@ -17,7 +17,6 @@ system FileUpload {
         blob: File
         thumbnail: File?
       }
-      repository Attachments for Attachment { }
     }
   }
 

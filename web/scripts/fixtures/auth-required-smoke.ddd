@@ -28,7 +28,6 @@ system AuthSmoke {
         invariant sku.length > 0
       }
 
-      repository Products for Product { }
     }
   }
 

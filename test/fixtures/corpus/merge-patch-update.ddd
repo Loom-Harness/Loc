@@ -41,7 +41,6 @@ system MergePatchUpdate {
         invariant pagesCannotNegative: pages >= 0
         invariant memoHasAtLeast: minPages <= pages
       }
-      repository Memos for Memo { }
     }
   }
   api DeskApi with scaffoldApi(of: Work)

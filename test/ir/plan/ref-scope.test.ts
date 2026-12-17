@@ -28,15 +28,10 @@ system R {
         contains lines: Line[]
         entity Line { invoice: Invoice id }
       }
-      repository Orgs for Org { }
-      repository Invoices for Invoice { }
-      repository Plans for Plan { }
-      repository Payments for Payment { }
       policy { write Org requires currentUser.isSystem }
     }
     context Other with scaffoldHandlers {
       aggregate Claim with tenantOwned, crudish { invoice: Main.Invoice id }
-      repository Claims for Claim { }
     }
   }
   api MainApi with scaffoldApi(of: Core)

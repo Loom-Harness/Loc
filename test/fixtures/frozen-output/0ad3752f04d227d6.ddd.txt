@@ -16,7 +16,6 @@ system Shop {
         // silently emitted a give-up comment where it meant to emit a button.
         destroy { }
       }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }

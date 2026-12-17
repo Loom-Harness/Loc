@@ -3,10 +3,9 @@ system PagedShop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  region: string }
-      repository Orders for Order
       criterion OrdersInRegion(region: string) of Order = this.region == region
       queryHandler ListOrdersInRegion(region: string): Order paged {
-        let r = Orders.all(OrdersInRegion(region))
+        let r = Order.all(OrdersInRegion(region))
         return r
       }
     }

@@ -19,7 +19,6 @@ system VanillaAudit {
   subdomain D {
     context Shop with scaffoldHandlers {
       aggregate Order with auditable, crudish { code: string }
-      repository Orders for Order { }
     }
   }
 

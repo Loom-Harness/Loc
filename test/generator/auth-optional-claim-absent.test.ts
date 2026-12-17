@@ -41,7 +41,6 @@ system Helpdesk {
           requires currentUser.agentId != null
         }
       }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }

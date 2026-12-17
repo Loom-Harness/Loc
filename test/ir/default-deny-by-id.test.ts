@@ -38,7 +38,6 @@ system S {
       body: string
       create() { requires currentUser.role == "admin" }
     }
-    repository Secrets for Secret
     ${opts.readGate ? `policy { read Secret requires ${opts.readGate} }` : ""}
   } }
   api Api with scaffoldApi(of: D)
@@ -75,8 +74,6 @@ system S {
     abstract aggregate Vehicle { name: string }
     aggregate Car extends Vehicle { doors: int }
     aggregate Van extends Vehicle { volume: int }
-    repository Cars for Car
-    repository Vans for Van
   } }
   api Api with scaffoldApi(of: Fleet)
   storage pg { type: postgres }

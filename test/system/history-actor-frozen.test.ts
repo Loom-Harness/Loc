@@ -26,8 +26,6 @@ system Mem {
       }
       aggregate Account audited with tenantOwned, crudish { label: string }
       aggregate Loose audited with crudish { label: string }
-      repository Accounts for Account { }
-      repository Looses for Loose { }
     }
   }
   api MemApi with scaffoldApi(of: Core)

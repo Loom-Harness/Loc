@@ -38,7 +38,6 @@ system WfPrimSys {
         active: bool
         tier: Tier
       }
-      repository Accounts for Account { }
       workflow topUp {
         create(
           holder: string,

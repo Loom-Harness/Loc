@@ -32,7 +32,6 @@ const system = (platform: string) => `system Shop {
         status: OrderStatus
         derived display: string = code
       }
-      repository Orders for Order { }
       criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
       projection SalesTotals {
         orders: int
@@ -100,7 +99,6 @@ const decimalColumnSystem = `system Shop {
         rate: decimal?
         status: OrderStatus
       }
-      repository Orders for Order { }
       projection PriceStats {
         avgPrice: decimal
         maxPrice: decimal

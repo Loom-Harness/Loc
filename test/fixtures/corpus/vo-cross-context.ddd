@@ -72,7 +72,6 @@ system VoCrossContext {
         derived display: string = name
       }
 
-      repository Persons for Person { }
     }
 
     // The consuming context.  `Addr` is NOT declared here.
@@ -83,7 +82,6 @@ system VoCrossContext {
         derived display: string = reference
       }
 
-      repository Receipts for Receipt { }
 
       // The SECOND axis, crossed with the first.  `Shipper` is a TPH concrete
       // whose OWN required field is `Addr` — a value object declared in the
@@ -110,7 +108,6 @@ system VoCrossContext {
         ship: Directory.Addr
       }
 
-      repository Shippers for Shipper { }
     }
   }
 

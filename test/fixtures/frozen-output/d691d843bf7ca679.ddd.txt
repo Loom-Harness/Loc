@@ -13,7 +13,6 @@ system S {
         // A BARE filter — no capability behind it, so no `ignoring` drops it.
         filter this.code != ""
       }
-      repository Orders for Order { }
 
       projection AllTimeVolume {
         total: int
