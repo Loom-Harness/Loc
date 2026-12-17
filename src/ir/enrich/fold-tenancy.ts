@@ -16,35 +16,35 @@
 //     floor over the row's `tenantId`, exactly the predicate a `tenantOwned`
 //     table read applies.
 //
-// The verdict (`foldTenancyVerdict`) classifies the aggregates that raise the
-// folded events, across the whole system (a fold may consume another context's
-// events over a channel):
+// The verdict (`foldTenancyVerdict`) reads each folded event's org from the
+// one event-org fact (`eventOrg`, `src/ir/util/tenant-stance.ts`), across the whole system (a
+// fold may consume another context's events over a channel):
 //
 //   - `unscoped` — no `tenancy by`;
-//   - `exempt`   — every producer is `crossTenant`: there is no tenant to leak,
-//                  so the fold carries no tenant column and reads unscoped;
-//   - `mixed`    — some producer is `crossTenant` and some is not: one row would
-//                  fold tenant-less and tenant-owned events under one key, so
-//                  the shape is refused (`loom.tenancy-folded-projection-mixed`);
-//   - `scoped`   — everything else (a `tenantOwned` producer, a workflow, a
-//                  registry; also no producer found — scoping is the
-//                  fail-closed default).
+//   - `exempt`   — every folded event is org-less (`crossTenant`): there is no
+//                  tenant to leak, so the fold carries no tenant column and
+//                  reads unscoped;
+//   - `mixed`    — some folded event is org-less and some carries an org: one
+//                  row would fold both under one key, so the shape is refused
+//                  (`loom.tenancy-folded-projection-mixed`);
+//   - `scoped`   — every folded event carries an org.
+//
+// An event a fold names but no context declares counts as carrying an org:
+// scoping is the fail-closed default.
 
-import type { AggregateIR, OperationIR, ProjectionIR, StmtIR, SystemIR } from "../types/loom-ir.js";
+import type { EventIR, ProjectionIR, SystemIR } from "../types/loom-ir.js";
 import { isMaterializedProjection } from "../types/loom-ir.js";
-import { classifyTenantStance } from "../util/tenant-stance.js";
-import { walkStmtsDeep, workflowEmits } from "../util/walk.js";
+import { eventOrg } from "../util/tenant-stance.js";
 import { foldRowReadScope, type ReadScope } from "./read-scope.js";
 import { STREAM_TENANT_METADATA, type StreamTenantMetadataField } from "./stream-tenancy.js";
 
 export type FoldTenancyVerdict = "unscoped" | "exempt" | "mixed" | "scoped";
 
-/** The producers of a fold's events, by tenancy stance (`Ctx.Agg` names). */
-export interface FoldProducers {
-  tenantOwned: string[];
-  crossTenant: string[];
-  /** Registry / unscoped aggregates and workflows. */
-  other: string[];
+/** The events a fold consumes, split by their org (`Ctx.Event` names; an
+ *  event no context declares is listed under `org` by its bare name). */
+export interface FoldEventOrgs {
+  org: string[];
+  none: string[];
 }
 
 /** The tenancy fact of one scoped folded projection. */
@@ -59,51 +59,21 @@ export interface FoldTenancy {
   scope: ReadScope;
 }
 
-function eventsEmittedByStatements(stmts: readonly StmtIR[], into: Set<string>): void {
-  for (const root of stmts)
-    walkStmtsDeep(root, (s) => {
-      if (s.kind === "emit") into.add(s.eventName);
-    });
-}
-
-/** Every event `agg` raises: an `emit` anywhere in an operation / create /
- *  destroy body, or an applier it folds. */
-function eventsRaisedBy(agg: AggregateIR): Set<string> {
-  const out = new Set<string>();
-  const ops: OperationIR[] = [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])];
-  for (const op of ops) eventsEmittedByStatements(op.statements, out);
-  for (const ap of agg.appliers ?? []) out.add(ap.event);
-  return out;
-}
-
-/** The producers of the events `proj` folds, across `sys`. */
-export function foldProducersOf(
+/** The events `proj` folds, split by the org each carries under `sys`. */
+export function foldEventOrgs(
   proj: ProjectionIR,
   sys: Pick<SystemIR, "tenancy" | "subdomains">,
-): FoldProducers {
-  const events = new Set(proj.handlers.map((h) => h.event));
-  const out: FoldProducers = { tenantOwned: [], crossTenant: [], other: [] };
-  for (const sd of sys.subdomains) {
-    for (const ctx of sd.contexts) {
-      for (const agg of ctx.aggregates) {
-        if (agg.isAbstract) continue;
-        const raised = eventsRaisedBy(agg);
-        if (![...events].some((e) => raised.has(e))) continue;
-        const stance = classifyTenantStance(agg, sys);
-        const name = `${ctx.name}.${agg.name}`;
-        if (stance === "tenantOwned") out.tenantOwned.push(name);
-        else if (stance === "crossTenant") out.crossTenant.push(name);
-        else out.other.push(name);
-      }
-      for (const wf of ctx.workflows) {
-        const emitted = [
-          ...workflowEmits(wf.statements),
-          ...wf.creates.flatMap((c) => workflowEmits(c.statements)),
-          ...(wf.subscriptions ?? []).flatMap((h) => workflowEmits(h.statements)),
-        ];
-        if (emitted.some((e) => events.has(e.eventName))) out.other.push(`${ctx.name}.${wf.name}`);
-      }
-    }
+): FoldEventOrgs {
+  const declared = new Map<string, { ctx: string; ev: EventIR }>();
+  for (const sd of sys.subdomains)
+    for (const ctx of sd.contexts)
+      for (const ev of ctx.events)
+        if (!declared.has(ev.name)) declared.set(ev.name, { ctx: ctx.name, ev });
+  const out: FoldEventOrgs = { org: [], none: [] };
+  for (const name of new Set(proj.handlers.map((h) => h.event))) {
+    const hit = declared.get(name);
+    if (!hit) out.org.push(name);
+    else out[eventOrg(sys, hit.ev) === "org" ? "org" : "none"].push(`${hit.ctx}.${name}`);
   }
   return out;
 }
@@ -114,9 +84,8 @@ export function foldTenancyVerdict(
   sys: Pick<SystemIR, "tenancy" | "subdomains">,
 ): FoldTenancyVerdict {
   if (!sys.tenancy || !isMaterializedProjection(proj)) return "unscoped";
-  const p = foldProducersOf(proj, sys);
-  const scopedProducers = p.tenantOwned.length + p.other.length;
-  if (p.crossTenant.length > 0) return scopedProducers > 0 ? "mixed" : "exempt";
+  const e = foldEventOrgs(proj, sys);
+  if (e.none.length > 0) return e.org.length > 0 ? "mixed" : "exempt";
   return "scoped";
 }
 

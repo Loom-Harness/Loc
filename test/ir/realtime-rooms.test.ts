@@ -157,8 +157,8 @@ describe("realtime rooms parity (`loom.realtime-tenant-broadcast` retired)", () 
 // `<Agg> id` field pointing at a `tenantOwned` aggregate.  An event with a
 // scalar payload about tenant data but no id reference therefore landed in the
 // GLOBAL set — its full payload streamed to every connected tenant.  The
-// default is inverted now: inside a tenant-owned context an event is global
-// only on POSITIVE evidence that it is about `crossTenant` (shared) data.
+// default is inverted now: an event is global only when it is declared
+// `crossTenant` — the event-org fact (`src/ir/plan/event-org.ts`).
 
 const CLASSIFY_SYS = `
 system Classify {
@@ -175,12 +175,14 @@ system Classify {
       aggregate Plan crossTenant with crudish {
         title: string
         operation publish() { emit PlanPublished { title: title } }
+        operation note() { emit PlanNoted { title: title } }
       }
       event InvoiceIssued { invoice: Invoice id }
       event ReminderSent { note: string }
-      event PlanPublished { title: string }
+      event PlanPublished crossTenant { title: string }
+      event PlanNoted { title: string }
       channel Lifecycle {
-        carries: [InvoiceIssued, ReminderSent, PlanPublished]
+        carries: [InvoiceIssued, ReminderSent, PlanPublished, PlanNoted]
         delivery: broadcast
         retention: ephemeral
       }
@@ -234,9 +236,14 @@ describe("realtime tenant classification is fail-closed", () => {
     expect(plan.eventIdFields.get("InvoiceIssued")).toEqual(["invoice"]);
   });
 
-  it("an event out of a `crossTenant` aggregate stays global", async () => {
+  it("a `crossTenant` event stays global", async () => {
     const plan = await planFor(CLASSIFY_SYS, "Billing");
     expect(plan.tenantEventTypes.has("PlanPublished")).toBe(false);
+  });
+
+  it("a tenant event raised by a `crossTenant` aggregate carries the raiser's org", async () => {
+    const plan = await planFor(CLASSIFY_SYS, "Billing");
+    expect(plan.tenantEventTypes.has("PlanNoted")).toBe(true);
   });
 
   it("carries the bound tenancy claim, never the row column", async () => {
@@ -244,8 +251,13 @@ describe("realtime tenant classification is fail-closed", () => {
     expect(plan.tenantClaimField).toBe("orgId");
   });
 
-  it("an untenanted context keeps the v1 broadcast plan", async () => {
-    const untenanted = tenantSys("node").replace("with tenantOwned, crudish", "with crudish");
+  it("a context whose carried events are all org-less keeps the broadcast plan", async () => {
+    const untenanted = tenantSys("node")
+      .replace(
+        "aggregate Order with tenantOwned, crudish",
+        "aggregate Order crossTenant with crudish",
+      )
+      .replace("event OrderPlaced {", "event OrderPlaced crossTenant {");
     const plan = await planFor(untenanted, "Fulfillment");
     expect(plan.tenantScoped).toBe(false);
     expect(plan.tenantEventTypes.size).toBe(0);
