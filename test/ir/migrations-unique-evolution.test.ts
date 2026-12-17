@@ -221,8 +221,6 @@ system Bank {
         number: string
         unique (number)${global ? " ignoring tenantOwned" : ""}
       }
-      repository Accounts for Account { }
-      repository Orgs for Org { }
     }
   }
   deployable api { platform: node, contexts: [Accounts], port: 3000, serves: none }
