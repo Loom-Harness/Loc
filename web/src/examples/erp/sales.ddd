@@ -23,7 +23,7 @@ subdomain Sales {
     event SalesOrderConfirmed { order: SalesOrder id, total: money, at: datetime }
     event SalesOrderFulfilled { order: SalesOrder id, at: datetime }
 
-    aggregate Customer with crudish {
+    aggregate Customer has crudish {
       name: string
       contact: ContactInfo
       billingAddress: Address
@@ -34,7 +34,7 @@ subdomain Sales {
     }
 
     // The aggregate tree: a SalesOrder owns its SalesOrderLine parts.
-    aggregate SalesOrder with crudish {
+    aggregate SalesOrder has crudish {
       reference: string
       customerId: Customer id
       status: SalesOrderStatus = Draft
@@ -119,7 +119,7 @@ subdomain Sales {
       }
     }
 
-    aggregate Quote with crudish {
+    aggregate Quote has crudish {
       reference: string
       customerId: Customer id
       status: QuoteStatus = Draft

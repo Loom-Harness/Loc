@@ -55,9 +55,8 @@ system AuditHistorySystem {
     stamp onUpdate { updatedAt := now() }
   }
   subdomain Ordering {
-    context Ordering with scaffoldHandlers, scaffoldGet(of: ByReference) {
-      aggregate Order audited with versioned {
-        implements timestamped
+    context Ordering has scaffoldHandlers, scaffoldGet(of: ByReference) {
+      aggregate Order audited is versioned, timestamped {
         reference: string
         quantity: int
         // `status` defaults on the FIELD, not in the create body: a create-body
@@ -97,7 +96,7 @@ system AuditHistorySystem {
       // on every read of the row, and the history route resolves the entity
       // through that same read before it touches `audit_records` — so a hidden
       // row's trail is a 404, not a disclosure.
-      aggregate Memo audited with softDeletable, softDelete {
+      aggregate Memo audited is softDeletable has softDelete {
         text: string
         create(text: string) { text := text }
       }
@@ -133,7 +132,7 @@ system AuditHistorySystem {
       }
     }
   }
-  api OrderingApi with scaffoldApi(of: Ordering), scaffoldGetApi(of: ByReference) {
+  api OrderingApi has scaffoldApi(of: Ordering), scaffoldGetApi(of: ByReference) {
     route GET "/orders/{orderId}/change-count" -> Ordering.OrderChangeCount
     route GET "/memos/{memoId}/change-count" -> Ordering.MemoChangeCount
     route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail

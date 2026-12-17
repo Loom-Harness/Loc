@@ -46,11 +46,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SRC = (platform: string) => `
 system CrossContextTest {
   subdomain Core {
-    context Directory with scaffoldHandlers {
-      aggregate Technician with crudish { skills: string[] }
+    context Directory has scaffoldHandlers {
+      aggregate Technician has crudish { skills: string[] }
     }
-    context Dispatch with scaffoldHandlers {
-      aggregate WorkOrder with crudish {
+    context Dispatch has scaffoldHandlers {
+      aggregate WorkOrder has crudish {
         status: string
         operation assign() { status := "Assigned" }
       }
@@ -64,7 +64,7 @@ system CrossContextTest {
       }
     }
   }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource dirState { for: Directory, kind: state, use: primary }
   resource dispState { for: Dispatch, kind: state, use: primary }

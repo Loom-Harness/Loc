@@ -9,8 +9,8 @@
 // forms (`minutes(90)`, `hours(36)`) mixed in.
 system DurationUnits {
   subdomain Hotel {
-    context Stays with scaffoldHandlers {
-      aggregate Stay with crudish {
+    context Stays has scaffoldHandlers {
+      aggregate Stay has crudish {
         checkIn: datetime
         checkOut: datetime
         derived days: long = (checkOut - checkIn).toDays()
@@ -32,7 +32,7 @@ system DurationUnits {
     }
   }
 
-  api StaysApi with scaffoldApi(of: Hotel) { }
+  api StaysApi has scaffoldApi(of: Hotel) { }
 
   storage primary { type: postgres }
   resource staysState { for: Stays, kind: state, use: primary }

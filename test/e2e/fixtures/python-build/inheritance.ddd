@@ -4,9 +4,9 @@
 // the polymorphic base union + read-only base reader.
 system PyParties {
   subdomain Registry {
-    context Parties with scaffoldHandlers {
+    context Parties has scaffoldHandlers {
       // TPH — the whole hierarchy in the shared `parties` table.
-      abstract aggregate Party inheritanceUsing: sharedTable {
+      abstract aggregate Party {
         name: string
         email: string
       }
@@ -23,7 +23,7 @@ system PyParties {
       }
 
       // TPC — each concrete is its own table.
-      abstract aggregate Asset inheritanceUsing: ownTable {
+      abstract aggregate Asset {
         label: string
       }
 
@@ -43,10 +43,10 @@ system PyParties {
     }
   }
 
-  api PartiesApi with scaffoldApi(of: Registry)
+  api PartiesApi has scaffoldApi(of: Registry)
 
   storage pg { type: postgres }
-  resource partiesState { for: Parties, kind: state, use: pg }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, Asset: ownTable } }
 
   deployable api {
     platform: python

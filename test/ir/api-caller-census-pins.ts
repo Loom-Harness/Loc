@@ -207,7 +207,7 @@ export const R = {
   groupedEnumOrder:
     "unreachable: the group order of an enum key differs between the PGlite oracle and a deployed backend",
   /**
-   * UNREACHABLE — an aggregate the api cannot SEED.  `with crudish(updateOnly:
+   * UNREACHABLE — an aggregate the api cannot SEED.  `has crudish(updateOnly:
    * true)` emits `update` but no canonical `create`, so no `POST /api/<aggs>`
    * route exists and no row can be minted through the api at all; every
    * id-taking route on it (`getById`, `update`, and the `softDelete`/`restore`

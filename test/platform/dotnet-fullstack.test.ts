@@ -26,7 +26,7 @@ system FullstackDemo {
       derived display: string = name
     }
   } }
-  ui WebApp with scaffold(subdomains: [Sales]) { }
+  ui WebApp has scaffold(subdomains: [Sales]) { }
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg }
   deployable app { platform: dotnet design: mantine, contexts: [T], dataSources: [tState], ui: WebApp, port: 8080, serves: none

@@ -57,7 +57,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // and a gateway's `gathers` / `apps` (absent on every other deployable, and
   // `apps` on a gateway that lists none), and a subdomain's `sensitivityTags`
   // (absent when it declares no `sensitivity` catalogue).
-  "deployment.ts": 20,
+  "deployment.ts": 21,
 
   // `exists` carries `forWrite` (only on `for write`) and `read` (only in an
   // in-app gate position; a query-position quantifier has no read); a `paren`
@@ -88,7 +88,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // tenancy registry, the tenancy block's two bindings (a block may bind
   // neither, and a system may declare no block), a timer's inert clauses, and a storage's instance /
   // connection (absent = derived by the orchestrator).
-  "system.ts": 28,
+  "system.ts": 29,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.

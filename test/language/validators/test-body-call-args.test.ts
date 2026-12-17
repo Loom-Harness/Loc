@@ -20,8 +20,8 @@ const model = (testBody: string, where: "context" | "aggregate" = "context") => 
   return `system Cl {
   subdomain Core {
     context Claims {
-      aggregate Owner with crudish { name: string }
-      aggregate Claim with crudish {
+      aggregate Owner has crudish { name: string }
+      aggregate Claim has crudish {
         target: string
         n: int
         owner: Owner id?

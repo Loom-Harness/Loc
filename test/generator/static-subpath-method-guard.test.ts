@@ -63,8 +63,8 @@ import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CTX = `
-  context Shop with scaffoldHandlers, scaffoldGet(of: ByEmail) {
-    aggregate Customer with crudish {
+  context Shop has scaffoldHandlers, scaffoldGet(of: ByEmail) {
+    aggregate Customer has crudish {
       email: string
       name: string
     }
@@ -77,7 +77,7 @@ system Shop {
   subdomain D {
     ${CTX}
   }
-  api A with scaffoldApi(of: D), scaffoldGetApi(of: ByEmail)
+  api A has scaffoldApi(of: D), scaffoldGetApi(of: ByEmail)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: A, port: 4000 }

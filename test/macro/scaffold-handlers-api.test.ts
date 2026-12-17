@@ -35,18 +35,18 @@ import { parseString } from "../_helpers/parse.js";
 
 // Level-0 surface: the whole application/transport layer is scaffolded — the
 // context declares only the domain (aggregate + repository), the api only the
-// `with scaffoldApi(of: Sales)` call.
+// `has scaffoldApi(of: Sales)` call.
 const MACRO = `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Order {
           status: string
           operation cancel() { status := "cancelled" }
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -58,7 +58,7 @@ const MACRO = `
 const EXPLICIT = `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Order {
           status: string
           operation cancel() { status := "cancelled" }
@@ -82,7 +82,7 @@ const EXPLICIT = `
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales) {
+    api SalesApi has scaffoldApi(of: Sales) {
       route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
       route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
       route GET  "/orders"             -> Ordering.ListOrders
@@ -221,7 +221,7 @@ describe("scaffoldHandlers + scaffoldApi — equivalence with explicit form", ()
 const A32 = `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Order {
           code: string
           // The default lives on the FIELD: a create-body assignment is not
@@ -237,7 +237,7 @@ const A32 = `
         // finds are removed.
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -352,21 +352,21 @@ describe("scaffoldHandlers — a narrowed create's params are the command record
 
 // `scaffoldHandlers` and `scaffoldApi` share one eligibility predicate
 // (`servedAggregates`) and both expand after every aggregate-level `with`
-// clause has spliced, so a `with crudish` aggregate is served by both or reported
+// clause has spliced, so a `has crudish` aggregate is served by both or reported
 // as skipped — never routed to handlers that were not emitted.
 describe("scaffoldHandlers + scaffoldApi — crudish aggregates and repository-less aggregates", () => {
   const src = (opts: { repo: boolean; apiFirst?: boolean }): string => {
-    const api = "api SalesApi with scaffoldApi(of: Sales)";
+    const api = "api SalesApi has scaffoldApi(of: Sales)";
     return `
   system Shop {
     ${opts.apiFirst ? api : ""}
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Order {
           status: string
           operation cancel() { status := "cancelled" }
         }
-        aggregate Item with crudish { name: string }
+        aggregate Item has crudish { name: string }
         ${opts.repo ? "" : ""}
       }
     }
@@ -393,7 +393,7 @@ describe("scaffoldHandlers + scaffoldApi — crudish aggregates and repository-l
 
   it("skips a repository-less aggregate with no write surface in both macros", async () => {
     const plain = src({ repo: true })
-      .replace("aggregate Item with crudish { name: string }", "aggregate Item { name: string }")
+      .replace("aggregate Item has crudish { name: string }", "aggregate Item { name: string }")
       .replace("", "");
     const { errors, warnings } = await parseString(plain);
     expect(errors).toEqual([]);

@@ -46,13 +46,13 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system RP {
   subdomain D {
-    context C with scaffoldHandlers {
-      aggregate Account with crudish {
+    context C has scaffoldHandlers {
+      aggregate Account has crudish {
         holder: string
         balance: int = 0
         unique (holder)
       }
-      aggregate Ledger with crudish {
+      aggregate Ledger has crudish {
         code: string
         unique (code)
       }
@@ -89,7 +89,7 @@ system RP {
       }
     }
   }
-  api A with scaffoldApi(of: D) {
+  api A has scaffoldApi(of: D) {
     route GET "/check" -> C.CheckHolder
     route GET "/check_both" -> C.CheckBoth
     route GET "/quote" -> C.QuoteFee

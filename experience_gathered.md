@@ -3281,7 +3281,7 @@ Two smaller traps from the same session, both worth their own note:
 The one thing that DID survive was the one thing verified against fresh `main`
 rather than against memory of it: the G2 follow-up reproduced on `origin/main`
 *after* #2316 had supposedly closed G2, because that guard sits behind
-`applyDefaultVersioning`'s early return and the explicit `with versioned` path
+`applyDefaultVersioning`'s early return and the explicit `is versioned` path
 walks past it. **Corollary worth keeping: when a guard is added to a CALLER,
 check every other entry point into the callee it was guarding.**
 
@@ -3950,7 +3950,7 @@ The rules this pays for:
 
 ## 70. A macro's AST does not lower like the parser's — and a gate written against one rejects the other (2026-08-04)
 
-`scaffoldDashboard` stopped generating on `main`. Every `with scaffoldDashboard`
+`scaffoldDashboard` stopped generating on `main`. Every `has scaffoldDashboard`
 context died on the macro's OWN emitted projection:
 
     projection 'OrderTotals': 'select totalSum = sum(…)' aggregates a computed
@@ -5544,7 +5544,7 @@ Three things worth keeping:
    document, and only the last was recorded — four Validated documents then
    lingered for the life of the process. Isolation had made that invisible
    (the leak died with the file); shared, it crossed into the next file, whose
-   `aggregate Item with crudish` came back with **two** canonical `create`s
+   `aggregate Item has crudish` came back with **two** canonical `create`s
    because the build now walked a stranger's leftover documents too. The
    helper is serialised and evicts every pending URI. The general lesson is
    §58's twin: a per-file sandbox is a cache with no invalidation story —

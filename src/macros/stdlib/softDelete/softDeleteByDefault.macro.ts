@@ -1,13 +1,13 @@
-import { defineMacro, implementsCapabilityRef } from "../../api/index.js";
+import { applyCapability, defineMacro } from "../../api/index.js";
 
 /** Apply soft-delete to every aggregate in a context (typed-capabilities.md).
  *
- * Emits a typed `implements softDeletable` on the CONTEXT host — the expander
+ * Emits a typed `is softDeletable` on the CONTEXT host — the expander
  * applies that capability (isDeleted/deletedAt + filter) to every aggregate in
  * the context — and invokes the `softDelete` ops macro against each child to add
  * the `softDelete()`/`restore()` operations.
  *
- *   context Sales with softDeleteByDefault {
+ *   context Sales has softDeleteByDefault {
  *     aggregate Order   { subject: string }
  *     aggregate Customer { name: string }
  *   }
@@ -41,7 +41,7 @@ export default defineMacro({
     );
     return [
       // Capability application on the context host → fans state + filter to all.
-      implementsCapabilityRef("softDeletable"),
+      applyCapability("softDeletable"),
       // Operations on each child aggregate.
       // `invokeMacro` args skip `bindArgs`, so pass the already-resolved
       // policy node straight through — same value `softDelete` would have

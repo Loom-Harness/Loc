@@ -24,9 +24,9 @@ const buildAndGenerate = generateSystemFiles;
 
 const ordersTableBody = (tableBody: string, actions = "") => `
   system S {
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     subdomain Sales {
-      context C with scaffoldHandlers {
+      context C has scaffoldHandlers {
         aggregate Order {
           customerId: string
           derived display: string = customerId

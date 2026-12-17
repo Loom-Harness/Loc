@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { declaredInheritanceOf } from "../../../src/language/binding-layout.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Aggregate, Model } from "../../../src/language/generated/ast.js";
 import { diagText } from "../../_helpers/diagnostics.js";
@@ -42,30 +43,54 @@ describe("aggregate inheritance — grammar (I1)", () => {
   it("parses an abstract base and a concrete subtype that extends it", async () => {
     const { model, errors } = await parse(`
       context Parties {
-        abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+        abstract aggregate Party { name: string }
         aggregate Customer extends Party { creditLimit: decimal }
       }
-    `);
+    
+system Storage {
+  storage pg { type: postgres }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
+}
+`);
     expect(errors.map(diagText)).toEqual([]);
     const [party, customer] = aggs(model);
     expect(party.isAbstract).toBe(true);
-    expect(party.inheritanceUsing).toBe("sharedTable");
+    expect(declaredInheritanceOf(party)).toBe("sharedTable");
     expect(customer.isAbstract).toBe(false);
     expect(customer.superType?.ref?.name).toBe("Party");
   });
 
-  it("parses inheritanceUsing: ownTable and coexists with persistedAs / shape", async () => {
+  it("parses an inheritanceUsing: { … } map entry per hierarchy member", async () => {
     const { model, errors } = await parse(`
       context Parties {
-        abstract aggregate Party inheritanceUsing: ownTable { name: string }
-        aggregate Ledger extends Party persistedAs: eventLog inheritanceUsing: ownTable { n: int }
+        abstract aggregate Party { name: string }
+        aggregate Person extends Party { born: int }
+      }
+      system Storage {
+        storage pg { type: postgres }
+        resource partiesState { for: Parties, kind: state, use: pg,
+          inheritanceUsing: { Party: ownTable, Person: ownTable } }
       }
     `);
     expect(errors.map(diagText)).toEqual([]);
-    const [party, ledger] = aggs(model);
-    expect(party.inheritanceUsing).toBe("ownTable");
-    expect(ledger.persistedAs).toBe("eventLog");
-    expect(ledger.inheritanceUsing).toBe("ownTable");
+    const [party, person] = aggs(model);
+    expect(declaredInheritanceOf(party)).toBe("ownTable");
+    expect(declaredInheritanceOf(person)).toBe("ownTable");
+  });
+
+  it("refuses an inheritanceUsing entry for an event-sourced aggregate", async () => {
+    const { errors } = await parse(`
+      context Parties {
+        abstract aggregate Party { name: string }
+        aggregate Ledger extends Party persistedAs: eventLog { n: int }
+      }
+      system Storage {
+        storage pg { type: postgres }
+        resource partiesState { for: Parties, kind: state, use: pg,
+          inheritanceUsing: { Party: ownTable, Ledger: ownTable } }
+      }
+    `);
+    expect(errors.map((e) => e.code)).toContain("loom.resource-layout-on-event-sourced");
   });
 
   it("omits inheritance fields on a plain aggregate", async () => {
@@ -74,12 +99,16 @@ describe("aggregate inheritance — grammar (I1)", () => {
     const [cart] = aggs(model);
     expect(cart.isAbstract).toBe(false);
     expect(cart.superType).toBeUndefined();
-    expect(cart.inheritanceUsing).toBeUndefined();
+    expect(declaredInheritanceOf(cart)).toBeUndefined();
   });
 
   it("rejects an unknown inheritanceUsing value", async () => {
     const { errors } = await parse(`
-      context T { abstract aggregate Party inheritanceUsing: tpt { name: string } }
+      context T { abstract aggregate Party { name: string } }
+      system Storage {
+        storage pg { type: postgres }
+        resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: tpt } }
+      }
     `);
     expect(errors.length).toBeGreaterThan(0);
   });
@@ -90,10 +119,12 @@ describe("aggregate inheritance — IR threading (I1)", () => {
 system Sys {
   subdomain Sales {
     context Parties {
-      abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+      abstract aggregate Party { name: string }
       aggregate Customer extends Party { creditLimit: decimal }
     }
   }
+  storage pg { type: postgres }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 }
 `;
 
@@ -126,8 +157,13 @@ describe("aggregate inheritance — validator (I1)", () => {
 
   it("rejects inheritanceUsing: on a plain aggregate (loom.inheritance-modifier-misplaced)", async () => {
     const { errors } = await parse(`
-      context T { aggregate Cart inheritanceUsing: sharedTable { name: string } }
-    `);
+      context T { aggregate Cart { name: string } }
+    
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Cart: sharedTable } }
+}
+`);
     expect(codes(errors)).toContain("loom.inheritance-modifier-misplaced");
   });
 
@@ -161,14 +197,19 @@ describe("aggregate inheritance — validator (I1)", () => {
   it("rejects `contains` on an abstract base (loom.abstract-aggregate-contains)", async () => {
     const { errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: sharedTable {
+        abstract aggregate Party {
           name: string
           contains addresses: Address[]
           entity Address { street: string }
         }
         aggregate Customer extends Party { creditLimit: decimal }
       }
-    `);
+    
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
+}
+`);
     expect(codes(errors)).toContain("loom.abstract-aggregate-contains");
   });
 
@@ -180,14 +221,19 @@ describe("aggregate inheritance — validator (I1)", () => {
     // into the supported case.
     const { errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+        abstract aggregate Party { name: string }
         aggregate Customer extends Party {
           creditLimit: decimal
           contains addresses: Address[]
           entity Address { street: string }
         }
       }
-    `);
+    
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
+}
+`);
     expect(codes(errors)).not.toContain("loom.abstract-aggregate-contains");
   });
 
@@ -202,14 +248,24 @@ describe("aggregate inheritance — validator (I1)", () => {
     expect(codes(errors)).toContain("loom.removed-repository");
   });
 
-  it("forces ownTable for an eventLog concrete of a sharedTable base (loom.es-tph-forced-own-table)", async () => {
-    const { errors } = await parse(`
+  it("derives ownTable for an eventLog concrete of a sharedTable base — no entry, no error", async () => {
+    // An event stream has no row to share with the base, so the concrete's
+    // `ownTable` is derived rather than written (a binding entry naming an
+    // event-sourced aggregate is `loom.resource-layout-on-event-sourced`).
+    const { model, errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+        abstract aggregate Party { name: string }
         aggregate Ledger extends Party persistedAs: eventLog { n: int }
       }
+      system Storage {
+        storage pg { type: postgres }
+        resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
+      }
     `);
-    expect(codes(errors)).toContain("loom.es-tph-forced-own-table");
+    expect(codes(errors)).not.toContain("loom.es-tph-forced-own-table");
+    expect(codes(errors)).not.toContain("loom.tph-own-override-unsupported");
+    const [, ledger] = aggs(model);
+    expect(declaredInheritanceOf(ledger)).toBe("ownTable");
   });
 
   it("forces ownTable for an EMBEDDED concrete of a sharedTable base (D-EMBEDDED-TPH)", async () => {
@@ -222,14 +278,19 @@ describe("aggregate inheritance — validator (I1)", () => {
     // jsonb column the repository writes.
     const { errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: sharedTable { name: string }
-        aggregate Customer extends Party shape: embedded {
+        abstract aggregate Party { name: string }
+        aggregate Customer extends Party {
           creditLimit: decimal
           contains addresses: Address[]
           entity Address { street: string }
         }
       }
-    `);
+    
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, shape: { Customer: embedded }, inheritanceUsing: { Party: sharedTable } }
+}
+`);
     expect(codes(errors)).toContain("loom.es-tph-forced-own-table");
     // The message must name the SHAPE, not the event-sourced arm it shares a
     // code with — the remedy is the same but the reason a reader needs is not.
@@ -242,14 +303,19 @@ describe("aggregate inheritance — validator (I1)", () => {
   it("accepts the embedded concrete once it declares inheritanceUsing: ownTable", async () => {
     const { errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: sharedTable { name: string }
-        aggregate Customer extends Party shape: embedded, inheritanceUsing: ownTable {
+        abstract aggregate Party { name: string }
+        aggregate Customer extends Party {
           creditLimit: decimal
           contains addresses: Address[]
           entity Address { street: string }
         }
       }
-    `);
+    
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, shape: { Customer: embedded }, inheritanceUsing: { Party: sharedTable, Customer: ownTable } }
+}
+`);
     expect(codes(errors)).not.toContain("loom.es-tph-forced-own-table");
     // …and the sanctioned opt-out must not trip the voluntary-override gate,
     // exactly as it does not for the eventLog / document arms.
@@ -259,25 +325,34 @@ describe("aggregate inheritance — validator (I1)", () => {
   it("leaves an embedded concrete of a TPC (ownTable) base alone — it has its own table", async () => {
     const { errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: ownTable { name: string }
-        aggregate Customer extends Party shape: embedded, inheritanceUsing: ownTable {
+        abstract aggregate Party { name: string }
+        aggregate Customer extends Party {
           creditLimit: decimal
           contains addresses: Address[]
           entity Address { street: string }
         }
       }
-    `);
+    
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, shape: { Customer: embedded }, inheritanceUsing: { Party: ownTable, Customer: ownTable } }
+}
+`);
     expect(codes(errors)).not.toContain("loom.es-tph-forced-own-table");
   });
 
-  it("accepts the eventLog concrete once it declares inheritanceUsing: ownTable", async () => {
+  it("refuses an inheritanceUsing entry for the eventLog concrete itself", async () => {
     const { errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: sharedTable { name: string }
-        aggregate Ledger extends Party persistedAs: eventLog inheritanceUsing: ownTable { n: int }
+        abstract aggregate Party { name: string }
+        aggregate Ledger extends Party persistedAs: eventLog { n: int }
+      }
+      system Storage {
+        storage pg { type: postgres }
+        resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, Ledger: ownTable } }
       }
     `);
-    expect(codes(errors)).not.toContain("loom.es-tph-forced-own-table");
+    expect(codes(errors)).toContain("loom.resource-layout-on-event-sourced");
   });
 
   it("rejects a voluntary ownTable override under a sharedTable base (loom.tph-own-override-unsupported)", async () => {
@@ -286,25 +361,18 @@ describe("aggregate inheritance — validator (I1)", () => {
     // naming the offending concrete.
     const { errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+        abstract aggregate Party { name: string }
         aggregate Customer extends Party { creditLimit: decimal }
-        aggregate LegacyVendor extends Party inheritanceUsing: ownTable { obscure: string }
+        aggregate LegacyVendor extends Party { obscure: string }
       }
-    `);
+    
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, LegacyVendor: ownTable } }
+}
+`);
     expect(codes(errors)).toContain("loom.tph-own-override-unsupported");
     expect(errors.some((e) => /LegacyVendor/.test(diagText(e)))).toBe(true);
-  });
-
-  it("keeps the D-ES-TPH ownTable opt-out allowed (eventLog concrete is not a mixed-strategy override)", async () => {
-    // An eventLog concrete is FORCED to ownTable by D-ES-TPH — that sanctioned
-    // opt-out must not trip the voluntary-override gate.
-    const { errors } = await parse(`
-      context T {
-        abstract aggregate Party inheritanceUsing: sharedTable { name: string }
-        aggregate Ledger extends Party persistedAs: eventLog inheritanceUsing: ownTable { n: int }
-      }
-    `);
-    expect(codes(errors)).not.toContain("loom.tph-own-override-unsupported");
   });
 
   it("allows a 'contains' part on a TPH (sharedTable) concrete (Pattern 4)", async () => {
@@ -313,28 +381,38 @@ describe("aggregate inheritance — validator (I1)", () => {
     // repository's parentId-keyed load/save works unchanged.
     const { errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+        abstract aggregate Party { name: string }
         aggregate Customer extends Party {
           creditLimit: decimal
           contains addresses: Address[]
           entity Address { street: string }
         }
       }
-    `);
+    
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
+}
+`);
     expect(codes(errors)).not.toContain("loom.tph-contains-unsupported");
   });
 
   it("allows a 'contains' part on an ownTable (TPC) concrete (it has its own table)", async () => {
     const { errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: ownTable { name: string }
-        aggregate Customer extends Party inheritanceUsing: ownTable {
+        abstract aggregate Party { name: string }
+        aggregate Customer extends Party {
           creditLimit: decimal
           contains addresses: Address[]
           entity Address { street: string }
         }
       }
-    `);
+    
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Customer: ownTable } }
+}
+`);
     expect(codes(errors)).not.toContain("loom.tph-contains-unsupported");
   });
 });
@@ -344,10 +422,12 @@ describe("aggregate inheritance — field inheritance into wireShape (I2 foundat
 system Sys {
   subdomain Sales {
     context Parties {
-      abstract aggregate Party inheritanceUsing: ownTable { name: string email: string }
-      aggregate Customer extends Party inheritanceUsing: ownTable { creditLimit: decimal }
+      abstract aggregate Party { name: string email: string }
+      aggregate Customer extends Party { creditLimit: decimal }
     }
   }
+  storage pg { type: postgres }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Customer: ownTable } }
 }
 `;
 
@@ -365,10 +445,12 @@ system Sys {
 system Sys {
   subdomain Sales {
     context Parties {
-      abstract aggregate Party inheritanceUsing: ownTable { name: string }
-      aggregate Customer extends Party inheritanceUsing: ownTable { name: string tier: int }
+      abstract aggregate Party { name: string }
+      aggregate Customer extends Party { name: string tier: int }
     }
   }
+  storage pg { type: postgres }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Customer: ownTable } }
 }
 `;
     const enriched = enrichLoomModel(lowerModel(await parseValid(hostSource(SRC2))));
@@ -396,14 +478,14 @@ describe("aggregate inheritance — storage gate + ownTable emission (I2/I3)", (
   const OWN_TABLE = `
 system Sys {
   subdomain Parties {
-    context Parties with scaffoldHandlers {
-      abstract aggregate Party inheritanceUsing: ownTable { name: string email: string }
-      aggregate Customer extends Party inheritanceUsing: ownTable { creditLimit: decimal }
+    context Parties has scaffoldHandlers {
+      abstract aggregate Party { name: string email: string }
+      aggregate Customer extends Party { creditLimit: decimal }
     }
   }
   storage primary { type: postgres }
-  resource partiesState { for: Parties, kind: state, use: primary }
-  api PartiesApi with scaffoldApi(of: Parties)
+  resource partiesState { for: Parties, kind: state, use: primary, inheritanceUsing: { Party: ownTable, Customer: ownTable } }
+  api PartiesApi has scaffoldApi(of: Parties)
   deployable api {
     platform: node
     contexts: [Parties]
@@ -419,10 +501,12 @@ system Sys {
 system Sys {
   subdomain Sales {
     context Parties {
-      abstract aggregate Party inheritanceUsing: sharedTable { name: string }
-      aggregate Customer extends Party inheritanceUsing: sharedTable { creditLimit: decimal }
+      abstract aggregate Party { name: string }
+      aggregate Customer extends Party { creditLimit: decimal }
     }
   }
+  storage pg { type: postgres }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, Customer: sharedTable } }
 }
 `;
     const diags = validateLoomModel(enrichLoomModel(lowerModel(await parseValid(SHARED))));
@@ -496,11 +580,16 @@ system Sys {
   it("rejects a polymorphic 'Base id' reference to an abstract base (loom.polymorphic-id-ref-unsupported)", async () => {
     const { errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: ownTable { name: string }
-        aggregate Customer extends Party inheritanceUsing: ownTable { creditLimit: decimal }
+        abstract aggregate Party { name: string }
+        aggregate Customer extends Party { creditLimit: decimal }
         aggregate Order { buyer: Party id }
       }
-    `);
+    
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Customer: ownTable } }
+}
+`);
     expect(codes(errors)).toContain("loom.polymorphic-id-ref-unsupported");
   });
 
@@ -513,15 +602,15 @@ system Sys {
   const TPC_TWO_CONCRETE = (platform: string, port: number) => `
 system Sys {
   subdomain Parties {
-    context Parties with scaffoldHandlers {
-      abstract aggregate Party inheritanceUsing: ownTable { name: string email: string }
-      aggregate Customer extends Party inheritanceUsing: ownTable { creditLimit: decimal }
-      aggregate Supplier extends Party inheritanceUsing: ownTable { rating: int }
+    context Parties has scaffoldHandlers {
+      abstract aggregate Party { name: string email: string }
+      aggregate Customer extends Party { creditLimit: decimal }
+      aggregate Supplier extends Party { rating: int }
     }
   }
   storage primary { type: postgres }
-  resource partiesState { for: Parties, kind: state, use: primary }
-  api PartiesApi with scaffoldApi(of: Parties)
+  resource partiesState { for: Parties, kind: state, use: primary, inheritanceUsing: { Party: ownTable, Customer: ownTable, Supplier: ownTable } }
+  api PartiesApi has scaffoldApi(of: Parties)
   deployable api { platform: ${platformSource(platform)} contexts: [Parties] dataSources: [partiesState] port: ${port} serves: PartiesApi }
 }`;
 
@@ -590,15 +679,15 @@ describe("aggregate inheritance — sharedTable/TPH emission on Hono (I2)", () =
   const TPH = `
 system Sys {
   subdomain Parties {
-    context Parties with scaffoldHandlers {
-      abstract aggregate Party inheritanceUsing: sharedTable { name: string email: string }
+    context Parties has scaffoldHandlers {
+      abstract aggregate Party { name: string email: string }
       aggregate Customer extends Party { creditLimit: decimal }
       aggregate Supplier extends Party { taxId: string }
     }
   }
   storage primary { type: postgres }
-  resource partiesState { for: Parties, kind: state, use: primary }
-  api PartiesApi with scaffoldApi(of: Parties)
+  resource partiesState { for: Parties, kind: state, use: primary, inheritanceUsing: { Party: sharedTable } }
+  api PartiesApi has scaffoldApi(of: Parties)
   deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
 }`;
 
@@ -692,11 +781,16 @@ system Sys {
   it("allows a polymorphic 'Party id' ref under TPH (single shared table)", async () => {
     const { errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+        abstract aggregate Party { name: string }
         aggregate Customer extends Party { creditLimit: decimal }
         aggregate Order { buyer: Party id }
       }
-    `);
+    
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
+}
+`);
     expect(codes(errors)).not.toContain("loom.polymorphic-id-ref-unsupported");
   });
 
@@ -724,11 +818,16 @@ system Sys {
   it("rejects a polymorphic 'Party id' ref to an ownTable (TPC) base (ambiguous FK)", async () => {
     const { errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: ownTable { name: string }
-        aggregate Customer extends Party inheritanceUsing: ownTable { creditLimit: decimal }
+        abstract aggregate Party { name: string }
+        aggregate Customer extends Party { creditLimit: decimal }
         aggregate Order { buyer: Party id }
       }
-    `);
+    
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Customer: ownTable } }
+}
+`);
     expect(codes(errors)).toContain("loom.polymorphic-id-ref-unsupported");
   });
 
@@ -738,12 +837,17 @@ system Sys {
     // it.  The diagnostic names the offending sibling.
     const { errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+        abstract aggregate Party { name: string }
         aggregate Customer extends Party { creditLimit: decimal }
-        aggregate LegacyVendor extends Party inheritanceUsing: ownTable { obscure: string }
+        aggregate LegacyVendor extends Party { obscure: string }
         aggregate Order { buyer: Party id }
       }
-    `);
+    
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, LegacyVendor: ownTable } }
+}
+`);
     expect(codes(errors)).toContain("loom.polymorphic-id-ref-mixed-strategy");
     expect(errors.some((e) => /LegacyVendor/.test(diagText(e)))).toBe(true);
     // It's the mixed case specifically, not the all-ownTable case.
@@ -753,12 +857,17 @@ system Sys {
   it("allows a polymorphic 'Party id' ref when every concrete is sharedTable", async () => {
     const { errors } = await parse(`
       context T {
-        abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+        abstract aggregate Party { name: string }
         aggregate Customer extends Party { creditLimit: decimal }
-        aggregate Supplier extends Party inheritanceUsing: sharedTable { taxId: string }
+        aggregate Supplier extends Party { taxId: string }
         aggregate Order { buyer: Party id }
       }
-    `);
+    
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, Supplier: sharedTable } }
+}
+`);
     expect(codes(errors)).not.toContain("loom.polymorphic-id-ref-mixed-strategy");
     expect(codes(errors)).not.toContain("loom.polymorphic-id-ref-unsupported");
   });
@@ -767,8 +876,8 @@ system Sys {
     const SRC = `
 system Sys {
   subdomain Parties {
-    context Parties with scaffoldHandlers {
-      abstract aggregate Party inheritanceUsing: sharedTable { name: string email: string }
+    context Parties has scaffoldHandlers {
+      abstract aggregate Party { name: string email: string }
       aggregate Customer extends Party {
         creditLimit: decimal
         contains addresses: Address[]
@@ -778,8 +887,8 @@ system Sys {
     }
   }
   storage primary { type: postgres }
-  resource partiesState { for: Parties, kind: state, use: primary }
-  api PartiesApi with scaffoldApi(of: Parties)
+  resource partiesState { for: Parties, kind: state, use: primary, inheritanceUsing: { Party: sharedTable } }
+  api PartiesApi has scaffoldApi(of: Parties)
   deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
 }`;
     const files = await generateSystemFiles(SRC);

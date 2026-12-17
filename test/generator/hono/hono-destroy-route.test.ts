@@ -13,9 +13,9 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const FIXTURE = `system AcmeDel {
   subdomain Ops {
-    context Ops with scaffoldHandlers {
+    context Ops has scaffoldHandlers {
       // crudish injects a canonical create + destroy + update.
-      aggregate Widget with crudish {
+      aggregate Widget has crudish {
         label: string
         size: int
       }
@@ -25,7 +25,7 @@ const FIXTURE = `system AcmeDel {
       }
     }
   }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has scaffoldApi(of: Ops)
   storage pg { type: postgres }
   resource opsState { for: Ops, kind: state, use: pg }
   deployable opsApi {

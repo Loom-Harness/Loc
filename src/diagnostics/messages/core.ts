@@ -360,9 +360,15 @@ export const messages = {
   // src/macros/expander.ts
   // ----------------------------------------------------------------------
   "loom.unknown-capability": (p: { cap: unknown }) =>
-    `Unknown capability '${p.cap}' in 'implements'.`,
+    `Unknown capability '${p.cap}': declare \`capability ${p.cap} { … }\`, or name one of the built-in capabilities after \`is\`.`,
+  "loom.macro-word-mismatch#macro": (p: { name: unknown }) =>
+    `'${p.name}' is a macro, not a capability: write \`has ${p.name}\`.`,
+  "loom.macro-word-mismatch#capability": (p: { name: unknown }) =>
+    `'${p.name}' is a capability, not a macro: write \`is ${p.name}\`.`,
+  "loom.macro-word-mismatch#event": (p: { name: unknown }) =>
+    `An event's header takes \`is\` items only: write \`is ${p.name}\`, not \`has ${p.name}\`.`,
   "loom.unknown-macro#top-level": (p: { name: unknown; listMacroNames: unknown }) =>
-    `Unknown macro or capability '${p.name}'.  Available macros: ${p.listMacroNames}.`,
+    `Unknown macro '${p.name}'.  Available macros: ${p.listMacroNames}.`,
   "loom.unknown-macro#nested": (p: {
     name: unknown;
     childName: unknown;
@@ -378,7 +384,7 @@ export const messages = {
     `Macro '${p.name}' threw during expansion: ${p.message}`,
   // Not a diagnostic of its own: the attribution any AST-phase diagnostic on a
   // macro-synthesised node is wrapped in (`DddDocumentValidator.toDiagnostic`),
-  // which keeps that diagnostic's code and moves it onto the `with` clause.
+  // which keeps that diagnostic's code and moves it onto the header item.
   "loom.macro-synthesised": (p: { message: unknown; macro: unknown }) =>
     `${String(p.message).replace(/\.\s*$/, "")} (in code synthesised by '${p.macro}')`,
   "loom.macro-non-ast-result": (p: { v1: unknown }) =>

@@ -1,7 +1,7 @@
 // `tenancy using <Registry> { … }` in the registry's subdomain: one entry per
 // tenancy-wide binding.  An entry applies its kind's macro to the aggregate it
 // binds, with the entry's arguments, so `membership using Member(…)` is the
-// same model as `with tenantMembership(…)` on Member.
+// same model as `has tenantMembership(…)` on Member.
 //
 //   loom.tenancy-block-duplicate           — two blocks in one subdomain;
 //   loom.tenancy-block-registry-elsewhere  — the registry lives in another subdomain;
@@ -25,7 +25,7 @@ const model = (block: string, opts: { memberWith?: string; extra?: string } = {}
       context People {
         aggregate Org { name: string }
         policy Readers(): bool = currentUser.email != null
-        aggregate Member with tenantOwned${opts.memberWith ?? ""} { }
+        aggregate Member is tenantOwned${opts.memberWith ?? ""} { }
       }
     }
     ${opts.extra ?? ""}
@@ -50,7 +50,7 @@ describe("tenancy using — accepted", () => {
   it("a membership entry applies tenantMembership to the aggregate it binds", async () => {
     const viaEntry = await buildLoomModel(model(MEMBERSHIP));
     const viaWith = await buildLoomModel(
-      model("tenancy using Org", { memberWith: ", tenantMembership(profileReaders: Readers)" }),
+      model("tenancy using Org", { memberWith: " has tenantMembership(profileReaders: Readers)" }),
     );
     const member = (m: typeof viaEntry) =>
       m.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.find((a) => a.name === "Member")!;

@@ -6,7 +6,7 @@ system S {
     audience: "my-api" }
   }
   subdomain M { context C {
-    aggregate Doc with crudish { title: string }
+    aggregate Doc has crudish { title: string }
   } }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }

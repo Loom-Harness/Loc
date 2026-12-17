@@ -1,15 +1,15 @@
 system Pg {
   subdomain Core {
-    context Main with scaffoldHandlers {
-      aggregate Rel with crudish {
+    context Main has scaffoldHandlers {
+      aggregate Rel has crudish {
         label: string
         amount: int = 0
       }
-      aggregate Doc shape: document, with crudish {
+      aggregate Doc has crudish {
         label: string
         amount: int = 0
       }
-      aggregate Emb shape: embedded, with crudish {
+      aggregate Emb has crudish {
         label: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -31,14 +31,14 @@ system Pg {
       queryHandler EvtsByLabel(l: string): Evt paged { let r = Evt.all(EvtLabelled(l))  return r }
     }
   }
-  api MainApi with scaffoldApi(of: Core) {
+  api MainApi has scaffoldApi(of: Core) {
     route GET "/rels/by_label/{l}" -> Main.RelsByLabel
     route GET "/docs/by_label/{l}" -> Main.DocsByLabel
     route GET "/embs/by_label/{l}" -> Main.EmbsByLabel
     route GET "/evts/by_label/{l}" -> Main.EvtsByLabel
   }
   storage primary { type: postgres }
-  resource mainState { for: Main, kind: state, use: primary }
+  resource mainState { for: Main, kind: state, use: primary, shape: { Doc: document, Emb: embedded } }
   resource mainLog { for: Main, kind: eventLog, use: primary }
   deployable d {
     platform: elixir

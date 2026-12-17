@@ -38,7 +38,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Order {
           code: string
           status: string
@@ -63,7 +63,7 @@ const SRC = `
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -206,14 +206,14 @@ describe("scaffoldHandlers handlers CONSUME the contract records (byte-identical
   const MACRO = `
     system Shop {
       subdomain Sales {
-        context Ordering with scaffoldHandlers {
+        context Ordering has scaffoldHandlers {
           aggregate Order {
             status: string
             operation cancel() { status := "cancelled" }
           }
         }
       }
-      api SalesApi with scaffoldApi(of: Sales) {
+      api SalesApi has scaffoldApi(of: Sales) {
         route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
         route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
         route GET  "/orders"             -> Ordering.ListOrders

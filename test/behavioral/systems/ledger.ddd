@@ -15,7 +15,7 @@
 system Ledger {
 
   subdomain Core {
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
 
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
@@ -60,7 +60,7 @@ system Ledger {
   storage primary { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: primary }
 
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   deployable api {
     platform: __PLATFORM__
     contexts: [Accounts]

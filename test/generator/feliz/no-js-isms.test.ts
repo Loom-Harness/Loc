@@ -64,13 +64,13 @@ function expectNoJsIsms(app: string, label: string): void {
 // OperationForm, DestroyForm) + a WorkflowForm — the widest primitive spread.
 const SCAFFOLD = `
 system Shop {
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       enum Status { active inactive }
       valueObject Contact { email: string  phone: string }
-      aggregate Category with crudish { name: string  derived display: string = name }
-      aggregate Product with crudish {
+      aggregate Category has crudish { name: string  derived display: string = name }
+      aggregate Product has crudish {
         name:     string
         price:    money
         inStock:  bool
@@ -89,7 +89,7 @@ system Shop {
   }
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
-  ui WebApp with scaffold(aggregates: [Product, Category], workflows: [restock]) {
+  ui WebApp has scaffold(aggregates: [Product, Category], workflows: [restock]) {
     api Shop: ShopApi
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
@@ -104,9 +104,9 @@ system Shop {
 // primitives).
 const RICH = `
 system Shop {
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       enum Status { active inactive }
       aggregate Product {
         name:   string
@@ -175,9 +175,9 @@ system Shop {
 const CURRENT_USER = `
 system Shop {
   user { id: string  email: string }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       aggregate Product { name: string }
     }
   }

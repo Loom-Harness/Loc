@@ -26,10 +26,10 @@ import { parseString } from "../../_helpers/parse.js";
 const SRC = `
 system FormsDemo {
   subdomain S {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       enum Status { draft active archived }
       valueObject Cost { amount: int  currency: string }
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         name: string
         price: int
         weight: decimal
@@ -42,7 +42,7 @@ system FormsDemo {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: S)
+  api ShopApi has scaffoldApi(of: S)
   ui MobileApp {
     framework: flutter
     api Shop: ShopApi

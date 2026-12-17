@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { parseString } from "../_helpers/index.js";
 
-const wrap = (body: string) =>
+/** `layout` is a state binding's layout clause (`shape: { … }`), when the body
+ *  needs one. */
+const wrap = (body: string, layout?: string) =>
   `system S { subdomain M { context C {
     ${body}
-  }}}`;
+  }}${
+    layout
+      ? `
+  storage pg { type: postgres }
+  resource cState { for: C, kind: state, use: pg, ${layout} }`
+      : ""
+  }}`;
 
 describe("seed — parsing", () => {
   it("parses a named declarative seed dataset", async () => {
@@ -69,8 +77,8 @@ describe("seed — validation (negative)", () => {
 describe("seed — raw explicit-id path", () => {
   const base = `
     enum St { Draft, Done }
-    aggregate Customer with crudish { name: string }
-    aggregate Order with crudish { customerId: Customer id status: St }
+    aggregate Customer has crudish { name: string }
+    aggregate Order has crudish { customerId: Customer id status: St }
   `;
 
   it("parses a `raw` dataset with explicit id + literal FK columns", async () => {
@@ -100,7 +108,7 @@ describe("seed — raw explicit-id path", () => {
     const { errors } = await parseString(
       wrap(`
         valueObject Cost { amount: decimal  currency: string }
-        aggregate Product with crudish { price: Cost }
+        aggregate Product has crudish { price: Cost }
         seed reference raw {
           Product { id: "p1", price: Cost { amount: 1.0, currency: "USD" } }
         }
@@ -119,7 +127,7 @@ describe("seed — raw explicit-id path", () => {
 
 describe("seed — dataset-name collision (F2-SEED-DATASET-NAME-COLLISION)", () => {
   const widget = `
-    aggregate Widget with crudish { name: string }
+    aggregate Widget has crudish { name: string }
   `;
 
   it("flags two datasets colliding under the PascalCase seeder name (default / Default)", async () => {
@@ -159,16 +167,20 @@ describe("seed — dataset-name collision (F2-SEED-DATASET-NAME-COLLISION)", () 
 
 describe("seed — raw × shape: document (F2-SEED-RAW-DOCUMENT)", () => {
   const article = `
-    aggregate Article shape: document, with crudish { title: string  viewCount: int }
+    aggregate Article has crudish { title: string  viewCount: int }
   `;
+  const document = "shape: { Article: document }";
 
   it("flags a raw row on a document-shaped aggregate (no per-field columns to INSERT into)", async () => {
     const { errors } = await parseString(
-      wrap(`${article}
+      wrap(
+        `${article}
         seed wired raw {
           Article { id: "11111111-1111-1111-1111-111111111111", title: "Anchor", viewCount: 4 }
         }
-      `),
+      `,
+        document,
+      ),
     );
     expect(
       errors.some((e) => /shape: document` aggregate is stored as \(id, data, version\)/.test(e)),
@@ -177,9 +189,12 @@ describe("seed — raw × shape: document (F2-SEED-RAW-DOCUMENT)", () => {
 
   it("leaves the DOMAIN path on a document aggregate alone — it is correct on every backend", async () => {
     const { errors } = await parseString(
-      wrap(`${article}
+      wrap(
+        `${article}
         seed demo { Article { title: "Anchor", viewCount: 4 } }
-      `),
+      `,
+        document,
+      ),
     );
     expect(errors).toEqual([]);
   });
@@ -243,7 +258,7 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
     const { errors } = await parseString(
       wrap(`
         abstract aggregate Base { name: string }
-        aggregate Child extends Base with crudish { extra: int }
+        aggregate Child extends Base has crudish { extra: int }
         seed default { Base { name: "x" } }
       `),
     );
@@ -256,8 +271,8 @@ describe("seed — tenantOwned domain path (F2-SEED-TENANT-NULL)", () => {
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain M { context C {
-      aggregate Invoice with tenantOwned, crudish { label: string  amount: int }
-      aggregate Org with crudish { name: string }
+      aggregate Invoice is tenantOwned has crudish { label: string  amount: int }
+      aggregate Org has crudish { name: string }
       ${seedBlock}
     }}
   }`;

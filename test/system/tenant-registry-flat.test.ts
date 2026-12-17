@@ -13,14 +13,13 @@ const SRC = `
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Organization
     subdomain Platform {
-      context Accounts with scaffoldHandlers {
-        aggregate Organization {
+      context Accounts has scaffoldHandlers {
+        aggregate Organization is tenantRegistry {
           name: string
-          implements tenantRegistry
         }
       }
     }
-    api PlatformApi with scaffoldApi(of: Platform)
+    api PlatformApi has scaffoldApi(of: Platform)
     storage primary { type: postgres }
     resource accountsState { for: Accounts, kind: state, use: primary }
     deployable api {

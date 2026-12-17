@@ -21,9 +21,9 @@ import { parseString } from "../../_helpers/parse.js";
 const SYS = `
   system Shop {
     subdomain Orders {
-      context Orders with scaffoldHandlers {
+      context Orders has scaffoldHandlers {
         enum BoardStatus { Placed Shipped }
-        aggregate Order with crudish {
+        aggregate Order has crudish {
           status: string
           operation place() {
             precondition status == "Draft"
@@ -40,7 +40,7 @@ const SYS = `
         }
       }
     }
-    api OrdersApi with scaffoldApi(of: Orders)
+    api OrdersApi has scaffoldApi(of: Orders)
     storage pg { type: postgres }
     resource s { for: Orders, kind: state, use: pg }
     deployable d {

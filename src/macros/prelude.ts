@@ -88,7 +88,7 @@ function buildAuditable(): Capability {
 /** `capability softDeletable { isDeleted (internal) + deletedAt? (managed) +
  * filter !this.isDeleted }` — state + query filter, co-located.  The
  * `softDelete()`/`restore()` OPERATIONS stay in the `softDelete` macro (a
- * capability is a pure mixin); compose them: `with softDeletable, softDelete`. */
+ * capability is a pure mixin); compose them: `is softDeletable has softDelete`. */
 function buildSoftDeletable(): Capability {
   return capability("softDeletable", [
     field("isDeleted", primType("bool"), { access: "internal" }),
@@ -135,7 +135,7 @@ function buildTenantOwned(): Capability {
 
 /** `capability tenantRegistry { }` — the tenant-registry marker.  The registry
  * aggregate — the `of <Registry>` target of `tenancy by user.<claim> of
- * <Registry>` — carries `implements tenantRegistry`.  The registry is flat: it
+ * <Registry>` — carries `is tenantRegistry`.  The registry is flat: it
  * provides no field and no hierarchy, and cross-org reach comes only from a
  * membership, a share record or the registry rule (D-TENANCY-FLAT).
  *

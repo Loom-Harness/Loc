@@ -21,7 +21,7 @@ async function gen(src: string): Promise<Map<string, string>> {
   const at = src.search(/\bcontext\s+[A-Z]\w*\s*\{/);
   const prelude = src.slice(0, at);
   // `scaffoldApi(of: D)` routes through the handlers `scaffoldHandlers` writes.
-  const context = src.slice(at).replace(/^(context\s+[A-Z]\w*)\s*\{/, "$1 with scaffoldHandlers {");
+  const context = src.slice(at).replace(/^(context\s+[A-Z]\w*)\s*\{/, "$1 has scaffoldHandlers {");
   const name = /\bcontext\s+([A-Z]\w*)/.exec(context)![1]!;
   return genHosted(`
     ${prelude}
@@ -29,7 +29,7 @@ async function gen(src: string): Promise<Map<string, string>> {
       subdomain D {
         ${context}
       }
-      api A with scaffoldApi(of: D)
+      api A has scaffoldApi(of: D)
       storage primary { type: postgres }
       resource st { for: ${name}, kind: state, use: primary }
       deployable api {
@@ -135,7 +135,7 @@ describe("Hono ERP-bundle generator regressions", () => {
           line2: string?
           city: string
         }
-        aggregate Order with crudish {
+        aggregate Order has crudish {
           reference: string
           buyerId: Order id
           shipTo: Address
@@ -174,17 +174,17 @@ describe("Hono ERP-bundle generator regressions", () => {
     const files = await genHosted(`
       system Sys {
         subdomain D {
-          context Crm with scaffoldHandlers {
-            abstract aggregate Contact inheritanceUsing: sharedTable {
+          context Crm has scaffoldHandlers {
+            abstract aggregate Contact {
               email: string
             }
-            aggregate PersonContact extends Contact with crudish {
+            aggregate PersonContact extends Contact has crudish {
               firstName: string
             }
           }
         }
         storage primary { type: postgres }
-        resource crmState { for: Crm, kind: state, use: primary }
+        resource crmState { for: Crm, kind: state, use: primary, inheritanceUsing: { Contact: sharedTable } }
         deployable api {
           platform: node
           contexts: [Crm]
@@ -214,15 +214,15 @@ describe("Hono ERP-bundle generator regressions", () => {
       valueObject Cost { amount: money  currency: string }
       system Sys {
         subdomain D {
-          context Catalog with scaffoldHandlers {
-            abstract aggregate Product inheritanceUsing: sharedTable { title: string }
+          context Catalog has scaffoldHandlers {
+            abstract aggregate Product { title: string }
             aggregate Car extends Product { price: Cost }
             aggregate Bike extends Product { note: string }
             aggregate Depot { anchor: Product id }
           }
         }
         storage primary { type: postgres }
-        resource catalogState { for: Catalog, kind: state, use: primary }
+        resource catalogState { for: Catalog, kind: state, use: primary, inheritanceUsing: { Product: sharedTable } }
         deployable api {
           platform: node
           contexts: [Catalog]

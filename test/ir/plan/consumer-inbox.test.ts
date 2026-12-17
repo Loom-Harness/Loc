@@ -26,7 +26,7 @@ const TWO_CONTEXTS = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish { status: string }
+      aggregate Order has crudish { status: string }
       published event OrderPlaced { order: Order id }
       published event OrderCancelled { order: Order id }
       channel Lifecycle { carries: [OrderPlaced, OrderCancelled] delivery: queue retention: work }
@@ -37,7 +37,7 @@ system Acme {
       }
     }
     context Billing {
-      aggregate Invoice with crudish { orderRef: Orders.Order id }
+      aggregate Invoice has crudish { orderRef: Orders.Order id }
       workflow Bill {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order { let i = Invoice.create(orderRef: p.order) }
@@ -60,7 +60,7 @@ const SIBLING_HOST = `
 system SagaRedelivery {
   subdomain Catalog {
     context Catalog {
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         sku: string
         operation record() { emit ProductLogged { product: id } }
       }
@@ -70,7 +70,7 @@ system SagaRedelivery {
   }
   subdomain Admin {
     context AdminFeed {
-      aggregate Note with crudish { text: string }
+      aggregate Note has crudish { text: string }
       projection Tally keyed by product {
         product: Catalog.Product id
         seen: int

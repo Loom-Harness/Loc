@@ -27,9 +27,10 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/i
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, gate: string) => `system Shop {
+  roles { admin }
   user { id: string role: string }
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order { code: string }
       event OrderPlaced { order: Order id  code: string }
       projection OrderBook keyed by order ${gate}{
@@ -39,13 +40,13 @@ const system = (platform: string, gate: string) => `system Shop {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }
 }`;
 
-const GATE = 'requires currentUser.role == "admin" ';
+const GATE = "requires currentUser.role == admin ";
 
 async function fileEndingWith(platform: string, gate: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(system(platform, gate));

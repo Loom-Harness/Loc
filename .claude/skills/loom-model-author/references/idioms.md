@@ -17,7 +17,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | Calling a factory as a statement: `Tenant.create(…)` | `let t = Tenant.create(…)` |
 | Domain events published by hand | `emit OrderSubmitted { order: id, … }` inside the operation; `event OrderSubmitted { … }` in the context |
 | Hangfire / Quartz / `setInterval` | `timerSource name { for: TickEvent, cron: "*/5 * * * *" }` at system scope plus a workflow reacting to the tick (`examples/timers.ddd`). There is no `every:` |
-| Optimistic concurrency (`rowversion`, `@Version`) | Already on by default on node; `with versioned` adds nothing there (#7448) |
+| Optimistic concurrency (`rowversion`, `@Version`) | Already on by default on node; `is versioned` adds nothing there (#7448) |
 
 ## Reading data
 
@@ -47,11 +47,11 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 
 | You bring | Loom |
 | --- | --- |
-| MongoDB / Redis / Cosmos document (a basket, a cart, a profile blob) | `aggregate Basket shape: document { … }`: one JSONB document per aggregate in Postgres, transactional with the outbox. A primary store on Redis is the wrong design, not a missing feature. An `X id` into another context inside it is refused until #5565; same-context ids are fine |
+| MongoDB / Redis / Cosmos document (a basket, a cart, a profile blob) | `aggregate Basket { … }` with `shape: { Basket: document }` on the context's `kind: state` `resource` (the layout lives on the binding, not the header): one JSONB document per aggregate in Postgres, transactional with the outbox. A primary store on Redis is the wrong design, not a missing feature. An `X id` into another context inside it is refused until #5565; same-context ids are fine |
 | A unique index | `unique (sku)` on the aggregate (not yet on `shape: document`, #7451) |
 | An index for a filter | `index: [Order.buyer]` on the context's `resource … kind: state`; the parser suggests it |
 | `[Authorize(Roles = "Admin")]` | `permissions { ordersAdmin }` in the subdomain + `policy IsAdmin(): bool = currentUser.permissions.contains(permissions.ordersAdmin)` + `requires IsAdmin()` |
-| `crudish(requires: currentUser.role == "admin")` | Name it: `policy CatalogAdmin(): bool = …` then `with crudish(requires: CatalogAdmin)` |
+| `crudish(requires: currentUser.role == admin)` | Name it: `policy CatalogAdmin(): bool = …` then `has crudish(requires: CatalogAdmin)` |
 | Reading the `Authorization` header | The deployable's `auth: required` and the system's `auth { oidc { … } }`. Header bindings for auth are not the model's job (#7445) |
 | An internal-only command a job calls | No system-only operation yet (#3844, #4053); gate it with a permission the job's principal holds and say so |
 | A message broker between services | `channel` + `channelSource` (`docs/channels.md`) |

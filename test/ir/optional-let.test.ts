@@ -25,9 +25,9 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (body: { handler?: string; workflow?: string; service?: string }): string => `
 system S {
   subdomain D {
-    context Sales with scaffoldHandlers {
-      aggregate Customer with crudish { email: string  name: string }
-      aggregate Order with crudish {
+    context Sales has scaffoldHandlers {
+      aggregate Customer has crudish { email: string  name: string }
+      aggregate Order has crudish {
         code: string  qty: int
         unique (code)
         operation touch() { qty := qty + 1 }
@@ -50,7 +50,7 @@ system S {
       }
     }
   }
-  api A with scaffoldApi(of: D) { route POST "/h/{e}/{oid}/{code}" -> Sales.H }
+  api A has scaffoldApi(of: D) { route POST "/h/{e}/{oid}/{code}" -> Sales.H }
   storage pg { type: postgres }
   resource s { for: Sales, kind: state, use: pg }
   deployable d { platform: node  contexts: [Sales]  dataSources: [s]  serves: A  port: 3000 }

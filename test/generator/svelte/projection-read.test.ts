@@ -22,7 +22,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order {
         code: string
@@ -41,11 +41,11 @@ system Shop {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
-  ui WebApp with scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales]) {
     framework: svelte
     api Sales: SalesApi
     page Dash {
@@ -130,13 +130,13 @@ describe("svelte projection client", () => {
     // Byte-identical output for every app that declares no readable
     // projection — the module is emitted on demand, not unconditionally.
     const plain = `system S {
-  subdomain Sales { context Orders with scaffoldHandlers {
+  subdomain Sales { context Orders has scaffoldHandlers {
     aggregate Order { code: string  derived display: string = code }
   } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp with scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales]) {
     framework: svelte
     api Sales: SalesApi
     page Dash { route: "/dash"  title: "D"  body: Stack { Text { "hi" } } }

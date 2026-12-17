@@ -22,7 +22,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // ---------------------------------------------------------------------------
 
 const SRC = (platform: string) => `
-system S { subdomain D { context C with scaffoldHandlers {
+system S { subdomain D { context C has scaffoldHandlers {
   aggregate A {
     code: string
     status: string
@@ -36,7 +36,7 @@ system S { subdomain D { context C with scaffoldHandlers {
     operation viaHelper(): string { return helper() }
   }
 }}
-api X with scaffoldApi(of: D)  storage pg { type: postgres }
+api X has scaffoldApi(of: D)  storage pg { type: postgres }
 resource r { for: C, kind: state, use: pg }
 deployable d { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [r]  serves: X  port: 4000 }
 }`;

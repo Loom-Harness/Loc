@@ -4,18 +4,18 @@
 // workflow command whose one end commit fails after its earlier writes ran.
 system DeliverySys {
   subdomain Ledger {
-    context Ledger with scaffoldHandlers {
-      aggregate Account with crudish {
+    context Ledger has scaffoldHandlers {
+      aggregate Account has crudish {
         name: string
         operation post(label: string, poison: bool, ghost: Account id) {
           emit Posted { account: id, label: label, poison: poison, ghost: ghost }
         }
       }
-      aggregate Entry with crudish {
+      aggregate Entry has crudish {
         account: Account id
         label: string
       }
-      aggregate Tag with crudish {
+      aggregate Tag has crudish {
         name: string
         unique (name)
       }
@@ -60,7 +60,7 @@ system DeliverySys {
       }
     }
   }
-  api LedgerApi with scaffoldApi(of: Ledger)
+  api LedgerApi has scaffoldApi(of: Ledger)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
   deployable d { platform: node contexts: [Ledger] dataSources: [ledgerState] serves: LedgerApi port: 4000 }

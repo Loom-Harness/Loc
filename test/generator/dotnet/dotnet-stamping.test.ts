@@ -23,10 +23,10 @@ const SOURCE = `
 system PS {
   user { id: guid  name: string }
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       stamp onCreate { createdAt := now()  createdBy := currentUser }
       stamp onUpdate { updatedAt := now() }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         createdAt: datetime
         updatedAt: datetime
@@ -34,7 +34,7 @@ system PS {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
@@ -66,7 +66,7 @@ describe(".NET lifecycle stamping (AuditableInterceptor)", () => {
 system TS {
   user { id: guid  tenantId: string }
   subdomain D {
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       stamp onCreate { tenantId := currentUser.tenantId }
       aggregate Account {
         tenantId: string internal
@@ -75,7 +75,7 @@ system TS {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Ledger, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }
@@ -94,7 +94,7 @@ system TS {
   });
 
   it("collects EVERY create rule when two capabilities each contribute one", async () => {
-    // `contextStamps` composes ADDITIVELY: `with tenantOwned, auditable` puts
+    // `contextStamps` composes ADDITIVELY: `is tenantOwned, auditable` puts
     // TWO `create` rules on the aggregate.  The interceptor used to read them
     // with `.find()`, keeping whichever capability lowered first and silently
     // dropping the rest — so `createdAt`/`createdBy` were never stamped and
@@ -107,12 +107,12 @@ system PS {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain D {
-    context Orgs with scaffoldHandlers {
-      aggregate Org with crudish { name: string  derived display: string = name }
+    context Orgs has scaffoldHandlers {
+      aggregate Org has crudish { name: string  derived display: string = name }
       policy { write Org requires currentUser.isSystem }
     }
-    context Shop with scaffoldHandlers {
-      aggregate Thing with tenantOwned, auditable, crudish {
+    context Shop has scaffoldHandlers {
+      aggregate Thing is tenantOwned, auditable has crudish {
         name: string
         derived display: string = name
       }

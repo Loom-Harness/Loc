@@ -343,12 +343,12 @@ describe(".NET generator", () => {
     const files = await generateSystemFiles(`
       system S {
         subdomain Sales {
-          context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
+          context Orders has scaffoldHandlers, scaffoldGet(of: ByCode) {
             aggregate Order { code: string }
             criterion ByCode(code: string) of Order = this.code == code
           }
         }
-        api SalesApi with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode) { }
+        api SalesApi has scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode) { }
         storage pg { type: postgres }
         resource st { for: Orders, kind: state, use: pg }
         deployable api { platform: dotnet  contexts: [Orders]  dataSources: [st]  serves: SalesApi  port: 8080 }
@@ -1182,17 +1182,18 @@ describe(".NET generator", () => {
 
     const SRC_AUTH_REQUIRED = `
       system Acme {
+        roles { manager }
         user {
           id: string
           role: string
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               customerId: string
               status: string
               operation cancel() {
-                precondition currentUser.role == "manager"
+                precondition currentUser.role == manager
                 status := "cancelled"
               }
             }
@@ -1210,9 +1211,10 @@ describe(".NET generator", () => {
 
     const SRC_NO_AUTH = `
       system Acme {
+        roles { manager admin }
         user { id: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order { customerId: string }
           }
         }
@@ -1249,6 +1251,7 @@ describe(".NET generator", () => {
     // -warnaserror` (the AnalysisLevel CA gate) out-of-band.
     const SRC_OIDC = `
       system Acme {
+        roles { admin }
         user { id: string role: string permissions: string[] }
         auth {
           provider: keycloak
@@ -1256,10 +1259,10 @@ describe(".NET generator", () => {
           claims: { role: "realm_access.roles" }
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               status: string
-              operation cancel() { requires currentUser.role == "admin"  status := "cancelled" }
+              operation cancel() { requires currentUser.role == admin  status := "cancelled" }
             }
           }
         }
@@ -1339,14 +1342,15 @@ describe(".NET generator", () => {
     // 403 at runtime; the controller must DECLARE 403 in [ProducesResponseType].
     const SRC_GUARDED = `
       system Acme {
+        roles { admin }
         user { id: string  role: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               customerId: string
               status: string
               operation cancel() {
-                requires currentUser.role == "admin"
+                requires currentUser.role == admin
                 status := "cancelled"
               }
               operation touch() {
@@ -1355,7 +1359,7 @@ describe(".NET generator", () => {
             }
             workflow archiveAll {
       create() {
-              requires currentUser.role == "admin"
+              requires currentUser.role == admin
               let o = Order.create(customerId: "c", status: "archived")
             }
     }
@@ -1479,16 +1483,17 @@ describe(".NET generator", () => {
 
     const SRC_REQUIRES = `
       system Acme {
+        roles { manager }
         user {
           id: string
           role: string
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               status: string
               operation cancel() {
-                requires currentUser.role == "manager"
+                requires currentUser.role == manager
                 status := "cancelled"
               }
             }
@@ -1701,8 +1706,8 @@ describe(".NET generator", () => {
         system S {
           subdomain D {
             context Roster {
-              aggregate Pokemon with crudish { species: string }
-              aggregate Trainer with crudish {
+              aggregate Pokemon has crudish { species: string }
+              aggregate Trainer has crudish {
                 name: string
                 party: Pokemon id[]
               }

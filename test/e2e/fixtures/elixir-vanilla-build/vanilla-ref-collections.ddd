@@ -6,7 +6,7 @@
 // paged repository run.
 system Roster {
   subdomain Roster {
-    context Roster with scaffoldHandlers {
+    context Roster has scaffoldHandlers {
       aggregate Pokemon {
         species: string
         derived display: string = species
@@ -14,7 +14,7 @@ system Roster {
         invariant level >= 1
         invariant level <= 100
       }
-      aggregate Trainer shape: embedded {
+      aggregate Trainer {
         name: string
         derived display: string = name
         party: Pokemon id[]
@@ -52,9 +52,9 @@ system Roster {
       }
     }
   }
-  api RosterApi with scaffoldApi(of: Roster)
+  api RosterApi has scaffoldApi(of: Roster)
   storage primary { type: postgres }
-  resource rosterState { for: Roster, kind: state, use: primary }
+  resource rosterState { for: Roster, kind: state, use: primary, shape: { Trainer: embedded } }
   deployable api {
     platform: elixir
     design: coreComponents

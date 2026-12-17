@@ -26,16 +26,16 @@ import {
 } from "../../src/system/give-up-report.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/generate.js";
 
-/** `ui Web with scaffold(subdomains: [A, B])` where the target backend hosts
+/** `ui Web has scaffold(subdomains: [A, B])` where the target backend hosts
  *  only `A` — so every `B` page is emitted against a receiver that resolves to
  *  nothing. */
 const UNSERVED = `
 system X {
-  subdomain A { context CA { aggregate Foo with crudish { name: string  derived display: string = name }
+  subdomain A { context CA { aggregate Foo has crudish { name: string  derived display: string = name }
  } }
-  subdomain B { context CB { aggregate Bar with crudish { tag: string  derived display: string = tag }
+  subdomain B { context CB { aggregate Bar has crudish { tag: string  derived display: string = tag }
  } }
-  ui Web with scaffold(subdomains: [A, B]) { framework: react }
+  ui Web has scaffold(subdomains: [A, B]) { framework: react }
   storage p { type: postgres }
   resource ra { for: CA, kind: state, use: p }
   resource rb { for: CB, kind: state, use: p }

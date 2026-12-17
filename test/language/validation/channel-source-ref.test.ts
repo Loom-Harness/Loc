@@ -9,7 +9,7 @@ import { parseString } from "../../_helpers/parse.js";
 const sys = (forName: string) => `
 system S {
   subdomain D { context C {
-    aggregate T with crudish { name: string }
+    aggregate T has crudish { name: string }
     event E { n: int }
     channel Ch { carries: E  delivery: queue  retention: work }
   } }

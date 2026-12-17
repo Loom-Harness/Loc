@@ -4,8 +4,8 @@
 // (`o.status == "open"`), so every target answers it from the row's fields.
 system CanDerivedGate {
   subdomain Desk {
-    context Support with scaffoldHandlers {
-      aggregate Ticket with crudish(updateOnly: true) {
+    context Support has scaffoldHandlers {
+      aggregate Ticket has crudish(updateOnly: true) {
         title: string
         status: string managed = "open"
         derived isOpen: bool = status == "open"
@@ -18,7 +18,7 @@ system CanDerivedGate {
       }
     }
   }
-  api DeskApi with scaffoldApi(of: Desk)
+  api DeskApi has scaffoldApi(of: Desk)
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
   deployable d {

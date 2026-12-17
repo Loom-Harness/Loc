@@ -16,6 +16,7 @@ import { lowerFirst, plural, snake } from "../../util/naming.js";
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { builtinDecl, builtinEnumsDeclaring } from "../builtin-libraries.js";
+import { headerCalls } from "../decl-header.js";
 import type {
   Aggregate,
   Api,
@@ -35,6 +36,7 @@ import type {
   Repository,
   Resource,
   Retrieval,
+  RoleDecl,
   TenancyDecl,
   UserBlock,
   ValueObject,
@@ -60,6 +62,7 @@ import {
   isRepository,
   isResource,
   isRetrieval,
+  isRolesBlock,
   isSubdomain,
   isSystem,
   isTenancyDecl,
@@ -110,9 +113,10 @@ export class DeclIndex {
   /** Every enum declaring a value of this name (bare enum-value references). */
   private readonly enumValueOwners = new Map<string, EnumDecl[]>();
   readonly users: UserBlock[] = [];
+  readonly roleDecls: RoleDecl[] = [];
   /** `tenancy by … of <Registry>` — composed like `users` (one system). */
   readonly tenancies: TenancyDecl[] = [];
-  /** Aggregates declared `with tenantMembership(...)`. */
+  /** Aggregates declared `has tenantMembership(...)`. */
   readonly membershipHosts: Aggregate[] = [];
   /** The aggregates a `membership using` entry binds. */
   private readonly membershipEntries = new Set<string>();
@@ -143,6 +147,7 @@ export class DeclIndex {
     for (const n of members) {
       if (isSystem(n)) this.collectUsers(n.members);
       else if (isUserBlock(n)) this.users.push(n);
+      else if (isRolesBlock(n)) this.roleDecls.push(...n.decls);
       else if (isTenancyDecl(n)) this.tenancies.push(n);
     }
   }
@@ -169,12 +174,13 @@ export class DeclIndex {
         this.contexts.push(n);
         this.collect(n.members);
       } else if (isUserBlock(n)) this.users.push(n);
+      else if (isRolesBlock(n)) this.roleDecls.push(...n.decls);
       else if (isTenancyDecl(n)) this.tenancies.push(n);
       else if (isResource(n)) this.resources.push(n);
       else if (isApi(n)) this.apis.push(n);
       else if (isAggregate(n)) {
         this.add(n.name, n);
-        if (n.withClause?.calls.some((c) => c.name === TENANT_MEMBERSHIP_CAPABILITY))
+        if (headerCalls(n.header).some((c) => c.name === TENANT_MEMBERSHIP_CAPABILITY))
           this.membershipHosts.push(n);
         for (const p of n.members) if (isEntityPart(p)) this.add(p.name, p);
       } else if (isEnumDecl(n)) {
@@ -348,6 +354,11 @@ export class DeclIndex {
    *  more than one is a validator error). */
   userBlock(): UserBlock | undefined {
     return this.users[0];
+  }
+
+  /** A role of the compilation unit's `roles { }` catalogue. */
+  hasRole(name: string): boolean {
+    return this.roleDecls.some((r) => r.name === name);
   }
 
   /** The tenancy registry aggregate (`tenancy by … of <Registry>`). */

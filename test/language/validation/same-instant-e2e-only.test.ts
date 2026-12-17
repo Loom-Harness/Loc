@@ -28,7 +28,7 @@ const E2E_OK = `
   system S {
     subdomain D {
       context C {
-        aggregate Entry with crudish {
+        aggregate Entry has crudish {
           at: datetime
         }
       }

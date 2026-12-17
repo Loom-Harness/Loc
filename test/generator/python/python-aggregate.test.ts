@@ -119,7 +119,7 @@ describe("python aggregate emission", () => {
   it("constructible aggregates get a public create factory with new id + seeds", async () => {
     const fixture = `system PyCreate {
       subdomain Ops {
-        context Ops with scaffoldHandlers {
+        context Ops has scaffoldHandlers {
           aggregate Widget {
             label: string
             createdAt: datetime managed
@@ -127,7 +127,7 @@ describe("python aggregate emission", () => {
           }
         }
       }
-      api OpsApi with scaffoldApi(of: Ops)
+      api OpsApi has scaffoldApi(of: Ops)
       storage pg { type: postgres }
       resource opsState { for: Ops, kind: state, use: pg }
       deployable api {

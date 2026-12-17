@@ -9,7 +9,7 @@
 // `avg`'s `count == 0 ? null : sum / count` was CS0173 in a `var`.
 system EmptyListTernary {
   subdomain Matching {
-    context Matching with scaffoldHandlers {
+    context Matching has scaffoldHandlers {
       valueObject Trait {
         name: string
         weight: decimal?
@@ -18,7 +18,7 @@ system EmptyListTernary {
         points: decimal
       }
 
-      aggregate Provider with crudish {
+      aggregate Provider has crudish {
         name: string
         blocked: bool
         attributes: Trait[]
@@ -64,7 +64,7 @@ system EmptyListTernary {
     }
   }
 
-  api MatchingApi with scaffoldApi(of: Matching)
+  api MatchingApi has scaffoldApi(of: Matching)
   storage primary { type: postgres }
   resource matchingState { for: Matching, kind: state, use: primary }
   deployable d {

@@ -26,7 +26,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const USER_HANDLERS = `
       queryHandler FindForAgent(s: string): Ticket[] {
-        requires currentUser.role == "agent"
+        requires currentUser.role == agent
         let r = Ticket.all(BySubject(s))
         return r
       }
@@ -41,10 +41,11 @@ const USER_ROUTES = `
  *  field, and a plain control.  `withUser: false` drops the first two. */
 const handWritten = (platform: string, withUser = true): string => `
 system Sys {
+  roles { agent }
   user { id: string role: string }
   subdomain S {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish { subject: string open: bool }
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket has crudish { subject: string open: bool }
       criterion BySubject(s: string) of Ticket = this.subject == s${withUser ? USER_HANDLERS : ""}
       queryHandler FindPlain(s: string): Ticket[] {
         let r = Ticket.all(BySubject(s))
@@ -54,7 +55,7 @@ system Sys {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary, index: [Ticket.subject] }
-  api Api with scaffoldApi(of: S) {${withUser ? USER_ROUTES : ""}
+  api Api has scaffoldApi(of: S) {${withUser ? USER_ROUTES : ""}
     route GET "/plain_tickets/{s}" -> Tickets.FindPlain
   }
   deployable api { platform: ${platformSource(platform)}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
@@ -65,17 +66,18 @@ system Sys {
  *  generated `GetTicketBySubject` handler. */
 const scaffolded = (platform: string): string => `
 system Sys {
+  roles { agent }
   user { id: string role: string }
   subdomain S {
-    context Tickets with scaffoldHandlers, scaffoldGet(of: BySubject) {
+    context Tickets has scaffoldHandlers, scaffoldGet(of: BySubject) {
       aggregate Ticket { subject: string open: bool }
       criterion BySubject(s: string) of Ticket = this.subject == s
-      policy { read Ticket requires currentUser.role == "agent" }
+      policy { read Ticket requires currentUser.role == agent }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary, index: [Ticket.subject] }
-  api Api with scaffoldApi(of: S), scaffoldGetApi(of: BySubject)
+  api Api has scaffoldApi(of: S), scaffoldGetApi(of: BySubject)
   deployable api { platform: ${platformSource(platform)}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
 }
 `;
@@ -165,22 +167,23 @@ describe("a routed handler that reads currentUser binds it", () => {
   it("elixir: a single-row criterion read over a tenantOwned aggregate passes the actor", async () => {
     const files = await generateSystemFiles(`
 system Ten {
+  roles { agent }
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
-      aggregate Order with tenantOwned, crudish { code: string }
+    context Orders has scaffoldHandlers, scaffoldGet(of: ByCode) {
+      aggregate Order is tenantOwned has crudish { code: string }
       criterion ByCode(c: string) of Order = this.code == c
       queryHandler CodeTaken(c: string): bool {
         let o = Order.find(ByCode(c))
         return o != null
       }
     }
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       aggregate Organization { name: string }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode)
+  api OrdersApi has scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg, index: [Order.code] }
   resource accountsState { for: Accounts, kind: state, use: pg }

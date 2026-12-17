@@ -20,7 +20,7 @@ const TEXT = new Map([
 const SOURCE = `
   system S {
     subdomain Sales {
-      context Cat with scaffoldHandlers {
+      context Cat has scaffoldHandlers {
         aggregate Product {
           sku: string check skuRequired: sku.length > 0
           name: string
@@ -38,7 +38,7 @@ const SOURCE = `
         }
       }
     }
-    api CatApi with scaffoldApi(of: Sales)
+    api CatApi has scaffoldApi(of: Sales)
     ui Web { api Sales: CatApi page P { route: "/" body: CreateForm { of: Product } } }
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }

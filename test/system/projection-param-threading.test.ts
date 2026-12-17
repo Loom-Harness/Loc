@@ -29,7 +29,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string) => `
   system P {
     subdomain S {
-      context C with scaffoldHandlers {
+      context C has scaffoldHandlers {
         aggregate Thing {
           name: string
           owner: string
@@ -44,7 +44,7 @@ const system = (platform: string) => `
         }
       }
     }
-    api PApi with scaffoldApi(of: S)
+    api PApi has scaffoldApi(of: S)
     storage primary { type: postgres }
     resource s { for: C, kind: state, use: primary }
     deployable api {

@@ -12,10 +12,10 @@ import { parseString } from "../../_helpers/parse.js";
 const AUTH = `
 system Secure {
   user { id: string  role: string }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
-      aggregate Product with crudish { name: string  price: money }
+    context Cat has scaffoldHandlers {
+      aggregate Product has crudish { name: string  price: money }
     }
   }
   storage db { type: postgres }

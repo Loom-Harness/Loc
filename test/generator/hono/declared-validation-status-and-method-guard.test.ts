@@ -27,20 +27,20 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Acme {
   subdomain Sales {
-    context S with scaffoldHandlers, scaffoldPaged(of: OrdersByQty) {
-      aggregate Order with crudish {
+    context S has scaffoldHandlers, scaffoldPaged(of: OrdersByQty) {
+      aggregate Order has crudish {
         qty: int
         note: string
         placedAt: datetime = now()
       }
       criterion OrdersByQty(min: int) of Order = this.qty >= min
-      aggregate Tag with crudish {
+      aggregate Tag has crudish {
         label: string
       }
       queryHandler Heavy(): int { return 1 }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales), scaffoldPagedApi(of: OrdersByQty) {
+  api SalesApi has scaffoldApi(of: Sales), scaffoldPagedApi(of: OrdersByQty) {
     route GET "/orders/heavy" -> S.Heavy
   }
   storage primarySql { type: postgres }
