@@ -102,6 +102,7 @@ jobs:
     name: corpus × tsc (Hono/node)
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
@@ -127,6 +128,7 @@ jobs:
     name: corpus × dotnet (.NET)
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
@@ -165,6 +167,7 @@ jobs:
     name: corpus × dotnet (Dapper)
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
@@ -200,6 +203,7 @@ jobs:
     name: corpus × java (Spring Boot)
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
@@ -249,6 +253,7 @@ jobs:
     name: corpus × python (FastAPI)
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
