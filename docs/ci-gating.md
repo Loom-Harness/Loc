@@ -446,20 +446,47 @@ the `merge_group: checks_requested` arm when the group forms, and
 `workflow_run` completions from inside the group (`branches-ignore` lists only
 `main`, deliberately) — and the single-SHA path in `scripts/pr-gate.mjs` is
 shared, so a queue head arms and runs the watch identically, bounded to one
-watcher per SHA by the same SHA-keyed concurrency group. The sweep cannot do
-this: it enumerates open PRs, and a queue ref is not one.
+watcher per SHA by the same SHA-keyed concurrency group.
 
-One residual, stated rather than fixed: **the formation evaluation cannot arm
-the watch.** At `checks_requested` no check has reported yet, and
-`shouldWatchTail` requires `pending < total` — the conjunct that stops the watch
-parking a runner from PR-open, which it would otherwise do on every PR. So an
-in-queue head needs at least one `workflow_run` dispatch to land while ≤8 checks
-are outstanding. If every one of them is dropped, the group parks and its only
-bound is the queue's 180-minute checks timeout, which ejects rather than heals.
-With 13 gates wired into the queue there are ~13 chances for one to land, but
-that is a probability, not a guarantee — if in-queue parks survive this change,
-that is the gap to close, and the fix is a formation-time arm with its own
-budget, not another sweep.
+**A watch never ends on a near-green SHA without a successor.** The watch has a
+15-minute budget and a SHA's last check can outlive it; the dispatch for that
+last completion is then the only thing left to re-evaluate the SHA, and it is
+not always delivered. Measured on a merge-queue head (`b1fec757`,
+2026-12-17): the watch armed by the 07:07:01Z completion spent its budget at
+07:36:48Z with `test (corpus censuses)` still running; that check finished at
+07:43:57Z and no `PR gate` run was ever created for its completion, so the
+queue head sat at `in_progress` until a hand re-run at 08:11Z. Concurrency was
+not involved (nothing cancels a running evaluation, and the one run created
+nearby was a pending run of another SHA's group), and neither was the
+skipped-completion guard (every completion on that SHA was `success`). So a
+watch whose budget runs out on a still-near-green, failure-free SHA dispatches
+its successor with `workflow_dispatch` (inputs `head_sha`, `generation`) — an
+API call that creates the run, outside the event stream that drops. The
+successor joins the same per-SHA concurrency group, so it starts when the
+watcher exits. A chain makes at most `HANDOFF_MAX` (3) hand-offs, enough for
+the longest leg; a delivered completion starts a fresh chain.
+
+**Every completion is evaluated**, `skipped` ones included: a skipped run's
+check runs can still move the verdict (they retire a superseded suite's
+cancelled corpse), and the saving from skipping them was 2 of 462 `PR gate`
+runs in the same window.
+
+**The reconcilers reach the queue.** The sweep (a `pr-gate.yml` job on a
+throttled share of `workflow_run` events) and the watchdog
+(`pr-gate-watchdog.yml`, on a cron) both visit every open PR head and every
+live merge-group head (`git/matching-refs/heads/gh-readonly-queue/`). The
+watchdog posts only where every check has finished (or one has failed) and the
+published `pr-gate` disagrees; a head with checks still running is left to the
+event path and the watch. Its cron is a request, not a cadence — the 10- and
+15-minute schedules here measured a median gap of ~5 h — so it is the last
+backstop, not a bound.
+
+One residual: **the formation evaluation cannot arm the watch.** At
+`checks_requested` no check has reported yet, and `shouldWatchTail` requires
+`pending < total` — the conjunct that stops the watch parking a runner from
+PR-open. An in-queue head whose every `workflow_run` dispatch is dropped is
+reconciled by the sweep while the repository is busy, and by the watchdog
+otherwise.
 
 The recovery levers, unchanged: **re-run the `pull_request`-event `PR gate` run
 for that head** (cheapest — it re-evaluates the same SHA and costs no other CI),
@@ -519,10 +546,7 @@ or push a new SHA (restarts ~50 workflows).
   differs from what's published. Both are pinned by
   `test/system/pr-gate.test.ts`. The sweep is a reconciler, not a backstop for
   a dropped dispatch: it rides the same event stream, and
-  `fetchOpenPrHeads` maps `/pulls?state=open` to head SHAs, so it enumerates
-  **open PRs only** — a `gh-readonly-queue/**` head is not a PR head and is
-  invisible to it. That was the known gap left by #2835, and the tail watch
-  is what covers it.
+  it visits every open PR head and every live `gh-readonly-queue/**` head.
 
   **What the latency actually looks like**, measured 2026-09-10 on two green
   PRs that reached a terminal verdict with no human lever:
