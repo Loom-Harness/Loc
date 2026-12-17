@@ -55,6 +55,7 @@ import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/de
 import { hasDomainFloorMessages } from "../../../generator/_i18n/domain-floor.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { kitFile } from "../../../generator/_kit/kit.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
 import { renderHonoBaseLogCall } from "../../../generator/_obs/render-hono.js";
@@ -136,6 +137,7 @@ import {
   nodeModuleResolver,
   obsFile,
   obsModule,
+  outboxFile,
   resourceFile,
   resourceModule,
   routesApiOf,
@@ -1579,6 +1581,10 @@ export function generateTypeScriptForContexts(
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
     );
     out.set(NODE_FILES.workflows, workflowsContent);
+    // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
+    if (workflowsContent.includes("export function startOutboxRelay(")) {
+      out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
+    }
     if (sourcemap && workflowOpFragments) {
       for (const frag of workflowOpFragments) {
         sourcemap.fragment(
