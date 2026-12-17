@@ -21,6 +21,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { auditEntryCandidate, isAuditEntryKeyword } from "../builtin-audit-entries.js";
 import {
   type Aggregate,
   type BoundedContext,
@@ -53,6 +54,7 @@ function candidateAggregate(c: Criterion): Aggregate | undefined {
     const ref = base.target?.ref;
     if (ref && isAggregate(ref)) return ref;
   }
+  if (isAuditEntryKeyword(t)) return auditEntryCandidate(c);
   return undefined;
 }
 
