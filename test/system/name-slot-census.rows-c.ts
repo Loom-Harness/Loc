@@ -272,4 +272,11 @@ system S {
       "emial",
     ),
   },
+  "Unique.ignoring": {
+    resolves: "loom.unique-ignoring-invalid",
+    fixture: slotFx(
+      `system S { subdomain D { context C { aggregate Customer { email: string  unique (email) ignoring tenantOwnd } repository Cs for Customer } } }`,
+      "tenantOwnd",
+    ),
+  },
 };

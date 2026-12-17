@@ -126,8 +126,7 @@ describe("loom.repo-key-incomplete", () => {
   });
 });
 
-// A tenant-scoped key — `unique (tenantId, number)`, the shape
-// `loom.unique-missing-tenant-scope` asks for — is named WITHOUT `tenantId`:
+// A tenant-scoped key — `unique (tenantId, number)` — is named WITHOUT `tenantId`:
 // the tenant floor pins that column, and the author has no value to pass.  A
 // read that drops the floor spans tenants, so it still names the whole tuple.
 const tenantModel = (body: string) => `

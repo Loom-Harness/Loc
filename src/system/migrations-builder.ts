@@ -41,6 +41,7 @@ import {
   type SystemTables,
   systemTablesOfHost,
 } from "../ir/plan/system-tables.js";
+import { uniqueKeyFields } from "../ir/plan/unique-key.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -1636,17 +1637,16 @@ export function uniqueOnExistingTableWarnings(
     for (const r of steps) {
       if (r.op === "renameColumn" && key(r.schema, r.table) === tableKey) renamed.set(r.from, r.to);
     }
-    const cols = [...s.index.columns].sort().join(",");
+    const cols = new Set(s.index.columns);
+    // A baseline unique key over a SUBSET of the new columns already proves
+    // every row unique on the new ones (a per-org key replacing a global one,
+    // or the same key rebuilt).  A baseline FULL unique proves it for a
+    // partial one too.
     const rebuild = before.indexes.some(
       (i) =>
         i.unique &&
-        // A baseline FULL unique already proves every row unique, so a
-        // partial one over the same columns cannot fail either.
         (!i.predicate || i.predicate === s.index.predicate) &&
-        i.columns
-          .map((c) => renamed.get(c) ?? c)
-          .sort()
-          .join(",") === cols,
+        i.columns.every((c) => cols.has(renamed.get(c) ?? c)),
     );
     if (rebuild) continue;
     out.push({
@@ -4190,7 +4190,7 @@ function uniqueIndexesFor(agg: AggregateIR, tableName: string): IndexShape[] {
   if (!agg.uniqueKeys || agg.uniqueKeys.length === 0) return [];
   const softDeletable = isSoftDeletable(agg);
   return agg.uniqueKeys.map((uk) => {
-    const columns = uk.columns.map((c) => snake(c));
+    const columns = uniqueKeyFields(agg, uk).map((c) => snake(c));
     return {
       name: uniqueIndexName(tableName, columns),
       table: tableName,
