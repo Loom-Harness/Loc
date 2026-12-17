@@ -16,6 +16,13 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 (R1–R5); data visibility is flat by
 [D-TENANCY-FLAT](decisions/D-TENANCY-FLAT.md).
 
+> **Target (coming).** The rest of this page describes the compiler as it is. The destination, with its status column, is [`target-language.md`](target-language.md) section 8:
+> - `tenancy by user.<claim> of <Registry>` becomes one block in the subdomain that owns the registry, `tenancy using <Registry> { membership using …  partnership using … }`. The block writes `is tenantRegistry` and the membership capability, so neither is authored, and the claim half is the deployable's `tenant: user.<claim>`. `tenancy by` and `tenancy of` are refused with an error that points to the block.
+> - A context joins with `has multitenancy` (`has multitenancy(Labs)` when the system has several tenancies); a deployable serves one tenancy.
+> - One word, tenant: `organizationContext.org` becomes `currentTenant`, `x-org-context` becomes `x-tenant-context`, `operatingOrg` becomes `operatingTenant`, `in { org: … }` becomes `in { tenant: … }`.
+> - `AccessRecord` is built in, like `DeadLetter`: the author writes only its read gate.
+> - Tenants are linked by `partnership using Partner(manage: …)`: two rows, one in each tenant, linked while both exist, written and removed by an admin or the seed. A plain `has sharing` stays in the tenant; `has sharing(partners: Partner)` reaches linked tenants, and a cross-tenant emit passes while the tenants are linked.
+
 ## Surface
 
 ```ddd

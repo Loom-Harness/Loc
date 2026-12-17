@@ -291,6 +291,8 @@ system Acme {
 
 ### The principal under tenancy
 
+> **Target (coming).** The claim comes from the deployable's `tenant: user.<claim>` and the registry from the `tenancy using` block; the operating tenant is `currentTenant` and the switch header `x-tenant-context` ([`target-language.md`](target-language.md) section 8). A member's role comes from the membership row, a service principal is a member of every tenant by its declaration, a pending membership binds only on a verified e-mail (`email_verified`), and one `roles { }` catalogue serves the whole system.
+
 Under a `tenancy by user.<claim> of <Registry>` declaration the principal is
 exactly its declared `user { … }` claims; the tenancy claim is the caller's
 home org. There is no computed org-path member: the org the request acts in is
