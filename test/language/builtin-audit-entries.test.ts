@@ -32,8 +32,8 @@ system S {
 }`;
 
 const TENANT = `user { id: string  tenantId: string }
-  tenancy by user.tenantId of Organization
-  subdomain Reg { context R { aggregate Organization has crudish { name: string } } }`;
+  subdomain Reg { context R { aggregate Organization has crudish { name: string } } }
+    tenancy using Organization`;
 
 describe("built-in AuditEntry", () => {
   it("a context that names it holds an append-only AuditEntry with no operations", async () => {

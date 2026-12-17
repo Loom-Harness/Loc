@@ -153,8 +153,8 @@ describe("currentUser.isSystem — the language surface", () => {
 const timer = (read: "scoped" | "anyTenant" | "findScoped" | "findAnyTenant") => `
 system Sweeper {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Ops {
+    tenancy using Organization
     context Jobs {
       aggregate Sweep crossTenant { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
@@ -186,7 +186,7 @@ system Sweeper {
   storage pg { type: postgres }
   resource js { for: Jobs, kind: state, use: pg }
   resource acc { for: Accounts, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Jobs, Accounts], dataSources: [js, acc], port: 4000, auth: required, serves: none }
+  deployable api { platform: node, contexts: [Jobs, Accounts], dataSources: [js, acc], port: 4000, auth: required, tenant: user.tenantId, serves: none }
   timerSource nightly { for: SweepTick, cron: "0 3 * * *" }
 }`;
 

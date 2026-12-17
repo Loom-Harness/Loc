@@ -18,20 +18,20 @@ import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 //     base's keys were read).  It now lands on the shared table, partial on the
 //     concrete's `kind`.
 
-const tenancyHead = `user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org`;
+const tenancyHead = "user { id: guid  tenantId: string }";
 
 function src(accountWith: string, opts: { tenancy?: boolean; auth?: boolean } = {}): string {
   return `
 system Bank {
   ${opts.tenancy ? tenancyHead : opts.auth ? "user { id: guid }" : ""}
   subdomain Banking {
+    ${opts.tenancy ? "tenancy using Org" : ""}
     context Accounts {
       ${opts.tenancy ? "aggregate Org is tenantRegistry has crudish { name: string }\n     " : ""}
       aggregate Account ${accountWith} { number: string }
     }
   }
-  deployable api { platform: node, contexts: [Accounts], port: 3000${opts.tenancy || opts.auth ? ", auth: required" : ""}, serves: none }
+  deployable api { platform: node, contexts: [Accounts], port: 3000${opts.tenancy ? ", auth: required, tenant: user.tenantId" : opts.auth ? ", auth: required" : ""}, serves: none }
 }
 `;
 }

@@ -49,13 +49,13 @@ const BILLING_ADDITIONS = `
 /** The exit fixture's node source with the gate's additions. */
 export function exitGateSource(): string {
   const base = corpusSourceFor("tenancy-gated", "node");
-  const tenancy = "  tenancy by user.tenantId of Organization\n";
+  const user = "  user { id: guid  tenantId: string  role: string }\n";
   const billing = "    context Billing has scaffoldHandlers {\n";
-  if (!base.includes(tenancy) || !base.includes(billing)) {
+  if (!base.includes(user) || !base.includes(billing)) {
     throw new Error("tenancy-gated changed shape: update test/conformance/exit-model.ts");
   }
   return base
     .replace("roles { agent }", "roles { agent clerk }")
-    .replace(tenancy, tenancy + AUTH)
+    .replace(user, user + AUTH)
     .replace(billing, billing + BILLING_ADDITIONS);
 }

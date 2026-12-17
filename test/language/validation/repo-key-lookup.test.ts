@@ -132,8 +132,8 @@ describe("loom.repo-key-incomplete", () => {
 const tenantModel = (body: string) => `
   system S {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Organization
     subdomain M {
+      tenancy using Organization
       context C {
         aggregate Invoice is tenantOwned has crudish {
           number: string  amountDue: int

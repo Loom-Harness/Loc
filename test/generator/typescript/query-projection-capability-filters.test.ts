@@ -23,8 +23,8 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const SRC = (persistence: string) => `
   system S {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Organization
     subdomain D {
+      tenancy using Organization
       context C has scaffoldHandlers {
         enum OrderStatus { Draft Confirmed }
         aggregate Order is tenantOwned, softDeletable has crudish {

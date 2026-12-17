@@ -135,7 +135,7 @@ describe("probe census over the corpus", async () => {
       };
       const node =
         meta.backends === "ALL" || (Array.isArray(meta.backends) && meta.backends.includes("node"));
-      return node && /\bauth\s*:\s*required|\btenancy by\b|mask unless/.test(text);
+      return node && /\bauth\s*:\s*required|\btenancy using\b|mask unless/.test(text);
     });
   const reached = new Set<RuleKind>();
   const disagreements = new Set<string>();

@@ -267,8 +267,8 @@ export function composeSource(c: SourceCase): string {
     const roles = [...(authz === "requires" ? ["agent"] : []), ...(tenancy ? ["admin"] : [])];
     if (roles.length > 0) L.push(`  roles { ${roles.join(" ")} }`);
   }
-  if (tenancy) L.push("  tenancy by user.tenantId of Org");
   L.push("  subdomain Core {");
+  if (tenancy) L.push("    tenancy using Org");
   if (authz === "mask") L.push("    permissions { unmask }");
   L.push("    context Main has scaffoldHandlers {");
   if (shape === "eventLog") {
@@ -322,11 +322,12 @@ export function composeSource(c: SourceCase): string {
     "    port: 4000",
     // `auth: required` whenever ANY principal-referencing machinery is on —
     // an authz surface, or a tenancy filter/stamp.  Not a convenience: a
-    // `tenancy by` deployable without auth is refused by name
+    // tenant deployable without auth is refused by name
     // (`loom.context-filter-no-principal`, `loom.<backend>-stamp-unsupported`),
     // so omitting it would spend 40 crossings re-proving one validator instead
     // of reaching the capability×shape interactions the matrix exists for.
     ...(authz === "none" && !tenancy ? [] : ["    auth: required"]),
+    ...(tenancy ? ["    tenant: user.tenantId"] : []),
     "  }",
   );
   L.push("}", "");

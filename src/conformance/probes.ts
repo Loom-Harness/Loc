@@ -747,7 +747,7 @@ class Generator {
     const aggName = owner.agg.name;
     const rule: ProbeRule = {
       kind: "tenancy",
-      statement: `tenancy: ${aggName} ${stance ?? entry.tenancy} under \`tenancy by user.${this.tenantField}\``,
+      statement: `tenancy: ${aggName} ${stance ?? entry.tenancy} under \`tenant: user.${this.tenantField}\``,
     };
     if (entry.kind === "create") {
       if (stance !== "tenantOwned" || !this.tenantField) return;

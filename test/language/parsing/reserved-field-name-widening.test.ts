@@ -215,8 +215,7 @@ system S {
   {
     word: "of",
     promoted: true,
-    // `criterion … of T`, `retrieval … of T` (both bodies), and the
-    // system-level `tenancy by user.<claim> of <Registry>`.
+    // `criterion … of T` and `retrieval … of T` (both bodies).
     hard: `context C {
   aggregate Order { total: int  tenantId: string }
   criterion Big() of Order = this.total > 10
@@ -226,10 +225,6 @@ system S {
     where this.total > floor
     sort: [total desc]
   }
-}
-system S {
-  user { tenantId: string }
-  tenancy by user.tenantId of Order
 }`,
   },
   {
@@ -317,17 +312,20 @@ system S {
   {
     word: "user",
     promoted: true,
-    // The system-wide claim shape, and the `tenancy by user.<claim>` clause
-    // that reads through it.
-    hard: `context C {
-  aggregate Org is tenantRegistry has crudish { name: string  derived display: string = name }
-  aggregate Doc is tenantOwned has crudish { title: string }
-  repository Orgs for Org { }
-  repository Docs for Doc { }
-}
-system S {
+    // The system-wide claim shape, and a deployable's `tenant: user.<claim>`
+    // clause that reads through it.
+    hard: `system S {
   user { id: guid  orgId: string }
-  tenancy by user.orgId of Org
+  subdomain M {
+    tenancy using Org
+    context C {
+      aggregate Org is tenantRegistry has crudish { name: string  derived display: string = name }
+      aggregate Doc is tenantOwned has crudish { title: string }
+      repository Orgs for Org { }
+      repository Docs for Doc { }
+    }
+  }
+  deployable d { platform: node contexts: [C] port: 3000 auth: required tenant: user.orgId serves: none }
 }`,
   },
   {

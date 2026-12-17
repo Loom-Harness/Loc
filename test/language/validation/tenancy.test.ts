@@ -1,35 +1,33 @@
-// AST-level tenancy declaration checks (multi-tenancy Phase 1a, slice 1a.3 —
-// https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/multi-tenancy-implementation.md §1): duplicate `tenancy by`
-// declarations, plus the LINKING errors that replaced the existence checks
-// in 1b.1 — the claim / registry bindings are real cross-references now, so
-// an unknown user field or aggregate is a parse-level "Could not resolve
-// reference …" diagnostic (formerly `loom.tenancy-unknown-claim` /
-// `loom.tenancy-registry-unknown`).  The stance checks need the merged IR
-// and are covered by `test/ir/tenancy-checks.test.ts`.
+// AST-level tenancy checks: the removed `tenancy by` line, and the LINKING
+// errors on the `tenancy using <Registry>` block and a deployable's
+// `tenant: user.<claim>` — both are real cross-references, so an unknown
+// aggregate or user field is a parse-level "Could not resolve reference …"
+// diagnostic.  The stance checks need the merged IR and are covered by
+// `test/ir/tenancy-checks.test.ts`.
 
 import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/parse.js";
 
-describe("tenancy by — AST validation", () => {
-  it("flags a second `tenancy by` declaration (loom.tenancy-duplicate)", async () => {
-    const { errors } = await parseString(`
+describe("tenancy — AST validation", () => {
+  it("refuses `tenancy by`, naming the block and the deployable clause (loom.removed-tenancy-by)", async () => {
+    const { diagnostics } = await parseString(`
       system Billder {
-        user { id: guid  tenantId: string  orgId: string }
+        user { id: guid  orgId: string }
         tenancy by user.orgId of Organization
         subdomain Billing {
-          tenancy using Organization
           context Accounts {
             aggregate Organization { name: string }
           }
         }
       }
     `);
-    expect(errors.some((e) => /more than one 'tenancy by' line/.test(e))).toBe(true);
-    // Only the extra is flagged — exactly one duplicate error for two decls.
-    expect(errors.filter((e) => /more than one 'tenancy by'/.test(e))).toHaveLength(1);
+    const removed = diagnostics.filter((d) => d.code === "loom.removed-tenancy-by");
+    expect(removed).toHaveLength(1);
+    expect(removed[0]!.message).toContain("`tenancy using Organization`");
+    expect(removed[0]!.message).toContain("`tenant: user.orgId`");
   });
 
-  it("a claim that is not a user field is a linking error (cross-ref since 1b.1)", async () => {
+  it("a `tenant:` claim that is not a user field is a linking error", async () => {
     const { errors } = await parseString(`
       system Billder {
         user { id: guid  email: string }
@@ -39,6 +37,7 @@ describe("tenancy by — AST validation", () => {
             aggregate Organization { name: string }
           }
         }
+        deployable api { platform: node contexts: [Accounts] port: 3000 auth: required tenant: user.orgId serves: none }
       }
     `);
     expect(
@@ -46,30 +45,12 @@ describe("tenancy by — AST validation", () => {
     ).toBe(true);
   });
 
-  it("a tenancy declaration without any user block is a linking error on the claim", async () => {
-    const { errors } = await parseString(`
-      system Billder {
-        subdomain Billing {
-          tenancy using Organization
-          context Accounts {
-            aggregate Organization { name: string }
-          }
-        }
-      }
-    `);
-    // No `user { … }` block ⇒ the claim scope is empty ⇒ the reference
-    // cannot link.  Same fix as before: declare the claim field.
-    expect(
-      errors.some((e) => /Could not resolve reference to UserField named 'tenantId'/.test(e)),
-    ).toBe(true);
-  });
-
-  it("a registry naming no aggregate is a linking error (cross-ref since 1b.1)", async () => {
+  it("a registry naming no aggregate is a linking error", async () => {
     const { errors } = await parseString(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Invoicing {
             aggregate Invoice is tenantOwned { number: string }
           }
@@ -99,7 +80,7 @@ describe("tenancy by — AST validation", () => {
     expect(errors.some((e) => /Unknown type 'tenantId'/.test(e))).toBe(true);
   });
 
-  it("accepts a single tenancy declaration whose claim is a declared user field", async () => {
+  it("accepts a tenancy block whose deployable names a declared user field", async () => {
     const { errors } = await parseString(`
       system Billder {
         user { id: guid  email: string  tenantId: string }
@@ -110,6 +91,7 @@ describe("tenancy by — AST validation", () => {
             aggregate Invoice is tenantOwned { number: string }
           }
         }
+        deployable api { platform: node contexts: [Accounts] port: 3000 auth: required tenant: user.tenantId serves: none }
       }
     `);
     expect(errors).toEqual([]);

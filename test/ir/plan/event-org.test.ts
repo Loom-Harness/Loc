@@ -92,7 +92,8 @@ describe("shared contexts", () => {
   });
 
   it("without tenancy there are none, and the contract says nothing", async () => {
-    const plain = SRC.replace("tenancy by user.tenantId of Org", "")
+    const plain = SRC.replace("tenancy using Org", "")
+      .replace("tenant: user.tenantId", "")
       .replace("with tenantOwned, crudish", "with crudish")
       .replace("aggregate Plan crossTenant", "aggregate Plan")
       .replace("event PlanRepriced crossTenant", "event PlanRepriced");

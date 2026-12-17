@@ -595,8 +595,7 @@ const tenantSourceSys = (opts: {
 }): string => `
 system T {
   user { id: string  tenantId: string }
-${opts.tenancy === false ? "" : "  tenancy by user.tenantId of Org"}
-  subdomain D { context C has scaffoldHandlers {
+  subdomain D { ${opts.tenancy === false ? "" : "tenancy using Org "}context C has scaffoldHandlers {
     aggregate Org has crudish { name: string }
     aggregate Note is tenantOwned has crudish { text: string }
     seed default raw { Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" } }

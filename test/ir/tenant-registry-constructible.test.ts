@@ -28,8 +28,8 @@ const CODE = "loom.tenant-registry-not-constructible";
 const sys = (registry: string, extra = "") => `
 system Billder {
   user { id: guid  email: string  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Billing {
+    tenancy using Organization
     context Invoicing {
       aggregate Invoice is tenantOwned { number: string  amountDue: decimal }
     }
@@ -41,7 +41,7 @@ ${extra}
   storage primary { type: postgres }
   resource a { for: Invoicing, kind: state, use: primary }
   resource b { for: Accounts, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Invoicing, Accounts], dataSources: [a, b], auth: required, port: 3000, serves: none }
+  deployable api { platform: node, contexts: [Invoicing, Accounts], dataSources: [a, b], auth: required, tenant: user.tenantId, port: 3000, serves: none }
 }
 `;
 

@@ -46,8 +46,8 @@ describe("registry existence is the linker's job (1b.1) — no IR code fires", (
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Invoicing {
             aggregate Invoice is tenantOwned { number: string }
           }

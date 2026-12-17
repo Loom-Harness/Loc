@@ -95,9 +95,8 @@ const LEAK_SHAPES = `system LeakShapes {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Organization
-
   subdomain Vault {
+    tenancy using Organization
     context Store has scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
 
@@ -180,6 +179,7 @@ const LEAK_SHAPES = `system LeakShapes {
     serves: VaultApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }
 `;
