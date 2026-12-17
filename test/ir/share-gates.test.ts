@@ -2,7 +2,7 @@
 // its canonical `create` and its `revoke` operation each lead with the rules'
 // conditions as a `requires`.  What the gate DOES on a booted app (403 for a
 // caller it refuses) is the `shareable` fixture's job
-// (`test/e2e/tenancy-org-context.test.ts`); this pins the derived statement —
+// (`test/e2e/tenancy-tenant-context.test.ts`); this pins the derived statement —
 // which operations carry it, and the deny-by-default with no rule — that no
 // booted tier can name.
 import { describe, expect, it } from "vitest";
@@ -62,7 +62,7 @@ describe("allow share on X", () => {
     expect(gate(s, "create")).toEqual({ kind: "literal", lit: "bool", value: "true" });
   });
 
-  it("requires write access to the row in the sharer's org, as one synthesized read per gate", async () => {
+  it("requires write access to the row in the sharer's tenant, as one synthesized read per gate", async () => {
     const m = await buildLoomModel(
       system(`policy {
         allow share on Doc when currentUser.role == "manager"

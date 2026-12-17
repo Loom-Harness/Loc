@@ -263,7 +263,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
-  "stmt:withOrg@workflow": {
+  "stmt:withTenant@workflow": {
     label: "`with` blocks",
     backend: (ctx) => {
       const uses: ConstructUse[] = [];
@@ -292,7 +292,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       for (const b of bodies) {
         for (const top of b.s) {
           walkWorkflowStmtsDeep(top, (st) => {
-            if (st.kind === "with-org")
+            if (st.kind === "with-tenant")
               uses.push({ what: b.what, source: b.source, origin: b.origin });
           });
         }
@@ -651,7 +651,8 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     },
   },
   "aggregate:accessRecord@context": {
-    label: "an access record (a reason for a switch outside the top org, and the record it writes)",
+    label:
+      "an access record (a reason for a switch outside the top tenant, and the record it writes)",
     backend: (ctx, sys) => {
       const plan = accessRecord(sys);
       if (plan === undefined || plan.context.name !== ctx.name) return [];

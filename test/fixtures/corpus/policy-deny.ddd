@@ -102,7 +102,7 @@ system PolicyDeny {
         deny on Note
         deny write on Account
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == "admin" }
     }
   }
@@ -212,7 +212,7 @@ system PolicyDeny {
     let noLedgers = api.ledgers.all()
     expect(noLedgers.total).toBe(0)
 
-    // NO `api.orgs.*` calls, and that absence is a finding rather than an
+    // NO `api.tenants.*` calls, and that absence is a finding rather than an
     // omission: `Org` is this system's TENANT REGISTRY, so enrichment appends
     // the self-scope filter `this.id == currentUser.tenantId` to every read,
     // and the behavioural principal's claim is not a row id — see

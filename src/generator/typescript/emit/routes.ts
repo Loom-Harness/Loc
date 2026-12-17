@@ -215,9 +215,9 @@ function renderTestResetRoute(
 }
 
 /** The registry-style object `membershipRoleMiddleware` is given: `roleOf` reads
- *  the role of the user's active membership row in the request's operating org,
+ *  the role of the user's active membership row in the request's operating tenant,
  *  or null.  Under drizzle it reads through the aggregate's own read scope — the
- *  tenant floor, which is the operating org — like every other read of the table. */
+ *  tenant floor, which is the operating tenant — like every other read of the table. */
 function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolean): string {
   const { aggregate: agg } = plan;
   if (usingMikro) {

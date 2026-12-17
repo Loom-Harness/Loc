@@ -29,7 +29,7 @@
     }
   },
   "authzGate": {
-    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-tenant statement is the e2e body itself (each org reads only its own reminder).",
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-tenant statement is the e2e body itself (each tenant reads only its own reminder).",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",

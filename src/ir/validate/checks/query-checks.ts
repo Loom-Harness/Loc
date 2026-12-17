@@ -60,7 +60,7 @@ export function validateQueryableWheres(ctx: BoundedContextIR, diags: LoomDiagno
         });
       };
       // A synthesized in-app `exists` read keeps the one principal term its
-      // gate cannot lift into an argument — the operating org's lineage tested
+      // gate cannot lift into an argument — the operating tenant's lineage tested
       // against a row column, from a share rule of the quantified aggregate's
       // write scope — and renders it the way that scope renders on any read.
       const offending = firstNonQueryablePredicate(find.filter, {

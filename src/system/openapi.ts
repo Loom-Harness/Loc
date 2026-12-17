@@ -37,7 +37,7 @@ import { accessRecord, switchLeavesHomeOrg } from "../ir/plan/access-record.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
 import { mountedSurfaceView, servesDerivedRoute } from "../ir/plan/derived-surface.js";
-import { orgContextDeclared } from "../ir/plan/entry-rules.js";
+import { tenantContextDeclared } from "../ir/plan/entry-rules.js";
 import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-surface.js";
 import { sharedContexts } from "../ir/plan/event-org.js";
 import { eventStreamUnionAggregate } from "../ir/plan/event-stream.js";
@@ -129,7 +129,7 @@ import {
 import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
-  ORG_CONTEXT_HEADER,
+  CURRENT_TENANT_HEADER,
 } from "../util/principal.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { routeSegmentFor } from "../util/storage-names.js";
@@ -1133,9 +1133,9 @@ function withSecurity(
   // A route answered without sign-in (`anonymousRoutes`) carries no security.
   const anonymous = new Set(anonymousRoutes(entrySurface({ deployable: d, contexts, sys })));
   const oidc = !!sys.auth;
-  const orgContext = orgContextDeclared(sys);
-  // A switch out of the home org must say why (`x-access-reason`), else 400.
-  const accessReason = orgContext && accessRecord(sys) !== undefined && switchLeavesHomeOrg(sys);
+  const tenantContext = tenantContextDeclared(sys);
+  // A switch out of the home tenant must say why (`x-access-reason`), else 400.
+  const accessReason = tenantContext && accessRecord(sys) !== undefined && switchLeavesHomeOrg(sys);
   const requirement = oidc ? [{ bearerAuth: [] }, { sessionCookie: [] }] : [{ bearerAuth: [] }];
   for (const [path, item] of Object.entries(doc.paths)) {
     for (const [method, op] of Object.entries(item)) {
@@ -1143,15 +1143,15 @@ function withSecurity(
       op.security = requirement;
       const responses = op.responses as Record<string, Schema>;
       op.responses = {
-        ...(orgContext ? { 403: problem(403) } : {}),
+        ...(tenantContext ? { 403: problem(403) } : {}),
         ...(accessReason ? { 400: problem(400) } : {}),
         ...responses,
         401: problem(401),
       };
-      if (orgContext) {
+      if (tenantContext) {
         op.parameters = [
           ...((op.parameters as Schema[]) ?? []),
-          { $ref: "#/components/parameters/OrgContext" },
+          { $ref: "#/components/parameters/TenantContext" },
           ...(accessReason ? [{ $ref: "#/components/parameters/AccessReason" }] : []),
         ];
       }
@@ -1161,10 +1161,10 @@ function withSecurity(
     bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
     ...(oidc ? { sessionCookie: { type: "apiKey", in: "cookie", name: "session" } } : {}),
   };
-  if (orgContext) {
+  if (tenantContext) {
     components.parameters = {
-      OrgContext: {
-        name: ORG_CONTEXT_HEADER,
+      TenantContext: {
+        name: CURRENT_TENANT_HEADER,
         in: "header",
         required: false,
         schema: { type: "string", format: "uuid" },
@@ -1176,7 +1176,7 @@ function withSecurity(
               in: "header",
               required: false,
               description:
-                "Required (1 to 200 characters) when x-org-context names an org the caller holds no membership in; omitted it is answered 400.",
+                "Required (1 to 200 characters) when x-tenant-context names a tenant the caller holds no membership in; omitted it is answered 400.",
               schema: { type: "string", minLength: 1, maxLength: ACCESS_REASON_MAX_LENGTH },
             },
           }
@@ -1239,7 +1239,7 @@ function renderOpenApi(
   const paths = Object.fromEntries(
     Object.entries(doc.paths).sort(([a], [b]) => a.localeCompare(b)),
   );
-  // The org-less contexts this deployable hosts: data every org shares.
+  // The tenant-less contexts this deployable hosts: data every tenant shares.
   const hostedNames = new Set(contexts.map((c) => c.name));
   const shared = sharedContexts(sys).filter((n) => hostedNames.has(n));
   const out = {

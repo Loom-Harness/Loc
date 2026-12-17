@@ -33,7 +33,7 @@ export const PARSE_DECLARATION_NAMES = ["ParseTarget", "ParseFailure", "TextPars
  *  typed by — seen by a context holding an aggregate `with shareable`. */
 export const SHARE_GRANTEE_KIND = "ShareGranteeKind";
 
-/** `ShareGranteeKind`'s values: an org, an org and every org below it, or one
+/** `ShareGranteeKind`'s values: a tenant, a tenant and every tenant below it, or one
  *  user. */
 export const SHARE_GRANTEE_KINDS = ["Org", "User"] as const;
 

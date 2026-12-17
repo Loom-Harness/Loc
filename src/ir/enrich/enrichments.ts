@@ -485,7 +485,7 @@ function assignMigrationsOwner(
 // Under `tenancy by user.<claim> of <Registry>`, the registry aggregate is
 // self-keyed: its "tenant" IS its own primary key (`tenantId ≡ <Registry>.id`).
 // Every read of the registry must therefore be scoped to the caller's own
-// org — `this.id == currentUser.<claim>` — a predicate the author never
+// tenant — `this.id == currentUser.<claim>` — a predicate the author never
 // writes; it falls out of the tenancy declaration as a DERIVED type link.
 //
 // Derived here (the auto-`findAll` analog: a synthesized addition in the one
@@ -1484,7 +1484,7 @@ function tailBindType(stmt: WorkflowStmtIR): TypeIR | undefined {
     case "send":
     case "step":
     case "as-tenant":
-    case "with-org":
+    case "with-tenant":
       return undefined;
     default: {
       const _exhaustive: never = stmt;

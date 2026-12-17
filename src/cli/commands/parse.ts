@@ -80,7 +80,7 @@ async function runParse(file: string, opts: { allWarnings?: boolean } = {}) {
   printSummary(ast, { errors: irErrors.length, warnings: irWarnings.length });
   if (irErrors.length > 0) process.exit(1);
 
-  // The org-less contexts: data every org shares (docs/tenancy.md).
+  // The tenant-less contexts: data every tenant shares (docs/tenancy.md).
   for (const sys of result.loom.systems) {
     const shared = sharedContexts(sys);
     if (shared.length > 0)

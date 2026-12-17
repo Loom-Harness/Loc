@@ -60,7 +60,7 @@ function eachStmt(
     visit(s, scoped);
     walkWorkflowStmtChildren(s, {
       workflowStmt: (child) =>
-        eachStmt([child], visit, scoped || s.kind === "as-tenant" || s.kind === "with-org"),
+        eachStmt([child], visit, scoped || s.kind === "as-tenant" || s.kind === "with-tenant"),
     });
   }
 }
@@ -150,7 +150,7 @@ function checkTenantlessBody(
       case "not-found":
       case "step":
       case "variant-match":
-      case "with-org":
+      case "with-tenant":
         return;
       default: {
         const _exhaustive: never = s;

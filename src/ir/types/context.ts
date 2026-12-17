@@ -504,8 +504,8 @@ export interface PolicyReadGateIR extends Sourced {
   source: string;
 }
 
-/** A policy level (D-SHARING): `local` — the operating org's rows, the
- *  tenant floor; `own` — the operating org's rows the caller created (the
+/** A policy level (D-SHARING): `local` — the operating tenant's rows, the
+ *  tenant floor; `own` — the operating tenant's rows the caller created (the
  *  floor AND `createdBy == currentUser.id`); `crossTenant` — every tenant's
  *  rows, the floor dropped (the rung `allow crossTenant on X when …`, whose
  *  `when` phase ⑦ requires). */

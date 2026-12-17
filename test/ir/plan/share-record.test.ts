@@ -1,5 +1,5 @@
 // The share-record proof (`src/ir/plan/share-record.ts`, rows 314, 698, 699):
-// which row rules may open rows beyond the caller's org, and what each refusal
+// which row rules may open rows beyond the caller's tenant, and what each refusal
 // names.  What an admitted share DOES at runtime — the grantee reads, the
 // forged share opens nothing — is the `policy-row-rules` corpus fixture's job;
 // this pins the admission boundary, which no booted tier can see.
@@ -40,7 +40,7 @@ async function errors(members: string, policy: string): Promise<string[]> {
 }
 
 describe("share rules (row 698)", () => {
-  it("admits a share anchored to the row's org and addressed to the caller", async () => {
+  it("admits a share anchored to the row's tenant and addressed to the caller", async () => {
     expect(
       await errors(SHARE, `allow on Doc as d where ${SHARED} && s.grantee == currentUser.tenantId`),
     ).toEqual([]);
@@ -62,7 +62,7 @@ describe("share rules (row 698)", () => {
     expect(e[0]).toMatch(/^loom.policy-cross-tenant-unanchored .*without an `exists`/);
   });
 
-  it("refuses a share not tied to the shared row's org", async () => {
+  it("refuses a share not tied to the shared row's tenant", async () => {
     const e = await errors(
       SHARE,
       "allow on Doc as d where exists DocShare as s where s.doc == d.id && s.grantee == currentUser.tenantId",
@@ -75,13 +75,13 @@ describe("share rules (row 698)", () => {
     expect(e[0]).toMatch(/'DocShare' names no caller/);
   });
 
-  it("refuses a share whose record another org may write", async () => {
+  it("refuses a share whose record another tenant may write", async () => {
     const e = await errors(
       SHARE,
       `allow on Doc as d where ${SHARED} && s.grantee == currentUser.tenantId
        allow write on DocShare as s where s.grantee == currentUser.tenantId`,
     );
-    expect(e.some((m) => /'DocShare' may be written outside its own org/.test(m))).toBe(true);
+    expect(e.some((m) => /'DocShare' may be written outside its own tenant/.test(m))).toBe(true);
   });
 
   it("refuses an alternative that goes through no share record", async () => {
@@ -125,7 +125,7 @@ describe("crossTenant rules (row 314)", () => {
       await errors("", "allow crossTenant read on Doc as d where d.reader == currentUser.tenantId"),
     ).toEqual([]);
     expect(
-      // A row rule on the registry lets a caller switch into a foreign org, so
+      // A row rule on the registry lets a caller switch into a foreign tenant, so
       // the system records the switch (`loom.access-record-required`).
       await errors(
         "aggregate AccessRecord with tenantOwned, accessRecord { }",

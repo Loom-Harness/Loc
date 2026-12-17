@@ -484,7 +484,7 @@
             "isSystem": false,
             "kind": "member",
             "name": "Admin",
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": null,
             "role": null
           },
@@ -524,7 +524,7 @@
             "isSystem": false,
             "kind": "member",
             "name": "Tessa",
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": null,
             "role": null
           },
@@ -557,7 +557,7 @@
             "isSystem": false,
             "kind": "member",
             "name": null,
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": null,
             "role": null
           },
@@ -592,7 +592,7 @@
             "isSystem": false,
             "kind": "member",
             "name": null,
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": null,
             "role": null
           },
@@ -628,7 +628,7 @@
             "isSystem": false,
             "kind": "member",
             "name": "Admin",
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": null,
             "role": null
           },
@@ -668,7 +668,7 @@
             "isSystem": false,
             "kind": "unknown",
             "name": null,
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": null,
             "role": null
           },
@@ -693,7 +693,7 @@
             "isSystem": true,
             "kind": "unknown",
             "name": null,
-            "operatingOrg": "acme",
+            "operatingTenant": "acme",
             "permissions": null,
             "role": null
           },

@@ -325,7 +325,7 @@ public sealed record OrderPlaced(string OrderId, decimal Total) : IDomainEvent;
 == java
 ```java
 // <context>/domain/OrderPlaced.java
-@org.jmolecules.event.annotation.DomainEvent
+@tenant.jmolecules.event.annotation.DomainEvent
 public record OrderPlaced(String orderId, BigDecimal total) implements DomainEvent {}
 ```
 == python

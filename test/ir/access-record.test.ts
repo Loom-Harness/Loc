@@ -8,7 +8,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-// An access record is the aggregate a switch outside the caller's top-level org
+// An access record is the aggregate a switch outside the caller's top-level tenant
 // writes; a system whose registry lets a caller switch there must declare one.
 
 const RUNG = `allow crossTenant on Org when currentUser.role == "support"`;
@@ -55,7 +55,7 @@ async function codes(source: string): Promise<string[]> {
     .filter((c) => c.startsWith("loom.access-record"));
 }
 
-describe("the access record is required where a switch can leave the top org", () => {
+describe("the access record is required where a switch can leave the top tenant", () => {
   const RECORD = "aggregate Record with tenantOwned, accessRecord { }";
 
   it("refuses a registry with a crossTenant rung and no access record", async () => {

@@ -365,7 +365,7 @@ describe("audited — workflow capture", () => {
     expect(wf).toContain("targetId: (__auditAfter0 as { id: string }).id,");
     expect(wf).toContain("actor: auditActor(),");
     expect(wf).toContain(
-      'import {\n  auditActor,\n  auditOperatingOrg,\n} from "../platform/audit/actor";',
+      'import {\n  auditActor,\n  auditOperatingTenant,\n} from "../platform/audit/actor";',
     );
     expect(wf).toContain("parentId: __auditCtx0?.parentId ?? null,");
     // Only the audited op is instrumented — the plain `touch` stays a bare call.

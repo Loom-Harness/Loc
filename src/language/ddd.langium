@@ -1486,8 +1486,8 @@ PolicyShareVerb returns string:
 PolicyVerb returns string:
     'write';
 
-// The level of an `allow` rule.  `local` — the caller's own org, the
-// `tenantId ==` floor; `own` — the rows of the operating org the caller created
+// The level of an `allow` rule.  `local` — the caller's own tenant, the
+// `tenantId ==` floor; `own` — the rows of the operating tenant the caller created
 // (the floor AND `createdBy == currentUser.id`).
 ReadLevel returns string:
     'local' | 'own';
@@ -2533,7 +2533,7 @@ AsTenantStmt:
     '}';
 
 // `with <provider> = <value> { … }` — reconfigures one provider for the block:
-// `organizationContext.org = x` runs the body in org `x` (filters, stamps,
+// `currentTenant = x` runs the body in tenant `x` (filters, stamps,
 // gates, masks, nested calls and local sends read it; `causedBy` never
 // changes) and `currentUser = cause | user X` acts as another principal.  The
 // provider is a dotted name checked by the validator (only those two exist);

@@ -163,7 +163,7 @@ export async function waitForReady(
  * per-backend variable is how the server got booted.
  */
 export async function assertCrossTenantIsolation(base: string): Promise<void> {
-  // org-a creates an invoice; the body carries no tenantId (internal — the
+  // tenant-a creates an invoice; the body carries no tenantId (internal — the
   // stamp copies it from the claim).
   const created = await fetch(`${base}/api/invoices`, {
     method: "POST",
@@ -174,18 +174,18 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   const { id } = (await created.json()) as { id: string };
   expect(id).toBeTruthy();
 
-  // org-a sees its own row (proves stamp and filter AGREE — the pre-1a.0 bug
+  // tenant-a sees its own row (proves stamp and filter AGREE — the pre-1a.0 bug
   // failed exactly here: the stamp wrote the actor id, the filter read the
   // claim, so a created row was invisible to its own creator).
   const ownRead = await fetch(`${base}/api/invoices/${id}`, { headers: claims("org-a") });
   expect(ownRead.status).toBe(200);
   expect(((await ownRead.json()) as { number: string }).number).toBe("INV-1");
 
-  // org-b gets 404 on the same id — existence hidden, not 403.
+  // tenant-b gets 404 on the same id — existence hidden, not 403.
   const crossRead = await fetch(`${base}/api/invoices/${id}`, { headers: claims("org-b") });
   expect(crossRead.status).toBe(404);
 
-  // org-b's list does not contain the row; org-a's does.
+  // tenant-b's list does not contain the row; tenant-a's does.
   const listB = rows<{ id: string }>(
     await (await fetch(`${base}/api/invoices`, { headers: claims("org-b") })).json(),
   );
@@ -204,7 +204,7 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   });
   if (smuggle.status === 201) {
     const { id: id2 } = (await smuggle.json()) as { id: string };
-    // Stamped with org-b (the claim), not the smuggled org-a value.
+    // Stamped with tenant-b (the claim), not the smuggled tenant-a value.
     const asA = await fetch(`${base}/api/invoices/${id2}`, { headers: claims("org-a") });
     expect(asA.status).toBe(404);
     const asB = await fetch(`${base}/api/invoices/${id2}`, { headers: claims("org-b") });
@@ -228,8 +228,8 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
 
   // --- registry self-scope + claim-less bootstrap (Phase 1b) ---
   // The registry's create is NOT filter-gated, so a principal whose token has
-  // no usable tenant claim can create an org (the built-in stub identity's
-  // claim matches no org — the claim-less/foreign-claim signup token).
+  // no usable tenant claim can create a tenant (the built-in stub identity's
+  // claim matches no tenant — the claim-less/foreign-claim signup token).
   const orgACreate = await fetch(`${base}/api/organizations`, {
     method: "POST",
     headers: { "content-type": "application/json" }, // no dev-claims at all
@@ -247,20 +247,20 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   expect(orgBCreate.status, await orgBCreate.clone().text()).toBe(201);
   const { id: orgBId } = (await orgBCreate.json()) as { id: string };
 
-  // Round-trip: the signup-created org's id IS a valid tenantId claim — the
+  // Round-trip: the signup-created tenant's id IS a valid tenantId claim — the
   // `tenantId ≡ Organization.id` identity the derived self-scope filter
-  // encodes.  Reading your own org succeeds…
+  // encodes.  Reading your own tenant succeeds…
   const ownOrg = await fetch(`${base}/api/organizations/${orgAId}`, { headers: claims(orgAId) });
   expect(ownOrg.status, await ownOrg.clone().text()).toBe(200);
   expect(((await ownOrg.json()) as { name: string }).name).toBe("Acme A");
 
-  // …reading ANOTHER org 404s (existence hidden, not 403)…
+  // …reading ANOTHER tenant 404s (existence hidden, not 403)…
   const foreignOrg = await fetch(`${base}/api/organizations/${orgBId}`, {
     headers: claims(orgAId),
   });
   expect(foreignOrg.status).toBe(404);
 
-  // …and the list is scoped to exactly your own org.
+  // …and the list is scoped to exactly your own tenant.
   const orgList = rows<{ id: string }>(
     await (await fetch(`${base}/api/organizations`, { headers: claims(orgAId) })).json(),
   );
@@ -274,7 +274,7 @@ export async function assertCrossTenantIsolation(base: string): Promise<void> {
   // backend's uuid parser (`IllegalArgumentException` / `Ecto.Query.CastError` /
   // pg `invalid input syntax for type uuid` → 500 + stack trace).
   //
-  // Every OTHER claim this harness sends is a real org id, which is exactly why
+  // Every OTHER claim this harness sends is a real tenant id, which is exactly why
   // this stayed invisible: the shape was in the fixture, only the malformed
   // VALUE was missing.  Assert the STATUS, not just the emptiness — the read
   // already failed closed, so a 500 body would parse to zero rows and look
@@ -376,7 +376,7 @@ async function assertReferenceAdmission(
     ).toEqual(absent);
   }
 
-  // Nothing the refused requests named reached a row: org-b still has the one
+  // Nothing the refused requests named reached a row: tenant-b still has the one
   // payment, still linked to its own invoice.
   const payments = rows<{ id: string; invoice: string }>(
     await (await fetch(`${base}/api/payments`, { headers: asB })).json(),
@@ -392,7 +392,7 @@ async function assertReferenceAdmission(
 // REST surface, from the `tenancy-hierarchy` corpus fixture: a registry `Org
 // implements tenantRegistry` (the `parent` self-FK) and `tenantOwned`
 // aggregates under the default floor, `allow local` and `deny write`.  Each row
-// is created AS a principal of its org (the backend stamps `tenantId` from the
+// is created AS a principal of its tenant (the backend stamps `tenantId` from the
 // claim) and identified by its `label` (`tenantId` is not on the read wire).
 //
 // Backend-agnostic — the only per-backend variable is how the server booted.
@@ -424,9 +424,9 @@ export function runSql(pg: Postgres, sql: string): string {
 }
 
 /** A `parent` field on the registry takes no part in a data read
- *  (D-TENANCY-FLAT).  Seeds orgs `A → A.B → A.B.C` linked by that ordinary
+ *  (D-TENANCY-FLAT).  Seeds tenants `A → A.B → A.B.C` linked by that ordinary
  *  field, beside an unrelated `Z`, writes one row per
- *  org in every aggregate AS that org, and asserts that each org reads exactly
+ *  tenant in every aggregate AS that tenant, and asserts that each tenant reads exactly
  *  its own rows — a parent never sees a child's, a child never sees its
  *  parent's — through the list and the by-id route.  Then asserts the rows
  *  carry no `data_key` column at all, and that the write scope is the same
@@ -455,7 +455,7 @@ export async function assertHierarchyIsolation(base: string, pg: Postgres): Prom
     { id: orgZ, key: "Z" },
   ];
 
-  // --- one row per org in each aggregate, AS that org.  Label = the org key.
+  // --- one row per tenant in each aggregate, AS that tenant.  Label = the tenant key.
   async function createRow(
     plural: string,
     orgId: string,
@@ -487,7 +487,7 @@ export async function assertHierarchyIsolation(base: string, pg: Postgres): Prom
     return (await fetch(`${base}/api/${plural}/${rowId}`, { headers: claims(orgId) })).status;
   }
 
-  // === Every aggregate, every org: exactly its own row. ===
+  // === Every aggregate, every tenant: exactly its own row. ===
   for (const plural of ["accounts", "entries", "memos"]) {
     for (const o of tree) {
       expect(await labels(plural, o.id), `${plural} as ${o.key}`).toEqual([o.key]);
@@ -561,37 +561,37 @@ async function assertWriteScopeRecheck(
 }
 
 // ---------------------------------------------------------------------------
-// `organizationContext` — the operating-scope switch gate (docs/tenancy.md →
-// "organizationContext").
+// `currentTenant` — the operating-scope switch gate (docs/tenancy.md →
+// "currentTenant").
 //
-// Driven over the `org-context` corpus fixture: its `tenantOwned` stamps the
-// WRITE from `organizationContext.org`, its read filter stays on `currentUser`.
-// The request header `x-org-context` names the org id to operate in; every
+// Driven over the `current-tenant` corpus fixture: its `tenantOwned` stamps the
+// WRITE from `currentTenant`, its read filter stays on `currentUser`.
+// The request header `x-tenant-context` names the tenant id to operate in; every
 // backend's auth middleware validates it BEFORE any handler runs.  Each arm is
 // asserted on the wire AND in the table:
 //
-//   1. no header, or a header naming the caller's own org: admitted, and the
-//      stamp and an operation body read the caller's org id;
-//   2. a header naming any other org (a child, the parent, an unrelated org)
+//   1. no header, or a header naming the caller's own tenant: admitted, and the
+//      stamp and an operation body read the caller's tenant id;
+//   2. a header naming any other tenant (a child, the parent, an unrelated tenant)
 //      is 403 with NO write — on a create, a read and an operation;
 //   3. a forged header on a token with no tenancy claim is 403 with no write;
 //   4. reads stay principal-anchored: an admitted switched read answers
 //      exactly what the unswitched one does.
 //
 // `bootLog` is threaded through for the catalog check: the deny must surface as
-// the neutral `org_context_denied` event on every backend.
+// the neutral `tenant_context_denied` event on every backend.
 // ---------------------------------------------------------------------------
 
-const ORG_CONTEXT_HEADER = "x-org-context";
+const CURRENT_TENANT_HEADER = "x-tenant-context";
 
-/** The dev-claims principal of `tenantId`, operating in `orgContext` when given. */
-function actingAs(tenantId: string, orgContext?: string): Record<string, string> {
-  return orgContext === undefined
+/** The dev-claims principal of `tenantId`, operating in `tenantContext` when given. */
+function actingAs(tenantId: string, tenantContext?: string): Record<string, string> {
+  return tenantContext === undefined
     ? claims(tenantId)
-    : { ...claims(tenantId), [ORG_CONTEXT_HEADER]: orgContext };
+    : { ...claims(tenantId), [CURRENT_TENANT_HEADER]: tenantContext };
 }
 
-export async function assertOrgContextGate(
+export async function assertTenantContextGate(
   base: string,
   pg: Postgres,
   bootLog: () => string,
@@ -626,7 +626,7 @@ export async function assertOrgContextGate(
       .sort();
   }
 
-  // Three flat orgs: the registry has no hierarchy, so "A.B" is only a name.
+  // Three flat tenants: the registry has no hierarchy, so "A.B" is only a name.
   const orgA = await createOrg("A");
   const orgAB = await createOrg("A.B");
   const orgZ = await createOrg("Z");
@@ -642,16 +642,16 @@ export async function assertOrgContextGate(
   const rowCount = (label: string): string =>
     runSql(pg, `SELECT count(*) FROM ${acctTable} WHERE label = '${label}'`);
 
-  // === (1) No header: the caller's home org — never a widening. ===
+  // === (1) No header: the caller's home tenant — never a widening. ===
   const own = await create(actingAs(orgA), "own-a");
   expect(own.status, own.body).toBe(201);
   expect(tenantOf("own-a")).toBe(orgA);
-  // A switch to the caller's OWN org is admitted and changes nothing.
+  // A switch to the caller's OWN tenant is admitted and changes nothing.
   const selfSwitch = await create(actingAs(orgA, orgA), "self-switch");
   expect(selfSwitch.status, selfSwitch.body).toBe(201);
   expect(tenantOf("self-switch")).toBe(orgA);
 
-  // The operating org reaches an OPERATION body too (the principal-threading
+  // The operating tenant reaches an OPERATION body too (the principal-threading
   // path, not only the stamp seam) — and is readable back on the wire.
   const noteOwn = await fetch(`${base}/api/accounts/${own.id}/note`, {
     method: "POST",
@@ -664,7 +664,7 @@ export async function assertOrgContextGate(
   ).json()) as { scope?: string | null };
   expect(afterOwnNote.scope).toBe(orgA);
 
-  // === (2) Any other org: 403, and NOTHING is written. ===
+  // === (2) Any other tenant: 403, and NOTHING is written. ===
   const refused: [string, string, string][] = [
     [orgA, orgAB, "to-other"], // the registry is flat: no org reaches another
     [orgAB, orgA, "to-other-back"],
@@ -688,12 +688,12 @@ export async function assertOrgContextGate(
   });
   expect(noteRefused.status).toBe(403);
 
-  // === (2b) A FOREIGN org the caller can read on the registry is admitted:
+  // === (2b) A FOREIGN tenant the caller can read on the registry is admitted:
   // the registry row rule (`steward == currentUser.tenantId`) puts S in A's
   // registry read scope, so A may act in S.  The write is stamped with S, is
   // read back under the switch and by S itself, and never shows in A's own
-  // org.  Z, which names no steward, stays refused (2).  S is not A's home
-  // org, so the switch needs a reason and leaves an access record: without
+  // tenant.  Z, which names no steward, stays refused (2).  S is not A's home
+  // tenant, so the switch needs a reason and leaves an access record: without
   // one it is 400 with no write. ===
   const orgS = await createOrg("S", orgA);
   const intoS = { ...actingAs(orgA, orgS), "x-access-reason": "stewardship" };
@@ -716,40 +716,40 @@ export async function assertOrgContextGate(
   expect(forged.status, forged.body).toBe(403);
   expect(rowCount("forged")).toBe("0");
 
-  // === (4) Reads anchor on the operating org (the home org here). ===
+  // === (4) Reads anchor on the operating tenant (the home tenant here). ===
   expect(await labels(actingAs(orgA, orgA))).toEqual(await labels(actingAs(orgA)));
   expect(await labels(actingAs(orgA))).not.toContain("own-ab");
 
   // === The deny is logged through the neutral catalog. ===
   const deadline = Date.now() + 15_000;
-  while (!bootLog().includes("org_context_denied") && Date.now() < deadline) {
+  while (!bootLog().includes("tenant_context_denied") && Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 250));
   }
   expect(
-    bootLog().includes("org_context_denied"),
-    "no `org_context_denied` catalog line in the server log",
+    bootLog().includes("tenant_context_denied"),
+    "no `tenant_context_denied` catalog line in the server log",
   ).toBe(true);
 }
 
 // ---------------------------------------------------------------------------
 // `shareable` (D-SHARING) — the `shareable` fixture's share grants proven on a
-// booted app with real registry org ids as tenancy claims:
+// booted app with real registry tenant ids as tenancy claims:
 //
-//   1. an `Org` grant opens the row to that org only;
-//   2. a grant names ONE org: a grant to A.X does not open the row to A.X.Y;
+//   1. an `Org` grant opens the row to that tenant only;
+//   2. a grant names ONE tenant: a grant to A.X does not open the row to A.X.Y;
 //   3. a `User` grant opens it to that user only;
 //   4. a grant opens the row, not its masked fields — `mask unless` still
 //      redacts by the grantee's own principal;
 //   5. only a WRITE share opens the grantee's writes;
 //   6. revoking a share closes the row again;
 //   7. a grantee cannot re-share: sharing needs write access to the row in
-//      the sharer's OWN org, which a write share of another org's row is not;
+//      the sharer's OWN tenant, which a write share of another tenant's row is not;
 //   8. a soft-deleted row is hidden from its grantees with it;
 //   9. a sharer whose write scope excludes the row (`own`: a colleague's row)
 //      may neither share it nor revoke its shares;
 //  10. shares cross tenants: an Org grant to another customer opens the row;
 //  11. an event raised on a shared row carries the row's tenant: a grantee's
-//      write folds under the owner's org;
+//      write folds under the owner's tenant;
 //   0. `allow share on X when …` gates creating and revoking a share.
 // ---------------------------------------------------------------------------
 
@@ -804,7 +804,7 @@ export async function assertShareable(base: string): Promise<void> {
     return (r.json as { id: string }).id;
   }
 
-  // Six flat orgs; the dotted names carry no hierarchy.
+  // Six flat tenants; the dotted names carry no hierarchy.
   const orgA = await createOrg("A");
   const orgAB = await createOrg("A.B");
   const orgAX = await createOrg("A.X");
@@ -821,7 +821,7 @@ export async function assertShareable(base: string): Promise<void> {
   expect(await names(mgr(orgAB))).toEqual([]);
 
   // (0) `allow share on Category when currentUser.role == "manager"`: a clerk
-  // of the owning org may neither share nor revoke.
+  // of the owning tenant may neither share nor revoke.
   const denied = await send(clerk(orgA), "POST", "/api/category_shares", {
     category: tools,
     granteeKind: "Org",
@@ -852,19 +852,19 @@ export async function assertShareable(base: string): Promise<void> {
   const asMgr = await send(mgr(orgAB), "GET", `/api/categories/${tools}`);
   expect((asMgr.json as { secret?: string | null }).secret).toBe("s1");
 
-  // (2) A grant names one org: A.X reads, A.X.Y and the unrelated customer
+  // (2) A grant names one tenant: A.X reads, A.X.Y and the unrelated customer
   // do not.
   await share(sharer, { category: tools, granteeKind: "Org", org: orgAX });
   expect(await names(mgr(orgAX))).toEqual(["tools"]);
   expect(await names(mgr(orgAXY))).toEqual([]);
   expect(await names(mgr(orgW))).toEqual([]);
-  // The owning org does not read a grantee's rows either: A.X's own category
+  // The owning tenant does not read a grantee's rows either: A.X's own category
   // stays out of A's list.
   const own = await send(mgr(orgAX), "POST", "/api/categories", { name: "ax-own", secret: "s2" });
   expect(own.status, own.text).toBe(201);
   expect(await names(mgr(orgA))).toEqual(["tools"]);
 
-  // (3) User grant: that user, not a colleague in the same org.
+  // (3) User grant: that user, not a colleague in the same tenant.
   const zUser = uuid();
   await share(sharer, { category: tools, granteeKind: "User", user: zUser });
   expect(await names(principal(orgZ, "clerk", zUser))).toEqual(["tools"]);
@@ -900,7 +900,7 @@ export async function assertShareable(base: string): Promise<void> {
   expect(await folded(mgr(orgAB))).toEqual([]);
 
   // (7) No re-share: A.B writes the row through its write share, but the row
-  // is not in A.B's org, so A.B may not share it.
+  // is not in A.B's tenant, so A.B may not share it.
   const reshare = await send(mgr(orgAB), "POST", "/api/category_shares", {
     category: tools,
     granteeKind: "Org",
@@ -953,17 +953,17 @@ export async function assertShareable(base: string): Promise<void> {
 // corpus fixture, on node (the only backend that renders the gate).
 //
 // A support caller (the registry's `crossTenant` rung) switches the operating
-// org with `x-org-context`; `x-access-reason` is required when the target is
-// other than the caller's home org.  Each arm is asserted on the wire AND
+// tenant with `x-tenant-context`; `x-access-reason` is required when the target is
+// other than the caller's home tenant.  Each arm is asserted on the wire AND
 // in the table:
 //
-//   a. a switch to another org with no reason, an empty one or one
+//   a. a switch to another tenant with no reason, an empty one or one
 //      over the limit is 400 problem+json, and writes nothing;
-//   b. with a reason it is admitted, and an admin of that org reads one record
+//   b. with a reason it is admitted, and an admin of that tenant reads one record
 //      (actor, reason, count 1);
 //   c. the same switch again the same day is the same row, count 2;
 //   d. a different reason is a second row;
-//   e. a switch to the caller's home org needs no reason and writes no
+//   e. a switch to the caller's home tenant needs no reason and writes no
 //      record, and neither does no switch at all;
 //   f. a caller who is neither admin nor support cannot read the records;
 //   g. concurrent first switches of a day still make one row.
@@ -985,15 +985,15 @@ export async function assertAccessRecord(base: string, pg: Postgres): Promise<vo
     return ((await r.json()) as { id: string }).id;
   }
 
-  // Two flat orgs; the support caller's home is `top1`.
+  // Two flat tenants; the support caller's home is `top1`.
   const top1 = await createOrg("Top1");
   const top2 = await createOrg("Top2");
 
-  /** A support caller from `top1`, operating in `org` for `reason`. */
+  /** A support caller from `top1`, operating in `tenant` for `reason`. */
   function support(org?: string, reason?: string): Record<string, string> {
     return {
       ...principal(top1, "support", supportId),
-      ...(org === undefined ? {} : { [ORG_CONTEXT_HEADER]: org }),
+      ...(org === undefined ? {} : { [CURRENT_TENANT_HEADER]: org }),
       ...(reason === undefined ? {} : { [ACCESS_REASON_HEADER]: reason }),
     };
   }
@@ -1019,15 +1019,15 @@ export async function assertAccessRecord(base: string, pg: Postgres): Promise<vo
       ),
     );
 
-  // === (e) No switch, and a switch to the home org, need no reason and write
+  // === (e) No switch, and a switch to the home tenant, need no reason and write
   // nothing. ===
   const noSwitch = await list(support());
   expect(noSwitch.status, await noSwitch.clone().text()).toBe(200);
   const toSelf = await list(support(top1));
   expect(toSelf.status, await toSelf.clone().text()).toBe(200);
-  expect(rowCount(), "no record for a switch to the home org").toBe(0);
+  expect(rowCount(), "no record for a switch to the home tenant").toBe(0);
 
-  // === (a) A switch to another org without a usable reason: 400. ===
+  // === (a) A switch to another tenant without a usable reason: 400. ===
   const noReason: [string, Record<string, string>][] = [
     ["no reason", support(top2)],
     ["an empty reason", support(top2, "")],
@@ -1042,23 +1042,23 @@ export async function assertAccessRecord(base: string, pg: Postgres): Promise<vo
     expect((JSON.parse(body) as { code?: string }).code, label).toBe("problem.malformed-body");
   }
   expect(rowCount(), "a refused switch writes nothing").toBe(0);
-  // A refused org stays a 403 whatever the reason (the reason is read after admission).
+  // A refused tenant stays a 403 whatever the reason (the reason is read after admission).
   const outsider = await list({
     ...principal(top1, "clerk", uuid()),
-    [ORG_CONTEXT_HEADER]: top2,
+    [CURRENT_TENANT_HEADER]: top2,
     [ACCESS_REASON_HEADER]: "audit",
   });
   expect(outsider.status).toBe(403);
   expect(rowCount()).toBe(0);
 
-  // === (b) With a reason: admitted, and recorded in the operating org. ===
+  // === (b) With a reason: admitted, and recorded in the operating tenant. ===
   const first = await list(support(top2, "audit-1"));
   expect(first.status, await first.clone().text()).toBe(200);
   const seen = await recordsIn(top2);
   expect(seen).toHaveLength(1);
   expect(seen[0]).toMatchObject({ actor: supportId, reason: "audit-1", count: 1 });
   expect(rowCount(top2)).toBe(1);
-  expect(rowCount(top1), "the record is in the operating org, not the home org").toBe(0);
+  expect(rowCount(top1), "the record is in the operating tenant, not the home tenant").toBe(0);
 
   // === (c) The same switch again the same day: the same row, counted. ===
   const again = await list(support(top2, "  audit-1  ")); // trimmed to the same reason
@@ -1081,7 +1081,7 @@ export async function assertAccessRecord(base: string, pg: Postgres): Promise<vo
   expect(clerk.status).toBe(403);
   const clerkSwitch = await list({
     ...principal(top2, "clerk", uuid()),
-    [ORG_CONTEXT_HEADER]: top2,
+    [CURRENT_TENANT_HEADER]: top2,
   });
   expect(clerkSwitch.status).toBe(403);
 

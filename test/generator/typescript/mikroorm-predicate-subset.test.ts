@@ -219,7 +219,7 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
         policy { write Org requires currentUser.isSystem }
       `).replace("subdomain D {", "tenancy by user.tenantId of Org\n    subdomain D {");
     expect(await file(src, "host/entities.ts")).toContain(
-      "tenantId: requireCurrentUser().operatingOrg",
+      "tenantId: requireCurrentUser().operatingTenant",
     );
     expect(await file(src, "c/doc.repository.ts")).not.toContain("currentUser: User");
   });

@@ -105,7 +105,9 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
     it("platform/auth/middleware.ts: origin snapshot, origin → system principal, and the delivery frame", async () => {
       const mw = get(await gen("node"), "ship_api/platform/auth/middleware.ts");
       expect(mw).toContain("export function currentEventOrigin(): EventOrigin | null {");
-      expect(mw).toContain('    tenant: user.operatingOrg === "" ? null : user.operatingOrg,');
+      expect(mw).toContain(
+        '    tenant: user.operatingTenant === "" ? null : user.operatingTenant,',
+      );
       expect(mw).toContain(
         "    causedBy: user.isSystem ? (user.causedBy ?? null) : String(user.id),",
       );

@@ -267,11 +267,11 @@ export const AUDIT_STORE: BuiltinAggregate = {
       doc: "the principal as recorded at command time",
     },
     {
-      name: "operatingOrg",
+      name: "operatingTenant",
       type: "string",
       optional: true,
-      column: "operating_org",
-      doc: "the org the actor operated in",
+      column: "operating_tenant",
+      doc: "the tenant the actor operated in",
     },
     {
       name: "at",

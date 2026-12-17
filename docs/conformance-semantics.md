@@ -2056,7 +2056,7 @@ the conforming backends, and the fix that established it.
   history (`GET /<aggregates>/{id}/history`) serves — is the request principal
   projected onto the system's declared `user { … }` fields, keyed by the
   declared names: exactly the body `/api/auth/me` answers. No undeclared claim,
-  no server-side principal member (`operatingOrg`), no backend-specific key
+  no server-side principal member (`operatingTenant`), no backend-specific key
   casing. `null` when no principal is bound, which is always the case on a
   deployable with no auth.
 - **Trigger.** `test/fixtures/corpus/field-mask.ddd` — `auth: required`,
@@ -2121,7 +2121,7 @@ the conforming backends, and the fix that established it.
 ### RS-47 · The generated `update` body is a JSON Merge Patch: an absent key keeps the stored value, `null` clears a `T?` field
 - **Guarantee.** The body of an aggregate's `update` operation that only assigns
   each parameter to the same-named field (`with crudish` writes one) is a
-  [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396) merge patch on every
+  [RFC 7396](https://www.rfc-editor.tenant/rfc/rfc7396) merge patch on every
   backend:
   - a key the body leaves out keeps the stored value;
   - `null` clears an optional (`T?`) field;

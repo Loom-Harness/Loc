@@ -1,9 +1,9 @@
 // The access record (`src/ir/plan/access-record.ts`): a system that lets a
-// caller switch the operating org outside its own top-level org declares the
+// caller switch the operating tenant outside its own top-level tenant declares the
 // aggregate that records the switch, and that aggregate is where the gate can
 // write it.
 //
-//   loom.access-record-required          switching outside the top org is
+//   loom.access-record-required          switching outside the top tenant is
 //                                        possible and no aggregate is the access record
 //   loom.access-record-not-tenant-owned  the access record is not `tenantOwned`
 //   loom.access-record-wrong-context     the access record is not in the
@@ -12,7 +12,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { accessRecord, switchLeavesHomeOrg } from "../../plan/access-record.js";
 import type { SystemIR } from "../../types/loom-ir.js";
-import { registryContextName } from "../../util/org-context.js";
+import { registryContextName } from "../../util/current-tenant.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 export function validateAccessRecord(sys: SystemIR, diags: LoomDiagnostic[]): void {

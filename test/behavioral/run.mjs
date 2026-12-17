@@ -634,7 +634,7 @@ if (runsCheck("dead-letters")) {
 }
 
 // The history actors' runtime checks (history-actors.mjs): the pseudonym arm
-// needs the org-switch headers, which no `test e2e` block can send.
+// needs the tenant-switch headers, which no `test e2e` block can send.
 if (runsCheck("history-actors")) {
   process.stdout.write("\n▶ history-actors\n");
   const checks = await runHistoryActorChecks();

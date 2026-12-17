@@ -31,7 +31,7 @@
  *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
 export type PostFreezeConstruct =
   | "stmt:asTenant@workflow"
-  | "stmt:withOrg@workflow"
+  | "stmt:withTenant@workflow"
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
@@ -99,12 +99,12 @@ export type PostFreezeConstruct =
    *  callers its `when` admits reach every tenant's rows, an arm of the row
    *  scope that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
   | "policy:crossTenantRung@context"
-  /** A `tenantMembership` aggregate: every request into an org needs the
+  /** A `tenantMembership` aggregate: every request into a tenant needs the
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
   | "read:membershipRole@principal"
-  /** An `accessRecord` aggregate: a switch of the operating org to an org
-   *  other than the caller's home org needs a reason and writes the record
+  /** An `accessRecord` aggregate: a switch of the operating tenant to a tenant
+   *  other than the caller's home tenant needs a reason and writes the record
    *  (`src/ir/plan/access-record.ts`). */
   | "aggregate:accessRecord@context"
   /** An audited aggregate's history in a system with a `tenantMembership`
@@ -165,7 +165,7 @@ export type PostFreezeConstruct =
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:asTenant@workflow",
-  "stmt:withOrg@workflow",
+  "stmt:withTenant@workflow",
   "read:producerPolicy@projection",
   "aggregate:builtin@context",
   "gate:requires@extern",

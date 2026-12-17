@@ -60,10 +60,10 @@ describe("cache plan", () => {
         ?.scope.map((s) => (s.kind === "claim" ? s.claim : "*"));
     // A crossTenant aggregate with no restriction shares one answer.
     expect(scopeOf("Plan")).toEqual([]);
-    // The tenant floor reads the operating org; the rungs read role and id;
+    // The tenant floor reads the operating tenant; the rungs read role and id;
     // the mask reads role.
-    expect(scopeOf("Note")).toEqual(expect.arrayContaining(["operatingOrg", "role", "id"]));
-    expect(scopeOf("Doc")).toEqual(["operatingOrg"]);
+    expect(scopeOf("Note")).toEqual(expect.arrayContaining(["operatingTenant", "role", "id"]));
+    expect(scopeOf("Doc")).toEqual(["operatingTenant"]);
   });
 
   it("honours ttl and keyPrefix, and versions the prefix by wire shape", async () => {

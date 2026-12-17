@@ -4673,7 +4673,7 @@ export function honoWorkflowStmtTarget(
           ...auditTenancyMembers(
             ctx.aggregates.find((a) => a.name === st.aggName),
             st.target,
-            `${T.auditOperatingOrg}()`,
+            `${T.auditOperatingTenant}()`,
           ).map((m) => `${indent}    ${m}`),
           `${indent}    at: new Date(),`,
           `${indent}    status: "ok",`,
@@ -4818,9 +4818,9 @@ export function honoWorkflowStmtTarget(
         `${indent}});`,
       ];
     },
-    withOrg: (st, indent, bodyLines) => {
-      // `with organizationContext.org = x { … }` → the body, and the saves it
-      // owes, run in a frame whose operating org is `x`.  The frame's
+    withTenant: (st, indent, bodyLines) => {
+      // `with currentTenant = x { … }` → the body, and the saves it
+      // owes, run in a frame whose operating tenant is `x`.  The frame's
       // principal is handed to the body as `currentUser`, so every filter,
       // stamp, gate and mask below reads `x`.
       const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;

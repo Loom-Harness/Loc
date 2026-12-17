@@ -5,8 +5,8 @@
 //
 // Into H itself:
 //   user, role, name, email, status (`HStatus`, default active)
-//   derived org: string = tenantId — the row's tenant on the wire (`tenantId`
-//     itself is internal), so the feed below can name each org
+//   derived tenant: string = tenantId — the row's tenant on the wire (`tenantId`
+//     itself is internal), so the feed below can name each tenant
 //   create(user, role, name, email)
 //   operation leave()   — the member's own act (`requires user == currentUser.id`)
 //   operation erase()   — blanks name and email, status erased
@@ -24,7 +24,7 @@
 //   criterion HOfUser(u) of H = user == u
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
 //   queryHandler ListMyHs(): H[] — the caller's own active memberships in
-//     every tenant (`ignoring tenantOwned`: the org switcher's feed); the
+//     every tenant (`ignoring tenantOwned`: the tenant switcher's feed); the
 //     author routes it from an api, `route GET "/…" -> Ctx.ListMyHs`
 //   workflow HEraseEverywhere — on HUserErased, reads every membership of that
 //     user across tenants (`ignoring tenantOwned`) and runs `erase()` on each

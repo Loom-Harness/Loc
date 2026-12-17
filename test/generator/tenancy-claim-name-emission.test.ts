@@ -1,7 +1,7 @@
 // Cross-backend emission gate for the tenancy claim NAME.
 //
 // `tenancy by user.<claim>` takes any claim name.  The `tenantOwned` floor and
-// stamp anchor on the operating org (`organizationContext.org`), whose home
+// stamp anchor on the operating tenant (`currentTenant`), whose home
 // value each backend's switch gate reads off the DECLARED claim — so a fixture
 // that names its claim `tenantId` cannot tell a backend binding the declaration
 // from one reaching for the default.
@@ -13,7 +13,7 @@
 //
 // Both halves matter, so both are asserted:
 //   - the ROW column stays `tenantId` (the capability owns it), and
-//   - the PRINCIPAL side is the operating org, homed on the declaration (`orgId`).
+//   - the PRINCIPAL side is the operating tenant, homed on the declaration (`orgId`).
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -34,12 +34,12 @@ async function emitted(platform: string, match: RegExp): Promise<string> {
 }
 
 describe("tenancy claim name — emitted principal reads follow the declaration", () => {
-  it("node: the floor and stamp read the operating org, homed on the DECLARED claim", async () => {
+  it("node: the floor and stamp read the operating tenant, homed on the DECLARED claim", async () => {
     const repo = await emitted("node", /invoice\.repository\.ts$/);
-    expect(repo).toContain("eq(schema.invoices.tenantId, requireCurrentUser().operatingOrg)");
+    expect(repo).toContain("eq(schema.invoices.tenantId, requireCurrentUser().operatingTenant)");
     expect(repo).not.toContain("requireCurrentUser().tenantId");
     const stamp = await emitted("node", /audit-stamp\.ts$/);
-    expect(stamp).toContain("tenantId: currentUser.operatingOrg");
+    expect(stamp).toContain("tenantId: currentUser.operatingTenant");
     const gate = await emitted("node", /auth\/middleware\.ts$/);
     expect(gate).toContain('const homeOrg = String(claims.orgId ?? "");');
   });

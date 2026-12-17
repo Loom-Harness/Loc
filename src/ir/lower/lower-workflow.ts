@@ -1002,7 +1002,7 @@ function lowerWorkflowStatementInner(
     };
   }
   if (isWithStmt(stmt)) {
-    // Only `organizationContext.org` lowers; the AST validator refuses every
+    // Only `currentTenant` lowers; the AST validator refuses every
     // other provider before lowering reaches a model that would be generated.
     const org = lowerExpr(stmt.value, env);
     const body = lowerWorkflowStatements(
@@ -1015,7 +1015,7 @@ function lowerWorkflowStatementInner(
     );
     return {
       stmt: {
-        kind: "with-org",
+        kind: "with-tenant",
         org,
         body: body.statements,
         savesInScope: computeSaves(body.statements, repoForAgg, undefined, saveResolver),

@@ -200,6 +200,7 @@ import {
 import { apiResourceBindings } from "../../../ir/util/api-resource-binding.js";
 import { contextHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
+import { tenantContextPlan } from "../../../ir/util/current-tenant.js";
 import {
   contextDatabase,
   type DatabaseBinding,
@@ -227,7 +228,6 @@ import {
   tphConcretesOf,
 } from "../../../ir/util/inheritance.js";
 import { mergeContexts } from "../../../ir/util/merge-contexts.js";
-import { orgContextPlan } from "../../../ir/util/org-context.js";
 import { contextsHaveProvenancedField } from "../../../ir/util/prov-id.js";
 // Hono-framework builders now live in this package (P2b) — siblings.
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
@@ -2956,12 +2956,12 @@ interface ProjectEntryConfig {
     readonly name: string;
     /** The quoted, schema-qualified registry table. */
     readonly tableSql: string;
-    /** The caller's active membership in an org (`activeMembershipSql`), when
+    /** The caller's active membership in a tenant (`activeMembershipSql`), when
      *  a membership admits the switch on this deployable. */
     readonly memberSql?: string;
   };
   /** The quoted, schema-qualified access-record table, when the switch gate
-   *  records a switch away from the home org: boot binds the write. */
+   *  records a switch away from the home tenant: boot binds the write. */
   readonly accessRecordTable?: string;
   /** Every database, first one first, when the deployable keeps state in
    *  more than one (`databasesOf`): one connection and one migration run
@@ -2972,13 +2972,13 @@ interface ProjectEntryConfig {
 /** The access-record table the switch gate writes — present only where the gate
  *  hosts the registry (the record lives in the registry's context). */
 function hostedAccessRecordTable(sys: SystemIR, dep: DeployableIR): string | undefined {
-  return orgContextPlan(sys, dep.contextNames).registry ? accessRecordTableSql(sys) : undefined;
+  return tenantContextPlan(sys, dep.contextNames).registry ? accessRecordTableSql(sys) : undefined;
 }
 
 /** The registry the switch gate reads on this deployable — present only when
  *  the gate is emitted and the deployable hosts the registry's context. */
 function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig["orgRegistry"] {
-  const plan = orgContextPlan(sys, dep.contextNames);
+  const plan = tenantContextPlan(sys, dep.contextNames);
   const tableSql = registryTableSql(sys);
   if (!plan.registry || !tableSql) return undefined;
   const member = membershipAdmitsSwitch(sys, dep.contextNames);
@@ -3086,14 +3086,14 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     : oidc
       ? `\n// OIDC verifier — validates the IdP's tokens against its\n// JWKS and maps claims onto the typed User.  Configure the issuer /\n// client via the env vars the \`auth { oidc }\` block referenced.\n// \`verifier: "dev-stub"\` registers the dev stub instead: the browser\n// playground reaches no IdP.\nif (opts.verifier === "dev-stub") {\n${indentBlock(devStubRegistration)}} else {\n  ${T.registerOidcVerifier}();\n  ${T.baseLogger}.info({ event: "auth_oidc_verifier_registered" });\n}\n`
       : `\n${devStubDoc}${devStubGated}`;
-  // The operating-scope switch gate's registry reads (`organizationContext`).
+  // The operating-scope switch gate's registry reads (`currentTenant`).
   // `canRead` loads the requested row through the registry's read scope —
   // the ambient frame holds the caller's HOME principal while the gate runs —
-  // so the registry's own read rules decide which orgs a caller may switch
+  // so the registry's own read rules decide which tenants a caller may switch
   // into.  A
   // value that is not a uuid names no registry row; it never reaches the db.
   // The access-record write (`src/generator/_persistence/access-record-sql.ts`):
-  // one transaction holding an advisory lock on the (org, actor, reason, UTC day)
+  // one transaction holding an advisory lock on the (tenant, actor, reason, UTC day)
   // key, so two concurrent first switches of a day make one row.
   const accessRecorderRegistration: string[] = (() => {
     if (!cfg.accessRecordTable) return [];
@@ -3124,7 +3124,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         ];
     return [
       "",
-      "// A switch to an org other than the home org writes the access record.",
+      "// A switch to a tenant other than the home tenant writes the access record.",
       `${ref(tsNamed(authModule("middleware"), "registerAccessRecorder"))}({`,
       "  async record(actor, org, reason) {",
       ...body,
