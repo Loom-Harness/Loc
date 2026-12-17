@@ -109,7 +109,7 @@ jobs:
           OUT_PREFIX: ''
           CELLS: |
             [
-            {"backend": "node", "scripts": "test:channels test:channels-rabbit test:channels-kafka test:saga-redelivery-node"},
+            {"backend": "node", "scripts": "test:channels test:channels-rabbit test:channels-tenant test:channels-kafka test:saga-redelivery-node"},
             {"backend": "node-mikroorm", "scripts": "test:channels-mikroorm test:channels-rabbit-mikroorm test:saga-redelivery-node-mikroorm"},
             {"backend": "python", "scripts": "test:channels-python test:channels-rabbit-python test:channels-kafka-python test:saga-redelivery-python", "frozen": true},
             {"backend": "dotnet", "scripts": "test:channels-dotnet test:channels-rabbit-dotnet test:channels-kafka-dotnet test:saga-redelivery-dotnet", "frozen": true},
