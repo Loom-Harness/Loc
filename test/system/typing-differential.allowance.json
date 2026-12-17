@@ -307,6 +307,7 @@
   "test/system/api-binding-validation.test.ts#fd7d74a9a1 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge"},
   "test/system/architecture-integration.test.ts#993301dddf :: ir-differs": {"n": 7, "why": "UI page-body builder calls (Stack / Heading / Text / Field / Button) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"},
   "test/system/deployable-composition.test.ts#168b782007 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge"},
+  "test/system/diagnostic-firing-census.test.ts#eb58809204 :: ir-differs": {"n": 2, "why": "UI page-body builder calls (Stack / Button) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"},
   "test/system/diagnostic-firing-census.test.ts#0852667955 :: ir-differs": {"n": 1, "why": "a scaffold-synthesised page member chain (no source text): the pass types it never, lowering keeps the string placeholder"},
   "test/system/diagnostic-firing-census.test.ts#29ad1a95db :: ir-differs": {"n": 1, "why": "a scaffold-synthesised page member chain (no source text): the pass types it never, lowering keeps the string placeholder"},
   "test/system/diagnostic-firing-census.test.ts#29ff972709 :: ir-differs": {"n": 2, "why": "UI page-body builder calls (Stack / CreateForm / Card / Text / …) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"},
