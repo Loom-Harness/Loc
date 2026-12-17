@@ -467,6 +467,14 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "decl:port@context": {
+    label: "a `port`",
+    backend: (ctx) =>
+      ctx.ports.map((p) => ({
+        what: `port '${ctx.name}.${p.name}'`,
+        source: `${ctx.name}/${p.name}`,
+      })),
+  },
   "verb:stats@queue": {
     label: "a queue's `stats()`",
     backend: (ctx) => {

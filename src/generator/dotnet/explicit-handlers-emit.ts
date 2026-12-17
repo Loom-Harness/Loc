@@ -67,7 +67,7 @@ import type {
   TypeIR,
 } from "../../ir/types/loom-ir.js";
 import { wireTypeInfo } from "../../ir/types/wire-types.js";
-import { domainServicesCalled } from "../../ir/util/domain-service-read-ports.js";
+import { domainServicesCalled } from "../../ir/util/domain-service-read-repos.js";
 import { entryResult } from "../../ir/util/entry-result.js";
 import {
   normalizeHandlerReturn,

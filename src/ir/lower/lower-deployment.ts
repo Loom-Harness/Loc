@@ -75,6 +75,7 @@ export function lowerDeployable(d: Deployable): DeployableIR {
   const contextNames = (d.contextRefs ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);
   const dataSourceNames = (d.dataSourceRefs ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);
   const channelSourceNames = (d.channelRefs ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);
+  const adapterNames = (d.adapters ?? []).map((r) => r.ref?.name ?? r.$refText).filter(Boolean);
   // D-REALIZATION-AXES: normalize the `persistence:` axis.  Backends get a
   // concrete value (an absent knob → the platform default from the live
   // adapter menu); frontends carry none — `defaultsFor` is undefined for
@@ -89,6 +90,7 @@ export function lowerDeployable(d: Deployable): DeployableIR {
     platform,
     platformRef,
     contextNames,
+    ...(adapterNames.length > 0 ? { adapterNames } : {}),
     dataSourceNames,
     channelSourceNames,
     port: d.port ?? defaultPortFor(platform, uiFramework),

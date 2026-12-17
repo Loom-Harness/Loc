@@ -237,7 +237,7 @@ describe("IR validator — domainService no-infra contract", () => {
 // `lowerDomainService` indexes the repositories it resolves reads against from
 // `env.ctx.members` alone, so a body naming ANOTHER context's repository never
 // lowers to a `repo-read`: the receiver stays a `ref` with
-// `refKind: "unknown"`, the tier classifier calls the op `pure`, no read-port
+// `refKind: "unknown"`, the tier classifier calls the op `pure`, no read-repo
 // is derived, and all five backends render the unresolved name verbatim
 // (TS2304 / CS0103 / "cannot find symbol" / NameError / "undefined variable" —
 // see the emitted-output half in

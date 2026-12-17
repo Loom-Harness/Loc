@@ -495,6 +495,8 @@ function verifyCallTarget(
     case "resource-op":
     case "remote-api-op":
     case "page-api-op":
+    // A port call is resolved against the port's declaration at lowering.
+    case "port-op":
     case "action":
     case "store-action":
     case "free":

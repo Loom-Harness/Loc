@@ -2,10 +2,10 @@
 // TS / Hono backend — wave CR1 packet CR1-d
 // (`https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/waves/handoffs/wave-cr1-d.md` §4).
 //
-// THE DEFECT.  A `reading`-tier `domainService` operation takes one read-port
+// THE DEFECT.  A `reading`-tier `domainService` operation takes one read-repo
 // parameter per repository it reads, and the orchestrating workflow has to
 // CONSTRUCT that repository and pass the handle at the call site.  The Hono
-// collector that finds those calls (`serviceReadPorts`, in
+// collector that finds those calls (`serviceReadRepos`, in
 // `src/platform/hono/shared/workflow-builder.ts`) used to ride two HAND-ROLLED
 // child enumerations over `WorkflowStmtIR` / `ExprIR` instead of
 // `src/ir/util/walk.ts`, and both had holes:
@@ -180,7 +180,7 @@ function handlerBody(wf: string, workflowName: string): string {
 }
 
 /**
- * The read-port handle is BOUND in this handler, not merely mentioned in it.
+ * The read-repo handle is BOUND in this handler, not merely mentioned in it.
  *
  * Checks three things, in the order that fails most informatively:
  *   1. the handle is used at the call site at all (the feature works);
@@ -195,7 +195,7 @@ function expectBoundBeforeUse(wf: string, workflowName: string, handle: string, 
   const body = handlerBody(wf, workflowName);
   expect(
     body,
-    `${workflowName}: read-port handle '${handle}' never reaches the call site`,
+    `${workflowName}: read-repo handle '${handle}' never reaches the call site`,
   ).toContain(`${handle}, holder)`);
   expect(
     body,
@@ -208,7 +208,7 @@ function expectBoundBeforeUse(wf: string, workflowName: string, handle: string, 
   );
 }
 
-describe("typescript generator — workflow read-port derivation reaches every IR slot", () => {
+describe("typescript generator — workflow read-repo derivation reaches every IR slot", () => {
   it("derives the port for a service call in a `match` arm", async () => {
     const wf = await workflowsModule();
     expectBoundBeforeUse(wf, "MatchArm", "blocklists", "BlocklistRepository");

@@ -56,8 +56,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // the subdomain's `migrationsOwner` (absent for a frontend-only subdomain),
   // and a gateway's `gathers` / `apps` (absent on every other deployable, and
   // `apps` on a gateway that lists none), and a subdomain's `sensitivityTags`
-  // (absent when it declares no `sensitivity` catalogue).
-  "deployment.ts": 22,
+  // (absent when it declares no `sensitivity` catalogue), and a deployable's
+  // `adapterNames` (absent when it binds no adapter, so a model without ports
+  // lowers to the IR it always did).
+  "deployment.ts": 23,
 
   // `exists` carries `forWrite` (only on `for write`) and `read` (only in an
   // in-app gate position; a query-position quantifier has no read); a `paren`
@@ -85,8 +87,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `theme`), each theme token (absent = the design pack's default), the OIDC
   // endpoints a preset may leave unset, the auth preset name, the principal's
   // tenancy registry, a timer's inert clauses, and a storage's instance /
-  // connection (absent = derived by the orchestrator).
-  "system.ts": 25,
+  // connection (absent = derived by the orchestrator), the system's
+  // `adapters` (absent when it declares none) and an adapter's `use:` storage
+  // (absent when it reaches no `restApi`).
+  "system.ts": 27,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.

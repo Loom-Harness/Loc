@@ -208,6 +208,14 @@ const ALLOWLIST = new Set<string>([
   // (`loom.target-frozen-unsupported`), and showcase.ddd must generate on all
   // five; covered on node by test/fixtures/corpus/observe-write.ddd.
   "ObserveDecl",
+  // A `port`, its operations and the `adapter` bound to it render on the
+  // reference backend only (a frozen one refuses them as
+  // `loom.target-frozen-unsupported`), and showcase.ddd must generate on all
+  // five; covered on node by test/fixtures/corpus/ports.ddd.
+  "PortDecl",
+  "PortOperation",
+  "Adapter",
+  "AdapterParam",
 ]);
 
 async function buildShowcase(): Promise<LangiumDocument<Model>> {
