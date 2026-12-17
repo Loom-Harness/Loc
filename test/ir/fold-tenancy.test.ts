@@ -8,8 +8,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import {
+  foldEventOrgs,
   foldFloorTerms,
-  foldProducersOf,
   foldTenancyFor,
   foldTenancyVerdict,
 } from "../../src/ir/enrich/fold-tenancy.js";
@@ -38,17 +38,16 @@ async function load(src: string) {
 describe("fold tenancy — verdicts", async () => {
   const { sys, proj } = await load(FIXTURE);
 
-  it("a fold over tenantOwned producers (state AND event-sourced) is scoped", () => {
-    expect(foldProducersOf(proj("Totals"), sys)).toEqual({
-      tenantOwned: ["Main.Acct", "Main.Ledger"],
-      crossTenant: [],
-      other: [],
+  it("a fold over tenant events (state AND event-sourced producers) is scoped", () => {
+    expect(foldEventOrgs(proj("Totals"), sys)).toEqual({
+      org: ["Main.Paid", "Main.Deposited"],
+      none: [],
     });
     expect(foldTenancyVerdict(proj("Totals"), sys)).toBe("scoped");
     expect(proj("Totals").foldTenantClaim).toBe("tenantId");
   });
 
-  it("a fold whose producers are all crossTenant is exempt — no tenant column, unscoped", () => {
+  it("a fold whose events are all crossTenant is exempt — no tenant column, unscoped", () => {
     expect(foldTenancyVerdict(proj("Bookings"), sys)).toBe("exempt");
     expect(foldTenancyFor(proj("Bookings"))).toBeUndefined();
   });
@@ -67,7 +66,7 @@ describe("fold tenancy — verdicts", async () => {
     const plain = FIXTURE.replace("tenancy by user.tenantId of Org", "")
       .replaceAll("with tenantOwned, crudish", "with crudish")
       .replace("with tenantOwned {", "{")
-      .replace(" crossTenant ", " ");
+      .replaceAll(" crossTenant ", " ");
     const { sys: s2, proj: p2 } = await load(plain);
     expect(foldTenancyVerdict(p2("Totals"), s2)).toBe("unscoped");
     expect(foldTenancyFor(p2("Totals"))).toBeUndefined();
@@ -86,7 +85,7 @@ describe("fold tenancy — refusals", () => {
     expect(await codes(FIXTURE)).toEqual([]);
   });
 
-  it("refuses a fold mixing crossTenant and tenantOwned producers", async () => {
+  it("refuses a fold mixing crossTenant and tenant events", async () => {
     const mixed = FIXTURE.replace(
       "on(e: Booked) { seats := e.seats }",
       "on(e: Booked) { seats := e.seats }\n        on(e: Paid) { seats := e.amount }",

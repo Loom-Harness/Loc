@@ -1,6 +1,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
-import { foldProducersOf, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
+import { foldEventOrgs, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
+import { orglessTenantRefs } from "../../plan/event-org.js";
 import type { AggregateIR, ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { lifecycleGates } from "../../util/op-gates.js";
@@ -453,7 +454,7 @@ function validateFoldedProjectionTenancy(sys: SystemIR, diags: LoomDiagnostic[])
           continue;
         }
         if (foldTenancyVerdict(p, sys) !== "mixed") continue;
-        const producers = foldProducersOf(p, sys);
+        const events = foldEventOrgs(p, sys);
         const quote = (xs: string[]): string => xs.map((x) => `'${x}'`).join(", ");
         diags.push({
           severity: "error",
@@ -461,11 +462,38 @@ function validateFoldedProjectionTenancy(sys: SystemIR, diags: LoomDiagnostic[])
           message: diagMessage("loom.tenancy-folded-projection-mixed", {
             name: p.name,
             ctxName: ctx.name,
-            crossTenant: quote(producers.crossTenant),
-            scoped: quote([...producers.tenantOwned, ...producers.other]),
+            crossTenant: quote(events.none),
+            scoped: quote(events.org),
           }),
           source: `${ctx.name}/${p.name}`,
           origin: p.origin,
+        });
+      }
+    }
+  }
+}
+
+/** Org-less (`crossTenant`) aggregates and events hold no reference into
+ *  tenant data: every org reads them (`orglessTenantRefs`). */
+function validateOrglessTenantRefs(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  for (const sd of sys.subdomains) {
+    for (const ctx of sd.contexts) {
+      for (const r of orglessTenantRefs(sys, ctx)) {
+        const decl =
+          r.ownerKind === "aggregate"
+            ? ctx.aggregates.find((a) => a.name === r.owner)
+            : ctx.events.find((e) => e.name === r.owner);
+        diags.push({
+          severity: "error",
+          code: "loom.tenancy-orgless-ref",
+          message: diagMessage("loom.tenancy-orgless-ref", {
+            kind: r.ownerKind,
+            owner: r.owner,
+            field: r.field,
+            target: r.target,
+          }),
+          source: `${ctx.name}/${r.owner}`,
+          origin: decl?.origin,
         });
       }
     }
@@ -526,6 +554,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
   validatePolicyScopes(sys, diags);
   validateFoldedProjectionTenancy(sys, diags);
   validateRefScopes(sys, diags);
+  validateOrglessTenantRefs(sys, diags);
   validateUniqueIgnoring(sys, diags);
   const tenancy = sys.tenancy;
 

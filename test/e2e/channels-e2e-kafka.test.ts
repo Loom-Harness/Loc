@@ -76,7 +76,7 @@ system Acme {
   subdomain Fulfilment {
     context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish {
-        orderRef: Orders.Order id
+        orderRef: Orders.Order id unchecked
         status: string
       }
       repository Shipments for Shipment {}

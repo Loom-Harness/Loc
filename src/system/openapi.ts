@@ -38,6 +38,7 @@ import { createRequestRequiredNames } from "../ir/plan/create-request-required.j
 import { mountedSurfaceView, servesDerivedRoute } from "../ir/plan/derived-surface.js";
 import { orgContextDeclared } from "../ir/plan/entry-rules.js";
 import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-surface.js";
+import { sharedContexts } from "../ir/plan/event-org.js";
 import { eventStreamUnionAggregate } from "../ir/plan/event-stream.js";
 import { projectionQueryParams } from "../ir/plan/projection-params.js";
 import {
@@ -1217,9 +1218,13 @@ function renderOpenApi(
   const paths = Object.fromEntries(
     Object.entries(doc.paths).sort(([a], [b]) => a.localeCompare(b)),
   );
+  // The org-less contexts this deployable hosts: data every org shares.
+  const hostedNames = new Set(contexts.map((c) => c.name));
+  const shared = sharedContexts(sys).filter((n) => hostedNames.has(n));
   const out = {
     openapi: "3.1.0",
     info: { title: `${sys.name} ${d.name}`, version: "1.0.0" },
+    ...(shared.length > 0 ? { "x-shared-contexts": shared } : {}),
     paths,
     components: { schemas, ...extra },
   };
