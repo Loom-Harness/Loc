@@ -1157,10 +1157,11 @@ unique-conflict.ddd d/directory-api/member.routes.ts repository directory/member
 unique-conflict.ddd d/directory-api/routes.ts host-schema host/schema
 unique-conflict.ddd d/directory-api/routes.ts repository directory/listing.repository
 unique-conflict.ddd d/directory-api/routes.ts repository directory/member.repository
-unique-per-org.ddd d/stock-api/item.routes.ts aggregate stock/item
 unique-per-org.ddd d/stock-api/item.routes.ts repository stock/item.repository
-unique-per-org.ddd d/stock-api/org.routes.ts aggregate stock/org
 unique-per-org.ddd d/stock-api/org.routes.ts repository stock/org.repository
+unique-per-org.ddd d/stock-api/routes.ts host-schema host/schema
+unique-per-org.ddd d/stock-api/routes.ts repository stock/item.repository
+unique-per-org.ddd d/stock-api/routes.ts repository stock/org.repository
 validation-messages.ddd d/catalog-api/product.routes.ts repository catalog/product.repository
 validation-messages.ddd d/catalog-api/routes.ts host-schema host/schema
 validation-messages.ddd d/catalog-api/routes.ts repository catalog/product.repository
