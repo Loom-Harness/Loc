@@ -11,6 +11,7 @@
 //
 // The deployable platform is substituted per leg.
 system ExistsCrossContext {
+  roles { admin clerk }
   user { id: string  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
@@ -24,7 +25,7 @@ system ExistsCrossContext {
         open: bool
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
     context Docs has scaffoldHandlers {
       aggregate Doc is tenantOwned {
