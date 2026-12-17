@@ -19,7 +19,7 @@ Everything below is verbatim from two `generate system` runs over scratch models
 ## `api`
 
 ```
-Api:        'api' name=ID withClause=WithClause? ('from' source=[Subdomain:ID])?
+Api:        'api' name=ID header=DeclHeader? ('from' source=[Subdomain:ID])?
                 ('{' ('urlStyle' ':' ('literal'|'resource'))? ApiStatus* Route* '}')?
 ApiStatus:  'httpStatus' error=ID '->' code=INT
 Route:      'route' method=HttpMethod path=STRING '->' target=HandlerRef
@@ -27,10 +27,10 @@ HttpMethod: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 HandlerRef: context=[BoundedContext:ID] '.' handler=ID
 ```
 
-An `api` is a contract over a *subdomain*: `with scaffoldApi(of: Sales)` prints the routes for the operation/query/create/destroy declarations inside that subdomain's aggregates, and `with scaffoldHandlers` on each context prints the handlers and contract records they dispatch to. The block is optional; the bare `api OrdersApi with scaffoldApi(of: Sales)` form is a whole-subdomain api. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: a `with` macro (`with scaffoldApi(of: Sales)`) or explicit `route` lines. An api with neither is refused with **`loom.api-no-surface`**. The older `api X from <Subdomain>` form is refused with **`loom.api-from-removed`**.
+An `api` is a contract over a *subdomain*: `has scaffoldApi(of: Sales)` prints the routes for the operation/query/create/destroy declarations inside that subdomain's aggregates, and `has scaffoldHandlers` on each context prints the handlers and contract records they dispatch to. The block is optional; the bare `api OrdersApi has scaffoldApi(of: Sales)` form is a whole-subdomain api. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: a `with` macro (`has scaffoldApi(of: Sales)`) or explicit `route` lines. An api with neither is refused with **`loom.api-no-surface`**. The older `api X from <Subdomain>` form is refused with **`loom.api-from-removed`**.
 
 ```ddd
-api OrdersApi with scaffoldApi(of: Sales) {
+api OrdersApi has scaffoldApi(of: Sales) {
   urlStyle: resource     // route segments use the plural noun (default: literal → the op name)
   httpStatus NotFound -> 404 // map an `error NotFound` variant to 404 (default for unmapped: 500)
 }
@@ -67,7 +67,7 @@ context Orders {
   queryHandler GetQuote(sku: string): string extern;
 }
 
-api OrdersApi with scaffoldApi(of: Sales) {
+api OrdersApi has scaffoldApi(of: Sales) {
   route POST "/orders/place"          -> Orders.PlaceOrder
   route GET  "/orders/{orderId}/view" -> Orders.GetOrder
   route GET  "/quotes/{sku}"          -> Orders.GetQuote     // extern → scaffolded impl file
@@ -157,7 +157,7 @@ commandHandler ShipOrderHandler(cmd: ShipOrder) { let o = Orders.get(cmd.id)  o.
 query GetOrderCarrier { id: Order id  prefix: string }
 queryHandler GetOrderCarrierHandler(q: GetOrderCarrier): string { let o = Orders.get(q.id)  return q.prefix + o.carrier }
 
-api SalesApi with scaffoldApi(of: Sales) {
+api SalesApi has scaffoldApi(of: Sales) {
   route POST "/orders/{id}/dispatch" send Ordering.ShipOrder        // id from the path, carrier from the body
   route GET  "/orders/{id}/carrier"  send Ordering.GetOrderCarrier  // id from the path, prefix from the query string
 }
@@ -190,7 +190,7 @@ A route at any other path to a record a workflow `create` catches starts that wo
 command OpenTab { acct: Account id, n: int }
 workflow Tab { create(cmd: OpenTab): int { send Credit { acct: cmd.acct, n: cmd.n }  return cmd.n * 10 } }
 
-api BankApi with scaffoldApi(of: Bank) { route POST "/tabs" send Ledger.OpenTab }
+api BankApi has scaffoldApi(of: Bank) { route POST "/tabs" send Ledger.OpenTab }
 ```
 
 ```ts
@@ -213,7 +213,7 @@ An optional **binding block** after the record takes named fields from elsewhere
 command StripeEvent { payload: bytes(max: 64)  signature: string }
 commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature extern { requires true }
 
-api BillingApi with scaffoldApi(of: Billing) {
+api BillingApi has scaffoldApi(of: Billing) {
   httpStatus InvalidSignature -> 401
   route POST "/hooks/stripe" send Billing.StripeEvent { payload: raw body, signature: header "Stripe-Signature" }
 }
@@ -261,7 +261,7 @@ A deployable mounts an api's routes only if it `serves:` that api — hosting a 
 A deployable must host what it serves. Serving an api whose `scaffoldApi(of: …)` subdomain has **none** of its contexts in the deployable's `contexts:`, or one of whose explicit routes targets a context the deployable does not host, is refused with **`loom.serves-context-unhosted`**: that surface would not be mounted. Hosting **some** of the subdomain's contexts is fine — one api can be split across deployables, each serving the hosted part:
 
 ```ddd
-api OrdersApi with scaffoldApi(of: Sales)      // Sales = { Ordering, Shipping }
+api OrdersApi has scaffoldApi(of: Sales)      // Sales = { Ordering, Shipping }
 deployable ordersSvc { platform: node  contexts: [Ordering]  serves: OrdersApi  … }  // ok
 deployable shipSvc   { platform: node  contexts: [Shipping]  serves: OrdersApi  … }  // ok
 deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi  … }  // loom.serves-context-unhosted
@@ -270,8 +270,8 @@ deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi  
 A deployable mounts each method and path once. Two routes it serves with the same method and path (path parameters compare by position) are refused with **`loom.serves-route-duplicate`**, one diagnostic per pair of apis naming every shared route; serving two apis that scaffold the same subdomain is the usual way to get there:
 
 ```ddd
-api A with scaffoldApi(of: Sales)
-api B with scaffoldApi(of: Sales)
+api A has scaffoldApi(of: Sales)
+api B has scaffoldApi(of: Sales)
 deployable ordersSvc { platform: node  contexts: [Ordering]  serves: [A, B]  … }  // loom.serves-route-duplicate
 ```
 
@@ -412,7 +412,7 @@ Table names starting with `_` belong to the generated runtime — its outbox, in
 
 ```ddd
 context Billing {
-  aggregate _Ledger with crudish { label: string }   // table `_ledgers`
+  aggregate _Ledger has crudish { label: string }   // table `_ledgers`
 }
 resource billingState { for: Billing, kind: state, use: primary, tablePrefix: "_b" }
 ```

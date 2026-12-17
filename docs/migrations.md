@@ -377,7 +377,7 @@ such flag.
   `softDeletable` fill, and is the remedy for the two refused ones:
 
   ```text
-  - ADD COLUMN l.accounts.tenant_id NOT NULL (no default) — contributed by `with tenantOwned`. Loom cannot infer which tenant owns a row written before tenancy, and a wrong guess hands it to another tenant, so there is no automatic backfill. Declare what the existing rows hold in a migration block (`migration "…" { <Agg>.<field> = <value> }`), or add the capability before the table holds data.
+  - ADD COLUMN l.accounts.tenant_id NOT NULL (no default) — contributed by `is tenantOwned`. Loom cannot infer which tenant owns a row written before tenancy, and a wrong guess hands it to another tenant, so there is no automatic backfill. Declare what the existing rows hold in a migration block (`migration "…" { <Agg>.<field> = <value> }`), or add the capability before the table holds data.
   ```
 
 - **NULL → NOT NULL flips** (M-T2.3). Making an existing column required
@@ -883,7 +883,7 @@ projection and workflow-state tables.
 - JSON storage — a `shape: document` aggregate's `data`, an embedded
   containment, a value object collapsed to one column — and the payloads of an
   event-sourced stream's log. Their layout is each backend's serialisation, and
-  an event log is the immutable history its state is folded from (it is read by
+  an event log is the immutable history its state, folded from (it is read by
   stream, never queried by value). A rename whose enum reaches one is announced
   as `loom.migration-enum-value-unmigrated`, naming each place, so the author
   remaps it with a `sql` step or upcasts the value where the event is read.
@@ -922,8 +922,8 @@ renders it as `drop index(…)` + `create index(…, where: …)`; the SQL adapt
 render the shared Postgres SQL.
 
 ```ddd
-// generation 1: aggregate Account with crudish { number: string  unique (number) }
-aggregate Account with softDeletable, crudish { number: string  owner: string  unique (number) }
+// generation 1: aggregate Account has crudish { number: string  unique (number) }
+aggregate Account is softDeletable has crudish { number: string  owner: string  unique (number) }
 ```
 ```sql
 DROP INDEX "ledger"."accounts_number_uq";
@@ -1541,7 +1541,7 @@ default — the macro layer splices the `versioned` capability into each one tha
 is not event-sourced (`persistedAs: eventLog`, whose `(stream_id, version)`
 stream already is its concurrency control) — so a plain aggregate gains a
 `row_version INTEGER NOT NULL DEFAULT 1` state column (the `rowVersion`
-member; `version` stays free for domain data); writing `with versioned` is
+member; `version` stays free for domain data); writing `is versioned` is
 redundant. Every backend's save path emits
 a guarded `UPDATE … WHERE id = $1 AND row_version = $2` (bumping `row_version`) and returns
 HTTP **409** when zero rows match — a lost-update guard. See

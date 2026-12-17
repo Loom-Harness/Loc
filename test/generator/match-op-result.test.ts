@@ -13,10 +13,10 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system Bank {
   subdomain D {
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       error Insufficient { needed: int }
       event Paid { accountId: Account id }
-      aggregate Account with crudish {
+      aggregate Account has crudish {
         owner: string
         balance: int
         operation withdraw(amt: int): int or Insufficient {
@@ -24,7 +24,7 @@ system Bank {
           return balance
         }
       }
-      aggregate Note with crudish { text: string }
+      aggregate Note has crudish { text: string }
       workflow Pay {
         create(id: Account id, amt: int) {
           let a = Account.get(id)
@@ -70,7 +70,7 @@ system Bank {
       }
     }
   }
-  api A with scaffoldApi(of: D) {
+  api A has scaffoldApi(of: D) {
     httpStatus Insufficient -> 409
     route POST "/accounts/{accountId}/charge" -> Ledger.Charge
   }

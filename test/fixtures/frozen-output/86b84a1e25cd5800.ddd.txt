@@ -107,7 +107,7 @@ system DevPlatform {
         // filtered list read (read-path-architecture.md).  Exercises a scalar
         // `ref` macro arg (MacroArgRef) and is the surviving replacement for the
         // shorthand `view` a paged list read used to spell.
-        context Catalog with scaffoldHandlers, scaffoldPaged(of: ActiveNamed), scaffoldGet(of: Project, key: "name") {
+        context Catalog has scaffoldHandlers, scaffoldPaged(of: ActiveNamed), scaffoldGet(of: Project, key: "name") {
 
             enum Visibility { Private, Internal, Public }
 
@@ -160,7 +160,7 @@ system DevPlatform {
                 }
             }
 
-            aggregate Project with crudish {
+            aggregate Project has crudish {
                 // `immutable` (FieldAccess) — settable at creation, then only by
                 // the gated operations that assign them (`rename` / `archive`),
                 // so crudish's generic update cannot bypass their `requires`.
@@ -372,7 +372,7 @@ system DevPlatform {
     // Delivery module — builds + deployments.
     // -----------------------------------------------------------------
     subdomain Delivery {
-        context Builds with scaffoldHandlers, scaffoldGet(of: BySha) {
+        context Builds has scaffoldHandlers, scaffoldGet(of: BySha) {
 
             enum BuildState { Queued, Running, Passed, Failed }
 
@@ -383,7 +383,7 @@ system DevPlatform {
 
             event BuildPromoted { build: Build id, env: string, at: datetime }
 
-            aggregate Build with crudish, versioned {
+            aggregate Build is versioned has crudish {
                 commitSha: string
                 buildState: BuildState
                 // `total` is a plain field here to keep the showcase's wire shape
@@ -440,9 +440,9 @@ system DevPlatform {
         // SensitivityCatalogue — the data categories this subdomain's fields
         // may be tagged with.
         sensitivity { pii }
-        context People with scaffoldHandlers, scaffoldGet(of: ByHandle) {
+        context People has scaffoldHandlers, scaffoldGet(of: ByHandle) {
 
-            aggregate Engineer with crudish {
+            aggregate Engineer has crudish is ownerStamped {
                 handle: string
                   check handleMustBeThreeToThirtyTwoCharacters: handle.length >= 3 && handle.length <= 32
                 // SensitivityClause — PII tagging on a field, redacted on the
@@ -454,7 +454,6 @@ system DevPlatform {
                 onCall: bool
 
                 // ImplementsDecl — explicit capability application.
-                implements ownerStamped
 
                 invariant handleMustDifferFromEmail: handle != email
                 private invariant handleMustBeLowercaseStartingWithLetter: handle.matches("^[a-z][a-z0-9_]*$")
@@ -463,7 +462,7 @@ system DevPlatform {
 
             // MacroArgBool — `crudish(updateOnly: true)` composes with
             // softDeletable (which owns the create/destroy lifecycle).
-            aggregate Squad with crudish(updateOnly: true), softDeletable {
+            aggregate Squad is softDeletable has crudish(updateOnly: true) {
                 name: string
                 invariant squadNameIsRequired: name.length > 0
                 derived display: string = name
@@ -480,11 +479,11 @@ system DevPlatform {
     // Layered architecture: api / storage / ui / deployable.
     // -----------------------------------------------------------------
     // ApiStatus — per-error HTTP status mapping in an api contract block.
-    api ProjectsApi with scaffoldApi(of: Projects), scaffoldGetApi(of: Project, key: "name") {
+    api ProjectsApi has scaffoldApi(of: Projects), scaffoldGetApi(of: Project, key: "name") {
         httpStatus ProjectNotFound -> 404
     }
-    api DeliveryApi with scaffoldApi(of: Delivery), scaffoldGetApi(of: BySha)
-    api AccountsApi with scaffoldApi(of: Accounts), scaffoldGetApi(of: ByHandle)
+    api DeliveryApi has scaffoldApi(of: Delivery), scaffoldGetApi(of: BySha)
+    api AccountsApi has scaffoldApi(of: Accounts), scaffoldGetApi(of: ByHandle)
 
     storage primarySql { type: postgres }
     // The by-id read cache's store: valkey in the dev compose.
@@ -782,7 +781,7 @@ system DevPlatform {
     }
 
     // ----- UI 3: scaffold-only (sugar binding target, no api params) -----
-    ui Admin with scaffold(subdomains: [Accounts]) {
+    ui Admin has scaffold(subdomains: [Accounts]) {
     }
 
     // ----- DataSources: per-(context, kind) bindings to physical storages -----

@@ -15,13 +15,13 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `
 system S {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish { code: string }
+    context Ordering has scaffoldHandlers {
+      aggregate Order has crudish { code: string }
       command ShipOrder { id: Order id  carrier: string }
       commandHandler ShipOrderHandler(cmd: ShipOrder) { let o = Order.get(cmd.id) }
     }
   }
-  api A with scaffoldApi(of: Sales) {
+  api A has scaffoldApi(of: Sales) {
     route POST "/orders/{id}/ship" send Ordering.ShipOrder
     route POST "/orders/{id}/hook" send Ordering.ShipOrder { carrier: header "X-Carrier" }
   }

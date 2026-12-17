@@ -19,7 +19,7 @@ system Helpdesk {
   // ^ disabled for local dev: with an oidc block there is no dev-stub verifier.
 
   subdomain Support {
-    context Ticketing with scaffoldHandlers {
+    context Ticketing has scaffoldHandlers {
 
       policy AgentOnly(): bool = currentUser.role == "agent"
 
@@ -70,7 +70,7 @@ system Helpdesk {
         }
       }
 
-      aggregate Customer with crudish(requires: AgentOnly) {
+      aggregate Customer has crudish(requires: AgentOnly) {
         name: string
         email: string
         company: string?
@@ -79,7 +79,7 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Agent with crudish(requires: AgentOnly) {
+      aggregate Agent has crudish(requires: AgentOnly) {
         name: string
         email: string
         active: bool = true
@@ -87,7 +87,7 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Ticket {
+      aggregate Ticket is auditable {
         number: string
         subject: string
         description: string
@@ -97,7 +97,6 @@ system Helpdesk {
         assignee: Agent id?
         resolvedAt: datetime?
         breached: bool = false
-        implements auditable
         contains comments: Comment[]
 
         derived display: string = number + " " + subject
@@ -207,7 +206,7 @@ system Helpdesk {
     }
   }
 
-  ui Desk with scaffold(subdomains: [Support]) {
+  ui Desk has scaffold(subdomains: [Support]) {
   }
 
   storage primary { type: postgres }
@@ -216,7 +215,7 @@ system Helpdesk {
   resource mail { for: Ticketing, kind: mailer, use: mailServer }
   timerSource sla { for: SlaTick, cron: "*/5 * * * *" }
 
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable api {
     platform: node,
     contexts: [Ticketing],

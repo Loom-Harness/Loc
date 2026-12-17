@@ -68,8 +68,8 @@ const NAME_SUFFIX = PERSISTENCE ? `-${PERSISTENCE}` : "";
 const FIXTURE = `
 system Acme {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation place() {
@@ -87,8 +87,8 @@ system Acme {
     }
   }
   subdomain Fulfilment {
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish {
+    context Shipping has scaffoldHandlers {
+      aggregate Shipment has crudish {
         orderRef: Orders.Order id
         status: string
       }
@@ -116,9 +116,9 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: shipping }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   deployable salesApi { platform: ${platformSource(PLATFORM)} contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
-  api FulfilmentApi with scaffoldApi(of: Fulfilment)
+  api FulfilmentApi has scaffoldApi(of: Fulfilment)
   deployable shipApi  { platform: ${platformSource(PLATFORM)} contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
 }
 `;

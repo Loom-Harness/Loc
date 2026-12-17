@@ -57,13 +57,13 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
   system HistoryDemo {
     subdomain Ordering {
       context Ordering {
-        aggregate Order ${audited ? "audited " : ""}with crudish {
+        aggregate Order ${audited ? "audited " : ""}has crudish {
           reference: string
           quantity: int
         }
       }
     }
-    ui Web with scaffold(subdomains: [Ordering]) { ${framework} }
+    ui Web has scaffold(subdomains: [Ordering]) { ${framework} }
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
     deployable api {

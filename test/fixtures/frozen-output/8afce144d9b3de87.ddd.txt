@@ -5,18 +5,18 @@
   }
   system S {
     subdomain F {
-      context R with scaffoldHandlers {
+      context R has scaffoldHandlers {
         valueObject Outer {
           origin: UnLocode
           destination: UnLocode
         }
-        aggregate Shipment with crudish {
+        aggregate Shipment has crudish {
           reference: string
           route: Outer
         }
       }
     }
-    api A with scaffoldApi(of: F)
+    api A has scaffoldApi(of: F)
     storage pg { type: postgres }
     resource st { for: R, kind: state, use: pg }
     deployable d {

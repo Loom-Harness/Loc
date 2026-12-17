@@ -20,7 +20,7 @@ function fileSystem(opts: { objectStore: boolean }): string {
   return `
 system Uploads {
   subdomain Media {
-    context Docs with scaffoldHandlers {
+    context Docs has scaffoldHandlers {
       aggregate Attachment {
         title: string
         blob: File
@@ -28,7 +28,7 @@ system Uploads {
       }
     }
   }
-  api DocsApi with scaffoldApi(of: Media)
+  api DocsApi has scaffoldApi(of: Media)
   storage pg { type: postgres }
   storage uploads { type: localDisk }
   resource docsState { for: Docs, kind: state, use: pg }

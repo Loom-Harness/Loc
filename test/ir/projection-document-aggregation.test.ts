@@ -16,7 +16,7 @@
 // does not splice them and does not have a `HasQueryFilter` to fall back on, so
 // it silently reads across tenants:
 //
-//   platform × adapter   `count()` over `with tenantOwned, softDeletable` document
+//   platform × adapter   `count()` over `is tenantOwned, softDeletable` document
 //   -------------------  ---------------------------------------------------------
 //   node / drizzle       eq(schema.orders.tenantId, …)         TS2339
 //   node / mikroorm      qb.where({ tenantId: … })             not a property of OrderRow
@@ -84,13 +84,13 @@ system S {
   user { id: guid  org: string }
   tenancy by user.org of Tenant
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Tenant with tenantRegistry, crudish { slug: string }
+    context Orders has scaffoldHandlers {
+      aggregate Tenant is tenantRegistry has crudish { slug: string }
       ${aggHeader}
       ${projection}
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required }
@@ -101,21 +101,21 @@ system S {
 const BARE_SYS = (platform: string, aggHeader: string, projection: string) => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       ${aggHeader}
       ${projection}
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
 }`;
 
-const DOC_FILTERED = `aggregate Order shape: document, with tenantOwned, softDeletable, crudish { code: string  total: int }`;
-const DOC_TENANT_ONLY = `aggregate Order shape: document, with tenantOwned, crudish { code: string  total: int }`;
-const DOC_BARE = `aggregate Order shape: document, with crudish { code: string  total: int }`;
-const RELATIONAL_FILTERED = `aggregate Order with tenantOwned, softDeletable, crudish { code: string  total: int }`;
+const DOC_FILTERED = `aggregate Order shape: document, is tenantOwned, softDeletable, has crudish { code: string  total: int }`;
+const DOC_TENANT_ONLY = `aggregate Order shape: document, is tenantOwned, has crudish { code: string  total: int }`;
+const DOC_BARE = `aggregate Order shape: document, has crudish { code: string  total: int }`;
+const RELATIONAL_FILTERED = `aggregate Order is tenantOwned, softDeletable, crudish { code: string  total: int }`;
 
 /** The row count — the ONLY aggregation a document source can express, since
  *  every other one names a blob key and is refused by the column gate. */
@@ -300,7 +300,7 @@ describe("BARE aggregation over a document source", () => {
     // aggregation over a mapped entity is exactly what
     // `projection-aggregation.ddd` proves on all five.
     expect(
-      await codesFor(BARE_SYS("java", `aggregate Order with crudish { total: int }`, COUNT)),
+      await codesFor(BARE_SYS("java", `aggregate Order has crudish { total: int }`, COUNT)),
     ).toEqual([]);
   });
 
@@ -327,17 +327,17 @@ system S {
   user { id: guid  org: string }
   tenancy by user.org of Tenant
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldDashboard {
-      aggregate Tenant with tenantRegistry, crudish { slug: string }
-      aggregate Doc shape: document, with tenantOwned, softDeletable, crudish {
+    context Orders has scaffoldHandlers, scaffoldDashboard {
+      aggregate Tenant is tenantRegistry has crudish { slug: string }
+      aggregate Doc shape: document is tenantOwned, softDeletable, has crudish {
         total: int
         createdAt: datetime
       }
-      aggregate Rel with tenantOwned, crudish { total: int  createdAt: datetime }
+      aggregate Rel is tenantOwned has crudish { total: int  createdAt: datetime }
       policy { write Tenant requires currentUser.isSystem }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required }

@@ -15,13 +15,13 @@ system FrameUi {
   user { id: string  role: string }
 
   subdomain Shop {
-    context Shelves with scaffoldHandlers {
-      aggregate Card with crudish {
+    context Shelves has scaffoldHandlers {
+      aggregate Card has crudish {
         name: string
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
 
   ui WebApp {
     frame: Frame {

@@ -17,13 +17,13 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const DOMAIN = `
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Customer { name: string  tier: int }
       // amount is the money column the numeric-comparator tests need.
       aggregate Invoice { ref: string  amount: money  qty: int }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
 `;
 

@@ -12,9 +12,9 @@ import { parseString } from "../../_helpers/parse.js";
 const BASE = (uiPages: string) => `
 system Storefront {
   user { id: string  role: string  permissions: string[] }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       aggregate Product { name: string  price: money }
     }
   }
@@ -109,9 +109,9 @@ describe("feliz UI auth gate", () => {
     const app = await appFs(`
 system Storefront {
   user { id: string  role: string  seats: long }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       aggregate Product { name: string  price: money }
     }
   }

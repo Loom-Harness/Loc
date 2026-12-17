@@ -14,7 +14,7 @@ system AuthSys {
   subdomain Sales {
     permissions { ordersCancel }
 
-    context Orders with scaffoldHandlers, scaffoldGet(of: Mine) {
+    context Orders has scaffoldHandlers, scaffoldGet(of: Mine) {
       aggregate Order {
         customerId: string
         status: string
@@ -42,7 +42,7 @@ system AuthSys {
     }
   }
 
-  api OrdersApi with scaffoldApi(of: Sales), scaffoldGetApi(of: Mine)
+  api OrdersApi has scaffoldApi(of: Sales), scaffoldGetApi(of: Mine)
 
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

@@ -22,7 +22,7 @@
 // layouts.  Keep it that way.
 system Parties {
   subdomain Registry {
-    context Parties with scaffoldHandlers, scaffoldGet(of: ByEmail) {
+    context Parties has scaffoldHandlers, scaffoldGet(of: ByEmail) {
       valueObject SiteCode {
         region: string
         code: string
@@ -31,7 +31,7 @@ system Parties {
         name: string
         email: string
       }
-      aggregate Customer extends Party with crudish {
+      aggregate Customer extends Party has crudish {
         creditLimit: int
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
@@ -42,7 +42,7 @@ system Parties {
       criterion ByEmail(email: string) of Customer = this.email == email
     }
   }
-  api PartiesApi with scaffoldApi(of: Registry), scaffoldGetApi(of: ByEmail)
+  api PartiesApi has scaffoldApi(of: Registry), scaffoldGetApi(of: ByEmail)
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg }
   deployable d {

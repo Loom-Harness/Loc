@@ -11,7 +11,7 @@ import { parseString } from "../../_helpers/parse.js";
 const model = (members: string) => `
 system R { subdomain S { context C {
   enum St { Open, Done }
-  aggregate Case with crudish {
+  aggregate Case has crudish {
     title: string
     status: St
     contains tasks: Task[]
@@ -86,7 +86,7 @@ describe("a `let` binds a name once per body", () => {
   it("covers workflow and handler bodies", async () => {
     const src = `
 system R { subdomain S { context C {
-  aggregate Case with crudish { title: string  operation t(n: string) { title := n } }
+  aggregate Case has crudish { title: string  operation t(n: string) { title := n } }
   commandHandler H(c: Case id) { let k = Case.get(c)
     let k = Case.get(c)
     k.t("a") }

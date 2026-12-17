@@ -49,7 +49,7 @@ function responseSchema(source: string, name: string): string {
 const SCAFFOLD = `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         valueObject Cost { amount: decimal  currency: string }
         aggregate Order {
           code: string
@@ -69,7 +69,7 @@ const SCAFFOLD = `
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -81,7 +81,7 @@ const SCAFFOLD = `
 const BASELINE = `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         valueObject Cost { amount: decimal  currency: string }
         aggregate Order {
           code: string
@@ -101,7 +101,7 @@ const BASELINE = `
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }

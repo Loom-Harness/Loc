@@ -4,7 +4,7 @@
 // API surface so the abstract base's polymorphic `list_<base>` read is emitted.
 system Parties {
   subdomain Registry {
-    context Parties with scaffoldHandlers {
+    context Parties has scaffoldHandlers {
       abstract aggregate Party inheritanceUsing: sharedTable {
         name: string
         email: string
@@ -20,7 +20,7 @@ system Parties {
       criterion CustomersByEmail(email: string) of Customer = this.email == email
     }
   }
-  api PartiesApi with scaffoldApi(of: Registry)
+  api PartiesApi has scaffoldApi(of: Registry)
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg }
   deployable api {

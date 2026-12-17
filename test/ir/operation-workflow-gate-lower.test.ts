@@ -12,7 +12,7 @@ const SRC = `
   system Sys {
     user { id: string role: string }
     subdomain S {
-      context Tickets with scaffoldHandlers {
+      context Tickets has scaffoldHandlers {
         aggregate Ticket {
           subject: string  open: bool
           operation close() requires currentUser.role == "agent" { open := false }
@@ -26,7 +26,7 @@ const SRC = `
     }
     storage primary { type: postgres }
     resource st { for: Tickets, kind: state, use: primary }
-    api Api with scaffoldApi(of: S)
+    api Api has scaffoldApi(of: S)
     deployable api { platform: node  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
   }`;
 

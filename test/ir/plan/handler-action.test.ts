@@ -15,9 +15,9 @@ system Shop {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Org { name: string }
-      aggregate Order with tenantOwned, crudish {
+      aggregate Order is tenantOwned has crudish {
         code: string
         closed: bool = false
         operation close() requires currentUser.role == "agent" when !closed { closed := true }
@@ -26,7 +26,7 @@ system Shop {
       ${handlers}
     }
   }
-  api ShopApi with scaffoldApi(of: Sales) {
+  api ShopApi has scaffoldApi(of: Sales) {
     route POST "/orders/{id}/close_twice" -> Orders.CloseTwice
   }
   storage primary { type: postgres }

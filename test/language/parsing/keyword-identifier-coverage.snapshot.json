@@ -895,6 +895,16 @@
     "stateField"
   ],
   "guid": [],
+  "has": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "header": [
     "fieldName",
     "fieldNameAfterField",
@@ -1033,6 +1043,16 @@
     "stateField"
   ],
   "invariant": [],
+  "is": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "isolationLevel": [
     "fieldName",
     "fieldNameAfterField",

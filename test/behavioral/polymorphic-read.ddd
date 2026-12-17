@@ -9,18 +9,18 @@
 
 system PolymorphicRead {
   subdomain Fleet {
-    context Fleet with scaffoldHandlers {
+    context Fleet has scaffoldHandlers {
       // TPH: one shared `vehicles` table, discriminated by `kind`.
       abstract aggregate Vehicle inheritanceUsing: sharedTable {
         name: string
         capacity: int
         filter this.capacity > 0
       }
-      aggregate Car extends Vehicle with crudish {
+      aggregate Car extends Vehicle has crudish {
         doors: int
         filter this.doors > 0
       }
-      aggregate Truck extends Vehicle with crudish {
+      aggregate Truck extends Vehicle has crudish {
         payloadKg: int
         filter this.payloadKg < 10000
       }
@@ -29,11 +29,11 @@ system PolymorphicRead {
       abstract aggregate Party inheritanceUsing: ownTable {
         name: string
       }
-      aggregate Person extends Party with crudish {
+      aggregate Person extends Party has crudish {
         age: int
         filter this.age > 0
       }
-      aggregate Company extends Party with crudish {
+      aggregate Company extends Party has crudish {
         employees: int
         filter this.employees < 100
       }
@@ -43,7 +43,7 @@ system PolymorphicRead {
   storage primary { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: primary }
 
-  api FleetApi with scaffoldApi(of: Fleet)
+  api FleetApi has scaffoldApi(of: Fleet)
   deployable api {
     platform: node
     contexts: [Fleet]

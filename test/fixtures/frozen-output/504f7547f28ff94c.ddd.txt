@@ -3,7 +3,7 @@
     subdomain D {
       context A {
         published valueObject Code { value: string }
-        aggregate Holder with crudish {
+        aggregate Holder has crudish {
           name: string
           code: Code
           derived display: string = name
@@ -21,7 +21,7 @@
           label: string
           derived display: string = label
         }
-        aggregate Shipper extends Party with crudish {
+        aggregate Shipper extends Party has crudish {
           code: A.Code
         }
       }

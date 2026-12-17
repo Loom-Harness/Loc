@@ -54,8 +54,8 @@
 system FieldOps {
   user { id: guid  role: string }
   subdomain Field {
-    context Work with scaffoldHandlers, scaffoldGet(of: MineTitled) {
-      aggregate WorkOrder with crudish {
+    context Work has scaffoldHandlers, scaffoldGet(of: MineTitled) {
+      aggregate WorkOrder has crudish {
         technicianUserId: guid
         title: string
         done: bool
@@ -97,7 +97,7 @@ system FieldOps {
       }
     }
   }
-  api WorkApi with scaffoldApi(of: Field), scaffoldGetApi(of: MineTitled) {
+  api WorkApi has scaffoldApi(of: Field), scaffoldGetApi(of: MineTitled) {
     route GET "/mine_work_orders" -> Work.ListWorkOrdersMine
     route GET "/work_orders/mine_by_state/{d}" -> Work.ListWorkOrdersMineByState
     route GET "/work_orders/by_title/{t}" -> Work.ListWorkOrdersByTitle

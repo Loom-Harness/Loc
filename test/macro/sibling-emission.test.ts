@@ -51,7 +51,7 @@ ensure<"aggregate">({
         aggregate(
           `${host.name}Note`,
           [field("text", primType("string")), field("registry", primType("string"))],
-          { with: ["auditable"] },
+          { is: ["auditable"] },
         ),
       ),
       ...(ctx.facts?.tenancyRegistry
@@ -81,7 +81,7 @@ function contextOf(model: Model, name: string): BoundedContext {
 
 const SOURCE = `
 context C {
-  aggregate Doc with ${NOTE} { title: string }
+  aggregate Doc has ${NOTE} { title: string }
 }`;
 
 describe("macro sibling emission", () => {
@@ -110,7 +110,7 @@ describe("macro sibling emission", () => {
   it("keeps an authored declaration over a sibling of the same name", async () => {
     const { model, errors } = await parseString(`
 context C {
-  aggregate Doc with ${NOTE} { title: string }
+  aggregate Doc has ${NOTE} { title: string }
   enum DocKind { Z }
 }`);
     expect(errors).toEqual([]);
@@ -128,8 +128,8 @@ system S {
   tenancy by user.tenantId of Org
   subdomain M {
     context C {
-      aggregate Org { name: string  implements tenantRegistry }
-      aggregate Doc with ${NOTE} { title: string }
+      aggregate Org is tenantRegistry { name: string }
+      aggregate Doc has ${NOTE} { title: string }
     }
   }
 }`);
@@ -139,7 +139,7 @@ system S {
 
   it("refuses a sibling from a host with no context around it", async () => {
     const { model, diagnostics } = await parseString(`
-context C with ${CTX_SIBLING} {
+context C has ${CTX_SIBLING} {
   aggregate Doc { title: string }
 }`);
     expect(diagnostics.map((d) => d.code)).toContain("loom.macro-escapes-host");
@@ -197,7 +197,7 @@ describe("unfold of a sibling-emitting marker macro", () => {
 
   it("prints the siblings into the context, keeps the `with`, and round-trips", async () => {
     const source = `context C {
-  aggregate Doc with ${NOTE} {
+  aggregate Doc has ${NOTE} {
     title: string
   }
 }
@@ -205,9 +205,9 @@ describe("unfold of a sibling-emitting marker macro", () => {
     const { actions, uri } = await unfoldActions(source);
     expect(actions).toHaveLength(1);
     const out = applyEdits(source, actions[0]!.edit?.changes?.[uri] ?? []);
-    expect(out).toContain(`aggregate Doc with ${NOTE} {`);
+    expect(out).toContain(`aggregate Doc has ${NOTE} {`);
     expect(out).toContain("enum DocKind");
-    expect(out).toContain("aggregate DocNote with auditable");
+    expect(out).toContain("aggregate DocNote is auditable");
     // The ejected source is ordinary Loom, and a second unfold finds nothing
     // left to eject (the authored siblings win by name).
     const again = await validate(out);

@@ -16,8 +16,8 @@ system Ledgerfront {
   user { id: string  role: string }
 
   subdomain Billing {
-    context Invoicing with scaffoldHandlers {
-      aggregate Invoice with crudish {
+    context Invoicing has scaffoldHandlers {
+      aggregate Invoice has crudish {
         label: string
         amount: money
         total: int provenanced
@@ -31,7 +31,7 @@ system Ledgerfront {
   storage primary { type: postgres }
   resource invoiceState { for: Invoicing, kind: state, use: primary }
 
-  api BillingApi with scaffoldApi(of: Billing)
+  api BillingApi has scaffoldApi(of: Billing)
   deployable api {
     platform: node
     contexts: [Invoicing]

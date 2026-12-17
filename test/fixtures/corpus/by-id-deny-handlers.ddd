@@ -30,7 +30,7 @@ system ByIdDenyHandlers {
   }
 
   subdomain Ops {
-    context Store with scaffoldHandlers {
+    context Store has scaffoldHandlers {
       aggregate Secret {
         body: string
         create(body: string) { requires currentUser.role == "agent" }
@@ -76,7 +76,7 @@ system ByIdDenyHandlers {
     expect(api.notes.all().total).toBe(1)
   }
 
-  api StoreApi with scaffoldApi(of: Ops) {
+  api StoreApi has scaffoldApi(of: Ops) {
     route GET "/store/secrets/{id}" -> Store.FetchSecret
     route GET "/store/notes/{id}" -> Store.FetchNote
   }

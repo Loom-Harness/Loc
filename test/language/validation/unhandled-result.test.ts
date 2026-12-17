@@ -10,7 +10,7 @@ const ctx = (members: string, extra = "") => `
 context C {
   error InsufficientCredit { available: money }
   payload Receipt { amount: money }
-  aggregate Account with crudish {
+  aggregate Account has crudish {
     balance: money
     operation withdraw(amt: money): Account or InsufficientCredit {
       if amt > balance { return InsufficientCredit { available: balance } }
@@ -74,7 +74,7 @@ describe("loom.unhandled-result", () => {
   it("leaves a statement a macro synthesized to the macro", async () => {
     // `scaffoldHandlers` mints `o.withdraw(…)` for the operation's handler.
     const { diagnostics } = await parseString(
-      ctx("").replace("context C {", "context C with scaffoldHandlers {"),
+      ctx("").replace("context C {", "context C has scaffoldHandlers {"),
       { validate: true },
     );
     expect(lspCodes(diagnostics)).not.toContain(CODE);

@@ -30,7 +30,7 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
 const TYPED_200_SRC = `
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       aggregate Order {
         code: string
         status: string
@@ -46,7 +46,7 @@ system Shop {
       commandHandler Purge(orderId: Order id) { let o = Order.get(orderId)  o.abandon() }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has scaffoldApi(of: Sales) {
     route GET  "/orders/{orderId}"        -> Ordering.GetOrder
     route GET  "/orders/count"            -> Ordering.CountOrders
     route POST "/orders/{orderId}/cancel" -> Ordering.CancelOrder
@@ -93,13 +93,13 @@ describe("hono — explicit handler 200 body typing (M-T5.10)", () => {
 const EXTERN_SRC = `
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       aggregate Order { code: string }
       commandHandler PlaceOrder(code: string): Order id extern;
       queryHandler GetQuote(orderId: Order id): string extern;
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has scaffoldApi(of: Sales) {
     route POST "/orders" -> Ordering.PlaceOrder
     route GET  "/orders/{orderId}/quote" -> Ordering.GetQuote
   }

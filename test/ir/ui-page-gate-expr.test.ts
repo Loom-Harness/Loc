@@ -57,10 +57,10 @@ function sys(gate: string, frontend: string): string {
   return `
 system P {
   user { id: guid  role: string }
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Order with crudish { customerId: string }
+  subdomain D { context C has scaffoldHandlers {
+    aggregate Order has crudish { customerId: string }
   } }
-  api Api with scaffoldApi(of: D)
+  api Api has scaffoldApi(of: D)
   ui WebApp {
     ${webFramework}
     api C: Api

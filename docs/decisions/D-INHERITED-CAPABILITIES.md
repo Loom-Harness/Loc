@@ -2,14 +2,14 @@
 
 **Status:** PINNED (owner ruling 2026-10-25, epic #3954).
 
-**Question.** `abstract aggregate Vehicle with softDeletable` + `aggregate Car
+**Question.** `abstract aggregate Vehicle is softDeletable` + `aggregate Car
 extends Vehicle`. Does `Car` hide soft-deleted rows, and may a `Car` read say
 `ignoring softDeletable`? Before this ruling the base's fields reached the
 subtype but its capability identity did not: the subtype carried `is_deleted`
 and nothing filtered it (node, Python, Java, Elixir, .NET Dapper, .NET EF
 TPC), and `ignoring softDeletable` on the subtype was refused as an unknown
 capability. Tenancy only held because `loom.tenancy-stance-unmarked` forced the
-author to repeat `with tenantOwned` on every concrete.
+author to repeat `is tenantOwned` on every concrete.
 
 **Decision.** A `Car` is a `Vehicle`, so everything a capability on the base
 contributes applies to every concrete that `extends` it, transitively: its

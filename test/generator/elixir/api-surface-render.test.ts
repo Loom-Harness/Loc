@@ -29,9 +29,9 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 const SOURCE = `
 system P {
   subdomain D {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       error Missing { resource: string }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
@@ -41,7 +41,7 @@ system P {
       policy { read Order requires currentUser.role == "admin" }
     }
   }
-  api SalesApi with scaffoldApi(of: D) { }
+  api SalesApi has scaffoldApi(of: D) { }
   user { id: string  role: string }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }

@@ -26,8 +26,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SYSTEM = `
 system S {
   subdomain M {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish {
         sku: string
         invariant sku.length > 0
         operation cancel() when sku.length > 0 {
@@ -36,7 +36,7 @@ system S {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: M)
+  api SalesApi has scaffoldApi(of: M)
   user { id: string  role: string }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }

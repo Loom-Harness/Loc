@@ -1,10 +1,10 @@
 
 system Carting {
   subdomain Sales {
-    context Carts with scaffoldHandlers {
+    context Carts has scaffoldHandlers {
       valueObject Cost { amount: int  currency: string }
       error AlreadyClosed { message: string }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document has crudish {
         subtotal: Cost
         itemCount: int
         function isCheap(): bool = subtotal.amount < 100
@@ -22,7 +22,7 @@ system Carting {
       }
     }
   }
-  api CartsApi with scaffoldApi(of: Sales)
+  api CartsApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource cartState { for: Carts, kind: state, use: pg }
   deployable api {

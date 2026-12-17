@@ -9,4 +9,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.removed-backfill-equals": "../migrations.md#data-migrations-m-t23",
   "loom.removed-event-sourced": "13-workflows.md#apply--the-persistedas-eventlog-fold",
   "loom.removed-retrieval-where-colon": "10-repositories-and-queries.md#retrieval",
+  "loom.removed-with-header": "11-capabilities-filters-stamps.md#declaration-header",
+  "loom.removed-implements": "11-capabilities-filters-stamps.md#declaration-header",
 };

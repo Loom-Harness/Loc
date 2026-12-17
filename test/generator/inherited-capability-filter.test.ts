@@ -26,7 +26,7 @@ function model(platform: string, layout: Layout, extra = ""): string {
 system Fleets {
   subdomain D {
     context Fleet {
-      abstract aggregate Vehicle inheritanceUsing: ${layout} with softDeletable {
+      abstract aggregate Vehicle inheritanceUsing: ${layout} is softDeletable {
         name: string
         plate: string
         unique (plate)

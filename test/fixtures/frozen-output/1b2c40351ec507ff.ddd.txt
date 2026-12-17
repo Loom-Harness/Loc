@@ -30,12 +30,12 @@
 // The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
 system SeedValues {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
       enum Tier { Free, Pro }
       // Deliberately NOT named `Widget`: this is a separate system, and reusing
       // the sibling's aggregate names would make the two fixtures' emitted
       // projects (and their census cases) easy to confuse.
-      aggregate Part with crudish {
+      aggregate Part has crudish {
         name: string
         size: int
         tier: Tier
@@ -57,7 +57,7 @@ system SeedValues {
         line2: string?
         city: string
       }
-      aggregate Meetup with crudish {
+      aggregate Meetup has crudish {
         title: string
         startsAt: datetime
         endsAt: datetime?
@@ -74,7 +74,7 @@ system SeedValues {
       // A raw row names only the columns it declares, so an embedded root's
       // optimistic-concurrency counter must come from its column DEFAULT —
       // without one the INSERT violates NOT NULL and the stack never boots.
-      aggregate Rack shape: embedded, with crudish { label: string }
+      aggregate Rack shape: embedded, has crudish { label: string }
       seed default raw {
         Rack { id: "44444444-4444-4444-8444-444444444444", label: "Top" }
       }
@@ -84,7 +84,7 @@ system SeedValues {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has scaffoldApi(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

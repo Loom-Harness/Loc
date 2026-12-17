@@ -48,9 +48,9 @@ system HeexUiSystem {
   user { id: guid  role: string }
 
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
 
-      aggregate Widget with crudish {
+      aggregate Widget has crudish {
         name: string
         rank: int
         invariant name.length > 0
@@ -69,7 +69,7 @@ system HeexUiSystem {
       // role — and stores what it showed (D-FORM-PREFILL).  `auditable`
       // stamps `createdBy` from the principal, so the LiveView create has to
       // hand the context its session principal even though no gate reads it.
-      aggregate Meter with crudish, auditable {
+      aggregate Meter is auditable has crudish {
         reading: int
         fee: money
         spare: int?
@@ -89,7 +89,7 @@ system HeexUiSystem {
       enum ClaimStatus { Open, Settled }
       valueObject Reserve { amount: decimal  note: string }
 
-      aggregate Claim with crudish {
+      aggregate Claim has crudish {
         title: string
         severity: int immutable
         status: ClaimStatus immutable
@@ -119,7 +119,7 @@ system HeexUiSystem {
       // An OPTIONAL value object left blank in the create form is absent (nil),
       // and the detail page renders its leaves as empty — a dot read on the
       // nil value crashed the detail LiveView.
-      aggregate Memo with crudish {
+      aggregate Memo has crudish {
         subject: string
         reserve: Reserve?
       }
@@ -143,7 +143,7 @@ system HeexUiSystem {
       // A write-denied aggregate whose operation a LiveView `Action` button
       // invokes: the button's handler must load the row through the write
       // scope, as the REST op route does, so the click changes nothing.
-      aggregate Ledger with crudish {
+      aggregate Ledger has crudish {
         tally: int
         operation bump() { tally := tally + 1 }
       }
@@ -170,7 +170,7 @@ system HeexUiSystem {
       // A field named like a collection op: on a record, `.count` reads the
       // field.  Rendered as `Enum.count(@record)`, every read page of the
       // aggregate raised `Protocol.UndefinedError` (500).
-      aggregate Counter with crudish {
+      aggregate Counter has crudish {
         label: string
         count: int
       }
@@ -194,7 +194,7 @@ system HeexUiSystem {
       // cast by its type (`age + 1` is integer arithmetic, `vip` a flag).
       valueObject Postal { city: string  zip: string?  floor: int }
       payload ContactInput { email: string  age: int  vip: bool  postal: Postal }
-      aggregate Dossier with crudish {
+      aggregate Dossier has crudish {
         label: string
         score: int
         vip: bool
@@ -218,13 +218,13 @@ system HeexUiSystem {
     }
   }
 
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has scaffoldApi(of: Catalog)
 
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   resource catalogLog { for: Catalog, kind: eventLog, use: primary }
 
-  ui Web with scaffold(subdomains: [Catalog]) {
+  ui Web has scaffold(subdomains: [Catalog]) {
     api C: CatalogApi
     // The `emit` is observable in the browser: the event reaches every
     // subscribed LiveView as this toast.

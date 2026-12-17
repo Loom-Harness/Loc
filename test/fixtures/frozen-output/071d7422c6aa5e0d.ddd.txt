@@ -11,11 +11,11 @@
 // a fan-out backend joins `backends` when it flips its row.
 system ErrorCodes {
   subdomain Shop {
-    context Shop with scaffoldHandlers {
-      aggregate Category with crudish {
+    context Shop has scaffoldHandlers {
+      aggregate Category has crudish {
         name: string
       }
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         name: string
         price: money
         category: Category id
@@ -23,7 +23,7 @@ system ErrorCodes {
       }
       // One field per field-limit reason (`fieldLimitChecks`): an unnamed
       // single-field check is a native bound, refused with its own code.
-      aggregate Ticket with crudish {
+      aggregate Ticket has crudish {
         priority: int check priority > 0
         seats: int check seats <= 10
         weight: decimal check weight > 0.5
@@ -38,7 +38,7 @@ system ErrorCodes {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable d {

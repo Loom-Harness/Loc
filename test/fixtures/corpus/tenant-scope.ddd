@@ -15,19 +15,19 @@ system TenantScope {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Billing with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Billing has scaffoldHandlers {
+      aggregate Org has crudish {
         name: string
       }
-      aggregate Invoice with tenantOwned, crudish {
+      aggregate Invoice is tenantOwned has crudish {
         number: string
         amountDue: int
       }
-      aggregate Reminder with tenantOwned, crudish {
+      aggregate Reminder is tenantOwned has crudish {
         invoice: string
         note: string
       }
-      aggregate Plan crossTenant with crudish {
+      aggregate Plan crossTenant has crudish {
         code: string
         operation reprice() {
           emit PlanRepriced { plan: this.id }
@@ -52,7 +52,7 @@ system TenantScope {
       policy { write Org requires currentUser.role == "admin" }
     }
   }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource billingState { for: Billing, kind: state, use: primary }
   deployable d {

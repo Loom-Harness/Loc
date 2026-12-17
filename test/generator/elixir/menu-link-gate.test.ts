@@ -37,7 +37,7 @@ function system(opts: { auth: boolean; gate?: string }): string {
   return `
 system Acme {
 ${authBits}  subdomain Sales {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket { subject: string  open: bool }
     }
   }
@@ -51,7 +51,7 @@ ${authBits}  subdomain Sales {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Tickets, kind: state, use: primary }
   deployable app {

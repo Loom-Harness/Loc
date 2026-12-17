@@ -97,14 +97,14 @@ const LEAK_SHAPES = `system LeakShapes {
   tenancy by user.tenantId of Organization
 
   subdomain Vault {
-    context Store with scaffoldHandlers {
+    context Store has scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
 
-      aggregate Secret with tenantOwned, crudish {
+      aggregate Secret is tenantOwned has crudish {
         code: string
       }
 
-      aggregate Order with tenantOwned, crudish {
+      aggregate Order is tenantOwned has crudish {
         code: string
         total: money
         status: OrderStatus
@@ -160,15 +160,15 @@ const LEAK_SHAPES = `system LeakShapes {
         deny on Secret
       }
     }
-    context Accounts with scaffoldHandlers {
-      aggregate Organization with crudish {
+    context Accounts has scaffoldHandlers {
+      aggregate Organization has crudish {
         name: string
       }
       policy { write Organization requires currentUser.role == "admin" }
     }
   }
 
-  api VaultApi with scaffoldApi(of: Vault)
+  api VaultApi has scaffoldApi(of: Vault)
   storage primary { type: postgres }
   resource storeState { for: Store, kind: state, use: primary }
   resource accountsState { for: Accounts, kind: state, use: primary }
@@ -192,8 +192,8 @@ const LEAK_SHAPES = `system LeakShapes {
 const GATE_SHAPES = `system GateShapes {
   user { id: string  role: string }
   subdomain Desk {
-    context Support with scaffoldHandlers {
-      aggregate Ticket audited with crudish {
+    context Support has scaffoldHandlers {
+      aggregate Ticket audited has crudish {
         subject: string
         open: bool
         operation close() requires currentUser.role == "agent" {
@@ -226,7 +226,7 @@ const GATE_SHAPES = `system GateShapes {
       }
     }
   }
-  api DeskApi with scaffoldApi(of: Desk) {
+  api DeskApi has scaffoldApi(of: Desk) {
     route POST "/stamp/{text}" -> Support.Stamp
   }
   storage pg { type: postgres }

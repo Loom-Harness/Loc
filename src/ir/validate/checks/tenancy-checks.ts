@@ -28,7 +28,7 @@ import { validateRefScopes } from "./ref-scope-checks.js";
 // This leaf owns everything that needs the merged, fully-lowered model:
 //
 //   - the explicit-stance lint: under a `tenancy by` system every
-//     row-persisting aggregate must pick a side — `with tenantOwned`
+//     row-persisting aggregate must pick a side — `is tenantOwned`
 //     (tenant data) or `crossTenant` (shared data)
 //     (`loom.tenancy-stance-unmarked`).  The registry is exempt (self-keyed;
 //     neither marker fits — a *marked* registry is
@@ -133,7 +133,7 @@ function whenKey(when: ExprIR | undefined): string {
  *     policy's own context (the read ladder scopes a concrete tenant-owned
  *     aggregate; a bare name must resolve locally).
  *   - `loom.policy-target-not-tenant-owned` — the target exists but isn't
- *     `with tenantOwned`.  A read level only refines the tenant floor, which
+ *     `is tenantOwned`.  A read level only refines the tenant floor, which
  *     only tenant-owned aggregates carry (`crossTenant` / unscoped / the
  *     self-keyed registry have no `tenantId` to scope by).
  *   - `loom.policy-duplicate-target` — two rules select the same aggregate, so
@@ -607,8 +607,8 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
             message: diagMessage("loom.tenancy-inherited-stance-conflict", {
               name: agg.name,
               base: baseStance.base,
-              own: baseStance.stance === "tenantOwned" ? "crossTenant" : "with tenantOwned",
-              baseMarker: baseStance.stance === "tenantOwned" ? "with tenantOwned" : "crossTenant",
+              own: baseStance.stance === "tenantOwned" ? "crossTenant" : "is tenantOwned",
+              baseMarker: baseStance.stance === "tenantOwned" ? "is tenantOwned" : "crossTenant",
             }),
             source: `${ctx.name}/${agg.name}`,
             origin: agg.origin,
@@ -668,7 +668,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
               code: "loom.tenancy-registry-marked",
               message: diagMessage("loom.tenancy-registry-marked", {
                 name: agg.name,
-                owned: owned ? "'with tenantOwned'" : "'crossTenant'",
+                owned: owned ? "'is tenantOwned'" : "'crossTenant'",
               }),
               source: `${ctx.name}/${agg.name}`,
               origin: agg.origin,
@@ -751,7 +751,7 @@ function inheritedStance(
  *
  *  `docs/tenancy.md` promises exactly this bootstrap — *"`POST /organizations`
  *  works for any authenticated principal … closing the signup loop"* — and its
- *  own inline example omitted the `with crudish` that makes the route exist,
+ *  own inline example omitted the `has crudish` that makes the route exist,
  *  while the fixture the same doc cites as the end-to-end pin declares it
  *  (F-005).
  *

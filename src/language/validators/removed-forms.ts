@@ -6,6 +6,8 @@ import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
   isColumnStep,
+  isHeaderItem,
+  isImplementsDecl,
   isPayloadDecl,
   isRepository,
   isResource,
@@ -61,6 +63,22 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         node,
         property: "name",
         code: "loom.removed-repository",
+      });
+    }
+    if (isHeaderItem(node) && node.legacyWith) {
+      accept("error", diagMessage("loom.removed-with-header", {}), {
+        node,
+        property: "legacyWith",
+        code: "loom.removed-with-header",
+      });
+    }
+    // A capability application a macro emitted carries no source text; one an
+    // author wrote does.
+    if (isImplementsDecl(node) && node.$cstNode) {
+      accept("error", diagMessage("loom.removed-implements", { cap: node.cap }), {
+        node,
+        property: "cap",
+        code: "loom.removed-implements",
       });
     }
     if (isWorkflow(node) && node.legacyEventSourced) {

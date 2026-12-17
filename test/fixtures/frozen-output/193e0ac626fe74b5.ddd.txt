@@ -24,32 +24,31 @@ system TenantHierarchy {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Books with scaffoldHandlers {
+    context Books has scaffoldHandlers {
       // The own-org floor (no rule) — a parent org never sees a child's rows.
-      aggregate Account with tenantOwned, crudish {
+      aggregate Account is tenantOwned has crudish {
         label: string
         amount: int
         operation touch() { amount := amount + 1 }
       }
       // The own-org floor (no rule).
-      aggregate Entry with tenantOwned, crudish {
+      aggregate Entry is tenantOwned has crudish {
         label: string
       }
       // `allow local` — the floor, spelled out.
-      aggregate Memo with tenantOwned, crudish {
+      aggregate Memo is tenantOwned has crudish {
         label: string
       }
       // deny write — readable, never mutated.
-      aggregate Note with tenantOwned, crudish {
+      aggregate Note is tenantOwned has crudish {
         label: string
         hits: int
         operation touch() { hits := hits + 1 }
       }
       // The tenant registry; `parent` is an ordinary optional field.
-      aggregate Org with crudish {
+      aggregate Org is tenantRegistry has crudish {
         name: string
         parent: Org id?
-        implements tenantRegistry
       }
       criterion AnyAccount of Account = amount >= 0
       criterion AnyNote of Note = hits >= 0
@@ -85,7 +84,7 @@ system TenantHierarchy {
     }
   }
 
-  api BooksApi with scaffoldApi(of: Core)
+  api BooksApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {

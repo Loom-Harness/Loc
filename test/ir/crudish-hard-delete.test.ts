@@ -23,14 +23,14 @@ async function hits(source: string): Promise<LoomDiagnostic[]> {
 const sys = (header: string, body = "") => `
   system Bank {
     subdomain Banking {
-      context Ledger with scaffoldHandlers {
+      context Ledger has scaffoldHandlers {
         aggregate Account ${header} {
           number: string
           ${body}
         }
       }
     }
-    api LedgerApi with scaffoldApi(of: Banking)
+    api LedgerApi has scaffoldApi(of: Banking)
     storage pg { type: postgres }
     resource st { for: Ledger, kind: state, use: pg }
     deployable api { platform: node  contexts: [Ledger]  dataSources: [st]  serves: LedgerApi  port: 3000 }
@@ -38,8 +38,8 @@ const sys = (header: string, body = "") => `
 `;
 
 describe("loom.crudish-hard-delete", () => {
-  it("fires on `with softDeletable, crudish`, as an advisory naming the remedy", async () => {
-    const d = await hits(sys("with softDeletable, crudish"));
+  it("fires on `is softDeletable, has crudish`, as an advisory naming the remedy", async () => {
+    const d = await hits(sys("is softDeletable, has crudish"));
     expect(d).toHaveLength(1);
     expect(d[0]!.severity).toBe("warning");
     expect(isAdvisoryCode(d[0]!.code)).toBe(true);
@@ -51,7 +51,7 @@ describe("loom.crudish-hard-delete", () => {
   it("silent on the documented composition `crudish(updateOnly: true), softDeletable, softDelete`", async () => {
     const d = await hits(
       sys(
-        "with crudish(updateOnly: true), softDeletable, softDelete",
+        "has crudish(updateOnly: true), is softDeletable, has softDelete",
         "create(number: string) { number := number }",
       ),
     );
@@ -59,15 +59,12 @@ describe("loom.crudish-hard-delete", () => {
   });
 
   it("silent without softDeletable", async () => {
-    expect(await hits(sys("with crudish"))).toEqual([]);
+    expect(await hits(sys("has crudish"))).toEqual([]);
   });
 
   it("silent on a hand-written destroy (an explicit hard delete)", async () => {
     const d = await hits(
-      sys(
-        "with softDeletable",
-        "create(number: string) { number := number }\n          destroy {}",
-      ),
+      sys("is softDeletable", "create(number: string) { number := number }\n          destroy {}"),
     );
     expect(d).toEqual([]);
   });

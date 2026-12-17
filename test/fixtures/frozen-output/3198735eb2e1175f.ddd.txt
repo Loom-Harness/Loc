@@ -14,9 +14,9 @@
 // (`from`/`to` are reserved).
 system DomainSvc {
   subdomain Accounts {
-    context Accounts with scaffoldHandlers, scaffoldGet(of: ByHolder) {
+    context Accounts has scaffoldHandlers, scaffoldGet(of: ByHolder) {
 
-      aggregate Account with crudish {
+      aggregate Account has crudish {
         holder: string
         balance: Money
         // The `requires` gate that calls a DOMAIN SERVICE (ledger row F2-CB-C7).
@@ -148,7 +148,7 @@ system DomainSvc {
     }
   }
 
-  api AccountsApi with scaffoldApi(of: Accounts), scaffoldGetApi(of: ByHolder)
+  api AccountsApi has scaffoldApi(of: Accounts), scaffoldGetApi(of: ByHolder)
   storage primary { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: primary }
   deployable d {

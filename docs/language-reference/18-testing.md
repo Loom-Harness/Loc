@@ -21,7 +21,7 @@ valueObject Quantity {
   }
 }
 
-aggregate Order with crudish {
+aggregate Order has crudish {
   customerId: string
   status: OrderStatus
   contains lines: OrderLine[]
@@ -167,7 +167,7 @@ A `test` may live outside its subject. Reachability is not a home: the `for` hea
 
 ```ddd
 context Sales {
-  aggregate Order with crudish { … }
+  aggregate Order has crudish { … }
   test "an order starts as Draft" for Order {           // hoisted — emitted into order.test.ts / OrderTests.cs
     let order = Order.create(customerId: "c-2", status: Draft)
     expect(order.status).toBe(Draft)
@@ -227,9 +227,9 @@ Under an `auth: required` deployable the repositories read the request principal
 system P {
   user { id: guid  tenantId: string  roles: string[] }
   tenancy by user.tenantId of Org
-  subdomain S { context C with scaffoldHandlers {
-    aggregate Org with crudish { name: string }
-    aggregate Note with tenantOwned, crudish { text: string }
+  subdomain S { context C has scaffoldHandlers {
+    aggregate Org has crudish { name: string }
+    aggregate Note is tenantOwned has crudish { text: string }
 
     test "a note reads back" {                       // the test principal
       let n = Note.create(text: "hi")
@@ -324,7 +324,7 @@ The verb vocabulary per aggregate is `create`, `getById`, `all` (the paged list)
 An explicit `route <METHOD> <PATH> -> <Context>.<Handler>` binding in the api block (see [Apis, storage, resources, channels](14-apis-storage-resources-channels.md)) is reached through the **same two-level shape**, with the bounded CONTEXT in the slug position and the HANDLER in the method position — the spelling the route arrow already uses:
 
 ```ddd
-api A with scaffoldApi(of: D) {
+api A has scaffoldApi(of: D) {
   route POST "/echo/{text}"                   -> Sales.Echo
   route GET  "/sum/{a}/{b}"                   -> Sales.Sum
   route GET  "/orders/{orderId}/replacements" -> Sales.CountReplacing
@@ -350,7 +350,7 @@ A wrong argument count is `loom.e2e-routed-handler-arity` (arguments bind positi
 
 An aggregate verb always wins: a routed handler is consulted only when the slug names no aggregate, or names one that does not have the verb. So a context whose name slugs like an aggregate changes no existing call.
 
-Resolving the verb's NAME is only half the check. A second, phase-⑦ gate asks whether the route it lowers to is one **this same compilation emits**, resolving each verb against `deriveAggregateOperations` (`src/ir/util/api-surface.ts`) — the derivation all five backend route builders render from — and raising `loom.e2e-unrouted-verb` when it does not. This matters because several routes are conditional: `POST /api/<plural>` appears only for an aggregate with a canonical `create` (hand-written or `with crudish`), `DELETE /api/<plural>/{id}` only for an unnamed `destroy`, `GET /api/<plural>/{id}/history` only when `auditable`, and a find route only for a *declared* find. Until this gate landed, `api.products.create({…})` on a `create`-less aggregate compiled with `0 error(s), 0 warning(s)` and emitted a suite that POSTed to a route the same run had not mounted — `405 Method Not Allowed`, three failures out of three, from a model the compiler had just called clean. On the `ui` side the same code covers the page-object vocabulary: `create` (only where the scaffolded `New` page survives, i.e. the same create-surface gate), `getById`, and a public operation — a `ui.<agg>.<find>(…)` drives no page object.
+Resolving the verb's NAME is only half the check. A second, phase-⑦ gate asks whether the route it lowers to is one **this same compilation emits**, resolving each verb against `deriveAggregateOperations` (`src/ir/util/api-surface.ts`) — the derivation all five backend route builders render from — and raising `loom.e2e-unrouted-verb` when it does not. This matters because several routes are conditional: `POST /api/<plural>` appears only for an aggregate with a canonical `create` (hand-written or `has crudish`), `DELETE /api/<plural>/{id}` only for an unnamed `destroy`, `GET /api/<plural>/{id}/history` only when `auditable`, and a find route only for a *declared* find. Until this gate landed, `api.products.create({…})` on a `create`-less aggregate compiled with `0 error(s), 0 warning(s)` and emitted a suite that POSTed to a route the same run had not mounted — `405 Method Not Allowed`, three failures out of three, from a model the compiler had just called clean. On the `ui` side the same code covers the page-object vocabulary: `create` (only where the scaffolded `New` page survives, i.e. the same create-surface gate), `getById`, and a public operation — a `ui.<agg>.<find>(…)` drives no page object.
 
 ### Against a backend — vitest + fetch
 
@@ -388,7 +388,7 @@ The stale write answers 409 with the `detail` `"Note <id> was modified by anothe
 **A block's own principal — `as { … }`.** A `test e2e` block takes the same clause as a context test, as a head clause and as a body line, so a model-level test can assert what a *second* principal is refused or shown:
 
 ```ddd
-aggregate Ticket with crudish {
+aggregate Ticket has crudish {
   title: string
   note: string mask unless currentUser.roles.contains("admin")
   status: string immutable
@@ -718,7 +718,7 @@ expect(p.checkOpen().type).not.toBe("Closed");
 Python asserts `o.check_open()["type"] == "Closed"`, .NET `o.CheckOpen().Should().BeOfType<stringOrClosed_Closed>()`, Java `assertInstanceOf(stringOrClosed_Closed.class, o.checkOpen())`, elixir `assert match?({:error, "Closed", _}, D.Selling.Order.check_open(o, %{}))`. Over the wire, a `test e2e` block asserts the arm at its mapped status:
 
 ```ddd
-api A with scaffoldApi(of: S) { httpStatus Closed -> 409 }
+api A has scaffoldApi(of: S) { httpStatus Closed -> 409 }
 
 test e2e "closing a closed order answers its declared error" against n {
   let o = api.orders.create({ status: "closed" })

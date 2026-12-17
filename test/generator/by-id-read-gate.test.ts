@@ -27,7 +27,7 @@ const GATE = 'requires currentUser.role == "admin"';
 const system = (platform: string, aggMods = "", gate = "") => `system Shop {
   user { id: string role: string }
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order${aggMods} {
         code: string
         ${aggMods ? "create(code: string) { emit OrderOpened { code: code } }\n        apply(e: OrderOpened) { code := e.code }" : ""}
@@ -36,7 +36,7 @@ const system = (platform: string, aggMods = "", gate = "") => `system Shop {
       ${gate ? `policy { read Order ${gate} }` : ""}
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: ${aggMods ? "eventLog" : "state"}, use: pg }
   deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }

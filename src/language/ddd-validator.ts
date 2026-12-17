@@ -628,7 +628,7 @@ export class DddValidator {
             apiNamesSeen.set(api.name, api);
           }
           // `from <Subdomain>` is not part of the language: a whole-subdomain
-          // api is `with scaffoldApi(of: S)`.  The keyword still parses so the
+          // api is `has scaffoldApi(of: S)`.  The keyword still parses so the
           // refusal can name the rewrite.
           if (api.source) {
             accept(
@@ -640,8 +640,8 @@ export class DddValidator {
               { node: api, property: "source", code: "loom.api-from-removed" },
             );
           }
-          // An api with neither a `with` macro nor a route serves nothing.
-          if (!api.source && !api.withClause && api.routes.length === 0) {
+          // An api with neither a `has` macro nor a route serves nothing.
+          if (!api.source && !api.header && api.routes.length === 0) {
             accept("error", diagMessage("loom.api-no-surface", { name: api.name }), {
               node: api,
               property: "name",

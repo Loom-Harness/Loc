@@ -102,7 +102,7 @@ describe("grammar and printer", () => {
   it("keeps `step`, `undo` and `final` usable as names", async () => {
     const parsed = await parseString(`
 system S { subdomain M { context C {
-  aggregate A with crudish {
+  aggregate A has crudish {
     step: int
     final: bool
     operation undo(final: int) { step := final }
@@ -312,7 +312,7 @@ describe("validators", () => {
           "commandHandler ReleaseHandler(cmd: Release) { }",
           "      command StartChild { qty: int }",
           "      workflow Child { create(c: StartChild) { } }",
-          "      aggregate Item with crudish { n: int }",
+          "      aggregate Item has crudish { n: int }",
           "     ",
           "      query Page { n: int }",
           "      queryHandler PageHandler(q: Page): Item paged {",
@@ -383,7 +383,7 @@ describe("validators", () => {
 system S { subdomain M { context C {
   command Go { n: int }
   commandHandler GoHandler(cmd: Go) { }
-  aggregate A with crudish { n: int  operation bump() { send Go { n: 1 } } }
+  aggregate A has crudish { n: int  operation bump() { send Go { n: 1 } } }
 } } }`);
     expect(op.errors.join("\n")).toContain("a `send` sits in operation 'bump'");
   });

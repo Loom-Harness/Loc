@@ -343,12 +343,12 @@ describe(".NET generator", () => {
     const files = await generateSystemFiles(`
       system S {
         subdomain Sales {
-          context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
+          context Orders has scaffoldHandlers, scaffoldGet(of: ByCode) {
             aggregate Order { code: string }
             criterion ByCode(code: string) of Order = this.code == code
           }
         }
-        api SalesApi with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode) { }
+        api SalesApi has scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode) { }
         storage pg { type: postgres }
         resource st { for: Orders, kind: state, use: pg }
         deployable api { platform: dotnet  contexts: [Orders]  dataSources: [st]  serves: SalesApi  port: 8080 }
@@ -1187,7 +1187,7 @@ describe(".NET generator", () => {
           role: string
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               customerId: string
               status: string
@@ -1212,7 +1212,7 @@ describe(".NET generator", () => {
       system Acme {
         user { id: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order { customerId: string }
           }
         }
@@ -1256,7 +1256,7 @@ describe(".NET generator", () => {
           claims: { role: "realm_access.roles" }
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               status: string
               operation cancel() { requires currentUser.role == "admin"  status := "cancelled" }
@@ -1341,7 +1341,7 @@ describe(".NET generator", () => {
       system Acme {
         user { id: string  role: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               customerId: string
               status: string
@@ -1484,7 +1484,7 @@ describe(".NET generator", () => {
           role: string
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               status: string
               operation cancel() {
@@ -1701,8 +1701,8 @@ describe(".NET generator", () => {
         system S {
           subdomain D {
             context Roster {
-              aggregate Pokemon with crudish { species: string }
-              aggregate Trainer with crudish {
+              aggregate Pokemon has crudish { species: string }
+              aggregate Trainer has crudish {
                 name: string
                 party: Pokemon id[]
               }

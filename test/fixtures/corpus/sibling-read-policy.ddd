@@ -19,12 +19,12 @@ system SiblingReadPolicy {
   tenancy by user.tenantId of Org
 
   subdomain Sales {
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       aggregate Org { name: string }
     }
 
-    context Customers with scaffoldHandlers {
-      aggregate Customer with tenantOwned {
+    context Customers has scaffoldHandlers {
+      aggregate Customer is tenantOwned {
         name: string
         email: string mask unless currentUser.role == "manager"
         create(name: string, email: string) {
@@ -32,7 +32,7 @@ system SiblingReadPolicy {
           email := email
         }
       }
-      aggregate Vault with tenantOwned {
+      aggregate Vault is tenantOwned {
         code: string
         create(code: string) {
           code := code
@@ -43,8 +43,8 @@ system SiblingReadPolicy {
       }
     }
 
-    context Orders with scaffoldHandlers {
-      aggregate Order with tenantOwned {
+    context Orders has scaffoldHandlers {
+      aggregate Order is tenantOwned {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?
@@ -79,7 +79,7 @@ system SiblingReadPolicy {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
 
   storage pg { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: pg }

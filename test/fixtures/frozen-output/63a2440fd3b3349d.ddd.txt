@@ -3,7 +3,7 @@
     subdomain S {
       context C {
         valueObject Span { begin: string  end: string }
-        aggregate Circle shape: document, with crudish {
+        aggregate Circle shape: document, has crudish {
           member: string
           val: string
           span: Span
@@ -11,7 +11,7 @@
         }
       }
     }
-    ui W with scaffold(subdomains: [S]) {
+    ui W has scaffold(subdomains: [S]) {
       store Prefs {
         state { member: string = "" }
         action setMember(val: string) { member := val }

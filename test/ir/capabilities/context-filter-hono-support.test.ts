@@ -35,7 +35,7 @@ function sys(platform: string, opts: { shape?: string; filter: string }): string
 system Shop {
   user { id: string  tenantId: string }
   subdomain Sales {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Cart${shapeMod} {
         total: int
         tenantId: string
@@ -44,7 +44,7 @@ system Shop {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: ShopApi, auth: required, port: 4000 }
@@ -96,12 +96,12 @@ describe("hono capability-filter support guard", () => {
 system Shop {
   user { id: string  tenantId: string }
   subdomain Sales {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Cart { total: int  tenantId: string
         filter this.tenantId == currentUser.tenantId }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
@@ -270,12 +270,12 @@ describe("python capability-filter support guard (W1a)", () => {
 system Shop {
   user { id: string  tenantId: string }
   subdomain Sales {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Cart { total: int  tenantId: string
         filter this.tenantId == currentUser.tenantId }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable api { platform: python, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }

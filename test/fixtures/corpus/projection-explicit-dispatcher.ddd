@@ -8,8 +8,8 @@
 // and `OrderBoard` reads it back in the same request sequence.
 system ExplicitDispatcherSys {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation place() {
@@ -54,7 +54,7 @@ system ExplicitDispatcherSys {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {

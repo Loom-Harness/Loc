@@ -20,9 +20,9 @@ system S {
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Org with crudish { name: string  implements tenantRegistry }
-      aggregate Note with tenantOwned, crudish { text: string }
+    context C has scaffoldHandlers {
+      aggregate Org is tenantRegistry has crudish { name: string }
+      aggregate Note is tenantOwned has crudish { text: string }
       ${opts.aggregate ?? ""}
       policy {
         ${opts.rung === false ? "" : typeof opts.rung === "string" ? opts.rung : RUNG}
@@ -31,7 +31,7 @@ system S {
       }
     }
   }
-  api A with scaffoldApi(of: M)
+  api A has scaffoldApi(of: M)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable d {
@@ -56,7 +56,7 @@ async function codes(source: string): Promise<string[]> {
 }
 
 describe("the access record is required where a switch can leave the top org", () => {
-  const RECORD = "aggregate Record with tenantOwned, accessRecord { }";
+  const RECORD = "aggregate Record is tenantOwned, accessRecord { }";
 
   it("refuses a registry with a crossTenant rung and no access record", async () => {
     expect(await codes(system())).toEqual(["loom.access-record-required"]);
@@ -82,7 +82,7 @@ describe("the access record is required where a switch can leave the top org", (
   });
 
   it("refuses an access record that is not tenantOwned", async () => {
-    expect(await codes(system({ aggregate: "aggregate Record with accessRecord { }" }))).toEqual([
+    expect(await codes(system({ aggregate: "aggregate Record is accessRecord { }" }))).toEqual([
       "loom.access-record-not-tenant-owned",
     ]);
   });
@@ -108,7 +108,7 @@ describe("the access record is required where a switch can leave the top org", (
 describe("an access record on a frozen target", () => {
   async function refusals(platform: string): Promise<LoomDiagnostic[]> {
     const loom = await enriched(
-      system({ platform, aggregate: "aggregate Record with tenantOwned, accessRecord { }" }),
+      system({ platform, aggregate: "aggregate Record is tenantOwned, accessRecord { }" }),
     );
     const out: LoomDiagnostic[] = [];
     for (const sys of loom.systems) validateFrozenTargets(sys, out);

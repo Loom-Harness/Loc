@@ -20,7 +20,7 @@ const PLATFORMS = ["node", "dotnet", "java", "python", "elixir"] as const;
 const system = (platform: string, layout = "ownTable", extra = "") => `
 system Crm {
   subdomain Crm {
-    context Parties with scaffoldHandlers {
+    context Parties has scaffoldHandlers {
       abstract aggregate Party inheritanceUsing: ${layout} {
         name: string
         email: string
@@ -31,7 +31,7 @@ system Crm {
       ${extra}
     }
   }
-  api CrmApi with scaffoldApi(of: Crm)
+  api CrmApi has scaffoldApi(of: Crm)
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg }
   deployable api {
@@ -97,8 +97,8 @@ describe("TPC base `unique (…)` → a per-concrete unique index", () => {
     // delegating polymorphic reader); a by-key lookup lives on the concrete,
     // over the key the base declares (inherited tuples count).
     const src = system("node").replace(
-      "    context Parties with scaffoldHandlers {",
-      "    context Parties with scaffoldHandlers {\n" +
+      "    context Parties has scaffoldHandlers {",
+      "    context Parties has scaffoldHandlers {\n" +
         "      queryHandler CustomerByEmail(e: string): Customer {\n" +
         "        let c = Customer.getBy(email: e)\n" +
         "        return c\n" +
@@ -138,8 +138,8 @@ describe("loom.unique-tpc-not-hierarchy-wide", () => {
       .replace("email: string\n", "email: string\n        addr: Addr\n")
       .replace("unique (email)", "unique (addr)")
       .replace(
-        "context Parties with scaffoldHandlers {",
-        "context Parties with scaffoldHandlers {\n      valueObject Addr { street: string }",
+        "context Parties has scaffoldHandlers {",
+        "context Parties has scaffoldHandlers {\n      valueObject Addr { street: string }",
       );
     expect((await codes(src)).filter((c) => c === "loom.unique-valueobject-field")).toHaveLength(1);
   });

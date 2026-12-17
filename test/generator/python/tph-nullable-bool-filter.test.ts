@@ -29,35 +29,35 @@ import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 const src = `
 system S {
   subdomain D {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       abstract aggregate ThingBase inheritanceUsing: sharedTable {
         note: string
       }
       // (1) negated:  the softDeletable shape.
-      aggregate Negated extends ThingBase with crudish {
+      aggregate Negated extends ThingBase has crudish {
         archived: bool = false
         filter !this.archived
       }
       // (2) an && operand, beside a comparison that is already a predicate.
-      aggregate Conjoined extends ThingBase with crudish {
+      aggregate Conjoined extends ThingBase has crudish {
         live: bool = false
         rank: int = 0
         filter this.live && this.rank > 0
       }
       // (3) the bare top-level filter, which lands straight in .where(...).
-      aggregate Bare extends ThingBase with crudish {
+      aggregate Bare extends ThingBase has crudish {
         visible: bool = false
         filter this.visible
       }
       // The control: same filter, no inheritance — a plain table's bool column
       // is NOT NULL, so nothing about its emission may change.
-      aggregate Flat with crudish {
+      aggregate Flat has crudish {
         archived: bool = false
         filter !this.archived
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4000 }

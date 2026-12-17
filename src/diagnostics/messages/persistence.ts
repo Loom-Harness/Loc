@@ -66,7 +66,7 @@ export const messages = {
     "aggregate (`persistedAs: eventLog`) has none: it appends events, and its stream version is its " +
     "concurrency control. " +
     (p.capability
-      ? `Apply '${p.capability}' to the aggregates that keep a stored row (\`aggregate X with ${p.capability}\`) instead of the whole context.`
+      ? `Apply '${p.capability}' to the aggregates that keep a stored row (\`aggregate X is ${p.capability}\`) instead of the whole context.`
       : "Check the condition in the operation body (`precondition <expr>`) instead."),
   "loom.save-precondition-unknown-error": (p: {
     aggregate: unknown;
@@ -339,7 +339,7 @@ export const messages = {
   }) =>
     `${p.site} on aggregate '${p.ctxName}.${p.aggName}' ignores ` +
     `capability '${p.cap}', but that aggregate does not implement '${p.cap}'. Implement it ` +
-    `(with ${p.cap} / implements ${p.cap}) or correct the capability name in the 'ignoring' clause.`,
+    `(\`is ${p.cap}\`) or correct the capability name in the 'ignoring' clause.`,
   "loom.filter-bypass-no-filter": (p: {
     site: unknown;
     ctxName: unknown;

@@ -31,7 +31,7 @@ system Acme {
       published enum Tier { Basic, Gold }
       published valueObject Band { tier: Tier  since: datetime }
       published valueObject Price { amount: money  currency: string  band: Band  placedBy: Order id }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation place() {
@@ -57,7 +57,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish { orderRef: Orders.Order id  status: string }
+      aggregate Shipment has crudish { orderRef: Orders.Order id  status: string }
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {

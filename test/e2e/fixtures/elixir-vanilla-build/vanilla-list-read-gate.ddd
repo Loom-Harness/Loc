@@ -25,7 +25,7 @@ system Sales {
   }
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Order {
         code: string
         total: money
@@ -37,13 +37,13 @@ system Sales {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
 
   // `scaffold` synthesises the paged list page — the sortable headers and the
   // pager — which is what makes the emitter produce the Table-control reload
   // clauses.  A hand-written Table with no controls compiles the first-load
   // seam only, leaving the reload seams unbuilt.
-  ui SalesAdmin with scaffold(subdomains: [Sales]) {
+  ui SalesAdmin has scaffold(subdomains: [Sales]) {
     api Sales: SalesApi
   }
 

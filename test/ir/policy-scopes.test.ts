@@ -15,9 +15,9 @@ system S {
   tenancy by user.tenantId of Org
   subdomain M {
     context C {
-      aggregate Org with crudish { name: string }
-      aggregate Doc with tenantOwned, auditable, crudish { title: string  owner: string }
-      aggregate Tag with tenantOwned, crudish { doc: Doc id  grantee: string }
+      aggregate Org has crudish { name: string }
+      aggregate Doc is tenantOwned, auditable has crudish { title: string  owner: string }
+      aggregate Tag is tenantOwned has crudish { doc: Doc id  grantee: string }
       ${extra}
       policy { ${policy} }
     }

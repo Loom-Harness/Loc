@@ -23,11 +23,11 @@ system PolicyReadBeforeWrite {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Direct with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Direct has scaffoldHandlers {
+      aggregate Org has crudish {
         name: string
       }
-      aggregate Item with tenantOwned, crudish {
+      aggregate Item is tenantOwned has crudish {
         name: string
         hits: int
         operation bump() requires currentUser.role == "agent" || currentUser.role == "clerk" {
@@ -43,8 +43,8 @@ system PolicyReadBeforeWrite {
   }
 
   subdomain Handled {
-    context Scaffolded with scaffoldHandlers {
-      aggregate Task with tenantOwned, crudish {
+    context Scaffolded has scaffoldHandlers {
+      aggregate Task is tenantOwned has crudish {
         name: string
         hits: int
         operation bump() requires currentUser.role == "agent" || currentUser.role == "clerk" {
@@ -58,8 +58,8 @@ system PolicyReadBeforeWrite {
     }
   }
 
-  api DirectApi with scaffoldApi(of: Core)
-  api HandledApi with scaffoldApi(of: Handled)
+  api DirectApi has scaffoldApi(of: Core)
+  api HandledApi has scaffoldApi(of: Handled)
   storage primary { type: postgres }
   resource directState { for: Direct, kind: state, use: primary }
   resource handledState { for: Scaffolded, kind: state, use: primary }

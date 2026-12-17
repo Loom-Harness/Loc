@@ -30,7 +30,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", routes = "") => `
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers${ctxMacro.replace(/^ with /, ", ")} {
+      context Sales has scaffoldHandlers${ctxMacro.replace(/^ with /, ", ")} {
         aggregate Order { code: string }
         aggregate Item {
           sku: string
@@ -41,7 +41,7 @@ const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", ro
         ${body}
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)${apiMacro} {${routes}}
+    api SalesApi has scaffoldApi(of: Sales)${apiMacro} {${routes}}
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -51,7 +51,7 @@ const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", ro
 const MACRO = (platform: string): string =>
   SYS(
     platform,
-    ' with scaffoldGet(of: ByCode, requires: Staff), scaffoldGet(of: Item, key: "sku")',
+    ' has scaffoldGet(of: ByCode, requires: Staff), scaffoldGet(of: Item, key: "sku")',
     ', scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku")',
   );
 
@@ -219,24 +219,24 @@ describe("scaffoldGet — call-site refusals", () => {
   };
 
   it("an aggregate without `key:`", async () => {
-    expect(await refusal(" with scaffoldGet(of: Item)")).toContain("needs 'key:'");
+    expect(await refusal(" has scaffoldGet(of: Item)")).toContain("needs 'key:'");
   });
 
   it("`key:` beside a criterion", async () => {
-    expect(await refusal(' with scaffoldGet(of: ByCode, key: "code")')).toContain(
+    expect(await refusal(' has scaffoldGet(of: ByCode, key: "code")')).toContain(
       "'key:' names a unique key of an aggregate",
     );
   });
 
   it("a key column the aggregate does not declare", async () => {
-    expect(await refusal(' with scaffoldGet(of: Item, key: "nope")')).toContain(
+    expect(await refusal(' has scaffoldGet(of: Item, key: "nope")')).toContain(
       "'nope' is not a field of 'Item'",
     );
   });
 
   it("an event-log or document aggregate", async () => {
     for (const shape of ["persistedAs: eventLog", "shape: document"]) {
-      const src = SYS("node", " with scaffoldGet(of: ByCode)", "").replace(
+      const src = SYS("node", " has scaffoldGet(of: ByCode)", "").replace(
         "aggregate Order {",
         `aggregate Order ${shape} {`,
       );

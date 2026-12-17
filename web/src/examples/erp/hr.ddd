@@ -9,7 +9,7 @@
 //  filter show the whole authorization surface.
 // ════════════════════════════════════════════════════════════════════
 // `tenantScoped` — a user-declared capability: the multi-tenant read filter,
-// applied per aggregate via `with tenantScoped` (the typed replacement for the
+// applied per aggregate via `is tenantScoped` (the typed replacement for the
 // old `filter for "tenantScoped"` + `implements "tenantScoped"` string group).
 capability tenantScoped {
   filter this.tenantId == currentUser.tenantId
@@ -35,7 +35,7 @@ subdomain People {
 
     enum EmployeeStatus { Active, OnLeave, Terminated }
 
-    aggregate Department with auditable, softDeletable, softDelete, tenantScoped {
+    aggregate Department is auditable, softDeletable, tenantScoped has softDelete {
       tenantId: string
       code: string
       name: string check departmentNameIsRequired: name.trim().length > 0
@@ -43,7 +43,7 @@ subdomain People {
       derived display: string = name
     }
 
-    aggregate Employee with auditable, softDeletable, softDelete, tenantScoped {
+    aggregate Employee is auditable, softDeletable, tenantScoped has softDelete {
       tenantId: string
       name: PersonName
       email: string sensitive(pii) check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == "hr"

@@ -12,7 +12,7 @@
 // --warnings-as-errors`.
 system Warehouse {
   subdomain Core {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order {
         name: string
         contains lines: Line[]
@@ -27,7 +27,7 @@ system Warehouse {
     }
   }
 
-  api OrdersApi with scaffoldApi(of: Core)
+  api OrdersApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
 

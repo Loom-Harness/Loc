@@ -31,7 +31,7 @@ async function collisions(body: string): Promise<string[]> {
 describe("loom.persisted-table-collision", () => {
   it("refuses a workflow and an aggregate whose names differ only in case", async () => {
     const msgs = await collisions(`
-      aggregate Sweep with crudish { at: datetime }
+      aggregate Sweep has crudish { at: datetime }
       event Tick { sweep: Sweep id }
       workflow sweep { sweep: Sweep id  create(t: Tick) by t.sweep { } }`);
     expect(msgs).toHaveLength(1);
@@ -42,8 +42,8 @@ describe("loom.persisted-table-collision", () => {
 
   it("refuses two aggregates' same-named entity parts (both map to one child table)", async () => {
     const msgs = await collisions(`
-      aggregate Order with crudish { n: int  contains lines: Line[]  entity Line { q: int } }
-      aggregate Quote with crudish { n: int  contains lines: Line[]  entity Line { q: int } }
+      aggregate Order has crudish { n: int  contains lines: Line[]  entity Line { q: int } }
+      aggregate Quote has crudish { n: int  contains lines: Line[]  entity Line { q: int } }
      `);
     expect(msgs).toHaveLength(1);
     expect(msgs[0]).toContain(
@@ -56,8 +56,8 @@ describe("loom.persisted-table-collision", () => {
     // `OrderCharge` → `order_charges` too.
     const msgs = await collisions(`
       valueObject Cost { amount: int }
-      aggregate Order with crudish { charges: Cost[] }
-      aggregate OrderCharge with crudish { n: int }
+      aggregate Order has crudish { charges: Cost[] }
+      aggregate OrderCharge has crudish { n: int }
      `);
     expect(msgs).toHaveLength(1);
     expect(msgs[0]).toContain("'order_charges'");
@@ -65,7 +65,7 @@ describe("loom.persisted-table-collision", () => {
 
   it("refuses an aggregate and a folded projection of the same name (no namespace gate covers it)", async () => {
     const msgs = await collisions(`
-      aggregate Tick with crudish { n: int }
+      aggregate Tick has crudish { n: int }
       event Tock { tick: Tick id  n: int }
       projection Tick keyed by tick { tick: Tick id  n: int  on(e: Tock) by e.tick { n := e.n } }
      `);
@@ -78,7 +78,7 @@ describe("loom.persisted-table-collision", () => {
   it("does not double-report an exact-name workflow/aggregate clash", async () => {
     const res = await validate(
       system(`
-      aggregate Thing with crudish { name: string }
+      aggregate Thing has crudish { name: string }
       event Tick { thing: Thing id }
       workflow Thing { thing: Thing id  create(t: Tick) by t.thing { } }`),
     );
@@ -90,7 +90,7 @@ describe("loom.persisted-table-collision", () => {
   it("stays quiet on distinct table names", async () => {
     expect(
       await collisions(`
-      aggregate Sweep with crudish { at: datetime }
+      aggregate Sweep has crudish { at: datetime }
       event Tick { sweep: Sweep id }
       workflow runSweep { sweep: Sweep id  create(t: Tick) by t.sweep { } }`),
     ).toEqual([]);
@@ -109,8 +109,8 @@ const EVERY_KIND = `
 system K {
   subdomain S { context Ctx {
     valueObject Cost { amount: int }
-    aggregate Tag with crudish { name: string }
-    aggregate Order with crudish {
+    aggregate Tag has crudish { name: string }
+    aggregate Order has crudish {
       tags: Tag id[]
       charges: Cost[]
       contains lines: Line[]
@@ -124,9 +124,9 @@ system K {
     }
     event Opened { total: int }
     abstract aggregate Party inheritanceUsing: sharedTable { name: string }
-    aggregate Person extends Party with crudish { age: int }
+    aggregate Person extends Party has crudish { age: int }
     abstract aggregate Asset inheritanceUsing: ownTable { label: string }
-    aggregate Truck extends Asset with crudish { axles: int }
+    aggregate Truck extends Asset has crudish { axles: int }
     event Placed { order: Order id  total: int }
     workflow fulfil { order: Order id  create(e: Placed) by e.order { } }
     projection OrderTotals keyed by orderId {

@@ -493,7 +493,7 @@ container per service; scaling either by hand (editing the manifest,
 `docker compose up --scale`) is outside what the generator can check, so
 keeping one instance there is the operator's job.
 
-The node read, for `Item with tenantOwned` and a `cost` masked unless
+The node read, for `Item is tenantOwned` and a `cost` masked unless
 `currentUser.role == "manager"`:
 
 ```ts
@@ -530,11 +530,11 @@ So when the callee is another Loom deployable, bind the **api**, not a storage:
 ```ddd
 system Acme {
   subdomain Core {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string  status: string }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { code: string  status: string }
     }
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish { orderCode: string  status: string }
+    context Shipping has scaffoldHandlers {
+      aggregate Shipment has crudish { orderCode: string  status: string }
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)     // typed in-system call
@@ -543,7 +543,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Core)
+  api OrdersApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }

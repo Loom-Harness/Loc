@@ -53,7 +53,7 @@ interface Feature {
 const filterDdd = (platform: string): string => `
 system Crit {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order {
         code: string
         archived: bool
@@ -61,7 +61,7 @@ system Crit {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi, port: 4000 }
@@ -98,7 +98,7 @@ const embeddedFilterDdd = (platform: string): string =>
 const provenanceDdd = (platform: string): string => `
 system OrderingSystem {
   subdomain Ordering {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       aggregate Order {
         reference: string
         total: int provenanced
@@ -106,7 +106,7 @@ system OrderingSystem {
       }
     }
   }
-  api OrderingApi with scaffoldApi(of: Ordering)
+  api OrderingApi has scaffoldApi(of: Ordering)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [orderingState], serves: OrderingApi, port: 4000 }
@@ -115,7 +115,7 @@ system OrderingSystem {
 const auditedDdd = (platform: string): string => `
 system Shop {
   subdomain Core {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       aggregate Order {
         status: string
         operation cancel() audited { status := "cancelled" }
@@ -124,14 +124,14 @@ system Shop {
   }
   storage pg { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: pg }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   deployable api { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [ordersState], port: 4000, serves: CoreApi }
 }`;
 
 const eventSourcingDdd = (platform: string): string => `
 system Ledger {
   subdomain Core {
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       event Deposited { account: Account id, amount: int }
       aggregate Account persistedAs: eventLog {
         balance: int
@@ -143,20 +143,20 @@ system Ledger {
   }
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   deployable d { platform: ${platformSource(platform)}, contexts: [Accounts], dataSources: [accountsLog], port: 4000, serves: CoreApi }
 }`;
 
 const tphDdd = (platform: string): string => `
 system TPH {
   subdomain D {
-    context Fleet with scaffoldHandlers {
+    context Fleet has scaffoldHandlers {
       abstract aggregate Vehicle { name: string }
       aggregate Car extends Vehicle { doors: int }
       aggregate Truck extends Vehicle { payloadKg: int }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [Fleet], dataSources: [st], serves: A, port: 4000 }
@@ -170,7 +170,7 @@ system TPH {
 const pagedQueryHandlerDdd = (platform: string): string => `
 system PQH {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order { code: string  region: string }
       criterion InRegion(rgn: string) of Order = region == rgn
       queryHandler ListInRegion(rgn: string): Order paged {
@@ -179,7 +179,7 @@ system PQH {
       }
     }
   }
-  api A with scaffoldApi(of: Sales) { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
+  api A has scaffoldApi(of: Sales) { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
@@ -191,7 +191,7 @@ system PQH {
 const queryTimeProjectionDdd = (platform: string): string => `
 system QTP {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order { code: string  total: int }
       projection LiveTotals {
         code: string
@@ -202,7 +202,7 @@ system QTP {
       }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
@@ -214,7 +214,7 @@ system QTP {
 const wholeTableAggregationDdd = (platform: string): string => `
 system WTA {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order { code: string  total: int }
       projection OrderVolume {
         orders: int
@@ -223,7 +223,7 @@ system WTA {
       }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
@@ -235,7 +235,7 @@ system WTA {
 const groupByProjectionDdd = (platform: string): string => `
 system GBP {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order { code: string  region: string  total: int }
       projection ByRegion {
         region: string
@@ -246,7 +246,7 @@ system GBP {
       }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
@@ -258,7 +258,7 @@ system GBP {
 // broken reference, and one that emitted nothing would be the silent gap.
 const workflowSourceProjectionDdd = (platform: string): string => `
 system WSP {
-  subdomain D { context C with scaffoldHandlers {
+  subdomain D { context C has scaffoldHandlers {
     aggregate Order { total: int  operation place() { emit OrderPlaced { order: id } } }
     event OrderPlaced { order: Order id }
     event Paid { order: Order id }
@@ -275,7 +275,7 @@ system WSP {
       select orderId = f.orderId, attempts = f.attempts
     }
   }}
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
@@ -286,7 +286,7 @@ system WSP {
 // names the read-model table, not the aggregate.
 const projectionSourceProjectionDdd = (platform: string): string => `
 system PSP {
-  subdomain D { context C with scaffoldHandlers {
+  subdomain D { context C has scaffoldHandlers {
     aggregate Order { total: int  operation place() { emit OrderPlaced { order: id, total: 1 } } }
     event OrderPlaced { order: Order id  total: int }
     projection OrderTotals keyed by orderId {
@@ -302,7 +302,7 @@ system PSP {
       select orderId = t.orderId, total = t.total
     }
   }}
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
@@ -319,14 +319,14 @@ const fieldMaskDdd = (platform: string): string => `
 system Masked {
   user { id: string  role: string }
   subdomain People {
-    context Staff with scaffoldHandlers {
+    context Staff has scaffoldHandlers {
       aggregate Employee {
         name: string
         salary: int mask unless currentUser.role == "admin"
       }
     }
   }
-  api A with scaffoldApi(of: People)
+  api A has scaffoldApi(of: People)
   storage pg { type: postgres }
   resource s { for: Staff, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Staff], dataSources: [s], serves: A, port: 4000, auth: required }
@@ -339,7 +339,7 @@ system Masked {
 const auditedLifecycleDdd = (platform: string): string => `
 system ShopLc {
   subdomain Core {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       aggregate Order {
         status: string
         create(status: string) audited { this.status := status }
@@ -349,7 +349,7 @@ system ShopLc {
   }
   storage pg { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: pg }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   deployable api { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [ordersState], port: 4000, serves: CoreApi }
 }`;
 
@@ -360,7 +360,7 @@ system ShopLc {
 // state-based saga would never emit.
 const eventSourcedWorkflowDdd = (platform: string): string => `
 system ESWF {
-  subdomain D { context C with scaffoldHandlers {
+  subdomain D { context C has scaffoldHandlers {
     aggregate Order { total: int  operation place() { emit OrderPlaced { order: id } } }
     event OrderPlaced { order: Order id }
     event Paid { order: Order id, amount: int }
@@ -371,7 +371,7 @@ system ESWF {
       apply(pa: Paid) { paid := paid + pa.amount }
     }
   }}
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
@@ -384,11 +384,11 @@ system ESWF {
 const genericCarrierDdd = (platform: string): string => `
 system GC {
   subdomain Sales {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Order { ref: string }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: A, port: 4000 }
@@ -401,14 +401,14 @@ system GC {
 const whenGateDdd = (platform: string): string => `
 system WG {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order {
         status: string
         operation cancel() when this.status != "shipped" { status := "cancelled" }
       }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
@@ -420,7 +420,7 @@ system WG {
 const unionReturnDdd = (platform: string): string => `
 system UR {
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       error NotFound { resource: string }
       aggregate Order {
         code: string
@@ -428,7 +428,7 @@ system UR {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [st], serves: A, port: 4000 }
@@ -452,8 +452,8 @@ system BypassShop {
     filter this.isDeleted == false
   }
   subdomain Sales {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with softDeletable {
+    context Catalog has scaffoldHandlers {
+      aggregate Product is softDeletable {
         name: string
         price: int
       }
@@ -474,7 +474,7 @@ system BypassShop {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Sales)
+  api CatalogApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource catState { for: Catalog, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [Catalog], dataSources: [catState], serves: CatalogApi, port: 4000 }

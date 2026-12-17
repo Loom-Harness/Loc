@@ -2,9 +2,9 @@
 system Denials2 {
   user { id: string  level: int }
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       error Refused { message: string }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         total: int
         status: string
         operation settle(): Order or Refused {
@@ -13,7 +13,7 @@ system Denials2 {
           status := "settled"
         }
       }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document has crudish {
         total: int
         status: string
         operation close(): Cart or Refused {
@@ -27,7 +27,7 @@ system Denials2 {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable d {

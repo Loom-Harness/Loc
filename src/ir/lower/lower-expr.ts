@@ -3145,7 +3145,7 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   //   `exprUsesCurrentUser()` tests `refKind === "current-user"`, so an
   //   `unknown` here makes `loom.stamp-principal-without-auth` (phase ⑦,
   //   principal-guard-checks.ts) blind to the very model it exists to refuse.
-  //   `aggregate X with auditable` on a deployable with no auth then validated
+  //   `aggregate X is auditable` on a deployable with no auth then validated
   //   `0 error(s), 0 warning(s)` and emitted a DANGLING principal reference on
   //   all five backends — elixir `undefined variable "current_user"`, node
   //   `TS2304`, dotnet `CS0103`, java `cannot find symbol`, python a

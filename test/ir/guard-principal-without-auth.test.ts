@@ -39,11 +39,11 @@ system P {
   user { role: string }
   ${opts.authBlock ? `auth { oidc { issuer: "https://idp.example.com"  clientId: "app" } }` : ""}
   subdomain D {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
 ${opts.agg ?? AGG}
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A ${opts.depAuth ? "auth: required" : ""} port: 3000 }
@@ -88,12 +88,12 @@ describe("validator — a principal guard on a deployable with no auth", () => {
 system P {
   user { role: string }
   subdomain D {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Doc { title: string }
       policy { read Doc requires currentUser.role == "editor" }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }

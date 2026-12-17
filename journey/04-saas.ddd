@@ -30,7 +30,7 @@ system Todo {
       tasksComplete
     }
 
-    context Work with scaffoldHandlers {
+    context Work has scaffoldHandlers {
 
       enum Status { Open, InProgress, Done }
       enum Priority { Low, Normal, High, Urgent }
@@ -39,7 +39,7 @@ system Todo {
       event ProjectArchived { project: Project id, at: datetime }
 
       // The tenant registry — self-keyed, no tenant marker.
-      aggregate Organization with crudish {
+      aggregate Organization has crudish {
         name: string
         invariant name.length > 0
         derived display: string = name
@@ -48,7 +48,7 @@ system Todo {
       // tenantOwned  → tenantId column + per-request read filter + create stamp
       // auditable    → createdAt/updatedAt/createdBy/updatedBy + stamps
       // softDeletable→ isDeleted/deletedAt + read filter; softDelete → ops
-      aggregate Project with crudish, tenantOwned, auditable, softDeletable, softDelete {
+      aggregate Project is tenantOwned, auditable, softDeletable has crudish, softDelete {
         name: string
         description: string?
         archived: bool immutable
@@ -68,7 +68,7 @@ system Todo {
       criterion ProjectsActive of Project = this.archived == false
 
       // versioned → optimistic-concurrency `version` column + 409 on conflict
-      aggregate Task with crudish, tenantOwned, auditable, softDeletable, softDelete, versioned {
+      aggregate Task is tenantOwned, auditable, softDeletable, versioned has crudish, softDelete {
         project: Project id
         title: string
         status: Status immutable
@@ -109,13 +109,13 @@ system Todo {
     }
   }
 
-  ui WebApp with scaffold(subdomains: [Core]) { }
+  ui WebApp has scaffold(subdomains: [Core]) { }
 
   storage primary { type: postgres }
   resource appState { for: Work, kind: state, use: primary,
                       index: [Task.status, Task.project, Project.archived] }
 
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   deployable api {
     platform: node
     contexts: [Work]

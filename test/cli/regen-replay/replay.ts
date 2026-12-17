@@ -67,8 +67,8 @@ const FLAG = "operation flag(score: int) extern { precondition score >= 0 }";
 function model(platform: Platform, v: Variant = {}): string {
   return `system S {
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Order with crudish {
+    context C has scaffoldHandlers {
+      aggregate Order has crudish {
         ${v.top ?? ""}
         status: string
         note: string
@@ -78,7 +78,7 @@ function model(platform: Platform, v: Variant = {}): string {
       ${v.ctx ?? ""}
     }
   }
-  api CApi with scaffoldApi(of: M) {
+  api CApi has scaffoldApi(of: M) {
     ${v.noQuote ? "" : 'route GET "/quotes/{sku}" -> C.GetQuote'}
   }
   storage pg { type: postgres }
@@ -264,7 +264,7 @@ export function replay(platform: Platform): string[] {
   commitModel(
     {
       ops: `${CONFIRM}\n        ${FLAG}`,
-      ctx: "aggregate Invoice with crudish { amount: int }\n     ",
+      ctx: "aggregate Invoice has crudish { amount: int }\n     ",
     },
     "b",
   );

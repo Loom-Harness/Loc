@@ -32,7 +32,7 @@ const CODE = "loom.page-primitive-extra-children";
 const wrap = (uiBody: string) => `
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       valueObject Stat { label: string  count: int }
       aggregate Customer {
         name: string
@@ -41,7 +41,7 @@ system Demo {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   ui Web {
     framework: react
     api Shop: A

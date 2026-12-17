@@ -25,7 +25,7 @@ import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string, transactional: boolean): string => `system R {
-  subdomain S { context C with scaffoldHandlers {
+  subdomain S { context C has scaffoldHandlers {
     event Debited { acct: Acct id, amount: money }
     aggregate Acct {
       name: string
@@ -50,7 +50,7 @@ const source = (platform: string, transactional: boolean): string => `system R {
       }
     }
   } }
-  api SApi with scaffoldApi(of: S)
+  api SApi has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000 serves: SApi }

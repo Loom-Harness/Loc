@@ -6,14 +6,14 @@
 // `__PLATFORM__` is swapped per backend by the harness.
 system OrderDefaults {
   subdomain Ordering {
-    context Ord with scaffoldHandlers {
+    context Ord has scaffoldHandlers {
       aggregate Order {
         note: string
         ref: guid
       }
     }
   }
-  api OrdApi with scaffoldApi(of: Ordering)
+  api OrdApi has scaffoldApi(of: Ordering)
   storage primary { type: postgres }
   resource ordState { for: Ord, kind: state, use: primary }
   deployable d {

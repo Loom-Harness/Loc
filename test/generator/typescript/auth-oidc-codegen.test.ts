@@ -22,8 +22,8 @@ system Helpdesk {
     claims: { role: "realm_access.roles" }
   }
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context C has scaffoldHandlers {
+      aggregate Ticket has crudish {
         subject: string
         operation close() {
           requires currentUser.role == "agent"
@@ -31,7 +31,7 @@ system Helpdesk {
       }
     }
   }
-  api SApi with scaffoldApi(of: S)
+  api SApi has scaffoldApi(of: S)
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 auth: required }
@@ -44,11 +44,11 @@ const STUB_ONLY = `
 system Helpdesk {
   user { id: string role: string }
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Ticket with crudish { subject: string }
+    context C has scaffoldHandlers {
+      aggregate Ticket has crudish { subject: string }
     }
   }
-  api SApi with scaffoldApi(of: S)
+  api SApi has scaffoldApi(of: S)
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 auth: required }

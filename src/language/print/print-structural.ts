@@ -7,6 +7,7 @@ import {
   readArgString,
 } from "../../macros/api/_read.js";
 import { BUILTIN_PACK_LATEST } from "../../util/builtin-formats.js";
+import { renderHeader, wordedCalls } from "../decl-header.js";
 import type {
   ActionDecl,
   Aggregate,
@@ -490,7 +491,7 @@ function printApi(node: Api): string {
   // `from <Subdomain>` still parses (the validator refuses it with
   // `loom.api-from-removed`), so a source that carries it prints back unchanged.
   const from = node.source ? ` from ${node.source.$refText}` : "";
-  const head = `api ${node.name}${printWithClause(node.withClause)}${from}`;
+  const head = `api ${node.name}${printHeader(node.header)}${from}`;
   const items: string[] = [];
   if (node.urlStyle) items.push(`urlStyle: ${node.urlStyle}`);
   for (const s of node.statuses ?? []) items.push(`httpStatus ${s.error} -> ${s.code}`);
@@ -574,7 +575,7 @@ function printTestE2E(node: TestE2E): string {
 // ---------------------------------------------------------------------------
 
 function printUi(node: Ui): string {
-  return declBlock(`ui ${node.name}${printWithClause(node.withClause)}`, () => [
+  return declBlock(`ui ${node.name}${printHeader(node.header)}`, () => [
     // `framework:` is a direct property of the `ui` node, not a member, so the
     // members-only walk below dropped it — a printed ui silently lost its
     // framework and reverted to the default on re-parse (so the LSP
@@ -722,11 +723,14 @@ function printMenuLink(node: MenuLink): string {
 // ---------------------------------------------------------------------------
 
 function printBoundedContext(node: BoundedContext): string {
-  return declBlock(`context ${node.name}${printWithClause(node.withClause)}`, () =>
-    // a synthesized repository (no source text) is not part of the written model
-    node.members
-      .filter((m) => !(m.$type === "Repository" && !m.$cstNode))
-      .map((m) => printContextMember(m)),
+  return declBlock(
+    `context ${node.name}${printHeader(node.header, appliedCapabilities(node))}`,
+    () =>
+      // a synthesized repository (no source text) is not part of the written model
+      node.members
+        .filter((m) => !(m.$type === "Repository" && !m.$cstNode))
+        .filter((m) => !isAppliedCapability(m))
+        .map((m) => printContextMember(m)),
   );
 }
 
@@ -851,15 +855,40 @@ function printAggregate(node: Aggregate): string {
   // same category as `crossTenant` (participation in a compiler-owned facility).
   const audited = node.audited ? " audited" : "";
   return declBlock(
-    `${abstract}aggregate ${node.name}${ext}${persistedAs}${shape}${inheritanceUsing}${crossTenant}${audited}${printWithClause(node.withClause)}`,
-    () => node.members.map(printStructural),
+    `${abstract}aggregate ${node.name}${ext}${persistedAs}${shape}${inheritanceUsing}${crossTenant}${audited}${printHeader(node.header, appliedCapabilities(node))}`,
+    () => node.members.filter((m) => !isAppliedCapability(m)).map(printStructural),
   );
 }
 
-function printWithClause(wc: import("../generated/ast.js").WithClause | undefined): string {
-  if (!wc || (wc.calls ?? []).length === 0) return "";
-  const parts = (wc.calls ?? []).map((c) => printMacroCall(c));
-  return ` with ${parts.join(", ")}`;
+/** The canonical header: one `is` list, then one `has` list, each word once,
+ *  items in source order.  The removed `with` words print last, as written. */
+/** A capability a macro applied to its host: an `ImplementsDecl` member with no
+ *  source text (one the author wrote is the removed `implements` and prints as
+ *  written). */
+function isAppliedCapability(m: { $type: string; $cstNode?: unknown }): boolean {
+  return m.$type === "ImplementsDecl" && !m.$cstNode;
+}
+
+function appliedCapabilities(host: {
+  members: readonly { $type: string; $cstNode?: unknown }[];
+}): string[] {
+  return host.members
+    .filter(isAppliedCapability)
+    .map((m) => (m as unknown as { cap: string }).cap)
+    .filter(Boolean);
+}
+
+function printHeader(
+  header: import("../generated/ast.js").DeclHeader | undefined,
+  appliedCaps: readonly string[] = [],
+): string {
+  const items = [
+    ...wordedCalls(header).map((i) => ({ word: i.word, text: printMacroCall(i.call) })),
+    // A capability a macro applied to its host reads as one more `is` item,
+    // applied after the written ones.
+    ...appliedCaps.map((text) => ({ word: "is" as const, text })),
+  ];
+  return items.length === 0 ? "" : ` ${renderHeader(items)}`;
 }
 
 function printMacroCall(c: import("../generated/ast.js").MacroCall): string {
@@ -895,8 +924,9 @@ function printEntityPart(node: EntityPart): string {
 
 function printEventDecl(node: EventDecl): string {
   const across = node.crossTenant ? " crossTenant" : "";
-  return commaBlock(`${publishedPrefix(node)}event ${node.name}${across}`, () =>
-    node.fields.map(printProperty),
+  return commaBlock(
+    `${publishedPrefix(node)}event ${node.name}${across}${printHeader(node.header)}`,
+    () => node.fields.map(printProperty),
   );
 }
 

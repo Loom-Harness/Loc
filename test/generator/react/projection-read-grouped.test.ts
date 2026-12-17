@@ -17,7 +17,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const src = (page: string) => `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order {
         code: string
@@ -36,11 +36,11 @@ system Shop {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
-  ui WebApp with scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales]) {
     api Sales: SalesApi
     page Dash {
       route: "/dash"

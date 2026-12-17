@@ -31,7 +31,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SRC = `
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers, scaffoldPaged(of: InRegion) {
+      context Sales has scaffoldHandlers, scaffoldPaged(of: InRegion) {
         aggregate Order {
           region: string
           status: string
@@ -39,7 +39,7 @@ const SRC = `
         criterion InRegion(rgn: string) of Order = region == rgn
       }
     }
-    api SalesApi with scaffoldApi(of: Sales), scaffoldPagedApi(of: InRegion) { }
+    api SalesApi has scaffoldApi(of: Sales), scaffoldPagedApi(of: InRegion) { }
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -51,7 +51,7 @@ const SRC = `
 const EXPLICIT = `
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales has scaffoldHandlers {
         aggregate Order {
           region: string
           status: string
@@ -64,7 +64,7 @@ const EXPLICIT = `
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales) {
+    api SalesApi has scaffoldApi(of: Sales) {
       route GET "/orders/projections/in_region" send Sales.ListOrderByInRegionQuery
     }
     storage pg { type: postgres }
@@ -167,7 +167,7 @@ const RETRIEVAL_SRC = (platform: string, ctxMacro: string, apiMacro: string, bod
       oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
     }
     subdomain Sales {
-      context Sales with scaffoldHandlers${ctxMacro.replace(/^ with /, ", ")} {
+      context Sales has scaffoldHandlers${ctxMacro.replace(/^ with /, ", ")} {
         aggregate Order {
           region: string
           rank: int
@@ -178,7 +178,7 @@ const RETRIEVAL_SRC = (platform: string, ctxMacro: string, apiMacro: string, bod
         ${body}
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)${apiMacro.replace(/^ with /, ", ")} { }
+    api SalesApi has scaffoldApi(of: Sales)${apiMacro.replace(/^ with /, ", ")} { }
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001, auth: required }
@@ -187,8 +187,8 @@ const RETRIEVAL_SRC = (platform: string, ctxMacro: string, apiMacro: string, bod
 const MACRO_FORM = (platform: string): string =>
   RETRIEVAL_SRC(
     platform,
-    " with scaffoldPaged(of: TopInRegion, requires: Staff)",
-    " with scaffoldPagedApi(of: TopInRegion)",
+    " has scaffoldPaged(of: TopInRegion, requires: Staff)",
+    " has scaffoldPagedApi(of: TopInRegion)",
   );
 const HAND_FORM = (platform: string): string =>
   RETRIEVAL_SRC(
@@ -202,8 +202,8 @@ const HAND_FORM = (platform: string): string =>
           return r
         }`,
   ).replace(
-    "api SalesApi with scaffoldApi(of: Sales) { }",
-    'api SalesApi with scaffoldApi(of: Sales) { route GET "/orders/projections/top_in_region" send Sales.ListOrderByTopInRegionQuery }',
+    "api SalesApi has scaffoldApi(of: Sales) { }",
+    'api SalesApi has scaffoldApi(of: Sales) { route GET "/orders/projections/top_in_region" send Sales.ListOrderByTopInRegionQuery }',
   );
 
 const BACKENDS = ["node", "python", "java", "dotnet", "elixir"] as const;

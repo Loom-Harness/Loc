@@ -24,10 +24,10 @@ const denySystem = (platform: string) => `
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Rel with tenantOwned, crudish { balance: int }
-        aggregate Doc shape: document, with tenantOwned, crudish { balance: int }
-        aggregate Emb shape: embedded, with tenantOwned, crudish { balance: int }
+      context C has scaffoldHandlers {
+        aggregate Rel is tenantOwned has crudish { balance: int }
+        aggregate Doc shape: document is tenantOwned, has crudish { balance: int }
+        aggregate Emb shape: embedded is tenantOwned, has crudish { balance: int }
         event EsOpened { es: Es id, balance: int }
         aggregate Es persistedAs: eventLog, crossTenant {
           balance: int
@@ -35,7 +35,7 @@ const denySystem = (platform: string) => `
           destroy { }
           apply(e: EsOpened) { balance := e.balance }
         }
-        aggregate Org with crudish { name: string }
+        aggregate Org has crudish { name: string }
         policy {
           deny write on Rel
           deny write on Doc
@@ -45,7 +45,7 @@ const denySystem = (platform: string) => `
         policy { write Org requires currentUser.isSystem }
       }
     }
-    api ShapesApi with scaffoldApi(of: S)
+    api ShapesApi has scaffoldApi(of: S)
     storage primarySql { type: postgres }
     resource shapesState { for: C, kind: state, use: primarySql }
     resource shapesLog { for: C, kind: eventLog, use: primarySql }

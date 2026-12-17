@@ -28,7 +28,7 @@ function system(opts: { auth: boolean; gate?: string }): string {
   return `
 system Acme {
 ${authBits}  subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Customer {
         name: string
         status: string
@@ -37,7 +37,7 @@ ${authBits}  subdomain Sales {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   ui SalesAdmin {
     api Sales: SalesApi
     page Detail {

@@ -21,7 +21,7 @@
 system PersistenceShapes {
 
   subdomain Ledger {
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
 
       enum AccountKind { Personal, Business }
 
@@ -35,11 +35,11 @@ system PersistenceShapes {
       }
 
       // Each concrete is its own table; both inherit owner / kind and add
-      // their own columns.  `with crudish` gives them create/update/destroy.
-      aggregate CheckingAccount extends Account inheritanceUsing: ownTable with crudish {
+      // their own columns.  `has crudish` gives them create/update/destroy.
+      aggregate CheckingAccount extends Account inheritanceUsing: ownTable has crudish {
         overdraftLimit: money check overdraftLimitCannotBeNegative: overdraftLimit >= 0
       }
-      aggregate SavingsAccount extends Account inheritanceUsing: ownTable with crudish {
+      aggregate SavingsAccount extends Account inheritanceUsing: ownTable has crudish {
         interestRate: decimal check interestRateMustBeBetweenZeroAndOne: interestRate >= 0 && interestRate <= 1
       }
 
@@ -47,7 +47,7 @@ system PersistenceShapes {
       // --- money primitive -----------------------------------------------
       // `money` is the whole field (not wrapped in a value object).
       // Arithmetic is closed: money ± money → money, money × decimal → money.
-      aggregate Invoice with crudish {
+      aggregate Invoice has crudish {
         subtotal: money
         taxRate: decimal check taxRateMustBeBetweenZeroAndOne: taxRate >= 0 && taxRate <= 1
         metadata: json                    // opaque JSON primitive
@@ -119,7 +119,7 @@ system PersistenceShapes {
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
 
-  api LedgerApi with scaffoldApi(of: Ledger)
+  api LedgerApi has scaffoldApi(of: Ledger)
   deployable api {
     platform: dotnet
     contexts: [Ledger]

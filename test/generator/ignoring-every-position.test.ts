@@ -22,8 +22,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOFT = `
 system S {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Order with softDeletable { code: string  total: int
+  subdomain D { context C has scaffoldHandlers {
+    aggregate Order is softDeletable { code: string  total: int
       operation close() { total := 0 }
     }
     criterion ByCode(c: string) of Order = this.code == c
@@ -50,7 +50,7 @@ system S {
       if let k = j { k.close() }
     } }
   }}
-  api SApi with scaffoldApi(of: D) {
+  api SApi has scaffoldApi(of: D) {
     route GET "/orders/any" -> C.ListAny
     route GET "/orders/plain" -> C.ListPlain
     route GET "/orders/page-any" -> C.PageAny
@@ -125,8 +125,8 @@ describe("node — a widened list read runs its own retrieval", () => {
 
   it("MikroORM on an embedded root switches the filter off on the widened retrieval only", async () => {
     const embedded = SOFT.replace(
-      "aggregate Order with softDeletable { code: string  total: int",
-      "aggregate Order shape: embedded with softDeletable { code: string  total: int\n      contains lines: Line[]\n      entity Line { sku: string }",
+      "aggregate Order is softDeletable { code: string  total: int",
+      "aggregate Order shape: embedded is softDeletable { code: string  total: int\n      contains lines: Line[]\n      entity Line { sku: string }",
     );
     expect(embedded).not.toBe(SOFT);
     const repo = file(
@@ -161,10 +161,10 @@ system T {
   }
   tenancy by user.tenantId of Organization
   subdomain D {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Organization { name: string }
       policy { read Organization requires true }
-      aggregate Order with tenantOwned, softDeletable { code: string  total: int
+      aggregate Order is tenantOwned, softDeletable { code: string  total: int
         operation close() requires true { total := 0 }
       }
       policy { read Order requires true }
@@ -191,7 +191,7 @@ system T {
   }
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
-  api CApi with scaffoldApi(of: D) {
+  api CApi has scaffoldApi(of: D) {
     route GET "/orders/any" -> C.AnyCode
     route GET "/orders/scoped" -> C.ScopedCode
     route GET "/orders/mine" -> C.MyFirst
@@ -215,15 +215,15 @@ describe("python — a widened currentUser criterion read reads the ambient prin
 const INTEGRATION = `
 system Shop {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-  subdomain Sales { context Ordering with scaffoldHandlers {
-    aggregate Order with softDeletable { code: string  qty: int }
+  subdomain Sales { context Ordering has scaffoldHandlers {
+    aggregate Order is softDeletable { code: string  qty: int }
     test "reads back a soft-deleted order" {
       let o = Order.create(code: "abc", qty: 2, isDeleted: true)
       let found = Order.find(o.id) ignoring softDeletable
       expect(found.qty).toBe(2)
     }
   } }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
@@ -272,10 +272,10 @@ describe("context integration test — `Agg.find(id) ignoring …` reads through
 const SERVICE = `
 system S {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-  subdomain D { context C with scaffoldHandlers {
+  subdomain D { context C has scaffoldHandlers {
     criterion Big(min: int) of Order = this.total > min
     retrieval Recent() of Order { where this.total > 0 }
-    aggregate Order with crudish, softDeletable { total: int }
+    aggregate Order is softDeletable has crudish { total: int }
     domainService Q {
       operation viaLet(min: int): int {
         let xs = Order.all(Big(min)) ignoring softDeletable

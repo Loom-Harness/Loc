@@ -27,4 +27,8 @@ export const messages = {
     "A workflow is event-sourced with `persistedAs: eventLog` (as an aggregate is), not `eventSourced`.",
   "loom.removed-retrieval-where-colon": () =>
     "A retrieval's `where` takes no colon: write `where <expr>`, not `where: <expr>`.",
+  "loom.removed-with-header": () =>
+    "A declaration header has no `with`: name capabilities after `is` and macros after `has`, e.g. `aggregate Note is tenantOwned has crudish { … }`. An event's header takes `is` items only.",
+  "loom.removed-implements": (p: { cap: unknown }) =>
+    `\`implements\` is removed: write \`is ${p.cap}\` in the declaration header (\`aggregate Order is ${p.cap} { … }\`).`,
 } as const satisfies Record<string, MessageEntry>;

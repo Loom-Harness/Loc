@@ -7,10 +7,10 @@
 // schema-qualified — java tables live in per-module schemas).
 system Seeding {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
       enum Tier { Free, Pro }
 
-      aggregate Widget with crudish {
+      aggregate Widget has crudish {
         name: string
         size: int
         tier: Tier
@@ -18,7 +18,7 @@ system Seeding {
         derived display: string = name
       }
 
-      aggregate Gadget with crudish {
+      aggregate Gadget has crudish {
         widgetId: Widget id
         label: string
       }
@@ -38,7 +38,7 @@ system Seeding {
     }
   }
 
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has scaffoldApi(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
 

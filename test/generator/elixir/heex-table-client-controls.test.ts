@@ -31,7 +31,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const CLIENT_SRC = `
 system Sales {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Order shape: document {
         code: string
         total: money
@@ -39,8 +39,8 @@ system Sales {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: M)
-  ui SalesUi with scaffold(subdomains: [M]) { }
+  api SalesApi has scaffoldApi(of: M)
+  ui SalesUi has scaffold(subdomains: [M]) { }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {
@@ -59,7 +59,7 @@ system Sales {
 const FILTER_SRC = `
 system Shop {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Product shape: document {
         sku: string
         name: string
@@ -67,7 +67,7 @@ system Shop {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: M)
+  api ShopApi has scaffoldApi(of: M)
   ui ShopUi {
     // The of: read binds through this handle. Without it the read names
     // nothing, and loom.ui-read-unresolved refuses the model — before that
@@ -104,15 +104,15 @@ system Shop {
 const SERVER_SRC = `
 system Depot {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Crate {
         code: string
         derived display: string = code
       }
     }
   }
-  api DepotApi with scaffoldApi(of: M)
-  ui DepotUi with scaffold(subdomains: [M]) { }
+  api DepotApi has scaffoldApi(of: M)
+  ui DepotUi has scaffold(subdomains: [M]) { }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {

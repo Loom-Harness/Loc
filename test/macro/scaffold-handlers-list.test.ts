@@ -14,7 +14,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Order { status: string  operation cancel() { status := "cancelled" } }
         event Posted { ledger: Ledger id  amount: int }
         aggregate Ledger persistedAs: eventLog {
@@ -24,7 +24,7 @@ const SRC = `
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }

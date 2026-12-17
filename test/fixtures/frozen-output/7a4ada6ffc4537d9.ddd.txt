@@ -3,8 +3,8 @@
 system SimpleAuth {
   user { id: guid  role: string }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket has crudish {
         subject: string
         open: bool
         operation close() {
@@ -51,7 +51,7 @@ system SimpleAuth {
         }
         create(body: string) { body := body }
       }
-      aggregate Note with crudish(requires: AgentOnly) {
+      aggregate Note has crudish(requires: AgentOnly) {
         text: string
       }
 
@@ -73,7 +73,7 @@ system SimpleAuth {
       // after the SCOPED load, so a missing id and a row outside the read
       // scope (soft-deleted) answer 404 before it; a visible row answers its
       // 403.  No harness principal is an auditor.
-      aggregate Vault with crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Vault is softDeletable has crudish(updateOnly: true), softDelete {
         label: string
         secret: string mask unless currentUser.role == "auditor"
         create(label: string, secret: string) {
@@ -85,7 +85,7 @@ system SimpleAuth {
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable d {
     platform: python
     contexts: [Tickets]

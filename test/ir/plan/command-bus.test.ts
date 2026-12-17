@@ -11,7 +11,7 @@ const base = (extra: string): string => `
 system Shop {
   subdomain Sales {
     context Ordering {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         carrier: string?
         operation ship(c: string) { carrier := c }
       }

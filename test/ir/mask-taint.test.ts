@@ -20,8 +20,8 @@ const sys = (members: string, extra = "") => `system S {
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
-    context C with scaffoldHandlers {
-      aggregate P with crudish {
+    context C has scaffoldHandlers {
+      aggregate P has crudish {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
         ssn: string mask unless currentUser.role == "hr"
@@ -226,8 +226,8 @@ describe("visibility taint — write sinks", () => {
 
 const sinkSys = (aggBody: string, ctxExtra = "") => `system S {
   user { id: string  role: string }
-  subdomain M { context C with scaffoldHandlers {
-    aggregate P with crudish {
+  subdomain M { context C has scaffoldHandlers {
+    aggregate P has crudish {
       name: string
       ssn: string mask unless currentUser.role == "hr"
       ${aggBody}
@@ -277,15 +277,15 @@ describe("visibility taint — log, event and uniqueness sinks", () => {
     const sys = (bound: boolean) => `
 system S {
   user { id: string  role: string }
-  subdomain M { context C with scaffoldHandlers {
-    aggregate P with crudish {
+  subdomain M { context C has scaffoldHandlers {
+    aggregate P has crudish {
       name: string
       operation ping(ssn: string) { emit Pinged { p: id, ssn: ssn } }
     }
     event Pinged { p: P id  ssn: string mask unless currentUser.role == "hr" }
     channel Out { carries: Pinged  delivery: queue  retention: work }
   } }
-  api A with scaffoldApi(of: M)
+  api A has scaffoldApi(of: M)
   storage pg { type: postgres }
   storage bus { type: kafka }
   resource st { for: C, kind: state, use: pg }
@@ -299,8 +299,8 @@ system S {
   it("a unique key over a masked field is refused unless the create requires the mask", async () => {
     expect(await codes(sinkSys("unique (ssn)"))).toContain("loom.field-mask-unique-oracle");
     const gated = sinkSys("unique (ssn)").replace(
-      "aggregate P with crudish {",
-      'aggregate P with crudish(updateOnly: true) {\n      create(name: string, ssn: string) { requires currentUser.role == "hr"  name := name  ssn := ssn }',
+      "aggregate P has crudish {",
+      'aggregate P has crudish(updateOnly: true) {\n      create(name: string, ssn: string) { requires currentUser.role == "hr"  name := name  ssn := ssn }',
     );
     expect(await codes(gated)).not.toContain("loom.field-mask-unique-oracle");
   });
@@ -310,8 +310,8 @@ system S {
 // on the aggregate it belongs to.
 const partSys = (partBody: string, aggBody = "", ctxExtra = "") => `system S {
   user { id: string  role: string }
-  subdomain M { context C with scaffoldHandlers {
-    aggregate T with crudish {
+  subdomain M { context C has scaffoldHandlers {
+    aggregate T has crudish {
       subject: string
       contains comments: Comment[]
       entity Comment {

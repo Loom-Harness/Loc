@@ -2,9 +2,9 @@
 system Catalog {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
   subdomain Core {
-    context Shop with scaffoldHandlers, scaffoldPaged(of: Normal) {
+    context Shop has scaffoldHandlers, scaffoldPaged(of: Normal) {
       criterion BigOrders() of Order = this.total > 0
-      aggregate Order with softDeletable {
+      aggregate Order is softDeletable {
         customerId: string
         total: int
       }
@@ -35,7 +35,7 @@ system Catalog {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Core), scaffoldPagedApi(of: Normal)
+  api CatalogApi has scaffoldApi(of: Core), scaffoldPagedApi(of: Normal)
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg }
   deployable api {

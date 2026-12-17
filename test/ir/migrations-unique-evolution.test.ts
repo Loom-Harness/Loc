@@ -31,7 +31,7 @@ function src(softDelete: boolean, migration = ""): string {
 system Bank {
   subdomain Banking {
     context Accounts {
-      aggregate Account${softDelete ? " with softDeletable" : ""} {
+      aggregate Account${softDelete ? " is softDeletable" : ""} {
         number: string
         holder: string
         unique (number)

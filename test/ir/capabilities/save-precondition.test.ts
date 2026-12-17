@@ -43,7 +43,7 @@ const model = (
 system S {
   ${CAPABILITY}
   subdomain Shop {
-    context Sales${opts.with ? ` with ${opts.with}` : ""} {
+    context Sales${opts.with ? ` is ${opts.with}` : ""} {
       enum Status { Draft, Submitted }
       error AlreadySubmitted { }
       ${opts.ctxExtra ?? ""}
@@ -286,7 +286,7 @@ system S {
     lockVersion: int token = 0
     precondition onUpdate persisted.lockVersion == lockVersion
   }
-  subdomain D { context Ledger with guarded {
+  subdomain D { context Ledger is guarded {
     event Opened { account: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
       owner: string

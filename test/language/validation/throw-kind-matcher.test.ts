@@ -44,7 +44,7 @@ const system = (opts: {
 }): string => `
   system Probe {
     subdomain Ops {
-      context Work with scaffoldHandlers {
+      context Work has scaffoldHandlers {
         enum WorkStatus { Draft, InProgress, Completed }
 
         aggregate WorkOrder {
@@ -94,7 +94,7 @@ ${opts.e2eTest}
     : ""
 }
 
-    api WorkApi with scaffoldApi(of: Ops)
+    api WorkApi has scaffoldApi(of: Ops)
     storage primary { type: postgres }
     resource workState { for: Work, kind: state, use: primary }
 

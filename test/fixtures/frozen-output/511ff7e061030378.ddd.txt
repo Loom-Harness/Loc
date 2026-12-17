@@ -1,7 +1,7 @@
 
     system S {
       subdomain Core {
-        context Shop with scaffoldHandlers {
+        context Shop has scaffoldHandlers {
           aggregate Cart shape: document {
             note: string
             contains coupon: Coupon?
@@ -12,7 +12,7 @@
           }
         }
       }
-      api ShopApi with scaffoldApi(of: Core)
+      api ShopApi has scaffoldApi(of: Core)
       storage pg { type: postgres }
       resource shopState { for: Shop, kind: state, use: pg }
       deployable api { platform: python contexts: [Shop] dataSources: [shopState] serves: ShopApi port: 3000 }

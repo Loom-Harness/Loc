@@ -30,7 +30,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string, matcher: string, named = false) => `
 system Probe {
   subdomain Ops {
-    context Work with scaffoldHandlers {
+    context Work has scaffoldHandlers {
       enum WorkStatus { Draft, InProgress, Completed }
 
       aggregate WorkOrder {
@@ -57,7 +57,7 @@ system Probe {
     }
   }
 
-  api WorkApi with scaffoldApi(of: Ops)
+  api WorkApi has scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
 

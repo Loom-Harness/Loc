@@ -405,7 +405,7 @@ export async function generateBackendFiles(
     (whole, name: string, calls?: string) =>
       calls && /\bscaffoldHandlers\b/.test(calls)
         ? whole
-        : `context ${name} with scaffoldHandlers${calls ? `, ${calls.trim()}` : ""} {`,
+        : `context ${name} has scaffoldHandlers${calls ? `, ${calls.trim()}` : ""} {`,
   );
   const eventLog = /persistedAs:\s*eventLog/.test(contexts);
   const resources = names.flatMap((c) => [
@@ -419,7 +419,7 @@ export async function generateBackendFiles(
     "  subdomain Fixture {",
     contexts,
     "  }",
-    "  api FixtureApi with scaffoldApi(of: Fixture)",
+    "  api FixtureApi has scaffoldApi(of: Fixture)",
     "  storage pg { type: postgres }",
     ...resources,
     "  deployable app {",

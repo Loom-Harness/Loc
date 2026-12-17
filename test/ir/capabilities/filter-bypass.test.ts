@@ -34,9 +34,9 @@ function findInModel(
 const LOWER_SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-    subdomain D { context C with scaffoldHandlers {
+    subdomain D { context C has scaffoldHandlers {
       criterion BigOrders() of Order = this.total > 0
-      aggregate Order with softDeletable { total: int }
+      aggregate Order is softDeletable { total: int }
       criterion OrdersRecent of Order = this.total > 0
       criterion AllRows of Order = this.total >= 0
       workflow Sweep {
@@ -101,7 +101,7 @@ async function bypassDiags(source: string): Promise<{ code: string; message: str
 }
 
 const deployable = (platform: string) => `
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 8081 }
@@ -115,8 +115,8 @@ const systemWith = (ctxBody: string, platform = "dotnet") => `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     capability auditable { createdAt: datetime  stamp onCreate { createdAt := now() } }
-    subdomain D { context C with scaffoldHandlers {
-      aggregate Order with softDeletable, auditable { total: int }
+    subdomain D { context C has scaffoldHandlers {
+      aggregate Order is softDeletable, auditable { total: int }
       ${ctxBody}
     }}
     ${deployable(platform)}
@@ -293,8 +293,8 @@ describe("projection `ignoring` filter-bypass", () => {
   const PROJ_SRC = `
     system S {
       capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-      subdomain D { context C with scaffoldHandlers {
-        aggregate Order with softDeletable { status: string }
+      subdomain D { context C has scaffoldHandlers {
+        aggregate Order is softDeletable { status: string }
         projection AllOrders { status: string  from Order as o ignoring softDeletable select status = o.status }
         projection PurgedOrders { status: string  from Order as o ignoring * select status = o.status }
         projection LiveOrders { status: string  from Order as o where o.status == "open" select status = o.status }
@@ -321,8 +321,8 @@ describe("projection `ignoring` filter-bypass", () => {
     system S {
       capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
       capability auditable { createdAt: datetime  stamp onCreate { createdAt := now() } }
-      subdomain D { context C with scaffoldHandlers {
-        aggregate Order with softDeletable, auditable { status: string }
+      subdomain D { context C has scaffoldHandlers {
+        aggregate Order is softDeletable, auditable { status: string }
         ${projBody}
       }}
       ${deployable(platform)}

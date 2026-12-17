@@ -67,7 +67,7 @@ describe("top-level subdomain composition", () => {
       "sales.ddd": `
         subdomain Sales {
           context Sales {
-            aggregate Customer with crudish {
+            aggregate Customer has crudish {
               name: string
               invariant name.length > 0
               derived display: string = name
@@ -81,7 +81,7 @@ describe("top-level subdomain composition", () => {
         subdomain People {
           context People {
             enum EmployeeStatus { Active, Terminated }
-            aggregate Employee with crudish {
+            aggregate Employee has crudish {
               name: string
               status: EmployeeStatus = Active
               invariant name.length > 0
@@ -132,7 +132,7 @@ describe("top-level subdomain composition", () => {
       "domain.ddd": `
         subdomain Sales {
           context Sales {
-            aggregate Customer with crudish {
+            aggregate Customer has crudish {
               name: string
               invariant name.length > 0
               derived display: string = name
@@ -208,7 +208,7 @@ describe("top-level subdomain composition", () => {
       "sales.ddd": `
         subdomain Sales {
           context Sales {
-            aggregate Customer with crudish { name: string  derived display: string = name }
+            aggregate Customer has crudish { name: string  derived display: string = name }
           }
         }
       `,

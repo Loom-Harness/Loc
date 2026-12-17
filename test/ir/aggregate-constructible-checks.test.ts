@@ -37,11 +37,11 @@ async function flagged(members: string): Promise<string[]> {
 
 describe("loom.aggregate-not-constructible", () => {
   it("flags the aggregate nothing can create, and not the one beside it", async () => {
-    // The `with crudish` sibling is the control: a gate that flagged both
+    // The `has crudish` sibling is the control: a gate that flagged both
     // would be "this model has aggregates", not a construction-path check.
     expect(
       await flagged(`
-    aggregate Claim with crudish { reference: string }
+    aggregate Claim has crudish { reference: string }
     aggregate Policy { code: string }
    `),
     ).toEqual(["Policy"]);
@@ -81,7 +81,7 @@ describe("loom.aggregate-not-constructible", () => {
     // here.  This is why the predicate rides `walk.ts`.
     expect(
       await flagged(`
-    aggregate Claim with crudish { reference: string  code: string }
+    aggregate Claim has crudish { reference: string  code: string }
     criterion Open of Claim = code == "open"
     aggregate Policy { code: string }
     workflow issue {
@@ -131,7 +131,7 @@ describe("loom.aggregate-not-constructible", () => {
     expect(
       await flagged(`
     aggregate Vehicle inheritanceUsing: sharedTable { vin: string }
-    aggregate Car extends Vehicle with crudish { doors: int }`),
+    aggregate Car extends Vehicle has crudish { doors: int }`),
     ).toEqual([]);
   });
 
@@ -142,7 +142,7 @@ describe("loom.aggregate-not-constructible", () => {
     expect(
       await flagged(`
     abstract aggregate Party inheritanceUsing: sharedTable { label: string }
-    aggregate Person extends Party with crudish { name: string }
+    aggregate Person extends Party has crudish { name: string }
     aggregate Ghost extends Party { spooky: bool }`),
     ).toEqual(["Ghost"]);
   });

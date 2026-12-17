@@ -22,19 +22,19 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // a childless base serves no read.
 
 const CHILD = `
-      aggregate Lathe extends Asset with crudish { spindles: int }
+      aggregate Lathe extends Asset has crudish { spindles: int }
      `;
 
 function src(platform: string, withChild: boolean): string {
   return `
 system Plant {
   subdomain Shop {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       abstract aggregate Asset inheritanceUsing: sharedTable { label: string }${withChild ? CHILD : ""}
-      aggregate Note with crudish { text: string }
+      aggregate Note has crudish { text: string }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable d {

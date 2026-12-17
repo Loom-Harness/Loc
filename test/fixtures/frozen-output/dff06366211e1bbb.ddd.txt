@@ -21,14 +21,14 @@
 // transaction.
 system WorkflowExpectedFailure {
   subdomain Banking {
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       error Insufficient { needed: int }
       error PaymentDeclined { available: int }
       error NegativeDeposit { amount: int }
       payload Receipt { left: int }
       event Attempted { account: Account id, amt: int }
 
-      aggregate Account with crudish {
+      aggregate Account has crudish {
         owner: string
         balance: int
         operation withdraw(amt: int): int or Insufficient {
@@ -40,7 +40,7 @@ system WorkflowExpectedFailure {
         }
       }
 
-      aggregate Wallet audited with crudish {
+      aggregate Wallet audited has crudish {
         funds: int
         operation deposit(amt: int): int or NegativeDeposit {
           if amt < 0 {
@@ -51,7 +51,7 @@ system WorkflowExpectedFailure {
         }
       }
 
-      aggregate Note with crudish { text: string }
+      aggregate Note has crudish { text: string }
 
       workflow Pay transactional {
         create(account: Account id, amt: int): Receipt or PaymentDeclined {
@@ -117,7 +117,7 @@ system WorkflowExpectedFailure {
       }
     }
   }
-  api BankApi with scaffoldApi(of: Banking) {
+  api BankApi has scaffoldApi(of: Banking) {
     httpStatus PaymentDeclined -> 409
     httpStatus Insufficient -> 409
     httpStatus NegativeDeposit -> 409

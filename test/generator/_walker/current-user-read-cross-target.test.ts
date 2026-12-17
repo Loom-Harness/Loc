@@ -20,7 +20,7 @@ const source = (framework: string) => `
 system Cu {
   user { id: string  role: string }
   subdomain S { context C {
-    aggregate Note with crudish { body: string }
+    aggregate Note has crudish { body: string }
     policy { read Note requires true }
   } }
   ui Web {

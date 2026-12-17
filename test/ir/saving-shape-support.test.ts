@@ -54,7 +54,7 @@ describe("saving-shape capability validation", () => {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish { total: int }
+      aggregate Cart shape: document has crudish { total: int }
     }
   }
   storage pg { type: postgres }
@@ -89,7 +89,7 @@ describe("vanilla shape: document scalar find/op scope (DEBT-07)", () => {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document has crudish {
         reference: string
       }
       criterion CartsByReference(reference: string) of Cart = this.reference == reference
@@ -109,7 +109,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document has crudish {
         total: int
         operation bump() { total := total + 1 }
       }
@@ -130,7 +130,7 @@ system Shop {
   subdomain Sales {
     context Shop {
       error TooMany { message: string }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document has crudish {
         total: int
         operation bump(): Cart or TooMany {
           precondition total < 10
@@ -154,7 +154,7 @@ system Shop {
   subdomain Sales {
     context Shop {
       valueObject Cost { amount: int  currency: string }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document has crudish {
         price: Cost
         total: int
         function affordable(): bool = price.amount < 100
@@ -180,7 +180,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Order shape: document with crudish {
+      aggregate Order shape: document has crudish {
         reference: string
         contains lines: OrderLine[]
         entity OrderLine { sku: string  qty: int }
@@ -204,7 +204,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document has crudish {
         total: int
         operation bump() audited { total := total + 1 }
       }
@@ -227,7 +227,7 @@ system Shop {
   subdomain Sales {
     context Shop {
       error TooMany { }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document has crudish {
         total: int
         operation bump(): Cart or TooMany audited {
           precondition total < 10
@@ -256,7 +256,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Order shape: document with crudish {
+      aggregate Order shape: document has crudish {
         total: int
         tags: string[]
         contains lines: OrderLine[]
@@ -289,8 +289,8 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Tag shape: relational with crudish { label: string }
-      aggregate Order shape: document with crudish {
+      aggregate Tag shape: relational has crudish { label: string }
+      aggregate Order shape: document has crudish {
         total: int
         tagIds: Tag id[]
         operation count() { total := tagIds.count }
@@ -320,7 +320,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document has crudish {
         total: int
         derived doubled: int = total * 2
         operation sync() { total := doubled }
@@ -341,7 +341,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document has crudish {
         reference: string
       }
       criterion CartsByRef(reference: string) of Cart = this.reference == reference
@@ -362,7 +362,7 @@ system Shop {
   subdomain Sales {
     context Shop {
       error NotFound { }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document has crudish {
         reference: string
       }
       criterion CartsByRef(reference: string) of Cart = this.reference == reference
@@ -382,7 +382,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish { reference: string }
+      aggregate Cart shape: document has crudish { reference: string }
     }
   }
   storage pg { type: postgres }
@@ -405,7 +405,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document has crudish {
         qty: int
         unitPrice: int
 ${body}
@@ -444,7 +444,7 @@ system Shop {
         currency: string
         function caption(): string = currency
       }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart shape: document has crudish {
         qty: int
         price: Cost
         derived tag: string = price.caption()

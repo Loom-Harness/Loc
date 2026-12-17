@@ -6,13 +6,13 @@ system SvelteShop {
     }
 
     subdomain Sales {
-        context Orders with scaffoldHandlers {
+        context Orders has scaffoldHandlers {
 
             enum OrderStatus { Draft, Confirmed, Cancelled }
 
             valueObject ContactTag { label: string  weight: int }
 
-            aggregate Customer with crudish {
+            aggregate Customer has crudish {
                 name: string
                 email: string check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
                 // The MONEY-PRIMITIVE form witness (M-T1.23 / audit F18).
@@ -84,12 +84,12 @@ system SvelteShop {
         }
     }
 
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
 
     storage primarySql { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primarySql }
 
-    ui WebApp with scaffold(subdomains: [Sales]) {
+    ui WebApp has scaffold(subdomains: [Sales]) {
         framework: svelte
         api Sales: SalesApi
         channel Live: Orders.Lifecycle

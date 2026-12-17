@@ -1,9 +1,9 @@
 
 system Storefront {
   user { id: string  role: string }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       aggregate Product {
         name: string
         active: bool

@@ -23,7 +23,7 @@ system Acme {
   tenancy by user.tenantId of Organization
   subdomain Sales {
     context Orders {
-      aggregate Order with tenantOwned, crudish {
+      aggregate Order is tenantOwned has crudish {
         status: string
         operation place() {
           status := "Placed"
@@ -38,13 +38,13 @@ system Acme {
       }
     }
     context Accounts {
-      aggregate Organization with crudish { name: string }
+      aggregate Organization has crudish { name: string }
       policy { write Organization requires currentUser.permissions.contains("tenants.found") }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with tenantOwned, crudish {
+      aggregate Shipment is tenantOwned has crudish {
         orderRef: Orders.Order id
         status: string
         operation dispatch() {
@@ -78,7 +78,7 @@ const authless = (platform: string): string =>
   fixture(platform, false)
     .replace("  user { id: guid  tenantId: string  permissions: string[] }\n", "")
     .replace("  tenancy by user.tenantId of Organization\n", "")
-    .replaceAll("with tenantOwned, crudish", "with crudish")
+    .replaceAll("is tenantOwned has crudish", "has crudish")
     .replace("          requires currentUser.isSystem\n", "")
     .replace(
       '      policy { write Organization requires currentUser.permissions.contains("tenants.found") }\n',

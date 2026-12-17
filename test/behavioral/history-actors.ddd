@@ -21,22 +21,21 @@ system HistoryActors {
 
   subdomain Core {
     sensitivity { pii }
-    context People with scaffoldHandlers {
-      aggregate Org {
+    context People has scaffoldHandlers {
+      aggregate Org is tenantRegistry {
         name: string
-        implements tenantRegistry
         create(name: string) { name := name }
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) {
+      aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) {
         operation rename(to: string) {
           requires currentUser.role == "admin"
           name := to
         }
       }
-      aggregate Account audited with tenantOwned, crudish { label: string }
-      aggregate AccessRecord with tenantOwned, accessRecord { }
+      aggregate Account audited is tenantOwned has crudish { label: string }
+      aggregate AccessRecord is tenantOwned, accessRecord { }
 
 
       seed default raw {
@@ -61,7 +60,7 @@ system HistoryActors {
       }
     }
   }
-  api PeopleApi with scaffoldApi(of: Core)
+  api PeopleApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {

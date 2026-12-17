@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       aggregate Order shape: document {
         code: string
         status: string
@@ -22,7 +22,7 @@ system Shop {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has scaffoldApi(of: Sales) {
     route POST "/orders/{orderId}/cancellations" -> Ordering.RequestCancellation
   }
   storage pg { type: postgres }

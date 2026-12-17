@@ -1,7 +1,7 @@
 // Origin spine — Phase 0 of https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/source-map-debug-kickoff.md.  Asserts
 // every listed structural IR node carries a real `.ddd` source span at
 // lowering, that scaffolded (macro-synthesized) pages carry a macro chain
-// pointing at the `with scaffold(...)` call site, that the origin survives
+// pointing at the `has scaffold(...)` call site, that the origin survives
 // enrichment, and that `resolveToSource` walks the chain correctly.
 
 import { describe, expect, it } from "vitest";
@@ -296,7 +296,7 @@ describe("origin spine — macro-synthesized pages", () => {
       }
       deployable Api { platform: node  contexts: [Orders]   serves: none
 }
-      ui App with scaffold(subdomains: [Sales]) { }
+      ui App has scaffold(subdomains: [Sales]) { }
     }
   `;
 

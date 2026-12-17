@@ -1,9 +1,9 @@
 
 system S {
   subdomain O {
-    context O with scaffoldHandlers {
+    context O has scaffoldHandlers {
       error NotFound { resource: string }
-      aggregate Note shape: document with crudish {
+      aggregate Note shape: document has crudish {
         title: string
         count: int
         // Guarded NAMED (mutating scalar) op.
@@ -24,7 +24,7 @@ system S {
       }
     }
   }
-  api A with scaffoldApi(of: O)
+  api A has scaffoldApi(of: O)
   storage pg { type: postgres }
   resource st { for: O, kind: state, use: pg }
   deployable api {

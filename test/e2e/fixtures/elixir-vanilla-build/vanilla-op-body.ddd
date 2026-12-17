@@ -8,7 +8,7 @@
 // `mix compile --warnings-as-errors` against plain Ecto.
 system Inventory {
   subdomain Ops {
-    context Stock with scaffoldHandlers {
+    context Stock has scaffoldHandlers {
       aggregate Item {
         sku: string
         quantity: int
@@ -29,7 +29,7 @@ system Inventory {
       }
     }
   }
-  api InventoryApi with scaffoldApi(of: Ops)
+  api InventoryApi has scaffoldApi(of: Ops)
   storage pg { type: postgres }
   resource itemState { for: Stock, kind: state, use: pg }
   deployable api {

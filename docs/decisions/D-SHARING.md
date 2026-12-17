@@ -24,7 +24,7 @@ already renders.
    | Source | Term |
    |---|---|
    | capability filters, author `filter`s | **Base** |
-   | `with tenantOwned` (or the registry self-scope) | **Floor**: rows of the operating org |
+   | `is tenantOwned` (or the registry self-scope) | **Floor**: rows of the operating org |
    | `allow [write] <level> on X [as x] [when …] [where …]` | **Reach**: the union of the levels whose `when` admits the caller; `own` narrows to "rows I created" (needs `auditable`'s `createdBy`), `where` to the rows its predicate admits. No level rule → `local`; once level rules exist, a caller no `when` admits reaches nothing |
    | `allow [write] on X as x where <row predicate>` | **Shares**: rows shown whatever the reach, each through a share record (point 8) |
    | `allow crossTenant [read\|write] on X as x where <row predicate>` | **CrossTenantRules**: rows outside the floor, through the reach, each alternative tied to the caller's tenancy data |
@@ -63,7 +63,7 @@ already renders.
    read of the target yields nothing, like any read of an invisible row.
 
 5. **`shareable` is a marker macro that emits plain Loom beside its host.**
-   `with shareable` on aggregate `X` tags `X` and emits (`src/macros/stdlib/shareable/`) an ordinary share aggregate (`XShare`), two policy
+   `has shareable` on aggregate `X` tags `X` and emits (`src/macros/stdlib/shareable/`) an ordinary share aggregate (`XShare`), two policy
    functions (`XGranteeIsMe`, `XSharedWithMe`) and two rules (grantees read the
    shares addressed to them; `X` is readable where `XSharedWithMe`) — `unfold` ejects editable source; nothing is hidden machinery.
    Every emitted name carries `X`, so two shareable aggregates never collide; the
@@ -121,13 +121,13 @@ already renders.
 
 ```ddd
 context Catalog {
-  aggregate Category with tenantOwned, shareable { name: string }
-  aggregate Product with tenantOwned { name: string  category: Category id }
-  aggregate Note with tenantOwned, auditable { body: string }
+  aggregate Category is tenantOwned has shareable { name: string }
+  aggregate Product is tenantOwned { name: string  category: Category id }
+  aggregate Note is tenantOwned, auditable { body: string }
 
-  // what `with shareable` on Category unfolds to (`ShareGranteeKind` is the
+  // what `has shareable` on Category unfolds to (`ShareGranteeKind` is the
   // stdlib's `enum ShareGranteeKind { Org, User }`):
-  aggregate CategoryShare with tenantOwned {
+  aggregate CategoryShare is tenantOwned {
     category: Category id
     granteeKind: ShareGranteeKind
     org: Organization id?

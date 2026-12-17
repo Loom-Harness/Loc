@@ -600,7 +600,7 @@ carrying `crudish`, there is another route: the synthesised generic
 `update(...)`, which assigns every writable update field.
 
 ```ddd
-aggregate Claim with crudish {
+aggregate Claim has crudish {
   status: ClaimStatus                    // ← editable by default
   operation approve() {
     requires currentUser.permissions.contains(permissions.claimsApprove)
@@ -613,7 +613,7 @@ aggregate Claim with crudish {
 `POST /claims/{id}/approve` is gated.  `POST /claims/{id}/update
 {"status":"Approved"}` reaches the same column at whatever gate the *update*
 carries, skipping the `requires` **and** the `precondition` — a state-machine
-bypass, not only an authorization one.  `with crudish(requires: <Policy>)` does
+bypass, not only an authorization one.  `has crudish(requires: <Policy>)` does
 not close it either: that gate is per-member and identical across
 create/update/destroy, while the update still writes every field.
 
@@ -836,7 +836,7 @@ await repo.delete(Ids.ShipmentId(id));
 **When the body comes from a macro**, that gate statement is not yours to write
 — and neither `create` nor `destroy` has a header `requires` clause to fall back
 on.  Hand the macro a named policy instead:
-`with crudish(requires: <Policy>)` splices `requires <Policy>()` first in each
+`has crudish(requires: <Policy>)` splices `requires <Policy>()` first in each
 emitted `create` / `update` / `destroy` body, and `softDelete` /
 `softDeleteByDefault` take the same parameter.  Nothing is inherited — the rule
 stays visible at the `with` call site.  See
@@ -1065,7 +1065,7 @@ language reference ([§17](language-reference/17-auth.md#row-rules-when-and-own)
 
 ### Sharing — `shareable`
 
-`with shareable` on a `tenantOwned` aggregate shares individual rows beyond their
+`has shareable` on a `tenantOwned` aggregate shares individual rows beyond their
 org. `shareable` is a marker macro that emits plain Loom beside X
 ([capability vs macro](capabilities.md#relationship-to-macros)) — a `<X>Share` aggregate (grantee by kind: an
 org or one user; a `write` flag; `revoke()`),
@@ -1074,7 +1074,7 @@ policy functions and the row rules that open X to its grantees — and
 `allow share on X [when …]` decides who may create or revoke a share:
 
 ```ddd
-aggregate Category with tenantOwned, shareable, crudish { name: string }
+aggregate Category is tenantOwned has shareable, crudish { name: string }
 policy { allow share on Category when currentUser.role == "manager" }
 ```
 
@@ -1389,7 +1389,7 @@ Every inherited gate is the mask predicate alone.  It reads only `currentUser`
 sent, so a right guess at the hidden value and a wrong one get the same answer.
 
 ```ddd
-aggregate Driver with crudish {
+aggregate Driver has crudish {
   name: string
   ssn: string mask unless currentUser.role == "hr"
 }
@@ -1411,7 +1411,7 @@ const d = (await drivers.runFindAllByBySsn(s, { limit: 1 }))[0] ?? null;
 ```
 
 ```ddd
-aggregate Employee with crudish {
+aggregate Employee has crudish {
   name: string
   salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
   derived band: string = name + " / " + string(salary)   // redacts with salary
@@ -1427,7 +1427,7 @@ if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))
 #### Masked fields and the generated `update`
 
 A caller who cannot read a masked field cannot change it either.  The generated
-`update` (`with crudish`) is a JSON Merge Patch
+`update` (`has crudish`) is a JSON Merge Patch
 ([RS-47](conformance-semantics.md#rs-47--the-generated-update-body-is-a-json-merge-patch-an-absent-key-keeps-the-stored-value-null-clears-a-t-field)),
 so a caller who reads the field as `null` leaves it out of the patch and the
 stored value stays.  A body that **carries** the masked key — any value,
@@ -1436,7 +1436,7 @@ satisfies the mask predicate, and nothing is written.  Any other operation that
 writes a parameter into a masked field requires the predicate outright.
 
 ```ddd
-aggregate Employee with crudish {
+aggregate Employee has crudish {
   name: string
   salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
 }

@@ -56,10 +56,10 @@ system Shop {
   user { id: string role: string permissions: string[] }
   subdomain Warehouse {
     permissions { manage }
-    context Stock with scaffoldHandlers {
+    context Stock has scaffoldHandlers {
       ${opts.policies ?? ""}
       event ItemActivated { item: Item id }
-      aggregate Item with crudish {
+      aggregate Item has crudish {
         sku: string
         active: bool
         operation activate() { active := true  emit ItemActivated { item: id } }
@@ -71,7 +71,7 @@ system Shop {
       }
     }
   }
-  api StockApi with scaffoldApi(of: Warehouse)
+  api StockApi has scaffoldApi(of: Warehouse)
   storage primarySql { type: postgres }
   resource stockState { for: Stock, kind: state, use: primarySql }
   deployable api {
@@ -82,7 +82,7 @@ system Shop {
     auth: required
     port: 8080
   }
-  ui WebApp with scaffold(subdomains: [Warehouse]) {
+  ui WebApp has scaffold(subdomains: [Warehouse]) {
     api Warehouse: StockApi${page}
   }
   deployable webApp {

@@ -15,10 +15,10 @@
 // serving it.
 system ScaffoldHandlersValueOps {
   subdomain Tally {
-    context Counting with scaffoldHandlers {
+    context Counting has scaffoldHandlers {
       payload Low { n: int }
       payload High { n: int }
-      aggregate Counter with crudish {
+      aggregate Counter has crudish {
         label: string
         total: int
         retired: bool immutable
@@ -40,7 +40,7 @@ system ScaffoldHandlersValueOps {
       }
     }
   }
-  api TallyApi with scaffoldApi(of: Tally)
+  api TallyApi has scaffoldApi(of: Tally)
   storage primary { type: postgres }
   resource countingState { for: Counting, kind: state, use: primary }
   deployable d {

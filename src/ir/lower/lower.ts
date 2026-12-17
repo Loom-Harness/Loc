@@ -1,6 +1,7 @@
 import { type AstNode, AstUtils } from "langium";
 import { apiCoveredSubdomain } from "../../language/api-subdomain.js";
 import { builtinsFor, contextMembers } from "../../language/builtin-libraries.js";
+import { headerCalls } from "../../language/decl-header.js";
 import type {
   Aggregate,
   Api,
@@ -1939,11 +1940,11 @@ function dedupePermissionsForUi(all: readonly PermissionDeclIR[]): PermissionDec
   return out;
 }
 
-/** The subdomain `with scaffoldApi(of: S)` covers whole — `S`, the scope an
+/** The subdomain `has scaffoldApi(of: S)` covers whole — `S`, the scope an
  *  api's per-subdomain facts read (`apiSubdomains`); empty when the api has no
  *  such call. */
 function scaffoldApiSubdomain(a: Api): string {
-  const call = a.withClause?.calls?.find((c) => c.name === "scaffoldApi");
+  const call = headerCalls(a.header).find((c) => c.name === "scaffoldApi");
   const of = call?.args?.find((arg) => arg.name === "of")?.value;
   return of?.$type === "MacroArgRef" ? of.ref : "";
 }

@@ -1,14 +1,14 @@
 
 system Demo {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Doc {
         name: string
         derived display: string = name
       }
     }
   }
-  api DemoApi with scaffoldApi(of: M)
+  api DemoApi has scaffoldApi(of: M)
   ui DemoUi {
     component Panel(title: string) {
       body: Card { Text { title }, Slot {} }
