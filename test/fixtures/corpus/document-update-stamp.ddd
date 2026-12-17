@@ -12,7 +12,6 @@ system DocumentUpdateStamp {
         stamp onCreate { origin := "creator" }
         stamp onUpdate { edits := edits + 1 }
       }
-      repository Pages for Page { }
     }
   }
   api A with scaffoldApi(of: D)

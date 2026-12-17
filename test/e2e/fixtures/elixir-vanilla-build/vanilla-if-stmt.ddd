@@ -88,7 +88,6 @@ system Grading {
       error TooLow {
         reason: string
       }
-      repository Tasks for Task { }
 
       domainService Pricing {
         operation quote(points: int): string {

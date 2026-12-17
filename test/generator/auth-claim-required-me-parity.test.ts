@@ -44,7 +44,6 @@ system Desk {
       aggregate Agent with crudish {
         name: string
       }
-      repository Agents for Agent { }
     }
   }
   storage primary { type: postgres }

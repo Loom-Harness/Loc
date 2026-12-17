@@ -46,18 +46,16 @@ system S {
           done := true
         }
       }
-      repository Orders for Order { }
       event Shipped { order: Order id, at: datetime }
       aggregate Box with crudish {
         label: string
         derived display: string = label
         operation ship(o: Order id) { emit Shipped { order: o, at: now() } }
       }
-      repository Boxes for Box { }
       workflow closeOrder {
         orderRef: Order id
         ${trigger} {
-          let o = Orders.get(${trigger.startsWith("create(orderRef") ? "orderRef" : "e.order"})
+          let o = Order.get(${trigger.startsWith("create(orderRef") ? "orderRef" : "e.order"})
           o.finish()
         }
       }
@@ -166,16 +164,15 @@ system Sweeper {
         derived display: string = code
         operation close() { done := true }
       }
-      repository Jobs for Job
       criterion ByCode(c: string) of Job = this.code == c
       workflow sweepRun {
         sweep: Sweep id
         create(t: SweepTick) by t.sweep {
           ${
             read === "scoped" || read === "anyTenant"
-              ? `let js = Jobs.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
+              ? `let js = Job.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
           for j in js { j.close() }`
-              : `let j = Jobs.find(ByCode("x"))${read === "findAnyTenant" ? " ignoring tenantOwned" : ""}
+              : `let j = Job.find(ByCode("x"))${read === "findAnyTenant" ? " ignoring tenantOwned" : ""}
           if let k = j { k.close() }`
           }
         }
@@ -208,11 +205,11 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
     const src = timer("scoped")
       .replace(
         `create(t: SweepTick) by t.sweep {
-          let js = Jobs.all(ByCode("x"))
+          let js = Job.all(ByCode("x"))
           for j in js { j.close() }
         }`,
         `create(t: SweepTick) by t.sweep {
-          let j = Jobs.get(t.job)
+          let j = Job.get(t.job)
           j.close()
         }`,
       )

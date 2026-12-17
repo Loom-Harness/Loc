@@ -101,7 +101,6 @@ system P {
       aggregate Thing with crudish { name: string  owner: string  rank: int }
       criterion OwnedBy(o: string) of Thing = owner == o
       retrieval MyThings(o: string) of Thing { where OwnedBy(o)  sort: [rank desc] }
-      repository Things for Thing { }
     }
   }
   api PApi with scaffoldApi(of: S)${apiMacro}

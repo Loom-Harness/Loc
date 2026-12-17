@@ -30,7 +30,7 @@ const MODEL = (backends: number) => {
 requirement US-1 { type: UserStory  title: "Orders keep a total" }
 system Shop {
   subdomain Sales {
-${ids.map((i) => `    context C${i} { aggregate Order${i} with crudish { total: int }  repository Orders${i} for Order${i} {} }`).join("\n")}
+${ids.map((i) => `    context C${i} { aggregate Order${i} with crudish { total: int } }`).join("\n")}
   }
   storage pg { type: postgres }
 ${ids.map((i) => `  resource state${i} { for: C${i}, kind: state, use: pg }`).join("\n")}

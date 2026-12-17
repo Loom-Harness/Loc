@@ -12,7 +12,6 @@ system Demo {
         invariant name.length > 0
         derived display: string = name
       }
-      repository Projects for Project { }
       aggregate Task with crudish {
         title: string
         done: bool
@@ -23,7 +22,6 @@ system Demo {
         where InProject(p)
         sort: [title asc]
       }
-      repository Tasks for Task { }
     }
   }
   api TasksApi with scaffoldApi(of: Core), scaffoldPagedApi(of: TasksInProject) { }

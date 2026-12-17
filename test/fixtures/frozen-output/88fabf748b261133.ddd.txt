@@ -26,9 +26,6 @@ system Sales {
           quantity: int
         }
       }
-      repository Customers for Customer { }
-      repository Products for Product { }
-      repository Orders for Order { }
     }
   }
   ui WebApp with scaffold(subdomains: [Sales]) { framework: angular, api Sales: SalesApi }

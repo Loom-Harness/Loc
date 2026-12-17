@@ -16,7 +16,6 @@ system AppendOnlyLedger {
         amount: int
         create(memo: string, amount: int) { }
       }
-      repository Entries for Entry { }
       commandHandler Amend(entryId: Entry id, memo: string): Entry id extern;
     }
   }

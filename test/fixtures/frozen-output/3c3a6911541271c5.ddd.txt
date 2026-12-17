@@ -25,10 +25,8 @@ system AcronymNames {
   subdomain Catalog {
     context Catalog with scaffoldHandlers {
       aggregate URLAlias with crudish { path: string }
-      repository URLAliases for URLAlias { }
 
       aggregate HTTPLog with crudish { status: int }
-      repository HTTPLogs for HTTPLog { }
 
       aggregate ProductSKU with crudish {
         code: string
@@ -44,13 +42,10 @@ system AcronymNames {
           emit StockedSKU { sku: id, qty: qty }
         }
       }
-      repository ProductSKUs for ProductSKU { }
 
       abstract aggregate CatalogSKU { title: string }
       aggregate PhysicalSKU extends CatalogSKU with crudish { weightGrams: int }
       aggregate DigitalSKU extends CatalogSKU with crudish { sizeBytes: int }
-      repository PhysicalSKUs for PhysicalSKU { }
-      repository DigitalSKUs for DigitalSKU { }
 
       event StockedSKU { sku: ProductSKU id, qty: int }
       channel Stock {

@@ -37,7 +37,6 @@ const sys = (body: string, opts: { workflow?: string } = {}): string => `
           code: string
           status: string
         }
-        repository Orders for Order { }
         ${
           opts.workflow ??
           `

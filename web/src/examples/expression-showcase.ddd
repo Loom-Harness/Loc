@@ -70,7 +70,6 @@ system ExpressionShowcase {
         operation restock(by: int) { quantity := quantity + by }
       }
 
-      repository Products for Product { }
     }
   }
 

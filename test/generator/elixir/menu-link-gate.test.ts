@@ -39,7 +39,6 @@ system Acme {
 ${authBits}  subdomain Sales {
     context Tickets with scaffoldHandlers {
       aggregate Ticket { subject: string  open: bool }
-      repository Tickets for Ticket { }
     }
   }
   ui Web {

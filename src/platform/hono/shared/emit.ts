@@ -35,7 +35,6 @@ import {
 import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
-import { contextKeepsRuns } from "../../../ir/plan/workflow-run.js";
 import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { historySource } from "../../../ir/util/audit-history.js";
 import { hatchStub } from "../../../util/hatch.js";
@@ -287,7 +286,7 @@ import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js"
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
-import { structuralResultTs } from "./workflow-steps-builder.js";
+import { structuralResultTs } from "./workflow-send-builder.js";
 
 /** A value object's invariant refused a value (M-T5.1) — see
  *  `src/generator/typescript/value-object-problem.ts`.  With the domain-floor
@@ -1333,7 +1332,7 @@ export function generateTypeScriptForContexts(
   // A deployable keeping state in several databases opens one connection
   // each (`platform/databases.ts`); with one, its one handle goes everywhere.
   const allDatabases = databasesOf(system.sys, system.deployable);
-  const databases = !usingMikro && allDatabases.length > 1 ? allDatabases : undefined;
+  const databases = allDatabases.length > 1 ? allDatabases : undefined;
   /** The database context `name`'s code runs on, on a deployable with several. */
   const databaseOfContext = (name: string | undefined): string | undefined =>
     databases && name !== undefined
@@ -1344,11 +1343,6 @@ export function generateTypeScriptForContexts(
     items: (c: (typeof contexts)[number]) => readonly { name: string }[],
     name: string,
   ): string | undefined => contexts.find((c) => items(c).some((i) => i.name === name))?.name;
-  // A workflow that keeps a run (`contextKeepsRuns`) needs the run table and
-  // the sweep.  The run driver renders on drizzle; mikroorm keeps the
-  // in-request undo only.
-  const allSystemContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
-  const workflowRuns = !usingMikro && contexts.some((c) => contextKeepsRuns(c, allSystemContexts));
   // The rows each durable event's commit writes (`deliveryRows`), by event —
   // the outbox capture, the relay and each listener's destination guard read
   // this one table.  Drizzle only: the mikroorm relay delivers per event.
@@ -1394,7 +1388,10 @@ export function generateTypeScriptForContexts(
         inbox: inboxPurge,
       }),
     );
-    out.set(NODE_FILES.mikroConfig, renderMikroConfig(searchPathSchemas(system.migrations ?? [])));
+    out.set(
+      NODE_FILES.mikroConfig,
+      renderMikroConfig(searchPathSchemas(system.migrations ?? []), databases !== undefined),
+    );
   } else {
     // One schema per context (its own tables), the platform's (the
     // deployable's runtime and history tables, the values of enums no hosted
@@ -1408,7 +1405,6 @@ export function generateTypeScriptForContexts(
     const contextSchemas = contexts.map((c) => {
       const text = renderSchema(c, {
         systemTables,
-        workflowRuns,
         resolveDataSource,
         resolveWorkflowSchema,
         resolveProjectionSchema,
@@ -1437,7 +1433,6 @@ export function generateTypeScriptForContexts(
           systemTables,
           enums: sharedEnums,
           outbox: durableEvents,
-          workflowRuns,
           audit: auditTargets,
           provenance: provenanceTargets,
         }),
@@ -1896,12 +1891,24 @@ export function generateTypeScriptForContexts(
           // whole tree into one jsonb blob; `shape: embedded` folds only the
           // containments into jsonb columns.
           agg.persistedAs === "eventLog"
-          ? renderMikroEventSourcedRepository(agg, repo, ctx, raisesDurableEvents(ctx, chPlan))
+          ? renderMikroEventSourcedRepository(
+              agg,
+              repo,
+              ctx,
+              raisesDurableEvents(ctx, chPlan),
+              databaseOfContext(ctx.name),
+            )
           : shape === "document"
-            ? renderMikroDocumentRepository(agg, repo, ctx)
+            ? renderMikroDocumentRepository(agg, repo, ctx, databaseOfContext(ctx.name))
             : shape === "embedded"
-              ? renderMikroEmbeddedRepository(agg, repo, ctx)
-              : renderMikroRepository(agg, repo, ctx, foreignProbesFor(agg, ctx))
+              ? renderMikroEmbeddedRepository(agg, repo, ctx, databaseOfContext(ctx.name))
+              : renderMikroRepository(
+                  agg,
+                  repo,
+                  ctx,
+                  foreignProbesFor(agg, ctx),
+                  databaseOfContext(ctx.name),
+                )
         : agg.persistedAs === "eventLog"
           ? buildEventSourcedRepositoryFile(
               agg,
@@ -2194,7 +2201,7 @@ export function generateTypeScriptForContexts(
     // …drizzle only: the mikroorm adapter maps its tables with no schema and
     // creates them itself, so its raw INSERT stays unqualified (see
     // `emitMikroSeeds`).
-    if (usingMikro) emitMikroSeeds(merged, out, systemTables);
+    if (usingMikro) emitMikroSeeds(merged, out, systemTables, databaseOfContext);
     else emitTypescriptSeeds(merged, out, systemTables, seedSchemaFor, databaseOfContext);
   }
   const hasSeeds = out.has(NODE_FILES.seed);
@@ -2362,8 +2369,6 @@ export function generateTypeScriptForContexts(
     outboxRelay: chPlan.hasOutbox,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
-    // The workflow-run sweep, wherever a workflow keeps a run (drizzle).
-    runSweep: workflowRuns,
     // Realtime tee: the relay's inner dispatcher rides through it so
     // relayed (durable) events reach the SSE wire too.  Persistence-neutral.
     hasRealtime: contexts.some((c) => realtimeEventTypes(c).size > 0),
@@ -2399,7 +2404,7 @@ export function generateTypeScriptForContexts(
       : undefined,
     ...(databases ? { databases } : {}),
   };
-  if (databases) out.set(NODE_FILES.databases, renderDatabasesModule(databases));
+  if (databases) out.set(NODE_FILES.databases, renderDatabasesModule(databases, usingMikro));
   out.set(NODE_FILES.hostBoot, renderProjectBootTs(entryConfig));
   out.set(NODE_FILES.hostIndex, renderProjectIndexTs(entryConfig));
   // Exact-`decimal` arithmetic precision: configured once at boot (and in the
@@ -2822,7 +2827,12 @@ function renderHonoBootMigrate(
   // On a deployable with several databases each one gets the chains that go in
   // it, as its own migrator.
   const migrateCalls = usingMikro
-    ? [`    await ${T.migrate}(db, { migrationsFolder: ${folder} });`]
+    ? databases === undefined
+      ? [`    await ${T.migrate}(db, { migrationsFolder: ${folder} });`]
+      : databases.map(
+          (dbase, i) =>
+            `    await ${T.migrate}(${i === 0 ? "db" : `db${i}`}, { migrationsFolder: ${folder}, database: ${JSON.stringify(dbase.name)} });`,
+        )
     : databases === undefined
       ? [
           `    await ${T.asMigrator}(db, (owner) => ${T.migrate}(owner, { migrationsFolder: "./${NODE_FILES.migrations}" }));`,
@@ -2915,8 +2925,6 @@ interface ProjectEntryConfig {
   readonly usingMikro: boolean;
   readonly outboxRelay: boolean;
   readonly inboxPurge: boolean;
-  /** Some workflow keeps a run: boot starts the run sweep. */
-  readonly runSweep: boolean;
   readonly hasRealtime: boolean;
   readonly oidc: boolean;
   readonly hasTimers: boolean;
@@ -3006,7 +3014,6 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     runSeedsAtBoot,
     outboxRelay,
     inboxPurge,
-    runSweep,
     hasRealtime,
     oidc,
     hasTimers,
@@ -3019,7 +3026,14 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // On a deployable with several databases each database seeds its own
   // contexts' datasets, as its own migrator, with its own marker.
   const seedRun = usingMikro
-    ? `await ${T.runSeeds}(db);`
+    ? cfg.databases === undefined
+      ? `await ${T.runSeeds}(db);`
+      : cfg.databases
+          .map(
+            (dbase) =>
+              `await ${T.runSeeds}(${T.databaseHandle}(${JSON.stringify(dbase.name)}), ${JSON.stringify(dbase.name)});`,
+          )
+          .join("\n")
     : cfg.databases === undefined
       ? `await ${T.asMigrator}(db, ${T.runSeeds});`
       : cfg.databases
@@ -3261,7 +3275,13 @@ const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
 // relayed event reaches a context of another database on that context's own
 // connection (\`onDatabase\`).
 const relayStops = ${T.DATABASES}.map(({ name }) =>
-  ${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${inProcessChain(`${T.ownedBy}(name, handle)`)}),
+  ${
+    usingMikro
+      ? // The mikroorm relay dispatches after its pass commits, on the
+        // database's own connection.
+        `${T.startOutboxRelay}(${T.databaseHandle}(name), ${inProcessChain(`${T.databaseHandle}(name)`)})`
+      : `${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${inProcessChain(`${T.ownedBy}(name, handle)`)})`
+  },
 );
 const stopOutboxRelay = (): void => {
   for (const stopRelay of relayStops) stopRelay();
@@ -3291,7 +3311,6 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
   const stopLines = [
     outboxRelay ? "stopOutboxRelay();" : null,
     inboxPurge ? "stopInboxPurge();" : null,
-    runSweep ? "stopRunSweep();" : null,
     hasTimers ? "await stopTimers();" : null,
     hasChannelConsumers
       ? "await stopChannelConsumers();"
@@ -3334,19 +3353,7 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
     : cfg.databases
       ? `const purgeStops = ${T.DATABASES}.map(({ name }) => ${T.startInboxPurge}(${T.databaseHandle}(name)));\nconst stopInboxPurge = (): void => {\n  for (const stopPurge of purgeStops) stopPurge();\n};\n`
       : `const stopInboxPurge = ${T.startInboxPurge}(db);\n`;
-  // The run sweep undoes the runs a dead process left, through the dispatcher
-  // the request path sends on.
-  const sweepDispatcher = needsDispatcher
-    ? requestEventsVar
-    : inProcessDispatcherEmitted
-      ? `${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`
-      : T.NoopDomainEventDispatcher;
-  const sweep = !runSweep
-    ? ""
-    : cfg.databases
-      ? `// Workflow runs: a run whose process died is undone in the background, in\n// each database.\nconst sweepStops = ${T.DATABASES}.map(({ name }) => ${T.startRunSweep}(${T.databaseHandle}(name), ${sweepDispatcher}));\nconst stopRunSweep = (): void => {\n  for (const stopSweep of sweepStops) stopSweep();\n};\n`
-      : `// Workflow runs: a run whose process died is undone in the background.\nconst stopRunSweep = ${T.startRunSweep}(db, ${sweepDispatcher});\n`;
-  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}${sweep}return {\n  app,\n${stopBody}};\n`;
+  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}return {\n  app,\n${stopBody}};\n`;
   // A deployable that wires nothing option-driven (no auth, no channels, no
   // timers) never reads `opts`.
   const optsParam = /\bopts\./.test(body) ? "opts" : "_opts";
@@ -3419,6 +3426,16 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
   const extraConnections = extra
     .map((dbase, i) => {
       const env = databaseEnvs(dbase).url;
+      if (usingMikro)
+        return lines(
+          "",
+          `// Database '${dbase.name}': its own MikroORM, for the contexts that keep state there.`,
+          `if (!process.env.${env}) {`,
+          `  throw new Error("${env} is required: the connection of database '${dbase.name}'.");`,
+          "}",
+          `const orm${i + 1} = await MikroORM.init(mikroConfigFor(process.env.${env}, ${JSON.stringify(dbase.name)}));`,
+          `const db${i + 1} = orm${i + 1}.em;`,
+        );
       return lines(
         "",
         `// Database '${dbase.name}': its own pool, for the contexts that keep state there.`,
@@ -3443,12 +3460,16 @@ function renderProjectIndexTs(cfg: ProjectEntryConfig): string {
   const endPools = ["await pool.end();", ...extra.map((_, i) => `await pool${i + 1}.end();`)].join(
     "\n  ",
   );
+  const closeOrms = [
+    "await orm.close();",
+    ...extra.map((_, i) => `await orm${i + 1}.close();`),
+  ].join("\n  ");
   // Persistence wiring (D-REALIZATION-AXES `persistence:`) — drizzle (pg pool +
   // boot-time migrate) vs mikroorm (MikroORM.init + the same boot-time migrate).
   const importHeader = usingMikro
     ? `import { serve } from "@hono/node-server";
 import { bootApp } from "${NODE_MODULES.hostBoot}";
-${MIKRO_INDEX_IMPORTS.join("\n")}
+${MIKRO_INDEX_IMPORTS.join("\n")}${extra.length > 0 ? `\nimport { mikroConfigFor } from "${NODE_MODULES.mikroConfig}";` : ""}
 ${migImport}import { baseLogger } from "${obsModule("log")}";
 import { shutdownTracing } from "${obsModule("tracing")}";`
     : `import { drizzle } from "drizzle-orm/node-postgres";
@@ -3487,7 +3508,7 @@ async function shutdown(signal: string): Promise<void> {
   // Flush buffered OTel spans to the collector before exit (no-op when no
   // OTLP endpoint is configured).
   await shutdownTracing();
-  ${usingMikro ? "await orm.close();" : endPools}
+  ${usingMikro ? closeOrms : endPools}
   process.exit(0);
 }
 process.on("SIGTERM", () => void shutdown("SIGTERM"));

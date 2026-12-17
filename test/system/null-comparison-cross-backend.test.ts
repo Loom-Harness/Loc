@@ -35,7 +35,6 @@ function system(platform: string): string {
   subdomain Core {
     context Ops with scaffoldHandlers {
       aggregate Tech with crudish { name: string }
-      repository Techs for Tech { }
       aggregate WorkOrder with crudish {
         title: string
         technicianId: Tech id?
@@ -44,7 +43,6 @@ function system(platform: string): string {
       criterion Unassigned() of WorkOrder = this.technicianId == null
       retrieval AssignedOrders() of WorkOrder { where Assigned() }
       retrieval UnassignedOrders() of WorkOrder { where Unassigned() }
-      repository WorkOrders for WorkOrder { }
     }
   }
   api OpsApi with scaffoldApi(of: Core)

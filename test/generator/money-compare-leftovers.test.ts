@@ -33,7 +33,6 @@ system R {
         cap := cap
       }
     }
-    repository Quotes for Quote { }
     aggregate Ledger shape: document {
       balance: money
       limit: money?
@@ -50,10 +49,9 @@ system R {
         limit := x
       }
     }
-    repository Ledgers for Ledger
     criterion Over(min: money) of Ledger = this.balance > min
     queryHandler ListOver(min: money): Ledger[] {
-      let r = Ledgers.all(Over(min))
+      let r = Ledger.all(Over(min))
       return r
     }
   } }
@@ -71,7 +69,6 @@ const FRONTEND = (framework: string) => `
 system U {
   subdomain S { context C with scaffoldHandlers {
     aggregate Inv { subtotal: money }
-    repository Invs for Inv { }
   } }
   api CApi with scaffoldApi(of: S)
   ui Web {

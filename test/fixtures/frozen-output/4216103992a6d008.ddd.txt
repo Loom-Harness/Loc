@@ -2,7 +2,6 @@
 system Mobile {
   subdomain S { context Shop with scaffoldHandlers {
     aggregate Order { code: string  total: money  placedAt: datetime }
-    repository Orders for Order {}
   } }
   ui App {
     framework: flutter

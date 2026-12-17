@@ -575,7 +575,7 @@ end
 
 ## `unique (a, b)` — a set-level invariant
 
-`unique (col, …)` declares a natural-key rule over the aggregate's rows. It cannot run in the per-instance floor, so the compiler *derives* its enforcement — a DB unique index (partial under `softDeletable`) plus a per-backend `23505 → 409` mapping. Columns are bare field names (`loom.unique-unknown-field` with a known-fields hint, `loom.unique-collection-field`, `loom.unique-valueobject-field`, `loom.unique-duplicate-column`; a tenant-owned aggregate must include its tenant key, `loom.unique-missing-tenant-scope`; not on an event-sourced aggregate, `loom.unique-on-event-sourced`). The schema side is in [Migrations](../migrations.md).
+`unique (col, …)` declares a natural-key rule over the aggregate's rows. It cannot run in the per-instance floor, so the compiler *derives* its enforcement — a DB unique index (partial under `softDeletable`) plus a per-backend `23505 → 409` mapping. Columns are bare field names (`loom.unique-unknown-field` with a known-fields hint, `loom.unique-collection-field`, `loom.unique-valueobject-field`, `loom.unique-duplicate-column`; on a tenant-owned aggregate the key is unique inside each org unless it says `ignoring tenantOwned`, `loom.unique-ignoring-invalid` elsewhere; not on an event-sourced aggregate, `loom.unique-on-event-sourced`). The schema side is in [Migrations](../migrations.md).
 
 ```ddd
 aggregate Order {

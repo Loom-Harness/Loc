@@ -17,14 +17,12 @@ system FulfillmentSys {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order { }
 
       aggregate Shipment {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }
       }
-      repository Shipments for Shipment { }
 
       enum FulfillmentStatus { AwaitingShipment, Tracked }
 
@@ -48,7 +46,7 @@ system FulfillmentSys {
         }
 
         on(s: ShipmentRequested) by s.order {
-          let ship = Shipments.get(s.shipment)
+          let ship = Shipment.get(s.shipment)
           ship.markTracked()
         }
       }

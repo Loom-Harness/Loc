@@ -23,7 +23,6 @@ const DDD = (agg: string, field: string) => `
     subdomain Sales {
       context Store with scaffoldHandlers {
         aggregate ${agg} { ${field}: string derived display: string = ${field} }
-        repository ${agg}s for ${agg} {}
       }
     }
     api StoreApi with scaffoldApi(of: Sales)

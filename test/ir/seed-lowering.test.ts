@@ -12,7 +12,6 @@ const SRC = `
         price: Cost
         status: Status
       }
-      repository Products for Product { }
       seed demo {
         Product { sku: "DEMO-1", price: { amount: 9.99, currency: "USD" }, status: Draft }
         Product { sku: "DEMO-2", price: { amount: 19.99, currency: "USD" }, status: Active }
@@ -57,7 +56,6 @@ describe("seed — lowering", () => {
       system S { subdomain M {
         context Catalog {
           aggregate Product { sku: string = "x" }
-          repository Products for Product { }
           seed raw {
             Product { sku: "A" }
           }
@@ -75,7 +73,6 @@ describe("seed — raw path lowering", () => {
     const loom = await buildLoomModel(`
       system S { subdomain M { context C {
         aggregate Widget with crudish { name: string }
-        repository Widgets for Widget { }
         seed reference raw { Widget { id: "w1", name: "Alpha" } }
       }}}
     `);
@@ -107,7 +104,6 @@ describe("seed — parse-error recovery does not crash the lowerer", () => {
       context Parties {
         abstract aggregate Party inheritanceUsing: sharedTable { name: string }
         aggregate Customer extends Party { creditLimit: int }
-        repository Customers for Customer { }
         seed Party { name: "x" }
       }
     }}

@@ -22,7 +22,6 @@ system DivProbe {
         }
       }
 
-      repository Jobs for Job { }
 
       domainService Sharding {
         operation shardOf(n: int): int {

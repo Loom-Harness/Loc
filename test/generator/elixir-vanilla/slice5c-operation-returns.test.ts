@@ -22,7 +22,6 @@ system L {
         code: string
         operation reserve(): Order or NotFound { return NotFound { resource: code } }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: Core)

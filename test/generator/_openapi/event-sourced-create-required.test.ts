@@ -34,7 +34,6 @@ system L {
         }
       }
       event AccountOpened { accountRef: Account id, owner: string }
-      repository Accounts for Account { }
     }
   }
   api A with scaffoldApi(of: S)

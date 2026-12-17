@@ -94,7 +94,6 @@ system S {
         }
       }
     }
-    repository Orders for Order { }
   } }
 }`);
     const codes = diagnostics.map((d) => String(d.code));
@@ -118,7 +117,6 @@ system S {
         }
       }
     }
-    repository Orders for Order { }
   } }
 }`);
     const codes = diagnostics.map((d) => String(d.code));
@@ -132,7 +130,6 @@ system S {
 system S {
   subdomain D { context C {
     aggregate Order with crudish { code: string }
-    repository Orders for Order { }
     queryHandler Code(note: string?): string {
       match note {
         string s => { return s }
@@ -153,7 +150,6 @@ system S {
 system S {
   subdomain D { context C {
     aggregate Order with crudish { code: string }
-    repository Orders for Order { }
     workflow W {
       create(note: string?): string {
         match note {

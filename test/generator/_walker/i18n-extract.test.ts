@@ -61,7 +61,6 @@ const wrap = (uiBody: string) => `
     subdomain S {
       context S with scaffoldHandlers {
         aggregate Order with crudish { status: string }
-        repository Orders for Order { }
       }
     }
     api SApi with scaffoldApi(of: S)
@@ -257,7 +256,6 @@ describe("i18n message extraction — interpolated (ICU) entries", () => {
       subdomain S {
         context S with scaffoldHandlers {
           aggregate Order with crudish { status: string, ref: string }
-          repository Orders for Order { }
         }
       }
       api SApi with scaffoldApi(of: S)

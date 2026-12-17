@@ -29,7 +29,6 @@ system Catalog {
           name := newName
         }
       }
-      repository Products for Product { }
     }
   }
   api CatalogApi with scaffoldApi(of: Core)

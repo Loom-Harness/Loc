@@ -19,7 +19,6 @@ const SOURCE = `
         aggregate Widget {
           name: string
         }
-        repository Widgets for Widget { }
       }
     }
     storage primary { type: postgres }

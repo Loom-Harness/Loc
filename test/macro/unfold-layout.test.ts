@@ -62,7 +62,6 @@ const SOURCE = `system Demo {
       create(subject: string) { }
     }
     enum OrderStatus { draft, shipped }
-    repository Orders for Order { }
     workflow Fulfil {
       create start(orderId: Order id) { }
     }
@@ -150,7 +149,6 @@ describe("unfold output layout", () => {
 const ONE_LINE_BODY = `system Demo {
   context Sales {
     aggregate Order with crudish { subject: string }
-    repository Orders for Order { }
   }
 }
 `;
@@ -179,7 +177,6 @@ describe("unfold into a single-line body", () => {
     const src = `system Demo {
   context Sales {
     aggregate Order with tenantOwned { subject: string }
-    repository Orders for Order { }
   }
 }
 `;

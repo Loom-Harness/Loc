@@ -45,7 +45,6 @@ system Sched {
   subdomain S {
     context Ops with scaffoldHandlers {
       aggregate Job { name: string }
-      repository Jobs for Job { }
     }
   }
   ui Web {

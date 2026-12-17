@@ -30,7 +30,6 @@ function src(framework: "react" | "vue" | "svelte" | "angular" | "feliz", design
         name: string
         price: money
       }
-      repository Products for Product { }
     }
   }
   api A with scaffoldApi(of: D)

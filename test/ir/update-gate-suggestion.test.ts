@@ -39,7 +39,6 @@ const sys = (statusField: string, op: string) => `
           derived display: string = description
           ${op}
         }
-        repository Claims for Claim { }
       }
     }
     api ClaimsApi with scaffoldApi(of: Claims)
@@ -149,7 +148,6 @@ describe("loom.update-gate-suggestion", () => {
             status := Approved
           }
         }
-        repository Claims for Claim { }
       }
     }
     api ClaimsApi with scaffoldApi(of: Claims)
@@ -202,7 +200,6 @@ const helpdesk = (statusField: string, extra = "") => `
           operation close() when status == Resolved { status := Closed }
           ${extra}
         }
-        repository Tickets for Ticket { }
       }
     }
     api HelpdeskApi with scaffoldApi(of: Support)

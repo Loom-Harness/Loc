@@ -21,7 +21,6 @@ system Demo {
           ${body}
         }
       }
-      repository Accounts for Account
     }
   }
 }`;

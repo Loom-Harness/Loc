@@ -21,7 +21,6 @@ system MatchAwait {
         operation confirm(): Order or Rejected or Blocked { return Rejected { reason: code } }
         operation hold(): Held or Rejected { return Held { code: code } }
       }
-      repository OrderRepo for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)

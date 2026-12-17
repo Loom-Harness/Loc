@@ -35,15 +35,11 @@ system PyParties {
         plate: string
       }
 
-      repository Customers for Customer
       criterion CustomersByEmail(email: string) of Customer = this.email == email
       queryHandler ListCustomersByEmail(email: string): Customer[] {
-        let r = Customers.all(CustomersByEmail(email))
+        let r = Customer.all(CustomersByEmail(email))
         return r
       }
-      repository Vendors for Vendor
-      repository Machines for Machine
-      repository Vehicles for Vehicle
     }
   }
 

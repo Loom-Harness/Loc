@@ -18,7 +18,6 @@ system PhoenixEmbedAngular {
           precondition to > 0
         }
       }
-      repository Products for Product { }
     }
   }
 

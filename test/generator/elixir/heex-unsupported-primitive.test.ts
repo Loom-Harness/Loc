@@ -14,7 +14,6 @@ system Demo {
   subdomain M {
     context C with scaffoldHandlers {
       aggregate Doc { name: string }
-      repository Docs for Doc { }
     }
   }
   api DemoApi with scaffoldApi(of: M)

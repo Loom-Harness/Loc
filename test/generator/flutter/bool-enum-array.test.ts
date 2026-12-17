@@ -31,7 +31,6 @@ system S {
       flags: bool[]
       colors: Color[]
     }
-    repository Orders for Order {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

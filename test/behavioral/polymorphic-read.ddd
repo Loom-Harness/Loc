@@ -24,8 +24,6 @@ system PolymorphicRead {
         payloadKg: int
         filter this.payloadKg < 10000
       }
-      repository Cars for Car { }
-      repository Trucks for Truck { }
 
       // TPC: one table per concrete, no base table.
       abstract aggregate Party inheritanceUsing: ownTable {
@@ -39,8 +37,6 @@ system PolymorphicRead {
         employees: int
         filter this.employees < 100
       }
-      repository People for Person { }
-      repository Companies for Company { }
     }
   }
 

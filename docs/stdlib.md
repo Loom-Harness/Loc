@@ -271,7 +271,7 @@ when its context is, read in a handler through its repository, and rendered on
 
 ### `DeadLetter`
 
-Seen by a context that declares a durable channel (`retention: log` or `work`); read through `DeadLetters`, answered as `DeadLetterResponse`.
+Seen by a context that declares a durable channel (`retention: log` or `work`); read through `DeadLetter`, answered as `DeadLetterResponse`.
 
 | Field | Type | |
 |---|---|---|

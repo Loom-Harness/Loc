@@ -20,14 +20,12 @@ system Acme {
   subdomain Sales {
     context S with scaffoldHandlers {
       aggregate Engineer { handle: string }
-      repository Engineers for Engineer { }
       aggregate Project {
         name: string
         owner: Engineer id
         contains pipelines: Pipeline[]
         entity Pipeline { label: string }
       }
-      repository Projects for Project { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

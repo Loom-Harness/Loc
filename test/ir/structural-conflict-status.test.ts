@@ -70,6 +70,11 @@ describe("structural-conflict status — Hono route translation", () => {
     return [...files.entries()].find(([p]) => p.endsWith("order.routes.ts"))?.[1] ?? "";
   };
 
+  const apiRoutes = async (apiBody: string) => {
+    const files = await generateSystemFiles(SYS(apiBody));
+    return [...files.entries()].find(([p]) => p.endsWith("sales-api/routes.ts"))?.[1] ?? "";
+  };
+
   it("emits the hardcoded 409 for the unique + when arms with no override (byte-identical default)", async () => {
     const routes = await orderRoutes("");
     expect(routes).toContain(
@@ -79,7 +84,7 @@ describe("structural-conflict status — Hono route translation", () => {
       'return problem(409, "Disallowed", err.message, "problem.state-gate");',
     );
     // The when-gated operation route declares 409 in OpenAPI (unchanged default).
-    expect(routes).toMatch(/409: \{ description: "Conflict"/);
+    expect(await apiRoutes("")).toMatch(/409: \{ description: "Conflict"/);
   });
 
   it("retargets both the runtime arm and the OpenAPI declaration under an override", async () => {
@@ -102,7 +107,9 @@ describe("structural-conflict status — Hono route translation", () => {
     expect(routes).toMatch(/const problem = \(status: 403 \| 404 \| 409 \| 422 \| 423 \| 500,/);
     // The when-gated operation route declares 423 (Disallowed) in OpenAPI, with
     // its real reason phrase.
-    expect(routes).toMatch(/423: \{ description: "Locked"/);
+    expect(
+      await apiRoutes("{ httpStatus UniquenessConflict -> 422 httpStatus Disallowed -> 423 }"),
+    ).toMatch(/423: \{ description: "Locked"/);
   });
 });
 

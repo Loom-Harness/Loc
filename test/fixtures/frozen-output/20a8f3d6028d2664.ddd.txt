@@ -42,7 +42,6 @@ system ContainedPartRebuild {
           expect(c.lines.first().notes.count).toBe(1)
         }
       }
-      repository Carts for Cart { }
     }
   }
 

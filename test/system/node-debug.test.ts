@@ -44,19 +44,16 @@ system NodeDebugDemo {
           precondition total.amount > 0
         }
       }
-      repository Orders for Order { }
     }
   }
   subdomain Finance {
     context Billing with scaffoldHandlers {
       aggregate Invoice { code: string }
-      repository Invoices for Invoice { }
     }
   }
   subdomain Logistics {
     context Shipping with scaffoldHandlers {
       aggregate Parcel { code: string }
-      repository Parcels for Parcel { }
     }
   }
 
@@ -191,7 +188,6 @@ system PythonOnlyDemo {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { customerName: string }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }

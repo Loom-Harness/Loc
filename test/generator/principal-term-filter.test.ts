@@ -37,8 +37,6 @@ system Desk {
       }
       criterion HasSubject of Ticket = subject != ""
       retrieval Recent of Ticket { where HasSubject }
-      repository Tickets for Ticket
-      repository Customers for Customer
     }
   }
   storage primary { type: postgres }

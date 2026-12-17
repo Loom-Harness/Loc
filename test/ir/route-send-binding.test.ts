@@ -150,7 +150,7 @@ describe("bytes(max: N)", () => {
     expect(await codes(record("blob: bytes(max: 8)[]"))).toContain("loom.bytes-position");
     const stored = sys(
       `aggregate P with crudish { blob: bytes(max: 8) }
-    repository Ps for P`,
+   `,
       "",
     );
     expect(await codes(stored)).toContain("loom.bytes-position");

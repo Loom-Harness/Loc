@@ -30,7 +30,6 @@ system FlutterGaps {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }
-    repository Orders for Order { }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

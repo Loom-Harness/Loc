@@ -6,7 +6,6 @@
             enum Status { active inactive archived }
             enum Tier { free pro }
             aggregate Product with crudish { name: string  status: Status  tier: Tier? }
-            repository Products for Product { }
           }
         }
         storage db { type: postgres }

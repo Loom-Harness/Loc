@@ -20,7 +20,6 @@ system JavaReifiedTenancy {
         // Always-on row scoping by the requesting principal's tenant.
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
 
       criterion HighBalance(min: int) of Account = balance >= min
 

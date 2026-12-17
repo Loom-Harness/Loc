@@ -16,7 +16,6 @@ const wrap = (handlers: string) => `
     subdomain Sales {
       context Ordering {
         aggregate Order { code: string }
-        repository Orders for Order { }
         ${handlers}
       }
     }
@@ -43,8 +42,8 @@ describe("validator: extern handler ↔ body pairing", () => {
   it("accepts a normal (bodied) commandHandler / queryHandler", async () => {
     const { errors } = await parseString(
       wrap(`
-        commandHandler Touch(orderId: Order id) { let o = Orders.get(orderId) }
-        queryHandler   Get(orderId: Order id): Order { let o = Orders.get(orderId)  return o }
+        commandHandler Touch(orderId: Order id) { let o = Order.get(orderId) }
+        queryHandler   Get(orderId: Order id): Order { let o = Order.get(orderId)  return o }
       `),
     );
     expect(errors, errors.join("\n")).toEqual([]);
@@ -74,7 +73,7 @@ describe("validator: extern handler ↔ body pairing", () => {
   it("rejects any other statement in an extern handler's body (loom.extern-handler-has-body)", async () => {
     const found = await codes(
       wrap(
-        `commandHandler PlaceOrder(code: string): Order id extern { requires true  let o = Orders.get(code) }`,
+        `commandHandler PlaceOrder(code: string): Order id extern { requires true  let o = Order.get(code) }`,
       ),
     );
     expect(found.filter((c) => c === "loom.extern-handler-has-body")).toHaveLength(1);

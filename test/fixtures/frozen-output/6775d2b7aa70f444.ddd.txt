@@ -25,15 +25,14 @@ system SubstringFilter {
         filter NotArchived
       }
 
-      repository Notes for Note { }
       criterion NotesMatching(q: string) of Note = this.body.contains(q)
       criterion NotesMatchingAnyCase(q: string) of Note = this.body.toLower().contains(q.toLower())
       queryHandler ListNotesMatching(q: string): Note[] {
-        let r = Notes.all(NotesMatching(q))
+        let r = Note.all(NotesMatching(q))
         return r
       }
       queryHandler ListNotesMatchingAnyCase(q: string): Note[] {
-        let r = Notes.all(NotesMatchingAnyCase(q))
+        let r = Note.all(NotesMatchingAnyCase(q))
         return r
       }
     }

@@ -36,7 +36,6 @@ const SYS = `
           code: string
           status: string
         }
-        repository Orders for Order { }
         criterion ByStatus(status: string) of Order = this.status == status
       }
     }
@@ -145,7 +144,6 @@ describe("e2e `destroy` — the canonical DELETE route", () => {
               create(newCode: string) { code := newCode }
               destroy archive { }
             }
-            repository Orders for Order { }
           }
         }
         storage pg { type: postgres }

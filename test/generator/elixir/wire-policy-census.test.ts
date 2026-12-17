@@ -217,7 +217,6 @@ describe("elixir wire-policy census — emitted guard", () => {
         active: bool
         operation restock(n: int) { qty := qty + n }
       }
-      repository Products for Product { }
     }
   }
   api A with scaffoldApi(of: S)

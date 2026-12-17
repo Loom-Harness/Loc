@@ -40,8 +40,6 @@ system S {
         other: Other id
         note: string?
       }
-      repository Others for Other { }
-      repository Things for Thing { }
     }
   }
   api A with scaffoldApi(of: D)

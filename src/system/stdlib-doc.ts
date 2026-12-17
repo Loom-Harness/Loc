@@ -281,7 +281,7 @@ export function renderStdlibMarkdown(): string {
     out.push(`### \`${b.name}\``);
     out.push("");
     out.push(
-      `Seen by ${b.seenBy}; read through \`${b.repository}\`, answered as \`${b.response}\`.`,
+      `Seen by ${b.seenBy}; read through \`${b.name === "DeadLetter" ? b.name : b.repository}\`, answered as \`${b.response}\`.`,
       "",
       "| Field | Type | |",
       "|---|---|---|",

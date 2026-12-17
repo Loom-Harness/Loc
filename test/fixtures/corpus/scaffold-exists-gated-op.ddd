@@ -10,11 +10,9 @@ system ScaffoldExistsGatedOp {
       aggregate Category with crudish {
         name: string
       }
-      repository Categories for Category
       aggregate Seal with crudish {
         category: Category id
       }
-      repository Seals for Seal
       aggregate Rack {
         label: string
         category: Category id
@@ -24,11 +22,10 @@ system ScaffoldExistsGatedOp {
           label := to
         }
       }
-      repository Racks for Rack
 
       workflow Relabeler {
         create(rack: Rack id, to: string) {
-          let r = Racks.get(rack)
+          let r = Rack.get(rack)
           r.relabel(to)
         }
       }

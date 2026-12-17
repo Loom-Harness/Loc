@@ -38,7 +38,6 @@ system AcmeOrderExplicit {
                 derived display: string = customerId
             }
 
-            repository Orders for Order { }
         }
     }
 

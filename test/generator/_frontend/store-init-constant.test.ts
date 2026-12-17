@@ -16,7 +16,6 @@ system Prefs {
   subdomain S {
     context Ops with scaffoldHandlers {
       aggregate Job with crudish { name: string }
-      repository Jobs for Job { }
     }
   }
   ui App {

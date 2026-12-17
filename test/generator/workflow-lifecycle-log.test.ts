@@ -27,10 +27,9 @@ system Acme {
         operation ship() { active := true }
         active: bool
       }
-      repository Orders for Order { }
       workflow shipOrder {
         create(orderId: Order id) {
-          let o = Orders.get(orderId)
+          let o = Order.get(orderId)
           o.ship()
         }
       }

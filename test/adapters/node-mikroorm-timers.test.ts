@@ -40,7 +40,6 @@ system M {
   subdomain Ops {
     context Orders with scaffoldHandlers {
       aggregate Sweep { runId: string firedAt: datetime }
-      repository Sweeps for Sweep { }
       event SweepTick { sweep: Sweep id, at: datetime }
       channel Ticks { carries: SweepTick }
       workflow SweepRun {
@@ -204,7 +203,6 @@ system M {
   subdomain Ops {
     context Orders with scaffoldHandlers {
       aggregate Sweep { runId: string firedAt: datetime }
-      repository Sweeps for Sweep { }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       channel Ticks { carries: SweepTick }

@@ -165,7 +165,7 @@ function genShallowModel(seed: number): string {
       reads =
         `\n      criterion ${crit}(v: ${f.type}) of ${agg} = this.${f.name} == v` +
         `\n      queryHandler Get${crit}(v: ${f.type}): ${agg} {` +
-        `\n        if let x = ${agg}s.find(${crit}(v)) { return x } else { notFound "not_found" }` +
+        `\n        if let x = ${agg}.find(${crit}(v)) { return x } else { notFound "not_found" }` +
         `\n      }`;
     }
 
@@ -190,7 +190,7 @@ function genShallowModel(seed: number): string {
 
     parts.push(
       `      aggregate ${agg}${crudish} {\n${decls}${optional}${derived}${invariant}${contains}${create}${ops}\n      }\n` +
-        `      repository ${agg}s for ${agg}${reads}`,
+        reads,
     );
   }
   return `system Fuzz${seed} {
@@ -410,7 +410,7 @@ function emitAgg(agg: AggSpec): string {
         return (
           head +
           `\n      queryHandler Get${crit}(v: ${f.fieldType}): ${agg.name} {` +
-          `\n        if let x = ${repo}.find(${crit}(v)) { return x } else { notFound "not_found" }` +
+          `\n        if let x = ${agg.name}.find(${crit}(v)) { return x } else { notFound "not_found" }` +
           `\n      }`
         );
       }
@@ -418,14 +418,14 @@ function emitAgg(agg: AggSpec): string {
       return (
         head +
         `\n      queryHandler List${crit}(v: ${f.fieldType}): ${ret} {` +
-        `\n        let r = ${repo}.all(${crit}(v))\n        return r\n      }`
+        `\n        let r = ${agg.name}.all(${crit}(v))\n        return r\n      }`
       );
     })
     .join("");
   return (
     `      aggregate ${agg.name}${agg.crudish ? " with crudish" : ""} {\n` +
     `${decls}${derived}${invariant}${part}${create}${op}\n      }\n` +
-    `      repository ${repo} for ${agg.name}${reads}`
+    reads
   );
 }
 

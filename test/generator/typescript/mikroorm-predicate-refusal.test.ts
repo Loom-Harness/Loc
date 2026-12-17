@@ -45,7 +45,6 @@ beforeAll(async () => {
   const { model, errors } = await parseString(`
     context Shop {
       aggregate Item with crudish { sku: string  qty: int }
-      repository Items for Item { }
     }
   `);
   expect(errors).toEqual([]);

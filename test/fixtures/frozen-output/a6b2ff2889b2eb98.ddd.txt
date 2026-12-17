@@ -5,7 +5,6 @@
         tally: int
         operation settle(base: int) extern { precondition base > 0 }
       }
-      repository Orders for Order { }
       domainService Pricing {
         operation quote(event: int, base: int): int { return event + base }
       }

@@ -51,7 +51,6 @@ system Detail {
         handle: string
         invariant handle.length > 0
       }
-      repository Engineers for Engineer { }
     }
   }
   api PeopleApi with scaffoldApi(of: People)

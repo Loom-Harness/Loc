@@ -7,7 +7,6 @@ system Shop {
       class: string
       abstract: string
     }
-    repository Products for Product { }
     projection ByClass {
       class: string
       default: int

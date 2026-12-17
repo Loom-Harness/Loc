@@ -13,7 +13,6 @@ system SagaDurableCrossContext {
           emit ProductLogged { product: id, at: now() }
         }
       }
-      repository Products for Product { }
       published event ProductLogged { product: Product id, at: datetime }
       channel History {
         carries: ProductLogged
@@ -24,7 +23,7 @@ system SagaDurableCrossContext {
       // is written by the workflow's own transaction.
       workflow Relog transactional {
         create(p: Product id) {
-          let x = Products.get(p)
+          let x = Product.get(p)
           emit ProductLogged { product: x.id, at: now() }
         }
       }
@@ -34,7 +33,6 @@ system SagaDurableCrossContext {
     context AdminFeed with scaffoldHandlers {
       // Gives AdminFeed a data-source binding; its saga table is the subject.
       aggregate Note with crudish { text: string }
-      repository Notes for Note { }
       workflow Feed {
         productId: Catalog.Product id
         seen: int

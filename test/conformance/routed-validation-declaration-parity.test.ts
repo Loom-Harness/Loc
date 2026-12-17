@@ -48,25 +48,23 @@ system RoutedDecl {
         create(ownerId: Customer id, label: string) { }
         operation relabel(next: string) { label := next }
       }
-      repository Customers for Customer { }
-      repository Wallets for Wallet { }
       criterion WalletsByOwner(owner: Customer id) of Wallet = this.ownerId == owner
       criterion WalletsByLabel(wanted: string) of Wallet = this.label == wanted
       criterion AnyWallet of Wallet = this.label != ""
       queryHandler ListWalletsByOwner(owner: Customer id): Wallet[] {
-        let r = Wallets.all(WalletsByOwner(owner))
+        let r = Wallet.all(WalletsByOwner(owner))
         return r
       }
       queryHandler ListWalletsByLabel(wanted: string): Wallet[] {
-        let r = Wallets.all(WalletsByLabel(wanted))
+        let r = Wallet.all(WalletsByLabel(wanted))
         return r
       }
       queryHandler ListAnyWallets(): Wallet[] {
-        let r = Wallets.all(AnyWallet())
+        let r = Wallet.all(AnyWallet())
         return r
       }
       commandHandler RenameWalletLabel(walletId: Wallet id, next: string) {
-        let w = Wallets.get(walletId)
+        let w = Wallet.get(walletId)
         w.relabel(next)
       }
     }

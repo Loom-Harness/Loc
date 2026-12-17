@@ -3,7 +3,6 @@ system FU {
   subdomain S {
     context Shop with scaffoldHandlers {
       aggregate Product { name: string }
-      repository Products for Product { }
     }
   }
   api ShopApi with scaffoldApi(of: S)

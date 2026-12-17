@@ -16,11 +16,10 @@ system DocFilter {
         entity Section { heading: string  body: string }
         operation softDelete() { isDeleted := true }
       }
-      repository Articles for Article { }
       criterion ArticlesByTitle(t: string) of Article = this.title == t
       criterion ArticlesFirst(t: string) of Article = this.title == t
       queryHandler FirstByTitle(t: string): Article? {
-        let a = Articles.find(ArticlesByTitle(t))
+        let a = Article.find(ArticlesByTitle(t))
         return a
       }
     }

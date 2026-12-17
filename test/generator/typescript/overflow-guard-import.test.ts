@@ -13,7 +13,6 @@ system S {
         create(count: int) { }
         operation tick() { count := count + 1 }
       }
-      repository Counters for Counter { }
     }
   }
   api A with scaffoldApi(of: D)

@@ -41,7 +41,6 @@ function systemFor(platform: Backend, extraVoMembers = ""): string {
         function movedFrom(other: Berth): bool = !berth.equals(other)
         function sameAs(other: Berth): bool = berth == other
       }
-      repository Docks for Dock { }
       test "value objects compare by value" {
         let a = Berth { pier: "A", position: 3 }
         expect(a.equals(Berth { pier: "A", position: 3 })).toBe(true)

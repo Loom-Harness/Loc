@@ -57,7 +57,6 @@ const TS_SYM = {
   createInProcessDispatcher: tsNamed(NODE_MODULES.workflows, "createInProcessDispatcher"),
   createOutboxDispatcher: tsNamed(NODE_MODULES.workflows, "createOutboxDispatcher"),
   startOutboxRelay: tsNamed(NODE_MODULES.workflows, "startOutboxRelay"),
-  startRunSweep: tsNamed(NODE_MODULES.workflows, "startRunSweep"),
   realtimeTee: tsNamed(NODE_MODULES.realtime, "realtimeTee"),
   startTimerScheduler: tsNamed(NODE_MODULES.scheduler, "startTimerScheduler"),
   channelPublishTee: tsNamed(NODE_MODULES.channels, "channelPublishTee"),

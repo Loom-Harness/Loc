@@ -6,8 +6,6 @@ system Shop {
     context Sales with scaffoldHandlers {
       aggregate Product with crudish { sku: string  derived display: string = sku }
       aggregate Order with crudish { ref: string  derived display: string = ref }
-      repository Products for Product { }
-      repository Orders for Order { }
     }
   }
   ui WebApp with scaffold(subdomains: [Sales]) { api Shop: ShopApi }

@@ -15,7 +15,6 @@ system F7 {
         wheels: int
         create(label: string, wheels: int) { label := label  wheels := wheels }
       }
-      repository Cars for Car { }
       seed fixtures raw {
         Car { id: "22222222-2222-2222-2222-222222222222", label: "c2", wheels: 3 }
       }

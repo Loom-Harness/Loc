@@ -18,7 +18,6 @@ system H {
     context Desk with scaffoldHandlers {
       aggregate Org with tenantRegistry { name: string }
       aggregate Ticket with tenantOwned, crudish { title: string }
-      repository Tickets for Ticket { }
     }
   }
   api A with scaffoldApi(of: S)

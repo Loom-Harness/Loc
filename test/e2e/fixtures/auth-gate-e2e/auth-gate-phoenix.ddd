@@ -16,7 +16,6 @@ system Gatekeeper {
           status := "approved"
         }
       }
-      repository Jobs for Job { }
     }
   }
 

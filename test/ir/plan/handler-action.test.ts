@@ -22,7 +22,6 @@ system Shop {
         closed: bool = false
         operation close() requires currentUser.role == "agent" when !closed { closed := true }
       }
-      repository Orders for Order
       policy { read Order requires currentUser.role == "clerk" }
       ${handlers}
     }

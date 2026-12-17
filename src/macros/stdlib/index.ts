@@ -8,6 +8,8 @@ import scaffoldAggregate from "./scaffold/scaffoldAggregate.macro.js";
 import scaffoldApi from "./scaffold/scaffoldApi.macro.js";
 import scaffoldContext from "./scaffold/scaffoldContext.macro.js";
 import scaffoldDashboard from "./scaffold/scaffoldDashboard.macro.js";
+import scaffoldDisclosures from "./scaffold/scaffoldDisclosures.macro.js";
+import scaffoldDisclosuresApi from "./scaffold/scaffoldDisclosuresApi.macro.js";
 import scaffoldGet from "./scaffold/scaffoldGet.macro.js";
 import scaffoldGetApi from "./scaffold/scaffoldGetApi.macro.js";
 import scaffoldHandlers from "./scaffold/scaffoldHandlers.macro.js";
@@ -53,6 +55,8 @@ export function loadStdlibMacros(): void {
   // scaffoldContext → scaffoldAggregate / Workflow.
   registerMacro(scaffoldAggregate);
   registerMacro(scaffoldWorkflow);
+  registerMacro(scaffoldDisclosures);
+  registerMacro(scaffoldDisclosuresApi);
   registerMacro(scaffoldContext);
   registerMacro(scaffoldSubdomain);
   registerMacro(scaffold);

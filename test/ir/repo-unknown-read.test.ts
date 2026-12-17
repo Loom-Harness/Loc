@@ -11,7 +11,6 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const src = (body: string) => `
   system S { subdomain M { context C {
     aggregate Order with crudish { code: string  unique (code) }
-    repository Orders for Order
     criterion ByCode(c: string) of Order = this.code == c
     domainService Q {
       operation taken(c: string): bool { return ${body} != null }

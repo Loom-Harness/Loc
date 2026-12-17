@@ -27,7 +27,6 @@ system S {
           capped := m
         }
       }
-      repository Products for Product
     }
   }
   api A with scaffoldApi(of: D)

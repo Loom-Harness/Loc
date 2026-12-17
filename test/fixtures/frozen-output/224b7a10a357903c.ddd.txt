@@ -3,9 +3,7 @@ system Shop {
   subdomain Sales {
     context Fleet with scaffoldHandlers {
       aggregate A with crudish { name: string }
-      repository As for A { }
       aggregate Route with crudish { name: string }
-      repository Routes for Route { }
     }
   }
   api FleetApi with scaffoldApi(of: Sales)

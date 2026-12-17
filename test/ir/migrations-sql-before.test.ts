@@ -28,7 +28,6 @@ system Bank {
         holder: string
         ${opts.unique ?? ""}
       }
-      repository Accounts for Account { }
       ${opts.extra ?? ""}
     }
   }
@@ -205,7 +204,7 @@ describe("loom.migration-unique-on-existing-table (B-20b)", () => {
     const base = await v1Baseline();
     const { warnings } = await evolve(
       src({
-        extra: `aggregate Card { pan: string  unique (pan) }\n      repository Cards for Card { }`,
+        extra: `aggregate Card { pan: string  unique (pan) }\n     `,
       }),
       base,
     );

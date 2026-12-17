@@ -7,7 +7,6 @@ system Demo {
         avatar: File?
         operation rename(n: string) { name := n }
       }
-      repository Customers for Customer { }
       projection ByName {
         name: string
         n: int

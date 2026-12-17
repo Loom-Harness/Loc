@@ -17,7 +17,6 @@ system Shop {
   subdomain Shipping {
     context Fulfillment with scaffoldHandlers {
       aggregate Order { status: string }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
       event OrderArchived { order: Order id }
       channel Lifecycle {

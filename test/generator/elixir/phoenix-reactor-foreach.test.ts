@@ -24,10 +24,6 @@ const SRC = `system S { subdomain D { context Community with scaffoldHandlers {
   aggregate Post { author: Member id  title: string  derived display: string = title }
   aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
   aggregate Note { member: Member id  post: Post id  derived display: string = "n" }
-  repository Members for Member { }
-  repository Posts for Post { }
-  repository Follows for Follow { }
-  repository Notes for Note { }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   channel Feed { carries: PostPublished }
@@ -39,7 +35,7 @@ const SRC = `system S { subdomain D { context Community with scaffoldHandlers {
     // This command create names the correlation field, so it is addressable.
     create(postId: Post id) { }
     on(e: PostPublished) by e.post {
-      let fs = Follows.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
+      let fs = Follow.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
       for f in fs {
         let n = Note.create(member: f.follower, post: e.post)
       }
@@ -71,10 +67,6 @@ const RICH = `system S { subdomain D { context Community with scaffoldHandlers {
   aggregate Post { author: Member id  title: string  derived display: string = title }
   aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
   aggregate Note { member: Member id  post: Post id  seen: bool  derived display: string = "n" }
-  repository Members for Member { }
-  repository Posts for Post { }
-  repository Follows for Follow { }
-  repository Notes for Note { }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   event Notified { post: Post id, member: Member id }
@@ -88,7 +80,7 @@ const RICH = `system S { subdomain D { context Community with scaffoldHandlers {
     create(postId: Post id) { }
     fanned: int
     on(e: PostPublished) by e.post {
-      let fs = Follows.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
+      let fs = Follow.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
       for f in fs {
         precondition fanned >= 0
         let n = Note.create(member: f.follower, post: e.post, seen: false)

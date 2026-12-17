@@ -57,7 +57,6 @@ system S {
         create() { }
         operation submit() { status := Submitted }
       }
-      repository Orders for Order
     }
   }
   storage pg { type: postgres }
@@ -294,7 +293,6 @@ system S {
       create open(owner: string) { emit Opened { account: id, owner: owner } }
       apply(e: Opened) { owner := e.owner }
     }
-    repository Accounts for Account
   } }
 }`);
     const ir = validateLoomModel(enrichLoomModel(lowerModel(parsed.model)));
@@ -325,7 +323,6 @@ system S {
       create open(owner: string) { emit Opened { account: id, owner: owner } }
       apply(e: Opened) { owner := e.owner }
     }
-    repository Accounts for Account
   } }
 }`);
     const ir = validateLoomModel(enrichLoomModel(lowerModel(parsed.model)));

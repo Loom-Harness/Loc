@@ -19,13 +19,11 @@ system P {
   subdomain D {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { name: string  at: datetime }
-      repository Orders for Order
     }
   }
   subdomain E {
     context Billing with scaffoldHandlers {
       aggregate Invoice with crudish { code: string }
-      repository Invoices for Invoice
     }
   }
   api OrdersApi with scaffoldApi(of: D)

@@ -55,10 +55,6 @@ system S {
         archived: bool = false
         filter !this.archived
       }
-      repository Negateds for Negated { }
-      repository Conjoineds for Conjoined { }
-      repository Bares for Bare { }
-      repository Flats for Flat { }
     }
   }
   api A with scaffoldApi(of: D)

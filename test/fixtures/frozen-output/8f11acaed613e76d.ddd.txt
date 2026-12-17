@@ -16,7 +16,6 @@ system RefCollectionService {
         name: string
         specialities: Speciality id[]
       }
-      repository Providers for Provider { }
 
       domainService Coverage {
         operation matched(wanted: Speciality id[], has: Speciality id[]): int {
@@ -35,7 +34,7 @@ system RefCollectionService {
 
       workflow matchProvider {
         create(provider: Provider id, first: Speciality id, second: Speciality id): Match id {
-          let p = Providers.get(provider)
+          let p = Provider.get(provider)
           let m = Match.create(provider: provider, matched: Coverage.matched([first, second], p.specialities), offersFirst: Coverage.offers(p, first))
           return m.id
         }

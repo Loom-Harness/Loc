@@ -7,7 +7,6 @@ system Shop {
         price: decimal
         invariant name.length > 0
       }
-      repository Products for Product { }
     }
   }
   api CatalogApi with scaffoldApi(of: Catalog)

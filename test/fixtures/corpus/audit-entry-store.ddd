@@ -11,7 +11,6 @@ system AuditEntryStore {
       // An ungated aggregate beside the store: the authz ladder seeds a row
       // through it, and a write of it appends nothing yet.
       aggregate Note with crudish { body: string }
-      repository Notes for Note { }
       policy {
         read AuditEntry requires currentUser.role == "agent"
       }

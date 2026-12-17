@@ -99,7 +99,6 @@ describe("DddCodeActionProvider quick fixes (via the fix-hint registry)", () => 
     const before = `system Shop {
   context Orders {
     aggregate Order { name: string }
-    repository Orders for Order { }
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }

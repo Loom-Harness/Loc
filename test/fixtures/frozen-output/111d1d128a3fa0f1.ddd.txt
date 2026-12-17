@@ -31,7 +31,6 @@ system ClaimIntake {
       aggregate Cargo with crudish {
         code: string
       }
-      repository Cargos for Cargo { }
 
       aggregate Claim with crudish {
         cargo: Cargo id
@@ -41,7 +40,6 @@ system ClaimIntake {
         note: string?
         operation annotate(text: string) { note := text }
       }
-      repository Claims for Claim { }
 
       // A request record names the row it acts on by a field called `id`.
       command InspectClaim {
@@ -51,7 +49,7 @@ system ClaimIntake {
 
       workflow ClaimInspection {
         create(c: InspectClaim) {
-          let claim = Claims.get(c.id)
+          let claim = Claim.get(c.id)
           claim.annotate(c.text)
         }
       }

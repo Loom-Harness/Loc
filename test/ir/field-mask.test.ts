@@ -211,7 +211,6 @@ describe("field mask — IR gates", () => {
           emit Raised { ${emitFields} }
         }
       }
-      repository Ps for P { }
       projection SalaryBoard keyed by who {
         who: P id
         newSalary: money

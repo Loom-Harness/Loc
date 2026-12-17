@@ -37,7 +37,6 @@ system Helpdesk {
         subject: string
         open: bool
       }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }
@@ -67,7 +66,6 @@ system Helpdesk {
         subject: string
         open: bool
       }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }

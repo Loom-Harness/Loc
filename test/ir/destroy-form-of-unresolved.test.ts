@@ -53,9 +53,6 @@ system Demo {
         create(title: string) { }
         destroy { }
       }
-      repository Items for Item { }
-      repository Notes for Note { }
-      repository Ledgers for Ledger { }
     }
   }
   api ShopApi with scaffoldApi(of: S)

@@ -71,13 +71,10 @@ export interface DataSourceIR {
   schema?: string;
   tablePrefix?: string;
   keyPrefix?: string;
-  /** Cache TTL in seconds.  Validator requires storage type to be
-   *  cache-capable (e.g. redis) when this is set. */
+  /** Cache TTL in seconds (the source's duration literal, converted).
+   *  Validator requires storage type to be cache-capable (e.g. redis) when
+   *  this is set. */
   ttl?: number;
-  /** Snapshot policy: take a snapshot every N events. */
-  every?: number;
-  /** Snapshot policy: retain at most N snapshots per stream. */
-  retain?: number;
   isolationLevel?: "readUncommitted" | "readCommitted" | "repeatableRead" | "serializable";
   /** Set only when the resource declares `readonly:` — absence is "not
    *  declared", which the target-capability check tells apart from a
@@ -113,9 +110,7 @@ export interface ManualIndexIR {
 export type DataSourceKind =
   | "state"
   | "eventLog"
-  | "snapshot"
   | "cache"
-  | "replica"
   | "objectStore"
   | "queue"
   | "api"

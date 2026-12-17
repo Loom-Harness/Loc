@@ -43,7 +43,6 @@ function system(aggregateBody: string, platform = "dotnet", contextExtras = ""):
           aggregate Issue {
             ${aggregateBody}
           }
-          repository Issues for Issue { }
         }
       }
       api TrackingApi with scaffoldApi(of: Core)
@@ -184,7 +183,6 @@ describe("loom.dotnet-name-collision", () => {
               }
               entity Comment { author: string body: string }
             }
-            repository Issues for Issue { }
           }
         }
         api TrackingApi with scaffoldApi(of: Core)

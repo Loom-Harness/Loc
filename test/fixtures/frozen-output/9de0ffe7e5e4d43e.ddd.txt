@@ -19,7 +19,6 @@
           create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

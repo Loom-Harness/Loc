@@ -23,7 +23,6 @@ system Acme {
         handle: string
         check handle.length > 0
       }
-      repository Engineers for Engineer { }
     }
   }
   api PeopleApi with scaffoldApi(of: People)

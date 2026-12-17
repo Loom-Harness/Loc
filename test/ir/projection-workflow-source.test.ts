@@ -21,7 +21,6 @@ async function codes(body: string, platform = "node"): Promise<string[]> {
 system S {
   subdomain D { context C {
     aggregate Order { total: int  operation place() { emit OrderPlaced { order: id } } }
-    repository Orders for Order { }
     event OrderPlaced { order: Order id }
     event Paid { order: Order id }
     workflow Fulfil {

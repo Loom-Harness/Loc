@@ -20,15 +20,12 @@ system S {
   subdomain Core {
     context Sales {
       aggregate Order with crudish { ref: string  operation confirm() audited { } }
-      repository Orders for Order { }
     }
     context Billing {
       aggregate Invoice with crudish { total: int provenanced }
-      repository Invoices for Invoice { }
     }
     context Plain {
       aggregate Note with crudish { text: string }
-      repository Notes for Note { }
     }
   }
   storage pg { type: postgres }
@@ -133,13 +130,11 @@ describe("loom.migration-move-cycle", () => {
 system S {
   subdomain One { context A {
     aggregate Keep with crudish { name: string }
-    repository Keeps for Keep { }
-    ${where.note === "A" ? "aggregate Note with crudish { text: string }\n    repository Notes for Note { }" : ""}
+    ${where.note === "A" ? "aggregate Note with crudish { text: string }\n   " : ""}
   } }
   subdomain Two { context B {
     aggregate Shelf with crudish { name: string }
-    repository Shelves for Shelf { }
-    ${where.note === "B" ? "aggregate Note with crudish { text: string }\n    repository Notes for Note { }" : ""}
+    ${where.note === "B" ? "aggregate Note with crudish { text: string }\n   " : ""}
   } }
   storage pg { type: postgres }
   resource aState { for: A, kind: state, use: pg }
@@ -191,11 +186,9 @@ system S {
   subdomain Core {
     context Sales {
       aggregate Order with crudish { ref: string  operation confirm() audited { } }
-      repository Orders for Order { }
     }
     context Billing {
       aggregate Invoice with crudish { total: int  operation settle() audited { } }
-      repository Invoices for Invoice { }
     }
   }
   storage pg { type: postgres }

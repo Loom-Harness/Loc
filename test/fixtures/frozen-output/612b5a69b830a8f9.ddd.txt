@@ -39,7 +39,6 @@ system InvariantFormatting {
         }
       }
 
-      repository Invoices for Invoice { }
     }
   }
 

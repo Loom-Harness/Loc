@@ -10,10 +10,9 @@ system Pokedex {
         name: string
         party: Pokemon id[]
       }
-      repository Trainers for Trainer { }
       criterion TrainersHoldingInParty(pokemon: Pokemon id) of Trainer = this.party.contains(pokemon)
       queryHandler ListHoldingInParty(pokemon: Pokemon id): Trainer paged {
-        let r = Trainers.all(TrainersHoldingInParty(pokemon))
+        let r = Trainer.all(TrainersHoldingInParty(pokemon))
         return r
       }
     }

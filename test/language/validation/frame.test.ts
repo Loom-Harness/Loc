@@ -14,7 +14,6 @@ const sys = (members: string) => `
 system S {
   subdomain Sub { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
-    repository Things for Thing
   } }
   api SubApi with scaffoldApi(of: Sub)
   ui WebApp {

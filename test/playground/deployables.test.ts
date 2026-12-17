@@ -104,13 +104,11 @@ describe("analyzeDeployables lists every frontend", () => {
   subdomain Core {
     context Sales {
       aggregate Item with crudish { title: string }
-      repository Items for Item { }
     }
   }
   subdomain Back {
     context Stock {
       aggregate Bin with crudish { label: string }
-      repository Bins for Bin { }
     }
   }
   ui WebApp with scaffold(subdomains: [Core]) { }
@@ -175,13 +173,11 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
   subdomain Core {
     context Sales {
       aggregate Item with crudish { title: string }
-      repository Items for Item { }
     }
   }
   subdomain Back {
     context Stock {
       aggregate Bin with crudish { label: string }
-      repository Bins for Bin { }
     }
   }
   ui WebApp with scaffold(subdomains: [Core]) { }

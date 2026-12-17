@@ -77,7 +77,6 @@ system S {
       operation confirm() { }
       operation retitle(t: string) { customerId := t }
     }
-    repository Orders for Order { }
   } }
   api SalesApi with scaffoldApi(of: M)
   ui WebApp {${framework}
@@ -432,7 +431,6 @@ system Helpdesk {
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support { context Tickets with scaffoldHandlers {
     aggregate Ticket { subject: string }
-    repository Tickets for Ticket { }
   } }
   api SupportApi with scaffoldApi(of: Support)
   storage primary { type: postgres }

@@ -81,7 +81,6 @@ system MoneyOps {
           expect(i.addTax(Money { amount: money("5"), currency: USD })).toThrow()
         }
       }
-      repository Invoices for Invoice { }
     }
   }
 

@@ -21,7 +21,6 @@ system Seeding {
         derived quadInfo: int = doubleSize * 2
       }
 
-      repository Widgets for Widget { }
 
       seed default {
         Widget { name: "Alpha", size: 1, tier: Free }

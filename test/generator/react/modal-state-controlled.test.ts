@@ -10,7 +10,6 @@ system Acme {
   subdomain Sales {
     context S with scaffoldHandlers {
       aggregate Order { sku: string }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

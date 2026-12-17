@@ -70,7 +70,6 @@ system WarnSystem {
   subdomain D {
     context Orders {
       aggregate Order with crudish { code: string }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -94,7 +93,6 @@ system Shop {
   subdomain D {
     context Orders {
       aggregate Order with crudish { code: string }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

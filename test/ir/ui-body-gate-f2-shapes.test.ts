@@ -32,9 +32,7 @@ const page = (binding: string, dep: string, body: string) => `
       context Sales with scaffoldHandlers {
         aggregate Customer { name: string }
         aggregate Order { customerId: Customer id  tags: string[] }
-        repository Customers for Customer { }
-        repository Orders for Order { }
-        workflow placeOrder { create(orderId: Order id) { let o = Orders.get(orderId) } }
+        workflow placeOrder { create(orderId: Order id) { let o = Order.get(orderId) } }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -56,7 +54,6 @@ const form = (body: string) => `
     subdomain Sales {
       context Sales with scaffoldHandlers {
         aggregate Order { customerId: string }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

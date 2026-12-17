@@ -29,7 +29,6 @@ system Helpdesk {
           requires currentUser.role == "agent"
         }
       }
-      repository Tickets for Ticket { }
     }
   }
   api SApi with scaffoldApi(of: S)
@@ -47,7 +46,6 @@ system Helpdesk {
   subdomain S {
     context C with scaffoldHandlers {
       aggregate Ticket with crudish { subject: string }
-      repository Tickets for Ticket { }
     }
   }
   api SApi with scaffoldApi(of: S)

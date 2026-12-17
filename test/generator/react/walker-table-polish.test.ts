@@ -32,7 +32,6 @@ const ordersTableBody = (tableBody: string, actions = "") => `
           derived display: string = customerId
           status:     string
         }
-        repository Orders for Order { }
       }
     }
     ui WebApp {

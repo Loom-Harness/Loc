@@ -92,8 +92,6 @@ system Shop {
           expect(o.customer).toBe("acme")
         }
       }
-      repository Orders for Order { }
-      repository Clerks for Clerk { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

@@ -29,7 +29,6 @@ const SYSTEM = (framework: string, pack: string, title: string): string => `
           name: string
           operation archive(reason: string) { }
         }
-        repository Products for Product { }
       }
     }
     storage db { type: postgres }

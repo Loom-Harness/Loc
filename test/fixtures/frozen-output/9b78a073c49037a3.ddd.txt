@@ -26,10 +26,8 @@ system WorkflowTxContinuation {
           return balance
         }
       }
-      repository Accounts for Account
 
       aggregate Note with crudish { text: string }
-      repository Notes for Note
 
       workflow Hold transactional {
         holdOf: Account id
@@ -37,7 +35,7 @@ system WorkflowTxContinuation {
         create(account: Account id, amt: int): Hold or Declined {
           holdOf := account
           amount := amt
-          let a = Accounts.get(account)
+          let a = Account.get(account)
           let r = a.withdraw(amt)
           match r {
             int left => { return this }

@@ -39,7 +39,6 @@ system MoneyBuiltin {
           expect(p.listed).toBe(true)
         }
       }
-      repository Products for Product { }
     }
   }
 

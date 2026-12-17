@@ -49,7 +49,6 @@ system Demo {
   subdomain S {
     context C with scaffoldHandlers {
       aggregate Customer { name: string  tier: int }
-      repository Customers for Customer { }
     }
   }
   api A with scaffoldApi(of: S)
@@ -214,7 +213,6 @@ system Demo {
   subdomain S {
     context C with scaffoldHandlers {
       aggregate Customer { name: string  tier: int }
-      repository Customers for Customer { }
     }
   }
   api A with scaffoldApi(of: S)
@@ -336,7 +334,6 @@ system Demo {
     permissions { read }
     context C with scaffoldHandlers {
       aggregate Customer { name: string }
-      repository Customers for Customer { }
     }
   }
   api A with scaffoldApi(of: S)
@@ -369,7 +366,6 @@ system Demo {
         lines: Line[]
         derived lineCount: int = lines.count
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: S)
@@ -432,7 +428,6 @@ system Demo {
   subdomain S {
     context C with scaffoldHandlers {
       aggregate Customer { name: string  tier: int }
-      repository Customers for Customer { }
     }
   }
   api A with scaffoldApi(of: S)
@@ -593,7 +588,6 @@ system Demo {
   subdomain S {
     context C with scaffoldHandlers {
       aggregate Invoice { total: money  status: string  create() { } }
-      repository Invoices for Invoice { }
       ${projection}
     }
   }

@@ -33,10 +33,9 @@ const AGG = `
         apply(e: Opened) { owner := e.owner  balance := 0 }
         apply(e: Deposited) { balance := balance + e.amount }
       }
-      repository Accounts for Account
       criterion AccountsByOwner(owner: string) of Account = this.owner == owner
       queryHandler ListByOwner(owner: string): Account[] {
-        let r = Accounts.all(AccountsByOwner(owner))
+        let r = Account.all(AccountsByOwner(owner))
         return r
       }`;
 
@@ -200,7 +199,6 @@ system L {
         create open(owner: string) { emit Opened { account: id, owner: owner } }
         apply(e: Opened) { owner := e.owner  currentBalance := 0 }
       }
-      repository Accounts for Account { }
     }
   }
   api A with scaffoldApi(of: Core)

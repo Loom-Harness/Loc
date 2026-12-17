@@ -108,7 +108,6 @@ system DecimalExact {
           expect(s.partsWeight).toBe(0.3)
         }
       }
-      repository Samples for Sample { }
     }
   }
 

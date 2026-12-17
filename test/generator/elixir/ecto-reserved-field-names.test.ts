@@ -37,7 +37,6 @@ system E {
         ${body}
         label: string
       }
-      repository Things for Thing { }
     }
   }
   api EcApi with scaffoldApi(of: D)

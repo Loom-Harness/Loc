@@ -128,17 +128,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "  Elixir is frozen, so the limit stands with no owning work while it is.",
   },
   {
-    code: "loom.workflow-run-resume-unsupported",
-    kind: "scope",
-    site: "src/ir/validate/checks/workflow-send-checks.ts#checkReactionRuns",
-    what:
-      "a reactor that makes api calls keeps a run that resumes forward (`reactionRun`); its " +
-      "first form records no path, so a call under a branch or a loop, a `step` block, a " +
-      "stateful workflow, an aggregate read before a call and used after it, and a " +
-      "`persistence: mikroorm` deployable are refused",
-    mission: "#7033",
-  },
-  {
     code: "loom.observe-persistence-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/observe-checks.ts#validateObservers",
@@ -152,9 +141,9 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     kind: "gap",
     site: "src/ir/validate/checks/datasource-checks.ts#validateSeveralDatabases",
     what:
-      "a node deployable that keeps state in several databases, with `persistence: mikroorm` " +
-      "(one connection), or a projection reading a context of another database (the producer's " +
-      "read port is not generated)",
+      "a projection reading a context of another database of the same node deployable (the " +
+      "producer's read port is not generated), and a workflow `send` to another database of a " +
+      "`persistence: mikroorm` deployable (the effect-keyed send renders on drizzle only)",
     mission: "#7514",
   },
   {

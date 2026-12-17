@@ -15,7 +15,6 @@ system FieldOps {
   subdomain Ops {
     context Ops with scaffoldHandlers {
       aggregate Site with crudish { name: string }
-      repository Sites for Site
       aggregate WorkOrder with crudish {
         reference: string
         region: string
@@ -24,15 +23,14 @@ system FieldOps {
         unique (region, reference)
         unique (site)
       }
-      repository WorkOrders for WorkOrder
       queryHandler ByRef(reference: string): WorkOrder {
-        if let w = WorkOrders.findBy(reference: reference) { return w } else { notFound }
+        if let w = WorkOrder.findBy(reference: reference) { return w } else { notFound }
       }
       queryHandler ByRegionAndRef(region: string, reference: string): WorkOrder {
-        if let w = WorkOrders.findBy(region: region, reference: reference) { return w } else { notFound }
+        if let w = WorkOrder.findBy(region: region, reference: reference) { return w } else { notFound }
       }
       queryHandler BySite(site: Site id): WorkOrder {
-        if let w = WorkOrders.findBy(site: site) { return w } else { notFound }
+        if let w = WorkOrder.findBy(site: site) { return w } else { notFound }
       }
     }
   }

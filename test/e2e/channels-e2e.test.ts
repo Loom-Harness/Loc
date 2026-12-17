@@ -66,7 +66,6 @@ system Acme {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id, at: datetime }
       // A timer tick, fired on salesApi and consumed only on shipApi: it must
       // ride the broker like any carried event, not the in-process dispatcher.
@@ -77,17 +76,15 @@ system Acme {
   subdomain Fulfilment {
     context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish {
-        orderRef: Orders.Order id
+        orderRef: Orders.Order id unchecked
         status: string
       }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
           let s = Shipment.create(orderRef: p.order, status: "Pending")
         }
       }      aggregate Pulse with crudish { at: datetime }
-      repository Pulses for Pulse {}
       workflow OnBeat {
         orderId: Orders.Order id
         create(b: Orders.Beat) by b.order {

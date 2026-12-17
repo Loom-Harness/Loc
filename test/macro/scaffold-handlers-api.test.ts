@@ -44,7 +44,6 @@ const MACRO = `
           status: string
           operation cancel() { status := "cancelled" }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -64,22 +63,21 @@ const EXPLICIT = `
           status: string
           operation cancel() { status := "cancelled" }
         }
-        repository Orders for Order { }
         query GetOrderByIdQuery { id: Order id }
         command CancelOrderCommand { id: Order id }
         response OrderResponse { status: string }
         queryHandler GetOrderById(query: GetOrderByIdQuery): OrderResponse {
-          let o = Orders.get(query.id)
+          let o = Order.get(query.id)
           return o
         }
         commandHandler CancelOrder(cmd: CancelOrderCommand) {
-          let o = Orders.get(cmd.id)
+          let o = Order.get(cmd.id)
           o.cancel()
         }
         // Every row, paged through the list read, routed at
         // GET /orders.
         queryHandler ListOrders(): Order paged {
-          let r = Orders.all()
+          let r = Order.all()
           return r
         }
       }
@@ -110,7 +108,7 @@ describe("scaffoldHandlers + scaffoldApi — expansion (operation + get-by-id)",
     // One record param, `cmd: CancelOrderCommand`, whose `id` the route's
     // `{id}` binds.
     expect(cmd.params.map((p) => p.name)).toEqual(["cmd"]);
-    // Body: `let o = Orders.get(cmd.id)` then `o.cancel()`.
+    // Body: `let o = Order.get(cmd.id)` then `o.cancel()`.
     expect(cmd.body.map((s) => s.$type)).toEqual(["LetStmt", "AssignOrCallStmt"]);
     expect(cmd.returnType).toBeUndefined();
   });
@@ -237,7 +235,6 @@ const A32 = `
         }
         // NON-optional, so the handler body dereferences it directly; list
         // finds are removed.
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -296,7 +293,7 @@ describe("scaffoldHandlers + scaffoldApi — A3.2 create source kind", () => {
       .find((c) => c.name === "DestroyOrder") as CommandHandler;
     expect(cmd).toBeDefined();
     expect(cmd.params.map((p) => p.name)).toEqual(["cmd"]);
-    // Body: `let o = Orders.get(cmd.id)` then `Orders.remove(o)`.
+    // Body: `let o = Order.get(cmd.id)` then `Orders.remove(o)`.
     expect(cmd.body.map((s) => s.$type)).toEqual(["LetStmt", "AssignOrCallStmt"]);
     // Void — no return value after a delete.
     expect(cmd.returnType).toBeUndefined();
@@ -369,9 +366,8 @@ describe("scaffoldHandlers + scaffoldApi — crudish aggregates and repository-l
           status: string
           operation cancel() { status := "cancelled" }
         }
-        repository Orders for Order { }
         aggregate Item with crudish { name: string }
-        ${opts.repo ? "repository Items for Item { }" : ""}
+        ${opts.repo ? "" : ""}
       }
     }
     ${opts.apiFirst ? "" : api}
@@ -395,18 +391,10 @@ describe("scaffoldHandlers + scaffoldApi — crudish aggregates and repository-l
     });
   }
 
-  it("warns (never silently skips) a repository-less aggregate with a write surface", async () => {
-    const { errors, warnings } = await parseString(src({ repo: false }));
-    expect(errors).toEqual([]);
-    const w = warnings.filter((m) => m.includes("skip aggregate 'Item'"));
-    expect(w).toHaveLength(1);
-    expect(w[0]).toContain("repository Items for Item");
-  });
-
   it("skips a repository-less aggregate with no write surface in both macros", async () => {
     const plain = src({ repo: true })
       .replace("aggregate Item with crudish { name: string }", "aggregate Item { name: string }")
-      .replace("repository Items for Item { }", "");
+      .replace("", "");
     const { errors, warnings } = await parseString(plain);
     expect(errors).toEqual([]);
     expect(warnings.filter((m) => m.includes("skip aggregate"))).toEqual([]);

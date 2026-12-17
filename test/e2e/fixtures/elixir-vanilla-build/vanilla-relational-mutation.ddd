@@ -21,7 +21,6 @@ system VanillaRelationalMutation {
           lines += Line { sku: sku }
         }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(c: string) of Order = this.code == c
     }
   }

@@ -55,16 +55,14 @@ system TphCrossings {
       aggregate Crate extends Shipment with crudish {
         weightKg: int = 0
       }
-      repository Parcels for Parcel { }
       // A declared find, so the capability filter has to reach a read path
       // that is not `all` — and `paged`, because the carrier is where a
       // read-side concern gets dropped on the way through.
       criterion ParcelsByCourier(c: string) of Parcel = this.courier == c
       queryHandler ListParcelsByCourier(c: string): Parcel paged {
-        let r = Parcels.all(ParcelsByCourier(c))
+        let r = Parcel.all(ParcelsByCourier(c))
         return r
       }
-      repository Crates for Crate { }
     }
   }
   api DepotApi with scaffoldApi(of: Depot) {

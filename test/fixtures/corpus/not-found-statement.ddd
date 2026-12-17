@@ -23,12 +23,11 @@ system NotFoundStatement {
           escalated := true
         }
       }
-      repository Tickets for Ticket { }
 
       criterion OpenFor(c: string) of Ticket = this.customer == c && this.open
 
       commandHandler EscalateOpen(customer: string) {
-        if let t = Tickets.find(OpenFor(customer)) {
+        if let t = Ticket.find(OpenFor(customer)) {
           t.escalate()
         } else {
           notFound "no open ticket"
@@ -36,7 +35,7 @@ system NotFoundStatement {
       }
 
       commandHandler CloseOpen(customer: string) {
-        if let t = Tickets.find(OpenFor(customer)) {
+        if let t = Ticket.find(OpenFor(customer)) {
           t.escalate()
         } else {
           notFound
@@ -45,7 +44,7 @@ system NotFoundStatement {
 
       workflow escalateFirst {
         create(customer: string) {
-          if let t = Tickets.find(OpenFor(customer)) {
+          if let t = Ticket.find(OpenFor(customer)) {
             t.escalate()
           } else {
             notFound

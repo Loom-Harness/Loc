@@ -17,7 +17,6 @@ system S {
   subdomain Sales {
     context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
       aggregate Order with crudish { code: string  total: int }
-      repository Orders for Order
       criterion ByCode(code: string) of Order = this.code == code
     }
   }

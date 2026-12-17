@@ -104,7 +104,6 @@ system Demo {
     context C {
       valueObject Addr { city: string }
       aggregate R with crudish { name: string  note: string?  addr: Addr? }
-      repository Rs for R { }
     }
   }
   api A with scaffoldApi(of: S)

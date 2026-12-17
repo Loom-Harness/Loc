@@ -8,7 +8,6 @@ system Shop {
         reference: string
         items: LineItem[]
       }
-      repository Orders for Order { }
     }
   }
   storage db { type: postgres }

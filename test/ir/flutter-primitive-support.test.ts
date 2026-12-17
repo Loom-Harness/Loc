@@ -39,7 +39,6 @@ system FlutterGate {
         name: string
         active: bool
       }
-      repository Products for Product { }
     }
   }
   api ShopApi with scaffoldApi(of: S)

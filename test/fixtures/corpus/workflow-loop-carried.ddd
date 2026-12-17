@@ -30,19 +30,16 @@ system WorkflowLoopCarried {
         seen: int
         operation see() { seen := seen + 1 }
       }
-      repository Tallies for Tally { }
-      repository Buckets for Bucket { }
-      repository Items for Item { }
       criterion AnyBucket of Bucket = visits >= 0
       criterion InBucket(b: string) of Item = bucket == b
 
       workflow tallyAll {
         create(tally: Tally id) {
-          let t = Tallies.get(tally)
-          let rows = Buckets.all(AnyBucket, sort: [name asc], page: { offset: 0, limit: 100 })
+          let t = Tally.get(tally)
+          let rows = Bucket.all(AnyBucket, sort: [name asc], page: { offset: 0, limit: 100 })
           for b in rows {
             b.visit()
-            let members = Items.all(InBucket(b.name), page: { offset: 0, limit: 100 })
+            let members = Item.all(InBucket(b.name), page: { offset: 0, limit: 100 })
             for i in members {
               i.see()
               t.bump()

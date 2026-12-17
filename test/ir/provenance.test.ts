@@ -53,7 +53,6 @@ ${body}
           total := base * qty - discount
         }
       }
-      repository Carts for Cart { }
       criterion CartsByLabel(label: string) of Cart = this.label == label
     }
   }
@@ -108,7 +107,6 @@ system S { subdomain M { context C with scaffoldHandlers {
   aggregate Cart { ${fieldLine}
     operation noop() { }
   }
-  repository Carts for Cart { }
 } } api MApi with scaffoldApi(of: M) deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
 `;
 
@@ -167,7 +165,6 @@ system S { subdomain M { context C with scaffoldHandlers {
     total: int provenanced
     operation noop(x: int) { precondition x > 0 }
   }
-  repository Carts for Cart { }
   criterion CartsByLabel(label: string) of Cart = this.label == label
 } } api MApi with scaffoldApi(of: M) deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
 `;
@@ -475,7 +472,6 @@ system S {
           total := base * qty - discount
         }
       }
-      repository Carts for Cart { }
       workflow buildCart {
         create(base: int, qty: int) {
           let cart = Cart.create(label: "seed", discount: 0, total: 0)
@@ -532,13 +528,11 @@ system S {
   subdomain M {
     context C with scaffoldHandlers {
       aggregate Order { customerId: string  status: string }
-      repository Orders for Order { }
       aggregate Shipment {
         orderRef: Order id
         fee: int provenanced
         operation rate(base: int) { fee := base * 2 }
       }
-      repository Shipments for Shipment { }
       event OrderPlaced { order: Order id, at: datetime }
       event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, ShipmentRequested]  delivery: broadcast  retention: ephemeral }
@@ -549,7 +543,7 @@ system S {
           emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          let ship = Shipments.get(s.shipment)
+          let ship = Shipment.get(s.shipment)
           ship.rate(10)
         }
       }

@@ -43,7 +43,6 @@ describe("menu emitter", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
         ui WebApp with scaffold(aggregates: [Order]) { }
@@ -59,7 +58,6 @@ describe("menu emitter", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
         ui WebApp with scaffold(aggregates: [Order]) {
@@ -93,7 +91,7 @@ describe("menu emitter", () => {
     const loom = await buildLoom(`
       system S {
         subdomain M {
-          context C { aggregate Order { x: int } repository Orders for Order { } }
+          context C { aggregate Order { x: int } }
         }
         ui WebApp with scaffold(aggregates: [Order]) {
           menu {
@@ -156,7 +154,6 @@ describe("menu emitter", () => {
         subdomain Sales {
           context Orders {
             aggregate Order { x: int }
-            repository Orders for Order { }
             workflow placeOrder {
       create() { let o = Order.create() }
     }
@@ -211,7 +208,6 @@ describe("menu emitter", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
         ui WebApp with scaffold(aggregates: [Order]) {
@@ -251,7 +247,6 @@ describe("menu emitter", () => {
           subdomain M {
             context C {
               aggregate Order { x: int }
-              repository Orders for Order { }
             }
           }
           ui WebApp with scaffold(aggregates: [Order]) {
@@ -275,7 +270,6 @@ describe("menu emitter", () => {
           subdomain M {
             context C {
               aggregate Order { x: int }
-              repository Orders for Order { }
             }
           }
           ui WebApp with scaffold(aggregates: [Order]) {
@@ -298,7 +292,6 @@ describe("menu emitter", () => {
           subdomain M {
             context C {
               aggregate Order { x: int }
-              repository Orders for Order { }
             }
           }
           ui WebApp with scaffold(aggregates: [Order]) {
@@ -347,7 +340,6 @@ describe("menu emitter", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
         ui WebApp with scaffold(aggregates: [Order]) { }
@@ -363,8 +355,6 @@ describe("menu emitter", () => {
           context C {
             aggregate Order { x: int }
             aggregate Item { x: int }
-            repository Orders for Order { }
-            repository Items for Item { }
           }
         }
         ui WebApp with scaffold(aggregates: [Order, Item]) {

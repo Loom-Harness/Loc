@@ -25,7 +25,6 @@ const model = (fields: string, extra = "") => `system S {
     context Sales with scaffoldHandlers {
       enum Status { New, Paid, Lost }
       aggregate Order with crudish { ${fields} }
-      repository Orders for Order {}
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

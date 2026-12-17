@@ -29,7 +29,6 @@ system OpPersistFieldInvariant {
           label := l
         }
       }
-      repository Counters for Counter { }
     }
   }
   api StockApi with scaffoldApi(of: Stock)

@@ -7,7 +7,7 @@
 // `page-kind.ts`), never stamped onto AggregateIR.
 
 import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
-import type { AggregateIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
+import type { AggregateIR, EventIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
 
 /** The prelude capability that marks an aggregate as tenant-scoped
  *  (`with tenantOwned` — see `src/macros/prelude.ts`). */
@@ -318,4 +318,17 @@ export function classifyTenantStance(
   if (hasTenantOwned(agg)) return "tenantOwned";
   if (agg.crossTenant) return "crossTenant";
   return "unscoped";
+}
+
+/** `"org"` — the event carries an org on its envelope, its delivery rows and
+ *  its fold rows; `"none"` — it carries none and is shared by every org. */
+export type EventOrg = "org" | "none";
+
+/** The org stance of `event` under `sys`. */
+export function eventOrg(
+  sys: Pick<SystemIR, "tenancy"> | undefined,
+  event: Pick<EventIR, "crossTenant">,
+): EventOrg {
+  if (!sys?.tenancy) return "none";
+  return event.crossTenant ? "none" : "org";
 }

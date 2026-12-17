@@ -59,11 +59,6 @@ system PolicyRowRules {
       aggregate Note with tenantOwned, auditable, crudish {
         body: string
       }
-      repository OrgRepo for Org { }
-      repository CategoryRepo for Category { }
-      repository CategoryShareRepo for CategoryShare { }
-      repository ProductRepo for Product { }
-      repository NoteRepo for Note { }
 
       policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
       policy SharedWithMe(p: Product): bool =

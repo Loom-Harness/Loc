@@ -67,7 +67,6 @@ const SCAFFOLD = `
           create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -100,7 +99,6 @@ const BASELINE = `
           create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -119,7 +117,7 @@ const DIVERGENT = `
         valueObject Cost { amount: decimal  currency: string }
         response LineResponse { sku: string  qty: int }
         response OrderResponse { code: string }
-        queryHandler GetOrder(id: Order id): Order { let o = Orders.get(id)  return o }
+        queryHandler GetOrder(id: Order id): Order { let o = Order.get(id)  return o }
         aggregate Order {
           code: string
           total: Cost
@@ -136,7 +134,6 @@ const DIVERGENT = `
           create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi { route GET "/orders/{id}" -> Ordering.GetOrder }

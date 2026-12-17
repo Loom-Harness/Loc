@@ -27,7 +27,6 @@ system P {
         where OwnedBy(o)
         sort: [rank desc]
       }
-      repository Things for Thing { }
     }
   }
   api PApi with scaffoldApi(of: S), scaffoldPagedApi(of: MyThings) { }

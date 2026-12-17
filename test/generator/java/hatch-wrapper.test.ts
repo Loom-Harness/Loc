@@ -33,7 +33,6 @@ system S {
     command Place { code: string }
     query Quote { sku: string }
     aggregate Order with crudish { code: string }
-    repository Orders for Order
     event Placed { code: string }
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;

@@ -32,7 +32,6 @@ system S {
         title: string
         blob: File
       }
-      repository Docs for Doc { }
     }
   }
   api A with scaffoldApi(of: M)

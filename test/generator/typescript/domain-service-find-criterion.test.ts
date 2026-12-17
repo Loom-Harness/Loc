@@ -10,10 +10,9 @@ const SRC = `
 system D {
   subdomain S { context Accounts with scaffoldHandlers {
     aggregate Account with crudish { holder: string }
-    repository Accounts for Account { }
     criterion ByHolder(holder: string) of Account = this.holder == holder
     domainService Registration {
-      operation isHolderFree(holder: string): bool { return Accounts.find(ByHolder(holder)) == null }
+      operation isHolderFree(holder: string): bool { return Account.find(ByHolder(holder)) == null }
     }
   } }
   api A with scaffoldApi(of: S)

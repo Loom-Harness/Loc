@@ -7,7 +7,6 @@
           customerId: string
           operation addNote(reason: string) { }
         }
-        repository Orders for Order { }
       }
     }
     ui WebApp {
