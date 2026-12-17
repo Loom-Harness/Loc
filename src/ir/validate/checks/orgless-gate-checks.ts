@@ -7,13 +7,25 @@
 // does not belong to.  Either would admit or refuse a caller by whichever org
 // the request happened to arrive in.  The registry is exempt: each of its rows
 // is an org, and the role there is the caller's role in that row's org.
+//
+// The same holds for the other rows that can have no org:
+//   - the instances of a workflow some `create` entry starts from a tenant-less
+//     frame (a timer tick or a shared event, `tenantlessBodies`): its
+//     header read gate covers instances that belong to no org;
+//   - the dead letters, once a durable channel carries an org-less event or a
+//     tenant-less reaction exists anywhere in the system: a delivery parked
+//     there belongs to no org, and the `DeadLetter` gates read every parked
+//     row.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { DEAD_LETTER } from "../../../util/builtin-type-names.js";
 import { PRINCIPAL_ROLE } from "../../../util/principal.js";
 import { aggregateIsOrgless } from "../../plan/event-org.js";
+import { tenantlessBodies } from "../../plan/tenant-scope.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../../types/loom-ir.js";
 import { callerGates } from "../../util/op-gates.js";
 import { isOrgContextRead } from "../../util/org-context.js";
+import { eventOrg } from "../../util/tenant-stance.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -54,6 +66,25 @@ function gatesOf(
   ];
 }
 
+/** True when a parked delivery can belong to no org: a durable channel
+ *  carries an org-less event, or a reaction runs tenant-less (a tick or a
+ *  shared event) and parks what it sends. */
+function orglessDeadLetters(sys: SystemIR): boolean {
+  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+  const events = new Map(contexts.flatMap((c) => c.events.map((e) => [e.name, e] as const)));
+  const carriesOrgless = contexts.some((c) =>
+    (c.channels ?? []).some(
+      (ch) =>
+        ch.retention !== "ephemeral" &&
+        ch.carries.some((n) => {
+          const ev = events.get(n);
+          return ev !== undefined && eventOrg(sys, ev) === "none";
+        }),
+    ),
+  );
+  return carriesOrgless || contexts.some((c) => tenantlessBodies(c, sys).length > 0);
+}
+
 export function validateOrglessGates(sys: SystemIR, diags: LoomDiagnostic[]): void {
   if (!sys.tenancy) return;
   for (const sd of sys.subdomains) {
@@ -73,6 +104,47 @@ export function validateOrglessGates(sys: SystemIR, diags: LoomDiagnostic[]): vo
             origin: agg.origin,
           });
         }
+      }
+      for (const wf of ctx.workflows ?? []) {
+        const orglessStart = tenantlessBodies(ctx, sys).some(
+          (b) => b.workflow === wf && b.label.startsWith(`${wf.name}.create(`),
+        );
+        const read = orglessStart ? orgRead(wf.instanceReadGate) : undefined;
+        if (!read) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.tenancy-orgless-gate",
+          message: diagMessage("loom.tenancy-orgless-gate#workflow", { name: wf.name, read }),
+          source: `${ctx.name}/${wf.name}`,
+          origin: wf.origin,
+        });
+      }
+    }
+  }
+  if (!orglessDeadLetters(sys)) return;
+  for (const sd of sys.subdomains) {
+    for (const ctx of sd.contexts) {
+      const gates = [
+        ...(ctx.policyReadGates ?? []).map((g) => ({
+          site: g.source,
+          expr: g.gate,
+          aggregate: g.aggregate,
+        })),
+        ...(ctx.policyWriteGates ?? []).map((g) => ({
+          site: g.source,
+          expr: g.gate,
+          aggregate: g.aggregate,
+        })),
+      ].filter((g) => g.aggregate === DEAD_LETTER);
+      for (const { site, expr } of gates) {
+        const read = orgRead(expr);
+        if (!read) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.tenancy-orgless-gate",
+          message: diagMessage("loom.tenancy-orgless-gate#dead-letter", { site, read }),
+          source: `${ctx.name}/${DEAD_LETTER}`,
+        });
       }
     }
   }

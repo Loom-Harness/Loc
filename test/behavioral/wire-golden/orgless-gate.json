@@ -92,13 +92,68 @@
     },
     {
       "seq": 7,
+      "method": "POST",
+      "path": "/api/plans/{id}/retire",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/workflows/retirements/instances",
+      "status": 200,
+      "body": [
+        {
+          "plan": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/workflows/retirements/instances/{id}",
+      "status": 200,
+      "body": {
+        "plan": "<uuid>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/workflows/retirements/instances",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/retirements/instances",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/plans/{id}/retire",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/plans/{id}/retire",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
       "method": "DELETE",
       "path": "/api/plans/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 8,
+      "seq": 13,
       "method": "GET",
       "path": "/api/plans/{id}",
       "status": 404,
@@ -115,7 +170,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 14,
       "method": "PATCH",
       "path": "/api/plans",
       "status": 405,
@@ -129,7 +184,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 15,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -143,7 +198,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 16,
       "method": "POST",
       "path": "/api/plans",
       "status": 400,
@@ -157,7 +212,21 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/workflows/retirements/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Retirements {id} not found",
+        "instance": "/api/workflows/retirements/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -169,7 +238,58 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/plans/{id}/retire",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}/retire",
+        "params": {
+          "type": "Catalog.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/plans/{id}/retire",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}/retire",
+        "params": {
+          "type": "Catalog.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/plans/{id}/retire",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Plan {id} not found",
+        "instance": "/api/plans/{id}/retire",
+        "params": {
+          "type": "Catalog.Plan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
       "method": "POST",
       "path": "/api/plans/{id}/update",
       "status": 404,
@@ -186,7 +306,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 23,
       "method": "POST",
       "path": "/api/plans",
       "status": 201,
@@ -195,7 +315,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 24,
       "method": "POST",
       "path": "/api/plans",
       "status": 403,
@@ -209,7 +329,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 25,
       "method": "POST",
       "path": "/api/plans",
       "status": 201,
@@ -218,7 +338,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 26,
       "method": "POST",
       "path": "/api/plans/{id}/update",
       "status": 403,
@@ -232,14 +352,86 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 27,
       "method": "POST",
       "path": "/api/plans/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 19,
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/plans/{id}/retire",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/plans/{id}/retire",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/plans/{id}/retire",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/workflows/retirements/instances",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/retirements/instances",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/workflows/retirements/instances",
+      "status": 200,
+      "body": [
+        {
+          "plan": "<uuid>"
+        },
+        {
+          "plan": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/workflows/retirements/instances/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/retirements/instances/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/workflows/retirements/instances/{id}",
+      "status": 200,
+      "body": {
+        "plan": "<uuid>"
+      }
+    },
+    {
+      "seq": 34,
       "method": "DELETE",
       "path": "/api/plans/{id}",
       "status": 403,
@@ -253,7 +445,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 35,
       "method": "DELETE",
       "path": "/api/plans/{id}",
       "status": 204,
