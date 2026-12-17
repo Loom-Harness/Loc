@@ -1,7 +1,9 @@
-// Auto-generated.
+// The API client.  Model-dependent switches (session cookie, locale header,
+// hard-delete) come from `client.params.ts`.
 import { API_BASE_URL } from "./config";
 import { getLogger } from "../logger";
-import { getLocale } from "../i18n";
+import { HAS_AUTH_UI, localeHeader } from "./client.params";
+
 const log = getLogger("api");
 
 export class ApiError extends Error {
@@ -58,11 +60,13 @@ async function rawFetch(path: string, init?: RequestInit): Promise<unknown> {
   log.debug(`-> ${method} ${path}`);
   const r = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    // Send the session cookie with every request (auth: ui).
+    ...(HAS_AUTH_UI ? { credentials: "include" as const } : {}),
     headers: {
       "content-type": "application/json",
       // The backend negotiates its own locale from this header, so it answers
       // in the language the UI is showing.
-      "accept-language": getLocale(),
+      ...(localeHeader ? { "accept-language": localeHeader() } : {}),
       ...(init?.headers ?? {}),
     },
   });
@@ -80,7 +84,43 @@ async function rawFetch(path: string, init?: RequestInit): Promise<unknown> {
   log.debug(`<- ${r.status} ${method} ${path} (${ms}ms)`);
   return body;
 }
-const request = rawFetch;
+// Silent renewal (auth: ui): a 401 usually means the access-token cookie
+// expired, so POST /auth/refresh once to rotate it (the backend swaps the
+// HttpOnly session + refresh cookies) and retry the original request.  A single
+// shared in-flight promise coalesces concurrent 401s into ONE refresh; the
+// refresh POST goes through rawFetch directly so it can never recurse, and the
+// retry runs at most once — a still-401 (no/spent refresh token) surfaces the
+// original error, so the guard falls back to the login handshake.
+let refreshInFlight: Promise<boolean> | null = null;
+
+function refreshSession(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = rawFetch("/auth/refresh", { method: "POST" })
+      .then(() => true)
+      .catch(() => false)
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+  return refreshInFlight;
+}
+
+async function requestWithRefresh(path: string, init?: RequestInit): Promise<unknown> {
+  try {
+    return await rawFetch(path, init);
+  } catch (err) {
+    if (
+      err instanceof ApiError &&
+      err.status === 401 &&
+      path !== "/auth/refresh" &&
+      (await refreshSession())
+    ) {
+      return rawFetch(path, init);
+    }
+    throw err;
+  }
+}
+const request = HAS_AUTH_UI ? requestWithRefresh : rawFetch;
 
 // Multipart upload variant of `rawFetch`.  Sends a `FormData` body and,
 // crucially, does NOT set `content-type` — the browser adds it with the
@@ -92,7 +132,8 @@ async function rawUpload(path: string, form: FormData): Promise<unknown> {
   const r = await fetch(`${API_BASE_URL}${path}`, {
     method: "POST",
     body: form,
-    headers: { "accept-language": getLocale() },
+    ...(localeHeader ? { headers: { "accept-language": localeHeader() } } : {}),
+    ...(HAS_AUTH_UI ? { credentials: "include" as const } : {}),
   });
   const text = await r.text();
   const body: unknown = parseBody(text);

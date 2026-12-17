@@ -205,3 +205,53 @@ describe("unique index × softDeletable flip — every backend's migration rende
     }
   });
 });
+
+// A global key turned per org (`unique (number) ignoring tenantOwned` →
+// `unique (number)`, docs/tenancy.md → "Unique keys are per org"): the index
+// gains `tenant_id`.  The new key is weaker than the old, so stored rows
+// cannot violate it — no warning, nothing destructive.
+function tenantSrc(global: boolean): string {
+  return `
+system Bank {
+  user { id: guid  tenantId: string }
+  tenancy by user.tenantId of Org
+  subdomain Banking {
+    context Accounts {
+      aggregate Org { name: string }
+      aggregate Account with tenantOwned {
+        number: string
+        unique (number)${global ? " ignoring tenantOwned" : ""}
+      }
+      repository Accounts for Account { }
+      repository Orgs for Org { }
+    }
+  }
+  deployable api { platform: node, contexts: [Accounts], port: 3000, serves: none }
+}
+`;
+}
+
+describe("unique index × per-org key — the builder", () => {
+  it("global → per org: drop + create the tenant-led index, with no warning", async () => {
+    const loom = await buildLoomModel(tenantSrc(true));
+    const base = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!.next;
+    const { mig, warnings } = await evolve(tenantSrc(false), base);
+    const drop = at(mig.steps, (s) => s.op === "dropIndex" && s.name === "accounts_number_uq");
+    const add = at(
+      mig.steps,
+      (s) => s.op === "addIndex" && s.index.name === "accounts_tenant_id_number_uq",
+    );
+    expect(drop).toBeGreaterThan(-1);
+    expect(add).toBeGreaterThan(-1);
+    const added = mig.steps[add] as Extract<MigrationStep, { op: "addIndex" }>;
+    expect(added.index.columns).toEqual(["tenant_id", "number"]);
+    expect(warnings).toEqual([]);
+  });
+
+  it("per org → global tightens on populated data, and warns", async () => {
+    const loom = await buildLoomModel(tenantSrc(false));
+    const base = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, {}), {})[0]!.next;
+    const { warnings } = await evolve(tenantSrc(true), base);
+    expect(warnings.map((w) => w.code)).toEqual(["loom.migration-unique-on-existing-table"]);
+  });
+});
