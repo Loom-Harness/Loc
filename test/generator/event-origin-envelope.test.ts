@@ -46,7 +46,7 @@ system Acme {
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment is tenantOwned has crudish {
-        orderRef: Orders.Order id
+        orderRef: string
         status: string
         operation dispatch() {
           requires currentUser.isSystem
@@ -56,7 +56,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          let s = Shipment.create(orderRef: \`{p.order}\`, status: "Pending")
           s.dispatch()
         }
       }

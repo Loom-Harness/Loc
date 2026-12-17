@@ -71,7 +71,7 @@ system Ops {
     }
     context Notify {
       aggregate Notification has crudish {
-        workOrder: Work.WorkOrder id
+        workOrder: Work.WorkOrder id unchecked
         sentAt: datetime
         derived display: string = \`n {workOrder}\`
       }
@@ -298,7 +298,7 @@ system Multi {
     }
     context Consumer {
       aggregate Receipt has crudish {
-        job: Producer.Job id
+        job: Producer.Job id__UNCHECKED_ON_NODE__
         seenAt: datetime
         derived display: string = \`r {job}\`
       }

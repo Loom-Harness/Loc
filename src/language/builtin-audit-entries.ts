@@ -28,7 +28,32 @@ import {
   AUDIT_KINDS,
 } from "../util/builtin-type-names.js";
 import { builtinAggregateMembers } from "./builtin-dead-letters.js";
-import { type BoundedContext, isLValue, isNameRef, isPolicyReadRule } from "./generated/ast.js";
+import { builtinDecl } from "./builtin-libraries.js";
+import {
+  type Aggregate,
+  type BoundedContext,
+  isAggregate,
+  isCriterion,
+  isLValue,
+  isNameRef,
+  isPolicyReadRule,
+  isPrimitiveType,
+  isRetrieval,
+  type TypeRef,
+} from "./generated/ast.js";
+
+/** Is `t` the `AuditEntry` keyword type? */
+export function isAuditEntryKeyword(t: TypeRef | undefined): boolean {
+  return !!t && isPrimitiveType(t.base) && t.base.name === AUDIT_ENTRY_AGGREGATE;
+}
+
+/** The built-in `AuditEntry` aggregate a criterion's or retrieval's `of
+ *  AuditEntry` names: in that position the keyword is the aggregate, not the
+ *  history record.  `undefined` when the context does not carry the library. */
+export function auditEntryCandidate(node: AstNode): Aggregate | undefined {
+  const decl = builtinDecl(AUDIT_ENTRY_AGGREGATE, node);
+  return decl && isAggregate(decl) ? decl : undefined;
+}
 
 /** Does `ctx` use the audit store, and so own an `audit_entries` table?  The
  *  one predicate that decides it: a context uses it by gating its read
@@ -41,7 +66,8 @@ export function usesAuditStore(ctx: BoundedContext): boolean {
     (n) =>
       (isNameRef(n) && n.name === AUDIT_ENTRIES) ||
       (isLValue(n) && (n.head === AUDIT_ENTRIES || n.head === AUDIT_ENTRY_AGGREGATE)) ||
-      (isPolicyReadRule(n) && n.target === AUDIT_ENTRY_AGGREGATE),
+      (isPolicyReadRule(n) && n.target === AUDIT_ENTRY_AGGREGATE) ||
+      ((isCriterion(n) || isRetrieval(n)) && isAuditEntryKeyword(n.target)),
   );
 }
 

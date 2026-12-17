@@ -154,6 +154,7 @@ import {
   findValueObjectByName,
   inAggregate,
   lowerAtom,
+  lowerCandidate,
   lowerType,
   markUnchecked,
   USER_SHAPE_NAME,
@@ -2362,11 +2363,8 @@ function inlineCriterion(c: Criterion, args: ExprIR[], env: Env): ExprIR {
   // fresh local scope but keep ctx / user / module-permissions so
   // `currentUser`, enum values, and sibling criteria still resolve.
   let bodyEnv: Env = { ...env, locals: new Map(), criterionArgs: undefined };
-  const targetType = lowerType(c.target);
-  if (targetType.kind === "entity") {
-    const candidate = findEntityByName(env, targetType.name);
-    if (candidate && isAggregate(candidate)) bodyEnv = inAggregate(bodyEnv, candidate);
-  }
+  const { aggregate: candidate } = lowerCandidate(env, c);
+  if (candidate) bodyEnv = inAggregate(bodyEnv, candidate);
   const argMap = new Map<string, ExprIR>();
   c.params.forEach((p, i) => {
     const a = args[i];

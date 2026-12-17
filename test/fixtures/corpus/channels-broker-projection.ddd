@@ -28,7 +28,7 @@ system ChannelsBrokerProjectionSys {
   subdomain Fulfilment {
     context Shipping has scaffoldHandlers {
       aggregate Shipment {
-        orderRef: Orders.Order id
+        orderRef: string
         status: string
       }
       projection OrderBook keyed by order {

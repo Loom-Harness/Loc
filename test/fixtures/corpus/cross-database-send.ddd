@@ -10,7 +10,7 @@ system CrossDatabaseSend {
     context Sales has scaffoldHandlers {
       aggregate Order has crudish {
         ref: string
-        bill: Billing.Bill id
+        bill: Billing.Bill id unchecked
       }
 
       // One commit: the effect key's base is the request's
