@@ -116,6 +116,11 @@ const ALLOWLIST = new Set<string>([
   // Tenancy-izing the showcase is a deliberate follow-up, not a drive-by
   // (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/multi-tenancy-implementation.md).
   "TenancyDecl",
+  // The tenancy block names the registry of a `tenancy by` system, so it
+  // waives for the same reason; the tenancy-block validation tests and the
+  // tenancy corpus fixtures cover it.
+  "TenancyBlock",
+  "TenancyEntry",
   // Folded projections (materialized read models folded from events) now emit
   // on ALL FIVE backends — read-model row schema, migration, pure `on(e){…}`
   // fold handlers, and the `GET /projections/<name>` read controller (verified
