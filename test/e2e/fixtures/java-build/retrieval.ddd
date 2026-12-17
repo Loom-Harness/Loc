@@ -9,7 +9,6 @@ system RetrievalShop {
         operation deactivate() { active := false }
         operation boost() { score := score + 1 }
       }
-      repository Customers for Customer { }
 
       event RegionDeactivated { region: string, at: datetime }
 
@@ -28,7 +27,7 @@ system RetrievalShop {
 
       workflow deactivateRegion {
         create(rgn: string) {
-          let matched = Customers.all(ByRegion(rgn))
+          let matched = Customer.all(ByRegion(rgn))
           for c in matched {
             c.deactivate()
           }
@@ -38,7 +37,7 @@ system RetrievalShop {
 
       workflow boostTopScorers {
         create(min: int) {
-          let top = Customers.all(ActiveHighScorers(min), page: { offset: 1, limit: 1 })
+          let top = Customer.all(ActiveHighScorers(min), page: { offset: 1, limit: 1 })
           for c in top {
             c.boost()
           }

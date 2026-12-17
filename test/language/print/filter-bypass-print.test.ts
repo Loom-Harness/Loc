@@ -47,34 +47,34 @@ async function printAndReparse(source: string): Promise<{ printed: string; model
 describe("ignoring filter-bypass printer", () => {
   it("single-row read: `Repo.find(C) ignoring <Cap>` round-trips", async () => {
     const { printed } = await printAndReparse(
-      wrap(`repository R for Order
+      wrap(`
         workflow Peek {
           create(x: int) {
-            let o = R.find(BigOrders()) ignoring softDeletable
+            let o = Order.find(BigOrders()) ignoring softDeletable
           }
         }`),
     );
-    expect(printed).toContain("R.find(BigOrders()) ignoring softDeletable");
+    expect(printed).toContain("Order.find(BigOrders()) ignoring softDeletable");
   });
 
   it("single-row read: `Repo.findById(id) ignoring *` round-trips", async () => {
     const { printed } = await printAndReparse(
-      wrap(`repository R for Order
+      wrap(`
         workflow Peek {
           create(id: Order id) {
-            let o = R.find(id) ignoring *
+            let o = Order.find(id) ignoring *
           }
         }`),
     );
-    expect(printed).toContain("R.find(id) ignoring *");
+    expect(printed).toContain("Order.find(id) ignoring *");
   });
 
   it("inline read: `Repo.findAll(...) ignoring <Cap>` round-trips", async () => {
     const { printed, model } = await printAndReparse(
-      wrap(`repository R for Order { }
+      wrap(`
         workflow Sweep {
           create(x: int) {
-            let xs = R.all(BigOrders()) ignoring softDeletable
+            let xs = Order.all(BigOrders()) ignoring softDeletable
             for o in xs { }
           }
         }`),

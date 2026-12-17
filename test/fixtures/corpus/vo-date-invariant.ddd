@@ -33,7 +33,6 @@ system VoDateInvariant {
         stay: Stay
         window: Window
       }
-      repository Bookings for Booking { }
     }
   }
 

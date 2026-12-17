@@ -19,20 +19,19 @@ const SOURCE = `system Shop {
         carrier: string = ""
         operation consign(c: string) { carrier := c }
       }
-      repository Orders for Order { }
       command ShipOrder { id: Order id  carrier: string }
       commandHandler ShipOrderHandler(cmd: ShipOrder) {
-        let o = Orders.get(cmd.id)
+        let o = Order.get(cmd.id)
         o.consign(cmd.carrier)
       }
       command Unrouted { id: Order id }
       commandHandler UnroutedHandler(cmd: Unrouted) {
-        let o = Orders.get(cmd.id)
+        let o = Order.get(cmd.id)
         o.consign("x")
       }
       query GetOrderCarrier { id: Order id  prefix: string }
       queryHandler GetOrderCarrierHandler(q: GetOrderCarrier): string {
-        let o = Orders.get(q.id)
+        let o = Order.get(q.id)
         return q.prefix + o.carrier
       }
     }

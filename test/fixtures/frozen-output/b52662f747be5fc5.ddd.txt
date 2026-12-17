@@ -6,7 +6,6 @@ system RtShop {
         customerId: string
         status: string
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime, total: money, rate: decimal }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }

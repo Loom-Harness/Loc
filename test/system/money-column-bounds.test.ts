@@ -23,7 +23,6 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYSTEM = (platform: string) => `system MoneyCols {
   subdomain S { context C with scaffoldHandlers {
     aggregate Thing { price: money  ratio: decimal  n: int }
-    repository Things for Thing { }
   } }
   api A with scaffoldApi(of: S)
   storage pg { type: postgres }

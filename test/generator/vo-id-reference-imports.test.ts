@@ -46,8 +46,6 @@ function systemWith(body: string): string {
         ${body}
       }
       aggregate Dock with crudish { name: string  berth: Berth }
-      repository Ships for Ship { }
-      repository Docks for Dock { }
     }
   }
   api DockingApi with scaffoldApi(of: Harbour)
@@ -117,7 +115,6 @@ describe("a value object holding a cross-aggregate reference imports its id type
         invariant money(rate) > money("5.00")
       }
       aggregate Bill with crudish { name: string  fee: Fee }
-      repository Bills for Bill { }
     }
   }
   api BillingApi with scaffoldApi(of: Billing)

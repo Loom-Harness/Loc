@@ -168,7 +168,6 @@ const PACK_SYSTEM = (platform: string, design: string): string =>
 system PackPins {
   subdomain Sales { context Sales with scaffoldHandlers {
     aggregate Customer { name: string  derived display: string = name }
-    repository Customers for Customer { }
   } }
   api SalesApi with scaffoldApi(of: Sales)
   ui Admin with scaffold(subdomains: [Sales]) { }
@@ -180,7 +179,6 @@ system PackPins {
 system PackPins {
   subdomain Sales { context Sales with scaffoldHandlers {
     aggregate Customer { name: string }
-    repository Customers for Customer { }
   } }
   api SalesApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }

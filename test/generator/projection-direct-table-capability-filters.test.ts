@@ -35,7 +35,6 @@ const softDeleteSystem = (platform: string) => `
           code: string
           total: money
         }
-        repository Orders for Order { }
         projection OrderVolume {
           total: int
           from Order as o
@@ -78,8 +77,6 @@ const tenancySystem = (platform: string) => `
           name: string
           implements tenantRegistry
         }
-        repository Orders for Order { }
-        repository Orgs for Org { }
         projection OrderVolume {
           total: int
           from Order as o

@@ -42,11 +42,10 @@ const SRC = `
           }
         }
 
-        repository Projects for Project
 
         workflow touchActive {
           create(needle: string) {
-              if let p = Projects.find(ActiveNamed(needle)) {
+              if let p = Project.find(ActiveNamed(needle)) {
                   p.addTag("found")
               } else {
                   precondition needle.length > 0

@@ -37,7 +37,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const WORKFLOW = `      workflow AutoCancel {
         orderId: Order id
         create(p: OrderPlaced) by p.order {
-          let o = Orders.get(p.order)
+          let o = Order.get(p.order)
           o.cancel()
         }
       }`;
@@ -58,7 +58,6 @@ system GateProbe {
           status := St.Cancelled
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id }
       channel Lifecycle {
         carries: OrderPlaced

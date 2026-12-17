@@ -17,8 +17,6 @@ const SRC = (policyDecl: string) => `
         ${policyDecl}
         aggregate AutoPolicy extends Policy with crudish { plate: string }
         aggregate Claim with crudish { policy: Policy id  amount: int }
-        repository Claims for Claim { }
-        repository AutoPolicies for AutoPolicy { }
       }
     }
     api A with scaffoldApi(of: S)
@@ -46,10 +44,7 @@ describe("scaffold cell for a `<Base> id`", () => {
     const out = await expanded(
       SRC("aggregate Policy { policyNo: string  derived display: string = policyNo }")
         .replace("aggregate AutoPolicy extends Policy with crudish { plate: string }", "")
-        .replace(
-          "repository AutoPolicies for AutoPolicy { }",
-          "repository Policies for Policy { }",
-        ),
+        .replace("", ""),
     );
     expect(out).toMatch(/IdLink\([^)]*of: Policy\)/);
   });

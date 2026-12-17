@@ -22,8 +22,9 @@ export type PagedReadSource = Criterion | Retrieval;
  * Read off the target `TypeRef` base (`NamedType`/`IdType`, both carrying a
  * `target.$refText`). */
 export function criterionAggName(src: PagedReadSource): string {
-  const base = src.target.base as { target?: { $refText?: string } };
-  return base.target?.$refText ?? "";
+  const base = src.target.base as { name?: string; target?: { $refText?: string } };
+  // `of AuditEntry`: the keyword names the built-in aggregate.
+  return base.target?.$refText ?? (base.name === "AuditEntry" ? "AuditEntry" : "");
 }
 
 /** The handler name a paged criterion read derives: `List<Agg>By<Criterion>`

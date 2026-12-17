@@ -19,8 +19,6 @@ system S {
         operation place() { emit OrderPlaced { order: id } }
       }
       aggregate Note with crudish { text: string }
-      repository Orders for Order
-      repository Notes for Note
       event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       workflow NoteIt {

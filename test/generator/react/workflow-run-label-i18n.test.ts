@@ -10,7 +10,6 @@ system Shop {
   subdomain S {
     context Sales with scaffoldHandlers {
       aggregate Order with crudish { code: string }
-      repository Orders for Order { }
       workflow PlaceOrder transactional {
         create(ref: string) {
           let o = Order.create(code: ref)

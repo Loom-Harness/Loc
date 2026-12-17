@@ -61,8 +61,6 @@ system Rs43 {
         hits: int managed = 0
         create() { }
       }
-      repository Orders for Order { }
-      repository Tickets for Ticket { }
     }
   }
   api A with scaffoldApi(of: D)

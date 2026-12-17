@@ -22,7 +22,6 @@ system VanillaRelationalParts {
         }
         invariant name.length > 0
       }
-      repository Projects for Project { }
       criterion ProjectsByName(n: string) of Project = this.name == n
     }
   }

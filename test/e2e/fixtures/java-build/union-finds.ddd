@@ -5,7 +5,6 @@ system UF {
       aggregate Order with crudish {
         code: string
       }
-      repository Orders for Order { }
       criterion OrdersByCode(code: string) of Order = this.code == code
       criterion OrdersMaybeFirst(code: string) of Order = this.code == code
     }

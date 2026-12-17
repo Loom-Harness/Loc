@@ -171,7 +171,6 @@ system Tracker {
         title: string
         estimate: int
       }
-      repository Tasks for Task { }
     }
   }
   storage db { type: postgres }
@@ -249,7 +248,7 @@ describe("DataGrid — the visibility toggle never stringifies a header function
       system S {
         subdomain Sales { context Orders with scaffoldHandlers {
           aggregate Customer { name: string  tier: int }
-          repository Customers for Customer { } } }
+ } }
         api SalesApi with scaffoldApi(of: Sales)
         storage pg { type: postgres }
         ui WebApp {

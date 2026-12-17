@@ -35,10 +35,8 @@ async function allDiags(
 
 /** The aggregate's read gate — under denyByDefault each ungated read is
  *  otherwise a warning of its own, which would drown the arm a case is about.
- *  Spliced as a repository BODY (`repository R for T { ${reads("T")} }`): it
- *  closes the repository and opens the `policy` block the trailing `}` closes. */
-const reads = (agg: string, gate = "requires true"): string =>
-  `}\n      policy { read ${agg} ${gate}`;
+ *  Spliced as a context member. */
+const reads = (agg: string, gate = "requires true"): string => `policy { read ${agg} ${gate} }`;
 
 function sys(opts: { enforcement: string; authRequired: boolean; gate: string }): string {
   return `
@@ -51,7 +49,7 @@ system Helpdesk {
         open: bool
         operation close() { ${opts.gate}open := false }
       }
-      repository Tickets for Ticket { ${reads("Ticket")} }
+      ${reads("Ticket")}
     }
   }
   storage primary { type: postgres }
@@ -119,9 +117,7 @@ system Helpdesk {
         open: bool
         create register(s: string) { ${gate}subject := s open := true }
       }
-      repository Tickets for Ticket {
-        ${findGate ? reads("Ticket", findGate) : ""}
-      }
+      ${findGate ? reads("Ticket", findGate) : ""}
       workflow openTicket {
         create(s: string) { ${gate}let t = Ticket.register(s) }
       }
@@ -173,7 +169,7 @@ system Helpdesk {
         subject: string
         operation rename(s: string) requires true { subject := s }
       }
-      repository Tickets for Ticket { ${repoBody} }
+      ${repoBody}
     }
   }
   storage primary { type: postgres }
@@ -215,7 +211,7 @@ system Helpdesk {
   subdomain S {
     context Tickets with scaffoldHandlers {
       aggregate Ticket { subject: string  open: bool }
-      repository Tickets for Ticket { ${reads("Ticket")} }
+      ${reads("Ticket")}
       event Opened { ticket: Ticket id  subject: string }
       projection TicketBook keyed by ticket ${foldedGate}{
         ticket: Ticket id
@@ -285,7 +281,7 @@ function handlerSys(opts: { gate: string; extern: boolean }): string {
       : `      commandHandler CancelOrder(orderId: Order id): Order id extern;`
     : `      commandHandler CancelOrder(orderId: Order id): Order id {
         ${opts.gate}
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         o.cancel()
         return o.id
       }`;
@@ -300,7 +296,7 @@ system Shop {
         status: string
         operation cancel() requires currentUser.role == "agent" { status := "cancelled" }
       }
-      repository Orders for Order { ${reads("Order")} }
+      ${reads("Order")}
 ${handler}
     }
   }
@@ -374,7 +370,7 @@ system P {
           precondition amount > 0
         }
       }
-      repository Invoices for Invoice { ${reads("Invoice")} }
+      ${reads("Invoice")}
     }
   }
   api A with scaffoldApi(of: S)
@@ -435,7 +431,7 @@ system Ledger {
         create(owner: string) { ${gate}emit Opened { account: id, owner: owner } }
         apply(e: Opened) { owner := e.owner }
       }
-      repository Accounts for Account { ${reads("Account")} }
+      ${reads("Account")}
     }
   }
   storage primary { type: postgres }
@@ -519,7 +515,7 @@ system Ledger {
         owner: string
         create(o: string) { owner := o }
       }
-      repository Accounts for Account { ${reads("Account")} }
+      ${reads("Account")}
     }
   }
   storage primary { type: postgres }
@@ -550,7 +546,7 @@ system Helpdesk {
         subject: string
         create(s: string) { subject := s }
       }
-      repository Tickets for Ticket { ${reads("Ticket")} }
+      ${reads("Ticket")}
     }
   }
   storage primary { type: postgres }
@@ -583,7 +579,7 @@ system Shop {
         status: string
         operation cancel() { ${gate} status := "cancelled" }
       }
-      repository Orders for Order { ${reads("Order")} }
+      ${reads("Order")}
     }
   }
   api ShopApi with scaffoldApi(of: Sales)

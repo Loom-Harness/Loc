@@ -52,7 +52,6 @@ system S {
       aggregate Order {
         code: string
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id }
       workflow Fulfillment {
         orderId: Order id
@@ -80,7 +79,6 @@ system S {
       aggregate Order {
         code: string
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id }
       channel Lifecycle {
         carries: OrderPlaced
@@ -153,7 +151,6 @@ system S {
         code: string
         contains lines: Line[]
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id }
       channel Lifecycle {
         carries: OrderPlaced

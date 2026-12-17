@@ -48,7 +48,6 @@ system S {
         code: string
         operation rename(next: string) { code := next }
       }
-      repository Products for Product { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

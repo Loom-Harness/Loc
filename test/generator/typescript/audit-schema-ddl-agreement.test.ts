@@ -36,7 +36,6 @@ system AuditAgreement {
           quantity := 0
         }
       }
-      repository Orders for Order { }
     }
   }
   api OrderingApi with scaffoldApi(of: Ordering)

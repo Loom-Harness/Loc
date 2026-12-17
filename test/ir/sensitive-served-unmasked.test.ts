@@ -21,7 +21,6 @@ system Payroll {
       aggregate Person with crudish {
 ${fields}
       }
-      repository People for Person { }
     }
   }
 }`;

@@ -46,7 +46,6 @@ system Shop {
         contains lines: OrderLine[]
         entity OrderLine { sku: string  qty: int }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)
@@ -124,7 +123,6 @@ system S {
   subdomain D { context C {
     valueObject Tag { label: string }
     aggregate Thing with crudish { name: string }
-    repository Things for Thing { }
     test "agg" for Thing { expect("x").toHaveText("x") }
     test "vo" for Tag { expect("y").toBeVisible() }
   } }

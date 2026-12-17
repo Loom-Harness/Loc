@@ -18,7 +18,6 @@ const src = (platform: string, port: number): string => `
           name: string
           startedAt: datetime
         }
-        repository Projects for Project {}
         seed default {
           Project { name: "Alpha", startedAt: "2024-01-01T00:00:00Z" }
         }

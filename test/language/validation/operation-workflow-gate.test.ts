@@ -15,7 +15,6 @@ const wrap = (body: string) => `
           subject: string  open: bool
           ${body}
         }
-        repository Tickets for Ticket { }
       }
     }
   }
@@ -27,7 +26,6 @@ const wrapWf = (createGate: string) => `
     subdomain S {
       context Tickets {
         aggregate Ticket { subject: string  open: bool }
-        repository Tickets for Ticket { }
         workflow Triage {
           create open(subject: string) ${createGate} {
             precondition subject.length > 0

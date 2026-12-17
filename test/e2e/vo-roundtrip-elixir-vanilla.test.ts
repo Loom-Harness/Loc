@@ -123,7 +123,6 @@ const FIXTURE_DDD = `system VoRoundTrip {
         derived tagIsGold: bool = tag.grade == Gold
         derived hasFortyTwoLine: bool = lines.any(l => l == Cost { amount: 4200, currency: "USD" })
       }
-      repository Invoices for Invoice { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

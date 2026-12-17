@@ -18,7 +18,6 @@ system ChannelsBrokerLateSys {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
       // The consumer: one trail per placed order, started by the event as it
       // arrives from the broker.

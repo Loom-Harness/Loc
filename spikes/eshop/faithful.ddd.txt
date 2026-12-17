@@ -120,9 +120,6 @@ system EShop {
         destroy { }
       }
 
-      repository CatalogItems for CatalogItem { }
-      repository CatalogBrands for CatalogBrand { }
-      repository CatalogTypes for CatalogType { }
 
       // WORKAROUND: GET /items (v2) takes name, type and brand each OPTIONALLY.
       // A criterion cannot test a parameter for null (`name == null || …` is
@@ -133,15 +130,15 @@ system EShop {
         this.catalogType == type && this.catalogBrand == brand
       criterion ItemsByBrand(brand: CatalogBrand id) of CatalogItem = this.catalogBrand == brand
       queryHandler GetItemsByName(name: string): CatalogItem paged {
-        let r = CatalogItems.all(ItemsByName(name))
+        let r = CatalogItem.all(ItemsByName(name))
         return r
       }
       queryHandler GetItemsByBrandAndType(type: CatalogType id, brand: CatalogBrand id): CatalogItem paged {
-        let r = CatalogItems.all(ItemsByBrandAndType(type, brand))
+        let r = CatalogItem.all(ItemsByBrandAndType(type, brand))
         return r
       }
       queryHandler GetItemsByBrand(brand: CatalogBrand id): CatalogItem paged {
-        let r = CatalogItems.all(ItemsByBrand(brand))
+        let r = CatalogItem.all(ItemsByBrand(brand))
         return r
       }
       // GET /items/by?ids=… — `ids.contains(this.id)` is not queryable.
@@ -381,9 +378,6 @@ system EShop {
         create(requestId: string, name: string, time: datetime)
       }
 
-      repository Orders for Order { }
-      repository Buyers for Buyer { }
-      repository ClientRequests for ClientRequest { }
 
       // OrderQueries.GetOrdersFromUserAsync: orders whose buyer's identity is
       // the caller, with the order total.
@@ -400,7 +394,7 @@ system EShop {
         select orderNumber = o.id, date = o.orderDate, status = o.orderStatus, total = o.total
       }
       queryHandler GetMyBuyer(): Buyer {
-        let b = Buyers.getBy(identityGuid: currentUser.id)
+        let b = Buyer.getBy(identityGuid: currentUser.id)
         return b
       }
 
@@ -459,7 +453,7 @@ system EShop {
           precondition requestIdPresent: cmd.requestId.trim().length > 0
           precondition hasItems: cmd.items.count > 0
           precondition tokenLength: cmd.paymentToken.trim().length > 0 && cmd.paymentToken.length <= 200
-          if let seen = ClientRequests.findBy(requestId: cmd.requestId) {
+          if let seen = ClientRequest.findBy(requestId: cmd.requestId) {
           } else {
             let req = ClientRequest.create(requestId: cmd.requestId, name: "CreateOrderCommand", time: now())
             emit OrderStartedIntegration { userId: cmd.userId }
@@ -483,10 +477,10 @@ system EShop {
       workflow CancelOrderFlow {
         create(cmd: CancelOrder) {
           precondition requestIdPresent: cmd.requestId.trim().length > 0
-          if let seen = ClientRequests.findBy(requestId: cmd.requestId) {
+          if let seen = ClientRequest.findBy(requestId: cmd.requestId) {
           } else {
             let req = ClientRequest.create(requestId: cmd.requestId, name: "CancelOrderCommand", time: now())
-            let o = Orders.get(cmd.orderNumber)
+            let o = Order.get(cmd.orderNumber)
             o.setCancelledStatus()
           }
         }
@@ -496,10 +490,10 @@ system EShop {
       workflow ShipOrderFlow {
         create(cmd: ShipOrder) {
           precondition requestIdPresent: cmd.requestId.trim().length > 0
-          if let seen = ClientRequests.findBy(requestId: cmd.requestId) {
+          if let seen = ClientRequest.findBy(requestId: cmd.requestId) {
           } else {
             let req = ClientRequest.create(requestId: cmd.requestId, name: "ShipOrderCommand", time: now())
-            let o = Orders.get(cmd.orderNumber)
+            let o = Order.get(cmd.orderNumber)
             o.setShippedStatus()
           }
         }
@@ -509,7 +503,7 @@ system EShop {
       // OrderStatusChangedToSubmittedIntegrationEvent.
       workflow VerifyBuyer {
         on(e: OrderStarted) {
-          if let b = Buyers.findBy(identityGuid: e.userId) {
+          if let b = Buyer.findBy(identityGuid: e.userId) {
             b.verifyOrAddPaymentMethod(`Payment Method on {now().format("yyyy-MM-dd HH:mm:ss")}`, e.paymentToken, e.order)
             emit OrderStatusChangedToSubmitted { orderId: e.order, orderStatus: Submitted, buyerName: b.name, buyerIdentityGuid: b.identityGuid }
           } else {
@@ -523,7 +517,7 @@ system EShop {
       // UpdateOrderWhenBuyerAndPaymentMethodVerifiedDomainEventHandler
       workflow AttachBuyer {
         on(e: BuyerAndPaymentMethodVerified) {
-          let o = Orders.get(e.order)
+          let o = Order.get(e.order)
           o.setPaymentMethodVerified(e.buyer, e.paymentMethod)
         }
       }
@@ -532,8 +526,8 @@ system EShop {
       // domain event into an integration event.
       workflow PublishAwaitingValidation {
         on(e: OrderStatusChangedToAwaitingValidationDomain) {
-          let o = Orders.get(e.order)
-          if let b = Buyers.find(o.buyer) {
+          let o = Order.get(e.order)
+          if let b = Buyer.find(o.buyer) {
             emit OrderStatusChangedToAwaitingValidation { orderId: o.id, orderStatus: o.orderStatus, buyerName: b.name,
                                                           buyerIdentityGuid: b.identityGuid, orderStockItems: e.items }
           }
@@ -541,16 +535,16 @@ system EShop {
       }
       workflow PublishStockConfirmed {
         on(e: OrderStatusChangedToStockConfirmedDomain) {
-          let o = Orders.get(e.order)
-          if let b = Buyers.find(o.buyer) {
+          let o = Order.get(e.order)
+          if let b = Buyer.find(o.buyer) {
             emit OrderStatusChangedToStockConfirmed { orderId: o.id, orderStatus: o.orderStatus, buyerName: b.name, buyerIdentityGuid: b.identityGuid }
           }
         }
       }
       workflow PublishPaid {
         on(e: OrderStatusChangedToPaidDomain) {
-          let o = Orders.get(e.order)
-          if let b = Buyers.find(o.buyer) {
+          let o = Order.get(e.order)
+          if let b = Buyer.find(o.buyer) {
             emit OrderStatusChangedToPaid { orderId: o.id, orderStatus: o.orderStatus, buyerName: b.name,
                                             buyerIdentityGuid: b.identityGuid, orderStockItems: e.items }
           }
@@ -558,16 +552,16 @@ system EShop {
       }
       workflow PublishShipped {
         on(e: OrderShippedDomain) {
-          let o = Orders.get(e.order)
-          if let b = Buyers.find(o.buyer) {
+          let o = Order.get(e.order)
+          if let b = Buyer.find(o.buyer) {
             emit OrderStatusChangedToShipped { orderId: o.id, orderStatus: o.orderStatus, buyerName: b.name, buyerIdentityGuid: b.identityGuid }
           }
         }
       }
       workflow PublishCancelled {
         on(e: OrderCancelledDomain) {
-          let o = Orders.get(e.order)
-          if let b = Buyers.find(o.buyer) {
+          let o = Order.get(e.order)
+          if let b = Buyer.find(o.buyer) {
             emit OrderStatusChangedToCancelled { orderId: o.id, orderStatus: o.orderStatus, buyerName: b.name, buyerIdentityGuid: b.identityGuid }
           }
         }
@@ -583,7 +577,7 @@ system EShop {
       event GracePeriodTick { at: datetime }
       workflow GracePeriodManager {
         on(t: GracePeriodTick) {
-          let due = Orders.all(DueForValidation(t.at - minutes(1)), page: { offset: 0, limit: 500 })
+          let due = Order.all(DueForValidation(t.at - minutes(1)), page: { offset: 0, limit: 500 })
           for o in due {
             emit GracePeriodConfirmed { orderId: o.id }
           }
@@ -593,7 +587,7 @@ system EShop {
       // GracePeriodConfirmedIntegrationEventHandler
       workflow OnGracePeriodConfirmed {
         on(e: GracePeriodConfirmed) {
-          let o = Orders.get(e.orderId)
+          let o = Order.get(e.orderId)
           o.setAwaitingValidationStatus()
         }
       }
@@ -601,7 +595,7 @@ system EShop {
       // OrderStockConfirmedIntegrationEventHandler
       workflow OnStockConfirmed {
         on(e: Catalog.OrderStockConfirmed) {
-          let o = Orders.get(e.orderId)
+          let o = Order.get(e.orderId)
           o.setStockConfirmedStatus()
         }
       }
@@ -609,7 +603,7 @@ system EShop {
       // OrderStockRejectedIntegrationEventHandler
       workflow OnStockRejected {
         on(e: Catalog.OrderStockRejected) {
-          let o = Orders.get(e.orderId)
+          let o = Order.get(e.orderId)
           o.setCancelledStatusWhenStockIsRejected(e.items.where(c => !c.hasStock).map(c => c.productId))
         }
       }
@@ -617,13 +611,13 @@ system EShop {
       // OrderPaymentSucceeded / OrderPaymentFailed IntegrationEventHandlers
       workflow OnPaymentSucceeded {
         on(e: Payment.OrderPaymentSucceeded) {
-          let o = Orders.get(e.orderId)
+          let o = Order.get(e.orderId)
           o.setPaidStatus()
         }
       }
       workflow OnPaymentFailed {
         on(e: Payment.OrderPaymentFailed) {
-          let o = Orders.get(e.orderId)
+          let o = Order.get(e.orderId)
           o.setCancelledStatus()
         }
       }
@@ -693,12 +687,11 @@ system EShop {
         quantity: int
         pictureUrl: string?
       }
-      repository Baskets for CustomerBasket { }
 
       // BasketService.GetBasket: the caller's basket, empty when there is none.
       response BasketView { buyerId: string, items: BasketLine[] }
       queryHandler GetBasket(): BasketView {
-        let b = Baskets.findBy(buyerId: currentUser.id)
+        let b = CustomerBasket.findBy(buyerId: currentUser.id)
         return b != null
           ? BasketView { buyerId: b.buyerId, items: b.items.map(i => BasketLine {
               productId: i.productId, productName: i.productName, unitPrice: i.unitPrice,
@@ -708,7 +701,7 @@ system EShop {
 
       // BasketService.UpdateBasket: replace the caller's items, creating the basket.
       commandHandler UpdateBasket(items: BasketLine[]) {
-        if let b = Baskets.findBy(buyerId: currentUser.id) {
+        if let b = CustomerBasket.findBy(buyerId: currentUser.id) {
           b.setItems(items)
         } else {
           let nb = CustomerBasket.create(buyerId: currentUser.id)
@@ -718,16 +711,16 @@ system EShop {
 
       // BasketService.DeleteBasket
       commandHandler DeleteBasket() {
-        if let b = Baskets.findBy(buyerId: currentUser.id) {
-          Baskets.remove(b)
+        if let b = CustomerBasket.findBy(buyerId: currentUser.id) {
+          CustomerBasket.remove(b)
         }
       }
 
       // OrderStartedIntegrationEventHandler — delete the buyer's basket.
       workflow ClearBasket {
         on(e: Ordering.OrderStartedIntegration) {
-          if let b = Baskets.findBy(buyerId: e.userId) {
-            Baskets.remove(b)
+          if let b = CustomerBasket.findBy(buyerId: e.userId) {
+            CustomerBasket.remove(b)
           }
         }
       }
@@ -749,7 +742,6 @@ system EShop {
         userId: string
         create(type: WebhookType, destUrl: string, token: string?, date: datetime, userId: string)
       }
-      repository WebhookSubscriptions for WebhookSubscription { }
       criterion SubscriptionsOfType(t: WebhookType) of WebhookSubscription = this.type == t
       criterion SubscriptionsOfUser(u: string) of WebhookSubscription = this.userId == u
       criterion SubscriptionOfUser(sid: WebhookSubscription id, u: string) of WebhookSubscription =
@@ -757,12 +749,12 @@ system EShop {
 
       // GET /api/webhooks
       queryHandler ListSubscriptions(): WebhookSubscription paged {
-        let r = WebhookSubscriptions.all(SubscriptionsOfUser(currentUser.id))
+        let r = WebhookSubscription.all(SubscriptionsOfUser(currentUser.id))
         return r
       }
       // GET /api/webhooks/{id} — 404 for another user's subscription.
       queryHandler GetSubscription(sid: WebhookSubscription id): WebhookSubscription {
-        if let s = WebhookSubscriptions.find(SubscriptionOfUser(sid, currentUser.id)) {
+        if let s = WebhookSubscription.find(SubscriptionOfUser(sid, currentUser.id)) {
           return s
         } else {
           notFound
@@ -770,8 +762,8 @@ system EShop {
       }
       // DELETE /api/webhooks/{id}
       commandHandler Unsubscribe(sid: WebhookSubscription id) {
-        if let s = WebhookSubscriptions.find(SubscriptionOfUser(sid, currentUser.id)) {
-          WebhookSubscriptions.remove(s)
+        if let s = WebhookSubscription.find(SubscriptionOfUser(sid, currentUser.id)) {
+          WebhookSubscription.remove(s)
         } else {
           notFound
         }
@@ -790,7 +782,7 @@ system EShop {
       commandHandler DeliverWebhookHandler(cmd: DeliverWebhook) extern;
       workflow OnOrderPaid {
         on(e: Ordering.OrderStatusChangedToPaid) {
-          let subs = WebhookSubscriptions.all(SubscriptionsOfType(OrderPaid), page: { offset: 0, limit: 1000 })
+          let subs = WebhookSubscription.all(SubscriptionsOfType(OrderPaid), page: { offset: 0, limit: 1000 })
           for s in subs {
             send DeliverWebhook { destUrl: s.destUrl, token: s.token, type: OrderPaid, payload: `{e.orderId}` }
           }
@@ -798,7 +790,7 @@ system EShop {
       }
       workflow OnOrderShipped {
         on(e: Ordering.OrderStatusChangedToShipped) {
-          let subs = WebhookSubscriptions.all(SubscriptionsOfType(OrderShipped), page: { offset: 0, limit: 1000 })
+          let subs = WebhookSubscription.all(SubscriptionsOfType(OrderShipped), page: { offset: 0, limit: 1000 })
           for s in subs {
             send DeliverWebhook { destUrl: s.destUrl, token: s.token, type: OrderShipped, payload: `{e.orderId}` }
           }
@@ -806,7 +798,7 @@ system EShop {
       }
       workflow OnPriceChanged {
         on(e: Catalog.ProductPriceChanged) {
-          let subs = WebhookSubscriptions.all(SubscriptionsOfType(CatalogItemPriceChange), page: { offset: 0, limit: 1000 })
+          let subs = WebhookSubscription.all(SubscriptionsOfType(CatalogItemPriceChange), page: { offset: 0, limit: 1000 })
           for s in subs {
             send DeliverWebhook { destUrl: s.destUrl, token: s.token, type: CatalogItemPriceChange, payload: `{e.productId}` }
           }

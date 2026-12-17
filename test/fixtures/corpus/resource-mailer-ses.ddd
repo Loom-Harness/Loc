@@ -9,7 +9,6 @@ system ResourceMailerSes {
   subdomain D {
     context Billing with scaffoldHandlers {
       aggregate Invoice with crudish { email: string }
-      repository Invoices for Invoice { }
       // workflow leg
       workflow issue {
         create(email: string) {

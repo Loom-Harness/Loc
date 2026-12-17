@@ -57,7 +57,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // and a gateway's `gathers` / `apps` (absent on every other deployable, and
   // `apps` on a gateway that lists none), and a subdomain's `sensitivityTags`
   // (absent when it declares no `sensitivity` catalogue).
-  "deployment.ts": 22,
+  "deployment.ts": 20,
 
   // `exists` carries `forWrite` (only on `for write`) and `read` (only in an
   // in-app gate position; a query-position quantifier has no read); a `paren`
@@ -65,8 +65,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "expr.ts": 36,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
-  // reads it to leave the target column without a foreign key.
-  "members.ts": 13,
+  // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
+  // is absent on every key but `unique (…) ignoring tenantOwned`.
+  "members.ts": 14,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's

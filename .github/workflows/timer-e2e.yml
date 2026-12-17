@@ -104,6 +104,7 @@ jobs:
     name: timer-e2e (${{ matrix.backend }})
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
 
       - uses: actions/setup-node@v6
         with:

@@ -26,7 +26,6 @@ system ShopJournal {
         name: string
         price: money
       }
-      repository Products for Product { }
     }
   }
   subdomain Billing {
@@ -35,7 +34,6 @@ system ShopJournal {
         ref: string
         total: int provenanced
       }
-      repository Invoices for Invoice { }
     }
   }
   api CatalogApi with scaffoldApi(of: Catalog)

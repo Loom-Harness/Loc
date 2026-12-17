@@ -24,7 +24,6 @@ system Shop {
         code: string
         status: Status
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -132,7 +131,6 @@ system Shop {
   subdomain Sales {
     context Orders {
       aggregate Order with crudish { code: string }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

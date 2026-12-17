@@ -17,10 +17,9 @@ system HandlerPagedRun {
         code: string
         region: string
       }
-      repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
       queryHandler ListInRegion(rgn: string): Order paged {
-        let r = Orders.all(InRegion(rgn))
+        let r = Order.all(InRegion(rgn))
         return r
       }
       // The same read taking one `query` record: its field rides the query
@@ -28,13 +27,13 @@ system HandlerPagedRun {
       // the criterion reads it off the record.
       query ListByRegionQuery { rgn: string }
       queryHandler ListByRegion(query: ListByRegionQuery): Order paged {
-        let r = Orders.all(InRegion(query.rgn))
+        let r = Order.all(InRegion(query.rgn))
         return r
       }
       // Every row, paged through the aggregate's own list read — the one the
       // derived `GET /orders` runs.
       queryHandler PagedOrders(): Order paged {
-        let r = Orders.all()
+        let r = Order.all()
         return r
       }
     }

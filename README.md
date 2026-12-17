@@ -134,7 +134,6 @@ system Acme {
         }
       }
 
-      repository Orders for Order { }
     }
   }
 
@@ -145,7 +144,6 @@ system Acme {
         price: Money
         derived display: string = sku
       }
-      repository Products for Product { }
     }
   }
 

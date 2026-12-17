@@ -10,7 +10,6 @@ system Shop {
   subdomain Sales {
     context Sales with scaffoldHandlers {
       aggregate Order with crudish { status: string }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)
@@ -59,7 +58,6 @@ const WRITE = (subject: string, route = "/orders/:id", state = "") => `
             return Failed { reason: code }
           }
         }
-        repository Orders for Order { }
       }
     }
     storage primarySql { type: postgres }
@@ -110,7 +108,6 @@ const useSystem = (use: string, text: string) => `
 system Shop {
   subdomain Sales { context Sales with scaffoldHandlers {
     aggregate Order with crudish { status: string }
-    repository Orders for Order { }
   } }
   api SalesApi with scaffoldApi(of: Sales)
   storage primary { type: postgres }

@@ -70,7 +70,7 @@ describe("loom.unknown-user-claim — undeclared principal claim", () => {
 
   it("flags an undeclared claim in a repository `find` gate", async () => {
     const e = await errs(`aggregate Ticket with crudish { status: string }`, {
-      extra: `repository Tickets for Ticket { }
+      extra: `
 criterion TicketsSecure of Ticket = status == "open"
       policy { read Ticket requires currentUser.nickname == "x" }`,
     });
@@ -106,7 +106,6 @@ criterion TicketsSecure of Ticket = status == "open"
   subdomain Core {
     context Billing {
       aggregate Invoice with tenantOwned, crudish { number: string }
-      repository Invoices for Invoice { }
     }
     context Accounts {
       aggregate Organization with crudish { name: string }
@@ -125,7 +124,6 @@ criterion TicketsSecure of Ticket = status == "open"
     const src = `system S { subdomain M { context C {
       aggregate Widget with crudish { name: string
         operation touch() { requires currentUser.anything == "x" } }
-      repository Widgets for Widget { }
     } } }`;
     const e = (await parseString(src, { validate: true })).errors;
     expect(claimErrs(e), e.join("\n")).toHaveLength(0);

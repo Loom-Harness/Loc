@@ -26,7 +26,6 @@ system Uploads {
         blob: File
         thumbnail: File?
       }
-      repository Attachments for Attachment { }
     }
   }
   api DocsApi with scaffoldApi(of: Media)
@@ -64,7 +63,6 @@ describe("File primitive — parsing", () => {
         aggregate Doc {
           file: string
         }
-        repository Docs for Doc { }
       }
     `),
     ).toEqual([]);

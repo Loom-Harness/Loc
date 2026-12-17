@@ -20,7 +20,6 @@ const SYSTEM = (member: string) => `system Lits {
       count: int
 ${member}
     }
-    repository Things for Thing { }
   } }
   api Api with scaffoldApi(of: D)
   storage pg { type: postgres }

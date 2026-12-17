@@ -23,8 +23,6 @@ system Seeding {
         label: string
       }
 
-      repository Widgets for Widget { }
-      repository Gadgets for Gadget { }
 
       seed default {
         Widget { name: "Alpha", size: 1, tier: Free }

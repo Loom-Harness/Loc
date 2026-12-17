@@ -35,7 +35,6 @@ system Library {
         operation complete() when !done { done := true }
         operation rename(t: string) { title := t }
       }
-      repository Tasks for Task { }
     }
   }
   api CoreApi with scaffoldApi(of: Core)
@@ -156,7 +155,6 @@ system Library {
         operation complete() when !done { done := true }
         operation archive() { done := true }
       }
-      repository Tasks for Task { }
     }
   }
   api CoreApi with scaffoldApi(of: Core)

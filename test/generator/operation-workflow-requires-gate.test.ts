@@ -22,7 +22,6 @@ const src = (plat: string) => `
           create(subject: string) { subject := subject  open := true }
           operation close() requires currentUser.role == "agent" { open := false }
         }
-        repository Tickets for Ticket { }
         workflow Triage {
           create open(subject: string) requires currentUser.role == "admin" {
             precondition subject.length > 0

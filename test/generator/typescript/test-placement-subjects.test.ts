@@ -18,7 +18,6 @@ system Shop {
       ${p.svcTest ?? ""}
     }
     ${p.ctx ?? ""}
-    repository Orders for Order { }
   } }
   api ShopApi with scaffoldApi(of: Sales)
   storage db { type: postgres }

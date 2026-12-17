@@ -18,7 +18,6 @@ system SharedDb {
         name: string
         operation retire() { emit ProductRetired { product: id } }
       }
-      repository Products for Product { }
       event ProductRetired { product: Product id }
       channel CatalogEvents {
         carries: [ProductRetired]
@@ -33,7 +32,6 @@ system SharedDb {
         ref: string
         operation void() { emit InvoiceVoided { invoice: id } }
       }
-      repository Invoices for Invoice { }
       event InvoiceVoided { invoice: Invoice id }
       channel BillingEvents {
         carries: [InvoiceVoided]

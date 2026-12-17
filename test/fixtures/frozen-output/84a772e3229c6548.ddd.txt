@@ -9,7 +9,6 @@ system S {
         seq: long
         rate: decimal
       }
-      repository Accounts for Account
       criterion ByMinBalance(min: int) of Account = this.balance >= min
       criterion BySeq(lowest: long) of Account = this.seq >= lowest
       criterion ByRate(floor: decimal) of Account = this.rate >= floor
@@ -24,7 +23,7 @@ system S {
       // same params off its own template, which is how the .NET `NoNulChar`
       // using went missing on one of two call sites.
       queryHandler ListRicher(floor: int): Account paged {
-        let r = Accounts.all(Richer(floor))
+        let r = Account.all(Richer(floor))
         return r
       }
     }

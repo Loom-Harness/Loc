@@ -7,7 +7,6 @@ system PS {
         code: string
         createdBy: guid
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

@@ -47,8 +47,6 @@ system SvelteShop {
                 derived display: string = "Order"
             }
 
-            repository Customers for Customer { }
-            repository Orders for Order { }
             criterion OrdersByStatus(status: OrderStatus) of Order = this.status == status
 
             criterion ConfirmedOrders of Order as o = o.status == OrderStatus.Confirmed

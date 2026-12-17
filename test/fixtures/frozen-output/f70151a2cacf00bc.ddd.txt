@@ -5,7 +5,6 @@ system S {
     valueObject Address { zip: string  city: string }
     valueObject Shipping { address: Address  method: string }
     aggregate Order { code: string  shipping: Shipping }
-    repository Orders for Order {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

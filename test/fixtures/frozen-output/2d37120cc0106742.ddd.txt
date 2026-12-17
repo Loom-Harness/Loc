@@ -22,7 +22,6 @@ system L {
           return this
         }
       }
-      repository Items for Item { }
     }
   }
   api A with scaffoldApi(of: Core)

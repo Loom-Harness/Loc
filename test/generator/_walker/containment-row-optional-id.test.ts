@@ -36,7 +36,6 @@ const containmentSystem = (frontend: string): string => `
           code: string
           derived display: string = code
         }
-        repository Parts for Part { }
         aggregate WorkOrder with crudish {
           title: string
           contains lines: WorkOrderLine[]
@@ -48,7 +47,6 @@ const containmentSystem = (frontend: string): string => `
             quantity: int
           }
         }
-        repository WorkOrders for WorkOrder { }
       }
     }
     ui Web with scaffold(subdomains: [Ops]) { ${isFeliz(frontend) ? "" : `framework: ${frontend} `}}

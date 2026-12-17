@@ -23,7 +23,6 @@ const ABSENCE_SRC = `
     subdomain Sales {
       context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
         aggregate Order { code: string }
-        repository Orders for Order
         criterion ByCode(code: string) of Order = this.code == code
       }
     }

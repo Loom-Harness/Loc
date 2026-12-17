@@ -69,7 +69,6 @@ system W {
     context Orders with scaffoldHandlers {
       enum Tier { Basic Gold }
       aggregate Customer ${aggMods}{ name: string  tier: Tier  spend: money }
-      repository Customers for Customer { }
       ${contextExtra}
     }
   }
@@ -176,7 +175,6 @@ system W {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Customer { name: string  ${spec.aggBody ?? ""} }
-      repository Customers for Customer { }
       ${spec.contextExtra ?? ""}
     }
   }
@@ -273,7 +271,6 @@ system W {
   subdomain Core {
     context Main with scaffoldHandlers {
       aggregate Thing with crudish { label: string }
-      repository Things for Thing { }
     }
   }
   api MainApi with scaffoldApi(of: Core) { }
@@ -318,7 +315,6 @@ system S {
       ssn: string mask unless currentUser.role == "hr"
       ${aggBody}
     }
-    repository Ps for P
     ${ctxExtra}
   } }
   storage db { type: postgres }
@@ -341,7 +337,6 @@ system Bank {
           return balance
         }
       }
-      repository Accounts for Account
       ${members}
     }
   }
@@ -360,7 +355,6 @@ system W {
       text: string
       ${ops}
     }
-    repository Notes for Note
   } }
   api A with scaffoldApi(of: D)
   storage pg { type: postgres }
@@ -385,7 +379,6 @@ system W {
         }
         apply(e: Opened) { label := e.label }
       }
-      repository Things for Thing { }
     }
   }
   api MainApi with scaffoldApi(of: Core) { }
@@ -410,11 +403,9 @@ system W {
       }
       aggregate Org with crudish { name: string  implements tenantRegistry }
       criterion AnyLedger of Ledger = hits >= 0
-      repository Ledgers for Ledger { }
-      repository Orgs for Org { }
       workflow touchLedgers transactional {
         create() {
-          let rows = Ledgers.all(AnyLedger, page: { offset: 0, limit: 50 })
+          let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
           for l in rows { l.touch() }
         }
       }
@@ -438,8 +429,6 @@ system W {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       aggregate Doc with tenantOwned, shareable, crudish { title: string }
       policy { allow share on Doc when currentUser.role == "manager" }
-      repository Orgs for Org { }
-      repository Docs for Doc { }
       policy { write Org requires currentUser.role == "admin" }
     }
   }
@@ -463,8 +452,6 @@ system W {
         apply(e: Opened) { opened := true }
       }
       aggregate Org with crudish { name: string }
-      repository Ledgers for Ledger { }
-      repository Orgs for Org { }
       policy { write Org requires currentUser.isSystem }
     }
   }
@@ -475,27 +462,13 @@ system W {
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required }
 }
 `,
-  "resource:replica@resource": (platform) =>
-    resourceWitness(
-      platform,
-      "storage pg { type: postgres }",
-      "resource st { for: Main, kind: state, use: pg }\n  resource rd { for: Main, kind: replica, use: pg }",
-    ),
   // The deployable wires the cache, so its by-id read is cached.
   "resource:cache@resource": (platform) =>
     resourceWitness(
       platform,
       "storage pg { type: postgres }\n  storage rd { type: redis }",
-      "resource st { for: Main, kind: state, use: pg }\n  resource ca { for: Main, kind: cache, use: rd, ttl: 30 }",
+      "resource st { for: Main, kind: state, use: pg }\n  resource ca { for: Main, kind: cache, use: rd, ttl: 30s }",
     ).replace("dataSources: [st]", "dataSources: [st, ca]"),
-  "resource:snapshot@resource": (platform) =>
-    resourceWitness(
-      platform,
-      "storage pg { type: postgres }",
-      "resource st { for: Main, kind: state, use: pg }\n  resource sn { for: Main, kind: snapshot, use: pg }",
-    ),
-  "knob:every@resource": (platform) => knobWitness(platform, "eventLog", "every: 100"),
-  "knob:retain@resource": (platform) => knobWitness(platform, "eventLog", "retain: 5"),
   "knob:readonly@resource": (platform) => knobWitness(platform, "state", "readonly: true"),
   "resource:eventLog-on-kafka@resource": (platform) =>
     resourceWitness(
@@ -516,7 +489,6 @@ system Bk {
         create book(who: string) { emit Booked { booking: id, who: who } }
         apply(e: Booked) { who := e.who }
       }
-      repository Bookings for Booking
       channel Lifecycle { carries: Booked  delivery: queue  retention: work }
     }
   }
@@ -537,7 +509,6 @@ system W {
     context A with scaffoldHandlers {
       aggregate Org with crudish { name: string  implements tenantRegistry }
       aggregate Doc with tenantOwned, shareable, crudish { title: string }
-      repository Docs for Doc { }
       policy { write Org requires currentUser.role == "admin" }
     }
     context B with scaffoldHandlers {
@@ -557,10 +528,9 @@ system W {
   "call:auth-required-api@resource": (platform) => `
 system S {
   user { id: string  role: string }
-  subdomain Net { context Orgs with scaffoldHandlers { aggregate Org with crudish { name: string }  repository Orgs for Org { } } }
+  subdomain Net { context Orgs with scaffoldHandlers { aggregate Org with crudish { name: string }  } }
   subdomain Shop { context Sales with scaffoldHandlers {
     aggregate Sale with crudish { label: string }
-    repository Sales for Sale { }
     workflow record { create(org: Orgs.Org id, label: string) {
       let o = orgs.getOrgById(org)
       let s = Sale.create(label: o.name + ":" + label) } } } }
@@ -578,12 +548,10 @@ system S {
 system T {
   subdomain Up { context Clock with scaffoldHandlers {
     aggregate Run with crudish { label: string }
-    repository Runs for Run { }
     published event Tick { run: Run id, at: datetime }
     channel Ticks { carries: Tick  delivery: queue  retention: work } } }
   subdomain Down { context Billing with scaffoldHandlers {
     aggregate Cut with crudish { at: datetime }
-    repository Cuts for Cut { }
     workflow OnTick { run: Clock.Run id
       create(t: Clock.Tick) by t.run { let c = Cut.create(at: t.at) } } } }
   api ClockApi with scaffoldApi(of: Up)
@@ -608,9 +576,6 @@ system R {
       aggregate Org with crudish { name: string }
       aggregate Invoice with tenantOwned, crudish { number: string }
       aggregate Payment with tenantOwned, crudish { invoice: Invoice id  amount: int }
-      repository Orgs for Org { }
-      repository Invoices for Invoice { }
-      repository Payments for Payment { }
       policy { write Org requires currentUser.isSystem }
     }
   }
@@ -630,9 +595,6 @@ system R {
       aggregate Org with crudish { name: string }
       aggregate Invoice with tenantOwned, crudish { number: string }
       aggregate Payment shape: document with tenantOwned, crudish { invoice: Invoice id  amount: int }
-      repository Orgs for Org { }
-      repository Invoices for Invoice { }
-      repository Payments for Payment { }
       policy { write Org requires currentUser.isSystem }
     }
   }
@@ -653,7 +615,6 @@ system F5 {
         ssn: string mask unless currentUser.permissions.contains(permissions.pii)
         derived display: string = name + " / " + ssn
       }
-      repository Drivers for Driver { }
     }
   }
   api BooksApi with scaffoldApi(of: Core)
@@ -667,10 +628,9 @@ system M {
   user { id: guid  role: string }
   subdomain Core { context C with scaffoldHandlers {
     aggregate Driver with crudish { name: string  ssn: string mask unless currentUser.role == "hr" }
-    repository Drivers for Driver
     criterion BySsn(s: string) of Driver = this.ssn == s
     queryHandler GetDriverBySsn(s: string): Driver {
-      if let d = Drivers.find(BySsn(s)) { return d } else { notFound }
+      if let d = Driver.find(BySsn(s)) { return d } else { notFound }
     }
   } }
   api A with scaffoldApi(of: Core)
@@ -722,21 +682,21 @@ system M {
       }
       workflow Pay {
         create(id: Account id, amt: int) {
-          let a = Accounts.get(id)
+          let a = Account.get(id)
           let r = Move.run(a, amt)
           match r { int n => { } Insufficient e => { } }
         }
       }`,
     ),
-  // A workflow that sends a command in a named step (D-WORKFLOW-STEPS).
+  // A transactional workflow that sends a command (D-WORKFLOW-STEPS).
   "stmt:send@workflow-body": (platform) =>
     ledgerWitness(
       platform,
       `command Credit { amount: int }
       commandHandler CreditHandler(cmd: Credit) { }
-      workflow Topup {
+      workflow Topup transactional {
         create(amount: int) {
-          step credit { send Credit { amount: amount } } final
+          send Credit { amount: amount }
         }
       }`,
     ),
@@ -752,7 +712,7 @@ system M {
         n: int
         precondition onUpdate persisted.n == n
       }
-      repository Blobs for Blob`,
+     `,
     ),
   // A routed workflow `create` answering `T or E`.
   "return:expected-failure@entry-point": (platform) =>
@@ -781,8 +741,6 @@ system S {
       invariant members.count <= 6
     }
     aggregate Member { nick: string }
-    repository Orders for Order
-    repository Members for Member
   } }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
@@ -832,7 +790,6 @@ system Shop {
           qty := qty + 1
         }
       }
-      repository Carts for Cart
     }
   }
   storage pg { type: postgres }
@@ -849,7 +806,6 @@ system P {
       function doubled(): int = qty * 2
       stamp onCreate { total := doubled() }
     }
-    repository Orders for Order
   } }
   api A with scaffoldApi(of: D)
   storage pg { type: postgres }
@@ -863,7 +819,6 @@ system P {
     valueObject Base { a: int }
     valueObject BaseModel { b: int }
     aggregate Holder with crudish { x: Base, y: BaseModel }
-    repository Holders for Holder
   } }
   api A with scaffoldApi(of: D)
   storage pg { type: postgres }
@@ -875,7 +830,6 @@ system P {
 system P {
   subdomain D { context C with scaffoldHandlers {
     aggregate UUID with crudish { n: int }
-    repository UUIDs for UUID
   } }
   api A with scaffoldApi(of: D)
   storage pg { type: postgres }
@@ -897,7 +851,6 @@ system Bank {
         apply(e: Opened) { balance := 0 }
         apply(e: Credited) { balance := balance + e.n }
       }
-      repository Accounts for Account { }
     }
   }
   api MainApi with scaffoldApi(of: Core) { }

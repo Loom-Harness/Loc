@@ -23,9 +23,7 @@ system Wallet {
       aggregate BankAccount extends PaymentMethod with crudish {
         routingNumber: string
       }
-      repository CreditCards for CreditCard { }
       criterion CreditCardsByNetwork(network: CardNetwork) of CreditCard = this.network == network
-      repository BankAccounts for BankAccount { }
     }
   }
   storage pg { type: postgres }

@@ -9,7 +9,6 @@ system SC {
           shipment := Shipment { carrier: carrier, trackingCode: tracking }
         }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

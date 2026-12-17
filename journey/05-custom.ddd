@@ -36,7 +36,6 @@ system Todo {
         invariant name.length > 0
         derived display: string = name
       }
-      repository Projects for Project { }
 
       aggregate Task with crudish {
         project: Project id
@@ -62,7 +61,6 @@ system Todo {
           status := Open
         }
       }
-      repository Tasks for Task { }
     }
   }
 

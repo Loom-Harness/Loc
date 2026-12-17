@@ -30,7 +30,6 @@ const SRC = `system Shop {
   subdomain Sales {
     context Orders with scaffoldHandlers, scaffoldDashboard {
       aggregate Order { code: string  total: money  lineCount: int }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

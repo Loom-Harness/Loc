@@ -73,7 +73,6 @@ system Demo {
   subdomain S {
     context C with scaffoldHandlers {
       aggregate Customer { name: string  tier: int }
-      repository Customers for Customer { }
     }
   }
   api A with scaffoldApi(of: S)
@@ -303,7 +302,6 @@ system Demo {
   subdomain S {
     context C with scaffoldHandlers {
       aggregate Customer { name: string }
-      repository Customers for Customer { }
     }
   }
   api A with scaffoldApi(of: S)
@@ -358,7 +356,6 @@ system Demo {
   subdomain S {
     context C with scaffoldHandlers {
       aggregate Customer { name: string  tier: int }
-      repository Customers for Customer { }
     }
   }
   api A with scaffoldApi(of: S)

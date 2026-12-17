@@ -14,7 +14,6 @@ const model = (authored: string): string => `
     subdomain Sales {
       context Ordering with scaffoldHandlers {
         aggregate Order { status: string  operation ship() { status := "shipped" } }
-        repository Orders for Order { }
         ${authored}
       }
     }
@@ -41,7 +40,7 @@ describe("loom.scaffold-name-taken", () => {
     const { errors } = await parseString(
       model(`
         command Dispatch { id: Order id }
-        commandHandler ShipOrder(cmd: Dispatch) { let o = Orders.get(cmd.id)  o.ship() }`),
+        commandHandler ShipOrder(cmd: Dispatch) { let o = Order.get(cmd.id)  o.ship() }`),
     );
     expect(taken(errors).join("\n")).toContain("commandHandler 'ShipOrder'");
   });

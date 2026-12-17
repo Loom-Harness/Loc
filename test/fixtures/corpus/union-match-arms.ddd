@@ -41,7 +41,6 @@ system UnionMatchArms {
           }
         }
       }
-      repository Tickets for Ticket { }
     }
   }
   api DeskApi with scaffoldApi(of: Repairs) {

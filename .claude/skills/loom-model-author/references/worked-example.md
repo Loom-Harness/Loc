@@ -47,7 +47,6 @@ system Shop {
         unique (sku)
         invariant stockNotNegative: stock >= 0
       }
-      repository Products for Product { }
 
       policy {
         read Product requires true
@@ -94,13 +93,11 @@ system Shop {
 
       event OrderSubmitted { order: Order id, summary: string }
 
-      repository Orders for Order { }
-      repository Baskets for Basket { }
 
       criterion Mine() of Order = this.buyer == currentUser.id
       queryHandler MyOrders(): Order[] {
         requires currentUser.id != ""
-        return Orders.all(Mine())
+        return Order.all(Mine())
       }
 
       aggregate Basket shape: document {

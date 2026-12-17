@@ -42,8 +42,6 @@ const SRC = `
         code: string
         customerId: Customer id
       }
-      repository Orders for Order { }
-      repository Customers for Customer { }
       projection OrderWithCustomer {
         orderId: Order id
         code: string

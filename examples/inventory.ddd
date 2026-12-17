@@ -36,7 +36,6 @@ context Inventory with scaffoldHandlers {
     }
   }
 
-  repository Warehouses for Warehouse { }
   criterion WarehousesByCode(code: string) of Warehouse = this.code == code
 }
 }

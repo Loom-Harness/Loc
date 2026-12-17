@@ -8,11 +8,10 @@ system Sys {
         total: int
         
       }
-      repository Docs for Doc
       
       criterion AllRows of Doc = this.subject != ""
       queryHandler GetAllRows(): Doc {
-        if let d = Docs.find(AllRows) ignoring * {
+        if let d = Doc.find(AllRows) ignoring * {
           return d
         } else {
           notFound
@@ -20,7 +19,7 @@ system Sys {
       }
       criterion Normal of Doc = this.subject != ""
       queryHandler GetNormal(): Doc {
-        if let d = Docs.find(Normal) {
+        if let d = Doc.find(Normal) {
           return d
         } else {
           notFound

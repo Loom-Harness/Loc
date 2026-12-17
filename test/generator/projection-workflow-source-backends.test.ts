@@ -12,7 +12,6 @@ const src = (platform: string) => `
   system S {
     subdomain D { context C with scaffoldHandlers {
       aggregate Order { total: int  operation place() { emit OrderPlaced { order: id } } }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id }
       event Paid { order: Order id }
       workflow Fulfil {

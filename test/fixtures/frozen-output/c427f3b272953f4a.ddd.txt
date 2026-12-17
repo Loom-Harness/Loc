@@ -9,7 +9,6 @@ system S {
         create open(origin: Addr, alt: Addr?, stops: Addr[]) { emit Opened { booking: id, origin: origin, alt: alt, stops: stops } }
         apply(e: Opened) { origin := e.origin }
       }
-      repository Bookings for Booking { }
     }
   }
   api A with scaffoldApi(of: D)

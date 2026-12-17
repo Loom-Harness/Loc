@@ -46,7 +46,6 @@ const inPage = (body: string): string =>
   `system S {
     context C {
       aggregate Order { reference: string  status: string }
-      repository Orders for Order { }
     }
     ui U { page P { route: "/p" body: ${body} } }
   }`;
@@ -222,7 +221,6 @@ describe("scaffoldOperations — per-operation modals", () => {
           reference: string
           ${members}
         }
-        repository Orders for Order { }
       }
     }`;
 
@@ -349,7 +347,6 @@ describe("scaffold list/detail — internal & secret fields stay off the page", 
           deletedAt: datetime? managed
           revision: int token
         }
-        repository Widgets for Widget { }
       }
     }
   `;
@@ -388,9 +385,7 @@ describe("scaffold list/detail — the optimistic-concurrency counter stays off 
     system S {
       context C {
         aggregate Task { title: string }
-        repository Tasks for Task { }
         aggregate Release { name: string  version: int }
-        repository Releases for Release { }
       }
     }
   `;
@@ -433,7 +428,6 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
               quantity: int
             }
           }
-          repository Orders for Order { }
         }
       }
     `);
@@ -475,7 +469,6 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
             reference: string
             total: int provenanced
           }
-          repository Orders for Order { }
         }
       }
     `);
@@ -513,7 +506,6 @@ describe("scaffold instance builders — observable workflow pages", () => {
           status: FulfillmentStatus
           create(o: Order id) { let x = 1 }
         }
-        repository Orders for Order { }
       }
     }`;
 
@@ -577,7 +569,6 @@ describe("scalarColumnsForAggregate — resolves columns from the aggregate AST"
             note: string
             tags: Customer id[]
           }
-          repository Orders for Order { }
         }
       }
     `);

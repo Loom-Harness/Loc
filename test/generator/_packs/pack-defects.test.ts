@@ -67,7 +67,6 @@ system Shop {
       aggregate Customer with crudish {
         name: string
       }
-      repository Customers for Customer {}
     }
   }
   api SalesApi with scaffoldApi(of: Sales)
@@ -100,7 +99,6 @@ system Shop {
       aggregate Customer with crudish {
         name: string
       }
-      repository Customers for Customer {}
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

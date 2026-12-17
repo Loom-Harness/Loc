@@ -89,7 +89,6 @@ const HOSTILE_INPUTS: Record<string, string> = {
             invariant code.matches("\\"leading-quote")
             derived display: string = code
           }
-          repository As for A { }
         }
       }
     }
@@ -99,7 +98,6 @@ const HOSTILE_INPUTS: Record<string, string> = {
       subdomain M {
         context C {
           aggregate A { name: string  derived display: string = name }
-          repository As for A { }
         }
       }
       ui W with scaffold(subdomains: [M]) { }
@@ -152,7 +150,6 @@ describe("validator fault isolation — the fuzz gate never lets a throw escape"
               invariant code.matches("\\"leading-quote")
               derived display: string = code
             }
-            repository As for A { }
           }
         }
         ui W with scaffold(subdomains: [M]) { }

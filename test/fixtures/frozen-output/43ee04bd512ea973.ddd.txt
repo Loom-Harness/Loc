@@ -2,7 +2,6 @@
 system Mobile {
   subdomain S { context Shop with scaffoldHandlers {
     aggregate Product { name: string }
-    repository Products for Product {}
   } }
   ui App {
     framework: flutter

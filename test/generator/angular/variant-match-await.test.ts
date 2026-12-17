@@ -26,7 +26,6 @@ const STAGE2 = `
             return Failed { reason: code }
           }
         }
-        repository Orders for Order { }
       }
     }
     storage primarySql { type: postgres }

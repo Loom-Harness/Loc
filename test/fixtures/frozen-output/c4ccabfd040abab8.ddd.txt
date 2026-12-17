@@ -27,10 +27,8 @@ system WorkflowIf {
         operation follow() { emit Followed { prov: id, rank: rank } }
         operation ping() { emit Pinged { prov: id, rank: rank } }
       }
-      repository Provs for Prov { }
 
       aggregate Note with crudish { text: string }
-      repository Notes for Note { }
 
       criterion Ranked(min: int) of Prov = rank >= min
 
@@ -42,7 +40,7 @@ system WorkflowIf {
 
       workflow Bump {
         create(x: Prov id) {
-          let p = Provs.get(x)
+          let p = Prov.get(x)
           if p.rank > 0 { p.bump() }
           if p.bumps >= 2 { let n = Note.create(text: "bumped twice") }
         }
@@ -50,7 +48,7 @@ system WorkflowIf {
 
       workflow Grade {
         create(x: Prov id) {
-          let p = Provs.get(x)
+          let p = Prov.get(x)
           if p.rank > 5 {
             let n = Note.create(text: "high")
           } else if p.rank > 0 {
@@ -63,9 +61,9 @@ system WorkflowIf {
 
       workflow BumpOther {
         create(x: Prov id, y: Prov id) {
-          let p = Provs.get(x)
+          let p = Prov.get(x)
           if p.rank > 0 {
-            let q = Provs.get(y)
+            let q = Prov.get(y)
             q.bump()
           }
         }
@@ -73,7 +71,7 @@ system WorkflowIf {
 
       workflow BumpAll {
         create(min: int) {
-          let ps = Provs.all(Ranked(min), page: { offset: 0, limit: 10 })
+          let ps = Prov.all(Ranked(min), page: { offset: 0, limit: 10 })
           for p in ps {
             if p.rank > 2 {
               p.bump()
@@ -85,7 +83,7 @@ system WorkflowIf {
       }
 
       commandHandler Promote(x: Prov id) {
-        let p = Provs.get(x)
+        let p = Prov.get(x)
         if p.rank < 3 { p.bump() }
       }
 

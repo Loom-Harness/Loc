@@ -16,7 +16,6 @@ system Shop {
       operation activate() { active := true }
       operation discount(percent: int) { requires percent > 0 }
     }
-    repository Products for Product {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

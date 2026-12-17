@@ -27,7 +27,7 @@ import { generateSystemFiles } from "../_helpers/index.js";
 
 const DOMAIN = `
     aggregate Snippet with crudish { title: string }
-    repository Snippets for Snippet { }`;
+   `;
 
 /** One system, four frontends over one backend — so a single generate covers
  *  the whole parity claim. */

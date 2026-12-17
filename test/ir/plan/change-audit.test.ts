@@ -24,7 +24,6 @@ system S {
       aggregate Order ${header} {
         title: string${observers}
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

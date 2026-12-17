@@ -27,7 +27,6 @@ system Demo {
 ${body}
       }
     }
-    repository Accounts for Account { }
   } }
   api A with scaffoldApi(of: S) { httpStatus InsufficientCredit -> 409 }
   storage pg { type: postgres }

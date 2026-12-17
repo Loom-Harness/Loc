@@ -454,9 +454,7 @@ function printDataSource(node: import("../generated/ast.js").Resource): string {
   if (node.schema) items.push(`schema: ${JSON.stringify(node.schema)}`);
   if (node.tablePrefix) items.push(`tablePrefix: ${JSON.stringify(node.tablePrefix)}`);
   if (node.keyPrefix) items.push(`keyPrefix: ${JSON.stringify(node.keyPrefix)}`);
-  if (typeof node.ttl === "number") items.push(`ttl: ${node.ttl}`);
-  if (typeof node.every === "number") items.push(`every: ${node.every}`);
-  if (typeof node.retain === "number") items.push(`retain: ${node.retain}`);
+  if (node.ttl) items.push(`ttl: ${node.ttl}`);
   if (node.isolationLevel) items.push(`isolationLevel: ${node.isolationLevel}`);
   if (node.readonly) items.push(`readonly: true`);
   if (node.shape) items.push(`shape: ${node.shape}`);
@@ -725,7 +723,10 @@ function printMenuLink(node: MenuLink): string {
 
 function printBoundedContext(node: BoundedContext): string {
   return declBlock(`context ${node.name}${printWithClause(node.withClause)}`, () =>
-    node.members.map((m) => printContextMember(m)),
+    // a synthesized repository (no source text) is not part of the written model
+    node.members
+      .filter((m) => !(m.$type === "Repository" && !m.$cstNode))
+      .map((m) => printContextMember(m)),
   );
 }
 
@@ -1153,7 +1154,7 @@ function printInvariant(node: Invariant): string {
 }
 
 function printUnique(node: import("../generated/ast.js").Unique): string {
-  return `unique (${node.columns.join(", ")})`;
+  return `unique (${node.columns.join(", ")})${node.ignoring ? ` ignoring ${node.ignoring}` : ""}`;
 }
 
 // ---------------------------------------------------------------------------

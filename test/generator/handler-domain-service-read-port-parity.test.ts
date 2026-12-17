@@ -56,8 +56,6 @@ system RP {
         code: string
         unique (code)
       }
-      repository Accounts for Account
-      repository Ledgers for Ledger
       // PURE — params only, no repository read: zero ports (the control).
       domainService FeeQuote {
         operation forAmount(amount: int): int {
@@ -67,14 +65,14 @@ system RP {
       // READING — one port.
       domainService Registration {
         operation isHolderFree(holder: string): bool {
-          return Accounts.findBy(holder: holder) == null
+          return Account.findBy(holder: holder) == null
         }
       }
       // READING over TWO distinct repositories — two ports / one bean holding
       // two repos, depending on the backend's handle shape.
       domainService Audit {
         operation bothFree(holder: string, code: string): bool {
-          return Accounts.findBy(holder: holder) == null && Ledgers.findBy(code: code) == null
+          return Account.findBy(holder: holder) == null && Ledger.findBy(code: code) == null
         }
       }
       queryHandler CheckHolder(holder: string): bool {

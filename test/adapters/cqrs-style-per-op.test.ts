@@ -31,7 +31,6 @@ system Sys {
           precondition toTeam.length > 0
         }
       }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }

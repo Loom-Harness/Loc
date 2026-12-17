@@ -9,17 +9,16 @@ system Shop {
         placedAt: datetime
         operation cancel() { code := "x" }
       }
-      repository Orders for Order { }
       queryHandler GetTotal(orderId: Order id): Cost {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o.total
       }
       queryHandler GetPlacedAt(orderId: Order id): datetime {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o.placedAt
       }
       queryHandler GetAmount(orderId: Order id): decimal {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o.total.amount
       }
     }

@@ -22,7 +22,6 @@ const UNCORRELATED_OWN_STATE_SRC = `system PyUncorrelatedOwnState {
   subdomain C {
     context C with scaffoldHandlers {
       aggregate Order { status: string }
-      repository Orders for Order {}
       domainService Fee {
         operation quote(base: int): int { return base + 1 }
       }

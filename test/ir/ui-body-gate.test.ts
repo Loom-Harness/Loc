@@ -31,7 +31,6 @@ const actionSys = (op: string) => `
           customerId: string
           ${op}
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -99,7 +98,6 @@ describe("method-call receiver resolution (F2)", () => {
         subdomain Sales {
           context Sales with scaffoldHandlers {
             aggregate Order { customerId: string }
-            repository Orders for Order { }
           }
         }
         api SalesApi with scaffoldApi(of: Sales)

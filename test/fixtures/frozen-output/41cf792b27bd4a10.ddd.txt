@@ -21,7 +21,6 @@ system OrderingSystem {
           total := total - amount
         }
       }
-      repository Orders for Order { }
     }
   }
   api OrderingApi with scaffoldApi(of: Ordering)

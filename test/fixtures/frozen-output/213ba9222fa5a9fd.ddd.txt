@@ -23,7 +23,6 @@ system Money {
           emit OrderRated { order: id, factor: newFactor, at: now() }
         }
       }
-      repository Orders for Order { }
 
       channel Rates { carries: OrderRated  delivery: broadcast  retention: log  key: order }
 
@@ -51,7 +50,7 @@ system Money {
       }
 
       queryHandler GetUnitFactor(orderId: Order id): decimal {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o.unitFactor
       }
     }

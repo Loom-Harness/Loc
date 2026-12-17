@@ -57,9 +57,8 @@ system S {
       aggregate Order with crudish { code: string  archived: bool }
       criterion Active of Order = !this.archived
       retrieval ActiveOrders() of Order { where Active  sort: [code asc] }
-      repository Orders for Order
 ${extraMembers}
-      domainService Probe reading {
+      domainService Probe {
         operation peek(): int {
           let x = ${bodyExpr}
           return 1
@@ -109,28 +108,28 @@ describe("matchRepoRead — the four read shapes", () => {
   });
 
   it("recognises `get` as the by-id `load`", async () => {
-    const { expr, repos } = await exprOf(`Orders.get("id")`);
+    const { expr, repos } = await exprOf(`Order.get("id")`);
     expect(matchRepoRead(expr, repos)?.op).toBe("load");
   });
 
   it("recognises `find(<Criterion>)` and CARRIES the criterion name", async () => {
     // The load-bearing assertion: dropping `criterionName` is not a crash, it
     // is a read that silently returns every row.
-    const { expr, repos, names } = await exprOf(`Orders.find(Active)`);
+    const { expr, repos, names } = await exprOf(`Order.find(Active)`);
     const m = matchRepoRead(expr, repos, names);
     expect(m?.op).toBe("select-one");
     expect(m?.criterionName).toBe("Active");
   });
 
   it("recognises `all(<Criterion>)` and carries the criterion name", async () => {
-    const { expr, repos, names } = await exprOf(`Orders.all(Active)`);
+    const { expr, repos, names } = await exprOf(`Order.all(Active)`);
     const m = matchRepoRead(expr, repos, names);
     expect(m?.op).toBe("select-many");
     expect(m?.criterionName).toBe("Active");
   });
 
   it("recognises `all(<Retrieval>())` and carries the retrieval name", async () => {
-    const { expr, repos, names } = await exprOf(`Orders.all(ActiveOrders())`);
+    const { expr, repos, names } = await exprOf(`Order.all(ActiveOrders())`);
     const m = matchRepoRead(expr, repos, names);
     expect(m?.op).toBe("select-many");
     expect(m?.retrievalName).toBe("ActiveOrders");
@@ -140,7 +139,7 @@ describe("matchRepoRead — the four read shapes", () => {
   it("returns undefined for a WRITE — the purity gate depends on this", async () => {
     // `save` must NOT match: a read-classified write would pass the
     // `reading` domain-service gate.
-    const { expr, repos } = await exprOf(`Orders.save(1)`);
+    const { expr, repos } = await exprOf(`Order.save(1)`);
     expect(matchRepoRead(expr, repos)).toBeUndefined();
   });
 
@@ -158,7 +157,7 @@ describe("matchRepoRead — the four read shapes", () => {
 
 describe("classifyRepoArg — a criterion vs a retrieval vs an id", () => {
   it("says a plain criterion IS a criterion", async () => {
-    const { names, expr } = await exprOf(`Orders.all(Active)`);
+    const { names, expr } = await exprOf(`Order.all(Active)`);
     expect(names.criteria.has("Active")).toBe(true);
     expect(classifyRepoArg(argOf(expr), names)).toBe("criterion");
   });
@@ -167,7 +166,7 @@ describe("classifyRepoArg — a criterion vs a retrieval vs an id", () => {
     // A declared retrieval keeps its meaning, so a name that is both a
     // criterion and a retrieval reads as the retrieval.
     const { expr, names } = await exprOf(
-      `Orders.all(Dual)`,
+      `Order.all(Dual)`,
       `      criterion Dual of Order = !this.archived
       retrieval Dual() of Order { where Active  sort: [code asc] }`,
     );
@@ -175,17 +174,17 @@ describe("classifyRepoArg — a criterion vs a retrieval vs an id", () => {
   });
 
   it("says an unknown name is a plain value (an id)", async () => {
-    const { expr, names } = await exprOf(`Orders.find(Ghost)`);
+    const { expr, names } = await exprOf(`Order.find(Ghost)`);
     expect(classifyRepoArg(argOf(expr), names)).toBe("value");
   });
 
   it("an UNDEFINED context declares nothing — the system-level `test e2e` case", async () => {
-    const { expr } = await exprOf(`Orders.all(Active)`);
+    const { expr } = await exprOf(`Order.all(Active)`);
     expect(classifyRepoArg(argOf(expr), queryNamesOf(undefined))).toBe("value");
   });
 
   it("routes a criterion `all` to the findAllBy<Criterion> shape", async () => {
-    const { expr, repos, names } = await exprOf(`Orders.all(Active)`);
+    const { expr, repos, names } = await exprOf(`Order.all(Active)`);
     const m = matchRepoRead(expr, repos, names);
     expect(m?.op).toBe("select-many");
     // The criterion rides as `criterionName`, not `retrievalName` — that is
@@ -198,7 +197,7 @@ describe("classifyRepoArg — a criterion vs a retrieval vs an id", () => {
   it("WITHOUT the declared names, the same `all(Active)` is not a criterion read", async () => {
     // Proves the names are load-bearing rather than decorative: the same
     // source parsed the same way answers differently when they are omitted.
-    const { expr, repos } = await exprOf(`Orders.all(Active)`);
+    const { expr, repos } = await exprOf(`Order.all(Active)`);
     const m = matchRepoRead(expr, repos);
     expect(m?.criterionName).toBeUndefined();
   });
@@ -230,16 +229,16 @@ describe("repoReadResultType — the type a let-bound read produces", () => {
   }
 
   it("findAll(<Criterion>) is an ARRAY of the aggregate", async () => {
-    expect(await typeOf(`Orders.all(Active)`)).toEqual({ kind: "array", element: ORDER });
+    expect(await typeOf(`Order.all(Active)`)).toEqual({ kind: "array", element: ORDER });
   });
 
   it("run(<Retrieval>()) and run(<Criterion>) are both ARRAYS", async () => {
-    expect(await typeOf(`Orders.all(ActiveOrders())`)).toEqual({ kind: "array", element: ORDER });
-    expect(await typeOf(`Orders.all(Active)`)).toEqual({ kind: "array", element: ORDER });
+    expect(await typeOf(`Order.all(ActiveOrders())`)).toEqual({ kind: "array", element: ORDER });
+    expect(await typeOf(`Order.all(Active)`)).toEqual({ kind: "array", element: ORDER });
   });
 
   it("find(<Criterion>) is OPTIONAL — the only optional criterion producer", async () => {
-    expect(await typeOf(`Orders.find(Active)`)).toEqual({ kind: "optional", inner: ORDER });
+    expect(await typeOf(`Order.find(Active)`)).toEqual({ kind: "optional", inner: ORDER });
   });
 
   it("an unknown named read falls back to the bare aggregate", async () => {
@@ -249,10 +248,10 @@ describe("repoReadResultType — the type a let-bound read produces", () => {
   it("the built-ins split by shape: findAll()/all() array, findById optional, getById bare", async () => {
     // Collapsing either half reintroduces the bug for the other (the function's
     // own comment): a collection typed single, or a single row typed as a list.
-    expect(await typeOf(`Orders.all()`)).toEqual({ kind: "array", element: ORDER });
-    expect(await typeOf(`Orders.all()`)).toEqual({ kind: "array", element: ORDER });
-    expect(await typeOf(`Orders.find("id")`)).toEqual({ kind: "optional", inner: ORDER });
-    expect(await typeOf(`Orders.get("id")`)).toEqual(ORDER);
+    expect(await typeOf(`Order.all()`)).toEqual({ kind: "array", element: ORDER });
+    expect(await typeOf(`Order.all()`)).toEqual({ kind: "array", element: ORDER });
+    expect(await typeOf(`Order.find("id")`)).toEqual({ kind: "optional", inner: ORDER });
+    expect(await typeOf(`Order.get("id")`)).toEqual(ORDER);
   });
 });
 
@@ -261,7 +260,7 @@ describe("the matchers' argument shapes", () => {
 
   it("all(<Criterion>(args)) carries the criterion's ARGUMENTS and a `page:` offset/limit", async () => {
     const { expr, repos, names } = await exprOf(
-      `Orders.all(ByCode("A1"), page: { offset: 10, limit: 20 })`,
+      `Order.all(ByCode("A1"), page: { offset: 10, limit: 20 })`,
       BY_CODE,
     );
     const m = matchAllCall(expr, repos, names);
@@ -276,7 +275,7 @@ describe("the matchers' argument shapes", () => {
   });
 
   it("all(<Criterion>) with no `page:` leaves both page bounds unset", async () => {
-    const { expr, repos, names } = await exprOf(`Orders.all(Active)`);
+    const { expr, repos, names } = await exprOf(`Order.all(Active)`);
     const m = matchAllCall(expr, repos, names);
     expect(m?.anon?.criterionName).toBe("Active");
     expect(m?.pageOffset).toBeUndefined();
@@ -284,7 +283,7 @@ describe("the matchers' argument shapes", () => {
   });
 
   it("all(<Criterion>, sort: […]) carries the criterion and its sort terms", async () => {
-    const { expr, repos, names } = await exprOf(`Orders.all(Active, sort: [code asc])`);
+    const { expr, repos, names } = await exprOf(`Order.all(Active, sort: [code asc])`);
     const m = matchAllCall(expr, repos, names);
     expect(m?.anon?.criterionName).toBe("Active");
     expect(m?.anon?.sort).toHaveLength(1);
@@ -292,19 +291,19 @@ describe("the matchers' argument shapes", () => {
   });
 
   it("a bare parameterless retrieval `all(Name)` keeps a sibling `page:`", async () => {
-    const { expr, repos, names } = await exprOf(`Orders.all(ActiveOrders, page: { limit: 20 })`);
+    const { expr, repos, names } = await exprOf(`Order.all(ActiveOrders, page: { limit: 20 })`);
     const m = matchAllCall(expr, repos, names);
     expect(m?.retrievalName).toBe("ActiveOrders");
     expect(m?.pageLimit).toBeDefined();
   });
 
   it("find() with NO criterion argument declines (no silent unfiltered read)", async () => {
-    const { expr, repos } = await exprOf(`Orders.find()`);
+    const { expr, repos } = await exprOf(`Order.find()`);
     expect(matchFindCall(expr, repos)).toBeUndefined();
   });
 
   it("a chained call (two suffixes) is not a repository call", async () => {
-    const { expr, repos } = await exprOf(`Orders.all(Active).count`);
+    const { expr, repos } = await exprOf(`Order.all(Active).count`);
     expect(matchRepoCall(expr, repos)).toBeUndefined();
     expect(matchAllCall(expr, repos)).toBeUndefined();
     expect(matchRepoRead(expr, repos)).toBeUndefined();

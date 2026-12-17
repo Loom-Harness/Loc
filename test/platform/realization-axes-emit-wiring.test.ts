@@ -32,7 +32,6 @@ system Sys {
         name: string
         invariant name.length > 0
       }
-      repository Orders for Order
     }
   }
   storage primary { type: postgres }

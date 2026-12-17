@@ -96,18 +96,18 @@ function tupleAggregates(tuple: FeatureTuple): string {
         create open(label: string) { emit Opened { thing: id, label: label } }
         apply(e: Opened) { label := e.label }
       }
-      repository Things for Thing { }`;
+     `;
   }
   if (other.startsWith("persistence:")) {
     const shape = other === "persistence:document" ? "shape: document, " : "";
     return `aggregate Thing ${shape}${withs(cap, "crudish")}{ label: string ${field} }
-      repository Things for Thing { }`;
+     `;
   }
   const layout = other.startsWith("inheritance:tph") ? "sharedTable" : "ownTable";
   const onBase = other.endsWith("-base");
   return `abstract aggregate Base inheritanceUsing: ${layout} ${withs(onBase ? cap : "")}{ label: string ${onBase ? field : ""} }
       aggregate Sub extends Base ${withs(onBase ? "" : cap, "crudish")}{ n: int ${onBase ? "" : field} }
-      repository Subs for Sub { }`;
+     `;
 }
 
 /** A one-context system hosting `tuple`'s aggregates on `platform`. */
@@ -121,7 +121,7 @@ system W {
   subdomain Core {
     context Main with scaffoldHandlers {
       ${tupleAggregates(tuple)}
-      ${tenancy ? "aggregate Org with crudish { name: string  implements tenantRegistry }\n      repository Orgs for Org { }" : ""}
+      ${tenancy ? "aggregate Org with crudish { name: string  implements tenantRegistry }\n     " : ""}
     }
   }
   api MainApi with scaffoldApi(of: Core)

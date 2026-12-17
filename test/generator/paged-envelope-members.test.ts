@@ -36,7 +36,6 @@ system S {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Product { name: string }
-      repository Products for Product
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

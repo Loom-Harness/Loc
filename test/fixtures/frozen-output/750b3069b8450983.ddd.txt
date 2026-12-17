@@ -7,10 +7,9 @@ system Shop {
         derived slug: string = name.trim().toLower()
       }
       criterion NamedCi(q: string) of Product = name.toLower() == q
-      repository Products for Product { }
       criterion ProductsByNameCi(q: string) of Product = this.name.toLower() == q
       queryHandler ListByNameCi(q: string): Product paged {
-        let r = Products.all(ProductsByNameCi(q))
+        let r = Product.all(ProductsByNameCi(q))
         return r
       }
     }

@@ -43,7 +43,7 @@ system Helpdesk {
       workflow slaWatch requires currentUser.role == "agent" {
         sweep: SlaSweep id
         create(t: SlaTick) by t.sweep {
-          let due = Tickets.all(OverdueTickets(t.at))
+          let due = Ticket.all(OverdueTickets(t.at))
           for ticket in due {
             ticket.flagBreached()
           }
@@ -64,8 +64,8 @@ system Helpdesk {
       workflow notifyResolved requires currentUser.role == "agent" {
         ticket: Ticket id
         create(e: TicketResolved) by e.ticket {
-          let tk = Tickets.get(e.ticket)
-          let c = Customers.get(tk.customer)
+          let tk = Ticket.get(e.ticket)
+          let c = Customer.get(tk.customer)
           mail.send(c.email, "Ticket resolved", "Your ticket " + tk.number + " was resolved.")
         }
       }
@@ -194,13 +194,9 @@ system Helpdesk {
         sort: [createdAt asc]
       }
 
-      repository Customers for Customer
       policy { read Customer requires currentUser.role == "agent" }
-      repository Agents for Agent
       policy { read Agent requires currentUser.role == "agent" }
-      repository SlaSweeps for SlaSweep
       policy { read SlaSweep requires currentUser.role == "agent" }
-      repository Tickets for Ticket
       criterion TicketsMyQueue of Ticket = assignee == currentUser.agentId && status != Resolved && status != Closed
       criterion TicketsUnassigned of Ticket = assignee == null && status == Open
       criterion TicketsMine of Ticket = customer == currentUser.customerId

@@ -6,7 +6,6 @@ system Brk {
         qty: int
         operation place() { emit Placed { order: id, qty: qty } }
       }
-      repository Orders for Order { }
       event Placed { order: Order id, qty: int }
       channel Lifecycle { carries: Placed  delivery: queue  retention: work }
     }

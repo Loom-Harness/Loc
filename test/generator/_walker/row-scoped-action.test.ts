@@ -25,7 +25,6 @@ const DOMAIN = `
         tier: Tier
         operation activate() { tier := Gold }
       }
-      repository Customers for Customer { }
     }
   }
   api ShopApi with scaffoldApi(of: S)

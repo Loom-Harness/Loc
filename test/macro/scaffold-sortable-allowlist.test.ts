@@ -26,7 +26,6 @@ system SortShop {
       score: int provenanced
       derived display: string = name
     }
-    repository Customers for Customer { }
   } }
   api SalesApi with scaffoldApi(of: Sales)
   storage db { type: postgres }

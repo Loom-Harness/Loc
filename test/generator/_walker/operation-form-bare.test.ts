@@ -45,7 +45,6 @@ system OpForm {
         active: bool
         operation activate(reason: string) { active := true }
       }
-      repository Items for Item { }
     }
   }
   ui App {

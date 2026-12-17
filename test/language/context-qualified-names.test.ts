@@ -18,7 +18,6 @@ system S {
       published enum Tier { Gold, Silver }
       published valueObject Addr { city: string }
       published event CustomerJoined { customer: Customer id }
-      repository Customers for Customer
     }
     context Orders {
       aggregate Order with crudish {
@@ -27,7 +26,6 @@ system S {
         shipTo: ${q("Customers")}Addr
         total: int
       }
-      repository Orders for Order
       projection OrdersWithName {
         total: int
         name: string

@@ -6,7 +6,6 @@
           reference: string
           quantity: int
         }
-        repository Orders for Order { }
       }
     }
     ui Web with scaffold(subdomains: [Ordering]) { }

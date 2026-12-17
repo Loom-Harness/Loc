@@ -4,7 +4,6 @@
     subdomain S {
       context Rules with scaffoldHandlers {
         aggregate AttributeDefinition { name: string }
-        repository AttributeDefinitions for AttributeDefinition { }
         valueObject Condition { attribute: AttributeDefinition id?  label: string }
         valueObject Anchor { attribute: AttributeDefinition id? }
         aggregate RuleSet {
@@ -12,7 +11,6 @@
           conditions: Condition[]
           anchor: Anchor
         }
-        repository RuleSets for RuleSet { }
       }
     }
     storage pg { type: postgres }

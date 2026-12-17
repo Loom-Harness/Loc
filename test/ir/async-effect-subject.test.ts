@@ -41,7 +41,6 @@ system Shop {
         code: string
         operation place() { code := "x" }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)
@@ -167,7 +166,6 @@ system Subj {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }
-    repository Orders for Order { }
     workflow Settle {
       create(code: string) {
         let o = Order.create(code: code)

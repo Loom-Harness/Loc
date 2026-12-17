@@ -213,10 +213,10 @@ function members(shape: Shape, authz: Authz): string[] {
 function repositoryBlock(read: Read): string[] {
   const ret = read === "paged" ? "Thing paged" : "Thing[]";
   return [
-    "      repository Things for Thing { }",
+    "     ",
     "      criterion ThingsByLabel(l: string) of Thing = this.label == l",
     `      queryHandler ListThingsByLabel(l: string): ${ret} {`,
-    "        let r = Things.all(ThingsByLabel(l))",
+    "        let r = Thing.all(ThingsByLabel(l))",
     "        return r",
     "      }",
   ];
@@ -281,7 +281,7 @@ export function composeSource(c: SourceCase): string {
       `      aggregate Org with crudish {`,
       "        name: string",
       "      }",
-      "      repository Orgs for Org { }",
+      "     ",
       // Founding a tenant is a gated act: a registry create nothing gates is refused.
       '      policy { write Org requires currentUser.role == "admin" }',
       "    }",

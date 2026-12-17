@@ -26,9 +26,6 @@ const system = (platform: string) => `
           name: string
           implements tenantRegistry
         }
-        repository Accounts for Account { }
-        repository Secrets for Secret { }
-        repository Orgs for Org { }
         policy {
           deny on Secret
           deny write on Account
@@ -101,9 +98,6 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
             operation rename(owner: string) { emit Opened { ledger: id, owner: owner } }
             apply(e: Opened) { owner := e.owner }
           }
-          repository Embs for Emb { }
-          repository Docs for Doc { }
-          repository Ledgers for Ledger { }
           policy {
             deny write on Emb
             deny write on Doc
@@ -112,7 +106,6 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
         }
         context Registry with scaffoldHandlers {
           aggregate Org with crudish { name: string  implements tenantRegistry }
-          repository Orgs for Org { }
           policy { write Org requires currentUser.isSystem }
         }
       }
@@ -230,8 +223,6 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
             operation rename(owner: string) { emit Opened { ledger: id, owner: owner } }
             apply(e: Opened) { owner := e.owner }
           }
-          repository Docs for Doc { }
-          repository Ledgers for Ledger { }
           policy {
             deny write on Doc
             deny write on Ledger
@@ -239,7 +230,6 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
         }
         context Registry with scaffoldHandlers {
           aggregate Org with crudish { name: string  implements tenantRegistry }
-          repository Orgs for Org { }
           policy { write Org requires currentUser.isSystem }
         }
       }

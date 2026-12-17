@@ -7,7 +7,6 @@ system R {
     context C with scaffoldHandlers {
       aggregate Sweep with crudish { at: datetime }
       event Tick { sweep: Sweep id, at: datetime }
-      repository Sweeps for Sweep { }
       workflow sweep {
         sweep: Sweep id
         create(t: Tick) by t.sweep { }

@@ -16,7 +16,6 @@ system NullSafeFilters {
         note: string?
         priority: int?
       }
-      repository Tickets for Ticket { }
 
       criterion MemoIsNot(q: string) of Ticket = this.memo != q
       criterion PriorityIsNot(p: int) of Ticket = this.priority != p
@@ -24,19 +23,19 @@ system NullSafeFilters {
       criterion NotTitledWithMemo(t: string, q: string) of Ticket = !(this.title == t && this.memo == q)
 
       queryHandler ListMemoIsNot(q: string): Ticket[] {
-        let r = Tickets.all(MemoIsNot(q))
+        let r = Ticket.all(MemoIsNot(q))
         return r
       }
       queryHandler ListPriorityIsNot(p: int): Ticket[] {
-        let r = Tickets.all(PriorityIsNot(p))
+        let r = Ticket.all(PriorityIsNot(p))
         return r
       }
       queryHandler ListNotHigh(): Ticket[] {
-        let r = Tickets.all(NotHigh)
+        let r = Ticket.all(NotHigh)
         return r
       }
       queryHandler ListNotTitledWithMemo(t: string, q: string): Ticket[] {
-        let r = Tickets.all(NotTitledWithMemo(t, q))
+        let r = Ticket.all(NotTitledWithMemo(t, q))
         return r
       }
     }

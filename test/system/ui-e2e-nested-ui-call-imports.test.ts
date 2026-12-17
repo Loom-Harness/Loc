@@ -14,7 +14,6 @@ system Shop {
         customerId: string
         status: string
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

@@ -125,7 +125,6 @@ describe("python aggregate emission", () => {
             createdAt: datetime managed
             note: string?
           }
-          repository Widgets for Widget { }
         }
       }
       api OpsApi with scaffoldApi(of: Ops)

@@ -12,7 +12,6 @@ system FileUploadSys {
         title: string
         attachment: File
       }
-      repository Docs for Doc { }
     }
   }
 

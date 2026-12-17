@@ -65,7 +65,7 @@ ${aggs
         label: string
         create(label: string) { requires currentUser.sub != "" }
       }
-      repository ${a}s for ${a} { }`,
+`,
   )
   .join("\n")}
     }

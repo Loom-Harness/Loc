@@ -32,7 +32,6 @@ const ONE_ADVISORY = `system S {
     enum St { Held, Released }
     aggregate Dep with crudish { amount: int
       status: St }
-    repository Deps for Dep { }
     criterion Held of Dep = status == St.Held
     retrieval HeldDeps of Dep { where Held }
   }

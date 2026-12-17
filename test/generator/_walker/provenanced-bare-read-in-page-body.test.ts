@@ -44,7 +44,6 @@ system ProvBody {
         create(reference: string, total: int) { }
         operation reprice(t: int) { total := t }
       }
-      repository Orders for Order { }
     }
   }
   ui Web {

@@ -147,7 +147,6 @@ system ProvSys {
         }
         derived display: string = reference
       }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }

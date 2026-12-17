@@ -51,7 +51,6 @@ system VoRegexInvariant {
         derived display: string = name
       }
 
-      repository Berths for Berth { }
     }
   }
 

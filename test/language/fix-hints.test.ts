@@ -339,7 +339,6 @@ describe("fix-hints", () => {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { name: string }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

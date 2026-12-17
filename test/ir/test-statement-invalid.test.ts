@@ -18,7 +18,6 @@ system S {
 ${inner.includes("@vo") ? inner.replace("@vo", "") : ""}
       }
       aggregate Task with crudish { title: string }
-      repository Tasks for Task { }
 ${inner.includes("@ctx") ? inner.replace("@ctx", "") : ""}
     }
   }

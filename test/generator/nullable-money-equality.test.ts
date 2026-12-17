@@ -40,7 +40,6 @@ system R {
         subtotal := subtotal + money("1")
       }
     }
-    repository Invs for Inv { }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

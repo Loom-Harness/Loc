@@ -28,7 +28,6 @@ system PackWire {
         name: string
         derived display: string = name
       }
-      repository Customers for Customer { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)
@@ -54,7 +53,6 @@ system PackWireApi {
       aggregate Customer {
         name: string
       }
-      repository Customers for Customer { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

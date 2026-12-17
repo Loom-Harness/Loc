@@ -65,8 +65,6 @@ system Todo {
         }
       }
 
-      repository Projects for Project { }
-      repository Organizations for Organization { }
       criterion ProjectsActive of Project = this.archived == false
 
       // versioned → optimistic-concurrency `version` column + 409 on conflict
@@ -100,7 +98,6 @@ system Todo {
 
       criterion InProject(projectId: Project id) of Task = this.project == projectId
 
-      repository Tasks for Task { }
       criterion TasksByProject(projectId: Project id) of Task = this.project == projectId
 
       retrieval OpenByPriority(projectId: Project id) of Task {

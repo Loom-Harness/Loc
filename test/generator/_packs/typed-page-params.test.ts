@@ -53,7 +53,6 @@ describe("typed page parameters in walker-rendered pages", () => {
         subdomain M {
           context C {
             aggregate Customer { name: string }
-            repository Customers for Customer { }
           }
         }
         ui WebApp {

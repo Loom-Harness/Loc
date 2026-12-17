@@ -33,7 +33,6 @@ system Acme {
       aggregate Order with crudish {
         sku: string
       }
-      repository Orders for Order { }
       workflow Fulfillment {
         orderId: Order id
         status: string
@@ -89,7 +88,6 @@ system Acme {
       aggregate Order with crudish {
         sku: string
       }
-      repository Orders for Order { }
       workflow Fulfillment {
         note: string
         status: string
@@ -122,7 +120,7 @@ describe("an uncorrelated command workflow that writes state", () => {
   it("is refused when the write sits only inside a match arm", async () => {
     const inArm = UNCORRELATED.replace(
       'status := "Pending"',
-      'let found = Orders.find(OrderById(sku))\n          match found {\n            Order o => { status := "Pending" }\n            else => { }\n          }',
+      'let found = Order.find(OrderById(sku))\n          match found {\n            Order o => { status := "Pending" }\n            else => { }\n          }',
     );
     expect(inArm).not.toBe(UNCORRELATED);
     const loom = await buildLoomModelUnchecked(inArm, "the subject is the refusal itself");
@@ -160,7 +158,6 @@ system Shop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string }
-      repository Orders for Order { }
       workflow Fulfilment {
         orderId: Order id
         stage: string

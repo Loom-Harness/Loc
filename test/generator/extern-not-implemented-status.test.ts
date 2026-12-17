@@ -37,7 +37,6 @@ system ExternStatus {
         riskScore: int
         operation flag(score: int) extern { precondition score >= 0 }
       }
-      repository Orders for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: M)

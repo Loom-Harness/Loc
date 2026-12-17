@@ -3,7 +3,6 @@ system Shop {
   subdomain Sales {
     context Sales {
       aggregate Order audited with crudish { reference: string  quantity: int }
-      repository Orders for Order { }
     }
   }
   storage db { type: postgres }

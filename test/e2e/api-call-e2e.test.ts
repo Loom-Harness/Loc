@@ -323,7 +323,6 @@ system Acme {
         code: string
         status: string
       }
-      repository Orders for Order
       criterion ByCode(code: string) of Order = this.code == code
     }
     context Shipping with scaffoldHandlers {
@@ -331,7 +330,6 @@ system Acme {
         orderCode: string
         status: string
       }
-      repository Shipments for Shipment {}
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)

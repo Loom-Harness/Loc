@@ -42,15 +42,14 @@ system RosterSys {
     criterion InTier(tier: string) of Owner = this.tier == tier
     retrieval TopOwners of Owner { where InTier("gold") }
 
-    repository Owners for Owner
     criterion OwnersByLabel(label: string) of Owner = this.label == label
 
     domainService Roster {
       // the natural-key reads over the declared unique (tier): getBy throws on
       // a miss (the bare row), findBy returns absent (T?).
-      operation keySingle(t: string): bool { let f = Owners.getBy(tier: t)  return f.label == "" }
-      operation keyOptional(t: string): bool { let f = Owners.findBy(tier: t)  return f == null }
-      operation criterionByLabel(l: string): bool { let f = Owners.find(OwnersByLabel(l))  return f == null }
+      operation keySingle(t: string): bool { let f = Owner.getBy(tier: t)  return f.label == "" }
+      operation keyOptional(t: string): bool { let f = Owner.findBy(tier: t)  return f == null }
+      operation criterionByLabel(l: string): bool { let f = Owner.find(OwnersByLabel(l))  return f == null }
       // 'named' — the BUILT-IN verbs every repository auto-emits.  They do NOT
       // share one shape.  Two axes, not one: getById/findById load a single row
       // where findAll/all return the whole collection, AND getById THROWS on a
@@ -59,14 +58,14 @@ system RosterSys {
       // the other half: bind findAll as one aggregate and .count emits verbatim;
       // bind findById as non-null and every backend dereferences it unguarded
       // (and .NET/elixir emit a method name that does not even exist).
-      operation builtinGetById(o: Owner id): string { let f = Owners.get(o)  return f.label }
-      operation builtinFindById(o: Owner id): string { let f = Owners.find(o)  return f != null ? f.label : "" }
-      operation builtinFindAll(): bool { let f = Owners.all()  return f.count > 0 }
-      operation builtinAll(): bool { let f = Owners.all()  return f.count > 0 }
+      operation builtinGetById(o: Owner id): string { let f = Owner.get(o)  return f.label }
+      operation builtinFindById(o: Owner id): string { let f = Owner.find(o)  return f != null ? f.label : "" }
+      operation builtinFindAll(): bool { let f = Owner.all()  return f.count > 0 }
+      operation builtinAll(): bool { let f = Owner.all()  return f.count > 0 }
       // the criterion / retrieval shapes
-      operation criterionAll(t: string): bool { let f = Owners.all(InTier(t))  return f.count > 0 }
-      operation criterionOne(t: string): bool { let f = Owners.find(InTier(t))  return f == null }
-      operation retrievalRun(): bool { let f = Owners.all(TopOwners)  return f.count > 0 }
+      operation criterionAll(t: string): bool { let f = Owner.all(InTier(t))  return f.count > 0 }
+      operation criterionOne(t: string): bool { let f = Owner.find(InTier(t))  return f == null }
+      operation retrievalRun(): bool { let f = Owner.all(TopOwners)  return f.count > 0 }
     }
   } }
 

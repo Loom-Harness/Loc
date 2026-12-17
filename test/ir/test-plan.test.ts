@@ -42,8 +42,6 @@ const SRC = `
           expect(o.tags).toContain("a")
         }
       }
-      repository Customers for Customer { }
-      repository Orders for Order { }
     } }
     api A with scaffoldApi(of: D)
     storage primary { type: postgres }

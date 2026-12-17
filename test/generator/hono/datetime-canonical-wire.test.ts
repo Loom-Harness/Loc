@@ -37,7 +37,6 @@ system W {
         releasedAt: datetime
         retiredAt: datetime?
       }
-      repository Widgets for Widget { }
     }
   }
   api A with scaffoldApi(of: S)
@@ -106,7 +105,6 @@ system R {
         customerId: string
         operation place() { emit OrderPlaced { orderRef: id, at: now() } }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id, at: datetime }
       projection OrderBoard keyed by orderRef {
         orderRef: Order id
@@ -233,7 +231,6 @@ system N {
         customerId: string
         operation place() { emit OrderPlaced { orderRef: id, label: "x" } }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id, label: string }
       projection Labels keyed by orderRef {
         orderRef: Order id
@@ -285,7 +282,6 @@ system O {
           return Quote { at: now(), s: Stamp { moment: now() } }
         }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: S)

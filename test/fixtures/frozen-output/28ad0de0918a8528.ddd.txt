@@ -29,13 +29,11 @@ system MergePatchGateScaffolded {
         }
         create(label: string, amount: int) { label := label  amount := amount }
       }
-      repository Budgets for Budget { }
 
       aggregate Vault with crudish {
         label: string
         secret: string mask unless currentUser.role == "auditor"
       }
-      repository Vaults for Vault { }
     }
   }
   storage primary { type: postgres }

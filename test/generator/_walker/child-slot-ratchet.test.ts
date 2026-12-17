@@ -254,7 +254,6 @@ describe("the default is load-bearing end to end", () => {
       subdomain Sales {
         context Orders with scaffoldHandlers {
           aggregate Order { code: string }
-          repository Orders for Order { }
         }
       }
       api SalesApi with scaffoldApi(of: Sales)

@@ -18,7 +18,6 @@ system Ledgers {
         derived total: money = amount + amount
         derived display: string = title
       }
-      repository Ledgers for Ledger { }
     }
   }
   api LedgerApi with scaffoldApi(of: Books)

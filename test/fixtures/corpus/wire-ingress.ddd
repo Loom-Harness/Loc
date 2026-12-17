@@ -32,7 +32,6 @@ system WireIngress {
         operation reprice(newPrice: money) { price := newPrice }
         operation restock(n: int) { qty := n }
       }
-      repository Products for Product { }
     }
   }
   api ShopApi with scaffoldApi(of: Shop)

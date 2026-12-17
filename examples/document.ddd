@@ -71,10 +71,8 @@ context Shopping with scaffoldHandlers {
     }
   }
 
-  repository Carts for Cart { }
   criterion CartsByCustomer(customerId: Customer id) of Cart = this.customerId == customerId
 
-  repository Customers for Customer { }
 
   // shape: embedded — the root (customerId, label) stays queryable
   // columns; the contained WishItem parts fold into a JSONB column.
@@ -102,7 +100,6 @@ context Shopping with scaffoldHandlers {
     }
   }
 
-  repository Wishlists for Wishlist { }
   criterion WishlistsByCustomer(customerId: Customer id) of Wishlist = this.customerId == customerId
 }
 }

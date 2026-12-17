@@ -13,12 +13,10 @@ system CrossContextFk {
         product: Catalog.Product id
         spare: Catalog.Product id?
       }
-      repository Orders for Order { }
     }
 
     context Catalog with scaffoldHandlers {
       aggregate Product with crudish { name: string }
-      repository Products for Product { }
     }
   }
 

@@ -35,7 +35,6 @@ system Dispatch {
           scheduled := true
         }
       }
-      repository WorkOrders for WorkOrder { }
 
       // Mints `ScheduleWorkOrderRequest` by the workflow rule — the collision.
       workflow scheduleWorkOrder transactional {

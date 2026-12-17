@@ -42,12 +42,6 @@ system PolicyRowRulesScaffolded {
       }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.role == "manager" }
-      repository OrgRepo for Org { }
-      repository CategoryRepo for Category { }
-      repository CategoryShareRepo for CategoryShare { }
-      repository ProductRepo for Product { }
-      repository NoteRepo for Note { }
-      repository LedgerRepo for Ledger { }
 
       policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
       policy SharedWithMe(p: Product): bool =

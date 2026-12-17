@@ -47,7 +47,6 @@ system Grading {
         entity Note { text: string }
 ${body}
       }
-      repository Tasks for Task { }
 ${extra}
     }
   }
@@ -219,7 +218,6 @@ system Grading {
           }
         }
       }
-      repository Tasks for Task { }
     }
   }
   api TrackerApi with scaffoldApi(of: Learning)

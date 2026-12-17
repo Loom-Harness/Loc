@@ -67,7 +67,6 @@ system Freight {
         ${LINES[spelling]}
         ${spelling === "none" ? "" : "entity QuoteLine { mode: TransportMode  price: money  transitDays: int }"}
       }
-      repository Quotes for Quote { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

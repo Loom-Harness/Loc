@@ -15,13 +15,11 @@ system S {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string  region: string }
-      repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
       ${members}
     }
     context Other with scaffoldHandlers {
       aggregate Thing { code: string }
-      repository Things for Thing { }
       ${members.includes("OtherCtx") ? 'retrieval InRegion of Thing = this.code == "x"' : ""}
     }
   }

@@ -57,7 +57,6 @@ const withApi = (
           status: string
           operation confirm() { status := "confirmed" }
         }
-        repository Orders for Order { }
         criterion OrdersActive of Order = this.status == "confirmed"
       }
     }
@@ -88,7 +87,7 @@ describe("action→action lowering (Fix 1)", () => {
   it('lowers a bare sibling-action call to `target: "action"` (not private-operation)', async () => {
     const page = await buildPage(`
       system Demo {
-        subdomain S { context C with scaffoldHandlers { aggregate Order { code: string } repository Orders for Order {} } }
+        subdomain S { context C with scaffoldHandlers { aggregate Order { code: string } } }
         ui Web {
           page P {
             route: "/p"
@@ -113,7 +112,7 @@ describe("action→action lowering (Fix 1)", () => {
   it("keeps a non-matching bare call as a function / private-operation (no over-capture)", async () => {
     const page = await buildPage(`
       system Demo {
-        subdomain S { context C with scaffoldHandlers { aggregate Order { code: string } repository Orders for Order {} } }
+        subdomain S { context C with scaffoldHandlers { aggregate Order { code: string } } }
         ui Web {
           page P {
             route: "/p"
@@ -137,7 +136,7 @@ describe("action→action lowering (Fix 1)", () => {
   it('resolves a 3-action transitive chain A→B→C, each arm a `target: "action"` call', async () => {
     const page = await buildPage(`
       system Demo {
-        subdomain S { context C with scaffoldHandlers { aggregate Order { code: string } repository Orders for Order {} } }
+        subdomain S { context C with scaffoldHandlers { aggregate Order { code: string } } }
         ui Web {
           page P {
             route: "/p"
@@ -258,7 +257,6 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
               code: string
               operation place(): Order or Failed { return Failed { reason: code } }
             }
-            repository Orders for Order {}
           }
         }
         api CApi with scaffoldApi(of: S) { httpStatus Failed -> 422 }
@@ -301,7 +299,6 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
               status: string
               private operation touch() { status := "x" }
             }
-            repository Orders for Order {}
           }
         }
         api CApi with scaffoldApi(of: S)
@@ -420,7 +417,7 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
     // scope, so it is exempt — the gate must not break this feature.
     const diags = await lambdaDiags(`
       system S {
-        subdomain M { context C with scaffoldHandlers { aggregate Order { status: string } repository Orders for Order { } } }
+        subdomain M { context C with scaffoldHandlers { aggregate Order { status: string } } }
         api CApi with scaffoldApi(of: M)
         ui WebApp {
           api C: CApi
@@ -445,7 +442,7 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
     // Button.onClick in the same page is still gated.
     const diags = await lambdaDiags(`
       system S {
-        subdomain M { context C with scaffoldHandlers { aggregate Order { status: string } repository Orders for Order { } } }
+        subdomain M { context C with scaffoldHandlers { aggregate Order { status: string } } }
         api CApi with scaffoldApi(of: M)
         ui WebApp {
           api C: CApi

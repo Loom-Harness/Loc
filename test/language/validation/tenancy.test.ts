@@ -20,7 +20,6 @@ describe("tenancy by — AST validation", () => {
         subdomain Billing {
           context Accounts {
             aggregate Organization { name: string }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -38,7 +37,6 @@ describe("tenancy by — AST validation", () => {
         subdomain Billing {
           context Accounts {
             aggregate Organization { name: string }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -55,7 +53,6 @@ describe("tenancy by — AST validation", () => {
         subdomain Billing {
           context Accounts {
             aggregate Organization { name: string }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -75,7 +72,6 @@ describe("tenancy by — AST validation", () => {
         subdomain Billing {
           context Invoicing {
             aggregate Invoice with tenantOwned { number: string }
-            repository Invoices for Invoice { }
           }
         }
       }
@@ -94,7 +90,6 @@ describe("tenancy by — AST validation", () => {
         subdomain Billing {
           context Accounts {
             aggregate Organization { field: tenantId }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -113,8 +108,6 @@ describe("tenancy by — AST validation", () => {
           context Accounts {
             aggregate Organization { name: string }
             aggregate Invoice with tenantOwned { number: string }
-            repository Organizations for Organization { }
-            repository Invoices for Invoice { }
           }
         }
       }

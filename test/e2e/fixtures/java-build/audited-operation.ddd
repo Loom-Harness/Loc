@@ -22,7 +22,6 @@ system AuditSystem {
           status := "open"
         }
       }
-      repository Orders for Order { }
       criterion OrdersByReference(reference: string) of Order = this.reference == reference
     }
   }

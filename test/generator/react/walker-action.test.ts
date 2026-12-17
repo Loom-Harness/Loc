@@ -21,7 +21,6 @@ const SRC = `
           operation confirm() { }
           operation cancel() { }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

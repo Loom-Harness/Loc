@@ -19,7 +19,6 @@ system ForPlacement {
           for n in notes { code := n }
         }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

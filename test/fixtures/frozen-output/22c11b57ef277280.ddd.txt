@@ -5,7 +5,6 @@
         customerId: string
         operation confirm() { }
       }
-      repository Orders for Order { }
     } }
     api SalesApi with scaffoldApi(of: M)
     ui WebApp {

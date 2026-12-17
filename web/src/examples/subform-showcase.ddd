@@ -39,7 +39,6 @@ system SubformShowcase {
         reference: string
         items: LineItem[]
       }
-      repository Orders for Order { }
     }
   }
 

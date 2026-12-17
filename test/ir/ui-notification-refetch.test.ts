@@ -17,9 +17,7 @@ function shop(handlerBody: string): string {
       subdomain Shipping {
         context Fulfillment with scaffoldHandlers {
           aggregate Order { customerId: string  status: string }
-          repository Orders for Order { }
           aggregate Customer { name: string }
-          repository Customers for Customer { }
           event OrderPlaced { order: Order id, at: datetime }
           channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }

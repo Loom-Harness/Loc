@@ -3,7 +3,6 @@ system Desk {
   user { id: string  role: string }
   subdomain Ops { context Work with scaffoldHandlers {
     aggregate Job with crudish { title: string  status: string }
-    repository Jobs for Job { }
   } }
   storage db { type: postgres }
   resource st { for: Work, kind: state, use: db }

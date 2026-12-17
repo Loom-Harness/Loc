@@ -100,7 +100,6 @@ system S {
         memo: string?
         filter NotX
       }
-      repository Tickets for Ticket { }
       criterion MemoIsNot(q: string) of Ticket = this.memo != q
       projection NotY {
         n: int

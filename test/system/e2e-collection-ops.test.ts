@@ -31,7 +31,6 @@ const SRC = `system S {
         }
         operation bump(n: int) { quantity := quantity + n }
       }
-      repository Orders for Order { }
       criterion OrdersByReference(reference: string) of Order = this.reference == reference
     }
   }

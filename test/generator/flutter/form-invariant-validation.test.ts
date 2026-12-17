@@ -45,7 +45,6 @@ system Inv {
         priority := newPriority
       }
     }
-    repository Tickets for Ticket {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

@@ -65,7 +65,6 @@ system Census {
           qty := qty + 1
         }
       }
-      repository Items for Item
       policy { read Item requires currentUser.level > 2 }
     }
   }
@@ -385,7 +384,6 @@ system Census {
       aggregate Item audited with crudish {
         name: string
       }
-      repository Items for Item
       policy { read Item requires currentUser.level > 2 }
     }
   }

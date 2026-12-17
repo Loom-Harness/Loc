@@ -41,7 +41,6 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
           balance: int
           filter this.tenantId == currentUser.tenantId
         }
-        repository Accounts for Account { }
       }}
       api A with scaffoldApi(of: D)
       storage primary { type: postgres }

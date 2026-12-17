@@ -5,7 +5,6 @@ system Cover {
       aggregate Pol with crudish {
         name: string
       }
-      repository Pols for Pol { }
     }
     context Claims {
       aggregate Clm with crudish {
@@ -17,7 +16,6 @@ system Cover {
           others -= p
         }
       }
-      repository Clms for Clm { }
       criterion ClmsHolding(p: Policies.Pol id) of Clm = this.others.contains(p)
     }
   }
