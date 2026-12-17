@@ -80,6 +80,13 @@ export const messages = {
   }) =>
     `${p.site} uses \`${p.api}.${p.operation}\`, an explicit route (${p.method}), outside an ` +
     `\`Anchor { href: … }\`.  A page reaches an explicit route as a link, and only a GET one.`,
+  "loom.api-call-argument#route-unlinkable": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    fields: unknown;
+  }) =>
+    `${p.site} links to \`${p.api}.${p.operation}\`, but the route reads '${p.fields}' from outside its path and query string, which a link cannot send.  Bind those fields with \`path "…"\` or \`query "…"\`.`,
   "loom.api-call-argument#href": (p: { site: unknown }) =>
     `${p.site} gives an \`Anchor\` an \`href:\` that is not an api route.  \`href:\` takes ` +
     `\`<Api>.<route>(…)\`; a destination inside the app is \`to:\`.`,

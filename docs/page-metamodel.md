@@ -875,6 +875,8 @@ Anchor { "Orders", href: SalesApi.listOrdersByCustomer(customerId: c.id) }
 <a href={`${API_BASE_URL}/orders/by_customer/${encodeURIComponent(String(c.id))}`}>…</a>
 ```
 
+A field the route binds under another wire name (`since: query "from_date"`, `code: path "c"`) rides the link under that name. A route that reads a field from anywhere but its path or query string (a header, a body) cannot be linked (`loom.api-call-argument`).
+
 `href:` takes nothing else; a destination inside the app is `to:`.
 
 - `loom.api-call-unknown-operation`: the api routes no operation of that name.

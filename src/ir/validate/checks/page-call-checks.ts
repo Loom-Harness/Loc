@@ -12,6 +12,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { callParameters, pageCallsOf, pageLinksOf } from "../../plan/page-calls.js";
 import type { SystemIR } from "../../types/loom-ir.js";
+import { routeOperationsOf } from "../../util/route-operations.js";
 import { apisServedBy } from "../../util/routed-handler.js";
 import { walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -83,6 +84,34 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
           source: `${ui.name}/${c.site}`,
         });
         continue;
+      }
+      if (op.kind === "route") {
+        // A link sends only a path and a query string: a route that reads a
+        // field off a header (or anything else) cannot be reached by one.
+        const api = sys.apis.find((a) => a.name === c.api);
+        const route = api
+          ? routeOperationsOf(
+              api.routes,
+              sys.subdomains.flatMap((sd) => sd.contexts),
+            ).find((r) => r.id === op.operationId)
+          : undefined;
+        const unlinkable = (route?.params ?? []).filter(
+          (p) => p.location !== "path" && p.location !== "query",
+        );
+        if (unlinkable.length > 0) {
+          once({
+            severity: "error",
+            code: "loom.api-call-argument",
+            message: diagMessage("loom.api-call-argument#route-unlinkable", {
+              site: c.site,
+              api: c.api,
+              operation: c.operation,
+              fields: unlinkable.map((p) => p.name).join("', '"),
+            }),
+            source: `${ui.name}/${c.site}`,
+          });
+          continue;
+        }
       }
       const spec = callParameters(op, sys);
       const params = spec.map((p) => p.name);

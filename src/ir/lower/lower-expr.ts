@@ -1198,7 +1198,14 @@ function applySuffixToRecv(
             path: route.path,
             params: route.params.flatMap((p) =>
               p.location === "path" || p.location === "query"
-                ? [{ name: p.name, location: p.location, type: p.type }]
+                ? [
+                    {
+                      name: p.name,
+                      location: p.location,
+                      type: p.type,
+                      ...(p.wire !== p.name ? { wire: p.wire } : {}),
+                    },
+                  ]
                 : [],
             ),
             errorStatuses: [],

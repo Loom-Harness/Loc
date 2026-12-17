@@ -147,7 +147,7 @@ const SHIPPED: Record<string, string[] | null> = {
     "path",
     "verb",
   ],
-  PageApiOpParam: ["location", "name", "type"],
+  PageApiOpParam: ["location", "name", "type", "wire"],
   PageIR: [
     "actions",
     "area",
