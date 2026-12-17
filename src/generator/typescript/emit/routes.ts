@@ -165,7 +165,13 @@ function renderTestResetRoute(
     // The truncate and the re-seed are DDL-adjacent work the runtime role does
     // not hold privileges for; under drizzle they run as the migrator.
     ...(usingMikro
-      ? []
+      ? severalDatabases
+        ? [
+            "      const resetTables: string[] = [];",
+            `      for (const { name } of ${T.DATABASES}) {`,
+            `      const db = ${T.databaseHandle}(name);`,
+          ]
+        : []
       : severalDatabases
         ? [
             "      const targets: string[] = [];",
@@ -196,7 +202,9 @@ function renderTestResetRoute(
         ]
       : []),
     ...(usingMikro
-      ? []
+      ? severalDatabases
+        ? ["      resetTables.push(...targets);", "      }", "      const targets = resetTables;"]
+        : []
       : severalDatabases
         ? ["      return targets;", "      }, migratorUrl)));", "      }"]
         : ["      return targets;", "      });"]),

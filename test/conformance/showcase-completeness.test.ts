@@ -99,6 +99,9 @@ const ALLOWLIST = new Set<string>([
   "TenantSource",
   "TestOrgContext",
   "TestInEntry",
+  // `with organizationContext.org = x { … }` needs `tenancy by` too; the corpus
+  // fixture tenant-with.ddd and its wire golden exercise it on node.
+  "WithStmt",
   // No stdlib macro declares an `int` parameter, and macros cannot be defined
   // in `.ddd` source — so this macro-argument kind is unreachable from ANY
   // `.ddd` fixture.  Unreachable by construction, not a coverage gap.

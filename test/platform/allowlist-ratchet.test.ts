@@ -122,12 +122,12 @@ const REGISTERED: Ratchet[] = [
     // five; covered by the observe-write corpus fixture (#7261, open).
     // 28 -> 26: -CommandHandler -HandlerRef — showcase.ddd's `api … from`
     // now emits the scaffolded handlers on node.
-    // 26 -> 29: +TenantSource +TestOrgContext +TestInEntry — a deployable's
+    // 26 -> 30: +TenantSource +TestOrgContext +TestInEntry — a deployable's
     // `tenant:` source and a test's `in { org }` line name an org of a tenant
     // registry, which showcase.ddd does not declare (it carries no tenancy);
     // covered by corpus/tenant-source and corpus/tenant-source-path with their
     // wire goldens.
-    max: 29,
+    max: 30,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

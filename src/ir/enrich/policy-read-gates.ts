@@ -109,6 +109,7 @@ export function handlerReadAggregates(statements: WorkflowStmtIR[]): string[] {
         case "send":
         case "step":
         case "as-tenant":
+        case "with-org":
           break;
         default: {
           const _exhaustive: never = n;
