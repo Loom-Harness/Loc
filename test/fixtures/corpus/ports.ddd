@@ -6,18 +6,36 @@
 // token `declined` answers the declared `CardDeclined` (a value the body
 // matches, 402), and a token `boom` makes the adapter throw, which the
 // operation does not declare: the request answers 502.
+//
+// A reaction keys its effects under the id of the event that started it.  The
+// `Collect` reaction charges, then notifies; the fake fails the first notify
+// of each charge, so the reaction fails and the relay delivers the event
+// again.  The redelivery charges under the same key: the fake answers the
+// first charge's number and makes no new charge, and the stored receipt
+// carries that number.
 system Ports {
   subdomain Billing {
     context Billing with scaffoldHandlers {
       // The context keeps state of its own; the port's answers are not stored.
       aggregate Receipt with crudish { ref: string }
       repository Receipts for Receipt { }
+      aggregate Order with crudish {
+        token: string
+        operation checkout() {
+          emit CheckedOut { order: id, token: token }
+        }
+      }
+      repository Orders for Order { }
+      event CheckedOut { order: Order id, token: string }
+      channel Checkouts { carries: CheckedOut  delivery: queue  retention: work }
       error CardDeclined { reason: string }
       payload ChargeRef { ref: string }
       command PayCharge { token: string }
       port PaymentGateway {
         effect charge(token: string, amount: int): ChargeRef or CardDeclined
+        effect notify(ref: string)
         read charges(): int
+        read calls(): int
       }
       commandHandler Pay(cmd: PayCharge): ChargeRef or CardDeclined {
         let r = PaymentGateway.charge(token: cmd.token, amount: 500)
@@ -27,12 +45,30 @@ system Ports {
         let made = PaymentGateway.charges()
         return made
       }
+      queryHandler ChargeCalls(): int {
+        let calls = PaymentGateway.calls()
+        return calls
+      }
+      workflow Collect {
+        order: Order id
+        create(e: CheckedOut) by e.order {
+          let r = PaymentGateway.charge(token: e.token, amount: 700)
+          match r {
+            ChargeRef c => {
+              PaymentGateway.notify(ref: c.ref)
+              let rc = Receipt.create(ref: c.ref)
+            }
+            CardDeclined d => { }
+          }
+        }
+      }
     }
   }
   api BillingApi with scaffoldApi(of: Billing) {
     httpStatus CardDeclined -> 402
     route POST "/pay" send Billing.PayCharge
     route GET "/charges-made" -> Billing.ChargesMade
+    route GET "/charge-calls" -> Billing.ChargeCalls
   }
   storage pg { type: postgres }
   resource billingState { for: Billing, kind: state, use: pg }
@@ -56,5 +92,16 @@ system Ports {
     expect(api.billing.pay({ token: "declined" })).toThrow(402)
     expect(api.billing.pay({ token: "boom" })).toThrow(502)
     expect(api.billing.chargesMade()).toBe(2)
+  }
+
+  test e2e "a redelivered reaction charges under the same key and makes no new charge" against d {
+    let made = api.billing.chargesMade()
+    let calls = api.billing.chargeCalls()
+    let o = api.orders.create({ token: "tok_r" })
+    api.orders.checkout(o)
+    expect(api.billing.chargeCalls()).toBe(calls + 2)
+    expect(api.billing.chargesMade()).toBe(made + 1)
+    expect(api.receipts.all().items.length).toBe(1)
+    expect(api.receipts.all().items.first().ref).toBe("ch_3")
   }
 }
