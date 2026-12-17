@@ -299,6 +299,7 @@ describe("validators", () => {
     // The effect-keyed send renders on drizzle only.
     const mikro = await codesFor(`          send Billing.Charge { amount: 1 }`, {
       billingStorage: true,
+      header: "",
       platform: "node { persistence: mikroorm }",
     });
     expect(
