@@ -2158,9 +2158,11 @@ Invariant:
 // so the compiler DERIVES its enforcement: a DB unique index (partial under
 // `softDeletable`) plus a per-backend 23505 → 409 conflict mapping.  Columns
 // are bare aggregate field names (flat list, not cross-refs — the validator
-// resolves them against the aggregate's fields with a did-you-mean hint).
+// resolves them against the aggregate's fields with a did-you-mean hint).  On a
+// `tenantOwned` aggregate the key is unique per org (its index leads with
+// `tenant_id`); `ignoring tenantOwned` keeps it unique across every org.
 Unique:
-    'unique' '(' columns+=LooseName (',' columns+=LooseName)* ','? ')';
+    'unique' '(' columns+=LooseName (',' columns+=LooseName)* ','? ')' ('ignoring' ignoring=ID)?;
 
 // ---------------------------------------------------------------------------
 // The callable surface (M-T5.21)

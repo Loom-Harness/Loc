@@ -1156,7 +1156,7 @@ function printInvariant(node: Invariant): string {
 }
 
 function printUnique(node: import("../generated/ast.js").Unique): string {
-  return `unique (${node.columns.join(", ")})`;
+  return `unique (${node.columns.join(", ")})${node.ignoring ? ` ignoring ${node.ignoring}` : ""}`;
 }
 
 // ---------------------------------------------------------------------------

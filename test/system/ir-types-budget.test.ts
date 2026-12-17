@@ -65,8 +65,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "expr.ts": 36,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
-  // reads it to leave the target column without a foreign key.
-  "members.ts": 13,
+  // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
+  // is absent on every key but `unique (…) ignoring tenantOwned`.
+  "members.ts": 14,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
