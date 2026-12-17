@@ -98,9 +98,9 @@ const ALLOWLIST = new Set<string>([
   "SendStmt",
   "SendTarget",
   "StepStmt",
-  // `as tenant o { … }` lives only in a tenant-less body under `tenancy by`,
-  // which showcase.ddd does not declare (see the tenancy entry below); the
-  // corpus fixture tenant-scope.ddd and its wire golden exercise it on node.
+  // `as tenant o { … }` is the removed spelling of the `with` block: it parses
+  // only so the error lands on the keyword, and a model that writes it is
+  // refused (`loom.removed-as-tenant`), so showcase.ddd cannot.
   "AsTenantStmt",
   // A deployable's `tenant:` source and a test's `in { org }` line name an org
   // of a tenant registry, which showcase.ddd does not declare; the corpus
@@ -133,6 +133,11 @@ const ALLOWLIST = new Set<string>([
   // Tenancy-izing the showcase is a deliberate follow-up, not a drive-by
   // (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/multi-tenancy-implementation.md).
   "TenancyDecl",
+  // The tenancy block names the registry of a `tenancy by` system, so it
+  // waives for the same reason; the tenancy-block validation tests and the
+  // tenancy corpus fixtures cover it.
+  "TenancyBlock",
+  "TenancyEntry",
   // Folded projections (materialized read models folded from events) now emit
   // on ALL FIVE backends — read-model row schema, migration, pure `on(e){…}`
   // fold handlers, and the `GET /projections/<name>` read controller (verified

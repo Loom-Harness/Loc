@@ -751,6 +751,16 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
       theme = lowerTheme(m);
     }
   }
+  if (tenancy) {
+    for (const sub of members.filter(isSubdomain))
+      for (const block of sub.tenancies)
+        for (const entry of block.entries) {
+          const bound = entry.binding?.name;
+          if (bound && (entry.kind === "membership" || entry.kind === "partnership")) {
+            tenancy.bindings = { ...tenancy.bindings, [entry.kind]: bound };
+          }
+        }
+  }
   if (user && tenancy?.registryName) user.registry = tenancy.registryName;
   const subdomains: SubdomainIR[] = [];
   const deployables: DeployableIR[] = [];

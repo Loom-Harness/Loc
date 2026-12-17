@@ -6,6 +6,7 @@ import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
   isAggregate,
+  isAsTenantStmt,
   isColumnStep,
   isHeaderItem,
   isImplementsDecl,
@@ -54,6 +55,13 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         node,
         keyword: "valueobject",
         code: "loom.removed-valueobject",
+      });
+    }
+    if (isAsTenantStmt(node)) {
+      accept("error", diagMessage("loom.removed-as-tenant", {}), {
+        node,
+        property: "legacyAsTenant",
+        code: "loom.removed-as-tenant",
       });
     }
     // An aggregate's own repository node is spliced in by the macro layer
