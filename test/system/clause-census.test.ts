@@ -124,9 +124,6 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   LiteralConnectionSource: "storage `connection: literal(…)` is reserved and not emitted",
   SecretConnectionSource: "storage `connection: secret(…)` is reserved and not emitted",
   ServiceConnectionSource: "storage `connection: service(…)` is reserved and not emitted",
-  // The `version` line is driven by `test/language/validators/language-version.test.ts`;
-  // the sweep that writes it into every `.ddd` deletes this entry.
-  VersionDecl: "no `.ddd` fixture carries the `version N` line yet",
 };
 
 describe("clause census — what the corpus authors, and what it never does", () => {

@@ -74,10 +74,6 @@ const UNION_SUPERTYPES = new Set<string>([...abstractSupertypes(), ...REFERENCE_
  * as the first guard runs reveal genuinely uncoverable kinds.
  */
 const ALLOWLIST = new Set<string>([
-  // The `version N` line: `test/language/validators/language-version.test.ts`
-  // drives every arm; the sweep that writes it into every `.ddd`, this one
-  // included, deletes this entry.
-  "VersionDecl",
   // A `frame:` clause is rendered by React with the shadcn pack only; every
   // other frontend is frozen and refuses it (`loom.target-frozen-unsupported`),
   // and `frontend-showcase-render.test.ts` renders this fixture through all of
