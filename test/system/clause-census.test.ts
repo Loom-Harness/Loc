@@ -124,11 +124,6 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   LiteralConnectionSource: "storage `connection: literal(…)` is reserved and not emitted",
   SecretConnectionSource: "storage `connection: secret(…)` is reserved and not emitted",
   ServiceConnectionSource: "storage `connection: service(…)` is reserved and not emitted",
-  // A `port` parses, types and validates, but no backend renders a port call
-  // until an `adapter` binds it; the `ports` corpus fixture arrives with the
-  // node runtime.
-  PortDecl: "a `port` is not rendered until an `adapter` binds it",
-  PortOperation: "a `port` operation is not rendered until an `adapter` binds it",
 };
 
 describe("clause census — what the corpus authors, and what it never does", () => {

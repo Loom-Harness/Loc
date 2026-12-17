@@ -13,6 +13,7 @@ const NOT_TARGETS: Record<string, string> = {
   // Bindings: a name local to a body or a signature.
   LetStmt: "a local binding",
   Parameter: "a callable's parameter",
+  AdapterParam: "an adapter's setting, read from its environment variable",
   UiApiParam: "a ui's handle on an api — a binding, not a declaration",
   UiChannelParam: "a ui's handle on a channel — a binding, not a declaration",
   UiParamBinding: "a page argument binding",

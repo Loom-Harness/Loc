@@ -72,7 +72,7 @@ system Ports {
   }
   storage pg { type: postgres }
   resource billingState { for: Billing, kind: state, use: pg }
-  adapter FakeGateway for Billing.PaymentGateway
+  adapter FakeGateway(region: string?) for Billing.PaymentGateway
   deployable d {
     platform: __PLATFORM__
     contexts: [Billing]
@@ -102,6 +102,18 @@ system Ports {
     expect(api.billing.chargeCalls()).toBe(calls + 2)
     expect(api.billing.chargesMade()).toBe(made + 1)
     expect(api.receipts.all().items.length).toBe(1)
-    expect(api.receipts.all().items.first().ref).toBe("ch_3")
+    let rc = api.receipts.all().items.first()
+    expect(api.receipts.getById(rc).ref).toBe("ch_3")
+    expect(api.orders.all().items.length).toBe(1)
+    expect(api.orders.getById(o).token).toBe("tok_r")
+    api.orders.update(o, { token: "tok_s" })
+    api.receipts.update(rc, { ref: "ch_3x" })
+    expect(api.receipts.getById(rc).ref).toBe("ch_3x")
+    api.receipts.destroy(rc)
+    let m = api.receipts.create({ ref: "manual" })
+    expect(api.receipts.getById(m).ref).toBe("manual")
+    api.receipts.destroy(m)
+    api.orders.destroy(o)
+    expect(api.receipts.all().items.length).toBe(0)
   }
 }

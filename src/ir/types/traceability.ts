@@ -69,6 +69,7 @@ export type CodeRefKind =
   | "domainServiceOperation"
   | "port"
   | "portOperation"
+  | "adapter"
   | "channel"
   | "channelSource"
   | "storage"

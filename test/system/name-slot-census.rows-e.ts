@@ -6,6 +6,12 @@ export const ROWS_E: Record<string, SlotRow> = {
     declares:
       "names the ActionDecl it declares; a declaration introduces a name, nothing to resolve",
   },
+  "Adapter.name": {
+    declares: "names the Adapter it declares; a declaration introduces a name, nothing to resolve",
+  },
+  "AdapterParam.name": {
+    declares: "names the adapter setting it declares; its variable name derives from it",
+  },
   "Aggregate.name": {
     declares:
       "names the Aggregate it declares; a declaration introduces a name, nothing to resolve",

@@ -19,7 +19,7 @@
 // port call's `portRef`/kind outside the expression dispatchers.
 
 import { resourceEnvBase, resourceEnvUrlVar } from "../../util/resource-env.js";
-import { findVerb } from "../resource-verbs.js";
+import { findVerb } from "../../util/resource-verbs.js";
 import type {
   AdapterIR,
   BoundedContextIR,

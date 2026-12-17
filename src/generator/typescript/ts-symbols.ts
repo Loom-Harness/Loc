@@ -117,7 +117,7 @@ const TS_SYM = {
   callPort: tsNamed(resourceModule("ports"), "callPort"),
   ports: tsNamed(resourceModule("ports"), "ports"),
   beginPortKeys: tsNamed(resourceModule("ports"), "beginPortKeys"),
-  UpstreamFailed: tsNamed(resourceModule("ports"), "UpstreamFailed"),
+  UpstreamFailed: tsNamed(resourceModule("upstream-failed"), "UpstreamFailed"),
   ProblemDetails: tsNamed(NODE_MODULES.problemDetails, "ProblemDetails"),
   UuidString: tsNamed(NODE_MODULES.problemDetails, "UuidString"),
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),

@@ -39,5 +39,11 @@
         "reason": "frozen target: a `port` renders on node only"
       }
     }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/workflows/collect/instances": "relayTimed",
+      "route:GET /api/workflows/collect/instances/{id}": "relayTimed"
+    }
   }
 }
