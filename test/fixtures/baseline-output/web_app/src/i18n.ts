@@ -1,41 +1,21 @@
-// Generated translation runtime (Loom i18n).
 // Locale negotiation + reactive-state store + source-language lookup with a
-// per-key fallback + ICU message formatting via `intl-messageformat`.
-// A `locales/<tag>.json` file beside the .ddd is imported and registered in
-// `catalogs` and `tagIndex` on generate — no hand edit. The `t(key, default, values)`
+// per-key fallback + ICU message formatting via `intl-messageformat`.  The
+// shipped locales and catalogs come from `i18n.params.ts`, which generation
+// writes from the model and the translator tree.  The `t(key, default, values)`
 // call sites are stable — a message may carry plain `{name}` holes or
 // locale-formatted ones (`{total, number, ::currency/USD}`, `{d, date, ::yMMMd}`).
 import { IntlMessageFormat } from "intl-messageformat";
-import en from "./locales/en.json";
+import {
+  LOCALES,
+  LOCALE_COOKIE,
+  LOCALE_STORAGE_KEY,
+  SOURCE_LOCALE,
+  catalogs,
+  tagIndex,
+} from "./i18n.params";
 
-type Catalog = Record<string, string>;
-
-/** A locale the app ships — its tag, its own name, and its direction. */
-export interface LocaleInfo {
-  tag: string;
-  name: string;
-  dir: "ltr" | "rtl";
-}
-
-export const SOURCE_LOCALE = "en";
-
-/** The shipped locales, source first. Names and directions are computed when the
- *  app is generated, so the switcher needs no runtime dependency. */
-export const LOCALES: readonly LocaleInfo[] = [
-  { tag: "en", name: "English", dir: "ltr" },
-];
-
-const catalogs: Record<string, Catalog> = {
-  "en": en as Catalog,
-};
-
-/** Lower-cased tag (or unique base-language alias) → the registered tag. */
-const tagIndex = new Map<string, string>([
-  ["en", "en"],
-]);
-
-export const LOCALE_STORAGE_KEY = "acme.locale";
-export const LOCALE_COOKIE = "acme_locale";
+export type { LocaleInfo } from "./i18n.params";
+export { LOCALES, LOCALE_COOKIE, LOCALE_STORAGE_KEY, SOURCE_LOCALE };
 
 /** The first candidate that names a shipped locale, trying each candidate as the
  *  exact tag and then as its base language; undefined when none does. */

@@ -61,6 +61,16 @@ function loadTRich(source: string): TRich {
   const require = (id: string): unknown => {
     if (id === "intl-messageformat") return { IntlMessageFormat: StubMessageFormat };
     if (id.endsWith(".json")) return { default: {} };
+    // The React kit reads its locales from a sibling params module.
+    if (id === "./i18n.params")
+      return {
+        SOURCE_LOCALE: "en",
+        LOCALES: [{ tag: "en", name: "English", dir: "ltr" }],
+        catalogs: { en: {} },
+        tagIndex: new Map([["en", "en"]]),
+        LOCALE_STORAGE_KEY: "k",
+        LOCALE_COOKIE: "k",
+      };
     throw new Error(`the i18n runtime imports ${id}`);
   };
   new Function("require", "module", "exports", js)(require, module, module.exports);
