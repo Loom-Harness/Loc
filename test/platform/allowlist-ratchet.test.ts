@@ -125,7 +125,9 @@ const REGISTERED: Ratchet[] = [
     // 26 -> 28: +PortDecl +PortOperation — a `port` renders on node only and
     // every frozen backend refuses it, while showcase.ddd generates on all
     // five (#6368, open).
-    max: 28,
+    // 28 -> 30: +Adapter +AdapterParam — an `adapter` binds a port, so it
+    // renders where a port does, on node only (#6368, open).
+    max: 30,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).
