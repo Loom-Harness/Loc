@@ -24,7 +24,6 @@ const wrap = (resource: string) => `
           contains lines: Line[]
           entity Line { sku: string }
         }
-        repository Customers for Customer { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

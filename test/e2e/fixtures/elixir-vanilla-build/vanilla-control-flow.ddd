@@ -25,14 +25,12 @@ system ControlFlow {
         derived display: string = code
       }
 
-      repository Orders for Order { }
 
       aggregate Customer with crudish {
         name: string
         derived display: string = name
       }
 
-      repository Customers for Customer { }
 
       criterion OrdersByCode(c: string) of Order = this.code == c
     }

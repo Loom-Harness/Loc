@@ -30,7 +30,6 @@ system Shop {
         status: string
         operation cancel() audited { status := "cancelled" }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -82,7 +81,6 @@ system Shop {
         create(status: string) audited { status := status }
         destroy audited { }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

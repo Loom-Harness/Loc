@@ -66,7 +66,6 @@ ${at("domain-service")}
         title: string
 ${at("aggregate")}
       }
-      repository Tasks for Task { }
 ${at("context")}
     }
   }

@@ -23,10 +23,9 @@ system S {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string  region: string }
-      repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
       queryHandler ListInRegion(rgn: string): Order paged {
-        let r = Orders.all(InRegion(rgn))
+        let r = Order.all(InRegion(rgn))
         return r
       }
     }
@@ -103,12 +102,11 @@ system S {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order${aggHeader} { code: string  region: string }
-      repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
       retrieval RegionByCode(rgn: string) of Order { where InRegion(rgn)  sort: [code desc] }
       queryHandler ListViaRetrieval(rgn: string): Order paged {
         ${extra}
-        let r = Orders.all(RegionByCode(rgn))
+        let r = Order.all(RegionByCode(rgn))
         return r
       }
     }

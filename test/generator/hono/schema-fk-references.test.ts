@@ -26,7 +26,6 @@ system Acme {
         contains pipelines: Pipeline[]
         entity Pipeline { label: string }
       }
-      repository Projects for Project { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)
@@ -85,7 +84,6 @@ system Acme {
         contains shipments: Shipment[]
         entity Shipment { carrier: string  legs: LineVO[] }
       }
-      repository Orders for Order { }
     }
   }
   api OrdApi with scaffoldApi(of: Ordering)

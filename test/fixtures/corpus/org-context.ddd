@@ -53,8 +53,6 @@ system OrgContext {
       aggregate AccessRecord with tenantOwned, accessRecord { }
       policy { read AccessRecord requires currentUser.role == "admin" }
 
-      repository Accounts for Account { }
-      repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.role == "admin" }
     }

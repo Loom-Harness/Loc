@@ -39,7 +39,6 @@ system S {
 ${body}
         }
       }
-      repository As for A { }
     }
   }
   api X with scaffoldApi(of: D)

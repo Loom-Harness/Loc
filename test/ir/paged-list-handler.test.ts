@@ -11,11 +11,10 @@ system S {
   subdomain Sales {
     context Ordering {
       aggregate Order ${opts.agg ?? "with crudish"} { code: string }
-      repository Orders for Order
       ${opts.handler === "command" ? "commandHandler" : "queryHandler"} ListOrders()${
         opts.handler === "command" ? "" : `: ${opts.ret ?? "Order paged"}`
       } {
-        let r = Orders.all()
+        let r = Order.all()
         ${opts.handler === "command" ? "" : "return r"}
       }
     }

@@ -313,7 +313,6 @@ export const COVERED_ELSEWHERE: readonly string[] = [
   "loom.union-variant-not-carrier",
   "loom.unique-collection-field",
   "loom.unique-duplicate-column",
-  "loom.unique-missing-tenant-scope",
   "loom.unique-on-event-sourced",
   "loom.unique-unknown-field",
   "loom.unique-valueobject-field",

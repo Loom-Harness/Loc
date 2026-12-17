@@ -13,7 +13,6 @@ system Shop {
         code: string
         operation rename(to: string) { code := to }
       }
-      repository Orders for Order { }
     }
   }
   api ShopApi with scaffoldApi(of: Sales)

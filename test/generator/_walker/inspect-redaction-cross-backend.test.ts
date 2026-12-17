@@ -57,7 +57,6 @@ const REDACTION_SOURCE = `
           contact: ContactInfo
           derived display: string = fullName
         }
-        repository People for Person { }
       }
     }
     api PeopleApi with scaffoldApi(of: M)

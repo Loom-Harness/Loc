@@ -21,7 +21,6 @@ system Shop {
         create(code: string, status: string) { }
         operation setNote(note: string) { status := note }
       }
-      repository Orders for Order { }
     }
   }
   ${api}

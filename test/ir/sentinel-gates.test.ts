@@ -160,7 +160,6 @@ system StmtSys {
   api A with scaffoldApi(of: D)
   subdomain D { context C with scaffoldHandlers {
     aggregate Order { code: string }
-    repository Orders for Order { }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -227,7 +226,6 @@ system PropSys {
   subdomain D { context C with scaffoldHandlers {
     valueObject Address { zip: string }
     aggregate Order { code: string  total: money }
-    repository Orders for Order { }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -330,7 +328,6 @@ system FlutterSys {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }
-    repository Orders for Order { }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

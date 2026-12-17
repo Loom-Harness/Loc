@@ -32,9 +32,9 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/g
 const UNSERVED = `
 system X {
   subdomain A { context CA { aggregate Foo with crudish { name: string  derived display: string = name }
-                             repository Foos for Foo { } } }
+ } }
   subdomain B { context CB { aggregate Bar with crudish { tag: string  derived display: string = tag }
-                             repository Bars for Bar { } } }
+ } }
   ui Web with scaffold(subdomains: [A, B]) { framework: react }
   storage p { type: postgres }
   resource ra { for: CA, kind: state, use: p }

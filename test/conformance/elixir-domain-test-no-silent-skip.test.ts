@@ -122,7 +122,7 @@ describe("vanilla Elixir domain-test emitter — no silent skips", () => {
           expect(o.status).not.toBe("open")
         }
       }
-      repository Orders for Order { }`),
+     `),
     );
     assertNoSkips("inline idiom corpus", files);
     // Sanity: the suite is actually non-empty (guards against a silent

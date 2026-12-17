@@ -7,7 +7,6 @@ system H {
         technicianUserId: guid
         title: string
       }
-      repository WorkOrders for WorkOrder
       criterion Mine of WorkOrder = this.technicianUserId == currentUser.id
       criterion ByTitle(t: string) of WorkOrder = this.title == t
       retrieval MyWorkOrders() of WorkOrder {

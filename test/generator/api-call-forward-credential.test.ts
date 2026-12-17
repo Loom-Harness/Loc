@@ -24,10 +24,9 @@ const model = (opts: {
 }): string => `
 system S {
   user { id: string }
-  subdomain Net { context Orgs with scaffoldHandlers { aggregate Org with crudish { name: string }  repository Orgs for Org { } } }
+  subdomain Net { context Orgs with scaffoldHandlers { aggregate Org with crudish { name: string }  } }
   subdomain Shop { context Sales with scaffoldHandlers {
     aggregate Sale with crudish { label: string }
-    repository Sales for Sale { }
     event Poked { org: Orgs.Org id, at: datetime }
     workflow record { create(org: Orgs.Org id, label: string) {
       let o = orgs.getOrgById(org)

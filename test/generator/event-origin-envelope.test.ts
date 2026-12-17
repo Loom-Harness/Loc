@@ -30,7 +30,6 @@ system Acme {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle {
         carries: OrderPlaced
@@ -46,18 +45,17 @@ system Acme {
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with tenantOwned, crudish {
-        orderRef: Orders.Order id
+        orderRef: string
         status: string
         operation dispatch() {
           requires currentUser.isSystem
           status := "Dispatched"
         }
       }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          let s = Shipment.create(orderRef: \`{p.order}\`, status: "Pending")
           s.dispatch()
         }
       }

@@ -37,9 +37,6 @@ const withRule = (rule: string) => `
       ${rule}
       derived display: string = "w"
     }
-    repository Assets for Asset {}
-    repository Technicians for Technician {}
-    repository WorkOrders for WorkOrder {}
   } } }
 `;
 
@@ -47,7 +44,7 @@ describe("validator: rule-expression purity", () => {
   it("refuses a cross-aggregate invariant that reads through a repository", async () => {
     const { errors } = await parse(
       withRule(
-        `invariant Technicians.get(technicianId).skills.contains(Assets.get(assetId).requiredSkill)`,
+        `invariant Technician.get(technicianId).skills.contains(Asset.get(assetId).requiredSkill)`,
       ),
     );
     expect(
@@ -66,7 +63,7 @@ describe("validator: rule-expression purity", () => {
   // They do — all four positions lower through the same expression path.
   it("refuses the same reach in an invariant `when` guard", async () => {
     const { errors } = await parse(
-      withRule(`invariant qty > 0 when Assets.get(assetId).requiredSkill == Skill.HVAC`),
+      withRule(`invariant qty > 0 when Asset.get(assetId).requiredSkill == Skill.HVAC`),
     );
     expect(
       errors.some((e) => /invariant guard \('when \.\.\.'\) references 'Assets'/.test(e)),
@@ -76,7 +73,7 @@ describe("validator: rule-expression purity", () => {
 
   it("refuses the same reach in a field `check`", async () => {
     const { errors } = await parse(
-      withRule(`n: int check Assets.get(assetId).requiredSkill == Skill.HVAC`),
+      withRule(`n: int check Asset.get(assetId).requiredSkill == Skill.HVAC`),
     );
     expect(
       errors.some((e) => /check on 'n' references 'Assets'/.test(e)),
@@ -86,7 +83,7 @@ describe("validator: rule-expression purity", () => {
 
   it("refuses the same reach in a `derived`", async () => {
     const { errors } = await parse(
-      withRule(`derived skill: string = Assets.get(assetId).requiredSkill`),
+      withRule(`derived skill: string = Asset.get(assetId).requiredSkill`),
     );
     expect(
       errors.some((e) => /derived 'skill' references 'Assets'/.test(e)),
@@ -99,7 +96,6 @@ describe("validator: rule-expression purity", () => {
       system P { subdomain S { context C {
         workflow ship { create(n: int) { precondition n > 0 } }
         aggregate Other { k: int  derived display: string = "o"  invariant ship.k > 0 }
-        repository Others for Other {}
       } } }
     `);
     expect(
@@ -117,7 +113,6 @@ describe("validator: rule-expression purity", () => {
           operation bump(n: int) { qty := qty + n }
           invariant this.bump(1) == 0
         }
-        repository Items for Item {}
       } } }
     `);
     expect(
@@ -144,7 +139,6 @@ describe("validator: rule-expression purity", () => {
           function ok(): bool = qty > 0
           entity Line { currency: string }
         }
-        repository Orders for Order {}
       } } }
     `);
     expect(errors, errors.join("\n")).toEqual([]);
@@ -164,7 +158,6 @@ describe("validator: rule-expression purity", () => {
           derived display: string = "i"
           invariant Pricing.quote(qty) > 0
         }
-        repository Items for Item {}
       } } }
     `);
     expect(errors, errors.join("\n")).toEqual([]);
@@ -183,7 +176,6 @@ describe("validator: rule-expression purity", () => {
           invariant items.all(Assets => Assets.k > 0)
           entity Item { k: int }
         }
-        repository Bags for Bag {}
       } } }
     `);
     expect(

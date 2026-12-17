@@ -19,7 +19,6 @@ system ResourceMailApi {
         email: string
         operation touch() { emit OrderTouched { orderRef: id, email: email } }
       }
-      repository Orders for Order { }
       event OrderTouched { orderRef: Order id  email: string }
 
       // workflow leg: a bare GET, then a mail.

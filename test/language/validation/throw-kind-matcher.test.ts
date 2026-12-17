@@ -73,7 +73,6 @@ ${opts.unitBody}
 }
         }
 
-        repository WorkOrders for WorkOrder { }
 ${
   opts.contextTest
     ? `

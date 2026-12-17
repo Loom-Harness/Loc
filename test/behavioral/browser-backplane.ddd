@@ -15,7 +15,6 @@ system BrowserBackplane {
           emit OrderPlaced { order: id }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id }
       channel Live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }

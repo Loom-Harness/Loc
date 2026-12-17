@@ -2,7 +2,6 @@
 system S {
   subdomain D { context Shop with scaffoldHandlers {
     aggregate Item with crudish { sku: string }
-    repository Items for Item { }
     queryHandler All(xs: int[]): bool { return xs.all(x => x > 0) }
     queryHandler Sum(xs: int[]): int { return xs.sum(x => x) }
   }}

@@ -16,7 +16,6 @@ system Storefront {
   subdomain Catalog {
     context Cat with scaffoldHandlers {
       aggregate Product { name: string  price: money }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }
@@ -114,7 +113,6 @@ system Storefront {
   subdomain Catalog {
     context Cat with scaffoldHandlers {
       aggregate Product { name: string  price: money }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }

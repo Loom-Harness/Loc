@@ -8,8 +8,6 @@ system Fleet {
       abstract aggregate Asset inheritanceUsing: ownTable { label: string }
       aggregate Machine extends Asset with crudish, tenantOwned { serial: string }
       aggregate Rig extends Asset shape: document, with crudish, tenantOwned { tag: string }
-      repository Machines for Machine
-      repository Rigs for Rig
 
     }
     context Registry with scaffoldHandlers {
@@ -17,7 +15,6 @@ system Fleet {
         name: string
         implements tenantRegistry
       }
-      repository Orgs for Org
       policy { write Org requires currentUser.isSystem }
     }
   }

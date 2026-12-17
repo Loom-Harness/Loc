@@ -23,7 +23,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 
 | You bring | Loom |
 | --- | --- |
-| `IOrderRepository.FindByBuyer(…)`, Spring Data finders | `repository Orders for Order { }` (empty body) + `criterion ForBuyer(b: string) of Order = this.buyer == b` + `Orders.all(ForBuyer(x))`. Reads: `get(id)`, `find(Criterion)` (optional), `all(Criterion)`. The `{ find … }` body in `docs/language.md` is stale |
+| `IOrderRepository.FindByBuyer(…)`, Spring Data finders | `criterion ForBuyer(b: string) of Order = this.buyer == b` + `Order.all(ForBuyer(x))`. Reads: `get(id)`, `find(Criterion)` (optional), `all(Criterion)`. The `{ find … }` body in `docs/language.md` is stale |
 | "Only the caller's own rows" | `criterion Mine() of Order = this.buyer == currentUser.id` + `queryHandler MyOrders(): Order[] { return Orders.all(Mine()) }`. Row rules (`allow own`) need tenancy today (#7422) |
 | LINQ `First(pred)`, JS `find(pred)` | `xs.where(x => …).first` (or `.firstOrNull`). `first(pred)` is accepted and drops the predicate (#7426) |
 | `Any(pred)` over child rows in a query | Not queryable over parts yet (#7424); fine in an in-memory body |

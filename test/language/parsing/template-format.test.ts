@@ -26,7 +26,6 @@ async function firstTemplate(exprSource: string): Promise<TemplateStr> {
         quantity: int
         derived v: string = ${exprSource}
       }
-      repository Orders for Order { }
     }
   `;
   const { model } = await parseString(src, { validate: false });

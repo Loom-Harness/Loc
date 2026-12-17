@@ -144,15 +144,6 @@ system Storybook {
       }
 
       // Repositories (plural names per project convention).
-      repository Articles for Article { }
-      repository Counters for Counter { }
-      repository Prices for Price { }
-      repository Toggles for Toggle { }
-      repository StatusItems for StatusItem { }
-      repository Owners for Owner { }
-      repository Projects for Project { }
-      repository Catalogs for Catalog { }
-      repository Tasks for Task { }
 
       // ---------------------------------------------------------
       // STORY: workflow with mixed param types.

@@ -16,13 +16,12 @@ import { generateSystemFiles } from "../_helpers/index.js";
 
 const DOMAIN = `
     aggregate Product with crudish { sku: string  price: decimal }
-    repository Products for Product { }
     aggregate Ledger {
       balance: decimal managed
       invariant balance >= 0
       operation adjust(delta: decimal) { balance := balance + delta }
     }
-    repository Ledgers for Ledger { }`;
+   `;
 
 const reactSys = `
 system Demo {

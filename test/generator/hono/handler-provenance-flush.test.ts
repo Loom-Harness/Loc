@@ -24,7 +24,6 @@ system Depot {
           return total
         }
       }
-      repository Parcels for Parcel { }
     }
   }
   api YardApi with scaffoldApi(of: Ops)

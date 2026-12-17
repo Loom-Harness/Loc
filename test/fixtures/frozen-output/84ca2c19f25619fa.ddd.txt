@@ -11,7 +11,6 @@ system ResourcesSys {
         ref: string
         status: string
       }
-      repository Orders for Order { }
 
       workflow Archive {
         create(name: string) {

@@ -26,7 +26,6 @@ const wrap = (seedBody: string) => `
         status: St
         createdAt: datetime
       }
-      repository Orders for Order { }
       ${seedBody}
     }
   }}

@@ -48,18 +48,16 @@ system TransactionalWorkflowPostCommitDispatch {
           balance := balance + amount
         }
       }
-      repository Accts for Acct { }
 
       criterion Named(n: string) of Acct = this.name == n
 
       aggregate Audit { note: string, peerBalance: int }
-      repository Audits for Audit { }
 
       // The consumer: records the peer's balance as it reads it.
       workflow onDebit {
         a: Acct id
         create(e: Debited) by e.acct {
-          let p = Accts.get(e.peer)
+          let p = Acct.get(e.peer)
           let x = Audit.create(note: "debited", peerBalance: p.balance)
         }
       }
@@ -68,8 +66,8 @@ system TransactionalWorkflowPostCommitDispatch {
       // before `d` is credited.
       workflow debitOnce transactional {
         create(name: string, dst: Acct id) {
-          let d = Accts.get(dst)
-          if let s = Accts.find(Named(name)) {
+          let d = Acct.get(dst)
+          if let s = Acct.find(Named(name)) {
             s.debit(10, dst)
           }
           d.credit(10)
@@ -80,8 +78,8 @@ system TransactionalWorkflowPostCommitDispatch {
       // fails.
       workflow debitThenOverdraw transactional {
         create(name: string, dst: Acct id) {
-          let d = Accts.get(dst)
-          if let s = Accts.find(Named(name)) {
+          let d = Acct.get(dst)
+          if let s = Acct.find(Named(name)) {
             s.debit(10, dst)
           }
           d.debit(1000, dst)

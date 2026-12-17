@@ -35,7 +35,6 @@ system Shop {
   subdomain Sales {
     context Orders {
       aggregate Order { total: int }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -51,7 +50,6 @@ system Shop {
   subdomain Sales {
     context Orders {
       aggregate Order { total: int  status: string }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

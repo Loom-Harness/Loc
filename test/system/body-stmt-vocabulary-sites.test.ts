@@ -37,7 +37,6 @@ system Ledger {
       create open(owner: string) { ${createBody} }
       apply(e: Opened) { ${applyBody} }
     }
-    repository Accounts for Account { }
   } }
   api LedgerApi with scaffoldApi(of: Core)
   storage pg { type: postgres }
@@ -58,7 +57,6 @@ system Reaping {
       create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at, n: t.n } }
       apply(r: SweepRan) { ${applyBody} }
     }
-    repository Sweeps for Sweep {}
   } }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
@@ -106,7 +104,6 @@ system WFN {
       entity Line { sku: string }
       lines: Line[]
     }
-    repository Orders for Order { }
     event Started { order: Order id }
     event Added { order: Order id, sku: string }
     workflow Track persistedAs: eventLog {
@@ -132,7 +129,6 @@ system WFN {
 system WF {
   subdomain S { context C with scaffoldHandlers {
     aggregate Thing with crudish { name: string }
-    repository Things for Thing {}
     workflow make {
       function caption(n: int): string {
         if n > 0 { return "pos" }
@@ -198,7 +194,6 @@ system R {
       status: string
       operation place() { status := "Placed"  emit OrderPlaced { order: id } }
     }
-    repository Orders for Order { }
     criterion Placed of Order = this.status == "Placed"
     event OrderPlaced { order: Order id }
     event Noted { order: Order id }
@@ -207,10 +202,10 @@ system R {
       note: string
       create(p: OrderPlaced) by p.order { note := "x" }
       on(s: Noted) by s.order {
-        if let o6 = Orders.find(Placed) { o6.place() }
+        if let o6 = Order.find(Placed) { o6.place() }
         mail.send("a@b.c", "s", "b")
-        let o3 = Orders.get(s.order)
-        Orders.remove(o3)
+        let o3 = Order.get(s.order)
+        Order.remove(o3)
       }
     }
   } }

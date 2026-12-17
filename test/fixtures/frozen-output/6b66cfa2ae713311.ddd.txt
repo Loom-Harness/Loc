@@ -37,8 +37,6 @@ system InheritanceReadGates {
         payloadKg: int = 0
         vin: string mask unless currentUser.role == "auditor"
       }
-      repository Cars for Car
-      repository Trucks for Truck
 
       // ── TPC: a table per concrete ─────────────────────────────────────────
       abstract aggregate Crew inheritanceUsing: ownTable {
@@ -50,8 +48,6 @@ system InheritanceReadGates {
       aggregate Dispatcher extends Crew inheritanceUsing: ownTable with crudish {
         desk: int = 0
       }
-      repository Drivers for Driver
-      repository Dispatchers for Dispatcher
 
       policy {
         read Car requires currentUser.role == "agent"

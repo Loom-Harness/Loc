@@ -12,7 +12,6 @@ system ClearAbsent {
           score := score
         }
       }
-      repository Things for Thing { }
     }
   }
   api A with scaffoldApi(of: S)

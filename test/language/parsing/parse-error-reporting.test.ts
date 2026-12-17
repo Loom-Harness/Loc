@@ -31,7 +31,6 @@ import { parseString } from "../../_helpers/parse.js";
 const pageWith = (body: string) => `system S {
   subdomain Sub { context C {
     aggregate Task with crudish { title: string }
-    repository Tasks for Task { }
   } }
   ui WebApp {
     page Board {
@@ -79,7 +78,6 @@ describe("F4 — a broken parse is not spoken over", () => {
     const { diagnostics } = await parseString(`system S {
       subdomain Sub { context C {
         aggregate Task with crudish { title: string = = }
-        repository Tasks for Task { }
       } }
       ui WebApp {
         page Board { route: "/board"  body: Stack { Fooo { "x" } } }
@@ -98,7 +96,6 @@ describe("F4 — a broken parse is not spoken over", () => {
     const { errors } = await parseString(`
       context X {
         aggregate Foo { name: string  age: int  derived bad: bool = name == age }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/cannot compare 'string' with 'int'/);
@@ -135,7 +132,6 @@ describe("F3 — a builder-call body reports inside the body", () => {
     const source = `
       context X {
         aggregate Foo { name: string = = }
-        repository Foos for Foo { }
       }`;
     const { errors } = await parseString(source);
     expect(errors[0]).toMatch(new RegExp(`^${lineOf(source, "= = }")}:`));
@@ -242,7 +238,6 @@ describe("F10 — no ComputedScopes warning on an unresolved reference", () => {
       `system S {
          subdomain Sub { context C {
            aggregate Task with crudish { title: str }
-           repository Tasks for Task { }
          } }
          ui WebApp with scaffold(subdomains: [Sub]) { }
          storage pg { type: postgres }

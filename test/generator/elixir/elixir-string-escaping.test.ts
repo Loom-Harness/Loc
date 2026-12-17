@@ -78,7 +78,6 @@ const HOSTILE = `system Hostile {
           stock := stock + amount
         }
       }
-      repository Products for Product { }
     }
   }
   api CatalogApi with scaffoldApi(of: Catalog)
@@ -101,7 +100,6 @@ const HOSTILE_TOAST = `system HostileToast {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
       channel Live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
@@ -144,7 +142,6 @@ const HOSTILE_VO = `system HostileVo {
         name: string
         tag: Label
       }
-      repository Products for Product { }
     }
   }
   api CatalogApi with scaffoldApi(of: Catalog)
@@ -162,7 +159,6 @@ const HOSTILE_PAGE = `system HostilePage {
         name: string
         stock: int
       }
-      repository Products for Product { }
     }
   }
   api CatalogApi with scaffoldApi(of: Catalog)
@@ -220,7 +216,6 @@ const HOSTILE_AUTH = `system HostileAuth {
           open := false
         }
       }
-      repository Tickets for Ticket { }
     }
   }
   api SupportApi with scaffoldApi(of: Support)

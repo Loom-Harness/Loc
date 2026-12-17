@@ -74,7 +74,6 @@ function model(platform: Platform, v: Variant = {}): string {
         note: string
         ${v.ops ?? CONFIRM}
       }
-      repository Orders for Order { }
       ${v.noQuote ? "" : "queryHandler GetQuote(sku: string): string extern;"}
       ${v.ctx ?? ""}
     }
@@ -265,7 +264,7 @@ export function replay(platform: Platform): string[] {
   commitModel(
     {
       ops: `${CONFIRM}\n        ${FLAG}`,
-      ctx: "aggregate Invoice with crudish { amount: int }\n      repository Invoices for Invoice { }",
+      ctx: "aggregate Invoice with crudish { amount: int }\n     ",
     },
     "b",
   );

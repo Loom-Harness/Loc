@@ -28,7 +28,6 @@ system Persist {
   api A with scaffoldApi(of: D)
   subdomain D { context C with scaffoldHandlers {
     aggregate Thing { name: string }
-    repository Things for Thing {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

@@ -18,7 +18,6 @@ system R { subdomain S { context C {
 ${members}
     entity Task { code: string  status: St }
   }
-  repository Cases for Case { }
 } } }
 `;
 
@@ -88,11 +87,10 @@ describe("a `let` binds a name once per body", () => {
     const src = `
 system R { subdomain S { context C {
   aggregate Case with crudish { title: string  operation t(n: string) { title := n } }
-  repository Cases for Case { }
-  commandHandler H(c: Case id) { let k = Cases.get(c)
-    let k = Cases.get(c)
+  commandHandler H(c: Case id) { let k = Case.get(c)
+    let k = Case.get(c)
     k.t("a") }
-  workflow W { create(c: Case id) { let k = Cases.get(c)
+  workflow W { create(c: Case id) { let k = Case.get(c)
     let c = 3
     k.t("b") } }
 } } }`;

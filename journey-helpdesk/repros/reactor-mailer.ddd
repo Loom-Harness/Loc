@@ -9,11 +9,10 @@ system R {
         email: string
         operation finish() { emit Done { thing: id } }
       }
-      repository Things for Thing { }
       workflow notify {
         thing: Thing id
         create(e: Done) by e.thing {
-          let t = Things.get(e.thing)
+          let t = Thing.get(e.thing)
           mail.send(t.email, "Done", "Thing finished")
         }
       }

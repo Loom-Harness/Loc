@@ -22,7 +22,6 @@ system MikroWf {
           balance := balance + amount
         }
       }
-      repository Accounts for Account { }
 
       workflow Open transactional {
         create(holder: string) {
@@ -32,7 +31,7 @@ system MikroWf {
 
       workflow TopUp transactional(serializable) {
         create(target: Account id, amount: int) {
-          let a = Accounts.get(target)
+          let a = Account.get(target)
           a.deposit(amount)
         }
       }

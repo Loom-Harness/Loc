@@ -8,7 +8,6 @@ system Mail {
   subdomain D {
     context Notify with scaffoldHandlers {
       aggregate Ping with crudish { note: string }
-      repository Pings for Ping { }
       workflow notify {
         create(note: string) {
           mail.send("inbox@test.local", "Hello from Loom", note)

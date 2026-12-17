@@ -34,18 +34,16 @@ system S {
           done := true
         }
       }
-      repository Orders for Order { }
       event Shipped { order: Order id, at: datetime }
       aggregate Box with crudish {
         label: string
         derived display: string = label
         operation ship(o: Order id) { emit Shipped { order: o, at: now() } }
       }
-      repository Boxes for Box { }
       workflow closeOrder {
         orderRef: Order id
         create(e: Shipped) by e.order {
-          let o = Orders.get(e.order)
+          let o = Order.get(e.order)
           o.finish()
         }
       }
@@ -102,7 +100,6 @@ system S {
   subdomain D {
     context Shop {
       aggregate Customer with crudish { name: string }
-      repository Customers for Customer { }
     }
   }
   storage primary { type: postgres }

@@ -43,7 +43,7 @@ describe("python: a value object beside a value object or enum named after its w
       "python",
       `${decls}
     aggregate Holder with crudish { x: Base, y: ${y} }
-    repository Holders for Holder`,
+   `,
     );
   const wire = `Base${PYTHON_WIRE_MODEL_SUFFIX}`;
 
@@ -66,15 +66,14 @@ describe("python: a value object beside a value object or enum named after its w
         "python",
         `    valueObject ${wire} { b: int }
     aggregate Holder with crudish { x: ${wire} }
-    repository Holders for Holder`,
+   `,
       ),
       wrap(
         "python",
         `    valueObject Base { a: int }
     aggregate ${wire} with crudish { q: int }
-    repository ${wire}s for ${wire}
     aggregate Holder with crudish { x: Base }
-    repository Holders for Holder`,
+   `,
       ),
     ]) {
       expect(await refusals(src)).toEqual([]);
@@ -100,7 +99,6 @@ const javaContext = (aggregate: string, part: string): string => `
         emit Placed { order: id } }
       entity ${part} { sku: string, qty: int }
     }
-    repository ${aggregate}s for ${aggregate}
     seed default { ${aggregate} { title: "a", at: "2024-01-01T00:00:00Z", price: 1, status: Open, tags: [] } }
     workflow flow { create(t: string) { let o = ${aggregate}.create(title: t, at: now(), price: 1, status: Open, tags: []) } }`;
 

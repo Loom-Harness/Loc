@@ -359,7 +359,6 @@ describe("generate system with a chain", () => {
   subdomain Sales {
     context Sales with scaffoldHandlers {
       aggregate Order with crudish { ${fields} }
-      repository Orders for Order {}
     }
   }
   api SalesApi with scaffoldApi(of: Sales)
@@ -400,7 +399,6 @@ describe("generate system with a chain", () => {
   subdomain Ware {
     context Wx with scaffoldHandlers {
       aggregate Product with crudish { name: string }
-      repository Products for Product {}
     }
   }
 ${
@@ -408,7 +406,6 @@ ${
     ? `  subdomain Core {
     context Cx with scaffoldHandlers {
       aggregate Project with crudish { name: string }
-      repository Projects for Project {}
     }
   }
 `
@@ -462,7 +459,6 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
         label: string
         operation place() { emit Placed { order: this.id } }
       }
-      repository Orders for Order {}
       channel Lifecycle {
         carries: Placed
         delivery: broadcast

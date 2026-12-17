@@ -30,7 +30,6 @@ system Demo {
         name: string
         operation activate() { }
       }
-      repository Items for Item { }
     }
   }
   api ShopApi with scaffoldApi(of: S)

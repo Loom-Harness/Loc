@@ -26,7 +26,6 @@ system S {
         title: string
         ${members}
       }
-      repository Tasks for Task { }
       ${extra}
     }
   }

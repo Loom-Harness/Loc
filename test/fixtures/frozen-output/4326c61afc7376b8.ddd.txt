@@ -10,7 +10,6 @@
           operation flag(label: string = "urgent") { note := label }
           operation touch(at: datetime = now()) { note := "touched" }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

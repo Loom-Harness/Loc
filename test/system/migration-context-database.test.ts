@@ -16,11 +16,9 @@ system P {
   subdomain D {
     context Sales with scaffoldHandlers {
       aggregate Order with crudish { ref: string }
-      repository Orders for Order
     }
     context Billing with scaffoldHandlers {
       aggregate Bill with crudish { amt: int }
-      repository Bills for Bill
     }
   }
   api DApi with scaffoldApi(of: D)
@@ -71,7 +69,7 @@ describe("loom.migration-context-changes-database", () => {
         )
         .replace(
           "    context Billing with scaffoldHandlers {",
-          "    context Notes with scaffoldHandlers {\n      aggregate Note with crudish { text: string }\n      repository Notes for Note\n    }\n    context Billing with scaffoldHandlers {",
+          "    context Notes with scaffoldHandlers {\n      aggregate Note with crudish { text: string }\n     \n    }\n    context Billing with scaffoldHandlers {",
         )
         .replace("contexts: [Sales, Billing]", "contexts: [Sales, Billing, Notes]"),
     );

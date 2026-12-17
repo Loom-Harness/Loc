@@ -5,8 +5,6 @@ system ReshapeFk {
     context Ord with scaffoldHandlers {
       aggregate Cart shape: document { label: string }
       aggregate Order { code: string  cart: Cart id }
-      repository Carts for Cart { }
-      repository Orders for Order { }
     }
   }
   api OrdApi with scaffoldApi(of: Sales)

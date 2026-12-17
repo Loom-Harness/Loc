@@ -133,7 +133,6 @@ describe("Hono/Drizzle document — optional single containment is null-safe", (
         entity Coupon { code: string }
         entity CartLine { sku: string  qty: int }
       }
-      repository Carts for Cart { }
     }
   `;
 

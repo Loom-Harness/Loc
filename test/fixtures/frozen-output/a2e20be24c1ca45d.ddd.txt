@@ -5,10 +5,7 @@ system Ports {
     aggregate Ship with crudish { name: string  size: Size }
     valueObject Berth { ship: Ship id  position: int }
     aggregate Dock with crudish { name: string  berth: Berth }
-    repository Ships for Ship { }
-    repository Docks for Dock { }
     aggregate Crew with crudish { name: string }
-    repository Crews for Crew { }
     test "a dock holds a berth naming a ship" {
       let s = Ship.create(name: "Aurora", size: Size.Large)
       let d = Dock.create(name: "North", berth: Berth { ship: s.id, position: 3 })

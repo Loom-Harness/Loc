@@ -59,7 +59,6 @@ system M {
         placedAt: datetime
         status: OrderStatus
       }
-      repository Orders for Order { }
 
       projection SalesTotals {
         orders: int
@@ -115,7 +114,6 @@ system M {
           emit OrderPlaced { orderRef: id, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id, at: datetime }
       channel Live { carries: OrderPlaced  delivery: queue  retention: ephemeral }
       workflow Fulfillment {
@@ -327,8 +325,6 @@ system M {
         total: money
         tags: Tag id[]
       }
-      repository Orders for Order { }
-      repository Tags for Tag { }
       projection MyTotals {
         orders: int
         from Order as o
@@ -391,11 +387,9 @@ system M2 {
     context Orders with scaffoldHandlers {
       aggregate Tag with crudish { label: string }
       aggregate Order with crudish { owner: string  tags: Tag id[] }
-      repository Tags for Tag { }
-      repository Orders for Order { }
       criterion OrdersTagged(t: Tag id) of Order = this.tags.contains(t)
       queryHandler ListOrdersTagged(t: Tag id): Order[] {
-        let r = Orders.all(OrdersTagged(t))
+        let r = Order.all(OrdersTagged(t))
         return r
       }
     }

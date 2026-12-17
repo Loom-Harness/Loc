@@ -50,7 +50,6 @@ describe("registry existence is the linker's job (1b.1) — no IR code fires", (
         subdomain Billing {
           context Invoicing {
             aggregate Invoice with tenantOwned { number: string }
-            repository Invoices for Invoice { }
           }
         }
       }
@@ -69,8 +68,6 @@ describe("loom.tenancy-stance-unmarked", () => {
           context Invoicing {
             aggregate Shipment { code: string }
             aggregate Organization { name: string }
-            repository Shipments for Shipment { }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -96,8 +93,6 @@ describe("loom.tenancy-stance-unmarked", () => {
             abstract aggregate Document { title: string }
             aggregate Invoice extends Document { number: string }
             aggregate Organization { name: string }
-            repository Invoices for Invoice { }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -131,9 +126,6 @@ describe("loom.tenancy-stance-unmarked", () => {
             abstract aggregate Plan crossTenant { title: string }
             aggregate Tier extends Plan { rank: int }
             aggregate Org { title: string }
-            repository Cars for Car { }
-            repository Tiers for Tier { }
-            repository Orgs for Org { }
           }
         }
       }
@@ -156,8 +148,6 @@ describe("loom.tenancy-stance-unmarked", () => {
             abstract aggregate Vehicle with tenantOwned { name: string }
             aggregate Car extends Vehicle crossTenant { doors: int }
             aggregate Org { title: string }
-            repository Cars for Car { }
-            repository Orgs for Org { }
           }
         }
       }
@@ -180,8 +170,6 @@ describe("loom.tenancy-stance-unmarked", () => {
             abstract aggregate Vehicle with tenantOwned { name: string }
             aggregate Car extends Vehicle with tenantOwned { doors: int }
             aggregate Org { title: string }
-            repository Cars for Car { }
-            repository Orgs for Org { }
           }
         }
       }
@@ -195,7 +183,6 @@ describe("loom.tenancy-stance-unmarked", () => {
         subdomain M {
           context C {
             aggregate Order { subject: string }
-            repository Orders for Order { }
           }
         }
       }
@@ -212,7 +199,6 @@ describe("stance markers without a tenancy declaration", () => {
         subdomain M {
           context C {
             aggregate Invoice with tenantOwned { number: string }
-            repository Invoices for Invoice { }
           }
         }
       }
@@ -231,7 +217,6 @@ describe("stance markers without a tenancy declaration", () => {
         subdomain M {
           context C {
             aggregate Plan crossTenant { code: string }
-            repository Plans for Plan { }
           }
         }
       }
@@ -255,8 +240,6 @@ describe("loom.tenancy-conflicting-stance", () => {
           context Invoicing {
             aggregate Invoice crossTenant with tenantOwned { number: string }
             aggregate Organization { name: string }
-            repository Invoices for Invoice { }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -279,7 +262,6 @@ describe("loom.tenancy-registry-marked", () => {
         subdomain Billing {
           context Accounts {
             aggregate Organization crossTenant { name: string }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -300,7 +282,6 @@ describe("loom.tenancy-registry-marked", () => {
         subdomain Billing {
           context Accounts {
             aggregate Organization with tenantOwned { name: string }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -324,17 +305,13 @@ describe("the plan §1 worked example", () => {
       subdomain Billing {
         context Catalog {
           aggregate Plan crossTenant { code: string  monthlyPrice: decimal }
-          repository Plans for Plan { }
         }
         context Invoicing {
           aggregate Invoice with tenantOwned { number: string  amountDue: decimal }
           aggregate Customer with tenantOwned { name: string  email: string }
-          repository Invoices for Invoice { }
-          repository Customers for Customer { }
         }
         context Accounts {
           aggregate Organization { name: string  active: bool = true }
-          repository Organizations for Organization { }
         }
       }
     }
@@ -413,7 +390,6 @@ describe("tenantRegistry structural checks", () => {
               name: string
               implements tenantRegistry
             }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -430,7 +406,6 @@ describe("tenantRegistry structural checks", () => {
               name: string
               implements tenantRegistry
             }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -455,8 +430,6 @@ describe("tenantRegistry structural checks", () => {
               name: string
               implements tenantRegistry
             }
-            repository Organizations for Organization { }
-            repository Divisions for Division { }
           }
         }
       }
@@ -476,8 +449,6 @@ describe("tenantRegistry structural checks", () => {
               name: string
               implements tenantRegistry
             }
-            repository Organizations for Organization { }
-            repository Divisions for Division { }
           }
         }
       }

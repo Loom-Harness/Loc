@@ -31,7 +31,6 @@ const SRC = (platform: string) => `
           title: string
           viewCount: int
         }
-        repository Articles for Article { }
 
         // PER-ROW arm: names declared fields, so it must read through the
         // repository (which hydrates the jsonb blob), never the table.

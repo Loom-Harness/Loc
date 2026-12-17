@@ -40,10 +40,6 @@ system Shop {
         create(name: string, qty: int) { }
         operation bump() { qty := qty + 1 }
       }
-      repository Orders for Order
-      repository Audits for Audit
-      repository Ledgers for Ledger
-      repository Watcheds for Watched
     }
   }
   storage pg { type: postgres }

@@ -14,7 +14,6 @@ system Helpdesk {
     context Tickets with scaffoldHandlers {
       enum Status { Open, Closed }
       aggregate Ticket with crudish { subject: string status: Status }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }

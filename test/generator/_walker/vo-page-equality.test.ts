@@ -41,7 +41,6 @@ system VoEq {
         billTo: Address
         alt: Address?
       }
-      repository Parcels for Parcel { }
     }
   }
   api OpsApi with scaffoldApi(of: Ops)

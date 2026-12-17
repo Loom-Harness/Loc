@@ -15,12 +15,11 @@ system S {
   subdomain A {
     context Ca with scaffoldHandlers {
       aggregate Foo with crudish { name: string }
-      repository Foos for Foo { }
       commandHandler Echo(text: string): string { return text }
     }
-    context Ca2 with scaffoldHandlers { aggregate Baz with crudish { name: string } repository Bazs for Baz { } }
+    context Ca2 with scaffoldHandlers { aggregate Baz with crudish { name: string } }
   }
-  subdomain B { context Cb { aggregate Bar with crudish { name: string } repository Bars for Bar { } } }
+  subdomain B { context Cb { aggregate Bar with crudish { name: string } } }
   ${apis}
   storage pg { type: postgres }
   resource caState { for: Ca, kind: state, use: pg }
@@ -108,10 +107,10 @@ describe("loom.serves-context-unhosted", () => {
 const scaffolded = (apis: string, contexts: string, ds: string) => `
 system S {
   subdomain A {
-    context Ca with scaffoldHandlers { aggregate Foo with crudish { name: string } repository Foos for Foo { } }
-    context Ca2 with scaffoldHandlers { aggregate Baz with crudish { name: string } repository Bazs for Baz { } }
+    context Ca with scaffoldHandlers { aggregate Foo with crudish { name: string } }
+    context Ca2 with scaffoldHandlers { aggregate Baz with crudish { name: string } }
   }
-  subdomain B { context Cb with scaffoldHandlers { aggregate Bar with crudish { name: string } repository Bars for Bar { } } }
+  subdomain B { context Cb with scaffoldHandlers { aggregate Bar with crudish { name: string } } }
   ${apis}
   storage pg { type: postgres }
   resource caState { for: Ca, kind: state, use: pg }

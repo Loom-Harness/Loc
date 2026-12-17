@@ -55,6 +55,8 @@ operation's `when` keeps its `exists`: the handler evaluates it as a single-row
 read on the quantified aggregate's repository. See
 [the queryable subset](language-reference/10-repositories-and-queries.md#exists--quantifying-over-another-aggregate).
 
+A criterion or retrieval may take the built-in audit store as its candidate: in `of` position the keyword `AuditEntry` names the aggregate, not the history record (`criterion DisclosuresOf(row: string) of AuditEntry = targetId == row && kind != change`, read with `AuditEntries.all(DisclosuresOf(id))`).
+
 ## Declaration
 
 ```ddd
@@ -62,8 +64,6 @@ context Sales {
   enum OrderStatus { Draft, Confirmed, Closed }
   aggregate Customer { active: bool, region: string }
   aggregate Order { status: OrderStatus }
-  repository Customers for Customer { }
-  repository Orders for Order { }
 
   // Single-line form. `of Customer` names the candidate; inside the
   // body, bare field names (and `this`) resolve against the candidate
@@ -171,7 +171,6 @@ reusable object:
 ```ddd
 criterion NamedLike(needle: string) of Customer = this.name == needle
 retrieval ByName(needle: string) of Customer { where NamedLike(needle) sort: [name asc] }
-repository Customers for Customer { }
 // … Customers.all(NamedLike(needle)) and Customers.all(ByName(needle)) share it
 ```
 

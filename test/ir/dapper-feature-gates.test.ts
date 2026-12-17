@@ -51,7 +51,6 @@ system Shop {
         code: string
         total: money
       }
-      repository Orders for Order { }
 ${body}
     }
   }

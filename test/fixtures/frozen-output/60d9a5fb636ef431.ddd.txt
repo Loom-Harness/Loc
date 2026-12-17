@@ -2,7 +2,7 @@
 // (`T or E`).  The generated commandHandler returns the operation's result —
 //
 //   commandHandler SettleOrder(cmd: SettleOrderCommand): int or Unsettled {
-//     let o = OrderRepo.get(cmd.id)
+//     let o = Order.get(cmd.id)
 //     let r = o.settle()
 //     match r { int v => { return v }  Unsettled v => { return v } }
 //   }
@@ -36,7 +36,6 @@ system ScaffoldHandlersOrE {
           return this
         }
       }
-      repository OrderRepo for Order { }
     }
   }
   api ShopApi with scaffoldApi(of: Shop) {

@@ -18,7 +18,6 @@ system S {
       enum Tier { Basic, Premium }
       valueObject Dimensions { width: int  height: int }
       aggregate Product with crudish { name: string  price: Cost  tier: Tier }
-      repository Products for Product
     }
   }
   subdomain Sales {
@@ -30,12 +29,10 @@ system S {
         lines: OrderLine[]
         entity OrderLine { qty: int }
       }
-      repository Orders for Order
     }
   }
   context Loose {
     aggregate Note with crudish { text: string }
-    repository Notes for Note
   }
   deployable api { platform: node contexts: [Orders, Products, Loose] port: 3000  serves: none }
 }
@@ -134,32 +131,26 @@ system S {
       published event OrderPlaced { order: Order id, customer: Customers.Customer id, priority: Priority, stamp: Stamp }
       event OrderNoted { order: Order id, customer: Customers.Customer id }
       aggregate Order with crudish { note: string }
-      repository Orders for Order
     }
     context Customers with scaffoldHandlers {
       published event CustomerFlagged { customer: Customer id, lastOrder: Orders.Order id }
       aggregate Customer with crudish { name: string }
-      repository Customers for Customer
     }
     context Billing with scaffoldHandlers {
       published event Billed { invoice: Invoice id, ledger: Ledger.Entry id }
       aggregate Invoice with crudish { total: int }
-      repository Invoices for Invoice
     }
     context Ledger with scaffoldHandlers {
       published event Posted { entry: Entry id, shipment: Shipping.Shipment id }
       aggregate Entry with crudish { amount: int }
-      repository Entries for Entry
     }
     context Shipping with scaffoldHandlers {
       published event Shipped { shipment: Shipment id, invoice: Billing.Invoice id }
       aggregate Shipment with crudish { ref: string }
-      repository Shipments for Shipment
     }
     context Catalog with scaffoldHandlers {
       published event Listed { order: Orders.Order id }
       aggregate Item with crudish { sku: string }
-      repository Items for Item
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

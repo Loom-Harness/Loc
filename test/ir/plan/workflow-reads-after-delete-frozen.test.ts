@@ -13,12 +13,11 @@ system S {
   subdomain Shop {
     context Shop with scaffoldHandlers {
       aggregate Order with crudish { code: string  operation boom() { precondition code == "never" } }
-      repository Orders for Order { }
       workflow DeleteThenRead${transactional ? " transactional" : ""} {
         create(o: Order id) {
-          let gone = Orders.get(o)
-          Orders.remove(gone)
-          if let back = Orders.find(o) { back.boom() }
+          let gone = Order.get(o)
+          Order.remove(gone)
+          if let back = Order.find(o) { back.boom() }
         }
       }
     }

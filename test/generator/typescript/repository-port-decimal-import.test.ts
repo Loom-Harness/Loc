@@ -17,10 +17,9 @@ system Shop {
         name: string
         price: money
       }
-      repository Products for Product { }
       criterion ProductsByFloorPrice(whole: money) of Product = this.price.floor() == whole
       queryHandler ListByFloorPrice(whole: money): Product[] {
-        let r = Products.all(ProductsByFloorPrice(whole))
+        let r = Product.all(ProductsByFloorPrice(whole))
         return r
       }
     }
@@ -44,8 +43,8 @@ const withoutMoneyFind = withMoneyFind
     "criterion ProductsByName(q: string) of Product = this.name == q",
   )
   .replace(
-    "ListByFloorPrice(whole: money): Product[] {\n        let r = Products.all(ProductsByFloorPrice(whole))",
-    "ListByName(q: string): Product[] {\n        let r = Products.all(ProductsByName(q))",
+    "ListByFloorPrice(whole: money): Product[] {\n        let r = Product.all(ProductsByFloorPrice(whole))",
+    "ListByName(q: string): Product[] {\n        let r = Product.all(ProductsByName(q))",
   );
 
 function portsFile(files: Map<string, string>): string {

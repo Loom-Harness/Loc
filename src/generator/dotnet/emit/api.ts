@@ -3,7 +3,6 @@ import {
   QUERY_PARAM_MISMATCH_MESSAGES,
   type QueryParamMismatchKind,
 } from "../../../ir/plan/index.js";
-import { STEP_PROBLEM_MEMBER } from "../../../ir/plan/workflow-steps.js";
 import type { AggregateIR, RepositoryIR } from "../../../ir/types/loom-ir.js";
 import { type ApiOperationIR, relativeOpPath } from "../../../ir/util/api-surface.js";
 import { canonicalDestroy, emitsRestCreate } from "../../../ir/util/canonical-lifecycle.js";
@@ -922,31 +921,10 @@ export function renderExceptionFilter(
      *  (`aggregateRouteTypes`): a refusal answered on one's routes carries
      *  its identity key. */
     aggregateRouteTypes?: readonly (readonly [string, string])[];
-    /** True when a workflow body holds a `step` block: the filter then adds the
-     *  failed step's name to the failure's problem body. */
-    hasSteps?: boolean;
   },
 ): string {
   const usesValidators = !!options?.usesValidators;
-  // A failure inside a named workflow step reaches the filter wrapped in the
-  // step's name: unwrap it, answer the failure as it is, then add the member.
-  const onExceptionHead = options?.hasSteps
-    ? `    public void OnException(ExceptionContext context)
-    {
-        string? failedStep = null;
-        if (context.Exception is global::${ns}.${ROLE_ROOT.Application}.Workflows.StepFailedException stepFailure)
-        {
-            failedStep = stepFailure.Step;
-            context.Exception = stepFailure.InnerException!;
-        }
-        HandleException(context);
-        if (failedStep is not null && context.Result is ObjectResult { Value: ${CS_NAME.ProblemDetails} stepProblem })
-            stepProblem.Extensions[${JSON.stringify(STEP_PROBLEM_MEMBER)}] = failedStep;
-    }
-
-    private void HandleException(ExceptionContext context)
-    {`
-    : `    public void OnException(ExceptionContext context)
+  const onExceptionHead = `    public void OnException(ExceptionContext context)
     {`;
   // The 403 body is the constant `Forbidden` under every verifier: the failed
   // gate is DSL source, which stays in the `forbidden` log line only.

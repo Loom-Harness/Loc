@@ -130,7 +130,6 @@ system Helpdesk {
           requires currentUser.role == "agent"
         }
       }
-      repository Tickets for Ticket { }
     }
   }
   api SApi with scaffoldApi(of: S)

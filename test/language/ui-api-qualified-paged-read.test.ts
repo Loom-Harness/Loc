@@ -10,7 +10,6 @@ const SRC = (read: string) => `
   system S {
     subdomain Sub { context Sales with scaffoldHandlers, scaffoldPaged(of: InStatus) {
       aggregate Order { status: string  customerId: string }
-      repository Orders for Order
       criterion InStatus(status: string) of Order = this.status == status
     } }
     api SalesApi with scaffoldApi(of: Sub), scaffoldPagedApi(of: InStatus)

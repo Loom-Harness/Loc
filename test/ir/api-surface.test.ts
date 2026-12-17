@@ -66,7 +66,6 @@ system Acme {
           status := status
         }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(c: string) of Order = code == c
     }
   }
@@ -323,7 +322,6 @@ system Fleet {
       aggregate Car extends Vehicle with crudish {
         doors: int
       }
-      repository Cars for Car { }
     }
   }
   storage primary { type: postgres }
@@ -343,7 +341,6 @@ system Books {
         operation retitle(t: string) { title := t }
         private operation recount() { pages := pages + 1 }
       }
-      repository Books for Book { }
     }
   }
   storage primary { type: postgres }

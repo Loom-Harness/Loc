@@ -44,7 +44,6 @@ const SYS = (extra = "") => `
         aggregate Order with crudish {
           code: string
         }
-        repository Orders for Order {}
       }
     }
     api OrdersApi with scaffoldApi(of: Sales)
@@ -445,7 +444,6 @@ describe("the backend only registers the reset route when told to", () => {
         subdomain Sales {
           context Orders with scaffoldHandlers {
             aggregate Order with crudish { code: string }
-            repository Orders for Order {}
           }
         }
         api OrdersApi with scaffoldApi(of: Sales)
@@ -610,7 +608,6 @@ describe("the reset re-applies seed data", () => {
       subdomain Sales {
         context Orders with scaffoldHandlers {
           aggregate Order with crudish { code: string }
-          repository Orders for Order {}
           seed default {
             Order { code: "SEEDED-1" }
           }

@@ -43,7 +43,6 @@ system S {
         customerId: string
         status: string
       }
-      repository Orders for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: M)

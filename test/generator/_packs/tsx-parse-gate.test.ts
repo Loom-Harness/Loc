@@ -72,7 +72,6 @@ system X {
         operation default() { weight := 1 }
         operation typeof() { weight := 2 }
       }
-      repository Tickets for Ticket { }
       projection ByStatus {
         st: St
         tickets: int

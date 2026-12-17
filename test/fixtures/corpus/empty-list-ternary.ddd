@@ -24,7 +24,6 @@ system EmptyListTernary {
         attributes: Trait[]
         bonus: decimal?
       }
-      repository Providers for Provider { }
 
       domainService Scoring {
         operation total(p: Provider): decimal {
@@ -57,7 +56,7 @@ system EmptyListTernary {
 
       workflow scoreProvider {
         create(provider: Provider id): Score id {
-          let p = Providers.get(provider)
+          let p = Provider.get(provider)
           let s = Score.create(provider: provider, label: p.name, total: Scoring.total(p), best: Scoring.best(p), bonuses: Scoring.bonuses(p), mean: Scoring.mean(p))
           return s.id
         }

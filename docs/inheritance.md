@@ -177,7 +177,6 @@ aggregate Car extends Vehicle with tenantOwned, softDeletable, softDelete {
   seats: int
   filter this.seats > 0
 }
-repository Cars for Car { }
 criterion CarsByPlateAll(p: string) of Car = this.plate == p
 criterion CarsByPlate(p: string) of Car = this.plate == p
 ```
@@ -355,7 +354,6 @@ capability tags and tenancy stance onto each concrete (D-INHERITED-CAPABILITIES)
 abstract aggregate Vehicle with softDeletable { name: string  plate: string }
 aggregate Car   extends Vehicle { seats: int }
 aggregate Truck extends Vehicle { payload: int }
-repository Trucks for Truck { }
 criterion TrucksByPlate(plate: string) of Truck = this.plate == plate
 // … let all = Trucks.all(TrucksByPlate(plate)) ignoring softDeletable
 ```
@@ -395,7 +393,6 @@ read naming one does not compile.
 ```ddd
 abstract aggregate Vehicle inheritanceUsing: sharedTable with tenantOwned { plate: string }
 aggregate Car extends Vehicle with softDeletable, softDelete { seats: int }
-repository Cars for Car { }
 criterion CarsByPlateAll(p: string) of Car = this.plate == p
 ```
 

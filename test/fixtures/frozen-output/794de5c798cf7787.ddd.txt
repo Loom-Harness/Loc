@@ -11,13 +11,11 @@ system PD {
       aggregate Note shape: document, with crudish, tenantOwned {
         body: string
       }
-      repository Things for Thing { }
       criterion ThingsByLabel(l: string) of Thing = this.label == l
       queryHandler ThingsLabelled(l: string): Thing paged {
-        let r = Things.all(ThingsByLabel(l))
+        let r = Thing.all(ThingsByLabel(l))
         return r
       }
-      repository Notes for Note { }
       policy {
         deny write on Thing
         deny on Note
@@ -28,7 +26,6 @@ system PD {
         name: string
         implements tenantRegistry
       }
-      repository Orgs for Org { }
       policy { write Org requires currentUser.role == "admin" }
     }
   }

@@ -1,6 +1,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
-import { foldProducersOf, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
+import { foldEventOrgs, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
+import { orglessTenantRefs } from "../../plan/event-org.js";
 import type { AggregateIR, ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { lifecycleGates } from "../../util/op-gates.js";
@@ -9,6 +10,7 @@ import {
   classifyTenantStance,
   hasTenantOwned,
   hasTenantRegistry,
+  TENANT_OWNED_CAPABILITY,
   type TenantStance,
   tenancyClaimBinding,
 } from "../../util/tenant-stance.js";
@@ -452,7 +454,7 @@ function validateFoldedProjectionTenancy(sys: SystemIR, diags: LoomDiagnostic[])
           continue;
         }
         if (foldTenancyVerdict(p, sys) !== "mixed") continue;
-        const producers = foldProducersOf(p, sys);
+        const events = foldEventOrgs(p, sys);
         const quote = (xs: string[]): string => xs.map((x) => `'${x}'`).join(", ");
         diags.push({
           severity: "error",
@@ -460,11 +462,38 @@ function validateFoldedProjectionTenancy(sys: SystemIR, diags: LoomDiagnostic[])
           message: diagMessage("loom.tenancy-folded-projection-mixed", {
             name: p.name,
             ctxName: ctx.name,
-            crossTenant: quote(producers.crossTenant),
-            scoped: quote([...producers.tenantOwned, ...producers.other]),
+            crossTenant: quote(events.none),
+            scoped: quote(events.org),
           }),
           source: `${ctx.name}/${p.name}`,
           origin: p.origin,
+        });
+      }
+    }
+  }
+}
+
+/** Org-less (`crossTenant`) aggregates and events hold no reference into
+ *  tenant data: every org reads them (`orglessTenantRefs`). */
+function validateOrglessTenantRefs(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  for (const sd of sys.subdomains) {
+    for (const ctx of sd.contexts) {
+      for (const r of orglessTenantRefs(sys, ctx)) {
+        const decl =
+          r.ownerKind === "aggregate"
+            ? ctx.aggregates.find((a) => a.name === r.owner)
+            : ctx.events.find((e) => e.name === r.owner);
+        diags.push({
+          severity: "error",
+          code: "loom.tenancy-orgless-ref",
+          message: diagMessage("loom.tenancy-orgless-ref", {
+            kind: r.ownerKind,
+            owner: r.owner,
+            field: r.field,
+            target: r.target,
+          }),
+          source: `${ctx.name}/${r.owner}`,
+          origin: decl?.origin,
         });
       }
     }
@@ -525,6 +554,8 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
   validatePolicyScopes(sys, diags);
   validateFoldedProjectionTenancy(sys, diags);
   validateRefScopes(sys, diags);
+  validateOrglessTenantRefs(sys, diags);
+  validateUniqueIgnoring(sys, diags);
   const tenancy = sys.tenancy;
 
   // Registry existence is a LINKING concern since 1b.1 — `of <Registry>` is a
@@ -689,26 +720,42 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
             origin: agg.origin,
           });
         }
+      }
+    }
+  }
+}
 
-        // Tenant-scope lint (uniqueness-and-indexes.md §5): a `unique (...)`
-        // on a tenant-owned aggregate that omits the tenant discriminator
-        // (`tenantId`) is a global unique — it blocks legitimate cross-tenant
-        // duplicates.  Almost always the author meant `unique (tenantId, …)`.
-        if (stance === "tenantOwned") {
-          for (const uk of agg.uniqueKeys ?? []) {
-            if (!uk.columns.includes("tenantId")) {
-              diags.push({
-                severity: "warning",
-                code: "loom.unique-missing-tenant-scope",
-                message: diagMessage("loom.unique-missing-tenant-scope", {
-                  source: uk.source,
-                  name: agg.name,
-                  columns: uk.columns.join(", "),
-                }),
-                source: `${ctx.name}/${agg.name}`,
-                origin: agg.origin,
-              });
-            }
+/** `unique (…) ignoring tenantOwned` keeps a key global across orgs
+ *  (`uniqueKeyFields`); it means something only on a tenant-owned aggregate,
+ *  and no other capability scopes a key. */
+function validateUniqueIgnoring(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  for (const sd of sys.subdomains) {
+    for (const ctx of sd.contexts) {
+      for (const agg of ctx.aggregates) {
+        for (const uk of agg.uniqueKeys ?? []) {
+          if (uk.ignoring === undefined) continue;
+          const at = { source: `${ctx.name}/${agg.name}`, origin: agg.origin };
+          if (uk.ignoring !== TENANT_OWNED_CAPABILITY) {
+            diags.push({
+              severity: "error",
+              code: "loom.unique-ignoring-invalid",
+              message: diagMessage("loom.unique-ignoring-invalid#capability", {
+                source: uk.source,
+                name: agg.name,
+                capability: uk.ignoring,
+              }),
+              ...at,
+            });
+          } else if (!hasTenantOwned(agg)) {
+            diags.push({
+              severity: "error",
+              code: "loom.unique-ignoring-invalid",
+              message: diagMessage("loom.unique-ignoring-invalid", {
+                source: uk.source,
+                name: agg.name,
+              }),
+              ...at,
+            });
           }
         }
       }

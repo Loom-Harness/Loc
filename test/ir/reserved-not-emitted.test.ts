@@ -30,7 +30,6 @@ system Reaping {
     context Sweeps with scaffoldHandlers {
       event SweepTick { at: datetime }
       aggregate Job with crudish { name: string }
-      repository Jobs for Job { }
     }
   }
   api Api with scaffoldApi(of: Ops)

@@ -10,7 +10,6 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 // create + on on DIFFERENT events — no pairing, so the starter must NOT guard.
 const UNPAIRED = `system S { subdomain O { context O with scaffoldHandlers {
   aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
-  repository Orders for Order { }
   event OrderPlaced { order: Order id }
   event PaymentReceived { order: Order id, amount: int }
   channel L { carries: [OrderPlaced, PaymentReceived]  delivery: broadcast  retention: ephemeral }

@@ -17,7 +17,6 @@ system WorkflowReadsOwnWrites {
           precondition code == "never"
         }
       }
-      repository Orders for Order { }
 
       aggregate Note with versioned, crudish {
         n: int
@@ -25,15 +24,14 @@ system WorkflowReadsOwnWrites {
           n := n + 1
         }
       }
-      repository Notes for Note { }
 
       criterion WithCode(c: string) of Order = code == c
 
       // The second read sees the first change: qty + 2, not + 1.
       workflow ReadTwice {
         create(o: Order id) {
-          if let first = Orders.find(o) { first.touch() }
-          let again = Orders.find(o)
+          if let first = Order.find(o) { first.touch() }
+          let again = Order.find(o)
           if let a = again { a.touch() }
         }
       }
@@ -41,9 +39,9 @@ system WorkflowReadsOwnWrites {
       // The same on a versioned row: both changes, one write, no 409.
       workflow ReadNoteTwice {
         create(id: Note id) {
-          let first = Notes.get(id)
+          let first = Note.get(id)
           first.touch()
-          let again = Notes.get(id)
+          let again = Note.get(id)
           again.touch()
         }
       }
@@ -51,9 +49,9 @@ system WorkflowReadsOwnWrites {
       // A list read returns the body's own copies as well.
       workflow TouchThenList {
         create(o: Order id, code: string) {
-          let first = Orders.get(o)
+          let first = Order.get(o)
           first.touch()
-          for each in Orders.all(WithCode(code), page: { offset: 0, limit: 50 }) { each.touch() }
+          for each in Order.all(WithCode(code), page: { offset: 0, limit: 50 }) { each.touch() }
         }
       }
 
@@ -61,7 +59,7 @@ system WorkflowReadsOwnWrites {
       workflow CreateThenRead {
         create(code: string) {
           let made = Order.create(code: code, qty: 0)
-          let found = Orders.get(made.id)
+          let found = Order.get(made.id)
           found.touch()
         }
       }

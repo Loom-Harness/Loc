@@ -10,7 +10,6 @@ system CreateHandlerAnswersCreated {
         code: string
         create(code: string) { }
       }
-      repository Orders for Order { }
 
       command Register { code: string }
       commandHandler RegisterHandler(cmd: Register): Order id {

@@ -79,7 +79,6 @@ system TitleCensus {
           qty := qty + 1
         }
       }
-      repository Items for Item
       criterion Named(n: string) of Item = this.name == n
       policy { read Item requires currentUser.level > 2 }
     }

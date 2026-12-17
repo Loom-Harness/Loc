@@ -19,8 +19,6 @@ const NO_DISPLAY_SOURCE = `
           customerId: Customer id
           note: string
         }
-        repository Orders for Order { }
-        repository Customers for Customer { }
       }
     }
     ui WebApp {

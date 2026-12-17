@@ -14,7 +14,6 @@ system Helpdesk {
   subdomain Support {
     context Tickets with scaffoldHandlers {
       aggregate Ticket { subject: string }
-      repository Tickets for Ticket
       policy { read Ticket requires true }
     }
   }

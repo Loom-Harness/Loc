@@ -14,7 +14,6 @@ function sys(platform: string): string {
     context C with scaffoldHandlers {
       valueObject Dims { lengthCm: int  widthCm: int }
       aggregate Product with crudish { name: string  dims: Dims  photo: File? }
-      repository Products for Product { }
     }
   }
   api A with scaffoldApi(of: S)

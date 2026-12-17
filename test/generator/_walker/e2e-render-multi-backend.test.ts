@@ -34,7 +34,6 @@ const BANK = `
           derived display: string = "acct"
           operation deposit(amount: int) { balance := balance + amount }
         }
-        repository Accounts for Account { }
       }
     }
     subdomain Marketing {
@@ -43,7 +42,6 @@ const BANK = `
           name: string
           derived display: string = name
         }
-        repository Campaigns for Campaign { }
       }
     }
     deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000, serves: none
@@ -146,7 +144,6 @@ const TO_THROW = `
           invariant balance >= 0
           derived display: string = "acct"
         }
-        repository Accounts for Account { }
       }
     }
     storage loomDb { type: postgres }
@@ -235,7 +232,6 @@ const SAME_INSTANT = `
         aggregate Entry with crudish {
           at: datetime
         }
-        repository Entries for Entry { }
       }
     }
     storage loomDb { type: postgres }

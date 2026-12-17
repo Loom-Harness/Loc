@@ -39,7 +39,6 @@ system P {
         total: Cost = Cost { amount: 0, currency: "USD" }
         qty: int = 0
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

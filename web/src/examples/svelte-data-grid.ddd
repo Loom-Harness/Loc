@@ -29,7 +29,6 @@ system SGrid {
         spend: money
       }
 
-      repository Customers for Customer { }
     }
   }
 

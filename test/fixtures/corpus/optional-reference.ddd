@@ -37,7 +37,6 @@ system Freight {
         name: string
         derived display: string = name
       }
-      repository Locations for Location { }
 
       aggregate Cargo with crudish {
         code: string
@@ -46,7 +45,6 @@ system Freight {
         origin: Location id
         derived display: string = code
       }
-      repository Cargos for Cargo { }
     }
   }
   api BookingApi with scaffoldApi(of: Ops)

@@ -12,7 +12,6 @@ system P {
   subdomain D {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { name: string }
-      repository Orders for Order
     }
   }
   api OrdersApi with scaffoldApi(of: D)

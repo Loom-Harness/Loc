@@ -37,7 +37,6 @@ system Shop {
         note: string?
         operation touch() { code := "t" }
       }
-      repository Orders for Order
       ${members}
     }
   }
@@ -77,7 +76,7 @@ describe("loom.elixir-match-stmt-unsupported — what renders", () => {
         }
       }
       commandHandler Close(orderId: Order id) {
-        let o = Orders.find(orderId)
+        let o = Order.find(orderId)
         match o {
           Order x => { x.touch() }
           else => { notFound }
@@ -85,7 +84,7 @@ describe("loom.elixir-match-stmt-unsupported — what renders", () => {
       }
       workflow Settle {
         create(orderId: Order id, code: string) {
-          let o = Orders.get(orderId)
+          let o = Order.get(orderId)
           let q = Pricing.quote(code)
           match q {
             Receipt rc => { o.touch() }

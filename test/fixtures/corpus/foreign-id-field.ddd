@@ -23,7 +23,6 @@ system Cover {
       aggregate Pol with crudish {
         name: string
       }
-      repository Pols for Pol { }
     }
   }
   subdomain Claims {
@@ -32,18 +31,17 @@ system Cover {
         pol: Policies.Pol id
       }
       aggregate Clm with crudish {
-        pol: Policies.Pol id
-        others: Policies.Pol id[]
-        maybe: Policies.Pol id?
+        pol: Policies.Pol id unchecked
+        others: Policies.Pol id[] unchecked
+        maybe: Policies.Pol id? unchecked
         operation relink(p: Policies.Pol id) {
           pol := p
           emit Linked { pol: p }
         }
       }
-      repository Clms for Clm { }
       criterion ClmsByPol(p: Policies.Pol id) of Clm = pol == p
       queryHandler ListByPol(p: Policies.Pol id): Clm[] {
-        let r = Clms.all(ClmsByPol(p))
+        let r = Clm.all(ClmsByPol(p))
         return r
       }
     }

@@ -95,7 +95,6 @@ const SCAFFOLD_AGGREGATE_DDD = `
           create(subject: string) { subject := subject }
           operation confirm() {}
         }
-        repository Orders for Order {}
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -126,7 +125,6 @@ const SCAFFOLD_WORKFLOW_DDD = `
         workflow placeOrder {
       create(name: string) {}
     }
-        repository Orders for Order {}
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

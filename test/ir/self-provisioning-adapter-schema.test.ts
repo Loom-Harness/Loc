@@ -17,7 +17,6 @@ system Adp3 {
   subdomain S {
     context Alpha with scaffoldHandlers {
       aggregate A { label: string }
-      repository As for A { }
     }
   }
   api AlphaApi with scaffoldApi(of: S)
@@ -46,7 +45,6 @@ system Adp3b {
   subdomain S {
     context Alpha with scaffoldHandlers {
       aggregate A { label: string }
-      repository As for A { }
     }
   }
   api AlphaApi with scaffoldApi(of: S)

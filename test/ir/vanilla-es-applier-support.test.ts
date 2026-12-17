@@ -52,7 +52,6 @@ system Shop {
         apply(e: Placed) { customer := e.customer }
         apply(e: Boxed) { ${applierAdd} }
       }
-      repository Orders for Order
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)

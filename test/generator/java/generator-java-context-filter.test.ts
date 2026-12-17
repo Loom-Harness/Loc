@@ -25,7 +25,6 @@ system CF {
         owner: string
         filter this.owner == currentUser.name
       }
-      repository Docs for Doc { }
     }
   }
   api A with scaffoldApi(of: D)

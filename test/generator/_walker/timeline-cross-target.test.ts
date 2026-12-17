@@ -31,7 +31,6 @@ const timelineSystem = (frontend: string): string => `
           quantity: int
           derived display: string = reference
         }
-        repository Orders for Order { }
       }
     }
     ui Web {

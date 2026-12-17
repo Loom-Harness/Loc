@@ -28,7 +28,6 @@ system S {
     command Place { code: string }
     query Quote { sku: string }
     aggregate Order with crudish { code: string }
-    repository Orders for Order
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;
     commandHandler Bump(n: int, note: string) extern;
@@ -158,7 +157,6 @@ system S {
   subdomain M { context C with scaffoldHandlers {
     payload Row { name: string  qty: int }
     aggregate Order with crudish { code: string }
-    repository Orders for Order
     commandHandler Import(rows: Row[]): int extern;
   } }
   api Api with scaffoldApi(of: M) { route POST "/import" -> C.Import }

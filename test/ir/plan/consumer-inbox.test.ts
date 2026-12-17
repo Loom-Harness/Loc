@@ -27,7 +27,6 @@ system Acme {
   subdomain Sales {
     context Orders {
       aggregate Order with crudish { status: string }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id }
       published event OrderCancelled { order: Order id }
       channel Lifecycle { carries: [OrderPlaced, OrderCancelled] delivery: queue retention: work }
@@ -39,7 +38,6 @@ system Acme {
     }
     context Billing {
       aggregate Invoice with crudish { orderRef: Orders.Order id }
-      repository Invoices for Invoice {}
       workflow Bill {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order { let i = Invoice.create(orderRef: p.order) }
@@ -66,7 +64,6 @@ system SagaRedelivery {
         sku: string
         operation record() { emit ProductLogged { product: id } }
       }
-      repository Products for Product { }
       published event ProductLogged { product: Product id }
       channel History { carries: ProductLogged delivery: queue retention: work }
     }
@@ -74,7 +71,6 @@ system SagaRedelivery {
   subdomain Admin {
     context AdminFeed {
       aggregate Note with crudish { text: string }
-      repository Notes for Note { }
       projection Tally keyed by product {
         product: Catalog.Product id
         seen: int

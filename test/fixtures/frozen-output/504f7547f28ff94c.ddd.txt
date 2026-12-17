@@ -8,7 +8,6 @@
           code: Code
           derived display: string = name
         }
-        repository Holders for Holder { }
       }
       context B {
         event Opened { ledger: Ledger id, code: A.Code }
@@ -17,7 +16,6 @@
           create open(code: A.Code) { emit Opened { ledger: id, code: code } }
           apply(e: Opened) { code := e.code }
         }
-        repository Ledgers for Ledger { }
 
         abstract aggregate Party inheritanceUsing: sharedTable {
           label: string
@@ -26,7 +24,6 @@
         aggregate Shipper extends Party with crudish {
           code: A.Code
         }
-        repository Shippers for Shipper { }
       }
     }
     storage primary { type: postgres }

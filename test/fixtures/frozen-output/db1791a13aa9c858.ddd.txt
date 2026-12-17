@@ -25,7 +25,6 @@ system EsWorkflowBody {
           status := "Billed"
         }
       }
-      repository Orders for Order { }
 
       channel BillingEvents {
         carries: [OrderPlaced, Billed, Noted]
@@ -42,7 +41,7 @@ system EsWorkflowBody {
         billed: int
         noted: bool
         create(p: OrderPlaced) by p.order {
-          let o = Orders.get(p.order)
+          let o = Order.get(p.order)
           o.markBilled()
           precondition o.total < 100
           emit Billed { order: p.order, amount: o.total }

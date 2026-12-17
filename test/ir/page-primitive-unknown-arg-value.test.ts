@@ -40,7 +40,6 @@ system Demo {
       aggregate Customer {
         name: string
       }
-      repository Customers for Customer { }
     }
   }
   api A with scaffoldApi(of: S)

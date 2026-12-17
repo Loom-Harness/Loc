@@ -25,7 +25,6 @@ system ValueCollectionInvariants {
         name: string
         conditions: Condition[]
       }
-      repository RuleSets for RuleSet { }
     }
   }
 

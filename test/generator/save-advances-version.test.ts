@@ -19,8 +19,7 @@ system O {
     context C with scaffoldHandlers {
       error Nope { why: string }
       aggregate Req ${shape}with versioned, crudish { note: string  operation touch(n: string) { note := n } }
-      repository Reqs for Req
-      commandHandler Touch(rid: Req id, n: string): Req or Nope { let a = Reqs.get(rid)  a.touch(n)  return a }
+      commandHandler Touch(rid: Req id, n: string): Req or Nope { let a = Req.get(rid)  a.touch(n)  return a }
     }
   }
   api A with scaffoldApi(of: S) { route POST "/touch/{rid}" -> C.Touch }

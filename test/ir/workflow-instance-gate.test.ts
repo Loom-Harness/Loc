@@ -29,7 +29,6 @@ system Shop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string }
-      repository Orders for Order { }
       workflow Fulfilment${opts.gate ?? ""} {
         ${opts.stateless ? "" : "orderId: Order id"}
         stage: string

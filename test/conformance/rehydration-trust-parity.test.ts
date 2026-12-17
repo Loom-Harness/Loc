@@ -33,7 +33,6 @@ system PS {
         invariant qty >= 1
         operation bump(n: int) { qty := qty + n }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)
@@ -92,7 +91,6 @@ system PS {
         entity Line { sku: string }
         operation addLine(sku: string) { lines += Line { sku: sku } }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

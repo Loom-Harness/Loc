@@ -20,7 +20,6 @@ const system = (field: string, deployable: string, migration = "") => `system S 
     context People with scaffoldHandlers {
       valueObject Address { road: string  city: string }
       aggregate Person with crudish { name: string  ${field}: Address }
-      repository People for Person {}
     }
   }
   api A with scaffoldApi(of: HR)

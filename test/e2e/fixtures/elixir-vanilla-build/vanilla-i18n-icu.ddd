@@ -33,7 +33,6 @@ system VanillaI18nIcu {
         total: money
         invariant code.length > 0
       }
-      repository Orders for Order { }
     }
   }
 

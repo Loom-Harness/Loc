@@ -75,7 +75,6 @@ const NON_CONSTRUCTIBLE = `
           expect(o.display).toBe("EUR")
         }
       }
-      repository Orders for Order {}
       workflow openOrder {
         create(currency: string) { let o = Order.create(currency: currency) }
       }`;
@@ -127,7 +126,7 @@ describe("Agg.create({…}) call sites", () => {
           expect(p.display).toBe("a")
         }
       }
-      repository Parts for Part {}`);
+     `);
     expect(codes).toContain("loom.create-call-missing-field");
   });
 
@@ -148,7 +147,7 @@ describe("Agg.create({…}) call sites", () => {
           expect(w.display).toBe("a")
         }
       }
-      repository Widgets for Widget {}`);
+     `);
     expect(codes).not.toContain("loom.create-call-missing-field");
   });
 
@@ -166,7 +165,6 @@ describe("Agg.create({…}) call sites", () => {
           expect(p.display).toBe("a")
         }
       }
-      repository Parts for Part {}
       workflow stock {
         create(sku: string) { let p = Part.create(sku: sku, binCode: "B1", onHand: 0) }
       }`);
@@ -190,7 +188,7 @@ describe("Agg.create({…}) call sites", () => {
           expect(o.display).toBe("EUR")
         }
       }
-      repository Orders for Order {}`);
+     `);
     expect(diags.map((d) => `${d.code} @ ${d.source}`)).toEqual([]);
   });
 });
@@ -208,7 +206,6 @@ describe("Agg.create({…}) nested in a workflow branch (claims eval D5)", () =>
         active: bool
         operation off() { active := false }
       }
-      repository Reps for Rep {}
       criterion ForPid(p: string) of Rep = pid == p
       aggregate Claim {
         lossDate: datetime
@@ -218,13 +215,13 @@ describe("Agg.create({…}) nested in a workflow branch (claims eval D5)", () =>
         invariant lossDate <= reportedAt
         operation touch() { description := description }
       }
-      repository Claims for Claim {}`;
+     `;
 
   it("refuses it inside an `if let` branch", async () => {
     const diags = await diagsFor(`${CLAIM}
       workflow fileClaim {
         create(pid: string, lossDate: datetime, description: string) {
-          if let r = Reps.find(ForPid(pid)) {
+          if let r = Rep.find(ForPid(pid)) {
             let c = Claim.create(lossDate: lossDate, description: description)
           } else {
             precondition unknownRule: false
@@ -240,9 +237,9 @@ describe("Agg.create({…}) nested in a workflow branch (claims eval D5)", () =>
       retrieval Active of Rep { where active }
       workflow fileAll {
         create(lossDate: datetime, description: string) {
-          let rs = Reps.all(Active)
+          let rs = Rep.all(Active)
           for r in rs {
-            if let x = Reps.find(ForPid(r.pid)) {
+            if let x = Rep.find(ForPid(r.pid)) {
               let c = Claim.create(lossDate: lossDate, description: description)
             }
           }
@@ -271,13 +268,11 @@ describe("Agg.create({…}) nested in a workflow branch (claims eval D5)", () =>
         active: bool
         operation off() { active := false }
       }
-      repository Reps for Rep {}
       criterion ForPid(p: string) of Rep = pid == p
       aggregate Note { text: string  owner: string  operation touch() { text := text } }
-      repository Notes for Note {}
       workflow jot {
         create(pid: string) {
-          if let r = Reps.find(ForPid(pid)) {
+          if let r = Rep.find(ForPid(pid)) {
             let n = Note.create(text: "x")
           }
         }

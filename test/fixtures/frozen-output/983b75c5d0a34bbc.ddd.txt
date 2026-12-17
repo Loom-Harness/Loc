@@ -11,16 +11,15 @@ system Banking {
         holder: string
         balance: Cost
       }
-      repository Accounts for Account { }
       criterion AccountsByHolder(holder: string) of Account = this.holder == holder
       domainService Registration {
         operation isEmailAvailable(holder: string): bool {
-          return Accounts.find(AccountsByHolder(holder)) == null
+          return Account.find(AccountsByHolder(holder)) == null
         }
       }
       domainService Lookup {
         operation holderOf(a: Account id): string {
-          let one = Accounts.get(a)
+          let one = Account.get(a)
           return one.holder
         }
       }

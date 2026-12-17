@@ -138,7 +138,6 @@ system Census {
         }
         destroy { }
       }
-      repository Items for Item
       criterion Named(n: string) of Item = this.name == n
       policy { read Item requires currentUser.level > 2 }
       aggregate Line {
@@ -146,7 +145,6 @@ system Census {
         amount: int
         create(item: Item id, amount: int) { }
       }
-      repository Lines for Line
     }
   }
   api A with scaffoldApi(of: S), scaffoldGetApi(of: Named) ${apiBody}

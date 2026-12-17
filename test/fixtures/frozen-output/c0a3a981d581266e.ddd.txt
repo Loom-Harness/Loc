@@ -4,7 +4,6 @@
         subdomain Sales {
           context Cat with scaffoldHandlers {
             aggregate Order with crudish { ref: string  tags: string[]  counts: int[] }
-            repository Orders for Order { }
           }
         }
         storage db { type: postgres }

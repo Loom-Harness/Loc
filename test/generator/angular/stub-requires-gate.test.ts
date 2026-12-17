@@ -17,7 +17,6 @@ system Helpdesk {
   subdomain Support {
     context Tickets with scaffoldHandlers, scaffoldPaged(of: Open) {
       aggregate Ticket with crudish { subject: string  status: string }
-      repository Tickets for Ticket
       criterion Open(status: string) of Ticket = this.status == status
     }
   }

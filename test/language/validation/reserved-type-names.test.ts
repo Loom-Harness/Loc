@@ -16,7 +16,6 @@ const inContext = (members: string, platform = "node") => `
 system S {
   subdomain Sub { context C with scaffoldHandlers {
     aggregate Holder with crudish { label: string }
-    repository Holders for Holder
 ${members}
   } }
   api A with scaffoldApi(of: Sub)
@@ -30,10 +29,7 @@ const reservedCodes = async (source: string): Promise<string[]> => {
 
 describe("validator: loom.reserved-type-name", () => {
   const KINDS: readonly [string, (n: string) => string][] = [
-    [
-      "aggregate",
-      (n) => `    aggregate ${n} with crudish { label: string }\n    repository ${n}Repo for ${n}`,
-    ],
+    ["aggregate", (n) => `    aggregate ${n} with crudish { label: string }\n`],
     [
       "entity",
       (n) =>
@@ -100,12 +96,12 @@ ${inContext("")}`);
           "    valueObject Column { v: string }",
           "    enum Optional { Yes, No }",
           "    aggregate Page with crudish { label: string }",
-          "    repository PageRepo for Page",
+          "   ",
           "    enum TaskStatus { Open, Done }",
           "    aggregate Pages with crudish { label: string }",
-          "    repository PagesRepo for Pages",
+          "   ",
           "    aggregate Request with crudish { label: string }",
-          "    repository RequestRepo for Request",
+          "   ",
           "    valueObject Depends { v: string }",
           "    valueObject DateTime { v: string }",
           "    valueObject HTTPException { v: string }",
@@ -120,7 +116,6 @@ ${inContext("")}`);
 system S {
   subdomain Sub { context permissions with scaffoldHandlers {
     aggregate Holder with crudish { label: string }
-    repository Holders for Holder
   } }
 }`);
     expect(msgs).toHaveLength(1);
@@ -137,7 +132,6 @@ system S {
       operation Request(Record: int) { label := "x" }
       label: string
     }
-    repository Holders for Holder
   } }
 }`);
     expect(msgs).toEqual([]);

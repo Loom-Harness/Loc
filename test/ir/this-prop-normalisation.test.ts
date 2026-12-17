@@ -22,7 +22,6 @@ const SOURCE = `
           operation bump(by: int = this.total) { total := this.total + by }
         }
         criterion Big of Order = this.total > 10
-        repository Orders for Order
       }
     }
   }

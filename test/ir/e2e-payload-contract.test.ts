@@ -58,7 +58,6 @@ const sys = (body: string, opts: { extra?: string; agg?: string } = {}) => `
           operation touch() { qty := qty + 1 }
           ${opts.extra ?? ""}
         }
-        repository Widgets for Widget { }
       }
     }
     storage pg { type: postgres }

@@ -24,10 +24,9 @@ system JavaDocTenancy {
         filter this.tenantId == currentUser.tenantId
         operation deposit(amount: int) { balance := balance + amount }
       }
-      repository Accounts for Account { }
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
       queryHandler FirstByMinBalance(min: int): Account? {
-        let a = Accounts.find(AccountsByMinBalance(min))
+        let a = Account.find(AccountsByMinBalance(min))
         return a
       }
     }

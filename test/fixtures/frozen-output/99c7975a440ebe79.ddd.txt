@@ -59,7 +59,6 @@ system ReadGates {
           open := true
         }
       }
-      repository Orders for Order
       // (1) The LIST read and (4) the BY-ID read, both gated by this one line:
       // every backend renders the gate on `GET /orders` and `GET /orders/{id}`
       // before the load.

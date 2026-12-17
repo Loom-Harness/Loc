@@ -62,8 +62,6 @@ const SIBLING = (platform: string) => `system Ports {
         expect(d.berth.position).toBe(3)
       }
     }
-    repository Ships for Ship { }
-    repository Docks for Dock { }
   } }
   api DockingApi with scaffoldApi(of: Harbour)
   storage primary { type: postgres }
@@ -99,8 +97,6 @@ describe("A — a unit-test body may name a second aggregate", () => {
       }
     }
     aggregate Unrelated { label: string  create(label: string) { } }
-    repository Widgets for Widget { }
-    repository Unrelateds for Unrelated { }
   } }
   api SoloApi with scaffoldApi(of: S)
   storage primary { type: postgres }

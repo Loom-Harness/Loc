@@ -3,11 +3,14 @@
 
 import { registerMacro } from "../registry.js";
 import crudish from "./crudish.macro.js";
+import partnership from "./partnership/partnership.macro.js";
 import scaffold from "./scaffold/scaffold.macro.js";
 import scaffoldAggregate from "./scaffold/scaffoldAggregate.macro.js";
 import scaffoldApi from "./scaffold/scaffoldApi.macro.js";
 import scaffoldContext from "./scaffold/scaffoldContext.macro.js";
 import scaffoldDashboard from "./scaffold/scaffoldDashboard.macro.js";
+import scaffoldDisclosures from "./scaffold/scaffoldDisclosures.macro.js";
+import scaffoldDisclosuresApi from "./scaffold/scaffoldDisclosuresApi.macro.js";
 import scaffoldGet from "./scaffold/scaffoldGet.macro.js";
 import scaffoldGetApi from "./scaffold/scaffoldGetApi.macro.js";
 import scaffoldHandlers from "./scaffold/scaffoldHandlers.macro.js";
@@ -18,7 +21,6 @@ import scaffoldWorkflow from "./scaffold/scaffoldWorkflow.macro.js";
 import shareable from "./shareable/shareable.js";
 import softDelete from "./softDelete/softDelete.macro.js";
 import softDeleteByDefault from "./softDelete/softDeleteByDefault.macro.js";
-import partnership from "./partnership/partnership.macro.js";
 import tenantMembership from "./tenantMembership/tenantMembership.js";
 
 let _loaded = false;
@@ -53,6 +55,8 @@ export function loadStdlibMacros(): void {
   // scaffoldContext → scaffoldAggregate / Workflow.
   registerMacro(scaffoldAggregate);
   registerMacro(scaffoldWorkflow);
+  registerMacro(scaffoldDisclosures);
+  registerMacro(scaffoldDisclosuresApi);
   registerMacro(scaffoldContext);
   registerMacro(scaffoldSubdomain);
   registerMacro(scaffold);

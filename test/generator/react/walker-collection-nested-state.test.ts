@@ -17,7 +17,7 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 const sys = (framework: string, state: string, handler: string): string => `
   valueObject Address { city: string  zip: string }
   system S {
-    subdomain M { context C { aggregate Thing with crudish { name: string } repository Things for Thing { } } }
+    subdomain M { context C { aggregate Thing with crudish { name: string } } }
     ui WebApp {
       framework: ${framework}
       page Form {

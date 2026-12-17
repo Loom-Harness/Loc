@@ -31,7 +31,6 @@ system MatchExpr {
         title: string
         score: int
       }
-      repository Tasks for Task { }
     }
   }
   api OpsApi with scaffoldApi(of: Ops)

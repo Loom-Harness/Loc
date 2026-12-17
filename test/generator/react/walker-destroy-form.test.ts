@@ -11,7 +11,6 @@ const sys = (body: string, aggExtras = ""): string => `
   system S {
     subdomain M { context C with scaffoldHandlers {
       aggregate Order with crudish { customer: string  derived display: string = this.customer ${aggExtras} }
-      repository Orders for Order { }
     } }
     api A with scaffoldApi(of: M)
     ui WebApp {
@@ -77,7 +76,6 @@ describe("DestroyForm — canonical destroy confirmation", () => {
       system S {
         subdomain M { context C with scaffoldHandlers {
           aggregate Note { text: string }
-          repository Notes for Note { }
         } }
         ui WebApp {
           page NoteAdmin {

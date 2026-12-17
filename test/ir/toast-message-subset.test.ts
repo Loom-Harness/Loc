@@ -49,7 +49,6 @@ system RtShop {
   subdomain Shipping {
     context Fulfillment with scaffoldHandlers {
       aggregate Order { customerId: string  status: string  total: int }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime, note: string }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }

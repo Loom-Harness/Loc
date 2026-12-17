@@ -34,7 +34,6 @@ system TenancyShopLive {
           expect(a.balance).toBe(5)
         }
       }
-      repository Accounts for Account
       // A criterion read (its `scaffoldPaged` find) exercises the
       // threaded-actor find path.
       criterion AccountsWithMinBalance(min: int) of Account = this.balance >= min

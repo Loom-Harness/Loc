@@ -10,7 +10,6 @@ const system = (tail: string) => `
 system Shop {
   subdomain Sd { context Catalog with scaffoldHandlers {
     aggregate Item with crudish { name: string }
-    repository Items for Item { }
   } }
   api CatalogApi with scaffoldApi(of: Sd)
 ${tail}

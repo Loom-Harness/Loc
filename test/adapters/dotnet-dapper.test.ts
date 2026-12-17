@@ -64,10 +64,9 @@ system D {
         note:     string?
         ${body}
       }
-      repository Orders for Order
       criterion ByCustomer(customer: string) of Order = this.customer == customer
       queryHandler OrderByCustomer(customer: string): Order {
-        if let x = Orders.find(ByCustomer(customer)) { return x } else { notFound "not_found" }
+        if let x = Order.find(ByCustomer(customer)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -167,7 +166,6 @@ system D {
         create open(owner: string) { emit Opened { account: id, owner: owner } }
         apply(e: Opened) { owner := e.owner }
       }
-      repository Accounts for Account { }
     }
   }
   storage pg { type: postgres }
@@ -215,7 +213,6 @@ system D {
         create open(owner: string) { emit Opened { account: id, owner: owner } }
         apply(e: Opened) { owner := e.owner }
       }
-      repository Accounts for Account { }
     }
   }
   storage pg { type: postgres }
@@ -255,8 +252,6 @@ system D {
         customer: string
         tags: Tag id[]
       }
-      repository Orders for Order { }
-      repository Tags for Tag { }
     }
   }
   storage pg { type: postgres }
@@ -296,13 +291,11 @@ system D {
         customer: string
         tags: Tag id[]
       }
-      repository Orders for Order { }
       criterion OrdersWithTag(tag: Tag id) of Order = this.tags.contains(tag)
       queryHandler ListOrdersWithTag(tag: Tag id): Order[] {
-        let r = Orders.all(OrdersWithTag(tag))
+        let r = Order.all(OrdersWithTag(tag))
         return r
       }
-      repository Tags for Tag { }
     }
   }
   storage pg { type: postgres }
@@ -347,7 +340,6 @@ system D {
   subdomain S {
     context O with scaffoldHandlers {
       aggregate Customer with crudish { name: string  active: bool }
-      repository Customers for Customer { }
       seed default { Customer { name: "Acme", active: true } }
     }
   }
@@ -392,7 +384,6 @@ system D {
         api A with scaffoldApi(of: S)
         subdomain S { context O with scaffoldHandlers {
           aggregate Order with crudish { customer: string }
-          repository Orders for Order { }
           event OrderPlaced { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
@@ -438,7 +429,6 @@ system D {
         api A with scaffoldApi(of: S)
         subdomain S { context O with scaffoldHandlers {
           aggregate Order with crudish { customer: string }
-          repository Orders for Order { }
           event OrderPlaced { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
@@ -482,7 +472,6 @@ system D {
         api A with scaffoldApi(of: S)
         subdomain S { context O with scaffoldHandlers {
           aggregate Order with crudish { customer: string }
-          repository Orders for Order { }
           event OrderPlaced { order: Order id }
           event Paid { order: Order id }
           channel Lifecycle { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
@@ -532,7 +521,6 @@ system D {
             entity Box { label: string  contains items: Item[] }
             entity Item { sku: string }
           }
-          repository Carts for Cart { }
         } }
         storage pg { type: postgres }  resource s { for: O, kind: state, use: pg }
         deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 } }`;
@@ -575,7 +563,6 @@ system D {
         entity LineItem { sku: string  price: Cost  qty: int  note: string? }
         entity ShipInfo { address: string }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -642,7 +629,6 @@ system D {
         entity Item { sku: string }
         entity Tag { color: string }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -693,13 +679,11 @@ system D {
         contains lineItems: LineItem[]
         entity LineItem { sku: string }
       }
-      repository Orders for Order { }
       criterion OrdersByCustomer(customer: string) of Order = this.customer == customer
       queryHandler ListOrdersByCustomer(customer: string): Order[] {
-        let r = Orders.all(OrdersByCustomer(customer))
+        let r = Order.all(OrdersByCustomer(customer))
         return r
       }
-      repository Tags for Tag { }
     }
   }
   storage pg { type: postgres }
@@ -758,7 +742,6 @@ system D {
           notes: string[]?
         }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -787,7 +770,6 @@ system D {
       entity LineItem { sku: string  tags: Tag[] }
       entity Tag { label: string }
     }
-    repository Orders for Order { }
   } }
   storage pg { type: postgres }  resource s { for: O, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 } }`;
@@ -825,10 +807,9 @@ system D {
         contains lines: CartLine[]
         entity CartLine { sku: string  qty: int }
       }
-      repository Carts for Cart { }
       criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
       queryHandler ListCartsByCustomer(customer: string): Cart[] {
-        let r = Carts.all(CartsByCustomer(customer))
+        let r = Cart.all(CartsByCustomer(customer))
         return r
       }
     }
@@ -902,10 +883,9 @@ system D {
         entity CartLine { sku: string  qty: int  kind: LineKind  price: Cost }
         entity Coupon { code: string  percent: int }
       }
-      repository Carts for Cart { }
       criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
       queryHandler ListCartsByCustomer(customer: string): Cart[] {
-        let r = Carts.all(CartsByCustomer(customer))
+        let r = Cart.all(CartsByCustomer(customer))
         return r
       }
     }
@@ -968,13 +948,11 @@ system D {
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
       aggregate Vendor extends Party with crudish { rating: int }
-      repository Customers for Customer { }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
       queryHandler ListCustomersByEmail(email: string): Customer[] {
-        let r = Customers.all(CustomersByEmail(email))
+        let r = Customer.all(CustomersByEmail(email))
         return r
       }
-      repository Vendors for Vendor { }
     }
   }
   storage pg { type: postgres }
@@ -1025,8 +1003,6 @@ system D {
         tags: Tag id[]
         entity Note { text: string }
       }
-      repository Customers for Customer { }
-      repository Tags for Tag { }
     }
   }
   storage pg { type: postgres }
@@ -1081,13 +1057,11 @@ system D {
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
       aggregate Vendor extends Party with crudish { rating: int  active: bool }
-      repository Customers for Customer { }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
       queryHandler ListCustomersByEmail(email: string): Customer[] {
-        let r = Customers.all(CustomersByEmail(email))
+        let r = Customer.all(CustomersByEmail(email))
         return r
       }
-      repository Vendors for Vendor { }
     }
   }
   storage pg { type: postgres }
@@ -1232,17 +1206,15 @@ system D {
         number: string
       }
       aggregate Org with crudish { name: string }
-      repository Invoices for Invoice
       criterion InvoicesMine of Invoice = this.createdBy == currentUser.id
       criterion InvoicesByNumber(n: string) of Invoice = this.number == n
       queryHandler GetMine(): Invoice {
-        if let x = Invoices.find(InvoicesMine) { return x } else { notFound "not_found" }
+        if let x = Invoice.find(InvoicesMine) { return x } else { notFound "not_found" }
       }
       queryHandler ListByNumber(n: string): Invoice[] {
-        let r = Invoices.all(InvoicesByNumber(n))
+        let r = Invoice.all(InvoicesByNumber(n))
         return r
       }
-      repository Orgs for Org { }
       policy { write Org requires currentUser.isSystem }
     }
   }
@@ -1321,7 +1293,6 @@ system D {
           total    := qty * unit
         }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -1378,7 +1349,6 @@ system D {
   subdomain S {
     context O with scaffoldHandlers {
       aggregate Customer with crudish { name: string  active: bool }
-      repository Customers for Customer { }
       criterion NameIs(n: string) of Customer = name == n
       retrieval ByNameSorted(n: string) of Customer { where NameIs(n) sort: [name asc] }
     }
@@ -1436,8 +1406,6 @@ system H {
         name: string
         implements tenantRegistry
       }
-      repository Accounts for Account { }
-      repository Orgs for Org { }
       policy { allow local on Account }
       policy { write Org requires currentUser.isSystem }
     }

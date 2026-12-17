@@ -38,8 +38,6 @@ system SiblingReadPolicy {
           code := code
         }
       }
-      repository Customers for Customer { }
-      repository Vaults for Vault { }
       policy {
         read Vault requires currentUser.role == "manager"
       }
@@ -56,7 +54,6 @@ system SiblingReadPolicy {
           vault := vault
         }
       }
-      repository Orders for Order { }
 
       projection OrderCard {
         item: string

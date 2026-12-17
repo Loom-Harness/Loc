@@ -22,7 +22,6 @@ system Demo {
         watcher: Customer id?
         qty: int = 1
       }
-      repository Tickets for Ticket { }
       workflow open {
         ${wf}
       }

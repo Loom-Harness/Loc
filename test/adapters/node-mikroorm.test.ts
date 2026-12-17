@@ -46,10 +46,9 @@ system M {
         note:     string?
         ${body}
       }
-      repository Orders for Order
       criterion ByCustomer(customer: string) of Order = this.customer == customer
       queryHandler OrderByCustomer(customer: string): Order {
-        if let x = Orders.find(ByCustomer(customer)) { return x } else { notFound "not_found" }
+        if let x = Order.find(ByCustomer(customer)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -116,7 +115,6 @@ system D {
         create open(owner: string) { emit Opened { account: id, owner: owner } }
         apply(e: Opened) { owner := e.owner }
       }
-      repository Accounts for Account { }
     }
   }
   storage pg { type: postgres }
@@ -164,7 +162,6 @@ system M {
   subdomain S {
     context O with scaffoldHandlers {
       aggregate Order with crudish { amount: decimal }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -199,7 +196,6 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
         placedAt: datetime
         active:   bool
       }
-      repository Orders for Order { }
       retrieval BulkOrders(min: int) of Order {
         where this.status == Status.Confirmed && this.quantity >= min
         sort: [placedAt desc]
@@ -263,22 +259,21 @@ describe("mikroorm — widened find predicates (bare boolean / unary NOT)", () =
         active: bool
         archived: bool
       }
-      repository Orders for Order { }
       criterion OrdersLive of Order = this.active
       queryHandler GetOrdersLive(): Order {
-        if let x = Orders.find(OrdersLive) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersLive) { return x } else { notFound "not_found" }
       }
       criterion OrdersInactive of Order = !this.active
       queryHandler GetOrdersInactive(): Order {
-        if let x = Orders.find(OrdersInactive) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersInactive) { return x } else { notFound "not_found" }
       }
       criterion OrdersLiveOrArchived of Order = this.active || this.archived
       queryHandler GetOrdersLiveOrArchived(): Order {
-        if let x = Orders.find(OrdersLiveOrArchived) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersLiveOrArchived) { return x } else { notFound "not_found" }
       }
       criterion OrdersComplex of Order = this.active && !this.archived
       queryHandler GetOrdersComplex(): Order {
-        if let x = Orders.find(OrdersComplex) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersComplex) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -321,10 +316,9 @@ describe("mikroorm — `filter` capability predicates", () => {
         filter this.status == Status.Active
         filter !this.deleted
       }
-      repository Orders for Order { }
       criterion OrdersByCustomer(customer: string) of Order = this.customer == customer
       queryHandler GetOrdersByCustomer(customer: string): Order {
-        if let x = Orders.find(OrdersByCustomer(customer)) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersByCustomer(customer)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -367,18 +361,17 @@ describe("mikroorm — `filter` capability predicates", () => {
       aggregate Order with crudish, softDeletable {
         customer: string
       }
-      repository Orders for Order { }
       criterion OrdersActive(customer: string) of Order = this.customer == customer
       queryHandler GetOrdersActive(customer: string): Order {
-        if let x = Orders.find(OrdersActive(customer)) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersActive(customer)) { return x } else { notFound "not_found" }
       }
       criterion OrdersWithDeleted(customer: string) of Order = this.customer == customer
       queryHandler GetOrdersWithDeleted(customer: string): Order {
-        if let x = Orders.find(OrdersWithDeleted(customer)) ignoring softDeletable { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersWithDeleted(customer)) ignoring softDeletable { return x } else { notFound "not_found" }
       }
       criterion OrdersReallyAll(customer: string) of Order = this.customer == customer
       queryHandler GetOrdersReallyAll(customer: string): Order {
-        if let x = Orders.find(OrdersReallyAll(customer)) ignoring * { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersReallyAll(customer)) ignoring * { return x } else { notFound "not_found" }
       }
     }
   }
@@ -420,10 +413,9 @@ describe("mikroorm — principal-referencing (tenancy) `filter` predicates", () 
         balance: int
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
       queryHandler GetAccountsByMinBalance(min: int): Account {
-        if let x = Accounts.find(AccountsByMinBalance(min)) { return x } else { notFound "not_found" }
+        if let x = Account.find(AccountsByMinBalance(min)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -472,8 +464,6 @@ describe("mikroorm — reference-collection associations (Id[] pivot tables)", (
         name: string
         party: Pokemon id[]
       }
-      repository Pokemons for Pokemon { }
-      repository Trainers for Trainer { }
       criterion TrainersByName(name: string) of Trainer = this.name == name
     }
   }
@@ -544,8 +534,6 @@ describe("mikroorm — `seed` data", () => {
         widgetId: Widget id
         label: string
       }
-      repository Widgets for Widget { }
-      repository Gadgets for Gadget { }
       seed default {
         Widget { name: "Alpha", size: 1, tier: Free }
       }
@@ -679,7 +667,6 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
           total := qty * price
         }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -766,12 +753,10 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
       aggregate BankAccount extends PaymentMethod with crudish {
         routingNumber: string
       }
-      repository CreditCards for CreditCard
       criterion ByNetwork(network: CardNetwork) of CreditCard = this.network == network
       queryHandler CreditCardByNetwork(network: CardNetwork): CreditCard {
-        if let x = CreditCards.find(ByNetwork(network)) { return x } else { notFound "not_found" }
+        if let x = CreditCard.find(ByNetwork(network)) { return x } else { notFound "not_found" }
       }
-      repository BankAccounts for BankAccount { }
     }
   }
   storage pg { type: postgres }
@@ -869,7 +854,6 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
         entity Address { city: string  zip: string }
         entity OrderLine { sku: string  price: Cost }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -920,7 +904,6 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
         }
         entity Item { sku: string }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -990,8 +973,6 @@ describe("mikroorm — collection-bearing contained parts", () => {
           notes: string[]?
         }
       }
-      repository Orders for Order { }
-      repository Products for Product { }
     }
   }
   storage pg { type: postgres }
@@ -1021,7 +1002,6 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
         contains lines: TagItem[]
         entity TagItem { name: string  price: Cost }
       }
-      repository TagLists for TagList { }
     }
   }
   storage pg { type: postgres }
@@ -1084,10 +1064,9 @@ describe("mikroorm — shape: document (wave 3)", () => {
           sections += Section { heading: heading, body: body }
         }
       }
-      repository Articles for Article { }
       criterion ArticlesPopular(min: int) of Article = this.viewCount >= min
       queryHandler GetArticlesPopular(min: int): Article {
-        if let x = Articles.find(ArticlesPopular(min)) { return x } else { notFound "not_found" }
+        if let x = Article.find(ArticlesPopular(min)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -1174,7 +1153,6 @@ describe("mikroorm — server-managed access fields round-trip as columns", () =
         internal note2: string
         secret pin: string
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -1220,7 +1198,6 @@ describe("mikroorm — persist-time audit stamping", () => {
         updatedAt: datetime
         updatedBy:  guid
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -1299,8 +1276,6 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
         apply(e: Named) { name := e.name }
         apply(e: Recruited) { roster += e.player }
       }
-      repository Players for Player { }
-      repository Squads for Squad { }
     }
   }
   storage pg { type: postgres }
@@ -1351,7 +1326,6 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
         apply(e: Placed) { customer := e.customer }
         apply(e: Boxed) { boxes += Box { label: e.label } }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -1403,8 +1377,6 @@ describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () 
         contains badges: Badge[]
         entity Badge { label: string }
       }
-      repository Players for Player { }
-      repository Teams for Team { }
       criterion TeamsByName(name: string) of Team = this.name == name
     }
   }
@@ -1478,8 +1450,6 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
       aggregate BankAccount extends PaymentMethod with crudish {
         routingNumber: string
       }
-      repository CreditCards for CreditCard { }
-      repository BankAccounts for BankAccount { }
     }
   }
   storage pg { type: postgres }
@@ -1546,7 +1516,6 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
         entity Tag { label: string }
       }
       aggregate Article extends Doc with crudish { body: string }
-      repository Articles for Article { }
     }
   }
   storage pg { type: postgres }
@@ -1577,7 +1546,6 @@ system M {
         lineItems: Cost[]
         surcharges: Cost[]?
       }
-      repository Invoices for Invoice { }
     }
   }
   storage pg { type: postgres }
@@ -1605,13 +1573,11 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order { }
       aggregate Shipment {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }
       }
-      repository Shipments for Shipment { }
       criterion ShipmentsByOrder(order: Order id) of Shipment = this.orderRef == order
       event OrderPlaced { order: Order id, at: datetime }
       event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
@@ -1628,7 +1594,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
           emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          let ship = Shipments.get(s.shipment)
+          let ship = Shipment.get(s.shipment)
           ship.markTracked()
         }
       }
@@ -1712,7 +1678,6 @@ describe("mikroorm — a `mask unless` repository imports the User its signature
         contains notes: Note[]
         entity Note { body: string }
       }
-      repository Docs for Doc { }
     }
   }
   storage pg { type: postgres }
@@ -1742,7 +1707,6 @@ describe("mikroorm — a `mask unless` repository imports the User its signature
         create open(title: string) { emit Opened { doc: id, title: title } }
         apply(e: Opened) { title := e.title  ssn := "" }
       }
-      repository Docs for Doc { }
     }
   }
   storage pg { type: postgres }

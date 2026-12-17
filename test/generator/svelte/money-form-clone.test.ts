@@ -100,7 +100,6 @@ system Shop {
   subdomain Sales {
     context Ordering with scaffoldHandlers {
       aggregate Invoice with crudish { reference: string  total: money }
-      repository Invoices for Invoice { }
     }
   }
   storage db { type: postgres }

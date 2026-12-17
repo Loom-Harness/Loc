@@ -57,17 +57,15 @@ system WorkflowSaveOnceReturning {
           expect(b.stock).toBe(1)
         }
       }
-      repository Bins for Bin { }
 
       aggregate Receipt with crudish {
         bin: Bin id
         left: int
       }
-      repository Receipts for Receipt { }
 
       workflow drain {
         create(b: Bin id) {
-          let x = Bins.get(b)
+          let x = Bin.get(b)
           let left = x.take(2)
           x.take(3)
           x.takeOne()

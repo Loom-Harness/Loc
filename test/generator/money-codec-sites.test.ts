@@ -32,7 +32,6 @@ function pick(files: Map<string, string>, re: RegExp): string {
 describe("money seed literals (#3535)", () => {
   const SEED = `
       aggregate Band with crudish { code: string  minRent: money  maxRent: money? }
-      repository Bands for Band { }
       seed default {
         Band { code: "A", minRent: 500.00, maxRent: -7 }
       }`;
@@ -55,7 +54,7 @@ const UNION = `
           return Repaired { notes: notes, unitCost: cost }
         }
       }
-      repository Tickets for Ticket { }`;
+     `;
 
 describe("union-variant money payload (#3544)", () => {
   it("node: the success arm's money rides as the 4-dp string", async () => {
@@ -75,7 +74,6 @@ describe("ui e2e money literals (#3434)", () => {
   subdomain Sales {
     context Orders {
       aggregate Rate with crudish { label: string  hourly: money }
-      repository Rates for Rate { }
     }
   }
   ui WebApp with scaffold(subdomains: [Sales]) { }

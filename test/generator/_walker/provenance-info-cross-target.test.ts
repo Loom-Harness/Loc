@@ -49,7 +49,6 @@ const provScaffoldSystem = (frontend: string): string => `
           }
           derived display: string = reference
         }
-        repository Orders for Order { }
       }
     }
     ui Web with scaffold(subdomains: [Ordering]) { ${frameworkClause(frontend)} }
@@ -157,7 +156,6 @@ const bareReadSystem = (frontend: string): string => `
           name: string
           total: int provenanced
         }
-        repository Orders for Order { }
       }
     }
     storage primary { type: postgres }
@@ -192,7 +190,6 @@ const bareReadHeex = `
           name: string
           total: int provenanced
         }
-        repository Orders for Order { }
       }
     }
     storage primary { type: postgres }

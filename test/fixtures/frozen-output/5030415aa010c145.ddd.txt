@@ -13,7 +13,6 @@ system T {
         operation bumpExtern() extern { }
         operation rename(l: string) { }
       }
-      repository Counters for Counter { }
       test "an operation cannot break a single-field invariant" {
         let c = Counter.create(qty: 1)
         c.setQty(2)

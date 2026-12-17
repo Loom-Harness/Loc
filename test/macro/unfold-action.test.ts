@@ -87,7 +87,6 @@ context Sales {
   aggregate Order with softDelete, softDeletable {
     subject: string
   }
-  repository Orders for Order { }
 }
 `;
     const unfolded = await unfold(source, "softDelete");
@@ -105,7 +104,6 @@ context Sales {
   aggregate Order with softDelete, softDeletable {
     subject: string
   }
-  repository Orders for Order { }
 }
 `;
     const unfolded = await unfold(source, "softDelete");
@@ -128,7 +126,6 @@ system Demo {
       aggregate Order {
         subject: string
       }
-      repository Orders for Order { }
     }
   }
   ui Admin with scaffold(subdomains: [Sales]) { }
@@ -160,7 +157,6 @@ system Demo {
       aggregate Order {
         subject: string
       }
-      repository Orders for Order { }
     }
   }
   ui Admin with scaffold(subdomains: [Sales]) { }
@@ -204,8 +200,6 @@ context Sales with softDeleteByDefault {
   aggregate Customer {
     name: string
   }
-  repository Orders for Order { }
-  repository Customers for Customer { }
 }
 `;
     const unfolded = await unfold(source, "softDeleteByDefault");
@@ -257,8 +251,6 @@ system D {
         number: string
       }
       aggregate Org { name: string }
-      repository Invoices for Invoice { }
-      repository Orgs for Org { }
     }
   }
 }
@@ -289,7 +281,6 @@ context Sales {
   aggregate Order with optimisticallyConcurrent {
     subject: string
   }
-  repository Orders for Order { }
 }
 `;
     const unfolded = await unfold(
@@ -312,7 +303,6 @@ context Sales {
   aggregate Order with softDelete, softDeletable {
     subject: string
   }
-  repository Orders for Order { }
 }
 `;
     const unfolded = await unfold(source, "softDeletable", "Unfold capability");
@@ -330,11 +320,10 @@ context Sales {
   aggregate Order with softDeletable {
     subject: string
   }
-  repository Orders for Order { }
   criterion OrdersBySubject(s: string) of Order = this.subject == s
   workflow Sweep {
     create(s: string) {
-      let xs = Orders.all(OrdersBySubject(s)) ignoring softDeletable
+      let xs = Order.all(OrdersBySubject(s)) ignoring softDeletable
       for o in xs { }
     }
   }
@@ -358,7 +347,6 @@ context Sales {
   aggregate Order with tenantOwned {
     subject: string
   }
-  repository Orders for Order { }
 }
 capability tenantOwned { archived: bool }
 `;
@@ -371,7 +359,6 @@ capability tenantOwned { archived: bool }
     const source = `
 context Sales with scaffoldPaged(of: TopInRegion, requires: Staff) {
   aggregate Order { region: string  rank: int }
-  repository Orders for Order { }
   policy Staff(): bool = true
   criterion InRegion(rgn: string) of Order = region == rgn
   retrieval TopInRegion(rgn: string) of Order { where InRegion(rgn)  sort: [rank desc] }
@@ -390,7 +377,6 @@ context Sales with scaffoldPaged(of: TopInRegion, requires: Staff) {
     const source = `
 context Shop with scaffoldGet(of: ByCode, requires: Staff) {
   aggregate Order { code: string }
-  repository Orders for Order { }
   policy Staff(): bool = true
   criterion ByCode(code: string) of Order = this.code == code
 }
@@ -411,7 +397,6 @@ context Shop with scaffoldGet(of: Item, key: "sku") {
     sku: string
     unique (sku)
   }
-  repository Items for Item { }
 }
 `;
     const unfolded = await unfold(source, "scaffoldGet");
@@ -486,7 +471,6 @@ context Sales {
   aggregate Order {
     subject: string
   }
-  repository Orders for Order { }
 }
 `;
     const result = await validate(source);

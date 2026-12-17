@@ -21,13 +21,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
 const cli = path.join(repoRoot, "bin", "cli.js");
 
-// Line numbers below are 1-based: `deployable d` is line 14, col 3;
-// `workflow Noop` is line 6, col 7.
+// Line numbers below are 1-based: `deployable d` is line 13, col 3;
+// `workflow Noop` is line 5, col 7.
 const SOURCE = `system Shop {
   subdomain D {
     context Orders {
       aggregate Order with crudish { code: string }
-      repository Orders for Order { }
       workflow Noop transactional {
         create() {
         }
@@ -58,8 +57,8 @@ describe("IR-phase diagnostics carry their source location (item 28)", () => {
     const warn = lines.find((l) => l.includes("loom.transactional-no-effect"));
     expect(err).toBeDefined();
     expect(warn).toBeDefined();
-    expect(err?.startsWith(`${file}:14:3 loom.datasource-binding-missing Shop/d: `)).toBe(true);
-    expect(warn?.startsWith(`${file}:6:7 loom.transactional-no-effect Orders/Noop warning: `)).toBe(
+    expect(err?.startsWith(`${file}:13:3 loom.datasource-binding-missing Shop/d: `)).toBe(true);
+    expect(warn?.startsWith(`${file}:5:7 loom.transactional-no-effect Orders/Noop warning: `)).toBe(
       true,
     );
   });
@@ -69,7 +68,7 @@ describe("IR-phase diagnostics carry their source location (item 28)", () => {
     const err = report.diagnostics.find((d) => d.code === "loom.datasource-binding-missing");
     const warn = report.diagnostics.find((d) => d.code === "loom.transactional-no-effect");
     expect(err?.phase).toBe("ir-validate");
-    expect(err?.range?.start).toEqual({ line: 13, character: 2 });
-    expect(warn?.range?.start).toEqual({ line: 5, character: 6 });
+    expect(err?.range?.start).toEqual({ line: 12, character: 2 });
+    expect(warn?.range?.start).toEqual({ line: 4, character: 6 });
   });
 });

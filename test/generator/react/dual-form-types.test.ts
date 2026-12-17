@@ -26,11 +26,8 @@ const SRC = `
         operation discount(amount: money) { total := total - amount }
         operation rename(label: string) { note := label }
       }
-      repository Orders for Order { }
       aggregate Quote with crudish { cost: Price }
-      repository Quotes for Quote { }
       aggregate Tag with crudish { label: string }
-      repository Tags for Tag { }
     } }
     api SalesApi with scaffoldApi(of: Sub)
     ui WebApp with scaffold(subdomains: [Sub]) { api Sub: SalesApi }

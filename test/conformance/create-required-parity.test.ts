@@ -50,7 +50,6 @@ system DefaultParity {
         onoff: bool = true
         note: string?
       }
-      repository Things for Thing { }
     }
   }
   api A with scaffoldApi(of: S)

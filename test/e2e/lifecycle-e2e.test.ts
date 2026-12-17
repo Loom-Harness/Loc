@@ -124,7 +124,6 @@ system Lifecycle {
           emit OrderPinged { order: id }
         }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id, customerId: string, at: datetime }
       event OrderPinged { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
@@ -132,10 +131,9 @@ system Lifecycle {
     }
     context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish {
-        orderRef: Orders.Order id
+        orderRef: Orders.Order id${cell.backend === "node" ? " unchecked" : ""}
         status: string
       }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
@@ -650,7 +648,6 @@ system Gate {
   }
   subdomain M { context C with scaffoldHandlers {
     aggregate Doc with crudish { title: string }
-    repository Docs for Doc { }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

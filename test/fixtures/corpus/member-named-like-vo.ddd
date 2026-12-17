@@ -29,7 +29,6 @@ system MemberNamedLikeVo {
         price: Amount
       }
 
-      repository Claims for Claim { }
     }
   }
 

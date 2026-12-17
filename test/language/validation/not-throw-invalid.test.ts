@@ -5,7 +5,6 @@ const unit = (stmt: string): string => `
 system S {
   subdomain D { context C {
     aggregate Thing with crudish { name: string  total: int }
-    repository Things for Thing { }
     test "matcher" for Thing {
       ${stmt}
     }

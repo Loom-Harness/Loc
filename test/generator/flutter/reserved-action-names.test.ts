@@ -27,7 +27,6 @@ system Shop {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }
-    repository Orders for Order { }
   } }
   api ShopApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }

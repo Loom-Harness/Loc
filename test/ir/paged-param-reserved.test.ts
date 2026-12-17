@@ -23,10 +23,9 @@ system S {
   subdomain Core {
     context Shop with scaffoldHandlers {
       aggregate Thing with crudish { name: string  rank: int }
-      repository Things for Thing { }
       criterion Ranked(${criterionParam}: int) of Thing = rank == ${criterionParam}
       queryHandler ListRanked(${handlerParam}: int): ${ret} {
-        let r = Things.all(Ranked(${handlerParam}))
+        let r = Thing.all(Ranked(${handlerParam}))
         return r
       }
     }

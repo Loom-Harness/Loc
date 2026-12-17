@@ -25,7 +25,6 @@ const SYS = (authBlock: string, extra = "") => `
         aggregate Order with crudish {
           code: string
         }
-        repository Orders for Order {}
       }
     }
     api OrdersApi with scaffoldApi(of: Sales)

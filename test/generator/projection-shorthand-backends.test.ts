@@ -17,7 +17,6 @@ const src = (platform: string) => `
   system S {
     subdomain D { context C with scaffoldHandlers {
       aggregate Order { total: int  status: string }
-      repository Orders for Order { }
       projection ActiveOrders { from Order as o where o.status == "active" }
     }}
   api DApi with scaffoldApi(of: D)

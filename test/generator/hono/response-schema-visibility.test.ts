@@ -14,7 +14,6 @@ const SRC = `system S {
         name: string
         apiKey: string secret
       }
-      repository Squads for Squad { }
     }
   }
   api A with scaffoldApi(of: Core)

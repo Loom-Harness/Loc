@@ -37,7 +37,6 @@ function source(persistence?: string): string {
           return weight
         }
       }
-      repository Parcels for Parcel { }
     }
   }
 
@@ -161,7 +160,6 @@ describe("an audited operation that returns a value gets the returning route", (
           return total
         }
       }
-      repository Parcels for Parcel { }
     }
   }
 

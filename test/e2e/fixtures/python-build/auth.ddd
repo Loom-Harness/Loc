@@ -30,13 +30,12 @@ system AuthSys {
           expect(o.status).toBe("cancelled")
         }
       }
-      repository Orders for Order
       criterion Mine of Order = customerId == currentUser.customerId
 
       workflow CancelOrderRequest {
         create(order: Order id) {
           requires currentUser.role == "admin"
-          let o = Orders.get(order)
+          let o = Order.get(order)
           o.cancel()
         }
       }

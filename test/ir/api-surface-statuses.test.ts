@@ -77,7 +77,6 @@ describe("api-surface — resolved error statuses", () => {
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
-      repository Orders for Order { }
     `,
         "{ httpStatus ReferencedInUse -> 423 httpStatus Disallowed -> 428 }",
       ),
@@ -113,7 +112,6 @@ describe("api-surface — resolved error statuses", () => {
           return OutOfStock { sku: code }
         }
       }
-      repository Orders for Order { }
     `,
         "{ httpStatus OutOfStock -> 409 }",
       ),
@@ -130,7 +128,6 @@ describe("api-surface — resolved error statuses", () => {
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
-      repository Orders for Order { }
     `),
     );
     const ops = deriveContextOperations(orders(model));
@@ -148,7 +145,6 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
     const model = await buildLoomModel(
       SYS(`
       aggregate Order with crudish { code: string }
-      repository Orders for Order
     `),
     );
     const ops = deriveContextOperations(orders(model));
@@ -163,7 +159,6 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
     const model = await buildLoomModel(
       SYS(`
       aggregate Order with crudish { code: string }
-      repository Orders for Order
     `),
     );
     const all = deriveContextOperations(orders(model)).find((o) => o.kind === "find")!.find!;
@@ -191,7 +186,6 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
         create(code: string) { code := code }
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
-      repository Orders for Order { }
     `),
     );
     const ops = deriveContextOperations(orders(model));
@@ -210,7 +204,6 @@ describe("api-surface — the operation set is the served set", () => {
         operation cancel() { status := "Cancelled" }
         private operation recompute() when status == "Open" { status := status }
       }
-      repository Orders for Order { }
     `),
     );
     const ops = deriveContextOperations(orders(model));
@@ -226,7 +219,6 @@ system P {
     context Orders with scaffoldHandlers {
       abstract aggregate Party inheritanceUsing: sharedTable { name: string }
       aggregate Person extends Party { email: string }
-      repository People for Person { }
     }
   }
   storage pg { type: postgres }
@@ -248,7 +240,6 @@ system P {
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
-      repository Orders for Order
     `),
     );
     const ops = deriveContextOperations(orders(model));
@@ -268,7 +259,6 @@ describe("api-surface — render helpers for the unification slices", () => {
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
-      repository Orders for Order
     `),
     );
     const ops = deriveContextOperations(orders(model));

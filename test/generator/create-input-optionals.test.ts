@@ -28,7 +28,6 @@ system Demo {
         externalId: guid?
         budget: decimal
       }
-      repository ProjectRepo for Project { }
     }
   }
   api ProjectsApi with scaffoldApi(of: Projects)

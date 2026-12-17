@@ -34,9 +34,6 @@ context Lifecycle with scaffoldHandlers {
     operation bump() { count := count + 1 }
   }
 
-  repository Articles for Article { }
-  repository Tags for Tag { }
-  repository Counters for Counter { }
 }
 }
 

@@ -22,7 +22,6 @@ system Demo {
         qty: int
         operation bump(n: int) { qty := qty + n }
       }
-      repository Orders for Order { }
       workflow W { create(label: string) { ${body} } }
     }
   }
@@ -43,7 +42,7 @@ system Demo {
         unique (code)
         operation bump(n: int) { qty := qty + n }
       }
-      repository Orders for Order ${finds}
+      ${finds}
       workflow W { create(label: string) { ${body} } }
     }
   }
@@ -88,22 +87,22 @@ describe("workflow-body operation-call statement args (M-T6.18 gap #3 follow-on)
   });
 
   it("flags a wrong-typed operation-call arg on a repository (getById) loaded receiver", async () => {
-    expect(await codes('let o = Orders.get("id")  o.bump("x")')).toContain(TYPE);
+    expect(await codes('let o = Order.get("id")  o.bump("x")')).toContain(TYPE);
   });
 
   it("flags a wrong-arity operation-call on a findById-loaded receiver", async () => {
-    expect(await codes('let o = Orders.find("id")  o.bump()')).toContain(COUNT);
+    expect(await codes('let o = Order.find("id")  o.bump()')).toContain(COUNT);
   });
 
   it("is CLEAN for a correctly-typed operation-call on a repository-loaded receiver", async () => {
-    const c = await codes('let o = Orders.get("id")  o.bump(3)');
+    const c = await codes('let o = Order.get("id")  o.bump(3)');
     expect(c).not.toContain(TYPE);
     expect(c).not.toContain(COUNT);
   });
 
   it("flags a wrong-typed operation-call on a natural-key-loaded receiver", async () => {
     // `getBy` over a declared `unique (…)` key yields the single row.
-    const src = sysWith("", 'let o = Orders.getBy(code: "c")  o.bump("x")');
+    const src = sysWith("", 'let o = Order.getBy(code: "c")  o.bump("x")');
     const { diagnostics } = await parseString(src, { validate: true });
     expect(lspCodes(diagnostics)).toContain(TYPE);
   });

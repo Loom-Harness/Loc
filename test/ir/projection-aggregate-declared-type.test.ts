@@ -38,7 +38,6 @@ const SYSTEM = (projection: string) => `system AggTypes {
       sold:      long
       weight:    decimal
     }
-    repository Orders for Order { }
 ${projection}
   } }
   api SalesApi with scaffoldApi(of: Sales)

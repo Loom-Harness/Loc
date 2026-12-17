@@ -35,7 +35,6 @@ system MergePatch {
         invariant memoMinPages: minPages <= pages
         ${extra}
       }
-      repository Memos for Memo { }
     }
   }
   api DeskApi with scaffoldApi(of: Work)

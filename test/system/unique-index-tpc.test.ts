@@ -28,8 +28,6 @@ system Crm {
       }
       aggregate Customer extends Party inheritanceUsing: ${layout} { creditLimit: decimal }
       aggregate Supplier extends Party inheritanceUsing: ${layout} { rating: int }
-      repository Customers for Customer { }
-      repository Suppliers for Supplier { }
       ${extra}
     }
   }
@@ -99,10 +97,10 @@ describe("TPC base `unique (…)` → a per-concrete unique index", () => {
     // delegating polymorphic reader); a by-key lookup lives on the concrete,
     // over the key the base declares (inherited tuples count).
     const src = system("node").replace(
-      "repository Customers for Customer { }",
-      "repository Customers for Customer { }\n" +
+      "    context Parties with scaffoldHandlers {",
+      "    context Parties with scaffoldHandlers {\n" +
         "      queryHandler CustomerByEmail(e: string): Customer {\n" +
-        "        let c = Customers.getBy(email: e)\n" +
+        "        let c = Customer.getBy(email: e)\n" +
         "        return c\n" +
         "      }",
     );

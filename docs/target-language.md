@@ -86,7 +86,7 @@ aggregate Stock is timestamped, attributed {
 | `invariant [name:] expr [when …]` | Checked after every operation. On a value object it is input validation (422); on an aggregate a violation is a bug (500). | today |
 | `operation`, `when` gate, `precondition [name:] expr`, `emit` | `requires` 403, then `when` 409, then `precondition` 422. | today |
 | `precondition onUpdate \| onDelete <expr> else <Error>` | A save-time guard compared against the stored row (`persisted.<field>`). The `else` names a field-less error. It may list several join points (`precondition onUpdate, onDelete … else E`), as `stamp` and `observe` do. On a `persistedAs: eventLog` aggregate it is an error. | today |
-| `unique (a, b)` | A database unique index; 409 on conflict. The one cross-row guarantee in the language. On tenant-owned data it is unique inside the org (`tenant_id` leads the index); the rare global case is written `unique (sku) ignoring tenantOwned`. | today, changing |
+| `unique (a, b)` | A database unique index; 409 on conflict. The one cross-row guarantee in the language. On tenant-owned data it is unique inside the org (`tenant_id` leads the index); the rare global case is written `unique (sku) ignoring tenantOwned`. | today |
 | `derived` fields, defaults, `managed`, `immutable`, `internal`, `private`, `token` | Field modifiers. `token` round-trips as an optimistic-concurrency value (`If-Match` / `ETag`). | today |
 | `stamp onCreate { … }`, `stamp onUpdate { … }`, `stamp onCreate, onUpdate { … }` | `onUpdate` fires on update only; a stamp meant for insert too lists both join points. | today |
 | `function`, `domainService` | Pure calculators; a domain service may read. Their bodies are never hand-written; only a UI `function` may be `extern` (section 10). | today |
@@ -164,7 +164,7 @@ aggregate Stock is timestamped, attributed {
 - Formatting methods are `padStart`, `padEnd`, `date.format(pattern)` and `decimal.format(places)`. A translation format code (a backtick string) in domain code is refused.
 - `money` travels as a decimal string, and a `long` beyond ±2^53 is refused where a JSON number would lose it.
 - Time zones come after `version 1`; a pre-filled `date` is the browser's local date.
-- The `bytes(max: N)` limit applies wherever the value persists: stored fields, outbox rows and run payloads.
+- The `bytes(max: N)` limit applies wherever the value persists: stored fields and outbox rows.
 - The reserved-names list holds only names the generated code binds: one curated table, refused by one `loom.*` code identically on every target. Names of the ambient platform (`Entity`, `Table`, `Query`, `Sort`, .NET's `File`, `Timer`, `Action`) stay legal; the generators import only what they use and qualify the rest. `aggregate User` is legal.
 - A slot that can point at only one declaration kind is a real reference, resolved and checked by the linker (`channelSource { for: OrderFeed }`), not a free name.
 
@@ -546,6 +546,7 @@ Deliberately not part of the design: a `crossTenant` word, an org tree (a `paren
 **Tenancy**
 
 - The chosen org is per browser tab: it travels as the `x-org-context` header, and on the live stream as a query parameter, or, with a path source, as the org prefix: `/{org}/realtime/events` carries that org's events and the org-less broadcasts, and `/realtime/events` serves pages outside an org, so a tab holds one live connection. The stream reconnects on a switch and closes after 15 minutes, and the landing page remembers the last-used org in the browser. With membership, the scaffold places `OrgSwitch { mine: …  others: … }` in the frame as source; it shows nothing for a one-org user, refetches live views on a switch and asks for the reason when one is required.
+- A `unique (…)` key on tenant-owned data is unique inside the org ("Per org + global form"): its index leads with `tenant_id`, and `unique (…) ignoring tenantOwned` is the global form, an error on data that is not tenant-owned.
 - Access records are grouped per actor, reason and UTC day.
 - A per-org job is one timer listener that reads the registry as the system principal and enters each org with `with organizationContext.org = o.id { … }`; the system principal reads the registry.
 - Offboarding an org is a soft delete of its registry row: the org closes and the registry refuses entry to it. Purging its rows and retention are ops jobs the author writes, with the retention of outbox rows, dead letters and logs in deployment configuration.

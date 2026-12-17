@@ -21,7 +21,6 @@ system ExternHandlerImplSys {
           requires carrier != "none"
         }
       }
-      repository Orders for Order { }
       // The impl saves an order for any caller, so a 403 that leaves the table
       // unchanged shows the gate ran before it.
       commandHandler PlaceOrder(customerId: string): Order id extern { requires customerId != "blocked" }

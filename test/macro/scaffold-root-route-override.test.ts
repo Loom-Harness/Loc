@@ -13,7 +13,6 @@ function source(framework: "react" | "vue" | "angular", uiExtra: string): string
     system Shop {
       subdomain Sales { context Orders with scaffoldHandlers {
         aggregate Customer { name: string }
-        repository Customers for Customer { }
       } }
       api SalesApi with scaffoldApi(of: Sales)
       storage db { type: postgres }

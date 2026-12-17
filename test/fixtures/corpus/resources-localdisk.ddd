@@ -7,7 +7,6 @@ system ResourcesLocalDiskSys {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { name: string }
-      repository Orders for Order { }
       workflow archive {
         create(name: string) {
           orderFiles.get("orders/" + name)

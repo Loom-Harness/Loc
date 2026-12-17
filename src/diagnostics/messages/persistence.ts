@@ -355,10 +355,17 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/tenancy-checks.ts
   // ----------------------------------------------------------------------
-  "loom.unique-missing-tenant-scope": (p: { source: unknown; name: unknown; columns: unknown }) =>
-    `\`${p.source}\` on tenant-owned aggregate '${p.name}' omits the tenant ` +
-    `discriminator — this is a GLOBAL unique across all tenants. Did you mean ` +
-    `\`unique (tenantId, ${p.columns})\`?`,
+  "loom.unique-ignoring-invalid": (p: { source: unknown; name: unknown }) =>
+    `\`${p.source}\` on '${p.name}': \`ignoring tenantOwned\` keeps a key unique across every ` +
+    `org, so it belongs only on a \`tenantOwned\` aggregate, whose keys are otherwise unique ` +
+    `inside each org. '${p.name}' is not tenant-owned: drop the clause.`,
+  "loom.unique-ignoring-invalid#capability": (p: {
+    source: unknown;
+    name: unknown;
+    capability: unknown;
+  }) =>
+    `\`${p.source}\` on '${p.name}': a unique key ignores only \`tenantOwned\` (the org ` +
+    `scope of its index); '${p.capability}' scopes no key.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts
@@ -423,20 +430,10 @@ export const messages = {
     agg: unknown;
     declared: unknown;
   }) =>
-    `'${p.receiver}.${p.verb}(…)' reads a repository, but no repository named '${p.receiver}' is ` +
-    `declared in context '${p.ctx}'.${p.declared}  Declare it — \`repository ${p.receiver} for ` +
-    `${p.agg} { }\` — or read through a repository the context declares.`,
-  "loom.repository-unknown#aggregate": (p: { receiver: unknown; verb: unknown; repo: unknown }) =>
-    `'${p.receiver}.${p.verb}(…)' reads through the aggregate's name, but '${p.receiver}' is an ` +
-    `aggregate, not a repository; outside a context 'test' a body reads through the repository: ` +
-    `\`${p.repo}.${p.verb}(…)\`.`,
-  "loom.repository-unknown#aggregate-no-repository": (p: {
-    receiver: unknown;
-    verb: unknown;
-    repo: unknown;
-  }) =>
-    `'${p.receiver}.${p.verb}(…)' reads through the aggregate's name, but '${p.receiver}' is an ` +
-    `aggregate, not a repository, and the context declares no repository for it.  Declare one — ` +
-    `\`repository ${p.repo} for ${p.receiver} { }\` — and read through it: ` +
-    `\`${p.repo}.${p.verb}(…)\`.`,
+    `'${p.receiver}.${p.verb}(…)' reads an aggregate, but no aggregate named '${p.receiver}' is ` +
+    `declared in context '${p.ctx}'.${p.declared}  Read an aggregate by its own name — ` +
+    `\`${p.agg}.${p.verb}(…)\`.`,
+  "loom.repository-unknown#aggregate": (p: { receiver: unknown; verb: unknown }) =>
+    `'${p.receiver}.${p.verb}(…)' cannot read '${p.receiver}': it has no rows of its own to ` +
+    `read (an abstract aggregate is read through its subtypes).`,
 } satisfies Record<string, MessageEntry>;

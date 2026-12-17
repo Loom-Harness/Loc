@@ -20,7 +20,6 @@ const system = (pack: string, framework: string): string => `
     subdomain Catalog {
       context Cat with scaffoldHandlers {
         aggregate Product with crudish { name: string }
-        repository Products for Product { }
       }
     }
     storage db { type: postgres }

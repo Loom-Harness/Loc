@@ -30,7 +30,6 @@ system Acme {
   subdomain Core {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish${caps} { code: string  status: string }
-      repository Orders for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: Core)
@@ -67,7 +66,6 @@ system Ledger {
         operation rename(newCode: string) { emit Renamed { account: id, code: newCode } }
         apply(e: Renamed) { code := e.code }
       }
-      repository Accounts for Account { }
     }
   }
   api AccountsApi with scaffoldApi(of: Core)

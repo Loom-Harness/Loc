@@ -21,10 +21,9 @@ system JavaTenancy {
         // Always-on row scoping by the requesting principal's tenant.
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
       queryHandler ListByMinBalance(min: int): Account paged {
-        let r = Accounts.all(AccountsByMinBalance(min))
+        let r = Account.all(AccountsByMinBalance(min))
         return r
       }
     }

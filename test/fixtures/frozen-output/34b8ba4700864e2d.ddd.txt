@@ -2,7 +2,6 @@
   system S {
     subdomain M { context C with scaffoldHandlers {
       aggregate Order with crudish { customer: string  derived display: string = this.customer }
-      repository Orders for Order { }
     } }
     api A with scaffoldApi(of: M)
     ui WebApp {

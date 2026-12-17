@@ -34,7 +34,6 @@ system Seeds {
         seenAt: datetime internal
         create(title: string) { }
       }
-      repository Tickets for Ticket { }
     }
   }
   api A with scaffoldApi(of: D)
@@ -76,7 +75,6 @@ system Stamps {
       aggregate Order with crudish, auditable {
         label: string
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

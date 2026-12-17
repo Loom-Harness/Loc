@@ -10,12 +10,11 @@ system EmbSys {
         operation addLine(sku: string, qty: int) { lines += LineItem { sku: sku, qty: qty } }
         operation retotal(amount: money) { total := amount }
       }
-      repository Orders for Order { }
       criterion OrdersByCustomer(name: string) of Order = this.customer == name
       // PAGED: a non-relational repository serves a criterion read through the
       // synthesised paged find; an unpaged `run` has no repository method there.
       queryHandler ListOrdersByCustomer(name: string): Order paged {
-        let r = Orders.all(OrdersByCustomer(name))
+        let r = Order.all(OrdersByCustomer(name))
         return r
       }
     }

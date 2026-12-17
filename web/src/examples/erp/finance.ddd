@@ -106,12 +106,8 @@ subdomain Finance {
       }
     }
 
-    repository Invoices for Invoice { }
     criterion InvoicesByStatus(status: InvoiceStatus) of Invoice = this.status == status
-    repository Payments for Payment { }
     criterion PaymentsByInvoice(invoiceRef: string) of Payment = this.invoiceRef == invoiceRef
-    repository Receipts for Receipt { }
-    repository TagLists for TagList { }
   }
 
   context Ledger {
@@ -162,9 +158,6 @@ subdomain Finance {
       apply(e: LedgerCredited) { balance := balance + e.amount }
     }
 
-    repository CashAccounts for CashAccount { }
-    repository BankAccounts for BankAccount { }
-    repository GeneralLedgerAccounts for GeneralLedgerAccount { }
     criterion GeneralLedgerAccountsByCode(code: string) of GeneralLedgerAccount = this.code == code
   }
 }

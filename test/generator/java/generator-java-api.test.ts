@@ -45,7 +45,6 @@ system Shop {
           lineItems += LineItem { sku: sku, qty: qty, price: price }
         }
       }
-      repository Orders for Order
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)
@@ -137,7 +136,6 @@ system S {
         name: string
         apiKey: string secret
       }
-      repository Squads for Squad
     }
   }
   api A with scaffoldApi(of: Core)
@@ -293,7 +291,6 @@ system Demo {
         handle: string
         invariant handle.length > 0
       }
-      repository Accounts for Account
     }
   }
   api AccountApi with scaffoldApi(of: S)
@@ -395,7 +392,6 @@ system Abs {
   subdomain S {
     context C with scaffoldHandlers, scaffoldGet(of: ByCode) {
       aggregate Order with crudish { code: string }
-      repository Orders for Order
       criterion ByCode(code: string) of Order = this.code == code
     }
   }

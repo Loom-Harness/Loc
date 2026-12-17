@@ -30,14 +30,13 @@ system ExternSys {
         operation flag(score: int) extern { precondition riskFlagCannotNegative: score >= 0 }
         operation cancel() { precondition isMutable()  status := OrderStatus.Cancelled }
       }
-      repository Orders for Order { }
 
       // An extern op called from a workflow runs on the loaded row, which the
       // body saves once: `confirm` sees the `cancel` before it and refuses
       // before the hook, and the cancel is not written.
       workflow cancelThenConfirm {
         create(o: Order id) {
-          let x = Orders.get(o)
+          let x = Order.get(o)
           x.cancel()
           x.confirm()
         }

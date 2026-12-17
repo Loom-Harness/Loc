@@ -44,12 +44,10 @@ const system = (platform: string) => `
         aggregate Note shape: document, with crudish, tenantOwned {
           body: string
         }
-        repository Things for Thing
         criterion Labelled(l: string) of Thing = this.label == l
         queryHandler GetLabelled(l: string): Thing {
-          if let t = Things.find(Labelled(l)) { return t } else { notFound }
+          if let t = Thing.find(Labelled(l)) { return t } else { notFound }
         }
-        repository Notes for Note
         policy {
           allow local on Thing
           deny on Note
@@ -60,7 +58,6 @@ const system = (platform: string) => `
           name: string
           implements tenantRegistry
         }
-        repository Orgs for Org
         policy { write Org requires currentUser.role == "admin" }
       }
     }

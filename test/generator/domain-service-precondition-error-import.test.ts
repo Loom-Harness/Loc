@@ -39,7 +39,6 @@ system Svc5 {
   subdomain S {
     context C {
       aggregate Bill with crudish { amount: money }
-      repository R for Bill { }
       domainService Calc {
         operation quote(km: int, rate: money): money {
           precondition km > 0

@@ -41,7 +41,6 @@ const SOURCE = `
             code := label
           }
         }
-        repository Products for Product { }
       }
     }
     api CatApi with scaffoldApi(of: Sales)
@@ -85,7 +84,6 @@ const REGEX_AND_LENGTH = `
           invariant email.length <= 120
           invariant email.matches("^[^@]+@[^@]+$")
         }
-        repository People for Person { }
       }
     }
     api CatApi with scaffoldApi(of: Sales)

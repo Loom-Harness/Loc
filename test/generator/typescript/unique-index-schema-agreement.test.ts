@@ -44,11 +44,6 @@ system U {
       }
       aggregate Dog extends Animal with crudish { bark: string }
       aggregate Cat extends Animal with crudish { purr: string }
-      repository Members for Member { }
-      repository Listings for Listing { }
-      repository Venues for Venue { }
-      repository Dogs for Dog { }
-      repository Cats for Cat { }
     }
   }
   api A with scaffoldApi(of: S)

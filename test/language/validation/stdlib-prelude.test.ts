@@ -15,7 +15,6 @@ const wrap = (top: string, member: string): string => `
       name: string
       ${member}
     }
-    repository Orders for Order { }
   }
 `;
 
@@ -66,7 +65,6 @@ describe("stdlib prelude — ambient use (no import)", () => {
           derived fut: bool = isFuture(due)
           derived pst: bool = isPast(due)
         }
-        repository As for A { }
       }
     `;
     const { errors } = await parseString(src);

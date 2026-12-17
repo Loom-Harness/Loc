@@ -42,7 +42,6 @@ system ChakraLayout {
   subdomain Sales {
     context Cat with scaffoldHandlers {
       aggregate Item { name: string }
-      repository Items for Item { }
     }
   }
   ui WebApp {

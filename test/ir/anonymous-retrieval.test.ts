@@ -24,7 +24,6 @@ system S {
     context Orders with scaffoldHandlers {
       enum Status { Draft, Cancelled }
       aggregate Order { code: string  status: Status  region: string }
-      repository Orders for Order { }
       criterion ActiveOrder of Order = status != Cancelled
       criterion InRegion(rgn: string) of Order = region == rgn
       criterion AmbientOk of bool = true

@@ -20,7 +20,6 @@ const nodeSystem = (cap: string) => `
           email: string
           name: string
         }
-        repository Customers for Customer { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -44,7 +43,6 @@ const elixirSystem = (cap: string) => `
           email: string
           name: string
         }
-        repository Customers for Customer { }
       }
     }
     storage loomDb { type: postgres }

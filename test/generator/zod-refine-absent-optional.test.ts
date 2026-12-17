@@ -54,7 +54,6 @@ const SOURCE = `
           }
         }
         enum TaskStatus { Open Archived }
-        repository Tasks for Task { }
       }
     }
     api TrackingApi with scaffoldApi(of: Work)

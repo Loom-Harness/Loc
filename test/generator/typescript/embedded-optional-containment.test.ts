@@ -21,7 +21,6 @@ system EmbOpt {
         entity Memo { text: string }
         operation addLine(sku: string, qty: int) { lines += LineItem { sku: sku, qty: qty } }
       }
-      repository Orders for Order { }
     }
   }
   api ShopApi with scaffoldApi(of: Shop)

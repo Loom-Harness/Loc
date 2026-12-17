@@ -21,7 +21,6 @@ system DocFilter {
         filter !this.isDeleted
         operation softDelete() { isDeleted := true }
       }
-      repository Carts for Cart { }
       criterion CartsByLabel(l: string) of Cart = label == l
     }
   }
@@ -76,10 +75,9 @@ system DocTenancy {
         filter this.tenantId == currentUser.tenantId
         operation rename(code: string) { code := code }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(c: string) of Order = code == c
       queryHandler GetOrderByCode(c: string): Order {
-        if let x = Orders.find(OrdersByCode(c)) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersByCode(c)) { return x } else { notFound "not_found" }
       }
     }
   }

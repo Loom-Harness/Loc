@@ -31,7 +31,6 @@ system G {
           open := true
         }
       }
-      repository Tickets for Ticket { }
       aggregate Shipment {
         quantity: int
         create(quantity: int) { quantity := quantity }
@@ -40,7 +39,6 @@ system G {
           requires quantity == 0
         }
       }
-      repository Shipments for Shipment { }
       aggregate Budget {
         amount: int
         create(amount: int) { amount := amount }
@@ -50,7 +48,6 @@ system G {
           amount := amount
         }
       }
-      repository Budgets for Budget { }
     }
   }
 }

@@ -26,7 +26,6 @@ system R {
         fullName: string
         insuranceNo: string mask unless currentUser.permissions.contains(permissions.readClinical)
       }
-      repository Patients for Patient
     }
   }
   api A with scaffoldApi(of: S)

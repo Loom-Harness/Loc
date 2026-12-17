@@ -31,7 +31,6 @@ const system = (platform: string, gate: string) => `system Shop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id  code: string }
       projection OrderBook keyed by order ${gate}{
         order: Order id

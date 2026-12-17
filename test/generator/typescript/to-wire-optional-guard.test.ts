@@ -25,7 +25,6 @@ system OptVo {
           openedAt := openedAt
         }
       }
-      repository Shops for Shop { }
     }
   }
   api CApi with scaffoldApi(of: C)

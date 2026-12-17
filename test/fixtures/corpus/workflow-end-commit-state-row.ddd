@@ -7,7 +7,6 @@ system WorkflowPartialStateRow {
       aggregate Bin with crudish {
         name: string
       }
-      repository Bins for Bin { }
 
       aggregate Item with crudish {
         bin: Bin id
@@ -18,7 +17,6 @@ system WorkflowPartialStateRow {
           status := "archived"
         }
       }
-      repository Items for Item { }
       criterion InBin(b: Bin id) of Item = bin == b
 
       // Archives every item in the bin, in status order: the open item is
@@ -28,7 +26,7 @@ system WorkflowPartialStateRow {
         steps: int
         create(bin: Bin id) {
           steps := 1
-          let rows = Items.all(InBin(bin), sort: [status asc], page: { offset: 0, limit: 100 })
+          let rows = Item.all(InBin(bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
             i.archive()
           }

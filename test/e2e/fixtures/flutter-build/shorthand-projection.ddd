@@ -7,7 +7,6 @@ system Shop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Product with crudish { name: string  status: string }
-      repository Products for Product { }
       projection ActiveProducts { from Product as p where p.status == "active" }
     }
   }

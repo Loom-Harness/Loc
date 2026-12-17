@@ -20,7 +20,6 @@ system MoneyState {
   subdomain Shop {
     context Cart with scaffoldHandlers {
       aggregate Item { name: string  derived display: string = name }
-      repository Items for Item { }
     }
   }
   api ShopApi with scaffoldApi(of: Shop)

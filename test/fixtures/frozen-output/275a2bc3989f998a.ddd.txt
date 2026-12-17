@@ -15,7 +15,6 @@ system Demo {
           budget := budget
         }
       }
-      repository OrderRepo for Order { }
     }
   }
   api OrderApi with scaffoldApi(of: S)

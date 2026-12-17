@@ -72,7 +72,6 @@ system Demo {
         avatar: File?
         operation rename(n: string) { name := n }
       }
-      repository Customers for Customer { }
       projection ByName {
         name: string
         n: int
@@ -164,7 +163,7 @@ describe("a host-state primitive inside a HEEx component is hoisted to the host 
   it("does not fire on a non-LiveView frontend, where the same body renders", async () => {
     const files = await generateSystemFiles(`
       system Demo2 {
-        subdomain S { context C with scaffoldHandlers { aggregate Customer with crudish { name: string } repository Customers for Customer { } } }
+        subdomain S { context C with scaffoldHandlers { aggregate Customer with crudish { name: string } } }
         api CApi with scaffoldApi(of: S)
         ui Web {
           api C: CApi

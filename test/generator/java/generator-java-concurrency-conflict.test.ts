@@ -39,7 +39,6 @@ const javaSystem = (cap: string) => `
           name: string
           operation update(newName: string) { name := newName }
         }
-        repository Customers for Customer { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -150,7 +149,6 @@ describe("java generator — versioned optimistic-concurrency", () => {
               operation credit(a: int) { emit Credited { account: id, amount: a } }
               apply(e: Credited) { balance := balance + e.amount }
             }
-            repository Ledgers for Ledger { }
           }
         }
         api A with scaffoldApi(of: D)
@@ -241,7 +239,6 @@ describe("java generator — versioned optimistic-concurrency", () => {
           doors: int
           operation refit(d: int) { doors := d }
         }
-        repository Cars for Car { }
       }
     }
     api A with scaffoldApi(of: D)

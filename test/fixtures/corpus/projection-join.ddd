@@ -33,8 +33,6 @@ system ProjectionJoinSys {
         derived display: string = code
       }
 
-      repository Orders for Order { }
-      repository Customers for Customer { }
 
       // The join: each row carries the ORDER's own columns plus two fields
       // that live on the referenced CUSTOMER row.  A backend that dropped the

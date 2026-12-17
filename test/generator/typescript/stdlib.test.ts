@@ -18,7 +18,6 @@ const SRC = `
       derived cl: int = clamp(qty, 0, 10)
       derived od: bool = isOverdue(due)
     }
-    repository Orders for Order { }
   }
 `;
 

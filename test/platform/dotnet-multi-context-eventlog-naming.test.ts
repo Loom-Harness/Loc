@@ -28,7 +28,6 @@ system MC {
         create make() { emit Wrote { note: id } }
         apply(e: Wrote) { text := "" }
       }
-      repository Notes for Note { }
       event Wrote { note: Note id }
     }
     context Beta with scaffoldHandlers {
@@ -37,7 +36,6 @@ system MC {
         create start() { emit Started { job: id } }
         apply(e: Started) { label := "" }
       }
-      repository Jobs for Job { }
       event Started { job: Job id }
       event Ticked { job: Job id, by: int }
       channel L { carries: [Started, Ticked]  delivery: broadcast  retention: ephemeral }

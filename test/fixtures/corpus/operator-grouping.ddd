@@ -38,7 +38,6 @@ system OperatorGrouping {
           expect(t.equalChain).toBe(true)
         }
       }
-      repository Things for Thing { }
 
       workflow Tally {
         thingId: Thing id
