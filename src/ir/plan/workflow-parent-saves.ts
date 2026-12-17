@@ -108,6 +108,7 @@ export function withParentFirstSaves(st: WorkflowStmtIR): WorkflowStmtIR {
         savesInElse: left(st.elseBody ?? [], st.savesInElse),
       };
     case "as-tenant":
+    case "with-user":
     case "with-org":
       return { ...st, savesInScope: left(st.body, st.savesInScope) };
     case "precondition":

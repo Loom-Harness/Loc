@@ -4442,6 +4442,18 @@ system S {
     "    } }\n" +
     "}",
   // A bare role the `roles { }` catalogue does not hold.
+  // A service principal with a setting other than `role`, and none.
+  "loom.role-service-principal":
+    "system S {\n" +
+    "  user { id: string  role: string  permissions: string[] }\n" +
+    "  roles { janitor grants [ordersRead] }\n" +
+    "  user Janitor { shift: janitor }\n" +
+    "  subdomain Sales { permissions { ordersRead }\n" +
+    "    context C has scaffoldHandlers {\n" +
+    "      aggregate Order has crudish { code: string }\n" +
+    "      repository Orders for Order\n" +
+    "    } }\n" +
+    "}",
   "loom.role-unknown":
     "system S {\n" +
     "  user { id: string  role: string  permissions: string[] }\n" +

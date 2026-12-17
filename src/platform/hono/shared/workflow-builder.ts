@@ -4277,6 +4277,24 @@ export function honoWorkflowStmtTarget(
         `${indent}});`,
       ];
     },
+    withUser: (st, indent, bodyLines) => {
+      // `with currentUser = Janitor | cause { … }` → the body, and the saves it
+      // owes, run in a frame whose principal is the service principal or the
+      // event's cause; the frame's principal is handed to the body as
+      // `currentUser`.
+      const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;
+      const principal =
+        st.principal.kind === "service"
+          ? `{ service: ${JSON.stringify(st.principal.name)} }`
+          : JSON.stringify("cause");
+      return [
+        `${indent}await ${ref(tsNamed(authModule("middleware"), "runAsPrincipal"))}(${principal}, { site: ${JSON.stringify(site)} }, async (currentUser) => {`,
+        `${indent}  void currentUser;`,
+        ...bodyLines,
+        ...blockSaves(`${indent}  `, st.savesInScope),
+        `${indent}});`,
+      ];
+    },
     if: (st, indent, thenLines, elseLines) => {
       // `if c { … } else { … }` → a JS `if`; each branch's dirty bindings save
       // at that branch's end.

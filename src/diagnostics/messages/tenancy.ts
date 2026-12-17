@@ -44,8 +44,8 @@ export const messages = {
     `\`as tenant\` in ${p.body}: the body already runs in its caller's tenant.  A tenant scope ` +
     `belongs to a tenant-less body — a reaction to a timer tick or a \`crossTenant\` event.`,
   "loom.with-provider#current-user": (_p: Record<string, never>) =>
-    "`with currentUser = …` is not available yet: the service-principal form (`user X`) it takes " +
-    "has no declaration.  Use `with organizationContext.org = <org id> { … }`.",
+    "`with currentUser = …` takes `cause` (the user whose request raised the event) or a service " +
+    "principal the system declares (`user Janitor { role: janitor }`).",
   "loom.with-provider#unknown": (p: { provider: unknown }) =>
     `\`with ${p.provider} = …\`: only \`organizationContext.org\` and \`currentUser\` can be ` +
     "reconfigured by `with`.",

@@ -29,6 +29,7 @@ import {
   isNameRef,
   isPostfixChain,
   isRolesBlock,
+  isServicePrincipal,
   isStringLit,
   isSubdomain,
   isSystem,
@@ -42,7 +43,10 @@ const CATALOGUE_DECLS: ReadonlySet<string> = new Set(["RoleDecl", "PermissionDec
 
 export function checkRoles(model: Model, accept: ValidationAcceptor, services?: DddServices): void {
   for (const node of modelContents(model)) {
-    if (isSystem(node)) checkCatalogue(node, accept);
+    if (isSystem(node)) {
+      checkCatalogue(node, accept);
+      checkServicePrincipals(node, accept);
+    }
   }
   let bound: Set<string> | undefined;
   const isBoundElsewhere = (name: string): boolean => {
@@ -147,6 +151,51 @@ function checkCatalogue(sys: System, accept: ValidationAcceptor): void {
             code: "loom.role-grant-unknown",
           });
         }
+      });
+    }
+  }
+}
+
+/** `user Janitor { role: janitor }`: each service principal names one
+ *  catalogue role and nothing else, and no two share a name. */
+function checkServicePrincipals(sys: System, accept: ValidationAcceptor): void {
+  const roles = new Set(systemRoles(sys).map((r) => r.name));
+  const seen = new Set<string>();
+  for (const sp of sys.members.filter(isServicePrincipal)) {
+    if (seen.has(sp.name)) {
+      accept("error", diagMessage("loom.role-service-principal#duplicate", { name: sp.name }), {
+        node: sp,
+        property: "name",
+        code: "loom.role-service-principal",
+      });
+    }
+    seen.add(sp.name);
+    for (const st of sp.settings) {
+      if (st.key !== "role") {
+        accept(
+          "error",
+          diagMessage("loom.role-service-principal#setting", { name: sp.name, key: st.key }),
+          { node: st, property: "key", code: "loom.role-service-principal" },
+        );
+      } else if (!roles.has(st.value)) {
+        accept(
+          "error",
+          diagMessage("loom.role-unknown", {
+            name: st.value,
+            known:
+              roles.size === 0
+                ? "Declare it in a `roles { … }` block of the system."
+                : `The system declares: ${[...roles].join(", ")}.`,
+          }),
+          { node: st, property: "value", code: "loom.role-unknown" },
+        );
+      }
+    }
+    if (sp.settings.filter((st) => st.key === "role").length !== 1) {
+      accept("error", diagMessage("loom.role-service-principal#role", { name: sp.name }), {
+        node: sp,
+        property: "name",
+        code: "loom.role-service-principal",
       });
     }
   }

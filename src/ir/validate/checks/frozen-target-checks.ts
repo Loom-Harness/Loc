@@ -309,7 +309,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       for (const b of bodies) {
         for (const top of b.s) {
           walkWorkflowStmtsDeep(top, (st) => {
-            if (st.kind === "with-org")
+            if (st.kind === "with-org" || st.kind === "with-user")
               uses.push({ what: b.what, source: b.source, origin: b.origin });
           });
         }

@@ -130,6 +130,7 @@ function unreadWorkflowLets(
           saved(s.savesInElse);
           break;
         case "as-tenant":
+        case "with-user":
         case "with-org":
           saved(s.savesInScope);
           break;

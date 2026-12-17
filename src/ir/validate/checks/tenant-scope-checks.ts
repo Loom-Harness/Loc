@@ -149,6 +149,7 @@ function checkTenantlessBody(
       case "if":
       case "not-found":
       case "variant-match":
+      case "with-user":
       case "with-org":
         return;
       default: {

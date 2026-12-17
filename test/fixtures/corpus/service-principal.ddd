@@ -1,0 +1,92 @@
+// A declared service principal: `user Janitor { role: janitor }` is a member
+// of every tenant with the `janitor` role, implied by the declaration (no
+// membership row).  `with currentUser = Janitor { … }` runs a block as it, so
+// the block holds the janitor role's grants; `with currentUser = cause { … }`
+// runs a block as the user whose request raised it.
+//
+// `archive` is gated on `ordersArchive`, which only `janitor` grants.  A clerk
+// cannot archive an order directly or through a handler that stays the
+// caller, but a handler that archives inside `with currentUser = Janitor` is
+// admitted, and the row lands in the caller's tenant.  Inside `cause` the
+// clerk is the caller again, so the gate refuses.
+//
+// The deployable platform is substituted per leg.
+system ServicePrincipal {
+  roles {
+    clerk grants [ordersRead]
+    janitor grants [ordersArchive]
+  }
+  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user Janitor { role: janitor }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Shop {
+    permissions { ordersRead  ordersArchive }
+    context Sales has scaffoldHandlers {
+      aggregate Org has crudish {
+        name: string
+      }
+      aggregate Order is tenantOwned has crudish {
+        title: string
+        archived: bool immutable = false
+
+        operation archive() {
+          requires currentUser.permissions.contains(ordersArchive)
+          archived := true
+        }
+      }
+
+      command SweepJanitor { order: Order id }
+      command SweepCaller { order: Order id }
+      command SweepCause { order: Order id }
+      commandHandler SweepAsJanitor(cmd: SweepJanitor): int {
+        with currentUser = Janitor {
+          let o = Order.get(cmd.order)
+          o.archive()
+        }
+        return 1
+      }
+      commandHandler SweepAsCaller(cmd: SweepCaller): int {
+        let o = Order.get(cmd.order)
+        o.archive()
+        return 1
+      }
+      commandHandler SweepAsCause(cmd: SweepCause): int {
+        with currentUser = cause {
+          let o = Order.get(cmd.order)
+          o.archive()
+        }
+        return 1
+      }
+
+      policy { write Org requires currentUser.role == janitor }
+    }
+  }
+  api ShopApi has scaffoldApi(of: Shop) {
+    route POST "/sweep-as-janitor" send Sales.SweepJanitor
+    route POST "/sweep-as-caller" send Sales.SweepCaller
+    route POST "/sweep-as-cause" send Sales.SweepCause
+  }
+  storage primary { type: postgres }
+  resource state { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [state]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a block run as the service principal holds its role's grants in the caller's tenant" against d {
+    as { id: "cleo", tenantId: "acme", role: "clerk", permissions: [] }
+    let o = api.orders.create({ title: "Desk" })
+    expect(api.orders.archive(o)).toThrow(403)
+    expect(api.sales.sweepAsCaller({ order: o.id })).toThrow(403)
+    expect(api.sales.sweepAsCause({ order: o.id })).toThrow(403)
+    expect(api.orders.getById(o).archived).toBe(false)
+    expect(api.sales.sweepAsJanitor({ order: o.id })).toBe(1)
+    expect(api.orders.getById(o).archived).toBe(true)
+  }
+}

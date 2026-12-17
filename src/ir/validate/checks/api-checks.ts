@@ -98,6 +98,7 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
       case "if":
       case "send":
       case "as-tenant":
+      case "with-user":
       case "with-org":
         break;
       default: {

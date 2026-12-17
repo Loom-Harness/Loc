@@ -50,6 +50,7 @@ export function reposNeeded(
             s.savesInElse.forEach(add);
             break;
           case "as-tenant":
+          case "with-user":
           case "with-org":
             s.savesInScope.forEach(add);
             break;
