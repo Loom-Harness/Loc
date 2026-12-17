@@ -219,7 +219,10 @@ function renderTestResetRoute(
  *  or null; `bind` claims the pending rows invited by the caller's e-mail.
  *  Under drizzle `roleOf` reads through the aggregate's own read scope — the
  *  tenant floor, which is the operating org — like every other read of the
- *  table; `bind` crosses orgs by design (an invite binds wherever it was made). */
+ *  table; `bind` crosses orgs by design (an invite binds wherever it was made),
+ *  so under mikroorm it turns the entity's tenant filter off — left on, the
+ *  filter narrows the update to the operating org and an invite made in any
+ *  other org never binds. */
 function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolean): string {
   const { aggregate: agg, bind: b } = plan;
   const ttlMs = b.ttlDays * 24 * 60 * 60 * 1000;
@@ -233,7 +236,7 @@ function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolea
       `      return (await db.fork().findOne<{ ${plan.roleField}: string }>(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null;`,
       "    },",
       "    async bind(userId, email, name) {",
-      `      await db.fork().nativeUpdate(${row}, { ${plan.statusField}: ${JSON.stringify(b.invitedValue)}, ${b.emailField}: { $ilike: email.replace(/[\\\\%_]/g, (m) => "\\\\" + m) }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} });`,
+      `      await db.fork().nativeUpdate(${row}, { ${plan.statusField}: ${JSON.stringify(b.invitedValue)}, ${b.emailField}: { $ilike: email.replace(/[\\\\%_]/g, (m) => "\\\\" + m) }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }, { filters: false });`,
       "    },",
       "  }",
     ].join("\n");
