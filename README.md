@@ -92,13 +92,13 @@ runtimes, an end-to-end test.  It ships as
 ```ddd
 system Acme {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
         status: OrderStatus
         placedAt: datetime
@@ -138,8 +138,8 @@ system Acme {
   }
 
   subdomain Catalog {
-    context Products with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Products has scaffoldHandlers {
+      aggregate Product has crudish {
         sku: string check skuIsRequired: sku.trim().length > 0
         price: Money
         derived display: string = sku
@@ -152,11 +152,11 @@ system Acme {
   resource productState { for: Products, kind: state, use: primary }
 
   // Pick the runtime: node, dotnet, python, java or elixir.  Switch any time.
-  api SalesApi with scaffoldApi(of: Sales)
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api SalesApi has scaffoldApi(of: Sales)
+  api CatalogApi has scaffoldApi(of: Catalog)
   deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: [SalesApi, CatalogApi] }
 
-  ui WebApp with scaffold(subdomains: [Sales, Catalog]) { }
+  ui WebApp has scaffold(subdomains: [Sales, Catalog]) { }
 
   // React frontend targets any backend; design pack swappable.
   deployable webApp {
@@ -349,7 +349,7 @@ What you get: syntax highlighting, hover with inferred types,
 go-to-definition (including member access), type-driven completion,
 workspace symbols (Cmd+T), a "Loom: Generate from current file"
 command, and an "Unfold macro" code action that rewrites a
-`with X(...)` clause into its expanded source in place.  See
+`has X(...)` item into its expanded source in place.  See
 [`vscode/README.md`](vscode/README.md) for details.
 
 ## Documentation

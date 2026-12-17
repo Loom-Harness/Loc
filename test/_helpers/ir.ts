@@ -126,9 +126,9 @@ export function responseRows(
  *  declared `<X>Response` records `responseRows` reads.  A source with no
  *  `system` is wrapped by `withBackendSystem`; one with a `system` gets the
  *  storage, resources and deployable spliced in before the system's closing brace. */
-export function hostSource(source: string): string {
+export function hostSource(source: string, layout = ""): string {
   const open = /^\s*system\s+[A-Z]\w*[^{]*\{/m.exec(source);
-  if (!open) return withBackendSystem(source, "node").source;
+  if (!open) return withBackendSystem(source, "node", { layout }).source;
   let depth = 1;
   let i = open.index + open[0].length;
   for (; i < source.length && depth > 0; i++) {
@@ -141,7 +141,7 @@ export function hostSource(source: string): string {
   const eventLog = /persistedAs:\s*eventLog/.test(body);
   const lower = (c: string) => c.charAt(0).toLowerCase() + c.slice(1);
   const resources = names.flatMap((c) => [
-    `  resource ${lower(c)}HostState { for: ${c}, kind: state, use: hostDb }`,
+    `  resource ${lower(c)}HostState { for: ${c}, kind: state, use: hostDb${layout ? `, ${layout}` : ""} }`,
     ...(eventLog
       ? [`  resource ${lower(c)}HostLog { for: ${c}, kind: eventLog, use: hostDb }`]
       : []),
@@ -164,10 +164,12 @@ export function hostSource(source: string): string {
   return source.slice(0, close) + splice + source.slice(close);
 }
 
-/** `buildLoomModel` over `hostSource(source)`: the model's contexts are hosted, so
- *  `responseRows` can read their declared response records. */
-export async function buildHostedModel(source: string): Promise<EnrichedLoomModel> {
-  return buildLoomModel(hostSource(source));
+/** `buildLoomModel` over `hostSource(source, layout)`: the model's contexts are hosted, so
+ *  `responseRows` can read their declared response records.  `layout` is the clause
+ *  list (`shape: { … }`, `inheritanceUsing: { … }`) the hosting `kind: state` binding
+ *  carries. */
+export async function buildHostedModel(source: string, layout = ""): Promise<EnrichedLoomModel> {
+  return buildLoomModel(hostSource(source, layout));
 }
 
 /** The walker model the Frontend Contract of `loom`'s first system builds,

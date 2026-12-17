@@ -7,13 +7,14 @@
 // `mix compile --warnings-as-errors` fails with "undefined variable
 // current_user".  Gated by elixir-vanilla-build.yml.
 system Sales {
+  roles { manager }
   user {
     id: string
     role: string
   }
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Order {
         total: int
         status: string
@@ -21,7 +22,7 @@ system Sales {
         // currentUser-gated op — its context fn takes a trailing
         // `current_user \\ nil` arg (op-level §9 / #1568).
         operation confirm() {
-          requires currentUser.role == "manager"
+          requires currentUser.role == manager
           status := "confirmed"
         }
       }
@@ -29,7 +30,7 @@ system Sales {
       // Guard references currentUser → run/run_inner thread current_user.
       workflow approveOrder transactional {
         create(orderId: Order id) {
-          requires currentUser.role == "manager"
+          requires currentUser.role == manager
           let o = Order.get(orderId)
           o.confirm()
         }
@@ -46,7 +47,7 @@ system Sales {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable phoenixApp {

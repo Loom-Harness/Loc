@@ -28,16 +28,16 @@ const isFeliz = (frontend: string): boolean => frontend === "feliz";
 const scaffoldFileSystem = (frontend: string): string => `
   system FileDemo {
     subdomain Media {
-      context Docs with scaffoldHandlers {
-        aggregate Attachment with crudish {
+      context Docs has scaffoldHandlers {
+        aggregate Attachment has crudish {
           title: string
           blob: File
           thumbnail: File?
         }
       }
     }
-    ui Web with scaffold(subdomains: [Media]) { ${isFeliz(frontend) ? "" : `framework: ${frontend} `}}
-    api DocsApi with scaffoldApi(of: Media)
+    ui Web has scaffold(subdomains: [Media]) { ${isFeliz(frontend) ? "" : `framework: ${frontend} `}}
+    api DocsApi has scaffoldApi(of: Media)
     storage primary { type: postgres }
     storage uploads { type: localDisk }
     resource docsState { for: Docs, kind: state, use: primary }
@@ -55,16 +55,16 @@ const scaffoldFileSystem = (frontend: string): string => `
 const phoenixFileSystem = (): string => `
   system FileDemo {
     subdomain Media {
-      context Docs with scaffoldHandlers {
-        aggregate Attachment with crudish {
+      context Docs has scaffoldHandlers {
+        aggregate Attachment has crudish {
           title: string
           blob: File
           thumbnail: File?
         }
       }
     }
-    ui Web with scaffold(subdomains: [Media]) { }
-    api DocsApi with scaffoldApi(of: Media)
+    ui Web has scaffold(subdomains: [Media]) { }
+    api DocsApi has scaffoldApi(of: Media)
     storage primary { type: postgres }
     storage uploads { type: localDisk }
     resource docsState { for: Docs, kind: state, use: primary }

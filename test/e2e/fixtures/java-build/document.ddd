@@ -1,7 +1,7 @@
 system DOC {
   subdomain D {
-    context Cms with scaffoldHandlers {
-      aggregate Article shape: document {
+    context Cms has scaffoldHandlers {
+      aggregate Article {
         title2: string
         viewCount: int
         contains sections: Section[]
@@ -18,9 +18,9 @@ system DOC {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
-  resource st { for: Cms, kind: state, use: primary }
+  resource st { for: Cms, kind: state, use: primary, shape: { Article: document } }
   deployable docApi {
     platform: java
     contexts: [Cms]

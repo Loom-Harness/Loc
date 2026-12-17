@@ -6,6 +6,7 @@
 // the current path, return the nodes + edges (with deterministic positions)
 // for that level. The pane wraps it with state + React Flow rendering.
 
+import { wordedCalls } from "../../../../src/language/decl-header.js";
 import type {
   Aggregate,
   AggregateMember,
@@ -1406,16 +1407,17 @@ function aggregateView(ast: Model, name: string): ViewGraph {
     .map((b) => b.key)
     .filter((k) => !k.startsWith("op:"));
   let lifecycleIndex = 0;
-  // `with auditable, tenantOwned(...)` on the aggregate header — one compact
+  // `is auditable, has tenantOwned(...)` on the aggregate header — one compact
   // node listing the capability mixins, so the members the macro layer splices
   // in aren't attributed to thin air.
-  if (agg.withClause && agg.withClause.calls.length > 0) {
+  const headerItems = wordedCalls(agg.header);
+  if (headerItems.length > 0) {
     items.push({
       id: "with:0",
       kind: "with",
-      name: "with",
+      name: "header",
       readsOf: EMPTY,
-      summary: agg.withClause.calls.map((c) => cstText(c)),
+      summary: headerItems.map((i) => `${i.word} ${cstText(i.call)}`),
     });
   }
   for (const m of agg.members as AggregateMember[]) {

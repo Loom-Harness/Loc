@@ -7,8 +7,8 @@ system BypassShop {
     filter this.tenantId == currentUser.tenantId
   }
   subdomain Sales {
-    context Catalog with scaffoldHandlers {
-      aggregate Deep with owned {
+    context Catalog has scaffoldHandlers {
+      aggregate Deep is owned {
         label: string
         filter this.label != ""
       }
@@ -24,7 +24,7 @@ system BypassShop {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Sales)
+  api CatalogApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource catState { for: Catalog, kind: state, use: primary }
   deployable api {

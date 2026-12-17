@@ -26,9 +26,9 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system X {
   subdomain S { context C {
-    aggregate Pokemon with crudish { name: string }
-    aggregate Trainer with crudish { name: string  party: Pokemon id[] }
-    aggregate Product with crudish { price: money  name: string }
+    aggregate Pokemon has crudish { name: string }
+    aggregate Trainer has crudish { name: string  party: Pokemon id[] }
+    aggregate Product has crudish { price: money  name: string }
     criterion CheaperThan(limit: money, offset: int) of Product = this.price < limit
     criterion HasPoke(p: Pokemon id) of Trainer = this.party.contains(p)
     criterion NamedWith(p: Pokemon id, n: string) of Trainer = this.party.contains(p) && this.name == n
@@ -64,7 +64,7 @@ describe("a whole value object as a criterion operand is refused", () => {
 system X {
   subdomain S { context C {
     valueObject RefId { code: string }
-    aggregate Order with crudish { ref: RefId  alt: RefId? }
+    aggregate Order has crudish { ref: RefId  alt: RefId? }
     criterion Q(r: RefId, c: string) of Order = ${body}
     queryHandler H(r: RefId, c: string): Order[] { let x = Order.all(Q(r, c)) return x }
   } }
@@ -104,7 +104,7 @@ system X {
   subdomain S { context C {
     valueObject Inner { code: string }
     valueObject Meta { inner: Inner  alt: Inner?  label: string }
-    aggregate Req with crudish { meta: Meta }
+    aggregate Req has crudish { meta: Meta }
     criterion Q(i: Inner, c: string) of Req = ${body}
     queryHandler H(i: Inner, c: string): Req[] { let x = Req.all(Q(i, c)) return x }
   } }

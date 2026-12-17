@@ -3,7 +3,7 @@
 // rather than derived by a tenancy capability.
 //
 // No corpus fixture carried this shape before.  `currentUser` appeared only in
-// GATES (`requires currentUser.role == "agent"` — read-gates, auth-simple,
+// GATES (`requires currentUser.role == agent` — read-gates, auth-simple,
 // auth-oidc, lifecycle-guard) and in DERIVED tenancy filters the enrichment
 // synthesises (tenancy-*), never inside a predicate the author wrote on a query.
 // The two are different emitter paths, and the crossing is where ELIXIR broke
@@ -52,10 +52,11 @@
 // binds the principal to null answers none.  (The `retrieval` is not a route —
 // it is consumed server-side — so its half stays with the compile tier.)
 system FieldOps {
+  roles { agent }
   user { id: guid  role: string }
   subdomain Field {
-    context Work with scaffoldHandlers, scaffoldGet(of: MineTitled) {
-      aggregate WorkOrder with crudish {
+    context Work has scaffoldHandlers, scaffoldGet(of: MineTitled) {
+      aggregate WorkOrder has crudish {
         technicianUserId: guid
         title: string
         done: bool
@@ -97,7 +98,7 @@ system FieldOps {
       }
     }
   }
-  api WorkApi with scaffoldApi(of: Field), scaffoldGetApi(of: MineTitled) {
+  api WorkApi has scaffoldApi(of: Field), scaffoldGetApi(of: MineTitled) {
     route GET "/mine_work_orders" -> Work.ListWorkOrdersMine
     route GET "/work_orders/mine_by_state/{d}" -> Work.ListWorkOrdersMineByState
     route GET "/work_orders/by_title/{t}" -> Work.ListWorkOrdersByTitle

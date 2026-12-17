@@ -306,7 +306,7 @@ export function lowerToDrizzle(
           return `sql\`\${${col}}::text ${tenantCmp.negated ? "<>" : "="} \${${tenant}}\``;
         }
       }
-      // A principal term (`currentUser.role == "agent"`) reads no column: its
+      // A principal term (`currentUser.role == agent`) reads no column: its
       // truth is fixed for the request, so it is decided in JS against the
       // principal and enters the query as a constant `sql` TRUE / FALSE.
       {

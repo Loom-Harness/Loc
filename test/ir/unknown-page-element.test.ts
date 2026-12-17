@@ -24,12 +24,12 @@ const CODE = "loom.unknown-page-element";
 const wrap = (uiBody: string) => `
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       valueObject Cost { amount: decimal  currency: string }
       aggregate Customer { name: string }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   ui Web {
     framework: react
     api C: A

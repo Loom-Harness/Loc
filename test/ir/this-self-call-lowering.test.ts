@@ -29,7 +29,7 @@ import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CTX = `
-  context Orders with scaffoldHandlers {
+  context Orders has scaffoldHandlers {
     aggregate Ticket {
       total: int
       function bump(by: int): int = by + this.total
@@ -51,7 +51,7 @@ system S {
   subdomain Sales {
     ${CTX}
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ticketState { for: Orders, kind: state, use: pg }
   deployable d {

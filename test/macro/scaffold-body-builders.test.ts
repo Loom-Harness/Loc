@@ -333,7 +333,7 @@ describe("scaffold list/detail — internal & secret fields stay off the page", 
   // scaffold enumerated them, the emitted React would reference a column the
   // client DTO never carries and fail `tsc`.  Capability mixins (`tenantOwned`,
   // `softDeletable`) inject exactly such `internal` fields, so this is the gate
-  // that keeps `with scaffold` compiling across the multi-tenant/soft-delete
+  // that keeps `has scaffold` compiling across the multi-tenant/soft-delete
   // turn.  Managed fields (`deletedAt`) ARE on the wire and must stay; the
   // `rowVersion: int token` counter is on the wire too but is transport-only, so
   // the display bodies drop it (pinned in its own describe below).

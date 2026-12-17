@@ -1,8 +1,8 @@
 
 system Blog {
   subdomain Writing {
-    context Content with scaffoldHandlers, scaffoldGet(of: ByOwner), scaffoldGet(of: Recent) {
-      aggregate Article with crudish {
+    context Content has scaffoldHandlers, scaffoldGet(of: ByOwner), scaffoldGet(of: Recent) {
+      aggregate Article has crudish {
         title: string
         owner: string
         operation publish() { title := title }
@@ -13,7 +13,7 @@ system Blog {
   }
   // Each scaffoldGetApi mounts GET /articles/<read> — a one-segment
   // static sub-path beside /articles/:id.
-  api ContentApi with scaffoldApi(of: Writing), scaffoldGetApi(of: ByOwner), scaffoldGetApi(of: Recent)
+  api ContentApi has scaffoldApi(of: Writing), scaffoldGetApi(of: ByOwner), scaffoldGetApi(of: Recent)
   storage primary { type: postgres }
   resource contentState { for: Content, kind: state, use: primary }
   deployable api {

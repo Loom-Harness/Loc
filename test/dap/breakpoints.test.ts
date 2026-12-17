@@ -21,7 +21,7 @@ const repoRoot = path.resolve(here, "..", "..");
 const DDD_SOURCE = [
   "system Demo {", // 1
   "  subdomain Sales {", // 2
-  "    context Orders with scaffoldHandlers {", // 3
+  "    context Orders has scaffoldHandlers {", // 3
   "      aggregate Order {", // 4
   "        customerName: string", // 5
   "        operation confirm() { }", // 6
@@ -437,7 +437,7 @@ describe("translateBreakpoint", () => {
 const REAL_SOURCE = `
 system SourceMapDemo {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order {
         customerName: string
         status: string
@@ -451,8 +451,8 @@ system SourceMapDemo {
 
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api SalesApi with scaffoldApi(of: Sales)
-  ui SalesUi with scaffold(subdomains: [Sales]) { }
+  api SalesApi has scaffoldApi(of: Sales)
+  ui SalesUi has scaffold(subdomains: [Sales]) { }
 
   deployable honoApi { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
 }

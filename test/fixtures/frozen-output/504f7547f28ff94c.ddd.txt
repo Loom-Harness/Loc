@@ -3,7 +3,7 @@
     subdomain D {
       context A {
         published valueObject Code { value: string }
-        aggregate Holder with crudish {
+        aggregate Holder has crudish {
           name: string
           code: Code
           derived display: string = name
@@ -17,18 +17,18 @@
           apply(e: Opened) { code := e.code }
         }
 
-        abstract aggregate Party inheritanceUsing: sharedTable {
+        abstract aggregate Party {
           label: string
           derived display: string = label
         }
-        aggregate Shipper extends Party with crudish {
+        aggregate Shipper extends Party has crudish {
           code: A.Code
         }
       }
     }
     storage primary { type: postgres }
     resource aState { for: A, kind: state, use: primary }
-    resource bState { for: B, kind: state, use: primary }
+    resource bState { for: B, kind: state, use: primary, inheritanceUsing: { Party: sharedTable } }
     resource bLog { for: B, kind: eventLog, use: primary }
     deployable api { platform: python  contexts: [A, B]  dataSources: [aState, bState, bLog]  port: 3000  serves: none }
   }

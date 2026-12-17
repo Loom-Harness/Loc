@@ -1,15 +1,15 @@
 system UF {
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       error NotFound { resource: string }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
       }
       criterion OrdersByCode(code: string) of Order = this.code == code
       criterion OrdersMaybeFirst(code: string) of Order = this.code == code
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable ufApi {

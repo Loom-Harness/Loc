@@ -70,7 +70,7 @@ function show(t: Ty | undefined): string {
 
 const SRC = `
   context Fleet {
-    aggregate Owner with crudish {
+    aggregate Owner has crudish {
       tier: string
       label: string
 
@@ -175,7 +175,7 @@ function twoPositionSrc(expr: string): { agg: string; svc: string } {
   const body = `let one = Owner.get(oid)`;
   const mk = (aggStmt: string, svcStmt: string) => `
   context Fleet {
-    aggregate Owner with crudish {
+    aggregate Owner has crudish {
       tier: string
       label: string
       operation probe(oid: Owner id) { ${body}  ${aggStmt} }

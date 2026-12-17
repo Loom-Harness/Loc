@@ -8,12 +8,18 @@
 
 import { type AstNode, AstUtils } from "langium";
 import {
+  catalogueEntry,
+  grantedPermission,
+  permissionRuntimeString,
+} from "../../language/catalogue.js";
+import {
   isPermissionsBlock,
   isSubdomain,
   isSystem,
+  type RolesBlock,
   type Subdomain,
 } from "../../language/generated/ast.js";
-import type { PermissionDeclIR } from "../types/loom-ir.js";
+import type { PermissionDeclIR, RoleDeclIR } from "../types/loom-ir.js";
 import { computePermissionClosures, type PermissionEdge } from "../util/permission-closure.js";
 
 /** The catalogue of subdomain `m`.  Multiple `permissions { … }` blocks merge. */
@@ -57,4 +63,26 @@ export function permissionByRuntime(node: AstNode, runtime: string): PermissionD
     if (hit) return hit;
   }
   return undefined;
+}
+
+/** A `roles { … }` block, lowered: each grant resolves to the runtime string of
+ *  the permission it names (a name the catalogues do not carry is left as the
+ *  `__unknown_permission__:` sentinel `loom.role-grant-unknown` reports). */
+export function lowerRoles(block: RolesBlock, _members?: unknown): RoleDeclIR[] {
+  const sys = AstUtils.getContainerOfType(block, isSystem);
+  return block.decls.map((d) => ({
+    name: d.name,
+    grants: d.grants.map((g) => {
+      const hit = grantedPermission(sys, g);
+      return hit ? permissionRuntimeString(hit.sub, hit.decl.name) : `__unknown_permission__:${g}`;
+    }),
+  }));
+}
+
+/** The wire string a bare catalogue name stands for at `node`, or undefined when
+ *  the catalogues hold no such name. */
+export function catalogueString(name: string, node: AstNode): string | undefined {
+  const e = catalogueEntry(name, node);
+  if (!e) return undefined;
+  return e.kind === "role" ? e.decl.name : permissionRuntimeString(e.sub, e.decl.name);
 }

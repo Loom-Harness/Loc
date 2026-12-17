@@ -15,14 +15,14 @@
 //     wrote (`revision`), not the one before the stamp.
 system ObserveWriteSys {
   subdomain Shop {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       error Locked { }
       valueObject Count {
         n: int
         invariant n >= 0
       }
 
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         title: string
         qty: int
         revision: int managed
@@ -60,7 +60,7 @@ system ObserveWriteSys {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi has scaffoldApi(of: Shop) {
     httpStatus Locked -> 409
   }
   storage pg { type: postgres }

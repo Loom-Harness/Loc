@@ -15,12 +15,12 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
-      aggregate Order with crudish { code: string  total: int }
+    context Orders has scaffoldHandlers, scaffoldGet(of: ByCode) {
+      aggregate Order has crudish { code: string  total: int }
       criterion ByCode(code: string) of Order = this.code == code
     }
   }
-  api A with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode)
+  api A has scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }

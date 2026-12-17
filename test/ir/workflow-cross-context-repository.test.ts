@@ -32,7 +32,7 @@ const VARIANT_A = `
 system WorkflowCrossContext {
   subdomain Core {
     context Inventory {
-      aggregate Part with crudish {
+      aggregate Part has crudish {
         stockLevel: int
         operation decrement(qty: int) {
           precondition stockLevel >= qty
@@ -41,7 +41,7 @@ system WorkflowCrossContext {
       }
     }
     context Dispatch {
-      aggregate Ticket with crudish {
+      aggregate Ticket has crudish {
         partId: Inventory.Part id
         note: string
       }
@@ -72,10 +72,10 @@ const VARIANT_B = `
 system CrossContextTest {
   subdomain Core {
     context Directory {
-      aggregate Technician with crudish { skills: string[] }
+      aggregate Technician has crudish { skills: string[] }
     }
     context Dispatch {
-      aggregate WorkOrder with crudish {
+      aggregate WorkOrder has crudish {
         status: string
         operation assign() { status := "Assigned" }
       }
@@ -103,8 +103,8 @@ const SAME_CONTEXT = `
 system SameContextTest {
   subdomain Core {
     context Dispatch {
-      aggregate Technician with crudish { skills: string[] }
-      aggregate WorkOrder with crudish {
+      aggregate Technician has crudish { skills: string[] }
+      aggregate WorkOrder has crudish {
         status: string
         operation assign() { status := "Assigned" }
       }
@@ -132,10 +132,10 @@ const IN_NAMED_CREATE = `
 system NamedCreateCrossContext {
   subdomain Core {
     context Directory {
-      aggregate Technician with crudish { skills: string[] }
+      aggregate Technician has crudish { skills: string[] }
     }
     context Dispatch {
-      aggregate WorkOrder with crudish {
+      aggregate WorkOrder has crudish {
         status: string
         operation assign() { status := "Assigned" }
       }

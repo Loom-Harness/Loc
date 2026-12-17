@@ -56,11 +56,12 @@ function sys(gate: string, frontend: string): string {
   deployable app { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)} targets: api ui: WebApp { C: api } port: 3001 auth: ui }`;
   return `
 system P {
+  roles { admin }
   user { id: guid  role: string }
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Order with crudish { customerId: string }
+  subdomain D { context C has scaffoldHandlers {
+    aggregate Order has crudish { customerId: string }
   } }
-  api Api with scaffoldApi(of: D)
+  api Api has scaffoldApi(of: D)
   ui WebApp {
     ${webFramework}
     api C: Api
@@ -136,7 +137,7 @@ describe("page `requires` gate — refused at phase ⑦, not crashed at phase �
   it("control: an in-subset gate is still accepted on every closed-table frontend", async () => {
     for (const fw of ["react", "vue", "svelte", "angular", "feliz", "flutter"]) {
       expect(
-        await errorCodes(sys(`currentUser.role == "admin"`, fw)),
+        await errorCodes(sys(`currentUser.role == admin`, fw)),
         `in-subset gate wrongly refused on ${fw}`,
       ).not.toContain(CODE);
     }

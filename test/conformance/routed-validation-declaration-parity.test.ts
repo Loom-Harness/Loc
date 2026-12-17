@@ -37,7 +37,7 @@ const FAMILIES = [...new Set(defaultBuiltInBackends().map((b) => b.manifest.fami
 const SRC = `
 system RoutedDecl {
   subdomain RS {
-    context R with scaffoldHandlers {
+    context R has scaffoldHandlers {
       aggregate Customer {
         email: string
         create(email: string) { }
@@ -69,7 +69,7 @@ system RoutedDecl {
       }
     }
   }
-  api RApi with scaffoldApi(of: RS) {
+  api RApi has scaffoldApi(of: RS) {
     route GET "/wallets/by_owner/{owner}" -> R.ListWalletsByOwner
     route GET "/wallets/by_label" -> R.ListWalletsByLabel
     route GET "/wallets/any" -> R.ListAnyWallets

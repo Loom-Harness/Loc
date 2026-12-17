@@ -15,24 +15,25 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 
 const SRC = `
 system C {
+  roles { manager clerk admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
     context Main {
-      aggregate Org with crudish { name: string }
-      aggregate Plan crossTenant with crudish { code: string }
-      aggregate Note with tenantOwned, auditable, crudish {
+      aggregate Org has crudish { name: string }
+      aggregate Plan crossTenant has crudish { code: string }
+      aggregate Note is tenantOwned, auditable has crudish {
         body: string
-        secret: string mask unless currentUser.role == "manager"
+        secret: string mask unless currentUser.role == manager
       }
-      aggregate Doc with tenantOwned, softDeletable, crudish { title: string }
-      aggregate Share with tenantOwned, crudish { doc: Doc id  grantee: string }
-      aggregate Shared with tenantOwned, crudish { title: string }
+      aggregate Doc is tenantOwned, softDeletable has crudish { title: string }
+      aggregate Share is tenantOwned has crudish { doc: Doc id  grantee: string }
+      aggregate Shared is tenantOwned has crudish { title: string }
       policy {
-        allow own on Note when currentUser.role == "clerk"
+        allow own on Note when currentUser.role == clerk
         allow on Shared as s where exists Share as x where x.grantee == currentUser.tenantId
       }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
   storage hot { type: redis }
@@ -104,7 +105,7 @@ describe("cached handler reads", () => {
         return o
       }
       queryHandler GatedNote(id: Note id): Note {
-        requires currentUser.role == "manager"
+        requires currentUser.role == manager
         let o = Note.get(id)
         return o
       }
@@ -120,8 +121,8 @@ describe("cached handler reads", () => {
     )
       .replace("__PLATFORM__", "node")
       .replace(
-        "    context Catalog with scaffoldHandlers {",
-        `    context Catalog with scaffoldHandlers {${HANDLERS}`,
+        "    context Catalog has scaffoldHandlers {",
+        `    context Catalog has scaffoldHandlers {${HANDLERS}`,
       );
     const loom = await buildLoomModel(src);
     const sys = loom.systems[0]!;

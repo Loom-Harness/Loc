@@ -14,7 +14,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Clinic {
   subdomain Care {
-    context Patients with scaffoldHandlers {
+    context Patients has scaffoldHandlers {
       aggregate Patient audited {
         fullName: string
         riskScore: int provenanced
@@ -23,10 +23,10 @@ system Clinic {
       }
     }
   }
-  api CareApi with scaffoldApi(of: Care)
+  api CareApi has scaffoldApi(of: Care)
   storage db { type: postgres }
   resource st { for: Patients, kind: state, use: db }
-  ui Web with scaffold(subdomains: [Care]) { api Care: CareApi }
+  ui Web has scaffold(subdomains: [Care]) { api Care: CareApi }
   deployable api { platform: node contexts: [Patients] dataSources: [st] serves: CareApi port: 3000 }
   deployable web { platform: web design: "shadcn@v4" targets: api ui: Web { Care: api } port: 3001 }
 }

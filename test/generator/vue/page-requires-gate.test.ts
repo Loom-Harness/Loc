@@ -10,6 +10,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SYS = (opts: { authUi: boolean; gate: string }) => `
 system Helpdesk {
+  roles { agent }
   user { id: string role: string }
   auth {
     enforcement: opt
@@ -17,13 +18,13 @@ system Helpdesk {
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
   }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish { subject: string }
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket has crudish { subject: string }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: vue
@@ -44,7 +45,7 @@ describe("vue page requires gate", () => {
     // so the unguarded page is output no user can obtain.
     await expect(
       generateSystemFiles(
-        SYS({ authUi: false, gate: 'requires currentUser.role == "agent"\n      ' }),
+        SYS({ authUi: false, gate: "requires currentUser.role == agent\n      " }),
       ),
     ).rejects.toThrow("loom.current-user-needs-auth-ui");
   });

@@ -1,14 +1,14 @@
 
 system Money {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
 
       valueObject Rate { factor: decimal  label: string }
 
       event OrderRated { order: Order id, factor: decimal, at: datetime }
 
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         lineCount: int
         total: money
@@ -55,7 +55,7 @@ system Money {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has scaffoldApi(of: Sales) {
     route GET "/orders/{orderId}/unit-factor" -> Orders.GetUnitFactor
   }
   storage pg { type: postgres }

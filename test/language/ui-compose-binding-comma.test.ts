@@ -14,10 +14,10 @@ import { parseString } from "../_helpers/parse.js";
 
 const sys = (deployableBody: string): string => `
 system S {
-  subdomain Sales { context Orders with scaffoldHandlers {
+  subdomain Sales { context Orders has scaffoldHandlers {
     aggregate Customer { name: string }
     } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   ui WebApp { api Sales: SalesApi  page X { route: "/x"  body: Text { "hi" } } }
   deployable api { platform: node, contexts: [Orders], serves: SalesApi, port: 3000 }

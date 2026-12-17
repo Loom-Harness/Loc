@@ -25,9 +25,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system Inv {
-  api A with scaffoldApi(of: D)
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Ticket with crudish {
+  api A has scaffoldApi(of: D)
+  subdomain D { context C has scaffoldHandlers {
+    aggregate Ticket has crudish {
       title: string
       code: string
       priority: int

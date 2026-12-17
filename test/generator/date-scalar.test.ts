@@ -17,8 +17,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string) => `
 system Clinic {
   subdomain Care {
-    context Clinic with scaffoldHandlers {
-      aggregate Patient with crudish {
+    context Clinic has scaffoldHandlers {
+      aggregate Patient has crudish {
         name: string
         date: date
         derived year: int = date.year()
@@ -31,7 +31,7 @@ system Clinic {
       }
     }
   }
-  api ClinicApi with scaffoldApi(of: Care)
+  api ClinicApi has scaffoldApi(of: Care)
   storage primary { type: postgres }
   resource clinicState { for: Clinic, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)} contexts: [Clinic] dataSources: [clinicState] serves: ClinicApi port: 4000 }

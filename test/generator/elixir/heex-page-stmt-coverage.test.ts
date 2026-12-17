@@ -28,11 +28,11 @@ async function landingHeex(uiBody: string, extra = ""): Promise<string> {
   const src = `
     system Demo {
       subdomain M {
-        context C with scaffoldHandlers {
+        context C has scaffoldHandlers {
           aggregate Doc { name: string  derived display: string = name }
         }
       }
-      api DemoApi with scaffoldApi(of: M)
+      api DemoApi has scaffoldApi(of: M)
       ui DemoUi {
         page Landing {
           route: "/"

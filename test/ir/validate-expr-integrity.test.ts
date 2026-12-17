@@ -33,7 +33,7 @@ import type { Model } from "../../src/language/generated/ast.js";
 
 const FIXTURE = `system Mini {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       event OrderPlaced { name: string }
       aggregate Order {
         name: string
@@ -48,7 +48,7 @@ const FIXTURE = `system Mini {
     }
     }
   }
-  api MiniApi with scaffoldApi(of: M)
+  api MiniApi has scaffoldApi(of: M)
   ui Admin {
     page Landing {
       route: "/"

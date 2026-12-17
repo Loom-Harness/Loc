@@ -33,15 +33,16 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // document-shaped and read-DENIED.  `Org` is the tenant registry.
 const system = (platform: string) => `
   system DocPolicy {
+    roles { admin }
     user { id: guid  role: string  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Thing shape: document, with crudish, tenantOwned {
+      context C has scaffoldHandlers {
+        aggregate Thing has crudish, is tenantOwned {
           label: string
           amount: int = 0
         }
-        aggregate Note shape: document, with crudish, tenantOwned {
+        aggregate Note has crudish, is tenantOwned {
           body: string
         }
         criterion Labelled(l: string) of Thing = this.label == l
@@ -53,17 +54,16 @@ const system = (platform: string) => `
           deny on Note
         }
       }
-      context R with scaffoldHandlers {
-        aggregate Org with crudish {
+      context R has scaffoldHandlers {
+        aggregate Org is tenantRegistry has crudish {
           name: string
-          implements tenantRegistry
         }
-        policy { write Org requires currentUser.role == "admin" }
+        policy { write Org requires currentUser.role == admin }
       }
     }
-    api DocApi with scaffoldApi(of: S) { route GET "/things/labelled" -> C.GetLabelled }
+    api DocApi has scaffoldApi(of: S) { route GET "/things/labelled" -> C.GetLabelled }
     storage primarySql { type: postgres }
-    resource cState { for: C, kind: state, use: primarySql }
+    resource cState { for: C, kind: state, use: primarySql, shape: { Thing: document, Note: document } }
     resource rState { for: R, kind: state, use: primarySql }
     deployable api {
       platform: ${platformSource(platform)}

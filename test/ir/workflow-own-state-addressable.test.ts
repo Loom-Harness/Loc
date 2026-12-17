@@ -34,7 +34,7 @@ const CODE = "loom.workflow-create-correlation-unsupplied";
 const sys = (body: string) => `
 system S {
   subdomain M { context C {
-    aggregate Order with crudish { sku: string }
+    aggregate Order has crudish { sku: string }
     command FileClaim { orderId: Order id, reason: string }
     event OrderShipped { orderId: Order id, at: datetime }
     channel Lifecycle { carries: OrderShipped  delivery: broadcast  retention: ephemeral }

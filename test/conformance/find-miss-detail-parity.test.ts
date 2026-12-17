@@ -42,7 +42,7 @@ function systemFor(platform: string, port: number): string {
   return `
 system S {
   subdomain M {
-    context C with scaffoldHandlers, scaffoldGet(of: ByStatus), scaffoldGet(of: Order, key: "code") {
+    context C has scaffoldHandlers, scaffoldGet(of: ByStatus), scaffoldGet(of: Order, key: "code") {
       aggregate Order {
         code: string
         status: string
@@ -51,7 +51,7 @@ system S {
       criterion ByStatus(status: string) of Order = this.status == status
     }
   }
-  api OrdersApi with scaffoldApi(of: M), scaffoldGetApi(of: ByStatus), scaffoldGetApi(of: Order, key: "code")
+  api OrdersApi has scaffoldApi(of: M), scaffoldGetApi(of: ByStatus), scaffoldGetApi(of: Order, key: "code")
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api {

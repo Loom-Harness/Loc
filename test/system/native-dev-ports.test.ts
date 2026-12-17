@@ -25,7 +25,7 @@ function model(backend: string, frontend?: { framework: string; design?: string 
   system Clinic {
     subdomain Care {
       context Scheduling {
-        aggregate Doctor with crudish {
+        aggregate Doctor has crudish {
           name: string
         }
       }
@@ -34,7 +34,7 @@ function model(backend: string, frontend?: { framework: string; design?: string 
     resource state { for: Scheduling, kind: state, use: primary }
     ${
       frontend
-        ? `ui Front with scaffold(subdomains: [Care]) {${felizHost ? "" : ` framework: ${frontend.framework}`} }`
+        ? `ui Front has scaffold(subdomains: [Care]) {${felizHost ? "" : ` framework: ${frontend.framework}`} }`
         : ""
     }
     deployable api {

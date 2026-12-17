@@ -34,13 +34,13 @@
 // rather than a literal.
 system TemporalShop {
   subdomain Billing {
-    context Invoicing with scaffoldHandlers {
+    context Invoicing has scaffoldHandlers {
       // Reified as a named predicate object on the backends that have one (a
       // JPA `Specification` on Java, a composed filter elsewhere) — the
       // temporal arithmetic has to survive that indirection intact, which is a
       // different emission path from an inline `find … where`.
       criterion OverdueAt(q: datetime) of Invoice = this.dueDate + days(30) < q
-      aggregate Invoice with crudish {
+      aggregate Invoice has crudish {
         code: string
         dueDate: datetime
         orderedAt: datetime
@@ -77,7 +77,7 @@ system TemporalShop {
       }
     }
   }
-  api BillingApi with scaffoldApi(of: Billing) {
+  api BillingApi has scaffoldApi(of: Billing) {
     route GET "/invoices/overdue_by/{q}" -> Invoicing.ListInvoicesOverdueBy
     route GET "/invoices/due_before/{q}" -> Invoicing.ListInvoicesDueBefore
     route GET "/invoices/overdue_via/{q}" -> Invoicing.ListOverdueAt

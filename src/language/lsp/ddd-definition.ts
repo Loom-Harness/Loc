@@ -12,8 +12,8 @@ import {
 } from "../generated/ast.js";
 import { envForNode, stepIntoNode, suffixType, typeOf } from "../type-system.js";
 
-/** The capability name a CST token names — the `with <name>` macro-call name or
- *  the `implements <name>` typed reference — or undefined.  Capability refs
+/** The capability name a CST token names — the `is <name>` header item or a
+ *  capability application a macro emitted — or undefined.  Capability refs
  *  resolve by name through the expander inventory, not a Langium cross-reference,
  *  so go-to-definition needs this explicit bridge. */
 function capabilityNameAt(cst: CstNode): string | undefined {

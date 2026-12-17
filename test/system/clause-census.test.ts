@@ -18,7 +18,7 @@
 //
 // WHAT IT MEASURES, precisely: the surface fixtures AUTHOR, from a raw parse —
 // not the surface the pipeline eventually sees. A macro-expanded model contains
-// far more (every `with scaffold(...)` synthesizes pages, areas and menus), and
+// far more (every `has scaffold(...)` synthesizes pages, areas and menus), and
 // that is the point: a clause reachable ONLY through expansion has no
 // hand-written witness, so the emit path a human would take is unexercised.
 //
@@ -119,7 +119,9 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   // Macro arguments of int kind. The stdlib macros in use take bools, refs and
   // one string (`crudish(updateOnly: true)`, `scaffoldGet(of: X, key: "k")`), so
   // the int arm of `MacroArgValue` has never been parsed from a fixture.
-  MacroArgInt: "no fixture passes an INT macro argument (`with m(n: 2)`)",
+  MacroArgInt: "no fixture passes an INT macro argument (`has m(n: 2)`)",
+  ImplementsDecl:
+    "the removed `implements <Cap>` member still parses so it can be refused (`loom.removed-implements`); no corpus fixture writes one",
   Repository:
     "the removed `repository` declaration still parses so it can be refused (`loom.removed-repository`); no corpus fixture writes one",
   // A storage `connection:` clause parses but no backend reads it, so every

@@ -32,7 +32,7 @@ const SYSTEM = `
 
   system Billing {
     subdomain S {
-      context Sales with scaffoldHandlers {
+      context Sales has scaffoldHandlers {
         aggregate Invoice {
           customerName: string
           net: int
@@ -41,7 +41,7 @@ const SYSTEM = `
         }
       }
     }
-    api A with scaffoldApi(of: S)
+    api A has scaffoldApi(of: S)
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
     deployable app { platform: node  contexts: [Sales]  dataSources: [st]  serves: A }

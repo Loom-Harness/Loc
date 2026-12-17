@@ -41,7 +41,7 @@ system LifecycleGuard {
   subdomain Ops {
     permissions { manage }
 
-    context Warehouse with scaffoldHandlers {
+    context Warehouse has scaffoldHandlers {
       aggregate Shipment {
         reference: string
         quantity: int = 0
@@ -203,7 +203,7 @@ system LifecycleGuard {
     expect(api.crates.getById(crate)).toThrow(404)
   }
 
-  api WarehouseApi with scaffoldApi(of: Ops)
+  api WarehouseApi has scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource warehouseState { for: Warehouse, kind: state, use: primary }
 

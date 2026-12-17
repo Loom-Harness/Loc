@@ -41,7 +41,7 @@ The classifications are:
 | 6 | Profile (username, bio, image) | `aggregate Profile` + `unique (username)`, `unique (email)` | FITS | |
 | 7 | `following` on profile/article reads (optional auth) | constant `false` on anonymous reads | WORKAROUND | Optional auth is MISSING (#28), so anonymous readers can't be personalised and signed-in readers aren't either. |
 | 8 | Follow / unfollow | `Follow` aggregate (stamped `followerSubject`, `unique (followerSubject, followee)`) + `Following`/`Unfollowing` workflows | WORKAROUND | A commandHandler may touch one aggregate type and reads count (`loom.command-handler-multi-aggregate`), so it needs a transactional workflow plus a `ProfileResponse or NoProfile` union just to return 200 with a profile. |
-| 9 | Article fields + `createdAt`/`updatedAt` | `aggregate Article with auditable` | FITS | |
+| 9 | Article fields + `createdAt`/`updatedAt` | `aggregate Article is auditable` | FITS | |
 | 10 | Unique slug from title; duplicate titles give distinct slugs; slug follows the title | `managed slug`, `stamp onCreate/onUpdate { slug := slugOf() }`, `unique (slug)` | WORKAROUND | A duplicate title now gets **409** instead of a distinct slug (errors_articles.hurl:120 "Duplicate titles are allowed"). A stamp can't read the table to pick a suffix. |
 | 11 | `tagList: string[]` | `tagList: string[]` | FITS | Stored as a column array. |
 | 12 | `favoritesCount` | `derived favoritesCount = favoritedBy.count` | FITS | |

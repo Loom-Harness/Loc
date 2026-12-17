@@ -38,18 +38,18 @@ import { parseString } from "../../_helpers/parse.js";
 const CROSSING = `
 system X {
   subdomain S {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Customer { name: string }
       criterion ByName(n: string) of Customer = name == n
     }
-    context Ops with scaffoldHandlers {
+    context Ops has scaffoldHandlers {
       aggregate Job { title: string }
       domainService Naming {
         operation isFree(r: string): bool { return Customer.find(ByName(r)) == null }
       }
     }
   }
-  api XApi with scaffoldApi(of: S)
+  api XApi has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   resource st2 { for: Sales, kind: state, use: pg }

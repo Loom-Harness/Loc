@@ -30,6 +30,7 @@ function mergeLines(items: OrderLine[]): OrderLine[] =
   })
 
 system EShop {
+  roles { admin }
   user {
     id: string
     name: string
@@ -48,18 +49,18 @@ system EShop {
 
   // ═════════════════════════════ Catalog ═════════════════════════════
   subdomain Products {
-    context Catalog with scaffoldHandlers {
-      policy CatalogAdmin(): bool = currentUser.role == "admin"
-      aggregate CatalogBrand with crudish(requires: CatalogAdmin) {
+    context Catalog has scaffoldHandlers {
+      policy CatalogAdmin(): bool = currentUser.role == admin
+      aggregate CatalogBrand has crudish(requires: CatalogAdmin) {
         brand: string check brandIsRequired: brand.trim().length > 0
         derived display: string = brand
       }
-      aggregate CatalogType with crudish(requires: CatalogAdmin) {
+      aggregate CatalogType has crudish(requires: CatalogAdmin) {
         type: string check typeIsRequired: type.trim().length > 0
         derived display: string = type
       }
 
-      aggregate CatalogItem with auditable, versioned {
+      aggregate CatalogItem is auditable, versioned {
         name: string check nameIsRequired: name.trim().length > 0
         description: string?
         price: money check priceNotNegative: price >= 0
@@ -76,14 +77,14 @@ system EShop {
         create(name: string, description: string?, price: money,
                catalogType: CatalogType id, catalogBrand: CatalogBrand id,
                availableStock: int, restockThreshold: int, maxStockThreshold: int) {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
         }
 
         // A changed price is announced; the event commits with the row.
         operation update(name: string, description: string?, price: money,
                          catalogType: CatalogType id, catalogBrand: CatalogBrand id,
                          availableStock: int, restockThreshold: int, maxStockThreshold: int) {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           if this.price != price {
             emit ProductPriceChanged { productId: id, newPrice: price, oldPrice: this.price }
           }
@@ -98,7 +99,7 @@ system EShop {
         }
 
         operation removeStock(quantityDesired: int): int {
-          requires currentUser.isSystem || currentUser.role == "admin"
+          requires currentUser.isSystem || currentUser.role == admin
           precondition notSoldOut: availableStock > 0
           precondition desiredPositive: quantityDesired > 0
           let removed = quantityDesired.min(availableStock)
@@ -107,7 +108,7 @@ system EShop {
         }
 
         operation addStock(quantity: int): int {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           precondition quantityPositive: quantity > 0
           let original = availableStock
           availableStock := (availableStock + quantity).min(maxStockThreshold)
@@ -115,7 +116,7 @@ system EShop {
           return availableStock - original
         }
 
-        destroy { requires currentUser.role == "admin" }
+        destroy { requires currentUser.role == admin }
       }
 
 
@@ -177,7 +178,7 @@ system EShop {
   subdomain Sales {
     sensitivity { cred }
 
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       published enum OrderStatus { Submitted, AwaitingValidation, StockConfirmed, Paid, Shipped, Cancelled }
 
       valueobject Address {
@@ -213,7 +214,7 @@ system EShop {
         }
       }
 
-      aggregate Order with auditable, versioned {
+      aggregate Order is auditable, versioned {
         orderDate: datetime immutable
         address: Address immutable
         buyerIdentity: string immutable
@@ -287,13 +288,13 @@ system EShop {
           emit OrderPaid { orderId: id, buyerIdentity: buyerIdentity, items: stockItems() }
         }
         operation setShippedStatus() when orderStatus == Paid {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           orderStatus := Shipped
           description := "The order was shipped."
           emit OrderShipped { orderId: id, buyerIdentity: buyerIdentity }
         }
         operation setCancelledStatus() when orderStatus != Paid && orderStatus != Shipped && orderStatus != Cancelled {
-          requires currentUser.isSystem || currentUser.id == buyerIdentity || currentUser.role == "admin"
+          requires currentUser.isSystem || currentUser.id == buyerIdentity || currentUser.role == admin
           orderStatus := Cancelled
           description := "The order was cancelled."
           emit OrderCancelled { orderId: id, buyerIdentity: buyerIdentity }
@@ -411,7 +412,7 @@ system EShop {
     }
 
     // The payment simulator: a context of the ordering deployable.
-    context Payment with scaffoldHandlers {
+    context Payment has scaffoldHandlers {
       published event OrderPaymentSucceeded { orderId: Ordering.Order id }
       published event OrderPaymentFailed { orderId: Ordering.Order id }
       command ProcessPayment { orderId: Ordering.Order id }
@@ -422,8 +423,8 @@ system EShop {
     }
 
     // The basket: one row per signed-in user, cleared when an order starts.
-    context Basket with scaffoldHandlers {
-      aggregate CustomerBasket with versioned {
+    context Basket has scaffoldHandlers {
+      aggregate CustomerBasket is versioned {
         buyerId: string immutable
         unique (buyerId)
         contains items: BasketItem[]
@@ -467,7 +468,7 @@ system EShop {
   // ═════════════════════════════ Webhooks ═════════════════════════════
   subdomain Integrations {
     sensitivity { cred }
-    context Webhooks with scaffoldHandlers {
+    context Webhooks has scaffoldHandlers {
       enum WebhookType { CatalogItemPriceChange, OrderShipped, OrderPaid }
       aggregate WebhookSubscription {
         type: WebhookType
@@ -509,20 +510,20 @@ system EShop {
   }
 
   // ═════════════════════════════ Infrastructure ═════════════════════════════
-  api CatalogApi with scaffoldApi(of: Products) {
+  api CatalogApi has scaffoldApi(of: Products) {
     route GET "/items/by/name" -> Catalog.GetItemsByName
     route GET "/items/type/{type}/brand/{brand}" -> Catalog.GetItemsByBrandAndType
     route GET "/items/type/all/brand/{brand}" -> Catalog.GetItemsByBrand
     route GET "/items/withsemanticrelevance" -> Catalog.GetItemsBySemanticRelevance
   }
-  api OrderingApi with scaffoldApi(of: Sales) {
+  api OrderingApi has scaffoldApi(of: Sales) {
     route POST "/orders/checkout" send Ordering.PlaceOrderRequest { requestId: header "x-requestid" }
     route GET "/orders/mine" -> Ordering.GetMyOrders
     route POST "/orders/draft" -> Ordering.CreateOrderDraft
     route GET "/basket" -> Basket.GetBasket
     route PUT "/basket" -> Basket.UpdateBasket
   }
-  api WebhooksApi with scaffoldApi(of: Integrations) {
+  api WebhooksApi has scaffoldApi(of: Integrations) {
     route GET "/webhooks" -> Webhooks.ListSubscriptions
     route POST "/webhooks" send Webhooks.Subscribe
   }
@@ -547,7 +548,7 @@ system EShop {
   deployable ordering { platform: node contexts: [Ordering, Payment, Basket] dataSources: [orderingState, basketState] channels: [orderingBus, catalogBus] serves: OrderingApi auth: required port: 5102 }
   deployable webhooks { platform: node contexts: [Webhooks] dataSources: [webhooksState] channels: [orderingBus, catalogBus] serves: WebhooksApi auth: required port: 5105 }
 
-  ui CatalogAdmin with scaffold(subdomains: [Products]) {
+  ui CatalogAdmin has scaffold(subdomains: [Products]) {
     api Catalog: CatalogApi
   }
   deployable webapp { platform: web design: shadcn targets: catalog ui: CatalogAdmin { Catalog: catalog } port: 5100 }

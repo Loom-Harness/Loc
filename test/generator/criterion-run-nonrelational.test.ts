@@ -15,11 +15,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system Shelf {
   subdomain S {
-    context Store with scaffoldHandlers {
-      aggregate Doc shape: document with crudish(updateOnly: true), softDeletable, softDelete {
+    context Store has scaffoldHandlers {
+      aggregate Doc is softDeletable has crudish(updateOnly: true), softDelete {
         label: string
       }
-      aggregate Emb shape: embedded with crudish {
+      aggregate Emb has crudish {
         label: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -35,7 +35,7 @@ system Shelf {
         return r
       }
     }
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       event Opened { entry: Entry id, label: string }
       aggregate Entry persistedAs: eventLog {
         label: string
@@ -49,9 +49,9 @@ system Shelf {
       }
     }
   }
-  api ShelfApi with scaffoldApi(of: S)
+  api ShelfApi has scaffoldApi(of: S)
   storage pg { type: postgres }
-  resource st { for: Store, kind: state, use: pg }
+  resource st { for: Store, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }
   resource ev { for: Ledger, kind: eventLog, use: pg }
   deployable d { platform: ${platformSource(platform)} contexts: [Store, Ledger] dataSources: [st, ev] serves: ShelfApi port: 4000 }
 }
@@ -97,7 +97,10 @@ describe("criterion reads on document, embedded and event-log repositories", () 
     // Elixir refuses `shape: document` with `softDeletable` (loom.target-unsupported),
     // so its leg reads the document aggregate without the capability.
     const files = await generateSystemFiles(
-      src("elixir").replace(", softDeletable, softDelete {", " {"),
+      src("elixir").replace(
+        "is softDeletable has crudish(updateOnly: true), softDelete {",
+        "has crudish(updateOnly: true) {",
+      ),
     );
     for (const { agg, crit } of AGGS) {
       const ret = `find_all_by_${snake(crit)}`;

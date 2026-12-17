@@ -51,20 +51,20 @@ const PACK = process.env.LOOM_ANGULAR_E2E_PACK ?? "angularMaterial@v1";
 const SOURCE = `
   system Shop {
     subdomain Sales {
-      context Orders with scaffoldHandlers {
-        aggregate Customer with crudish {
+      context Orders has scaffoldHandlers {
+        aggregate Customer has crudish {
           name: string
           email: string
         }
-        aggregate Order with crudish {
+        aggregate Order has crudish {
           total: int
         }
       }
     }
-    ui WebApp with scaffold(subdomains: [Sales]) { framework: angular }
+    ui WebApp has scaffold(subdomains: [Sales]) { framework: angular }
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
     deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
   }

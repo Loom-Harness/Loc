@@ -40,15 +40,15 @@ function fileEndingWith(files: Map<string, string>, suffix: string): string {
 function systemWith(body: string): string {
   return `system Ports {
   subdomain Harbour {
-    context Docking with scaffoldHandlers {
+    context Docking has scaffoldHandlers {
       aggregate Ship { name: string }
       valueObject Berth {
         ${body}
       }
-      aggregate Dock with crudish { name: string  berth: Berth }
+      aggregate Dock has crudish { name: string  berth: Berth }
     }
   }
-  api DockingApi with scaffoldApi(of: Harbour)
+  api DockingApi has scaffoldApi(of: Harbour)
   storage primary { type: postgres }
   resource dockingState { for: Docking, kind: state, use: primary }
   deployable d {
@@ -109,15 +109,15 @@ describe("a value object holding a cross-aggregate reference imports its id type
     const src = fileEndingWith(
       await generateSystemFiles(`system Fees {
   subdomain Billing {
-    context Billing with scaffoldHandlers {
+    context Billing has scaffoldHandlers {
       valueObject Fee {
         rate: int
         invariant money(rate) > money("5.00")
       }
-      aggregate Bill with crudish { name: string  fee: Fee }
+      aggregate Bill has crudish { name: string  fee: Fee }
     }
   }
-  api BillingApi with scaffoldApi(of: Billing)
+  api BillingApi has scaffoldApi(of: Billing)
   storage primary { type: postgres }
   resource billingState { for: Billing, kind: state, use: primary }
   deployable d {

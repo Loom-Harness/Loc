@@ -1,9 +1,9 @@
 
 system PG {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       enum Grade { A, B }
-      aggregate Widget with crudish {
+      aggregate Widget has crudish {
         grade: Grade
       }
       criterion ByGrade(grade: Grade) of Widget = this.grade == grade
@@ -13,7 +13,7 @@ system PG {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable dj { platform: java, contexts: [C], dataSources: [st], serves: A, port: 4000 }

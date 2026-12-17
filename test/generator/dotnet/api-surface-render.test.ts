@@ -32,21 +32,22 @@ import { buildLoomModel } from "../../_helpers/ir.js";
  *  a `requires`-gated ABSENCE-union find. */
 const SOURCE = `
 system P {
+  roles { admin }
   subdomain D {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
       criterion OrdersByCode(code: string) of Order = this.code == code
-      policy { read Order requires currentUser.role == "admin" }
+      policy { read Order requires currentUser.role == admin }
     }
   }
   user { id: string  role: string }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  api DApi with scaffoldApi(of: D)
+  api DApi has scaffoldApi(of: D)
   deployable d {
     platform: dotnet
     contexts: [Orders]

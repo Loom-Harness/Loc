@@ -47,14 +47,14 @@ function systemFor(platform: string, port: number): string {
   return `
 system FS {
   subdomain D {
-    context Docs with scaffoldHandlers {
-      aggregate Attachment with crudish {
+    context Docs has scaffoldHandlers {
+      aggregate Attachment has crudish {
         title: string
         doc: File?
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   storage uploads { type: localDisk }
   resource docsState { for: Docs, kind: state, use: primary }
@@ -198,8 +198,8 @@ describe("M-T6.39 — an absent /files object answers the service's one 404 enve
   // existing but the route no longer reaching it.
   const overridden = (platform: string, port: number) =>
     systemFor(platform, port).replace(
-      "  api A with scaffoldApi(of: D)",
-      "  api A with scaffoldApi(of: D) { httpStatus NotFound -> 410 }",
+      "  api A has scaffoldApi(of: D)",
+      "  api A has scaffoldApi(of: D) { httpStatus NotFound -> 410 }",
     );
 
   it("an httpStatus NotFound override retargets the files 404 too — dotnet + elixir", async () => {

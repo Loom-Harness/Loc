@@ -1,10 +1,11 @@
 
 system QpSys {
+  roles { clerk }
   user { id: guid  role: string }
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         placedAt: datetime
         total: money
@@ -32,7 +33,7 @@ system QpSys {
         select day = o.placedAt.startOfDay(), orders = count(), revenue = sum(o.total)
       }
 
-      projection OpenOrders requires currentUser.role == "clerk" {
+      projection OpenOrders requires currentUser.role == clerk {
         code: string
         from Order as o
         where o.status == OrderStatus.Confirmed
@@ -40,7 +41,7 @@ system QpSys {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {

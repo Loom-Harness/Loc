@@ -1,3 +1,4 @@
+// D-DECL-HEADER: the `with` header and `implements` are removed forms.
 import { describe, expect, it } from "vitest";
 import type { LspDiagnostic as Diagnostic } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/parse.js";

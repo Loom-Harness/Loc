@@ -18,16 +18,17 @@ import { parseString } from "../_helpers/parse.js";
 
 const src = (policy: string) => `
 system Sys {
+  roles { agent }
   user { id: string role: string }
   subdomain S {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket audited with crudish { subject: string open: bool }
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket audited has crudish { subject: string open: bool }
       ${policy}
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api Api with scaffoldApi(of: S)
+  api Api has scaffoldApi(of: S)
   deployable api { platform: node contexts: [Tickets] serves: Api dataSources: [st] port: 8080 auth: required }
 }
 `;
@@ -41,7 +42,7 @@ async function diagnose(source: string): Promise<LoomDiagnostic[]> {
   return validateLoomModel(await enriched(source));
 }
 
-const GATE = 'policy { read Ticket requires currentUser.role == "agent" }';
+const GATE = "policy { read Ticket requires currentUser.role == agent }";
 
 describe("policy read gate — lowering and enrichment", () => {
   it("lowers the rule onto the context", async () => {

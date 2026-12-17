@@ -134,7 +134,7 @@ function genShallowModel(seed: number): string {
       fields.push({ name: `${target.toLowerCase()}Id`, type: `${target} id` });
     }
 
-    const crudish = r() < 0.6 ? " with crudish" : "";
+    const crudish = r() < 0.6 ? " has crudish" : "";
     const decls = fields.map((f) => `        ${f.name}: ${f.type}`).join("\n");
 
     // A hand-written create when `crudish` did not supply one.
@@ -195,11 +195,11 @@ function genShallowModel(seed: number): string {
   }
   return `system Fuzz${seed} {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
 ${enumDecl}${parts.join("\n")}
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: __PLATFORM__ contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -423,7 +423,7 @@ function emitAgg(agg: AggSpec): string {
     })
     .join("");
   return (
-    `      aggregate ${agg.name}${agg.crudish ? " with crudish" : ""} {\n` +
+    `      aggregate ${agg.name}${agg.crudish ? " has crudish" : ""} {\n` +
     `${decls}${derived}${invariant}${part}${create}${op}\n      }\n` +
     reads
   );
@@ -518,11 +518,11 @@ export function emitModel(spec: ModelSpec): string {
   ].filter((s) => s !== "");
   return `system Fuzz${spec.seed} {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
 ${decls.join("\n")}
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable ${spec.deployName} { platform: __PLATFORM__ contexts: [C] dataSources: [st] serves: A port: 4000 }
