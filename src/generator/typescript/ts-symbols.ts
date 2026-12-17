@@ -14,10 +14,13 @@
 
 import { ref } from "../_imports/symbol.js";
 import { refType, tsDefault, tsNamed, tsNamespace } from "../_imports/ts.js";
-import { authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
+import { authModule, barrel, NODE_MODULES, obsModule, schedulerModule } from "./layout.js";
 
 const TS_SYM = {
   PgBoss: tsNamed("pg-boss", "PgBoss"),
+  CronBoss: tsNamed(schedulerModule("cron-boss"), "CronBoss"),
+  createInProcessCronBoss: tsNamed(schedulerModule("cron-boss"), "createInProcessCronBoss"),
+  createIntervalTick: tsNamed(schedulerModule("interval-tick"), "createIntervalTick"),
   CronExpressionParser: tsNamed("cron-parser", "CronExpressionParser"),
   Ids: tsNamespace(barrel("ids"), "Ids"),
   AuditEntry: tsNamed(NODE_MODULES.entityHistory, "AuditEntry"),

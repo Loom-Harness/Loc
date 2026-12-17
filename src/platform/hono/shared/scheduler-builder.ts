@@ -26,7 +26,7 @@
 
 import { tsImportSlot } from "../../../generator/_imports/ts.js";
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
-import { barrel, obsModule, schedulerModule } from "../../../generator/typescript/layout.js";
+import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { EventIR, FieldIR, TimerSourceIR } from "../../../ir/types/loom-ir.js";
@@ -258,9 +258,9 @@ function cronBlock(
     '  // `infra: "in-process"` swaps in the in-memory stand-in: pg-boss',
     "  // opens its own Postgres connection, which a host without one (the browser",
     "  // playground's PGlite) cannot give it.",
-    "  const boss: CronBoss =",
+    `  const boss: ${TT.CronBoss} =`,
     '    opts.infra === "in-process"',
-    "      ? createInProcessCronBoss()",
+    `      ? ${T.createInProcessCronBoss}()`,
     `      : new ${T.PgBoss}({ connectionString: process.env.MIGRATOR_DATABASE_URL ?? process.env.DATABASE_URL });`,
     '  boss.on("error", (err) =>',
     '    baseLogger.error({ event: "timer_emit_failed", timer: "(pg-boss)",',
@@ -318,7 +318,7 @@ function intervalBlock(
     "    claimSql: string,",
     "    build: () => Events.DomainEvent,",
     "  ) =>",
-    "    createIntervalTick(",
+    `    ${T.createIntervalTick}(`,
     "      name,",
     "      async () => {",
     ...store.claim("        "),
@@ -364,12 +364,6 @@ export function renderTimerScheduler(
     `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     ...store.imports.filter((i) => i.includes(barrel("schema"))),
     `import { baseLogger } from "${obsModule("log")}";`,
-    cron.length > 0
-      ? `import { createInProcessCronBoss, type CronBoss } from "${schedulerModule("cron-boss")}";`
-      : false,
-    interval.length > 0
-      ? `import { createIntervalTick } from "${schedulerModule("interval-tick")}";`
-      : false,
     "",
     "// Starts every owned timer.  Async: pg-boss boot is async, and the returned",
     "// disposer awaits a clean pg-boss shutdown.",
