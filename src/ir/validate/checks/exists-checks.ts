@@ -29,7 +29,6 @@
 // other position.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { factsFor } from "../../../platform/metadata.js";
 import { sharesStorage } from "../../plan/gathered-read.js";
 import type {
   AggregateIR,
@@ -40,7 +39,7 @@ import type {
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { inAppExists } from "../../util/in-app-exists.js";
-import { forEachModelExpr } from "../../util/model-exprs.js";
+import { forEachContextExpr, forEachModelExpr } from "../../util/model-exprs.js";
 import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -121,9 +120,9 @@ export function validateExistsQuantifiers(loom: EnrichedLoomModel, diags: LoomDi
 
 /** The aggregate an `exists` in `ctx` may quantify from another context: one
  *  declared in a context that every deployable hosting `ctx` also hosts, on
- *  the same storage, so the subquery reads one database.  Only a live target
- *  on its relational persistence renders it (`foreignAggregate`); a frozen or
- *  MikroORM host keeps the quantifier inside its own context. */
+ *  the same storage, so the subquery reads one database.  A MikroORM host keeps
+ *  the quantifier inside its own context; a frozen host refuses it through the
+ *  freeze (`expr:existsCrossContext@query`). */
 function foreignLookup(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
@@ -139,13 +138,25 @@ function foreignLookup(
       hosts.length > 0 &&
       hosts.every(
         (d) =>
-          factsFor(d.platform)?.frozen === false &&
           d.persistence !== "mikroorm" &&
           d.contextNames.includes(owner.name) &&
           sharesStorage(d, sys, ctx.name, owner.name) === true,
       );
     return reached ? owner.aggregates.find((a) => a.name === name) : undefined;
   };
+}
+
+/** The `exists` nodes in `ctx` that quantify an aggregate `ctx` does not
+ *  declare. */
+export function foreignExists(ctx: BoundedContextIR): ExistsIR[] {
+  const own = new Set(ctx.aggregates.map((a) => a.name));
+  const out: ExistsIR[] = [];
+  forEachContextExpr(ctx, ({ expr }) => {
+    walkExprDeep(expr, (x) => {
+      if (x.kind === "exists" && !own.has(x.aggregate) && !out.includes(x)) out.push(x);
+    });
+  });
+  return out;
 }
 
 /** Every operation call, in a command handler or a workflow body, whose

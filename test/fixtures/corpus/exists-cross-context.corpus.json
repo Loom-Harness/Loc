@@ -9,5 +9,42 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "apiCaller": {
+    "//": "The fixture's subject is the create gate and the criterion read across contexts; the registry's routes and Pass's own reads and update are driven elsewhere.",
+    "uncalled": {
+      "createOrg": "tenantRegistryRow",
+      "getOrgById": "tenantRegistryRow",
+      "destroyOrg": "tenantRegistryRow",
+      "updateOrg": "tenantRegistryRow",
+      "allOrg": "tenantRegistryRow",
+      "route:DELETE /api/passes/{id}": "destroy",
+      "route:GET /api/docs/{id}": "getById",
+      "route:GET /api/docs": "autoFindAll",
+      "route:GET /api/passes": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-context reads staying inside the other org's floor is the e2e body itself.",
+    "create POST /api/docs": "sharedTenancyIdentity",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/passes": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/passes/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/passes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/docs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/docs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/docs/passed": "sharedTenancyIdentity",
+    "explicitHandler GET /api/passes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/passes": "sharedTenancyIdentity",
+    "explicitHandler POST /api/passes/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/docs": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/passes": "sharedTenancyIdentity",
+    "getById GET /api/docs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/passes/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/passes/{id}/update": "sharedTenancyIdentity"
+  }
 }

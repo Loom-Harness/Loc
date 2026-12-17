@@ -43,7 +43,7 @@ system ExistsCrossContext {
     }
   }
   api CoreApi with scaffoldApi(of: Core) {
-    route GET "/passed-docs" -> Docs.PassedDocs
+    route GET "/docs/passed" -> Docs.PassedDocs
   }
   storage primary { type: postgres }
   resource deskState { for: Desk, kind: state, use: primary }
@@ -63,7 +63,9 @@ system ExistsCrossContext {
     api.passes.create({ holder: "dan", topic: "Q4", open: true })
 
     as { id: "ann", tenantId: "acme", role: "clerk" }
-    api.passes.create({ holder: "ann", topic: "Q3", open: true })
+    let q3 = api.passes.create({ holder: "ann", topic: "Q3", open: true })
+    expect(api.desk.getPassById({ id: q3.id }).holder).toBe("ann")
+    api.desk.updatePass({ id: q3.id, holder: "ann", topic: "Q3", open: true })
     api.passes.create({ holder: "bob", topic: "Q4", open: false })
 
     // The create gate: ann holds an open pass, bob's is closed, and dan's
