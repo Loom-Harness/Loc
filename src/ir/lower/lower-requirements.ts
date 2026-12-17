@@ -171,6 +171,8 @@ const CODE_REF_KIND: Record<Targetable["$type"], CodeRefKind> = {
   Criterion: "criterion",
   DomainService: "domainService",
   DomainServiceOperation: "domainServiceOperation",
+  PortDecl: "port",
+  PortOperation: "portOperation",
   Channel: "channel",
   ChannelSource: "channelSource",
   Storage: "storage",

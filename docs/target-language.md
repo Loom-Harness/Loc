@@ -289,7 +289,7 @@ The delivery core runs on node before `version 1`.
 
 - A read inside a workflow body sees the rows as the body has already changed them.
 - In the block's single write a newly created aggregate is written before any row that references it.
-- The `loom.effect-in-transaction` hint fires for an outside call inside a command handler, a query handler, a `transactional` workflow or an `on` body; it is never an error, and reads are never flagged. A port `read` is a read and a port `effect` an effect; an api resource `get` is a read and every other verb an effect.
+- The `loom.effect-in-transaction` hint fires for an outside call inside a command handler, a `transactional` workflow or an `on` body; it is never an error, and reads are never flagged. A port `read` is a read and a port `effect` an effect; an api resource `get` is a read and every other verb an effect.
 - A frozen backend commits each `send` of a workflow block on its own, a listed known difference.
 - A workflow's instance key is the pair (org, key).
 - A workflow instance carries the starter's operating org, or the starting event's org. An instance started by an org-less event has no org, and a gate on it reads token permissions only (section 8). Instances are read through the tenant floor plus the workflow's header gate; a workflow has no policy levels of its own.
@@ -651,6 +651,9 @@ What the wrapper cannot enforce is documented only: a hand-written body that fil
 - An operation's `extern` is for in-aggregate logic Loom cannot express; a body that needs an outside call uses a port.
 - Unit tests of hand-written code build a fake context by hand; the reference gives one worked example per backend.
 - Only own-context records, enums, ids and `bytes` cross a port; an aggregate does not.
+- A port operation is `read` (no outside effect) or `effect`, and answers `T`, `T?`, `T or E` or nothing; only an `or E` must be matched (`loom.unhandled-result`). `read` and `effect` are not keywords: any other word there is `loom.port-op-kind`.
+- A port is called only from a command handler, a query handler or a workflow block, where its adapter is in scope (`loom.port-call-placement`); a body names only its own context's ports. A stored row (an aggregate, entity part, workflow instance or projection) never crosses a port (`loom.port-type-not-allowed`).
+- Whether a call reaches outside the system, and whether it is a read or an effect, is one plan fact over resource verbs, typed api calls and port operations (`outsideCallClass`, `src/ir/plan/ports.ts`); the effect-in-query error, the effect-in-transaction hint and the effect key read it.
 - A port or adapter failure the operation does not declare answers 502 `problem.upstream-failed`, like a failing resource call.
 - A resource call has one 10-second timeout. Only repeat-safe object-store calls (get or put of one key, delete, list) are retried automatically; `api` POSTs, queues and mail never are.
 - `port Payments { … }` declares a port; `port: 3000` on a deployable is a different position and does not clash.

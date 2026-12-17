@@ -75,6 +75,7 @@ import {
   isObjectLit,
   isOperation,
   isPayloadDecl,
+  isPortDecl,
   isProjection,
   isProperty,
   isQueryHandler,
@@ -137,6 +138,7 @@ import type {
   LoadSegmentIR,
   PayloadIR,
   PermissionDeclIR,
+  PortIR,
   ProjectionIR,
   QueryHandlerIR,
   RawLoomModel,
@@ -211,6 +213,7 @@ import {
 } from "./lower-members.js";
 import { subdomainPermissions } from "./lower-permissions.js";
 import { lowerPolicyRules } from "./lower-policy.js";
+import { lowerPort } from "./lower-port.js";
 import { lowerProjection } from "./lower-projection.js";
 import { lowerRequirement, lowerSolution, lowerTestCase } from "./lower-requirements.js";
 import { lowerStatement } from "./lower-stmt.js";
@@ -1465,6 +1468,7 @@ function lowerContext(
   const queryHandlers: QueryHandlerIR[] = [];
   const criteria: CriterionIR[] = [];
   const domainServices: DomainServiceIR[] = [];
+  const ports: PortIR[] = [];
   const channels: ChannelIR[] = [];
   const projections: ProjectionIR[] = [];
   const retrievals: RetrievalIR[] = [];
@@ -1490,6 +1494,7 @@ function lowerContext(
       );
     } else if (isRepository(m)) repositories.push(lowerRepository(m));
     else if (isDomainService(m)) domainServices.push(lowerDomainService(m, env));
+    else if (isPortDecl(m)) ports.push(lowerPort(m, env));
     else if (isCriterion(m)) criteria.push(lowerCriterion(m, env));
     else if (isChannel(m)) channels.push(lowerChannel(m));
     else if (isProjection(m)) projections.push(lowerProjection(m, env));
@@ -1550,6 +1555,7 @@ function lowerContext(
     queryHandlers,
     criteria,
     domainServices,
+    ports,
     channels,
     projections,
     retrievals,

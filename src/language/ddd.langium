@@ -1071,7 +1071,7 @@ type Targetable =
   | EventDecl | PayloadDecl | Repository | Retrieval | Create | Destroy | Operation
   | Property | Containment | DerivedProp | Invariant | PreconditionStmt | FunctionDecl
   | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
-  | DomainService | DomainServiceOperation | Channel | ChannelSource | Storage | Resource
+  | DomainService | DomainServiceOperation | PortDecl | PortOperation | Channel | ChannelSource | Storage | Resource
   | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl | StepStmt
   | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction | Layout
   | LayoutNamedSlot | Capability | UserField;
@@ -1093,7 +1093,7 @@ ContextName returns string:
 
 ContextMember:
     EnumDecl | ValueObject | Aggregate | EventDecl | PayloadDecl | Repository | Workflow
-    | Seed | Criterion | Retrieval | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | ImplementsDecl | Channel | DomainService
+    | Seed | Criterion | Retrieval | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | ImplementsDecl | Channel | DomainService | PortDecl
     | Projection | PolicyDecl | CommandHandler | QueryHandler
     // A unit `test` hoisted out of its aggregate, sitting beside it in the
     // context.  Requires a `for <Aggregate>` head naming its home.
@@ -2020,6 +2020,27 @@ DomainService:
         // Phase 2); each keeps its own typed list.
         (operations+=DomainServiceOperation | tests+=TestBlock)*
     '}';
+
+// A port: an outside system a context reaches through a hand-written adapter
+// (target-language.md §10).  Each operation is a `read` (no outside effect)
+// or an `effect`; it has no body.  A body calls it with the port as receiver
+// (`PaymentGateway.charge(token: t, amount: a)`), lowered to a Call with
+// `callKind: "port-op"`.  `port: 3000` on a deployable is a different
+// position: `port` opens a context member only here.
+//
+//   port PaymentGateway {
+//     effect charge(token: string, amount: money): ChargeRef or CardDeclined
+//     read   verify(payload: string, signature: string): bool
+//   }
+PortDecl:
+    'port' name=ID '{' operations+=PortOperation* '}';
+
+// The kind is a plain identifier, not a keyword, so `read` and `effect` stay
+// free as names everywhere else; a kind other than `read` or `effect` is
+// `loom.port-op-kind`.
+PortOperation:
+    kind=ID name=(ID | 'write' | 'exists' | 'bytes' | 'unchecked') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    (':' returnType=TypeRef)?;
 
 // Statement body ONLY (no `= Expression` shorthand — deferred).
 // Reuses the existing `Parameter` / `TypeRef` / `Statement` rules; the

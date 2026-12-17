@@ -4,8 +4,8 @@
 //
 //   - `currentUser` inside a `match` arm — `exprUsesCurrentUser` (loom-ir.ts)
 //     used to skip `match` arms entirely, so the auth param was never threaded.
-//   - a `repo-read` inside a `match` arm — the domain-service read-port walker
-//     (`domain-service-read-ports.ts`) missed `match`/`convert`/`list`, so the
+//   - a `repo-read` inside a `match` arm — the domain-service read-repo walker
+//     (`domain-service-read-repos.ts`) missed `match`/`convert`/`list`, so the
 //     port never materialised and the emitted call referenced a nonexistent
 //     handle.
 //   - a `files.put` nested in a `for-each` body — `deriveNeeds`
@@ -18,7 +18,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR, TypeIR } from "../../src/ir/types/loom-ir.js";
 import { allContexts, exprUsesCurrentUser } from "../../src/ir/types/loom-ir.js";
-import { readPortsForOperation } from "../../src/ir/util/domain-service-read-ports.js";
+import { readReposForOperation } from "../../src/ir/util/domain-service-read-repos.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -68,7 +68,7 @@ describe("shared walker migration — currentUser inside a match arm", () => {
 });
 
 describe("shared walker migration — repo-read inside a match arm", () => {
-  it("derives a read-port for a `repo-read` nested in a match arm", async () => {
+  it("derives a read-repo for a `repo-read` nested in a match arm", async () => {
     const loom = await buildLoomModel(`
       context Banking {
         aggregate Account {
@@ -88,9 +88,9 @@ describe("shared walker migration — repo-read inside a match arm", () => {
     `);
     const svc = allContexts(loom)[0]!.domainServices.find((s) => s.name === "Lookup")!;
     const op = svc.operations.find((o) => o.name === "pick")!;
-    // Pre-migration the read-port walker missed `match`, so this was empty and
+    // Pre-migration the read-repo walker missed `match`, so this was empty and
     // the emitted signature/call site referenced a repository never passed in.
-    expect(readPortsForOperation(op)).toEqual([{ repo: "Accounts", aggregate: "Account" }]);
+    expect(readReposForOperation(op)).toEqual([{ repo: "Accounts", aggregate: "Account" }]);
   });
 });
 

@@ -404,6 +404,8 @@ const KIND_SHAPE: Record<CodeRefKind, [string, string]> = {
   criterion: HEXAGON,
   domainService: BEHAVIOUR,
   domainServiceOperation: BEHAVIOUR,
+  port: HEXAGON,
+  portOperation: HEXAGON,
   channel: SIGNAL,
   channelSource: SIGNAL,
   storage: STORE,

@@ -317,6 +317,10 @@ export function printStructural(node: AstNode): string {
       return printDomainServiceOperation(
         node as import("../generated/ast.js").DomainServiceOperation,
       );
+    case "PortDecl":
+      return printPortDecl(node as import("../generated/ast.js").PortDecl);
+    case "PortOperation":
+      return printPortOperation(node as import("../generated/ast.js").PortOperation);
     case "Retrieval":
       return printRetrieval(node as import("../generated/ast.js").Retrieval);
     case "Seed":
@@ -988,6 +992,19 @@ function printDomainServiceOperation(
     `${callableLead(node)}operation ${node.name}(${params})${ret}${callableSig(node)}${callableGates(node)}`,
     () => node.stmts.map(printStmt),
   );
+}
+
+/** `port <Name> { read … effect … }` — an outside system's operations
+ *  (target-language.md §10). */
+function printPortDecl(node: import("../generated/ast.js").PortDecl): string {
+  return block(`port ${node.name}`, () => node.operations.map(printPortOperation));
+}
+
+/** One `read|effect <name>(<params>)[: <ret>]` of a port — no body. */
+function printPortOperation(node: import("../generated/ast.js").PortOperation): string {
+  const params = node.params.map(printParameter).join(", ");
+  const ret = node.returnType ? `: ${printTypeRef(node.returnType)}` : "";
+  return `${node.kind} ${node.name}(${params})${ret}`;
 }
 
 /** `retrieval <Name>[(<params>)] of <T>` — single-line `= <where>` when no

@@ -1080,7 +1080,7 @@ export function isContainment(item: unknown): item is Containment {
     return reflection.isInstance(item, Containment.$type);
 }
 
-export type ContextMember = Aggregate | Channel | CommandHandler | Criterion | DomainService | EnumDecl | EventDecl | FilterDecl | ImplementsDecl | ObserveDecl | PayloadDecl | PolicyDecl | Projection | QueryHandler | Repository | Retrieval | SavePrecondition | Seed | StampDecl | TestBlock | ValueObject | Workflow;
+export type ContextMember = Aggregate | Channel | CommandHandler | Criterion | DomainService | EnumDecl | EventDecl | FilterDecl | ImplementsDecl | ObserveDecl | PayloadDecl | PolicyDecl | PortDecl | Projection | QueryHandler | Repository | Retrieval | SavePrecondition | Seed | StampDecl | TestBlock | ValueObject | Workflow;
 
 export const ContextMember = {
     $type: 'ContextMember'
@@ -2799,7 +2799,7 @@ export function isPageProp(item: unknown): item is PageProp {
 }
 
 export interface Parameter extends langium.AstNode {
-    readonly $container: ActionDecl | CommandHandler | Component | Create | Criterion | Destroy | DomainServiceOperation | FunctionDecl | Operation | Page | PolicyDecl | Projection | QueryHandler | Retrieval | UiFunction | WorkflowCreateDecl;
+    readonly $container: ActionDecl | CommandHandler | Component | Create | Criterion | Destroy | DomainServiceOperation | FunctionDecl | Operation | Page | PolicyDecl | PortOperation | Projection | QueryHandler | Retrieval | UiFunction | WorkflowCreateDecl;
     readonly $type: 'Parameter';
     default?: Expression;
     name: LooseName;
@@ -2983,6 +2983,44 @@ export type PolicyVerb = 'write';
 
 export function isPolicyVerb(item: unknown): item is PolicyVerb {
     return item === 'write';
+}
+
+export interface PortDecl extends langium.AstNode {
+    readonly $container: BoundedContext;
+    readonly $type: 'PortDecl';
+    name: string;
+    operations: Array<PortOperation>;
+}
+
+export const PortDecl = {
+    $type: 'PortDecl',
+    name: 'name',
+    operations: 'operations'
+} as const;
+
+export function isPortDecl(item: unknown): item is PortDecl {
+    return reflection.isInstance(item, PortDecl.$type);
+}
+
+export interface PortOperation extends langium.AstNode {
+    readonly $container: PortDecl;
+    readonly $type: 'PortOperation';
+    kind: string;
+    name: 'bytes' | 'exists' | 'unchecked' | 'write' | string;
+    params: Array<Parameter>;
+    returnType?: TypeRef;
+}
+
+export const PortOperation = {
+    $type: 'PortOperation',
+    kind: 'kind',
+    name: 'name',
+    params: 'params',
+    returnType: 'returnType'
+} as const;
+
+export function isPortOperation(item: unknown): item is PortOperation {
+    return reflection.isInstance(item, PortOperation.$type);
 }
 
 export interface PostfixChain extends langium.AstNode {
@@ -4084,7 +4122,7 @@ export function isTableRename(item: unknown): item is TableRename {
     return reflection.isInstance(item, TableRename.$type);
 }
 
-export type Targetable = ActionDecl | Aggregate | Api | Area | BoundedContext | Capability | Channel | ChannelSource | CommandHandler | Component | Containment | Create | Criterion | Deployable | DerivedProp | Destroy | DomainService | DomainServiceOperation | EntityPart | EnumDecl | EnumValue | EventDecl | FunctionDecl | Invariant | Layout | LayoutNamedSlot | Operation | Page | PayloadDecl | PermissionDecl | PolicyDecl | PreconditionStmt | Projection | Property | QueryHandler | Repository | Resource | Retrieval | StateField | StepStmt | Storage | Store | Subdomain | TimerSource | Ui | UiFunction | UserField | ValueObject | Workflow | WorkflowCreateDecl;
+export type Targetable = ActionDecl | Aggregate | Api | Area | BoundedContext | Capability | Channel | ChannelSource | CommandHandler | Component | Containment | Create | Criterion | Deployable | DerivedProp | Destroy | DomainService | DomainServiceOperation | EntityPart | EnumDecl | EnumValue | EventDecl | FunctionDecl | Invariant | Layout | LayoutNamedSlot | Operation | Page | PayloadDecl | PermissionDecl | PolicyDecl | PortDecl | PortOperation | PreconditionStmt | Projection | Property | QueryHandler | Repository | Resource | Retrieval | StateField | StepStmt | Storage | Store | Subdomain | TimerSource | Ui | UiFunction | UserField | ValueObject | Workflow | WorkflowCreateDecl;
 
 export const Targetable = {
     $type: 'Targetable'
@@ -4408,7 +4446,7 @@ export function isTypeAtom(item: unknown): item is TypeAtom {
 }
 
 export interface TypeRef extends langium.AstNode {
-    readonly $container: ActionType | CommandHandler | Criterion | DerivedProp | DomainServiceOperation | FunctionDecl | LetStmt | Operation | Parameter | PolicyDecl | Property | QueryHandler | Retrieval | StateField | UiFunction | UserField | WorkflowCreateDecl;
+    readonly $container: ActionType | CommandHandler | Criterion | DerivedProp | DomainServiceOperation | FunctionDecl | LetStmt | Operation | Parameter | PolicyDecl | PortOperation | Property | QueryHandler | Retrieval | StateField | UiFunction | UserField | WorkflowCreateDecl;
     readonly $type: 'TypeRef';
     alternatives: Array<TypeAtom>;
     array: boolean;
@@ -4974,6 +5012,8 @@ export type DddAstType = {
     PermissionsBlock: PermissionsBlock
     PolicyDecl: PolicyDecl
     PolicyReadRule: PolicyReadRule
+    PortDecl: PortDecl
+    PortOperation: PortOperation
     PostfixChain: PostfixChain
     PostfixSuffix: PostfixSuffix
     PreconditionStmt: PreconditionStmt
@@ -7349,6 +7389,41 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: []
+        },
+        PortDecl: {
+            name: PortDecl.$type,
+            properties: {
+                name: {
+                    name: PortDecl.name
+                },
+                operations: {
+                    name: PortDecl.operations,
+                    defaultValue: [],
+                    optional: true
+                }
+            },
+            superTypes: [ContextMember.$type, Targetable.$type]
+        },
+        PortOperation: {
+            name: PortOperation.$type,
+            properties: {
+                kind: {
+                    name: PortOperation.kind
+                },
+                name: {
+                    name: PortOperation.name
+                },
+                params: {
+                    name: PortOperation.params,
+                    defaultValue: [],
+                    optional: true
+                },
+                returnType: {
+                    name: PortOperation.returnType,
+                    optional: true
+                }
+            },
+            superTypes: [Targetable.$type]
         },
         PostfixChain: {
             name: PostfixChain.$type,

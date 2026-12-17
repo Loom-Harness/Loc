@@ -67,6 +67,8 @@ export type CodeRefKind =
   | "criterion"
   | "domainService"
   | "domainServiceOperation"
+  | "port"
+  | "portOperation"
   | "channel"
   | "channelSource"
   | "storage"

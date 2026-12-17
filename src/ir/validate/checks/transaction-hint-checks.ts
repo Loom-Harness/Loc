@@ -1,43 +1,45 @@
-// Advisories that make a transaction boundary visible where the author cannot
-// see it from the source.  All are informational: the model is legal, and they
-// print under the `Suggestions:` channel (`ADVISORY_CODES`).
+// Diagnostics that make a transaction boundary visible where the author cannot
+// see it from the source.
 //
 //   loom.effect-in-transaction — a call that causes an outside effect (a
 //     stored object, a queued job, a sent mail, a POST or any other non-GET
-//     call to another service) runs inside a database transaction: a command
+//     call to another service, a port `effect`) runs inside a database transaction: a command
 //     handler's body, a `transactional` workflow's command `create`, or a
 //     reaction (`on` reactor, event-triggered `create`), which always runs in
 //     one.  The effect is not undone if the transaction rolls back.  A read
 //     is never flagged.
 //
-//   loom.effect-in-query — a query handler makes such a call.  A query is a
-//     read: every caller that reads it repeats the effect.
+//   loom.effect-in-transaction is an advisory: the model is legal, and it
+//   prints under the `Suggestions:` channel (`ADVISORY_CODES`).
+//
+//   loom.effect-in-query — a query handler makes such a call.  It is an
+//     error: a query is a read, so every caller that reads it would repeat
+//     the effect.
 //
 // Two codes, not one, because the fix differs: an effect in a transaction
 // moves to a reactor that runs after the commit; an effect in a query moves to
 // a command.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { resourceCalls, workflowTransactionBodies } from "../../plan/index.js";
+import { outsideCallClass, workflowTransactionBodies } from "../../plan/index.js";
 import { reactionRun } from "../../plan/workflow-run.js";
-import { findVerb } from "../../resource-verbs.js";
-import type { BoundedContextIR } from "../../types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import { walkWorkflowStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-/** Each resource call in the body that causes an outside effect, spelled as
- *  the author wrote it, without repeats: raw resource verbs first, then typed
- *  calls on another Loom service. */
-function effectCalls(statements: Parameters<typeof resourceCalls>[0]): string[] {
-  const { resourceOps, remoteApiOps } = resourceCalls(statements);
-  const calls = [
-    ...resourceOps
-      .filter((op) => findVerb(op.resourceKind, op.verb)?.effect)
-      .map((op) => `${op.resourceName}.${op.verb}(…)`),
-    ...remoteApiOps
-      .filter((op) => op.method.toUpperCase() !== "GET")
-      .map((op) => `${op.resourceName} ${op.method.toUpperCase()} ${op.path}`),
-  ];
-  return [...new Set(calls)];
+/** Each call in the body that causes an outside effect (`outsideCallClass`),
+ *  spelled as the author wrote it, without repeats: raw resource verbs first,
+ *  then typed calls on another Loom service, then port operations. */
+function effectCalls(statements: readonly WorkflowStmtIR[]): string[] {
+  const rank = { resource: 0, api: 1, port: 2 } as const;
+  const found: { rank: number; label: string }[] = [];
+  const visit = (e: ExprIR): void => {
+    const call = outsideCallClass(e);
+    if (call?.kind === "effect") found.push({ rank: rank[call.via], label: call.label });
+  };
+  for (const st of statements) walkWorkflowStmtExprsDeep(st, visit);
+  found.sort((a, b) => a.rank - b.rank);
+  return [...new Set(found.map((f) => f.label))];
 }
 
 export function validateTransactionHints(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
@@ -57,7 +59,7 @@ export function validateTransactionHints(ctx: BoundedContextIR, diags: LoomDiagn
   for (const h of ctx.queryHandlers) {
     for (const call of effectCalls(h.statements)) {
       diags.push({
-        severity: "warning",
+        severity: "error",
         code: "loom.effect-in-query",
         message: diagMessage("loom.effect-in-query", { name: h.name, call }),
         source: `${ctx.name}/${h.name}`,

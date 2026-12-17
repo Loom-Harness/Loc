@@ -1844,7 +1844,7 @@ function renderWorkflowModule(
     // decision B).  A workflow that calls a `reading`-tier service (e.g.
     // `precondition Registration.isEmailAvailable(holder)`) renders it as a
     // CONTEXT FUNCTION on this context module — `<Context>.is_email_available(…)`
-    // — with NO read-port handle (the ambient `Repo` is free).  `readingServiceModule`
+    // — with NO read-repo handle (the ambient `Repo` is free).  `readingServiceModule`
     // is the fully-qualified context module, rewritten to the `Context` alias
     // by the same `replaceAll` that aliases the rest of the body.  A `pure`
     // service call falls through to the `Domain.Services` module shape

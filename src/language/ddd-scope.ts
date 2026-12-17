@@ -32,6 +32,7 @@ import {
   isModel,
   isPage,
   isPayloadDecl,
+  isPortDecl,
   isSystem,
   isTargetable,
   isUi,
@@ -443,11 +444,11 @@ export class DddScopeComputation extends DefaultScopeComputation {
           exports.push(this.descriptions.createDescription(node, name, document));
         }
       }
-      // Domain services get a bare-name export so
-      // so a member call `Pricing.quote(...)` from an operation / workflow /
-      // api body resolves its receiver to the `domainService` declaration
-      // (lowered to a Call with `callKind: "domain-service"`).
-      if (isDomainService(node)) {
+      // Domain services and ports get a bare-name export so a member call
+      // `Pricing.quote(...)` / `PaymentGateway.charge(...)` from an operation /
+      // workflow / handler body resolves its receiver to the declaration
+      // (lowered to a Call with `callKind: "domain-service"` / `"port-op"`).
+      if (isDomainService(node) || isPortDecl(node)) {
         const name = this.nameProvider.getName(node);
         if (name) {
           exports.push(this.descriptions.createDescription(node, name, document));
