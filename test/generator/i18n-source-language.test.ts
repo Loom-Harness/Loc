@@ -98,7 +98,10 @@ describe('i18n { source: "de" } — generated output', () => {
       const catalog = [...files.keys()].find((p) => /locales\/de\.json$/.test(p));
       expect(catalog, "source catalog").toBeDefined();
       expect([...files.keys()].some((p) => /locales\/en\.json$/.test(p))).toBe(false);
-      const runtime = [...files].find(([p]) => /\/i18n\.ts$/.test(p))![1];
+      // React's locales live in the params file beside the kit runtime.
+      const runtime = [...files].find(([p]) =>
+        framework === "react" ? /\/i18n\.params\.ts$/.test(p) : /\/i18n\.ts$/.test(p),
+      )![1];
       expect(runtime).toContain('/locales/de.json"');
       expect(runtime).toContain('"de"');
       expect(runtime).not.toContain('"en"');
@@ -115,8 +118,8 @@ describe('i18n { source: "de" } — generated output', () => {
         ["fr", { "Web.page.Home.heading.zzzzzz": "Bienvenue" }],
       ]),
     });
-    const runtime = file(files, "src/i18n.ts")!;
-    expect(runtime).toContain('"fr": loc_fr as Catalog');
+    const runtime = file(files, "src/i18n.params.ts")!;
+    expect(runtime).toContain('"fr": loc_fr,');
     // One import of `de.json`: the source catalog, not a second translated copy.
     expect(runtime.match(/\.\/locales\/de\.json/g)).toHaveLength(1);
     expect(file(files, "src/locales/fr.json")).toBeDefined();
@@ -128,7 +131,7 @@ describe("no i18n block — the English output is unchanged", () => {
   it("keeps `en` everywhere the source language is written", async () => {
     const files = await generateSystemFiles(spa("react"));
     expect(file(files, "contracts/messages.en.json")).toBeDefined();
-    const runtime = file(files, "src/i18n.ts")!;
+    const runtime = file(files, "src/i18n.params.ts")!;
     expect(runtime).toContain('import en from "./locales/en.json";');
     expect(runtime).toContain('export const SOURCE_LOCALE = "en";');
     expect(file(files, "index.html")).toContain('<html lang="en"');
