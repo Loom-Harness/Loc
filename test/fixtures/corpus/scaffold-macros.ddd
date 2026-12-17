@@ -45,7 +45,7 @@ system MacroShop {
       // Nothing is lost by declaring it: what `crud(updateOnly:)` uniquely
       // promises — that it emits `update` and suppresses create+destroy — is
       // pinned directly, at the AST level, on its own inline fixture in
-      // `test/macro/crud.test.ts` ("updateOnly: true suppresses create +
+      // `test/macro/crudish.test.ts` ("updateOnly: true suppresses create +
       // destroy"), which is a stronger statement than any route-level
       // observation here.  What this fixture is now free to prove instead is
       // the thing only a booted backend can: that softDelete/restore work.
