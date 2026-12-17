@@ -494,10 +494,7 @@ function checkActionPayload(
       diags.push({
         severity: "error",
         code: "loom.action-payload-mismatch",
-        message: diagMessage("loom.action-payload-mismatch#call-arguments", {
-          where: ctx.where,
-          reason,
-        }),
+        message: diagMessage("loom.action-payload-mismatch#call-arguments", { reason }),
         source: ctx.where,
       });
     }
