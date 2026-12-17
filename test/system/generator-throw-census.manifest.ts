@@ -741,7 +741,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
 
   "src/generator/elixir/domain-service-emit.ts#renderOperation": {
     invariant:
-      "A read-port can only name a repository of the service's own context because lowerDomainService builds serviceRepos from its own context, so readingIsSingleContext is always true (cross-context reads lower to an unresolved ref refused by loom.domain-service-cross-context-read). (src/ir/lower/lower-domain-service.ts:29-33 (serviceRepos built from env.ctx.members only))",
+      "A read-repo can only name a repository of the service's own context because lowerDomainService builds serviceRepos from its own context, so readingIsSingleContext is always true (cross-context reads lower to an unresolved ref refused by loom.domain-service-cross-context-read). (src/ir/lower/lower-domain-service.ts:29-33 (serviceRepos built from env.ctx.members only))",
   },
   "src/generator/elixir/domain-service-emit.ts#renderOperation$2": {
     guardedBy: ["loom.elixir-match-stmt-unsupported"],

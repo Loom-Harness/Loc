@@ -1,0 +1,306 @@
+// The node runtime of ports (target-language.md §10), for a deployable that
+// hosts a context declaring one:
+//
+//   platform/resources/ports.ts — generated every time:
+//     * one interface per port (`Billing$PaymentGateway`) and one settings
+//       type per adapter (`StripeGatewaySettings`);
+//     * the settings read from their environment variables at boot
+//       (`adapterSettings`); a missing one logs `config_missing` and stops
+//       the process;
+//     * `ports`, each hosted port's bound adapter (`portBinding`);
+//     * `callPort`, which every call on a port goes through: an effect gets
+//       its key (`beginPortKeys` sets the base; `PORT_EFFECT_KEY_BASES`), the
+//       call runs under `PORT_CALL_TIMEOUT_MS` inside a span, and a throw or a
+//       timeout is logged (`port_call_failed`) and rethrown as
+//       `UpstreamFailed`, which the error ladder answers with
+//       `UPSTREAM_FAILED` (502);
+//   adapters/<adapter>.ts — the hand-written adapter, written once
+//       (`hatchStub`); its stub throws, so an unfilled adapter answers 502.
+//
+// A deployable with no port emits neither file.
+
+import { ref } from "../../../../generator/_imports/symbol.js";
+import { tsNamed } from "../../../../generator/_imports/ts.js";
+import { renderHonoBaseLogCall } from "../../../../generator/_obs/render-hono.js";
+import { renderOperationReturnType } from "../../../../generator/typescript/emit/aggregate.js";
+import { resourceFile } from "../../../../generator/typescript/layout.js";
+import { renderTsType } from "../../../../generator/typescript/render-expr.js";
+import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
+import { EFFECT_KEY_SEPARATOR } from "../../../../ir/plan/effect-key.js";
+import {
+  adapterBaseUrl,
+  adapterSettings,
+  PORT_CALL_TIMEOUT_MS,
+  portBinding,
+} from "../../../../ir/plan/index.js";
+import type {
+  AdapterIR,
+  BoundedContextIR,
+  DeployableIR,
+  PortIR,
+  PortOperationIR,
+  SystemIR,
+  TypeIR,
+} from "../../../../ir/types/loom-ir.js";
+import { emissionSink } from "../../../../util/emission-sink.js";
+import { hatchStub } from "../../../../util/hatch.js";
+import { lowerFirst, snake, upperFirst } from "../../../../util/naming.js";
+
+/** `adapters/<kebab>.ts`, the hand-written adapter file. */
+function adapterFilePath(adapter: string): string {
+  return `adapters/${snake(adapter).replace(/_/g, "-")}.ts`;
+}
+
+/** The generated interface a port's adapter implements. */
+/** The factory an adapter's hand-written file exports. */
+function adapterSymbol(a: AdapterIR) {
+  return tsNamed(`~/${adapterFilePath(a.name).replace(/\.ts$/, "")}`, adapterFactory(a));
+}
+
+function portInterfaceName(context: string, port: string): string {
+  return `${context}$${port}`;
+}
+
+const settingsTypeName = (a: AdapterIR): string => `${upperFirst(a.name)}Settings`;
+const adapterFactory = (a: AdapterIR): string => lowerFirst(a.name);
+
+function settingTs(t: TypeIR): string {
+  const base = t.kind === "optional" ? t.inner : t;
+  const ts = base.kind === "primitive" && base.name === "int" ? "number" : renderTsType(base);
+  return t.kind === "optional" ? `${ts} | undefined` : ts;
+}
+
+function opSignature(op: PortOperationIR, ctx: BoundedContextIR): string {
+  const params = op.params.map((p) => `${p.name}: ${renderTsType(p.type)}`);
+  if (op.kind === "effect") params.push("opts: { idempotencyKey: string }");
+  const ret = op.returnType ? renderOperationReturnType(op.returnType, ctx) : "void";
+  return `${op.name}(${params.join(", ")}): Promise<${ret}>`;
+}
+
+function portInterface(context: string, port: PortIR, ctx: BoundedContextIR): string[] {
+  return [
+    `/** The \`${context}.${port.name}\` port: what its adapter implements.  An`,
+    ` *  effect receives its effect key as \`opts.idempotencyKey\`; send it to the`,
+    ` *  provider so a retried call does not repeat the effect. */`,
+    `export interface ${portInterfaceName(context, port.name)} {`,
+    ...port.operations.map((op) => `  ${opSignature(op, ctx)};`),
+    `}`,
+  ];
+}
+
+/** The plain object shapes of the payload records a port signature names: a
+ *  payload has no domain class on this backend. */
+function payloadDecls(text: string, ctxs: readonly BoundedContextIR[]): string[] {
+  const out: string[] = [];
+  for (const ctx of ctxs)
+    for (const pl of ctx.payloads ?? []) {
+      if (pl.variants || !new RegExp(`\\b${pl.name}\\b`).test(text)) continue;
+      const fields = pl.fields.map((f) => `${f.name}: ${renderTsType(f.type)}`).join("; ");
+      out.push(`export interface ${pl.name} { ${fields} }`);
+    }
+  return out;
+}
+
+/** The files a deployable's ports need, or none when it hosts no port. */
+export function emitPortsRuntime(
+  sys: SystemIR,
+  d: DeployableIR,
+  contexts: readonly BoundedContextIR[],
+): Map<string, string> {
+  const out = emissionSink("ports-runtime");
+  const bindings = portBinding(sys, d).filter((b) => b.adapters.length === 1);
+  if (bindings.length === 0) return out;
+  const ctxOf = (name: string): BoundedContextIR => contexts.find((c) => c.name === name)!;
+  const adapters = bindings.map((b) => b.adapters[0]!);
+
+  const interfaces = bindings.flatMap((b) => [
+    ...portInterface(b.context, b.port, ctxOf(b.context)),
+    "",
+  ]);
+  const settingsTypes = adapters.flatMap((a) => {
+    const fields = adapterSettings(a).map(
+      (s) => `  ${s.name}${s.optional ? "?" : ""}: ${settingTs(s.type)};`,
+    );
+    if (a.use) fields.push("  /** The `use:` storage's base URL. */", "  baseUrl: string;");
+    return [`export interface ${settingsTypeName(a)} {`, ...fields, `}`, ""];
+  });
+  const typeText = [...interfaces, ...settingsTypes].join("\n");
+  const records = payloadDecls(typeText, contexts);
+
+  const settingValues = adapters.flatMap((a) => {
+    const entries = adapterSettings(a).map((s) => {
+      const base = s.type.kind === "optional" ? s.type.inner : s.type;
+      const kind = base.kind === "primitive" ? base.name : "string";
+      return `  ${s.name}: setting(${JSON.stringify(s.env)}, ${s.optional}, ${JSON.stringify(kind)}),`;
+    });
+    const url = adapterBaseUrl(a, sys);
+    if (url) entries.push(`  baseUrl: process.env.${url.env} || ${JSON.stringify(url.fallback)},`);
+    return [`const ${adapterFactory(a)}Settings = {`, ...entries, `} as ${settingsTypeName(a)};`];
+  });
+
+  const byContext = new Map<string, string[]>();
+  bindings.forEach((b, i) => {
+    const list = byContext.get(b.context) ?? [];
+    list.push(
+      `    ${b.port.name}: ${ref(adapterSymbol(adapters[i]!))}(${adapterFactory(adapters[i]!)}Settings),`,
+    );
+    byContext.set(b.context, list);
+  });
+  const portsValue = [...byContext].flatMap(([c, lines]) => [`  ${c}: {`, ...lines, `  },`]);
+  const portsType = [...byContext].flatMap(([c]) => {
+    const ps = bindings.filter((b) => b.context === c);
+    return [
+      `  ${c}: { ${ps.map((b) => `${b.port.name}: ${portInterfaceName(c, b.port.name)}`).join("; ")} };`,
+    ];
+  });
+
+  const sep = JSON.stringify(EFFECT_KEY_SEPARATOR);
+  const lines = [
+    `// Generated by Loom: the ports this deployable hosts and the adapters bound`,
+    `// to them.  Regenerated on every build; the adapters themselves live in`,
+    `// adapters/ and are yours.`,
+    "",
+    ...records,
+    ...(records.length > 0 ? [""] : []),
+    ...interfaces,
+    ...settingsTypes,
+    `const missing: string[] = [];`,
+    `function setting(env: string, optional: boolean, kind: string): unknown {`,
+    `  const raw = process.env[env];`,
+    `  if (raw === undefined || raw === "") {`,
+    `    if (!optional) missing.push(env);`,
+    `    return undefined;`,
+    `  }`,
+    `  if (kind === "int") return Number(raw);`,
+    `  if (kind === "bool") return raw === "true";`,
+    `  return raw;`,
+    `}`,
+    "",
+    ...settingValues,
+    "",
+    `if (missing.length > 0) {`,
+    `  ${renderHonoBaseLogCall("configMissing", `setting: "adapters", vars: missing`).replace("baseLogger", `${T.baseLogger}`)}`,
+    `  process.exit(1);`,
+    `}`,
+    "",
+    `/** Each hosted port's bound adapter. */`,
+    `export const ports: {`,
+    ...portsType,
+    `} = {`,
+    ...portsValue,
+    `};`,
+    "",
+    `const keyScope = new ${ref(tsNamed("node:async_hooks", "AsyncLocalStorage"))}<{ base: string; position: number }>();`,
+    "",
+    `/** Start the effect keys of one body: \`base\` is the message id, else the`,
+    ` *  request's Idempotency-Key, else a fresh id for this execution. */`,
+    `export function beginPortKeys(base: string | undefined): void {`,
+    `  keyScope.enterWith({ base: base ?? ${ref(tsNamed("node:crypto", "randomUUID"))}(), position: 0 });`,
+    `}`,
+    "",
+    `function nextKey(step: string): string {`,
+    `  let scope = keyScope.getStore();`,
+    `  if (!scope) {`,
+    `    scope = { base: ${ref(tsNamed("node:crypto", "randomUUID"))}(), position: 0 };`,
+    `    keyScope.enterWith(scope);`,
+    `  }`,
+    `  return scope.base + ${sep} + step + ${sep} + scope.position++;`,
+    `}`,
+    "",
+    `/** One call on a port: an effect gets its key, the call runs under a`,
+    ` *  ${PORT_CALL_TIMEOUT_MS / 1000}-second limit inside a span, and a throw or a timeout becomes`,
+    ` *  \`UpstreamFailed\`.  A declared error is a returned value, not a throw. */`,
+    `export async function callPort<R>(`,
+    `  port: string,`,
+    `  op: string,`,
+    `  effect: boolean,`,
+    `  call: (opts: { idempotencyKey: string }) => Promise<R>,`,
+    `): Promise<R> {`,
+    '  const opts = { idempotencyKey: effect ? nextKey(`${port}.${op}`) : "" };',
+    "  const span = " + `${T.tracer}` + ".startSpan(`${port}.${op}`);",
+    `  let timer: ReturnType<typeof setTimeout> | undefined;`,
+    `  try {`,
+    `    const result = await Promise.race([`,
+    `      call(opts),`,
+    `      new Promise<never>((_, reject) => {`,
+    "        timer = setTimeout(() => reject(new Error(`timed out after " +
+      PORT_CALL_TIMEOUT_MS +
+      " ms`)), " +
+      PORT_CALL_TIMEOUT_MS +
+      ");",
+    `      }),`,
+    `    ]);`,
+    `    span.setStatus({ code: ${T.SpanStatusCode}.OK });`,
+    `    return result;`,
+    `  } catch (err) {`,
+    `    ${T.requestLog}().error({ event: "port_call_failed", port, op, error: String(err) });`,
+    `    span.setStatus({ code: ${T.SpanStatusCode}.ERROR });`,
+    `    throw new ${T.UpstreamFailed}(port, op, err);`,
+    `  } finally {`,
+    `    if (timer) clearTimeout(timer);`,
+    `    span.end();`,
+    `  }`,
+    `}`,
+  ];
+  // An id type renders as `Ids.<Agg>Id`; spelled through the namespace
+  // symbol, the module imports `Ids` exactly when a port names an id.
+  out.set(resourceFile("ports"), `${lines.join("\n").replace(/\bIds\./g, `${TT.Ids}.`)}\n`);
+
+  // The failure lives in a module of its own, which binds no model name, so
+  // a domain record of the same name is imported beside it under an alias.
+  out.set(
+    resourceFile("upstream-failed"),
+    [
+      `/** A port call that threw or timed out, which its operation does not`,
+      ` *  declare: the request answers 502. */`,
+      `export class UpstreamFailed extends Error {`,
+      `  readonly port: string;`,
+      `  readonly op: string;`,
+      `  constructor(port: string, op: string, cause: unknown) {`,
+      "    super(`${port}.${op} failed`, { cause });",
+      `    this.name = "UpstreamFailed";`,
+      `    this.port = port;`,
+      `    this.op = op;`,
+      `  }`,
+      `}`,
+      "",
+    ].join("\n"),
+  );
+
+  for (const [i, a] of adapters.entries()) {
+    const b = bindings[i]!;
+    out.set(
+      adapterFilePath(a.name),
+      hatchStub(renderAdapterStub(a, b.context, b.port), `${b.context}.${a.name}`),
+    );
+  }
+  return out;
+}
+
+function renderAdapterStub(a: AdapterIR, context: string, port: PortIR): string {
+  const iface = portInterfaceName(context, port.name);
+  const msg = `adapter '${a.name}' is not implemented — fill in ${adapterFilePath(a.name)}`;
+  const methods = port.operations.map((op) => {
+    const params = op.params.map((p) => `_${p.name}`);
+    if (op.kind === "effect") params.push("_opts");
+    return [
+      `    async ${op.name}(${params.join(", ")}) {`,
+      `      throw new Error(${JSON.stringify(msg)});`,
+      `    },`,
+    ].join("\n");
+  });
+  return `// This file is yours: it is written only when it is missing, and
+// regeneration never overwrites it.  Implement each operation of the
+// \`${context}.${port.name}\` port against the outside system.  An effect receives
+// its effect key as \`opts.idempotencyKey\`: send it with the request so a
+// retried call does not repeat the effect.  Return a declared error as a
+// value; anything you throw answers 502.
+import type { ${iface}, ${settingsTypeName(a)} } from "~/${resourceFile("ports").replace(/\.ts$/, "")}";
+
+export function ${adapterFactory(a)}(_settings: ${settingsTypeName(a)}): ${iface} {
+  return {
+${methods.join("\n")}
+  };
+}
+`;
+}

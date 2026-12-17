@@ -5,7 +5,7 @@
 // `list.elements`, lambda `block` bodies, `match` arms, half the
 // `WorkflowStmtIR` kinds), and a missed child is a silent traversal dead-zone:
 // a `currentUser` hidden in a `match` arm never threads the auth param; a
-// `repo-read` inside a for-each body never derives a read-port; a `files.put`
+// `repo-read` inside a for-each body never derives a read-repo; a `files.put`
 // nested in a loop never trips its capability gate.  Hence one seam.
 //
 // `walk{Expr,Stmt,WorkflowStmt}Children` are SHALLOW,

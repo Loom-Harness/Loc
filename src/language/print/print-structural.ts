@@ -207,6 +207,10 @@ export function printStructural(node: AstNode): string {
       return printApi(node as Api);
     case "Storage":
       return printStorage(node as Storage);
+    case "Adapter":
+      return printAdapter(node as import("../generated/ast.js").Adapter);
+    case "AdapterParam":
+      return printAdapterParam(node as import("../generated/ast.js").AdapterParam);
     case "Resource":
       return printDataSource(node as import("../generated/ast.js").Resource);
     case "Layout":
@@ -317,6 +321,10 @@ export function printStructural(node: AstNode): string {
       return printDomainServiceOperation(
         node as import("../generated/ast.js").DomainServiceOperation,
       );
+    case "PortDecl":
+      return printPortDecl(node as import("../generated/ast.js").PortDecl);
+    case "PortOperation":
+      return printPortOperation(node as import("../generated/ast.js").PortOperation);
     case "Retrieval":
       return printRetrieval(node as import("../generated/ast.js").Retrieval);
     case "Seed":
@@ -532,6 +540,9 @@ function printDeployable(node: Deployable): string {
   }
   if (node.dataSourceRefs.length > 0) {
     items.push(`dataSources: [${node.dataSourceRefs.map((r) => r.$refText).join(", ")}]`);
+  }
+  if (node.adapters.length > 0) {
+    items.push(`adapters: [${node.adapters.map((r) => r.$refText).join(", ")}]`);
   }
   if (node.channelRefs.length > 0) {
     items.push(`channels: [${node.channelRefs.map((r) => r.$refText).join(", ")}]`);
@@ -988,6 +999,31 @@ function printDomainServiceOperation(
     `${callableLead(node)}operation ${node.name}(${params})${ret}${callableSig(node)}${callableGates(node)}`,
     () => node.stmts.map(printStmt),
   );
+}
+
+/** `adapter <Name>(<settings>) for <Ctx>.<Port> { use: <storage> }`. */
+function printAdapter(node: import("../generated/ast.js").Adapter): string {
+  const params = node.params.length > 0 ? `(${node.params.map(printAdapterParam).join(", ")})` : "";
+  const use = node.use ? ` { use: ${node.use.$refText} }` : "";
+  return `adapter ${node.name}${params} for ${node.port.$refText}${use}`;
+}
+
+/** One adapter setting: `<name>: <type>[ secret]`. */
+function printAdapterParam(node: import("../generated/ast.js").AdapterParam): string {
+  return `${node.name}: ${printTypeRef(node.type)}${node.secret ? " secret" : ""}`;
+}
+
+/** `port <Name> { read … effect … }` — an outside system's operations
+ *  (target-language.md §10). */
+function printPortDecl(node: import("../generated/ast.js").PortDecl): string {
+  return block(`port ${node.name}`, () => node.operations.map(printPortOperation));
+}
+
+/** One `read|effect <name>(<params>)[: <ret>]` of a port — no body. */
+function printPortOperation(node: import("../generated/ast.js").PortOperation): string {
+  const params = node.params.map(printParameter).join(", ");
+  const ret = node.returnType ? `: ${printTypeRef(node.returnType)}` : "";
+  return `${node.kind} ${node.name}(${params})${ret}`;
 }
 
 /** `retrieval <Name>[(<params>)] of <T>` — single-line `= <where>` when no

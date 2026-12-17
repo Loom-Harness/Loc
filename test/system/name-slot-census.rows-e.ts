@@ -6,6 +6,12 @@ export const ROWS_E: Record<string, SlotRow> = {
     declares:
       "names the ActionDecl it declares; a declaration introduces a name, nothing to resolve",
   },
+  "Adapter.name": {
+    declares: "names the Adapter it declares; a declaration introduces a name, nothing to resolve",
+  },
+  "AdapterParam.name": {
+    declares: "names the adapter setting it declares; its variable name derives from it",
+  },
   "Aggregate.name": {
     declares:
       "names the Aggregate it declares; a declaration introduces a name, nothing to resolve",
@@ -130,6 +136,13 @@ export const ROWS_E: Record<string, SlotRow> = {
       "names the PolicyDecl it declares; a declaration introduces a name, nothing to resolve",
   },
   "PolicyReadRule.binding": { binds: "the row binder of a read rule, scoped to its predicate" },
+  "PortDecl.name": {
+    declares: "names the PortDecl it declares; a declaration introduces a name, nothing to resolve",
+  },
+  "PortOperation.name": {
+    declares:
+      "names the PortOperation it declares; a declaration introduces a name, nothing to resolve",
+  },
   "PreconditionStmt.name": {
     declares:
       "names the PreconditionStmt it declares; a declaration introduces a name, nothing to resolve",

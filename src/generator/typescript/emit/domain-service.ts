@@ -37,9 +37,9 @@ import type {
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
 import {
-  type ReadPort,
-  readPortsForOperation,
-} from "../../../ir/util/domain-service-read-ports.js";
+  type ReadRepo,
+  readReposForOperation,
+} from "../../../ir/util/domain-service-read-repos.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { lines } from "../../../util/code-builder.js";
@@ -97,11 +97,11 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
   const usedErrors = ["DisallowedError", "DomainError"].filter((n) =>
     new RegExp(`\\b${n}\\b`).test(spellMarkers(scanBody)),
   );
-  // Read-port repository classes (domain-services.md rev. 4): a `reading`-tier
+  // Read-repo repository classes (domain-services.md rev. 4): a `reading`-tier
   // op takes a `<Aggregate>Repository` handle, imported as a VALUE type from the
   // generated repository module (the param annotation is a type position, but
   // the class is exported as a value, so a plain `import type` keeps it).
-  const readPortRepos = collectReadPortRepos(ctx).sort((a, b) =>
+  const readRepoRepos = collectReadRepoRepos(ctx).sort((a, b) =>
     a.aggregate.localeCompare(b.aggregate),
   );
 
@@ -118,13 +118,13 @@ export function renderDomainServices(ctx: BoundedContextIR): string | undefined 
         ? `import { ${usedVoOrEnum.join(", ")} } from "${barrel("value-objects")}";`
         : null,
       ...usedAggs.map((n) => `import type { ${n} } from "${aggregateModule(n)}";`),
-      // Read-port repository handles are typed against the domain-side PORT
+      // Read-repo repository handles are typed against the domain-side PORT
       // (audit S7 — hexagonal), NOT the concrete infra repository: the domain
       // layer must not import from `db/`.  The orchestrating workflow injects
       // the concrete `<Agg>Repository` (which `implements` the port) at the
       // call site.
-      readPortRepos.length > 0
-        ? `import type { ${readPortRepos
+      readRepoRepos.length > 0
+        ? `import type { ${readRepoRepos
             .map((p) => repoPortName(p.aggregate))
             .join(", ")} } from "${PORT_POOL_MODULE}";`
         : null,
@@ -178,14 +178,14 @@ function renderOperation(
   ctx: BoundedContextIR,
   scope: TsRenderContext,
 ): string {
-  // Read-port parameters (domain-services.md rev. 4): a `reading`-tier
+  // Read-repo parameters (domain-services.md rev. 4): a `reading`-tier
   // op takes one repository handle per repo it reads, AHEAD of the user params —
   // `accounts: AccountRepository` — exactly the handle the body's `repo-read`
   // arms render against (`await accounts.byHolder(holder)`) and the orchestrating
-  // workflow supplies.  Each read-port repository read makes the operation
+  // workflow supplies.  Each read-repo repository read makes the operation
   // `async` (the repo methods are awaited), and its return type is wrapped in a
   // Promise.
-  const ports = readPortsForOperation(op);
+  const ports = readReposForOperation(op);
   const portParams = ports.map((p) => `${lowerFirst(p.repo)}: ${repoPortName(p.aggregate)}`);
   const userParams = op.params.map(
     (p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`,
@@ -203,14 +203,14 @@ function renderOperation(
   );
 }
 
-/** The distinct read-port repositories (`<Aggregate>Repository` classes) every
+/** The distinct read-repo repositories (`<Aggregate>Repository` classes) every
  *  reading-tier operation in a context's domain services reads — drives the
  *  repository-class import surface.  De-duplicated by aggregate. */
-function collectReadPortRepos(ctx: BoundedContextIR): ReadPort[] {
-  const byAgg = new Map<string, ReadPort>();
+function collectReadRepoRepos(ctx: BoundedContextIR): ReadRepo[] {
+  const byAgg = new Map<string, ReadRepo>();
   for (const svc of ctx.domainServices) {
     for (const op of svc.operations) {
-      for (const p of readPortsForOperation(op)) {
+      for (const p of readReposForOperation(op)) {
         if (!byAgg.has(p.aggregate)) byAgg.set(p.aggregate, p);
       }
     }

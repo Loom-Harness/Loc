@@ -97,6 +97,7 @@ import {
   lowerExpr,
   lowerExprAsDeclared,
   lowerExprInContext,
+  lowerPortCall,
   passType,
 } from "./lower-expr.js";
 import {
@@ -1711,6 +1712,19 @@ function lowerWorkflowStatementInner(
             envAfter: env,
           };
         }
+      }
+      // `PaymentGateway.notify(ref: r)` — a port operation written as a
+      // statement, its result (if any) discarded.  An outside call, like a
+      // bare resource verb, so it rides the same statement.
+      if (!env.locals.has(lv.head)) {
+        const port = lowerPortCall(
+          env,
+          lv.head,
+          lv.tail[0]!,
+          (lv.args ?? []).map((a) => lowerExpr(a.value, env)),
+          (lv.args ?? []).map((a) => a.name || undefined),
+        );
+        if (port) return { stmt: { kind: "resource-call", call: port }, envAfter: env };
       }
       // `<Repo>.remove(o)` — a repository DELETE
       // (destroy) call written as a bare handler statement.  Recognised BEFORE

@@ -125,6 +125,9 @@ export const LogEvents = {
   // wrapper that owns its transaction (`handlerHatch`); `handler` is the
   // hatch's owner key (`Ctx.Handler`), also the span's name.
   externHandlerInvoked: { event: "extern_handler_invoked", level: "info", fields: ["handler"] },
+  // A port call failed in a way its operation does not declare (it threw or
+  // timed out); the request answers 502 (`UPSTREAM_FAILED`).
+  portCallFailed: { event: "port_call_failed", level: "error", fields: ["port", "op", "error"] },
   aggregateCreated: { event: "aggregate_created", level: "info", fields: ["aggregate", "id"] },
   operationInvoked: {
     event: "operation_invoked",

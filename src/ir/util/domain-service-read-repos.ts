@@ -1,4 +1,4 @@
-// Read-port derivation for a `reading`-tier domain-service operation
+// Read-repo derivation for a `reading`-tier domain-service operation
 // (domain-services.md rev. 4).
 //
 // A `reading` domain-service operation runs read-only repository queries
@@ -8,7 +8,7 @@
 // the per-backend declaration emitter AND the call-site wiring need the SAME
 // ordered set of ports — so the derivation lives here, in `ir/util/` (the layer
 // its consumers share, per pipeline-checklist.md), DERIVED from the lowered body
-// (CLAUDE.md "derive, don't stamp"): there is no stamped read-port field.
+// (CLAUDE.md "derive, don't stamp"): there is no stamped read-repo field.
 //
 // A port is identified by its `repo` (the repository name, e.g. `Accounts`) and
 // the `aggregate` it serves (e.g. `Account`).  Ports are returned in
@@ -22,9 +22,9 @@ import type {
 } from "../types/loom-ir.js";
 import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtExprsDeep } from "./walk.js";
 
-/** One read-port a `reading` operation consumes — the repository it reads and
+/** One read-repo a `reading` operation consumes — the repository it reads and
  *  the aggregate that repository serves. */
-export interface ReadPort {
+export interface ReadRepo {
   /** The repository name (`Accounts`). */
   repo: string;
   /** The aggregate the repository serves (`Account`) — the generated repo
@@ -32,12 +32,12 @@ export interface ReadPort {
   aggregate: string;
 }
 
-/** The ordered, de-duplicated set of read-ports a domain-service operation
+/** The ordered, de-duplicated set of read-repos a domain-service operation
  *  consumes — one per distinct repository read in its body, in first-read
  *  order.  Empty for a `pure` operation (no `repo-read` Call), which is why a
  *  pure service's declaration / call site stays byte-identical. */
-export function readPortsForOperation(op: DomainServiceOperationIR): ReadPort[] {
-  const byRepo = new Map<string, ReadPort>();
+export function readReposForOperation(op: DomainServiceOperationIR): ReadRepo[] {
+  const byRepo = new Map<string, ReadRepo>();
   for (const stmt of op.body) {
     walkStmtExprsDeep(stmt, (e: ExprIR) => {
       if (e.kind === "call" && e.callKind === "repo-read" && e.repoRead) {
@@ -63,7 +63,7 @@ export function readPortsForOperation(op: DomainServiceOperationIR): ReadPort[] 
 // none, so a handler calling a service emitted a bare `Registration.isHolderFree(x)`
 // against a bean, with no import (ledger `M-T5.14-reading-service-readport-not-threaded`).
 //
-// So the walk lives here, once, beside `readPortsForOperation` (which is what
+// So the walk lives here, once, beside `readReposForOperation` (which is what
 // decides the tier — a reading op is exactly one with ≥1 read port).  Each
 // backend reads it and renders its own shape.
 // ---------------------------------------------------------------------------
@@ -102,7 +102,7 @@ export function domainServicesCalled(
     const op = svc?.operations.find((o) => o.name === opName);
     if (!svc || !op) return;
     seen.add(service);
-    (readPortsForOperation(op).length > 0 ? reading : pure).push(service);
+    (readReposForOperation(op).length > 0 ? reading : pure).push(service);
   };
   for (const s of stmts) walkWorkflowStmtExprsDeep(s, visit);
   for (const e of extraExprs) walkExprDeep(e, visit);
@@ -117,5 +117,5 @@ export function isReadingServiceOp(
   opName: string,
 ): boolean {
   const op = services.find((s) => s.name === service)?.operations.find((o) => o.name === opName);
-  return !!op && readPortsForOperation(op).length > 0;
+  return !!op && readReposForOperation(op).length > 0;
 }

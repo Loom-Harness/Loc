@@ -1,0 +1,384 @@
+{
+  "case": "ports",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/pay",
+      "status": 200,
+      "body": {
+        "ref": "ch_1",
+        "type": "ChargeRef"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/pay",
+      "status": 200,
+      "body": {
+        "ref": "ch_2",
+        "type": "ChargeRef"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/charges-made",
+      "status": 200,
+      "body": 2
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/pay",
+      "status": 402,
+      "body": {
+        "code": "Billing.CardDeclined.message",
+        "detail": "Card Declined",
+        "instance": "/api/pay",
+        "params": {
+          "reason": "insufficient funds"
+        },
+        "reason": "insufficient funds",
+        "status": 402,
+        "title": "Card Declined",
+        "type": "/errors/card-declined"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/pay",
+      "status": 502,
+      "body": {
+        "code": "problem.upstream-failed",
+        "detail": "An outside system this request depends on failed.",
+        "instance": "/api/pay",
+        "status": 502,
+        "title": "Bad Gateway",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/charges-made",
+      "status": 200,
+      "body": 2
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/charges-made",
+      "status": 200,
+      "body": 2
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/charge-calls",
+      "status": 200,
+      "body": 4
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/orders/{id}/checkout",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/charge-calls",
+      "status": 200,
+      "body": 6
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/charges-made",
+      "status": 200,
+      "body": 3
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/receipts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "ref": "ch_3",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/receipts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "ref": "ch_3",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/receipts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "ref": "ch_3",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 2,
+            "token": "tok_r"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 2,
+        "token": "tok_r"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/receipts/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/receipts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "ref": "ch_3x",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 20,
+      "method": "DELETE",
+      "path": "/api/receipts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/receipts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/receipts/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "ref": "manual",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 23,
+      "method": "DELETE",
+      "path": "/api/receipts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 24,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/receipts",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 26,
+      "method": "PATCH",
+      "path": "/api/pay",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/pay",
+        "instance": "/api/pay",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/pay",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/pay",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/orders/{id}/checkout",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/checkout",
+        "params": {
+          "type": "Billing.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/orders/{id}/checkout",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/checkout",
+        "params": {
+          "type": "Billing.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/orders/{id}/checkout",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/checkout",
+        "params": {
+          "type": "Billing.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/update",
+        "params": {
+          "type": "Billing.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}
