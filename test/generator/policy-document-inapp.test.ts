@@ -88,10 +88,10 @@ async function fileContaining(platform: string, needle: string): Promise<string>
 describe("policy × shape: document — node (Hono/Drizzle)", () => {
   it("renders the local ladder as the in-app tenant floor", async () => {
     const thing = await fileContaining("node", "thing.repository");
-    expect(thing).toContain("if (!((rec.tenantId === currentUser.operatingOrg))) return null;");
+    expect(thing).toContain("if (!((rec.tenantId === currentUser.operatingTenant))) return null;");
     // The principal is bound fail-closed from the ambient accessor.
     expect(thing).toContain("const currentUser = requireCurrentUser();");
-    // Visibility is flat: no org path is read (D-TENANCY-FLAT).
+    // Visibility is flat: no tenant path is read (D-TENANCY-FLAT).
     expect(thing).not.toContain("dataKey");
   });
 
@@ -108,9 +108,9 @@ describe("policy × shape: document — node (Hono/Drizzle)", () => {
   it("renders deny as the always-false in-app conjunct", async () => {
     const note = await fileContaining("node", "note.repository");
     // Deny is AND-ed beside the tenant floor, so the aggregate is invisible.
-    expect(note).toContain("if (!((rec.tenantId === currentUser.operatingOrg) && (false)))");
+    expect(note).toContain("if (!((rec.tenantId === currentUser.operatingTenant) && (false)))");
     expect(note).toContain(
-      "all.filter((x) => (x.tenantId === currentUser.operatingOrg) && (false))",
+      "all.filter((x) => (x.tenantId === currentUser.operatingTenant) && (false))",
     );
   });
 
@@ -129,7 +129,7 @@ describe("policy × shape: document — node (Hono/Drizzle)", () => {
     const pred = body.slice(0, body.lastIndexOf(");"));
     const visible = new Function("all", "currentUser", `return all.filter((x) => ${pred});`) as (
       all: { id: string; tenantId: string }[],
-      currentUser: { operatingOrg: string },
+      currentUser: { operatingTenant: string },
     ) => { id: string; tenantId: string }[];
 
     const rows = [
@@ -137,7 +137,7 @@ describe("policy × shape: document — node (Hono/Drizzle)", () => {
       { id: "foreign", tenantId: "t2" }, // another tenant — hidden
       { id: "unstamped", tenantId: "" }, // a row written without a stamp — hidden
     ];
-    const got = visible(rows, { operatingOrg: "t1" }).map((r) => r.id);
+    const got = visible(rows, { operatingTenant: "t1" }).map((r) => r.id);
     expect(got).toEqual(["own"]);
   });
 });

@@ -264,7 +264,7 @@ parameter (`loom.builtin-position`).
 It is gated like any aggregate: `policy { read X requires … }` gates its list and
 by-id reads, `policy { write X requires … }` its operations, and an ungated one
 falls under `enforcement: denyByDefault`.  Under a `tenancy by` system it is
-tenant-owned: a caller sees the rows of the org it operates in.  It is served
+tenant-owned: a caller sees the rows of the tenant it operates in.  It is served
 when its context is, read in a handler through its repository, and rendered on
 `platform: node`; a frozen backend refuses a model that names it
 (`loom.target-frozen-unsupported`).
@@ -303,7 +303,7 @@ Seen by a context that names `AuditEntry` or `AuditEntries`; read through `Audit
 | `after` | `json?` | the row after the change; absent on a destroy and on a read |
 | `fields` | `json?` | the names of the fields the change touched, as a JSON list |
 | `actor` | `json?` | the principal as recorded at command time |
-| `operatingOrg` | `string?` | the org the actor operated in |
+| `operatingTenant` | `string?` | the tenant the actor operated in |
 | `at` | `datetime` | when the line was written |
 
 Its rows live in a table of the context's own (`audit_entries`), written once: every update and delete is refused (`Immutable`, 409).

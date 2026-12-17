@@ -193,7 +193,7 @@ import { validateUnknownRepositoryReads } from "./checks/unknown-repo-read-check
 import { validateUnusedLets } from "./checks/unused-let-checks.js";
 import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-checks.js";
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
-import { validateWithOrg } from "./checks/with-org-checks.js";
+import { validateWithOrg } from "./checks/with-tenant-checks.js";
 import {
   validateEventChannelAmbiguous,
   validateHandlerCollectionLets,
@@ -379,7 +379,7 @@ export function validateLoomModel(
     // `crossTenant` events stay in platform places.
     validateTenantScopes(sys, diags);
     validateWithOrg(sys, diags);
-    // The switch outside the caller's top org leaves an access record.
+    // The switch outside the caller's top tenant leaves an access record.
     validateAccessRecord(sys, diags);
     // Advisory index-suggestion lint (uniqueness-and-indexes.md §11,
     // D-INDEX-SUGGEST) — WARNING-severity `loom.index-suggestion` for a

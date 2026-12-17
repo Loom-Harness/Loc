@@ -238,8 +238,8 @@ operation rename(o: string?) {
   if o != null { name := o.trim() }                  // o is string here
 }
 operation stampOrg() {
-  precondition currentUser.org != null
-  name := currentUser.org.toLower()                  // narrowed for the rest of the body
+  precondition currentUser.tenant != null
+  name := currentUser.tenant.toLower()                  // narrowed for the rest of the body
 }
 ```
 
@@ -250,8 +250,8 @@ public rename(o: string | null): void {
   }
 }
 public stampOrg(): void {
-  if (!(currentUser.org !== null)) throw new DomainError("Business rule violated", "precondition");
-  this._name = currentUser.org.toLowerCase();
+  if (!(currentUser.tenant !== null)) throw new DomainError("Business rule violated", "precondition");
+  this._name = currentUser.tenant.toLowerCase();
 }
 ```
 

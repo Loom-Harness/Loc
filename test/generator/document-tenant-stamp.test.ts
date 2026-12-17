@@ -7,7 +7,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // ---------------------------------------------------------------------------
 // The `onCreate` lifecycle stamps on the DOCUMENT write path — all backends.
 //
-// `tenantOwned` declares `tenantId := organizationContext.org` as an onCreate
+// `tenantOwned` declares `tenantId := currentTenant` as an onCreate
 // stamp.  Every backend lands
 // them somewhere on the RELATIONAL path — node in `platform/audit-stamp.ts`
 // (`stampInsert`), java via a JPA `@PrePersist` hook, .NET via the EF

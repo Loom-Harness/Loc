@@ -19,4 +19,7 @@ export const messages = {
     "A workflow is event-sourced with `persistedAs: eventLog` (as an aggregate is), not `eventSourced`.",
   "loom.removed-retrieval-where-colon": () =>
     "A retrieval's `where` takes no colon: write `where <expr>`, not `where: <expr>`.",
+  "loom.removed-organization-context": () =>
+    "'organizationContext.org' is now 'currentTenant' (the tenant this request operates in); " + // rename-tenant:keep
+    "write 'currentTenant', and 'with currentTenant = <tenant id> { … }' to enter another tenant.",
 } as const satisfies Record<string, MessageEntry>;

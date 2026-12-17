@@ -1,4 +1,4 @@
-// The `tenancy` family of the diagnostic-message catalog: multi-tenant isolation and the organization context.
+// The `tenancy` family of the diagnostic-message catalog: multi-tenant isolation and the tenant context.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -13,7 +13,6 @@ export const segments = [
   "tenancy",
   "tenant",
   "tenantless",
-  "org",
   "cross",
   "shareable",
   "share",
@@ -45,21 +44,21 @@ export const messages = {
     `belongs to a tenant-less body — a reaction to a timer tick or a \`crossTenant\` event.`,
   "loom.with-provider#current-user": (_p: Record<string, never>) =>
     "`with currentUser = …` is not available yet: the service-principal form (`user X`) it takes " +
-    "has no declaration.  Use `with organizationContext.org = <org id> { … }`.",
+    "has no declaration.  Use `with currentTenant = <tenant id> { … }`.",
   "loom.with-provider#unknown": (p: { provider: unknown }) =>
-    `\`with ${p.provider} = …\`: only \`organizationContext.org\` and \`currentUser\` can be ` +
+    `\`with ${p.provider} = …\`: only \`currentTenant\` and \`currentUser\` can be ` +
     "reconfigured by `with`.",
   "loom.with-placement": (p: { owner: unknown }) =>
-    `\`with organizationContext.org = …\` is written in a workflow or handler body; this one is in ${p.owner}.`,
-  "loom.with-org-without-tenancy": (p: { system: unknown }) =>
-    `\`with organizationContext.org = …\` in system '${p.system}', which declares no tenancy: ` +
-    "there is no org to run in.",
-  "loom.with-org-value": (p: { got: unknown }) =>
-    `\`with organizationContext.org = …\` takes an org id (the registry's id, or the string claim ` +
+    `\`with currentTenant = …\` is written in a workflow or handler body; this one is in ${p.owner}.`,
+  "loom.with-tenant-without-tenancy": (p: { system: unknown }) =>
+    `\`with currentTenant = …\` in system '${p.system}', which declares no tenancy: ` +
+    "there is no tenant to run in.",
+  "loom.with-tenant-value": (p: { got: unknown }) =>
+    `\`with currentTenant = …\` takes a tenant id (the registry's id, or the string claim ` +
     `a registry row's \`id\` carries), not ${p.got}.`,
-  "loom.with-org-override": (p: { body: unknown }) =>
-    `\`with organizationContext.org = …\` in ${p.body}: the frame already has an org, and the block ` +
-    "replaces it.  An explicit, audited escape hatch (every entry writes an `org-override` line " +
+  "loom.with-tenant-override": (p: { body: unknown }) =>
+    `\`with currentTenant = …\` in ${p.body}: the frame already has a tenant, and the block ` +
+    "replaces it.  An explicit, audited escape hatch (every entry writes an `tenant-override` line " +
     "naming provider, value, site and `causedBy`).",
   "loom.tenant-scope-row": (p: { aggregate: unknown }) =>
     `\`as tenant\` over a '${p.aggregate}' row: it names no tenant.  Scope over a registry row ` +
@@ -121,7 +120,7 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.shareable-no-tenancy": (p: { name: unknown }) =>
     `aggregate '${p.name}' is \`shareable\`, but the system declares no \`tenancy by user.<claim> of <Registry>\`: ` +
-    `a share names its grantee by registry org, and visibility beyond one's org needs an org to start from.  ` +
+    `a share names its grantee by registry tenant, and visibility beyond one's tenant needs a tenant to start from.  ` +
     `Declare the tenancy, or drop \`shareable\`.`,
   "loom.shareable-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is \`shareable\` but not \`tenantOwned\`: its rows are already visible to every ` +
@@ -145,12 +144,12 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.access-record-required": (p: { registry: unknown }) =>
     `the tenancy registry '${p.registry}' has a \`crossTenant\` read rule (a rung or a row rule), so a caller it admits may switch the ` +
-    `operating org to an org other than its home org, and no aggregate records those switches.  ` +
+    `operating tenant to a tenant other than its home tenant, and no aggregate records those switches.  ` +
     `Declare one: \`aggregate AccessRecord with tenantOwned, accessRecord { }\`, with a \`policy { read AccessRecord ` +
     `requires … }\` that names who may read it.`,
   "loom.access-record-not-tenant-owned": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is an \`accessRecord\` but not \`tenantOwned\`: the record is written in the org the caller ` +
-    `switched into, and that org is the row's tenant.  Add \`with tenantOwned\`, or drop \`accessRecord\`.`,
+    `aggregate '${p.name}' is an \`accessRecord\` but not \`tenantOwned\`: the record is written in the tenant the caller ` +
+    `switched into, and that tenant is the row's tenant.  Add \`with tenantOwned\`, or drop \`accessRecord\`.`,
   "loom.access-record-wrong-context": (p: {
     name: unknown;
     context: unknown;
@@ -205,18 +204,13 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.tenancy-duplicate": (p: { name: unknown }) =>
     `system '${p.name}' declares more than one 'tenancy by' line; keep just the first.`,
-  "loom.org-context-surface#member": (p: { shape: unknown }) =>
-    `'${p.shape}' is not an operating-scope read — 'organizationContext' exposes exactly one ` +
-    `member, 'organizationContext.org' (the id of the org this request operates in).  The ` +
-    `principal's own claims stay on 'currentUser'.`,
-  "loom.org-context-surface#ancestors": (p: { shape: unknown }) =>
-    `'${p.shape}' no longer exists — the tenant registry is flat, so an org has no ancestors.  ` +
-    `Reach another org through a membership (the 'membership' declaration), a share record ` +
-    `naming that one org, or the registry rule on the registry itself.`,
-  "loom.org-context-surface#frontend":
-    `'organizationContext' is read inside a 'ui' — the operating scope exists only in backend ` +
+  "loom.tenant-context-surface#member": (p: { shape: unknown }) =>
+    `'${p.shape}' is not an operating-scope read: 'currentTenant' is the id of the tenant this ` +
+    `request operates in, and takes no member.  The principal's own claims stay on 'currentUser'.`,
+  "loom.tenant-context-surface#frontend":
+    `'currentTenant' is read inside a 'ui' — the operating scope exists only in backend ` +
     `code, where each backend's auth middleware resolves it through the fail-closed ` +
-    `'x-org-context' switch gate.  A frontend has no switch gate; read 'currentUser' there, or ` +
+    `'x-tenant-context' switch gate.  A frontend has no switch gate; read 'currentUser' there, or ` +
     `move the read into the operation / stamp that needs it.`,
 
   // ----------------------------------------------------------------------
@@ -274,26 +268,26 @@ export const messages = {
     `keys and reads its rows by the event's tenant, and a crossTenant event carries no tenant, ` +
     `so the two cannot share one read model. Split it into two projections: one over the ` +
     `crossTenant events (exempt from tenant scoping) and one over the tenant events.`,
-  // Org-less (shared) data is read by every org, so an id it holds into tenant
-  // data would show one org's row to every other org.
-  "loom.tenancy-orgless-ref": (p: {
+  // Tenant-less (shared) data is read by every tenant, so an id it holds into tenant
+  // data would show one tenant's row to every other tenant.
+  "loom.tenancy-tenantless-ref": (p: {
     kind: unknown;
     owner: unknown;
     field: unknown;
     target: unknown;
   }) =>
-    `The crossTenant ${p.kind} '${p.owner}' is shared by every org, but its field '${p.field}' ` +
-    `references the tenant-owned aggregate '${p.target}', so every org would see another org's ` +
+    `The crossTenant ${p.kind} '${p.owner}' is shared by every tenant, but its field '${p.field}' ` +
+    `references the tenant-owned aggregate '${p.target}', so every tenant would see another tenant's ` +
     `'${p.target}' ids. Move the reference into tenant data (a \`tenantOwned\` aggregate or a ` +
     `tenant event), or reference the registry or other crossTenant data instead.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/tenancy-checks.ts
   // ----------------------------------------------------------------------
-  "loom.org-context-gate-unmet#no-auth": (p: { ctx: unknown; dep: unknown }) =>
-    `context '${p.ctx}' reads 'organizationContext.org', but deployable '${p.dep}' hosts it ` +
+  "loom.tenant-context-gate-unmet#no-auth": (p: { ctx: unknown; dep: unknown }) =>
+    `context '${p.ctx}' reads 'currentTenant', but deployable '${p.dep}' hosts it ` +
     `without 'auth: required' (and a 'user { … }' block) — the operating scope is resolved by ` +
-    `the auth middleware's fail-closed 'x-org-context' switch gate, and a deployable with no ` +
+    `the auth middleware's fail-closed 'x-tenant-context' switch gate, and a deployable with no ` +
     `auth has no gate: the read would be an unvalidated caller-submitted value.  Add ` +
     `'auth: required' to '${p.dep}'.`,
   "loom.tenant-registry-without-tenancy": (p: { agg: unknown; name: unknown }) =>

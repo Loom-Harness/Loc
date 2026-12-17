@@ -1677,7 +1677,7 @@ export function uniqueOnExistingTableWarnings(
     }
     const cols = new Set(s.index.columns);
     // A baseline unique key over a SUBSET of the new columns already proves
-    // every row unique on the new ones (a per-org key replacing a global one,
+    // every row unique on the new ones (a per-tenant key replacing a global one,
     // or the same key rebuilt).  A baseline FULL unique proves it for a
     // partial one too.
     const rebuild = before.indexes.some(

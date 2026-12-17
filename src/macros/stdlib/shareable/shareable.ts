@@ -1,18 +1,18 @@
 // `shareable` (D-SHARING) — what `with shareable` on aggregate X unfolds to,
 // as plain declarations the macro emits as SIBLINGS of X (into X's context):
 //
-//   aggregate XShare with tenantOwned { x, granteeKind, org, user, write, revoked,
+//   aggregate XShare with tenantOwned { x, granteeKind, tenant, user, write, revoked,
 //     two grantee invariants, create (emits XShared), operation revoke()
 //     (emits XUnshared); both require
-//     `exists X for write as x where x.id == <x> && x.tenantId == organizationContext.org` }
+//     `exists X for write as x where x.id == <x> && x.tenantId == currentTenant` }
 //   event XShared / XUnshared
 //   policy XGranteeIsMe(s: XShare): bool    — the share is addressed to the caller
 //   policy XSharedWithMe(x: X): bool         — X has a live share for the caller
 //   policy XSharing { allow read on XShare … ; allow read on X … ; allow write on X … }
 //
-// A share row belongs to the SHARER's org.  It counts only when it sits in
-// the shared row's own org (`s.tenantId == x.tenantId`), which is what makes a
-// share of another org's row — or a grantee's re-share — open nothing.  The
+// A share row belongs to the SHARER's tenant.  It counts only when it sits in
+// the shared row's own tenant (`s.tenantId == x.tenantId`), which is what makes a
+// share of another tenant's row — or a grantee's re-share — open nothing.  The
 // `allow share on X` gate on the share's lifecycle is the policy rule's own
 // (`share-gates.ts`), not source here.
 //
@@ -71,7 +71,7 @@ function shareNames(aggName: string) {
 }
 
 interface ShareableOptions {
-  /** The tenancy registry (`tenancy by … of <Registry>`) — the grantee org's type. */
+  /** The tenancy registry (`tenancy by … of <Registry>`) — the grantee tenant's type. */
   registry: string;
   /** The `user { id: … }` type — the grantee user's type. */
   userIdType: TypeRef | undefined;
@@ -94,12 +94,12 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
   const createParams = [
     param(n.field, idRef(aggName)),
     param("granteeKind", namedType(SHARE_GRANTEE_KIND)),
-    param("org", idRef(opts.registry, { optional: true })),
+    param("tenant", idRef(opts.registry, { optional: true })),
     param("user", userParamType),
     param("write", primType("bool")),
   ];
-  // The sharer must be able to write the row in their operating org: X's read
-  // AND write scope (`for write`), pinned to the operating org so a grantee's
+  // The sharer must be able to write the row in their operating tenant: X's read
+  // AND write scope (`for write`), pinned to the operating tenant so a grantee's
   // own write share cannot re-share the row.  The `allow share on X` gate
   // (`share-gates.ts`) runs ahead of it.
   const canWriteTarget = () =>
@@ -110,11 +110,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
         binaryExpr(
           binaryExpr(memberAccess(nameRef("x"), "id"), "==", nameRef(n.field)),
           "&&",
-          binaryExpr(
-            memberAccess(nameRef("x"), "tenantId"),
-            "==",
-            memberAccess(nameRef("organizationContext"), "org"),
-          ),
+          binaryExpr(memberAccess(nameRef("x"), "tenantId"), "==", nameRef("currentTenant")),
         ),
         { forWrite: true },
       ),
@@ -126,7 +122,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
   const shareMembers: AggregateMember[] = [
     field(n.field, idRef(aggName)),
     field("granteeKind", namedType(SHARE_GRANTEE_KIND)),
-    field("org", idRef(opts.registry, { optional: true })),
+    field("tenant", idRef(opts.registry, { optional: true })),
     field("user", userType),
     field("write", primType("bool")),
     field("revoked", primType("bool"), { default: boolLit(false) }),
@@ -135,7 +131,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
       binaryExpr(
         binaryExpr(nameRef("granteeKind"), "==", memberAccess(nameRef(SHARE_GRANTEE_KIND), "User")),
         "||",
-        binaryExpr(nameRef("org"), "!=", nullLit()),
+        binaryExpr(nameRef("tenant"), "!=", nullLit()),
       ),
     ),
     invariant(
@@ -167,11 +163,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
             binaryExpr(
               kindIs("s", "Org"),
               "&&",
-              binaryExpr(
-                memberAccess(nameRef("s"), "org"),
-                "==",
-                memberAccess(nameRef("organizationContext"), "org"),
-              ),
+              binaryExpr(memberAccess(nameRef("s"), "tenant"), "==", nameRef("currentTenant")),
             ),
           ),
           "||",
@@ -191,7 +183,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
     ),
   );
 
-  // A share of x that counts: it names x and sits in x's own org.
+  // A share of x that counts: it names x and sits in x's own tenant.
   const shareOf = (x: string, extra: Expression[]): Expression => {
     let where: Expression = binaryExpr(
       binaryExpr(memberAccess(nameRef("s"), n.field), "==", memberAccess(nameRef(x), "id")),
@@ -249,7 +241,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
 /** `aggregate X with shareable`: emits X's share surface beside X.  A marker:
  *  X keeps the `shareable` tag that `allow share on X`, the share gates and
  *  the target-capability rows key on.  Without a `tenancy by` there is no
- *  grantee org, so it is refused (`loom.shareable-no-tenancy`). */
+ *  grantee tenant, so it is refused (`loom.shareable-no-tenancy`). */
 export default defineMacro({
   name: "shareable",
   target: "aggregate",

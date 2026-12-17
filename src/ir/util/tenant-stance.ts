@@ -6,7 +6,7 @@
 // so it is derived on demand (the `classifyPage` pattern in
 // `page-kind.ts`), never stamped onto AggregateIR.
 
-import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
+import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import type { AggregateIR, EventIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
 
 /** The prelude capability that marks an aggregate as tenant-scoped
@@ -197,11 +197,11 @@ function stringPrincipalClaim(x: ExprIR): string | undefined {
  *  stayed conflated — see `tenancy-claim-name.ddd`. */
 export const TENANT_OWNED_TENANT_ID_FIELD = "tenantId";
 
-/** The flat tenant FLOOR predicate `this.tenantId == organizationContext.org`
+/** The flat tenant FLOOR predicate `this.tenantId == currentTenant`
  *  — the exact ExprIR shape the `tenantOwned` prelude capability filter lowers
  *  to under a `tenancy by` system (`src/macros/prelude.ts`): the row column
  *  {@link TENANT_OWNED_TENANT_ID_FIELD} against the derived principal member
- *  {@link PRINCIPAL_OPERATING_ORG}, the operating org.  Rebuilt here for the
+ *  {@link PRINCIPAL_OPERATING_TENANT}, the operating tenant.  Rebuilt here for the
  *  consumers that need the floor as a standalone predicate; every backend
  *  already renders this shape. */
 export function buildTenantFloorFilter(agg: Pick<AggregateIR, "name">): ExprIR {
@@ -220,7 +220,7 @@ export function buildTenantFloorFilter(agg: Pick<AggregateIR, "name">): ExprIR {
     right: {
       kind: "member",
       receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
-      member: PRINCIPAL_OPERATING_ORG,
+      member: PRINCIPAL_OPERATING_TENANT,
       receiverType: userShape,
       memberType: stringType,
     },
@@ -283,7 +283,7 @@ export function hasTenantOwned(agg: Pick<AggregateIR, "capabilities">): boolean 
 }
 
 /** True when the events a STATE-stored aggregate raises must carry its row's
- *  tenant: a `tenantOwned` row can be written by a principal of another org
+ *  tenant: a `tenantOwned` row can be written by a principal of another tenant
  *  (a write share), and the outbox row, the channel envelope and a tenant-
  *  scoped fold all read the event origin of the frame the event is recorded
  *  and dispatched in.  The save then records and dispatches in the row
@@ -320,11 +320,11 @@ export function classifyTenantStance(
   return "unscoped";
 }
 
-/** `"org"` — the event carries an org on its envelope, its delivery rows and
- *  its fold rows; `"none"` — it carries none and is shared by every org. */
+/** `"tenant"` — the event carries a tenant on its envelope, its delivery rows and
+ *  its fold rows; `"none"` — it carries none and is shared by every tenant. */
 export type EventOrg = "org" | "none";
 
-/** The org stance of `event` under `sys`. */
+/** The tenant stance of `event` under `sys`. */
 export function eventOrg(
   sys: Pick<SystemIR, "tenancy"> | undefined,
   event: Pick<EventIR, "crossTenant">,

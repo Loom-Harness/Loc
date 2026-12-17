@@ -132,7 +132,7 @@ function unreadWorkflowLets(
           saved(s.savesInElse);
           break;
         case "as-tenant":
-        case "with-org":
+        case "with-tenant":
           saved(s.savesInScope);
           break;
         case "variant-match":

@@ -37,7 +37,7 @@ const HAND = `
         role: string
         name: string sensitive(pii) mask unless MemberProfileReader()
         email: string? sensitive(pii) mask unless MemberProfileReader()
-        derived org: string = tenantId
+        derived tenant: string = tenantId
         status: MemberStatus managed = MemberStatus.active
         create(user: string, role: string, name: string, email: string?) {
           user := user

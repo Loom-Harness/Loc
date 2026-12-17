@@ -803,7 +803,7 @@ function auditTable(name: string, tableFactory: string): string {
   scopeId: text("scope_id"),
   parentId: text("parent_id"),
   tenantId: text("tenant_id"),
-  operatingOrg: text("operating_org"),
+  operatingTenant: text("operating_tenant"),
 }, (t) => [
   index("audit_records_target_idx").on(t.targetType, t.targetId),
   index("audit_records_correlation_idx").on(t.correlationId),

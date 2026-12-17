@@ -1,8 +1,8 @@
-// The event-org fact (`eventOrg`, `src/ir/util/tenant-stance.ts`) and the
-// shared-data facts over it (`src/ir/plan/event-org.ts`): which events carry an org,
+// The event-tenant fact (`eventOrg`, `src/ir/util/tenant-stance.ts`) and the
+// shared-data facts over it (`src/ir/plan/event-tenant.ts`): which events carry a tenant,
 // which contexts are shared, and which references from shared data reach into
 // tenant data.  The behaviour (a tenant event's fold row lands in the raiser's
-// org) is the `event-org` corpus fixture; this file covers the derived lists.
+// tenant) is the `event-tenant` corpus fixture; this file covers the derived lists.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
@@ -63,15 +63,15 @@ async function load(src: string) {
   return { loom, sys, ctx };
 }
 
-describe("event org", () => {
-  it("a tenant event carries an org; a crossTenant event does not", async () => {
+describe("event tenant", () => {
+  it("a tenant event carries a tenant; a crossTenant event does not", async () => {
     const { sys, ctx } = await load(SRC);
     const ev = (c: string, n: string) => ctx(c).events.find((e) => e.name === n)!;
     expect(eventOrg(sys, ev("Billing", "InvoiceIssued"))).toBe("org");
     expect(eventOrg(sys, ev("Catalog", "PlanRepriced"))).toBe("none");
   });
 
-  it("no event carries an org without tenancy", async () => {
+  it("no event carries a tenant without tenancy", async () => {
     const { sys, ctx } = await load(SRC);
     expect(eventOrg({ tenancy: undefined }, ctx("Billing").events[0]!)).toBe("none");
     expect(eventOrg(sys, ctx("Billing").events[0]!)).toBe("org");
@@ -79,7 +79,7 @@ describe("event org", () => {
 });
 
 describe("shared contexts", () => {
-  it("lists the contexts holding only org-less data, the registry's included", async () => {
+  it("lists the contexts holding only tenant-less data, the registry's included", async () => {
     const { sys } = await load(SRC);
     expect(sharedContexts(sys)).toEqual(["Catalog", "Directory"]);
   });
@@ -102,7 +102,7 @@ describe("shared contexts", () => {
   });
 });
 
-describe("org-less references into tenant data", () => {
+describe("tenant-less references into tenant data", () => {
   it("finds ids of tenant data in lists, optionals, value objects and crossTenant events", async () => {
     const { sys, ctx } = await load(SRC);
     expect(orglessTenantRefs(sys, ctx("Catalog"))).toEqual([

@@ -1,5 +1,5 @@
 // Census: which aggregate is the system's access record, and whether a switch
-// can leave the caller's top-level org, is decided once, in
+// can leave the caller's top-level tenant, is decided once, in
 // `src/ir/plan/access-record.ts`.  A backend or validator that spells the
 // capability tag, or tests an aggregate's capabilities for it, has re-derived
 // the decision: it asks `accessRecord(sys)` / `switchLeavesHomeOrg(sys)` instead.

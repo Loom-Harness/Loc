@@ -4,8 +4,6 @@
     "why": "A switch over the call kinds takes the page-only `page-api-op` arm, a frontend call a backend expression never carries; no emitted byte changes.",
     "reviewUntil": "2027-01-14",
     "files": {
-      "src/generator/dotnet/render-expr.ts": "e32b3eb0fe1b2fcb5ec31399a0d2e34e07a87727c24b66e46c6b4a0910675e44",
-      "src/generator/elixir/render-expr.ts": "481e57d2fb802e4ed6beb08a63a624e892965253350c439ee19c4f5ef56513c4",
       "src/generator/java/render-expr.ts": "e58af5377dcd96b73679534cf2acf487f9353e596941c2457d6f717273bd760a",
       "src/generator/python/render-expr.ts": "d3f837e6e1734e61ce9ee7dccd8199f02d6cdf9f061ab66070a0ce6a771613c8"
     }
@@ -24,6 +22,38 @@
     "reviewUntil": "2027-01-14",
     "files": {
       "src/generator/elixir/migrations-emit.ts": "086b3791438703401774a16d32670d0be852b7abfa280d138beceb9e198b3f7f"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "One word, tenant: the operating-scope names a frozen backend emits (the x-tenant-context header, the operatingTenant principal member, tenant_context log fields, OpenAPI parameter text) follow the shared constants; the wire-golden legs carry them, no behaviour changes.",
+    "reviewUntil": "2027-01-16",
+    "files": {
+      "src/generator/dotnet/adapters/api-client.ts": "bb98084b9340d587e6844727c40010227836052c662bfbc001256981f4026a23",
+      "src/generator/dotnet/auth-emit.ts": "7d13e4080127300040e1ec75a1479ef48f0dd429cc87132b836648cd224a42f5",
+      "src/generator/dotnet/emit/dapper.ts": "6eec0377cd8270bdfb4922fc22bb3f48ac35c8ca278b28842e51dcc08a025adf",
+      "src/generator/dotnet/emit/event-store.ts": "0a02e6fe2b03e049bd208734f894f74e5b521827cb1379d215afbf7c15729940",
+      "src/generator/dotnet/emit/program.ts": "01da4b5e607dd1fa3e6dadefd662c61746aa1b01773a4d425eb9ea31f475ef8a",
+      "src/generator/dotnet/index.ts": "6a1c87eacbada0e6685af4a14cb9cb5c44b79daaf875909ca9047711a0198423",
+      "src/generator/dotnet/render-expr.ts": "eff5ed6ca23932f55a10bf30faa4d1d90738f070f86bb4b09205143e10aedb7f",
+      "src/generator/elixir/auth-emit.ts": "c833c963bb02b14ce3ecf9e8424ffbbd14eeb5f4794a01ca70a792283371b037",
+      "src/generator/elixir/render-expr.ts": "6d15ef22e5e806ae2b94d991a00e85b67e263ab6a2c9fbccc5b5b7a72b4c8cc6",
+      "src/generator/feliz/auth-gate.ts": "d922586fe6fb8d29590d30788fab27c8ecd6e51046f2f671f32246e27d8b8dbe",
+      "src/generator/java/adapters/api-client.ts": "24255895dca7c6aa582d8ae3041d8113cfbe55ea27ee60b822b135fab3b1c98c",
+      "src/generator/java/emit/auth.ts": "16774b92be88e65d7fa630421cd72bc8116f3f911b88d9bf9084bbda794ae9f6",
+      "src/generator/java/emit/channels.ts": "99d0f731f80d9a0faee1f9cf4118ea80c12c507f384970ef4174e02d248dc9d8",
+      "src/generator/java/emit/program.ts": "d158a9e08a29c65405068d08f4937dd958eb4139cc4e1a64914303801dab41c9",
+      "src/generator/java/emit/projection-state.ts": "21a97812d29ce3dfaa410d2c4125414b9109deeadeede86aab862d057bba7e75",
+      "src/generator/java/emit/service.ts": "e73d5f5554614e5c25208fd11f058b5023b1f4acbdb18dd9af7325b0b31f6d9d",
+      "src/generator/java/emit/validator.ts": "a462c28586e2b499ee925ed2e863f57f4a394e462b3bc7dcd83fc6ca17a95ca9",
+      "src/generator/java/index.ts": "b892453836b499773f2d3b253662838a4b25b173b0e8bbe14a6bcda803cb9bae",
+      "src/generator/java/render-jpql.ts": "40b82920e07c43c41b234de484f31fb68d78eed6a04ed8d3619bf7b01567343f",
+      "src/generator/java/render-sql-restriction.ts": "f9301fe4cd6b41d409ce403d3622bbac95d820c83b10b44ce5e4b9aaed050f2d",
+      "src/generator/python/api-client.ts": "28eb44dd7abe0fe3950c8729b616a9aed37ca163440ccc78557303744d5a4491",
+      "src/generator/python/auth-emit.ts": "21e767c0748b2f1f784674a44ac79b9680d8e97093568014dc635aa836c88d8d",
+      "src/generator/python/by-id-cache-builder.ts": "904001a7fab2689746507539dc4d23fb04a0c64d305bc15d86ca1887559b6fc9",
+      "src/generator/python/find-predicate.ts": "7e104ba72d783e51bde2b36de7c22148b138341918354e05c0deeff3dcc9875e",
+      "src/generator/python/index.ts": "807808cbfd8dfd311cc380fb0a6533e0b6f2e238e3d10c30a4b75292dc0c9f43"
     }
   }
 ]

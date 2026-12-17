@@ -1,12 +1,12 @@
-// Event-org census.
+// Event-tenant census.
 //
-// Whether an event carries an org is decided once, by `eventOrg`
+// Whether an event carries a tenant is decided once, by `eventOrg`
 // (`src/ir/util/tenant-stance.ts`, beside the aggregate stances): under `tenancy by` every event is a tenant event unless it is
 // declared `crossTenant`.  The fold's tenant column, the realtime room and the
 // shared-context list each read it.  They used to decide it three ways — the
 // fold from the stance of the aggregates raising the event, realtime from the
 // ids it carries — and disagreed with the envelope, which always carries the
-// raiser's org.
+// raiser's tenant.
 //
 // THE DETECTOR.  Every `<recv>.crossTenant` property access in `src/` whose
 // receiver's STATIC TYPE is an `EventIR` (or a `Pick` of it), verified with the
@@ -14,7 +14,7 @@
 // `crossTenant` never counts.  The sanctioned readers are the fact itself, the
 // lowering that sets the flag, and the declaration checks of
 // `docs/tenancy.md` → "Tenant-less bodies" (which events may be raised where),
-// which read the declaration, not the org.
+// which read the declaration, not the tenant.
 
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,7 +85,7 @@ function scan(): Scan {
   return out;
 }
 
-describe("event-org census — an event's org is decided by eventOrg", () => {
+describe("event-tenant census — an event's tenant is decided by eventOrg", () => {
   it("scans the `crossTenant` reads", () => {
     expectReach("`.crossTenant` reads", scan().reads, 20);
   });

@@ -329,7 +329,7 @@ function checkLevels(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
 
 /** `shareable` and the `allow share` gate (D-SHARING): the gate needs a
  *  shareable target and a caller-only `when`; a share opens a row beyond its
- *  org, so the aggregate must be org-scoped to begin with. */
+ *  tenant, so the aggregate must be tenant-scoped to begin with. */
 function checkSharing(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   for (const agg of ctx.aggregates) {
     if (agg.capabilities.includes("shareable") && !hasTenantOwned(agg))

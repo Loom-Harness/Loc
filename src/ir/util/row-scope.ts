@@ -6,7 +6,7 @@
 //
 //   - Base   — the restrictions every reader applies whoever asks: capability
 //              filters (`softDeletable`) and author `filter`s.
-//   - Floor  — the tenant boundary: `tenantOwned`'s operating-org floor, or the
+//   - Floor  — the tenant boundary: `tenantOwned`'s operating-tenant floor, or the
 //              registry's own-row self-scope.
 //   - Reach  — the caller's level: the union of the `allow <level> on X when …`
 //              arms whose `when` holds.  `local` reaches the whole floor, `own`

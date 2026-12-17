@@ -5,17 +5,17 @@
 // authored `MemberProfileReader` policy refuses.
 //
 // `currentUser.role` is the role of the caller's active membership row in the
-// operating org, never a token claim, and a caller with no active membership
+// operating tenant, never a token claim, and a caller with no active membership
 // there is refused on every request, except the own-memberships feed and the
-// session probe, which read the role as null.  Each org's first administrator is seeded:
+// session probe, which read the role as null.  Each tenant's first administrator is seeded:
 // the membership table cannot bootstrap itself.
 //
 // A membership is `audited`, and its history names each entry's actor when it
 // is READ, from the viewed tenant's membership rows: a member by name (masked
 // as the profile is), anyone else as the stored copy with no name.  The name is
-// never in the audit row.  An actor from outside the tenant's top org is shown
+// never in the audit row.  An actor from outside the tenant's top tenant is shown
 // as a pseudonym.  The entry's `actor` is an open object the `test e2e`
-// vocabulary cannot read into, and the pseudonym arm needs an org switch it
+// vocabulary cannot read into, and the pseudonym arm needs a tenant switch it
 // cannot send; the wire golden holds the resolved actors of the reads below, and
 // `test/behavioral/history-actors.mjs` asserts each arm on the raw body.
 system Mem {
@@ -112,7 +112,7 @@ system Mem {
     expect(api.members.rename(t, { to: "Nope" })).toThrow(403)
   }
 
-  test e2e "a caller with no active membership in the org is refused on every request" against d {
+  test e2e "a caller with no active membership in the tenant is refused on every request" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     let t = api.members.create({ user: "tom", role: "admin", name: "Tom", email: null })
     let l = api.members.create({ user: "lee", role: "admin", name: "Lee", email: null })
@@ -126,7 +126,7 @@ system Mem {
     expect(api.members.create({ user: "zed", role: "admin", name: "Zed", email: null })).toThrow(403)
   }
 
-  test e2e "the feed lists the caller's own active memberships in every org" against d {
+  test e2e "the feed lists the caller's own active memberships in every tenant" against d {
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
     api.members.create({ user: "bob", role: "clerk", name: "Bob", email: "bob@x.test" })
     api.members.create({ user: "eve", role: "owner", name: "Eve", email: "eve@x.test" })
@@ -139,23 +139,23 @@ system Mem {
     as { id: "bob", tenantId: "acme", email: "bob@x.test" }
     let mine = api.people.listMyMembers()
     expect(mine.count()).toBe(2)
-    expect(mine.where(m => m.org == "acme").first().role).toBe("clerk")
-    expect(mine.where(m => m.org == "globex").first().role).toBe("owner")
-    expect(mine.where(m => m.org == "initech").count()).toBe(0)
+    expect(mine.where(m => m.tenant == "acme").first().role).toBe("clerk")
+    expect(mine.where(m => m.tenant == "globex").first().role).toBe("owner")
+    expect(mine.where(m => m.tenant == "initech").count()).toBe(0)
     as { id: "eve", tenantId: "acme", email: "eve@x.test" }
     let hers = api.people.listMyMembers()
     expect(hers.count()).toBe(1)
     expect(hers.first().role).toBe("owner")
   }
 
-  test e2e "a caller with no membership in the operating org still reaches the own-memberships feed" against d {
+  test e2e "a caller with no membership in the operating tenant still reaches the own-memberships feed" against d {
     as { id: "admin", tenantId: "globex", email: "a@globex.test" }
     api.members.create({ user: "nina", role: "clerk", name: "Nina", email: null })
     as { id: "nina", tenantId: "acme", email: "nina@x.test" }
     expect(api.members.all()).toThrow(403)
     let mine = api.people.listMyMembers()
     expect(mine.count()).toBe(1)
-    expect(mine.first().org).toBe("globex")
+    expect(mine.first().tenant).toBe("globex")
   }
 
   test e2e "history reads for a member, for a masked caller and after the actor's membership is erased" against d {

@@ -833,7 +833,7 @@ function auditRecordEntity(pgSchema: string | undefined): { block: string; schem
       TEXT("scopeId", { nullable: true }),
       TEXT("parentId", { nullable: true }),
       TEXT("tenantId", { nullable: true }),
-      TEXT("operatingOrg", { nullable: true }),
+      TEXT("operatingTenant", { nullable: true }),
     ],
     pgSchema,
   );

@@ -646,7 +646,7 @@ A system-level design-token block — framework-agnostic visual identity consume
 | `primary` `secondary` `accent` `success` `warning` `error` `neutral` | CSS hex (`#RGB` / `#RRGGBB` / `#RRGGBBAA`) — named colours / `rgb()` / CSS vars rejected; a colour no text colour clears WCAG-AA on warns `loom.a11y-theme-contrast` |
 | `radius` | `none` \| `sm` \| `md` \| `lg` \| `xl` |
 | `colorScheme` | `light` \| `dark` \| `auto` |
-| `fontFamily` `fontFamilyMono` | a CSS font stack; its first family is a [Fontsource](https://fontsource.org) family or a generic one (see [Fonts](#fonts)) |
+| `fontFamily` `fontFamilyMono` | a CSS font stack; its first family is a [Fontsource](https://fontsource.tenant) family or a generic one (see [Fonts](#fonts)) |
 
 ```ddd
 theme {
@@ -806,7 +806,7 @@ system Shop {
 }
 ```
 
-Data visibility is flat: a `tenantOwned` row is visible to its own org only (`tenant_id = <operating org>`), and `tenantId` is the only column tenancy adds. The registry is flat: it carries no hierarchy, and a registry row is visible to its own org only. The generated filters, stamps, and the `loom.tenancy-*` / `loom.policy-*` gate catalogue are covered in [`../tenancy.md`](../tenancy.md) and [Capabilities, filters & stamps](11-capabilities-filters-stamps.md).
+Data visibility is flat: a `tenantOwned` row is visible to its own tenant only (`tenant_id = <operating tenant>`), and `tenantId` is the only column tenancy adds. The registry is flat: it carries no hierarchy, and a registry row is visible to its own tenant only. The generated filters, stamps, and the `loom.tenancy-*` / `loom.policy-*` gate catalogue are covered in [`../tenancy.md`](../tenancy.md) and [Capabilities, filters & stamps](11-capabilities-filters-stamps.md).
 
 ### Reference admission
 
@@ -821,36 +821,36 @@ it cannot reach is `loom.tenancy-ref-unresolvable` — an error under
 target.  See
 [`../tenancy.md` → "Reference admission"](../tenancy.md#reference-admission).
 
-### `organizationContext` — the operating scope
+### `currentTenant` — the operating scope
 
 Backend code may read one member:
 
-- `organizationContext.org` — the id of the org the request operates *in*: the caller's home org (the tenancy claim) unless the request carries an `x-org-context: <org id>` header naming a registry row the caller can read through the registry's read rules. Every backend's auth middleware resolves the header once, before any handler runs; anything it does not admit — or any header on a token with no tenancy claim — is a 403.
-The `tenantOwned` filter and stamp anchor on `organizationContext.org`; `currentUser` is never rewritten by a switch.
+- `currentTenant` — the id of the tenant the request operates *in*: the caller's home tenant (the tenancy claim) unless the request carries an `x-tenant-context: <tenant id>` header naming a registry row the caller can read through the registry's read rules. Every backend's auth middleware resolves the header once, before any handler runs; anything it does not admit — or any header on a token with no tenancy claim — is a 403.
+The `tenantOwned` filter and stamp anchor on `currentTenant`; `currentUser` is never rewritten by a switch.
 
 ```ddd
-aggregate Account with tenantOwned, crudish {     // filter + stamp: organizationContext.org
+aggregate Account with tenantOwned, crudish {     // filter + stamp: currentTenant
   label: string
 }
 ```
 
-`.org` lowers to the principal member `currentUser.operatingOrg`, which the gate sets:
+`.tenant` lowers to the principal member `currentUser.operatingTenant`, which the gate sets:
 
 ```ts
 // node — auth/middleware.ts (generated)
-const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext);   // registry read under the home principal
-if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);
-const user: User = { ...homeUser, operatingOrg };
+const operatingTenant = await tenantContextFor(homeOrg, requestedTenantContext);   // registry read under the home principal
+if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeOrg);
+const user: User = { ...homeUser, operatingTenant };
 
 // db/audit-stamp.ts (generated)
-return { ...row, tenantId: currentUser.operatingOrg };
+return { ...row, tenantId: currentUser.operatingTenant };
 ```
 
-`org` is the only member, and it is backend-only (`loom.org-context-surface`); a read needs `auth: required` on every backend deployable hosting it (`loom.org-context-gate-unmet`). The gate table and the per-backend seams are in [`../tenancy.md`](../tenancy.md#organizationcontext--the-operating-scope-and-its-switch-gate).
+`tenant` is the only member, and it is backend-only (`loom.tenant-context-surface`); a read needs `auth: required` on every backend deployable hosting it (`loom.tenant-context-gate-unmet`). The gate table and the per-backend seams are in [`../tenancy.md`](../tenancy.md#currenttenant--the-operating-scope-and-its-switch-gate).
 
 ### The access reason and the access record
 
-A switch to an org other than the caller's home org needs an `x-access-reason` header (400 without one) and writes an `accessRecord` row, per actor, reason and UTC day, in the operating org. A system whose registry has a `crossTenant` rung or `crossTenant` read row rule declares that aggregate (`loom.access-record-required`); it is `tenantOwned` (`loom.access-record-not-tenant-owned`) and lives in the registry's context (`loom.access-record-wrong-context`). The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
+A switch to a tenant other than the caller's home tenant needs an `x-access-reason` header (400 without one) and writes an `accessRecord` row, per actor, reason and UTC day, in the operating tenant. A system whose registry has a `crossTenant` rung or `crossTenant` read row rule declares that aggregate (`loom.access-record-required`); it is `tenantOwned` (`loom.access-record-not-tenant-owned`) and lives in the registry's context (`loom.access-record-wrong-context`). The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
 
 ```ddd
 aggregate AccessRecord with tenantOwned, accessRecord { }

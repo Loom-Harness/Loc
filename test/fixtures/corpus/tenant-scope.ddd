@@ -5,7 +5,7 @@
 // workflow reacting to it runs as the system principal with no tenant.  It
 // reads every tenant's owing invoices under `ignoring tenantOwned`, and for
 // each one opens a tenant scope over the invoice: the reminder created inside
-// is stamped with — and saved in — the invoice's tenant, so each org sees only
+// is stamped with — and saved in — the invoice's tenant, so each tenant sees only
 // the reminders for its own invoices.
 //
 // The deployable platform is substituted per leg.
@@ -49,7 +49,7 @@ system TenantScope {
           }
         }
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == "admin" }
     }
   }
@@ -76,7 +76,7 @@ system TenantScope {
     let basic = api.plans.create({ code: "basic" })
     api.plans.reprice(basic)
 
-    // Each org sees the one reminder for its own owing invoice.
+    // Each tenant sees the one reminder for its own owing invoice.
     expect(api.reminders.all().total).toBe(1)
     expect(api.remind.instances().count()).toBe(1)
     api.remind.instance(basic)

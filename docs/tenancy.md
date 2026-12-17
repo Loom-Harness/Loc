@@ -34,7 +34,7 @@ system Billder {
     context Accounts {
       // The registry — named in `of`, no tenancy marker.  `with crudish` is not
       // decoration: the signup bootstrap two sections down turns on `POST
-      // /organizations` existing, and an aggregate with no `create` emits a
+      // /tenants` existing, and an aggregate with no `create` emits a
       // read-only API.  `tenancy-owned.ddd` — the fixture that pins the
       // bootstrap end-to-end — declares it the same way.
       aggregate Organization with crudish { name: string }
@@ -110,7 +110,7 @@ system Billder {
   ```
 
   `tenantId` is the only column tenancy adds to a row. The registry is
-  flat: a row is visible to its own org only.
+  flat: a row is visible to its own tenant only.
 - **`crossTenant`** — an aggregate-header modifier, for shared reference data
   (`Plan`, `Country`). A stance marker: attaches nothing, generates nothing — it
   exists so "no tenant filter" is a declared decision, never an accident. It sits
@@ -123,13 +123,13 @@ system Billder {
 - **The registry** gets no marker — it is self-keyed (its "tenant" IS its own
   id), so neither stance fits it. It does get generated read behavior: the
   **derived self-scope filter** (below). Who may read or edit
-  organizations beyond that is authorization's job.
+  tenants beyond that is authorization's job.
 
 ## The registry: derived self-scope + claim-less bootstrap
 
 `tenantId ≡ <Registry>.id` is a **derived type link**:
 from the `tenancy by` declaration alone, every read of the registry is scoped
-to the caller's own org. You never write this filter — enrichment appends it
+to the caller's own tenant. You never write this filter — enrichment appends it
 to the registry's capability filters, so it rides the exact pipeline
 `tenantOwned`'s predicate uses:
 
@@ -142,21 +142,21 @@ aggregate Organization { name: string }   // you write only this
 ```ts
 // node — <context>/organization.repository.ts (generated)
 async all(): Promise<Organization[]> {
-  const rootRows = await this.db.select().from(schema.organizations)
+  const rootRows = await this.db.select().from(schema.tenants)
     .where(eq(schema.organizations.id, requireCurrentUser().tenantId));
   ...
 }
 ```
 
-So `GET /organizations/<own id>` → 200, `GET /organizations/<other id>` →
-404 (existence hidden), and the list contains exactly your own org.
+So `GET /tenants/<own id>` → 200, `GET /tenants/<other id>` →
+404 (existence hidden), and the list contains exactly your own tenant.
 
 **Claim-less signup bootstrap.** Filters never gate creates and the registry
-carries no stamp, so `POST /organizations` works for any authenticated
+carries no stamp, so `POST /tenants` works for any authenticated
 principal — including one whose token has **no (or a foreign) tenant claim**.
-The created org's `id` is then a valid `tenantId` claim value (that's the
-identity), closing the signup loop: create org → issue token with
-`tenantId = <org id>` → read it back. Pinned end-to-end by
+The created tenant's `id` is then a valid `tenantId` claim value (that's the
+identity), closing the signup loop: create tenant → issue token with
+`tenantId = <tenant id>` → read it back. Pinned end-to-end by
 `test/e2e/tenancy-isolation.test.ts` (`LOOM_TENANCY_E2E=1`).
 
 **The id-vs-claim type rule.** The registry id is usually `guid`; JWT claims
@@ -270,11 +270,11 @@ If the cross-tenant read is deliberate, gate it behind an explicit
 platform-admin `requires` and keep it off tenant-facing APIs; the warning
 stays, as the standing record that this read crosses the boundary.
 
-## Unique keys are per org
+## Unique keys are per tenant
 
-A `unique (…)` on a `tenantOwned` aggregate is unique inside each org: its
-index leads with `tenant_id`, so two orgs may hold the same value, and a 409
-never tells one org that another holds it. The rare key no two orgs may share
+A `unique (…)` on a `tenantOwned` aggregate is unique inside each tenant: its
+index leads with `tenant_id`, so two tenants may hold the same value, and a 409
+never tells one tenant that another holds it. The rare key no two tenants may share
 is written `unique (…) ignoring tenantOwned`, which keeps the index global; the
 clause is an error on an aggregate that is not tenant-owned
 (`loom.unique-ignoring-invalid`). A key that already names `tenantId` renders
@@ -284,8 +284,8 @@ once, with no second `tenant_id`.
 aggregate Item with tenantOwned, crudish {
   sku: string
   serial: string
-  unique (sku)                            // per org
-  unique (serial) ignoring tenantOwned    // across every org
+  unique (sku)                            // per tenant
+  unique (serial) ignoring tenantOwned    // across every tenant
 }
 ```
 
@@ -296,7 +296,7 @@ CREATE UNIQUE INDEX "items_serial_uq" ON "items" ("serial");
 
 The fields an index covers are `uniqueKeyFields` (`src/ir/plan/unique-key.ts`);
 the migration chain and the ORM schemas read them there
-(`test/system/unique-key-census.test.ts`). Turning an existing key per-org is a
+(`test/system/unique-key-census.test.ts`). Turning an existing key per-tenant is a
 schema change `ddd migrate add` records: the old index is dropped and the
 tenant-led one created.
 
@@ -319,7 +319,7 @@ bases are exempt; a subtype inherits its base's stance). An unmarked aggregate i
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `Repo.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
 | `loom.tenancy-folded-projection-mixed` | a folded projection over a `crossTenant` event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
-| `loom.tenancy-orgless-ref` | a `crossTenant` aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
+| `loom.tenancy-tenantless-ref` | a `crossTenant` aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
 | `loom.tenancy-projection-over-scoped-fold` | a query-time projection `from <P>` over a tenant-scoped folded projection `P`: the query path reads its rows without the fold's tenant scope | error |
 
 ### Inheritance: a subtype inherits its base's stance
@@ -413,7 +413,7 @@ off the referenced aggregate (D-REF-ADMISSION):
 |---|---|---|
 | `tenantOwned`, table beside the row | `row-tenant` | probed under the target's read scope |
 | `crossTenant`, or no `tenancy by` | `global` | the foreign key alone |
-| the registry | `global` | the foreign key alone — a row may name another org (a share's grantee) |
+| the registry | `global` | the foreign key alone — a row may name another tenant (a share's grantee) |
 | `tenantOwned` in another context the deployable cannot reach | `unresolvable` | no check is possible: `loom.tenancy-ref-unresolvable` is an error under `enforcement: denyByDefault`, a warning under `opt` |
 
 A reference into **another context** is checked on save wherever the
@@ -452,7 +452,7 @@ and rendered in each backend's repository **save**, before the row is written
 covers every path that
 persists the reference — the routes, workflows, handlers and reactors alike.
 It reads the target the way any read of it does, through the target's read
-scope (the `tenantOwned` floor on the operating org, plus any row rules,
+scope (the `tenantOwned` floor on the operating tenant, plus any row rules,
 shares or `deny`), and a miss raises the backend's existing dangling-reference
 refusal:
 
@@ -542,13 +542,13 @@ event-log schema, where `Repo.prepare_query/3` applies it).  node's
 
 A folded projection (`projection P keyed by k { on(e: Ev) { … } }`) writes
 rows no tenant command owns. Under `tenancy by`, a fold over tenant events
-(see [An event's org and shared data](#an-events-org-and-shared-data)) is
+(see [An event's tenant and shared data](#an-events-tenant-and-shared-data)) is
 **tenant-scoped**:
 
 - **Stamp.** The fold reads the event's tenant from its metadata — the event
   origin of the frame the event is dispatched in (the raising request, the
   stream tenant's frame for an event-sourced append, the row tenant's frame
-  for a state `tenantOwned` row a principal of another org wrote through a
+  for a state `tenantOwned` row a principal of another tenant wrote through a
   write share, or the frame the outbox relay / broker consumer opens from
   `tenantid`) — and stamps the row's
   `tenant_id`, the column a `tenantOwned` table carries. An event with no
@@ -594,24 +594,24 @@ unscoped reads. A fold mixing `crossTenant` and tenant events is refused
 (`loom.tenancy-folded-projection-mixed`): a `crossTenant` event carries no
 tenant, so its rows could be neither shared nor tenant-owned. Every other fold
 is scoped, whoever raises its events: a tenant event raised by a `crossTenant`
-aggregate folds under the raiser's org. A query-time projection over a scoped fold
+aggregate folds under the raiser's tenant. A query-time projection over a scoped fold
 (`from Totals`) is refused (`loom.tenancy-projection-over-scoped-fold`).
 
 The fact is `foldTenancyVerdict` / `foldTenancyFor`
 (`src/ir/enrich/fold-tenancy.ts`); node (Drizzle and MikroORM), `dotnet` (EF
 and Dapper), `python`, `java` and `elixir` render it.
 
-## An event's org and shared data
+## An event's tenant and shared data
 
-Under `tenancy by` an event carries an org — the tenant of the row it is raised
+Under `tenancy by` an event carries a tenant — the tenant of the row it is raised
 on, else the raiser's — unless it is declared `crossTenant`. The one fact is
 `eventOrg` (`src/ir/util/tenant-stance.ts`): the fold's tenant column and the
 realtime room an event is routed to both read it, and
-`test/system/event-org-census.test.ts` refuses a reader that decides it again.
+`test/system/event-tenant-census.test.ts` refuses a reader that decides it again.
 
-A `crossTenant` aggregate or event is **shared** data: every org reads it. It
-holds no reference into tenant data (`loom.tenancy-orgless-ref`), since every
-org would see another org's row ids; it may reference the registry and other
+A `crossTenant` aggregate or event is **shared** data: every tenant reads it. It
+holds no reference into tenant data (`loom.tenancy-tenantless-ref`), since every
+tenant would see another tenant's row ids; it may reference the registry and other
 shared data. A context whose aggregates are all `crossTenant` or the registry,
 and whose events are all `crossTenant`, is a shared context: `ddd parse` lists
 the shared contexts after `OK`, and the reference OpenAPI document of a
@@ -620,10 +620,10 @@ deployable hosting one lists them under `x-shared-contexts`.
 ```ddd
 aggregate Plan crossTenant with crudish {
   code: string
-  owner: Invoice id            // error: loom.tenancy-orgless-ref
+  owner: Invoice id            // error: loom.tenancy-tenantless-ref
   operation note() { emit PlanNoted { plan: this.id } }
 }
-event PlanNoted { plan: Plan id }   // a tenant event: the raiser's org
+event PlanNoted { plan: Plan id }   // a tenant event: the raiser's tenant
 ```
 
 ```json
@@ -634,8 +634,8 @@ event PlanNoted { plan: Plan id }   // a tenant event: the raiser's org
 
 An event reactor runs as the **system principal** ([D-REACTOR-SYSTEM-PRINCIPAL](decisions/D-REACTOR-SYSTEM-PRINCIPAL.md)), and filters and
 stamps inside it use the **triggering event's tenant**: the system principal
-takes the operating org of the request that raised the event (its home org, or
-the org an admitted `x-org-context` switch named), so a reactor reads and
+takes the operating tenant of the request that raised the event (its home tenant, or
+the tenant an admitted `x-tenant-context` switch named), so a reactor reads and
 writes in exactly the tenant its event came from.
 A `timerSource` tick has no originating request and therefore **no
 tenant** — a tenant-owned read in a timer-driven reactor would match nothing —
@@ -669,13 +669,13 @@ await runAsEventOrigin({ tenant: aggregate.tenantId, causedBy: origin?.causedBy 
 
 ## The registry — `implements tenantRegistry`
 
-The tenant registry is flat: a list of orgs with no hierarchy. The aggregate is
+The tenant registry is flat: a list of tenants with no hierarchy. The aggregate is
 marked with `implements tenantRegistry` — a built-in prelude capability
 (`src/macros/prelude.ts`, next to `tenantOwned`) that adds no field. A registry
-row is visible to its own org only, plus a registry rule an author writes (see
+row is visible to its own tenant only, plus a registry rule an author writes (see
 [the access reason](#the-access-reason-and-the-access-record)). An app that
-wants a hierarchy of orgs keeps an ordinary field on the registry; it has no
-access meaning, and a parent org does not see its child orgs' rows.
+wants a hierarchy of tenants keeps an ordinary field on the registry; it has no
+access meaning, and a parent tenant does not see its child tenants' rows.
 
 ```ddd
 tenancy by user.tenantId of Organization
@@ -701,9 +701,9 @@ scope = Base ∧ ((Reach ∧ Floor) ∨ Rungs ∨ Shares ∨ (Reach ∧ CrossTen
 Reach = the union of the levels whose `when` admits the caller, else `local`
 ```
 
-- **`local`** — the caller's operating org, `tenant_id = organizationContext.org`:
+- **`local`** — the caller's operating tenant, `tenant_id = currentTenant`:
   the reach of an aggregate no level rule names.
-- **`own`** — the rows of the caller's org the caller created: `local` AND
+- **`own`** — the rows of the caller's tenant the caller created: `local` AND
   `createdBy = currentUser.id`. It needs a creator column — `with auditable`.
 - **`allow <level> on X [as x] [when <cond>] [where <predicate>]`** gives the
   callers `<cond>` admits that level, narrowed to the rows `<predicate>`
@@ -723,21 +723,21 @@ Reach = the union of the levels whose `when` admits the caller, else `local`
   widens — every other caller keeps the reach it had, the `local` fallback
   included — and it opens reads only. Its target is a `tenantOwned`
   aggregate, the tenant registry (so the callers it admits may switch into any
-  org), or a tenant-scoped folded projection (the fold's tenant floor drops
+  tenant), or a tenant-scoped folded projection (the fold's tenant floor drops
   for them).
 - **`deny`** removes access and always wins.
 
 ```ddd
 policy {
-  allow crossTenant on Customer when currentUser.role == "admin"   // admins read every org's customers
-  allow crossTenant on Tags when currentUser.role == "admin"       // …and every org's rows of the Tags fold
+  allow crossTenant on Customer when currentUser.role == "admin"   // admins read every tenant's customers
+  allow crossTenant on Tags when currentUser.role == "admin"       // …and every tenant's rows of the Tags fold
 }
 ```
 
 Generated (node, the Customer read scope and the fold read):
 
 ```ts
-or(eq(schema.customers.tenantId, requireCurrentUser().operatingOrg),
+or(eq(schema.customers.tenantId, requireCurrentUser().operatingTenant),
    (requireCurrentUser().role === "admin" ? sql`true` : sql`false`))
 db.select().from(schema.tagses).where(((requireCurrentUser().role === "admin") ? undefined
   : eq(schema.tagses.tenantId, String(requireCurrentUser().tenantId))))
@@ -760,13 +760,13 @@ context Books {
 
 | Rule | Effect |
 |---|---|
-| no rule / `allow local on X` | the tenant floor: `X` rows of the caller's own org, read and write. |
-| `allow own on X [when …]` | the callers `when` admits read only the `X` rows they created in their org. |
-| `allow local on X as x when … where …` | the callers `when` admits read the org's `X` rows the predicate admits. |
+| no rule / `allow local on X` | the tenant floor: `X` rows of the caller's own tenant, read and write. |
+| `allow own on X [when …]` | the callers `when` admits read only the `X` rows they created in their tenant. |
+| `allow local on X as x when … where …` | the callers `when` admits read the tenant's `X` rows the predicate admits. |
 | `allow write own on X [when …]` | the same for mutations. |
 | `allow [read] on X as x where …` | a share: the rows the predicate admits are readable too. |
 | `allow write on X as x where …` | a write share: the rows the predicate admits are writable too, when they are also readable. |
-| `allow crossTenant [read\|write] on X as x where …` | rows outside the org that the predicate ties to the caller's tenancy data, for the callers the reach admits. |
+| `allow crossTenant [read\|write] on X as x where …` | rows outside the tenant that the predicate ties to the caller's tenancy data, for the callers the reach admits. |
 | `allow crossTenant on X when …` | the callers `when` admits read every tenant's `X` rows; every other caller keeps its reach. |
 | `deny write on X` | `X` stays readable; every mutation (update, delete, operation) answers the op route's 404. |
 | `deny on X` | no read and no write of `X` at all. |
@@ -780,16 +780,16 @@ of the row, an `exists <Aggregate> as s where …` over another aggregate of the
 context (its own read scope applies inside the subquery), or a named policy
 function called on the row or on an `X id`, inlined into the predicate.
 
-**Share records.** A share opens rows of other orgs, so its predicate must
+**Share records.** A share opens rows of other tenants, so its predicate must
 prove, from the rule itself, that each row it opens was granted by that row's
-own org to this caller. Each alternative holds an `exists S as s where …`
+own tenant to this caller. Each alternative holds an `exists S as s where …`
 whose `S` is a share record:
 
-- **tied to the row's org** — `s.tenantId == x.tenantId` is a conjunct, so a
-  grant written in another org (a grantee's own re-share included) opens nothing;
+- **tied to the row's tenant** — `s.tenantId == x.tenantId` is a conjunct, so a
+  grant written in another tenant (a grantee's own re-share included) opens nothing;
 - **addressed to the caller** — a conjunct compares a column of `s` with
-  `currentUser` or `organizationContext`;
-- **written only by its org** — `S` is `tenantOwned` and no rule widens who may
+  `currentUser` or `currentTenant`;
+- **written only by its tenant** — `S` is `tenantOwned` and no rule widens who may
   write it.
 
 A rule on `S` itself that names the caller lets a grantee read its grants. When a
@@ -837,19 +837,19 @@ The composite takes the tenant floor's place in the read scope, so
 // <ctx>/read-scopes.ts
 export function productScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenantId, requireCurrentUser().operatingOrg), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.tenantId, schema.products.tenantId)), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)), or(eq(schema.categoryShares.tenantId, requireCurrentUser().operatingOrg), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)))})`),
+    drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenantId, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.tenantId, schema.products.tenantId)), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)), or(eq(schema.categoryShares.tenantId, requireCurrentUser().operatingTenant), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)))})`),
   );
 }
 
 export function noteScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : or(or(and((requireCurrentUser().role === "manager" ? sql`true` : sql`false`), eq(schema.notes.tenantId, requireCurrentUser().operatingOrg)), and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), and(eq(schema.notes.tenantId, requireCurrentUser().operatingOrg), eq(schema.notes.createdBy, requireCurrentUser().id)))), and((requireCurrentUser().role === "reviewer" ? sql`true` : sql`false`), and(eq(schema.notes.tenantId, requireCurrentUser().operatingOrg), ne(schema.notes.body, "draft")))),
+    drops(use, "tenantOwned") ? undefined : or(or(and((requireCurrentUser().role === "manager" ? sql`true` : sql`false`), eq(schema.notes.tenantId, requireCurrentUser().operatingTenant)), and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), and(eq(schema.notes.tenantId, requireCurrentUser().operatingTenant), eq(schema.notes.createdBy, requireCurrentUser().id)))), and((requireCurrentUser().role === "reviewer" ? sql`true` : sql`false`), and(eq(schema.notes.tenantId, requireCurrentUser().operatingTenant), ne(schema.notes.body, "draft")))),
   );
 }
 ```
 
 The `CategoryShare` arm inside the `EXISTS` is that aggregate's own read scope —
-its floor OR its `GranteeIsMe` row rule — so a grantee in another org finds the
+its floor OR its `GranteeIsMe` row rule — so a grantee in another tenant finds the
 share rows addressed to it, and nothing else.
 
 The read scope rides the same per-backend query seam as the floor (Drizzle
@@ -877,7 +877,7 @@ A workflow that mutates every row a criterion read returns fails whole when one
 row lies outside the caller's write scope: the op route's 404, and the
 transaction rolls back.
 
-**Reach beyond the own org is an explicit act**: a share or a `crossTenant`
+**Reach beyond the own tenant is an explicit act**: a share or a `crossTenant`
 rule (D-SHARING).
 The ladder's levels are `local` and `own`.
 
@@ -938,29 +938,29 @@ await runAsEventOrigin({ tenant: String(o.tenantId), causedBy: currentEventOrigi
 
 ### The `with` statement
 
-`with organizationContext.org = <org id> { … }` runs its body in the named org in any workflow or handler body, a request frame included. The caller stays the caller, `causedBy` never changes, and inside the block filters, stamps, gates, masks and sends read the named org. Each entry writes an `org-override` log line; replacing an org the frame already has warns (`loom.with-org-override`), entering one from a tenant-less body (a timer tick, a `crossTenant` reaction) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
+`with currentTenant = <tenant id> { … }` runs its body in the named tenant in any workflow or handler body, a request frame included. The caller stays the caller, `causedBy` never changes, and inside the block filters, stamps, gates, masks and sends read the named tenant. Each entry writes an `tenant-override` log line; replacing a tenant the frame already has warns (`loom.with-tenant-override`), entering one from a tenant-less body (a timer tick, a `crossTenant` reaction) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
 
-## `organizationContext` — the operating scope and its switch gate
+## `currentTenant` — the operating scope and its switch gate
 
 `currentUser` is the **principal**: who is calling, their permissions, and —
-through the tenancy claim — their home org. `organizationContext` is the
-**operating scope**: the org this request acts *in*. It has one member:
+through the tenancy claim — their home tenant. `currentTenant` is the
+**operating scope**: the tenant this request acts *in*. It has one member:
 
-- `organizationContext.org` — the operating org's **id**: the home org, unless
-  the request sends an `x-org-context` header naming an org the gate admits.
-Reads, writes and the tenant stamp **anchor on the operating org**: the
-prelude `tenantOwned` filters and stamps on `organizationContext.org`.
+- `currentTenant` — the operating tenant's **id**: the home tenant, unless
+  the request sends an `x-tenant-context` header naming a tenant the gate admits.
+Reads, writes and the tenant stamp **anchor on the operating tenant**: the
+prelude `tenantOwned` filters and stamps on `currentTenant`.
 `currentUser` is never rewritten by a switch — `currentUser.tenantId` still
-names the home org.
+names the home tenant.
 
 ```ddd
-system OrgContext {
+system TenantContext {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
 
   subdomain Core {
     context Books {
-      aggregate Account with tenantOwned, crudish {   // filter + stamp: organizationContext.org
+      aggregate Account with tenantOwned, crudish {   // filter + stamp: currentTenant
         label: string
       }
       aggregate Org with crudish {
@@ -973,93 +973,93 @@ system OrgContext {
 }
 ```
 
-`organizationContext.org` lowers to the principal member
-`currentUser.operatingOrg`, set once per request by the auth middleware:
+`currentTenant` lowers to the principal member
+`currentUser.operatingTenant`, set once per request by the auth middleware:
 
 ```ts
 // node — auth/middleware.ts (generated)
-async function orgContextFor(homeOrg: string, requested: string | undefined): Promise<string | null> {
+async function tenantContextFor(homeOrg: string, requested: string | undefined): Promise<string | null> {
   if (requested === undefined || requested === "") return homeOrg;
   if (homeOrg === "") return null;
   if (requested === homeOrg) return requested;
   return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;
 }
 // …
-const homeUser: User = { ...claims, operatingOrg: homeOrg };
+const homeUser: User = { ...claims, operatingTenant: homeOrg };
 const frame = requestContext();
 if (frame) frame.currentUser = homeUser;           // the admission read runs as the caller
-const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext);
-if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);
-const user: User = { ...homeUser, operatingOrg };
+const operatingTenant = await tenantContextFor(homeOrg, requestedTenantContext);
+if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeOrg);
+const user: User = { ...homeUser, operatingTenant };
 
-// <ctx>/read-scopes.ts — the floor anchors on the operating org
-eq(schema.accounts.tenantId, requireCurrentUser().operatingOrg)
+// <ctx>/read-scopes.ts — the floor anchors on the operating tenant
+eq(schema.accounts.tenantId, requireCurrentUser().operatingTenant)
 // db/audit-stamp.ts — so does the stamp
-return { ...row, tenantId: currentUser.operatingOrg };
+return { ...row, tenantId: currentUser.operatingTenant };
 ```
 
 **The gate.** A switch re-roots every read and the write stamp onto a value the
 caller *submits*, so it is fail-closed and runs **once per request, before any
-handler**. A requested org is admitted when the caller can **read that registry
+handler**. A requested tenant is admitted when the caller can **read that registry
 row through the registry's own read rules** — the same read scope a `GET` of
 the row applies, evaluated for the caller's home principal. The registry's
-derived self-scope admits the home org; the registry's read rules decide what
+derived self-scope admits the home tenant; the registry's read rules decide what
 else a caller may switch into. In a system with a `tenantMembership` aggregate
-([`17-auth.md`](language-reference/17-auth.md)), an org in which the caller
-holds an **active membership** is admitted too, whatever the caller's home org;
+([`17-auth.md`](language-reference/17-auth.md)), a tenant in which the caller
+holds an **active membership** is admitted too, whatever the caller's home tenant;
 node admits it on the deployable that hosts both the registry and the
 membership's context (`membershipAdmitsSwitch`, `src/ir/plan/membership-role.ts`),
 and the frozen backends refuse `tenantMembership`.
 
-| `x-org-context` | Caller's tenancy claim | Result |
+| `x-tenant-context` | Caller's tenancy claim | Result |
 |---|---|---|
-| absent or empty | any | the home org (the claim) |
-| equal to the claim | non-empty | admitted: the home org |
-| an org id whose registry row the caller can read | non-empty | admitted: that org |
-| an org in which the caller holds an active membership (`tenantMembership`) | non-empty | admitted: that org |
-| any other value (unreadable, unknown, not a uuid) | non-empty | **403**, `org_context_denied` logged with `reason: "outside_scope"` |
+| absent or empty | any | the home tenant (the claim) |
+| equal to the claim | non-empty | admitted: the home tenant |
+| a tenant id whose registry row the caller can read | non-empty | admitted: that tenant |
+| a tenant in which the caller holds an active membership (`tenantMembership`) | non-empty | admitted: that tenant |
+| any other value (unreadable, unknown, not a uuid) | non-empty | **403**, `tenant_context_denied` logged with `reason: "outside_scope"` |
 | any value | empty (no tenancy claim) | **403**, `reason: "no_principal_scope"` |
 
 A refused request never reaches a handler: nothing is written, and the 403 is
 an RFC 7807 problem (`"title": "Forbidden"`). The deny is logged through the
-neutral catalog (`org_context_denied`, `warn`, fields `org_context` / `reason`
+neutral catalog (`tenant_context_denied`, `warn`, fields `tenant_context` / `reason`
 / `status`), rendered by the node, .NET, Java, Python and Elixir auth emitters.
 
-| Backend | Where the gate runs | Admission read | Where the operating org lives |
+| Backend | Where the gate runs | Admission read | Where the operating tenant lives |
 |---|---|---|---|
-| node (Hono) | `authMiddleware` | `registerOrgRegistry` in `host/boot.ts` (drizzle `orgScope()` / MikroORM filters) | `User.operatingOrg` |
-| .NET | `UserMiddleware` | `I<Registry>Repository.GetByIdAsync` (EF query filters / Dapper scope) | `User.OperatingOrg` |
-| Java (Spring) | `UserFilter` | `OrgRegistry.canRead` → `<Registry>Repository.findById` (Hibernate filters) | record component `operatingOrg()`, set via `User.inOrg(…)` |
-| Python (FastAPI) | `AuthMiddleware` | an ORM `select` under the home principal (the `do_orm_execute` read scope) | `user.operating_org` (off `asdict()` / `/auth/me`) |
-| Elixir (Phoenix) | the `Auth` plug, `org_context_gate/2` | `<Registry>Repository.find_by_id/2` with the home principal | `current_user.operating_org` (seeded on every principal the plug builds) |
+| node (Hono) | `authMiddleware` | `registerOrgRegistry` in `host/boot.ts` (drizzle `orgScope()` / MikroORM filters) | `User.operatingTenant` |
+| .NET | `UserMiddleware` | `I<Registry>Repository.GetByIdAsync` (EF query filters / Dapper scope) | `User.OperatingTenant` |
+| Java (Spring) | `UserFilter` | `OrgRegistry.canRead` → `<Registry>Repository.findById` (Hibernate filters) | record component `operatingTenant()`, set via `User.inOrg(…)` |
+| Python (FastAPI) | `AuthMiddleware` | an ORM `select` under the home principal (the `do_orm_execute` read scope) | `user.operating_tenant` (off `asdict()` / `/auth/me`) |
+| Elixir (Phoenix) | the `Auth` plug, `tenant_context_gate/2` | `<Registry>Repository.find_by_id/2` with the home principal | `current_user.operating_tenant` (seeded on every principal the plug builds) |
 
 **A deployable that does not host the registry** has no registry table: its
-gate admits the home org only — any other `x-org-context` is a runtime 403.
+gate admits the home tenant only — any other `x-tenant-context` is a runtime 403.
 No registry copy is generated for it.
 
 **Reactors.** An event reactor runs as the system principal, whose operating
-org is the triggering event's tenant — the operating org of the request that
+tenant is the triggering event's tenant — the operating tenant of the request that
 raised the event.
 
-**Validation (fail closed).** `loom.org-context-surface` — a bare
-`organizationContext`, any member but `org`, or any read inside a
+**Validation (fail closed).** `loom.tenant-context-surface` — a bare
+`currentTenant`, any member but `tenant`, or any read inside a
 `ui` (a frontend has no switch gate).
-`loom.org-context-gate-unmet` — a read in a context hosted by a backend
+`loom.tenant-context-gate-unmet` — a read in a context hosted by a backend
 deployable without `auth: required`. A `tenantOwned` write whose request has no
-operating org (a token without the tenancy claim) is a 403 naming the operating
-organization, not a 500. The runtime proof is the `org-context` leg of
-`tenancy-e2e` on node, .NET, Java, Python and Elixir (`npm run test:tenancy-org-context*`): an
-admitted and a refused switch, and the stamp and reads on the operating org.
+operating tenant (a token without the tenancy claim) is a 403 naming the operating
+organization, not a 500. The runtime proof is the `current-tenant` leg of
+`tenancy-e2e` on node, .NET, Java, Python and Elixir (`npm run test:tenancy-tenant-context*`): an
+admitted and a refused switch, and the stamp and reads on the operating tenant.
 
 ## The access reason and the access record
 
-A switch of the operating org to **an org other than the caller's home org**
-needs a reason and leaves a record. Which switches can reach another org is the
-registry's read scope: the switch admits an org the caller can read there, and a
+A switch of the operating tenant to **a tenant other than the caller's home tenant**
+needs a reason and leaves a record. Which switches can reach another tenant is the
+registry's read scope: the switch admits a tenant the caller can read there, and a
 `crossTenant` rung on the registry (`allow crossTenant on <Registry> when …`)
-lets the callers its `when` admits read, and so switch into, every org; a
+lets the callers its `when` admits read, and so switch into, every tenant; a
 `crossTenant` read row rule on it (`allow crossTenant read on <Registry> as o
-where …`) lets them read, and switch into, the orgs its predicate names. A
+where …`) lets them read, and switch into, the tenants its predicate names. A
 system with either rule must declare an aggregate that implements the prelude
 capability `accessRecord` (`loom.access-record-required`), is `tenantOwned`
 (`loom.access-record-not-tenant-owned`) and lives in the registry's context
@@ -1076,51 +1076,51 @@ policy {
 ```
 
 `accessRecord` contributes `actor` (the caller's id), `reason`, `firstSeen`,
-`lastSeen` and `count`, all `managed`; the operating org is the row's tenant.
+`lastSeen` and `count`, all `managed`; the operating tenant is the row's tenant.
 Who reads the records is the author's own `policy`, as above.
 
 On node the auth middleware, after it admits the switch and before any handler
 runs:
 
-- no switch, or a switch to the caller's home org, needs no reason and writes
+- no switch, or a switch to the caller's home tenant, needs no reason and writes
   nothing;
-- a switch into an org in which the caller holds an active membership
+- a switch into a tenant in which the caller holds an active membership
   (`tenantMembership`) needs no reason and writes nothing either: a member
-  enters their own org, and only an entry by a `crossTenant` rung or row rule is
+  enters their own tenant, and only an entry by a `crossTenant` rung or row rule is
   access. Such an entry needs no membership: the caller's `currentUser.role`
   reads null there, so a role gate refuses them;
 - otherwise `x-access-reason` must be non-empty after trimming and at most 200
   characters, else the request answers 400 (`application/problem+json`, code
   `problem.malformed-body`) and nothing is written;
 - the gate then writes the record: one row per actor, reason and UTC day in the
-  operating org. A repeat switch the same day with the same reason sets
+  operating tenant. A repeat switch the same day with the same reason sets
   `lastSeen` and adds one to `count`.
 
 ```http
-GET /api/access_records  (x-org-context: <another org>)   → 400, no reason
-GET /api/access_records  (x-org-context: …, x-access-reason: audit)     → 200, one row, count 1
+GET /api/access_records  (x-tenant-context: <another tenant>)   → 400, no reason
+GET /api/access_records  (x-tenant-context: …, x-access-reason: audit)     → 200, one row, count 1
 the same request again, the same day                                     → one row, count 2
 x-access-reason: billing                                                 → a second row
 ```
 
 ```ts
 // auth/middleware.ts (generated)
-if (operatingOrg !== homeOrg) {
+if (operatingTenant !== homeOrg) {
   const reason = (c.req.header("x-access-reason") ?? "").trim();
   if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);
-  await recordAccess(String(claims.id), operatingOrg, reason);
+  await recordAccess(String(claims.id), operatingTenant, reason);
 }
 ```
 
-The write is one transaction: an advisory lock on the (org, actor, reason, UTC
+The write is one transaction: an advisory lock on the (tenant, actor, reason, UTC
 day) key, an `UPDATE` of the day's row, and an `INSERT` only when the `UPDATE`
 found none. The row has no unique index to arbitrate on, so the lock is what
 keeps two concurrent first switches from making two rows. Fields of the host the
 capability does not provide must be optional or defaulted, since the gate writes
 the row directly. An in-system call forwards `x-access-reason` with
-`x-org-context`. The frozen backends refuse the aggregate
+`x-tenant-context`. The frozen backends refuse the aggregate
 (`loom.target-frozen-unsupported`). The runtime proof is the `accessRecord` case of
-the node `org-context` leg of `tenancy-e2e` (`npm run test:tenancy-org-context`).
+the node `current-tenant` leg of `tenancy-e2e` (`npm run test:tenancy-tenant-context`).
 
 | Code | When |
 |---|---|
@@ -1132,7 +1132,7 @@ the node `org-context` leg of `tenancy-e2e` (`npm run test:tenancy-org-context`)
 
 An audited row's history (`GET /<aggregates>/{id}/history`,
 [`audit.md`](audit.md)) names each entry's actor. The audit row keeps only the
-copy of the principal (`id`, `homeOrg`, `operatingOrg`, …), never a name. In a
+copy of the principal (`id`, `homeOrg`, `operatingTenant`, …), never a name. In a
 system with a `tenantMembership` aggregate the name is looked up when the
 history is **read**, from the membership rows of the tenant that owns the viewed
 row, and is never written back: renaming a member renames them in every past
@@ -1147,20 +1147,20 @@ Each actor resolves to one of three kinds, tried in this order:
 
 | `kind` | When | Shown |
 |---|---|---|
-| `member` | the actor holds a membership in the viewed tenant, active or left, whatever their home org | the stored copy plus `name`, masked as the membership's own read masks it for this caller (`mask unless <profileReaders>()`) |
-| `pseudonym` | no membership, and the actor's home org is not the viewed tenant (a support engineer admitted by a `crossTenant` rule) | `id` (opaque), `name: null`, `role: null`, `reason` (their access record for that UTC day, else null) |
+| `member` | the actor holds a membership in the viewed tenant, active or left, whatever their home tenant | the stored copy plus `name`, masked as the membership's own read masks it for this caller (`mask unless <profileReaders>()`) |
+| `pseudonym` | no membership, and the actor's home tenant is not the viewed tenant (a support engineer admitted by a `crossTenant` rule) | `id` (opaque), `name: null`, `role: null`, `reason` (their access record for that UTC day, else null) |
 | `unknown` | anything else, an erased membership included | the stored copy plus `name: null` |
 
 ```json
 [
-  { "action": "create", "actor": { "id": "carol", "homeOrg": "A1", "operatingOrg": "A1", "kind": "member", "name": "Carol Member", … } },
+  { "action": "create", "actor": { "id": "carol", "homeOrg": "A1", "operatingTenant": "A1", "kind": "member", "name": "Carol Member", … } },
   { "action": "update", "actor": { "kind": "pseudonym", "id": "actor_ab01a1e662c59349c4572827", "name": null, "role": null, "reason": "ticket-42" } },
   { "action": "update", "actor": { "id": "erin", "kind": "unknown", "name": null, … } }
 ]
 ```
 
 A pseudonym entry replaces the stored copy: the actor's name, email, raw id and
-home org never enter the tenant's response. Its `id` is the first 24 hex digits
+home tenant never enter the tenant's response. Its `id` is the first 24 hex digits
 of HMAC-SHA256 over `<viewed tenant> NUL <user id>`, prefixed `actor_`, keyed by
 the server secret `HISTORY_PSEUDONYM_KEY` (the read fails while it is unset): the
 same user is the same id for one tenant and a different one for another, and the
@@ -1175,5 +1175,5 @@ response, however many entries it holds, and a deployable resolves actors only
 where it hosts the membership's context. The frozen backends refuse an audited
 aggregate in such a system (`loom.target-frozen-unsupported`). The runtime proof
 is `test/behavioral/history-actors.mjs`, which asserts each arm against the
-generated node app, and that the pseudonym's name, email, raw id and home org are
+generated node app, and that the pseudonym's name, email, raw id and home tenant are
 nowhere in the raw response body.

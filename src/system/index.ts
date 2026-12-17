@@ -1292,7 +1292,7 @@ function renderKeycloakRealm(sys: SystemIR): string {
     //
     // The TENANCY claim is a uuid, not `demo-<field>` (#26): every registry's
     // self-scope matches `<registry>.id = <claim>` only for a uuid claim, so a
-    // `demo-org-id` tenant could never see its own registry row.  It is the
+    // `demo-tenant-id` tenant could never see its own registry row.  It is the
     // same `DEMO_TENANT_ID` enrichment seeds a first-boot registry row with
     // (`src/ir/enrich/demo-tenant.ts`), so the demo user starts with a tenant.
     demoAttributes[f.name] =

@@ -5,14 +5,14 @@
 // One per-project module whose `resolveHistoryActors(db, entries, tenant)` turns
 // each history entry's stored principal copy into the actor the viewed tenant
 // sees: a member by name (masked as the membership's own read masks it), a
-// pseudonym for an actor whose home org is not the tenant, or the
+// pseudonym for an actor whose home tenant is not the tenant, or the
 // stored copy with no name.  The decisions — the kinds, their order, the
 // pseudonym's spelling — are `src/ir/plan/history-actor.ts`'s; the statements
 // are `src/generator/_persistence/history-actor-sql.ts`'s.  This renders them.
 //
 // ONE batched read of memberships covers the distinct actors of the response,
 // one of access records covers its foreign actors, and one registry walk per
-// distinct org: never a read per entry.
+// distinct tenant: never a read per entry.
 // ---------------------------------------------------------------------------
 
 import {
@@ -90,7 +90,7 @@ export function renderHistoryActorsModule(
     "",
     ...run,
     "",
-    "/** The opaque per-tenant id of an actor whose home org is not the tenant:",
+    "/** The opaque per-tenant id of an actor whose home tenant is not the tenant:",
     ` *  HMAC-SHA256 over the tenant and the user id, keyed by \`${P.keyEnv}\`. */`,
     "function pseudonymOf(userId: string, tenant: string): string {",
     `  const key = process.env.${P.keyEnv};`,
@@ -133,7 +133,7 @@ export function renderHistoryActorsModule(
     '    if (!prev || (r.status === "active" && prev.status !== "active")) members.set(id, r);',
     "  }",
     "",
-    "  // The actors whose home org is not the tenant.",
+    "  // The actors whose home tenant is not the tenant.",
     "  const foreign = new Set<string>();",
     "  for (const a of actors) if (a?.homeOrg && a.homeOrg !== tenant) foreign.add(a.homeOrg);",
     "",

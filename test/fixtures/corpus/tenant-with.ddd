@@ -1,15 +1,15 @@
-// `with organizationContext.org = x { … }` — the one construct that
+// `with currentTenant = x { … }` — the one construct that
 // reconfigures a provider for a scope (docs/tenancy.md → "The `with`
 // statement").
 //
-// Two frames enter an org:
+// Two frames enter a tenant:
 //   - `remind` reacts to the `crossTenant` event `PlanRepriced`: its frame has
-//     no org, so the block that enters each invoice's org is audited, not
+//     no tenant, so the block that enters each invoice's tenant is audited, not
 //     warned.  The reminder created inside is stamped with, and saved in, that
-//     org.
+//     tenant.
 //   - `RemindOrgHandler` runs in a request frame, so the block replaces the
-//     caller's org: the caller stays the caller (nothing becomes the system
-//     principal), and the row lands in the named org.
+//     caller's tenant: the caller stays the caller (nothing becomes the system
+//     principal), and the row lands in the named tenant.
 //
 // The deployable platform is substituted per leg.
 system TenantWith {
@@ -46,7 +46,7 @@ system TenantWith {
         create(e: PlanRepriced) by e.plan {
           let owing = Invoices.all(Owing) ignoring tenantOwned
           for o in owing {
-            with organizationContext.org = o.tenantId {
+            with currentTenant = o.tenantId {
               let reminder = Reminder.create(invoice: o.number, note: "repriced")
             }
           }
@@ -54,12 +54,12 @@ system TenantWith {
       }
       command RemindOrg { org: string, note: string }
       commandHandler RemindOrgHandler(cmd: RemindOrg): int {
-        with organizationContext.org = cmd.org {
+        with currentTenant = cmd.org {
           let reminder = Reminder.create(invoice: "handler", note: cmd.note)
         }
         return 1
       }
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == "admin" }
     }
   }
@@ -77,7 +77,7 @@ system TenantWith {
     auth: required
   }
 
-  test e2e "a with block creates each reminder in the named org, from a reactor and from a request" against d {
+  test e2e "a with block creates each reminder in the named tenant, from a reactor and from a request" against d {
     as { id: "alice", tenantId: "acme", role: "clerk" }
     let a1 = api.invoices.create({ number: "A-1", amountDue: 5 })
     let a2 = api.invoices.create({ number: "A-2", amountDue: 0 })
@@ -88,7 +88,7 @@ system TenantWith {
     let basic = api.plans.create({ code: "basic" })
     api.plans.reprice(basic)
 
-    // Each org sees the one reminder for its own owing invoice.
+    // Each tenant sees the one reminder for its own owing invoice.
     expect(api.reminders.all().total).toBe(1)
     expect(api.remind.instances().count()).toBe(1)
     api.remind.instance(basic)

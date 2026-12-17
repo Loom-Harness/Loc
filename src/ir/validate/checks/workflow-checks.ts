@@ -1781,7 +1781,7 @@ function validateWorkflowStatements(
         case "as-tenant":
           nestedWith(inner.body, undefined, "", "", "as-tenant");
           break;
-        case "with-org":
+        case "with-tenant":
           nestedWith(inner.body, undefined, "", "", "if");
           break;
         case "variant-match":
@@ -2182,7 +2182,7 @@ function validateWorkflowStatements(
         // `if` branch's are.
         checkNestedBodyOpCalls(st.body, "", "as-tenant");
         break;
-      case "with-org":
+      case "with-tenant":
         checkNestedBodyOpCalls(st.body, "", "if");
         break;
       case "variant-match":

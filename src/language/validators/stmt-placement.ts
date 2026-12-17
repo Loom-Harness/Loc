@@ -58,6 +58,7 @@
 
 import type { AstNode, ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { REMOVED_ORG_CONTEXT_PROVIDER } from "../../util/principal.js";
 import {
   type Expression,
   isActionDecl,
@@ -260,7 +261,7 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
       continue;
     }
     // `with <provider> = <value> { … }` — the one construct that reconfigures
-    // a provider for a scope.  Only `organizationContext.org` exists; `currentUser`
+    // a provider for a scope.  Only `currentTenant` exists; `currentUser`
     // is refused until the service-principal declaration lands.  A workflow or
     // handler body only.
     if (isWithStmt(node)) {
@@ -272,7 +273,15 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
         });
         continue;
       }
-      if (node.provider !== "organizationContext.org") {
+      if (node.provider === REMOVED_ORG_CONTEXT_PROVIDER) {
+        accept("error", diagMessage("loom.removed-organization-context", {}), {
+          node,
+          property: "provider",
+          code: "loom.removed-organization-context",
+        });
+        continue;
+      }
+      if (node.provider !== "currentTenant") {
         accept("error", diagMessage("loom.with-provider#unknown", { provider: node.provider }), {
           node,
           property: "provider",

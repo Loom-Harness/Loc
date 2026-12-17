@@ -1486,8 +1486,8 @@ PolicyShareVerb returns string:
 PolicyVerb returns string:
     'write';
 
-// The level of an `allow` rule.  `local` — the caller's own org, the
-// `tenantId ==` floor; `own` — the rows of the operating org the caller created
+// The level of an `allow` rule.  `local` — the caller's own tenant, the
+// `tenantId ==` floor; `own` — the rows of the operating tenant the caller created
 // (the floor AND `createdBy == currentUser.id`).
 ReadLevel returns string:
     'local' | 'own';
@@ -2177,8 +2177,8 @@ Invariant:
 // `softDeletable`) plus a per-backend 23505 → 409 conflict mapping.  Columns
 // are bare aggregate field names (flat list, not cross-refs — the validator
 // resolves them against the aggregate's fields with a did-you-mean hint).  On a
-// `tenantOwned` aggregate the key is unique per org (its index leads with
-// `tenant_id`); `ignoring tenantOwned` keeps it unique across every org.
+// `tenantOwned` aggregate the key is unique per tenant (its index leads with
+// `tenant_id`); `ignoring tenantOwned` keeps it unique across every tenant.
 Unique:
     'unique' '(' columns+=LooseName (',' columns+=LooseName)* ','? ')' ('ignoring' ignoring=ID)?;
 
@@ -2535,7 +2535,7 @@ AsTenantStmt:
     '}';
 
 // `with <provider> = <value> { … }` — reconfigures one provider for the block:
-// `organizationContext.org = x` runs the body in org `x` (filters, stamps,
+// `currentTenant = x` runs the body in tenant `x` (filters, stamps,
 // gates, masks, nested calls and local sends read it; `causedBy` never
 // changes) and `currentUser = cause | user X` acts as another principal.  The
 // provider is a dotted name checked by the validator (only those two exist);

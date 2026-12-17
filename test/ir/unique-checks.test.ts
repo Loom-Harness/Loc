@@ -76,7 +76,7 @@ describe("loom.unique-ignoring-invalid", () => {
   const codes = async (src: string) =>
     (await uniqueDiags(src)).filter((d) => d.severity === "error").map((d) => d.code);
 
-  it("admits a per-org key and a global key on a tenant-owned aggregate", async () => {
+  it("admits a per-tenant key and a global key on a tenant-owned aggregate", async () => {
     expect(
       await codes(
         sys(

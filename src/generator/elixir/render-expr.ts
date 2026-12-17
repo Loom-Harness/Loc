@@ -12,7 +12,7 @@ import type {
   LiteralKind,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
-import { idColumnVsOperatingOrg } from "../../ir/util/org-context.js";
+import { idColumnVsOperatingTenant } from "../../ir/util/current-tenant.js";
 import { type PrincipalTerm, principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
 import { isPrincipalIsSystem } from "../../ir/util/system-principal.js";
@@ -1683,11 +1683,11 @@ function renderBinary(
   // temporal arithmetic takes the `DateTime.*` arms instead of `fragment`s.
   ectoQuery = false,
 ): string {
-  // Inside an Ecto query, an id column against the operating org compares as
-  // text (see `idColumnVsOperatingOrg`): pinning a claim that is no uuid to a
+  // Inside an Ecto query, an id column against the operating tenant compares as
+  // text (see `idColumnVsOperatingTenant`): pinning a claim that is no uuid to a
   // `:binary_id` field fails Ecto's cast.
   if (ectoQuery) {
-    const orgCmp = idColumnVsOperatingOrg(e);
+    const orgCmp = idColumnVsOperatingTenant(e);
     if (orgCmp) {
       const orgOnLeft = orgCmp.org === e.left;
       const org = orgOnLeft ? l : r;

@@ -25,23 +25,22 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.tenant-scope-outside-tenantless": "17-auth.md#tenant-less-bodies",
   "loom.with-provider": "17-auth.md#the-with-statement",
   "loom.with-placement": "17-auth.md#the-with-statement",
-  "loom.with-org-without-tenancy": "17-auth.md#the-with-statement",
-  "loom.with-org-value": "17-auth.md#the-with-statement",
-  "loom.with-org-override": "17-auth.md#the-with-statement",
+  "loom.with-tenant-without-tenancy": "17-auth.md#the-with-statement",
+  "loom.with-tenant-value": "17-auth.md#the-with-statement",
+  "loom.with-tenant-override": "17-auth.md#the-with-statement",
   "loom.tenant-scope-row": "17-auth.md#tenant-less-bodies",
   "loom.tenant-scope-without-tenancy": "17-auth.md#tenant-less-bodies",
   "loom.cross-tenant-event-raised": "17-auth.md#tenant-less-bodies",
   "loom.cross-tenant-event-ui": "17-auth.md#tenant-less-bodies",
   "loom.tenant-registry-not-constructible":
     "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
-  "loom.org-context-surface": "02-systems-and-topology.md#organizationcontext--the-operating-scope",
-  "loom.org-context-gate-unmet":
-    "02-systems-and-topology.md#organizationcontext--the-operating-scope",
+  "loom.tenant-context-surface": "02-systems-and-topology.md#currenttenant--the-operating-scope",
+  "loom.tenant-context-gate-unmet": "02-systems-and-topology.md#currenttenant--the-operating-scope",
 
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.tenancy-folded-projection-mixed":
     "10-repositories-and-queries.md#folded--keyed-by--one-event",
-  "loom.tenancy-orgless-ref": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
+  "loom.tenancy-tenantless-ref": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
   "loom.tenancy-projection-over-scoped-fold":
     "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.tenancy-filter-bypass":

@@ -6,7 +6,7 @@
 // `main` landmarks, nested as the page nests them, and the sign-in / sign-out
 // control attached to the landmark holding it.  What does not count is
 // framework noise — accessible names, generated ids, wrapper nodes (`generic`,
-// `group`, …), links and text.  Locale and org switches are not in the
+// `group`, …), links and text.  Locale and tenant switches are not in the
 // vocabulary: the scaffolded shell places neither, so no golden names one.
 
 export const LANDMARK_ROLES = ["banner", "navigation", "main"];

@@ -64,11 +64,11 @@ import {
 } from "../language/generated/ast.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { snake } from "../util/naming.js";
-import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../util/principal.js";
+import { CURRENT_TENANT_ACCESSOR } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
-import { _withOrigin } from "./api/factories.js";
+import { _withOrigin, memberAccess, nameRef } from "./api/factories.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { autoPagePagedTables } from "./stdlib/auto-paged-table.js";
@@ -935,27 +935,45 @@ function resolveSelfTypes(root: AstNode, hostName: string, buildRef: BuildRef): 
 }
 
 /** Bind `tenantOwned`'s anchor to the system.  Under `tenancy by
- *  user.<claim>`, the prelude's `organizationContext.org` stays (the operating
- *  org), and an author-declared `tenantOwned` that spells
+ *  user.<claim>`, the prelude's `currentTenant` stays (the operating
+ *  tenant), and an author-declared `tenantOwned` that spells
  *  `currentUser.tenantId` reads the declared claim instead — a member the
- *  principal really has.  With no `tenancy by` there is no operating org, so
- *  `organizationContext.org` falls back to `currentUser.tenantId`.  The ROW
+ *  principal really has.  With no `tenancy by` there is no operating tenant, so
+ *  `currentTenant` falls back to `currentUser.tenantId`.  The ROW
  *  column stays `tenantId`: the capability owns that name. */
 function resolveTenancyAnchor(root: AstNode, claim: string | undefined): void {
+  const swaps: AstNode[] = [];
   for (const node of [root, ...AstUtils.streamAllContents(root)]) {
-    if (!isPostfixChain(node) || !isNameRef(node.head)) continue;
-    const first = node.suffixes[0];
-    if (!first || !isMemberSuffix(first)) continue;
-    if (claim && node.head.name === "currentUser" && first.member === "tenantId") {
-      first.member = claim;
-    } else if (
-      !claim &&
-      node.head.name === ORG_CONTEXT_ACCESSOR &&
-      first.member === ORG_CONTEXT_ORG
-    ) {
-      node.head.name = "currentUser";
-      first.member = "tenantId";
+    if (claim && isPostfixChain(node) && isNameRef(node.head)) {
+      const first = node.suffixes[0];
+      if (
+        first &&
+        isMemberSuffix(first) &&
+        node.head.name === "currentUser" &&
+        first.member === "tenantId"
+      ) {
+        first.member = claim;
+      }
+    } else if (!claim && isNameRef(node) && node.name === CURRENT_TENANT_ACCESSOR) {
+      swaps.push(node);
     }
+  }
+  // With no `tenancy by` there is no operating tenant: `currentTenant` is the caller's own.
+  for (const node of swaps) {
+    const container = node.$container;
+    const prop = node.$containerProperty;
+    if (!container || !prop) continue;
+    const repl = memberAccess(nameRef("currentUser"), "tenantId");
+    Reflect.set(repl, "$container", container);
+    Reflect.set(repl, "$containerProperty", prop);
+    const idx = node.$containerIndex;
+    if (idx === undefined) {
+      Reflect.set(container, prop, repl);
+      continue;
+    }
+    Reflect.set(repl, "$containerIndex", idx);
+    const siblings: unknown = Reflect.get(container, prop);
+    if (Array.isArray(siblings)) siblings[idx] = repl;
   }
 }
 

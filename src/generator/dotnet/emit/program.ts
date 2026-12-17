@@ -908,7 +908,7 @@ app.Use(async (HttpContext http, RequestDelegate next) =>
   // lives outside its OpenAPI doc too (cross-backend parity).
   // The body is the DECLARED `user { … }` shape, BY DECLARED NAME.
   // Serialising the `User` record itself would also ship its derived members
-  // (the operating org is a public property, so System.Text.Json would emit
+  // (the operating tenant is a public property, so System.Text.Json would emit
   // it) — per-request scoping state that is not part of the declared
   // principal.  A `Dictionary` keeps
   // the declared spelling verbatim (the web defaults' camelCase policy applies

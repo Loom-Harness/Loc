@@ -744,7 +744,7 @@ function visitSystem(sys: SystemIR, v: ExprVisitor) {
 /** {@link forEachModelExpr} narrowed to one bounded context — every
  *  expression a context holds (aggregates, workflows, finds, handlers, …),
  *  deep.  For per-context facts such as "does this context read the operating
- *  scope" (`src/ir/util/org-context.ts`). */
+ *  scope" (`src/ir/util/current-tenant.ts`). */
 export function forEachContextExpr(ctx: BoundedContextIR, visit: ExprVisitor): void {
   visitContext(ctx, visit);
 }

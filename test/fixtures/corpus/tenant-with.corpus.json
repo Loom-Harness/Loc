@@ -1,5 +1,5 @@
 {
-  "title": "`with organizationContext.org = x { \u2026 }` \u2014 a block enters the named org from a tenant-less reaction and from a request frame",
+  "title": "`with currentTenant = x { \u2026 }` \u2014 a block enters the named tenant from a tenant-less reaction and from a request frame",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -29,7 +29,7 @@
     }
   },
   "authzGate": {
-    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-tenant statement is the e2e body itself (each org reads only its own reminder).",
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-tenant statement is the e2e body itself (each tenant reads only its own reminder).",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",

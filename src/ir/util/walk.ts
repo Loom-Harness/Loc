@@ -286,7 +286,7 @@ export function walkWorkflowStmtChildren(s: WorkflowStmtIR, v: WorkflowStmtChild
       expr?.(s.row);
       for (const st of s.body) wf?.(st);
       break;
-    case "with-org":
+    case "with-tenant":
       expr?.(s.org);
       for (const st of s.body) wf?.(st);
       break;

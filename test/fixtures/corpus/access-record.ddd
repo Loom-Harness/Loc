@@ -1,20 +1,20 @@
-// `accessRecord` — a switch of the operating org (`x-org-context`) to an org
-// other than the caller's home org needs a reason (`x-access-reason`) and
-// leaves a record in the operating org.
+// `accessRecord` — a switch of the operating tenant (`x-tenant-context`) to a tenant
+// other than the caller's home tenant needs a reason (`x-access-reason`) and
+// leaves a record in the operating tenant.
 //
 //   - `Org` is the flat tenant registry.  `allow crossTenant on Org when …`
-//     lets a support caller read — and so switch into — every org.  A switch to
-//     the home org needs no reason and writes nothing.
+//     lets a support caller read — and so switch into — every tenant.  A switch to
+//     the home tenant needs no reason and writes nothing.
 //   - `AccessRecord` implements `accessRecord`: per actor, reason and UTC day
-//     the gate writes one row in the operating org (first and last time seen,
-//     and a count).  It is `tenantOwned`, so the operating org is the row's
-//     tenant, and the author's read gate decides who reads it: the org's
+//     the gate writes one row in the operating tenant (first and last time seen,
+//     and a count).  It is `tenantOwned`, so the operating tenant is the row's
+//     tenant, and the author's read gate decides who reads it: the tenant's
 //     admins and support.
 //   - Without such an aggregate the system is refused
 //     (`loom.access-record-required`).
 //
 // The header is a request fact the `test e2e` vocabulary cannot set, so the
-// runtime half is the booted `accessRecord` case of the node `tenancy-org-context` leg of tenancy-e2e.
+// runtime half is the booted `accessRecord` case of the node `tenancy-tenant-context` leg of tenancy-e2e.
 system AccessRecords {
   user { id: guid  tenantId: string  role: string }
 
@@ -37,11 +37,11 @@ system AccessRecords {
       repository Orgs for Org { }
 
       policy {
-        // Support reads every org's registry row, so may switch into any org.
+        // Support reads every tenant's registry row, so may switch into any tenant.
         allow crossTenant on Org when currentUser.role == "support"
-        // The records are read by the org's admins and by support.
+        // The records are read by the tenant's admins and by support.
         read AccessRecord requires currentUser.role == "admin" || currentUser.role == "support"
-        // Who may found a tenant: the registry's create is the root-org create.
+        // Who may found a tenant: the registry's create is the root-tenant create.
         write Org requires currentUser.role == "admin"
       }
     }

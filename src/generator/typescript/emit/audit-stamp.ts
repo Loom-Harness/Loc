@@ -290,7 +290,7 @@ function renderAggregateStamps(
 
   // A tenant-owned row inserted with no principal in scope (a body that runs
   // outside every request and tenant frame) and no tenant of its own is
-  // refused: it would persist with an empty tenant, visible to no org.
+  // refused: it would persist with an empty tenant, visible to no tenant.
   const tenant = scopeTenant(agg);
   const tenantlessGuard =
     tenant?.kind === "column"

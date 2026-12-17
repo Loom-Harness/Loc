@@ -4,7 +4,7 @@
 // The callers the rung's `when` admits read every tenant's customers: their
 // arm of the row scope stands without the tenant floor.  Every other caller
 // keeps the default `local` reach — the rung only widens — so a clerk reads
-// its own org's customers and nothing else.  The rung opens reads only:
+// its own tenant's customers and nothing else.  The rung opens reads only:
 // writes keep the floor for everyone.  A rung on a folded projection (`Tags`)
 // opens that fold's rows the same way.
 //
@@ -27,7 +27,7 @@ system CrossTenantRung {
       }
       event CustomerTagged { customer: Customer id  label: string }
 
-      // A tenant-scoped fold: each row is folded under the tagging org.
+      // A tenant-scoped fold: each row is folded under the tagging tenant.
       projection Tags keyed by customer {
         customer: Customer id
         label: string
@@ -36,8 +36,8 @@ system CrossTenantRung {
         }
       }
 
-      // Read and write rungs: the admin reads and changes every org's
-      // accounts; a clerk keeps its own org for both.
+      // Read and write rungs: the admin reads and changes every tenant's
+      // accounts; a clerk keeps its own tenant for both.
       aggregate Account with tenantOwned, crudish {
         label: string
       }
@@ -47,7 +47,7 @@ system CrossTenantRung {
         allow crossTenant on Tags when currentUser.role == "admin"
         allow crossTenant on Account when currentUser.role == "admin"
         allow crossTenant write on Account when currentUser.role == "admin"
-        // A new tenant (a root org) is founded by an admin only (A2).
+        // A new tenant (a root tenant) is founded by an admin only (A2).
         write Org requires currentUser.role == "admin"
       }
     }
@@ -71,14 +71,14 @@ system CrossTenantRung {
     let g1 = api.customers.create({ name: "Gus" })
     let g2 = api.customers.create({ name: "Gil" })
 
-    // Each clerk reads only its own org's customers.
+    // Each clerk reads only its own tenant's customers.
     expect(api.customers.all().total).toBe(2)
     expect(api.customers.getById(a1)).toThrow(404)
     as { id: "alice", tenantId: "acme", role: "clerk" }
     expect(api.customers.all().total).toBe(1)
     expect(api.customers.getById(g1)).toThrow(404)
 
-    // The admin, whose home org is acme, reads every tenant's customers.
+    // The admin, whose home tenant is acme, reads every tenant's customers.
     as { id: "root", tenantId: "acme", role: "admin" }
     expect(api.customers.all().total).toBe(3)
     expect(api.customers.getById(g1).name).toBe("Gus")
