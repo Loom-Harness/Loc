@@ -20,7 +20,6 @@ const sys = (members: string, extra = "") => `system T {
     aggregate A {
       ${members}
     }
-    repository As for A { }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
   deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
@@ -70,11 +69,11 @@ describe("a declared create's params are the create input", () => {
     ]);
   });
 
-  it("a `with crudish` create is not a narrowing", async () => {
+  it("a `has crudish` create is not a narrowing", async () => {
     const loom = await buildLoomModelUnchecked(
       sys("who: string\n      status: St = Requested").replace(
         "aggregate A {",
-        "aggregate A with crudish {",
+        "aggregate A has crudish {",
       ),
       "reads the create input only",
     );
@@ -92,7 +91,6 @@ describe("a declared create's params are the create input", () => {
       create open(who: string) { emit Opened { a: id, who: who } }
       apply(e: Opened) { who := e.who }
     }
-    repository As for A { }
   } }
 }`;
     const loom = await buildLoomModelUnchecked(src, "reads the create input only");

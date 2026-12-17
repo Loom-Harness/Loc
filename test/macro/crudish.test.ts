@@ -40,7 +40,7 @@ describe("crudish stdlib macro", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with crudish {
+          aggregate Order has crudish {
             subject: string
             amount: decimal
           }
@@ -59,7 +59,7 @@ describe("crudish stdlib macro", () => {
     const { model } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with crudish {
+          aggregate Order has crudish {
             subject: string
             amount: decimal
           }
@@ -81,7 +81,7 @@ describe("crudish stdlib macro", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with auditable, crudish {
+          aggregate Order is auditable has crudish {
             subject: string
             amount: decimal
           }
@@ -113,7 +113,7 @@ describe("crudish stdlib macro", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with crudish {
+          aggregate Order has crudish {
             subject: string
             ${modifier === "managed" ? `frozenAt` : modifier === "internal" ? `flag` : `slug`}: ${ty} ${modifier}
           }
@@ -138,7 +138,7 @@ describe("crudish stdlib macro", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with crudish {
+          aggregate Order has crudish {
             subject: string
             rev: int token
           }
@@ -159,7 +159,7 @@ describe("crudish stdlib macro", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Account with crudish {
+          aggregate Account has crudish {
             handle: string
             passwordHash: string secret
           }
@@ -176,7 +176,7 @@ describe("crudish stdlib macro", () => {
     const { model } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Empty with crudish { }
+          aggregate Empty has crudish { }
         }}
       `),
     );
@@ -194,7 +194,7 @@ describe("crudish create/destroy lifecycle", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with crudish {
+          aggregate Order has crudish {
             subject: string
             slug: string immutable
           }
@@ -217,7 +217,7 @@ describe("crudish create/destroy lifecycle", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with crudish { subject: string }
+          aggregate Order has crudish { subject: string }
         }}
       `),
     );
@@ -234,7 +234,7 @@ describe("crudish create/destroy lifecycle", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with crudish(updateOnly: true) { subject: string }
+          aggregate Order has crudish(updateOnly: true) { subject: string }
         }}
       `),
     );
@@ -252,7 +252,7 @@ describe("crudish via IR lowering", () => {
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Order with crudish {
+          aggregate Order has crudish {
             subject: string
             amount: decimal
           }
@@ -297,7 +297,7 @@ describe("crudish via IR lowering", () => {
     const { errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Item with crudish {
+          aggregate Item has crudish {
             name: string
             count = 0
           }

@@ -1,4 +1,5 @@
 import { AstUtils, type AstNode } from "langium";
+import { headerCalls } from "../../../../src/language/decl-header.js";
 import type { Api, Model, Repository } from "../../../../src/language/generated/ast.js";
 import { applyEdits } from "../edit-engine";
 import { parseDdd } from "../parse";
@@ -6,7 +7,7 @@ import { parseDdd } from "../parse";
 // ---------------------------------------------------------------------------
 // Rebind a construct's single outgoing reference from the inspector:
 //   repository … for <Aggregate>               (repository → aggregate)
-//   api … with scaffoldApi(of: <Subdomain>)    (api → subdomain)
+//   api … has scaffoldApi(of: <Subdomain>)    (api → subdomain)
 //
 // The target is a name token: a reference's `$refNode`, or the `of:` argument
 // of the api's `scaffoldApi` call — both CST spans the parser sets, no linking
@@ -44,7 +45,7 @@ function refOf(
       return ref && { text: ref.$refText, span: ref.$refNode };
     }
     case "api": {
-      const call = (node as Api).withClause?.calls?.find((c) => c.name === "scaffoldApi");
+      const call = headerCalls((node as Api).header).find((c) => c.name === "scaffoldApi");
       const value = call?.args?.find((a) => a.name === "of")?.value;
       return value?.$type === "MacroArgRef" ? { text: value.ref, span: value.$cstNode } : undefined;
     }

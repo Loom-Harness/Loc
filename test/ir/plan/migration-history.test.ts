@@ -19,16 +19,13 @@ const SRC = `
 system S {
   subdomain Core {
     context Sales {
-      aggregate Order with crudish { ref: string  operation confirm() audited { } }
-      repository Orders for Order { }
+      aggregate Order has crudish { ref: string  operation confirm() audited { } }
     }
     context Billing {
-      aggregate Invoice with crudish { total: int provenanced }
-      repository Invoices for Invoice { }
+      aggregate Invoice has crudish { total: int provenanced }
     }
     context Plain {
-      aggregate Note with crudish { text: string }
-      repository Notes for Note { }
+      aggregate Note has crudish { text: string }
     }
   }
   storage pg { type: postgres }
@@ -132,14 +129,12 @@ describe("loom.migration-move-cycle", () => {
   const model = (where: { note: "A" | "B" }, move?: string) => `
 system S {
   subdomain One { context A {
-    aggregate Keep with crudish { name: string }
-    repository Keeps for Keep { }
-    ${where.note === "A" ? "aggregate Note with crudish { text: string }\n    repository Notes for Note { }" : ""}
+    aggregate Keep has crudish { name: string }
+    ${where.note === "A" ? "aggregate Note has crudish { text: string }\n   " : ""}
   } }
   subdomain Two { context B {
-    aggregate Shelf with crudish { name: string }
-    repository Shelves for Shelf { }
-    ${where.note === "B" ? "aggregate Note with crudish { text: string }\n    repository Notes for Note { }" : ""}
+    aggregate Shelf has crudish { name: string }
+    ${where.note === "B" ? "aggregate Note has crudish { text: string }\n   " : ""}
   } }
   storage pg { type: postgres }
   resource aState { for: A, kind: state, use: pg }
@@ -190,12 +185,10 @@ describe("history:multiSchema@deployable on a frozen backend", () => {
 system S {
   subdomain Core {
     context Sales {
-      aggregate Order with crudish { ref: string  operation confirm() audited { } }
-      repository Orders for Order { }
+      aggregate Order has crudish { ref: string  operation confirm() audited { } }
     }
     context Billing {
-      aggregate Invoice with crudish { total: int  operation settle() audited { } }
-      repository Invoices for Invoice { }
+      aggregate Invoice has crudish { total: int  operation settle() audited { } }
     }
   }
   storage pg { type: postgres }

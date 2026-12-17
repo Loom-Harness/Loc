@@ -25,12 +25,10 @@ context Sales {
   aggregate Customer {
     name: string
   }
-  repository Orders for Order { }
-  repository Customers for Customer { }
 
   workflow placeOrder {
     create(customerId: Customer id) {
-      let customer = Customers.get(customerId)
+      let customer = Customer.get(customerId)
     }
   }
 }
@@ -42,16 +40,15 @@ context Sales {
 const UI_SOURCE = `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order {
         status: string
       }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }
   resource salesState { for: Orders, kind: state, use: primary }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   ui WebApp {
     component StatusPill(label: string) {
       body: Badge { label }
@@ -91,7 +88,7 @@ describe("constructIdAt", () => {
   });
 
   it("maps a workflow body to Ctx.Wf", async () => {
-    expect(await idsAt("Customers.get(customerId)")).toEqual(["Sales.placeOrder"]);
+    expect(await idsAt("Customer.get(customerId)")).toEqual(["Sales.placeOrder"]);
   });
 
   it("returns undefined on an event (no construct regions recorded for events)", async () => {

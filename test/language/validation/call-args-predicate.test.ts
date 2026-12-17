@@ -14,7 +14,7 @@ system Demo {
     context C {
       criterion InRegion(r: string) of Order = region == r
       policy CanApprove(cap: string): bool = cap == "admin"
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         region: string
         qty: int
         ${ops}

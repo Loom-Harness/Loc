@@ -6,12 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
-import {
-  bodyIsolation,
-  handlerScope,
-  stepTransaction,
-  workflowSteps,
-} from "../../../src/ir/plan/index.js";
+import { bodyIsolation, handlerScope } from "../../../src/ir/plan/index.js";
 import type { CommandHandlerIR, QueryHandlerIR } from "../../../src/ir/types/loom-ir.js";
 import { parseString } from "../../_helpers/parse.js";
 
@@ -19,19 +14,18 @@ const SRC = (stateIsolation: string) => `
 system S {
   subdomain M { context C {
     event Credited { customer: Customer id }
-    aggregate Customer with crudish {
+    aggregate Customer has crudish {
       credit: int
       operation add(n: int) { credit := credit + n  emit Credited { customer: id } }
     }
-    repository Customers for Customer
     workflow ser transactional(serializable) {
-      create(c: Customer id) { let x = Customers.get(c)  x.add(1) }
+      create(c: Customer id) { let x = Customer.get(c)  x.add(1) }
     }
     workflow dflt transactional {
-      create(c: Customer id) { let x = Customers.get(c)  x.add(1) }
+      create(c: Customer id) { let x = Customer.get(c)  x.add(1) }
     }
     workflow plain {
-      create(c: Customer id) { let x = Customers.get(c)  x.add(1) }
+      create(c: Customer id) { let x = Customer.get(c)  x.add(1) }
     }
   } }
   storage pg { type: postgres }
@@ -99,52 +93,5 @@ describe("bodyIsolation", () => {
     const h = { name: "H" } as unknown as CommandHandlerIR & QueryHandlerIR;
     expect(bodyIsolation(handlerScope(h, "command"))).toEqual({ holdsTransaction: true });
     expect(bodyIsolation(handlerScope(h, "query"))).toEqual({ holdsTransaction: false });
-  });
-});
-
-describe("stepTransaction", () => {
-  const STEPS = `
-system S {
-  subdomain M { context C {
-    aggregate A with crudish { n: int }
-    repository As for A
-    command Bump { a: A id }
-    commandHandler BumpHandler(cmd: Bump) { let x = As.get(cmd.a)  x.n := x.n + 1  As.save(x) }
-    workflow w {
-      create(a: A id) {
-        send Bump { a: a }
-        step pair { send Bump { a: a }  step inner { send Bump { a: a } } } final
-      }
-    }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
-}
-}`;
-
-  async function steps(holdsTransaction: boolean) {
-    const { model } = await parseString(STEPS, { validate: false });
-    const loom = enrichLoomModel(lowerModel(model));
-    const wf = loom.systems[0]!.subdomains[0]!.contexts[0]!.workflows[0]!;
-    return workflowSteps(wf.creates[0]!.statements, holdsTransaction);
-  }
-
-  it("every step of a body that holds a transaction joins it, at the body's level", async () => {
-    const body = { holdsTransaction: true, level: "serializable" } as const;
-    const all = await steps(true);
-    expect(all.map((s) => s.name)).toEqual(["Bump", "pair", "inner"]);
-    for (const s of all)
-      expect(stepTransaction(s, body)).toEqual({ kind: "body", level: "serializable" });
-  });
-
-  it("in a body that holds none, a step commits on its own and a nested step joins its block", async () => {
-    const body = { holdsTransaction: false } as const;
-    const all = await steps(false);
-    expect(all.map((s) => [s.name, stepTransaction(s, body).kind])).toEqual([
-      ["Bump", "own"],
-      ["pair", "own"],
-      ["inner", "enclosing-step"],
-    ]);
   });
 });

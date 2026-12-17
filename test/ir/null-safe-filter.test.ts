@@ -95,12 +95,11 @@ system S {
   subdomain Desk {
     context Tickets {
       criterion NotX of Ticket = this.memo != "x"
-      aggregate Ticket with crudish {
+      aggregate Ticket has crudish {
         title: string
         memo: string?
         filter NotX
       }
-      repository Tickets for Ticket { }
       criterion MemoIsNot(q: string) of Ticket = this.memo != q
       projection NotY {
         n: int

@@ -17,17 +17,17 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 
 const sys = (members: string, extra = "") => `system S {
+  roles { hr }
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
-    context C with scaffoldHandlers {
-      aggregate P with crudish {
+    context C has scaffoldHandlers {
+      aggregate P has crudish {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
-        ssn: string mask unless currentUser.role == "hr"
+        ssn: string mask unless currentUser.role == hr
         ${members}
       }
-      repository Ps for P
       ${extra}
     }
   }
@@ -74,11 +74,11 @@ describe("visibility taint — read sinks", () => {
         "",
         `criterion BySsn(s: string) of P = this.ssn == s
       queryHandler GetBySsn(s: string): P {
-        if let p = Ps.find(BySsn(s)) { return p } else { notFound }
+        if let p = P.find(BySsn(s)) { return p } else { notFound }
       }
       criterion ByName(n: string) of P = this.name == n
       queryHandler GetByName(n: string): P {
-        if let p = Ps.find(ByName(n)) { return p } else { notFound }
+        if let p = P.find(ByName(n)) { return p } else { notFound }
       }`,
       ),
     );
@@ -95,7 +95,7 @@ describe("visibility taint — read sinks", () => {
         `criterion BySsn(s: string) of P = this.ssn == s
       workflow CheckSsn {
         create(s: string) {
-          let p = Ps.find(BySsn(s))
+          let p = P.find(BySsn(s))
         }
       }`,
       ),
@@ -112,7 +112,7 @@ describe("visibility taint — read sinks", () => {
         "",
         `criterion BySsn(s: string) of P = this.ssn == s
       domainService Lookup {
-        operation known(s: string): bool { return Ps.find(BySsn(s)) != null }
+        operation known(s: string): bool { return P.find(BySsn(s)) != null }
       }
       queryHandler Known(s: string): bool {
         let k = Lookup.known(s)
@@ -130,7 +130,7 @@ describe("visibility taint — read sinks", () => {
         "",
         `criterion Both(s: string, n: decimal) of P = this.ssn == s && this.salary > n
       queryHandler GetBoth(s: string, n: decimal): P {
-        if let p = Ps.find(Both(s, n)) { return p } else { notFound }
+        if let p = P.find(Both(s, n)) { return p } else { notFound }
       }`,
       ),
     );
@@ -226,14 +226,14 @@ describe("visibility taint — write sinks", () => {
 });
 
 const sinkSys = (aggBody: string, ctxExtra = "") => `system S {
+  roles { hr }
   user { id: string  role: string }
-  subdomain M { context C with scaffoldHandlers {
-    aggregate P with crudish {
+  subdomain M { context C has scaffoldHandlers {
+    aggregate P has crudish {
       name: string
-      ssn: string mask unless currentUser.role == "hr"
+      ssn: string mask unless currentUser.role == hr
       ${aggBody}
     }
-    repository Ps for P
     ${ctxExtra}
   } }
   storage db { type: postgres }
@@ -278,17 +278,17 @@ describe("visibility taint — log, event and uniqueness sinks", () => {
   it("an event's own masked field on a broker-bound channel warns; in-process delivery does not", async () => {
     const sys = (bound: boolean) => `
 system S {
+  roles { hr }
   user { id: string  role: string }
-  subdomain M { context C with scaffoldHandlers {
-    aggregate P with crudish {
+  subdomain M { context C has scaffoldHandlers {
+    aggregate P has crudish {
       name: string
       operation ping(ssn: string) { emit Pinged { p: id, ssn: ssn } }
     }
-    repository Ps for P
-    event Pinged { p: P id  ssn: string mask unless currentUser.role == "hr" }
+    event Pinged { p: P id  ssn: string mask unless currentUser.role == hr }
     channel Out { carries: Pinged  delivery: queue  retention: work }
   } }
-  api A with scaffoldApi(of: M)
+  api A has scaffoldApi(of: M)
   storage pg { type: postgres }
   storage bus { type: kafka }
   resource st { for: C, kind: state, use: pg }
@@ -302,8 +302,8 @@ system S {
   it("a unique key over a masked field is refused unless the create requires the mask", async () => {
     expect(await codes(sinkSys("unique (ssn)"))).toContain("loom.field-mask-unique-oracle");
     const gated = sinkSys("unique (ssn)").replace(
-      "aggregate P with crudish {",
-      'aggregate P with crudish(updateOnly: true) {\n      create(name: string, ssn: string) { requires currentUser.role == "hr"  name := name  ssn := ssn }',
+      "aggregate P has crudish {",
+      "aggregate P has crudish(updateOnly: true) {\n      create(name: string, ssn: string) { requires currentUser.role == hr  name := name  ssn := ssn }",
     );
     expect(await codes(gated)).not.toContain("loom.field-mask-unique-oracle");
   });
@@ -312,19 +312,19 @@ system S {
 // A contained part's `mask unless` field: the same taint, keyed `<Part>.<field>`
 // on the aggregate it belongs to.
 const partSys = (partBody: string, aggBody = "", ctxExtra = "") => `system S {
+  roles { agent }
   user { id: string  role: string }
-  subdomain M { context C with scaffoldHandlers {
-    aggregate T with crudish {
+  subdomain M { context C has scaffoldHandlers {
+    aggregate T has crudish {
       subject: string
       contains comments: Comment[]
       entity Comment {
         body: string
-        internal: bool mask unless currentUser.role == "agent"
+        internal: bool mask unless currentUser.role == agent
         ${partBody}
       }
       ${aggBody}
     }
-    repository Ts for T
     ${ctxExtra}
   } }
   storage db { type: postgres }
@@ -384,7 +384,7 @@ describe("visibility taint — contained part fields", () => {
         "",
         `criterion HasInternal() of T = this.comments.any(c => c.internal)
       queryHandler Flagged(): T {
-        if let t = Ts.find(HasInternal()) { return t } else { notFound }
+        if let t = T.find(HasInternal()) { return t } else { notFound }
       }`,
       ),
     );
@@ -400,7 +400,7 @@ describe("visibility taint — contained part fields", () => {
 
   it("a part mask must read only currentUser", async () => {
     const src = partSys("").replace(
-      `internal: bool mask unless currentUser.role == "agent"`,
+      `internal: bool mask unless currentUser.role == agent`,
       `internal: bool mask unless body == "x"`,
     );
     expect(await codes(src)).toContain("loom.field-mask-not-current-user");
@@ -410,7 +410,7 @@ describe("visibility taint — contained part fields", () => {
     const src = partSys(`contains notes: Note[]
         derived anySecret: bool = notes.any(n => n.secret)`).replace(
       "entity Comment {",
-      `entity Note { text: string  secret: bool mask unless currentUser.role == "agent" }
+      `entity Note { text: string  secret: bool mask unless currentUser.role == agent }
       entity Comment {`,
     );
     expect(await codes(src)).toContain("loom.field-mask-on-part");
@@ -423,7 +423,7 @@ describe("visibility taint — contained part fields", () => {
     const src = partSys(
       "",
       "",
-      `valueObject Addr { city: string mask unless currentUser.role == "agent" }`,
+      `valueObject Addr { city: string mask unless currentUser.role == agent }`,
     );
     const { diagnostics } = await parseString(src);
     expect(diagnostics.map((d) => d.code)).toContain("loom.field-mask-on-value-object");

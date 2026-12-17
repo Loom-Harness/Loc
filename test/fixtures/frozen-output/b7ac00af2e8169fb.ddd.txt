@@ -1,21 +1,20 @@
 
 system Shop {
   subdomain Sales {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
       aggregate Product {
         name: string
         derived cleanName: string = name.trim()
         invariant name.trim().length > 0
       }
-      repository Products for Product { }
       criterion ProductsByExactName(q: string) of Product = this.name == q.trim()
       queryHandler ListByExactName(q: string): Product paged {
-        let r = Products.all(ProductsByExactName(q))
+        let r = Product.all(ProductsByExactName(q))
         return r
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Sales)
+  api CatalogApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable shopApi {

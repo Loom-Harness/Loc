@@ -11,13 +11,14 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 const system = (policy: string, extra = "") => `
 system S {
+  roles { clerk }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
     context C {
-      aggregate Org with crudish { name: string }
-      aggregate Doc with tenantOwned, auditable, crudish { title: string  owner: string }
-      aggregate Tag with tenantOwned, crudish { doc: Doc id  grantee: string }
+      aggregate Org has crudish { name: string }
+      aggregate Doc is tenantOwned, auditable has crudish { title: string  owner: string }
+      aggregate Tag is tenantOwned has crudish { doc: Doc id  grantee: string }
       ${extra}
       policy { ${policy} }
     }
@@ -59,7 +60,7 @@ describe("policy scope composition", () => {
   });
 
   it("gives a caller no `when` admits no reach: there is no fallback arm", async () => {
-    const d = await doc(`allow own on Doc when currentUser.role == "clerk"`);
+    const d = await doc(`allow own on Doc when currentUser.role == clerk`);
     const composed = d.contextFilters[d.contextFilterOrigins.indexOf("tenantOwned")]!;
     const ops = kinds(composed);
     expect(ops).toContain("==");

@@ -9,12 +9,11 @@
 // elixir-vanilla-build.yml `mix compile --warnings-as-errors` gate.
 system CompoundVanillaSys {
   subdomain Fulfillment {
-    context Fulfillment with scaffoldHandlers {
+    context Fulfillment has scaffoldHandlers {
       aggregate Order {
         customerId: string
         status: string
       }
-      repository Orders for Order { }
 
       event OrderPlaced { order: Order id, at: datetime }
       event RetryRequested { order: Order id, at: datetime }
@@ -42,7 +41,7 @@ system CompoundVanillaSys {
       }
     }
   }
-  api FulfillmentApi with scaffoldApi(of: Fulfillment)
+  api FulfillmentApi has scaffoldApi(of: Fulfillment)
   storage primary { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
   deployable api {

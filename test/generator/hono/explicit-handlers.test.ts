@@ -30,24 +30,23 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
 const TYPED_200_SRC = `
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       aggregate Order {
         code: string
         status: string
         operation abandon() { status := "cancelled" }
       }
-      repository Orders for Order { }
-      queryHandler GetOrder(orderId: Order id): Order { let o = Orders.get(orderId)  return o }
+      queryHandler GetOrder(orderId: Order id): Order { let o = Order.get(orderId)  return o }
       queryHandler CountOrders(): int { return 0 }
       commandHandler CancelOrder(orderId: Order id): Order id {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         o.abandon()
         return o.id
       }
-      commandHandler Purge(orderId: Order id) { let o = Orders.get(orderId)  o.abandon() }
+      commandHandler Purge(orderId: Order id) { let o = Order.get(orderId)  o.abandon() }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has scaffoldApi(of: Sales) {
     route GET  "/orders/{orderId}"        -> Ordering.GetOrder
     route GET  "/orders/count"            -> Ordering.CountOrders
     route POST "/orders/{orderId}/cancel" -> Ordering.CancelOrder
@@ -94,14 +93,13 @@ describe("hono — explicit handler 200 body typing (M-T5.10)", () => {
 const EXTERN_SRC = `
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       aggregate Order { code: string }
-      repository Orders for Order { }
       commandHandler PlaceOrder(code: string): Order id extern;
       queryHandler GetQuote(orderId: Order id): string extern;
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has scaffoldApi(of: Sales) {
     route POST "/orders" -> Ordering.PlaceOrder
     route GET  "/orders/{orderId}/quote" -> Ordering.GetQuote
   }

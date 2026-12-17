@@ -10,16 +10,16 @@ import { parseString } from "../_helpers/index.js";
 
 const SRC = `
   system Sys {
+    roles { agent admin }
     user { id: string role: string }
     subdomain S {
-      context Tickets with scaffoldHandlers {
+      context Tickets has scaffoldHandlers {
         aggregate Ticket {
           subject: string  open: bool
-          operation close() requires currentUser.role == "agent" { open := false }
+          operation close() requires currentUser.role == agent { open := false }
         }
-        repository Tickets for Ticket { }
         workflow Triage {
-          create open(subject: string) requires currentUser.role == "admin" {
+          create open(subject: string) requires currentUser.role == admin {
             precondition subject.length > 0
           }
         }
@@ -27,7 +27,7 @@ const SRC = `
     }
     storage primary { type: postgres }
     resource st { for: Tickets, kind: state, use: primary }
-    api Api with scaffoldApi(of: S)
+    api Api has scaffoldApi(of: S)
     deployable api { platform: node  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
   }`;
 
@@ -59,7 +59,7 @@ describe("operation / workflow requires gate — lowering", () => {
 
   it("leaves an ungated operation body untouched", async () => {
     const { model } = await parseString(
-      SRC.replace('requires currentUser.role == "agent" { open := false }', "{ open := false }"),
+      SRC.replace("requires currentUser.role == agent { open := false }", "{ open := false }"),
       { validate: true },
     );
     const ir = lowerModel(model);

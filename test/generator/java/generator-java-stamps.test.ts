@@ -34,16 +34,15 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
     // null-safe so a non-request (seed / system) save stays unstamped.
     const claim = `system TS {
       user { id: guid  tenantId: string }
-      subdomain D { context Ledger with scaffoldHandlers {
+      subdomain D { context Ledger has scaffoldHandlers {
         stamp onCreate { tenantId := currentUser.tenantId }
         aggregate Account {
           tenantId: string internal
           balance: int
           filter this.tenantId == currentUser.tenantId
         }
-        repository Accounts for Account { }
       }}
-      api A with scaffoldApi(of: D)
+      api A has scaffoldApi(of: D)
       storage primary { type: postgres }
       resource st { for: Ledger, kind: state, use: primary }
       deployable api1 { platform: java, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }

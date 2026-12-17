@@ -5,20 +5,17 @@
 // `mix compile --warnings-as-errors`.
 system Catalog {
   subdomain Core {
-    context Shop with scaffoldHandlers, scaffoldPaged(of: OrdersByCustomer), scaffoldGet(of: Latest),
-                      scaffoldGet(of: ByCustomer) {
-      aggregate Order with crudish {
+    context Shop has scaffoldHandlers, scaffoldPaged(of: OrdersByCustomer), scaffoldGet(of: Latest), scaffoldGet(of: ByCustomer) {
+      aggregate Order has crudish {
         customerId: string
         total: int
       }
-      repository Orders for Order
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       criterion ByCustomer(customerId: string) of Order = this.customerId == customerId
       criterion Latest of Order = this.total >= 0
     }
   }
-  api CatalogApi with scaffoldApi(of: Core), scaffoldPagedApi(of: OrdersByCustomer), scaffoldGetApi(of: Latest),
-                      scaffoldGetApi(of: ByCustomer)
+  api CatalogApi has scaffoldApi(of: Core), scaffoldPagedApi(of: OrdersByCustomer), scaffoldGetApi(of: Latest), scaffoldGetApi(of: ByCustomer)
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg }
   deployable api {

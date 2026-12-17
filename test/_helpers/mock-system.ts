@@ -6,14 +6,13 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 export const mockSystem = (platform = "mock"): string => `
 system Demo {
   subdomain Core {
-    context Projects with scaffoldHandlers, scaffoldPaged(of: TasksInProject) {
-      aggregate Project with crudish {
+    context Projects has scaffoldHandlers, scaffoldPaged(of: TasksInProject) {
+      aggregate Project has crudish {
         name: string
         invariant name.length > 0
         derived display: string = name
       }
-      repository Projects for Project { }
-      aggregate Task with crudish {
+      aggregate Task has crudish {
         title: string
         done: bool
         project: Project id
@@ -23,11 +22,10 @@ system Demo {
         where InProject(p)
         sort: [title asc]
       }
-      repository Tasks for Task { }
     }
   }
-  api TasksApi with scaffoldApi(of: Core), scaffoldPagedApi(of: TasksInProject) { }
-  ui WebApp with scaffold(subdomains: [Core]) { }
+  api TasksApi has scaffoldApi(of: Core), scaffoldPagedApi(of: TasksInProject) { }
+  ui WebApp has scaffold(subdomains: [Core]) { }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
   deployable api {

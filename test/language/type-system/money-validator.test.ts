@@ -26,7 +26,6 @@ describe("money — invalid arithmetic is a validation error", () => {
           b: decimal
           derived sum: money = a + b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/incompatible operand types/);
@@ -41,7 +40,6 @@ describe("money — invalid arithmetic is a validation error", () => {
           b: int
           derived diff: money = a - b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/incompatible operand types/);
@@ -55,7 +53,6 @@ describe("money — invalid arithmetic is a validation error", () => {
           b: money
           derived prod: money = a * b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/incompatible operand types/);
@@ -69,7 +66,6 @@ describe("money — invalid arithmetic is a validation error", () => {
           b: money
           derived q: money = a / b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/incompatible operand types/);
@@ -83,7 +79,6 @@ describe("money — invalid arithmetic is a validation error", () => {
           b: decimal
           derived q: money = b / a
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/incompatible operand types/);
@@ -103,7 +98,6 @@ describe("money — invalid comparisons are validation errors", () => {
           b: decimal
           derived eq: bool = a == b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/cannot compare 'money'/);
@@ -117,7 +111,6 @@ describe("money — invalid comparisons are validation errors", () => {
           b: int
           derived gt: bool = a > b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/cannot compare 'money'/);
@@ -131,7 +124,6 @@ describe("money — invalid comparisons are validation errors", () => {
           b: money
           derived lt: bool = a < b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).not.toMatch(/money/);
@@ -145,7 +137,6 @@ describe("money — invalid comparisons are validation errors", () => {
           b: money
           derived eq: bool = a == b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).not.toMatch(/money/);
@@ -165,7 +156,6 @@ describe("money — valid arithmetic passes validation", () => {
           b: money
           derived sum: money = a + b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -179,7 +169,6 @@ describe("money — valid arithmetic passes validation", () => {
           b: decimal
           derived scaled: money = a * b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -193,7 +182,6 @@ describe("money — valid arithmetic passes validation", () => {
           b: int
           derived scaled: money = a / b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -207,7 +195,6 @@ describe("money — valid arithmetic passes validation", () => {
           b: decimal
           derived scaled: money = b * a
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -225,7 +212,6 @@ describe("money — valid arithmetic passes validation", () => {
           derived total: money = price * qty
           derived size: decimal = weight + qty
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -245,7 +231,6 @@ describe("money — invariants and preconditions are gated too", () => {
           taxRate: decimal
           invariant subtotal >= taxRate
         }
-        repository Invoices for Invoice { }
       }
     `);
     expect(errors.join("\n")).toMatch(/cannot compare 'money'/);
@@ -262,7 +247,6 @@ describe("money — invariants and preconditions are gated too", () => {
             subtotal := subtotal - amount
           }
         }
-        repository Invoices for Invoice { }
       }
     `);
     expect(errors.join("\n")).toMatch(/cannot compare 'money'/);

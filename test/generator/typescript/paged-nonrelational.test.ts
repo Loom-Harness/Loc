@@ -19,38 +19,35 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = (persistence: string) => `
 system P {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       event Opened { ledger: Ledger id, owner: string }
-      aggregate Emb shape: embedded, with crudish {
+      aggregate Emb has crudish {
         owner: string
         total: money
         contains lines: Line[]
         entity Line { label: string }
       }
-      aggregate Doc shape: document, with crudish { region: string  total: money }
+      aggregate Doc has crudish { region: string  total: money }
       aggregate Ledger persistedAs: eventLog {
         owner: string
         create open(owner: string) { emit Opened { ledger: id, owner: owner } }
         apply(e: Opened) { owner := e.owner }
       }
-      repository Embs for Emb { }
-      repository Docs for Doc { }
-      repository Ledgers for Ledger { }
       criterion EmbsByOwner(owner: string) of Emb = this.owner == owner
       criterion DocsInRegion(region: string) of Doc = this.region == region
       criterion LedgersByOwner(owner: string) of Ledger = this.owner == owner
-      queryHandler ListEmbsByOwner(owner: string): Emb paged { let r = Embs.all(EmbsByOwner(owner))  return r }
-      queryHandler ListDocsInRegion(region: string): Doc paged { let r = Docs.all(DocsInRegion(region))  return r }
-      queryHandler ListLedgersByOwner(owner: string): Ledger paged { let r = Ledgers.all(LedgersByOwner(owner))  return r }
+      queryHandler ListEmbsByOwner(owner: string): Emb paged { let r = Emb.all(EmbsByOwner(owner))  return r }
+      queryHandler ListDocsInRegion(region: string): Doc paged { let r = Doc.all(DocsInRegion(region))  return r }
+      queryHandler ListLedgersByOwner(owner: string): Ledger paged { let r = Ledger.all(LedgersByOwner(owner))  return r }
     }
   }
-  api A with scaffoldApi(of: S) {
+  api A has scaffoldApi(of: S) {
     route GET "/embs/by_owner/{owner}" -> C.ListEmbsByOwner
     route GET "/docs/in_region/{region}" -> C.ListDocsInRegion
     route GET "/ledgers/by_owner/{owner}" -> C.ListLedgersByOwner
   }
   storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
+  resource st { for: C, kind: state, use: pg, shape: { Emb: embedded, Doc: document } }
   resource lg { for: C, kind: eventLog, use: pg }
   deployable d {
     platform: node${persistence}

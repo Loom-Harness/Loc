@@ -138,7 +138,7 @@ import {
   workflowBodyDerefNames,
 } from "./emit/workflow.js";
 import { JAVA_INSTANCE_READS_FIELD, javaInstanceReadsClass } from "./emit/workflow-instances.js";
-import { type SentRecordResolver, workflowBodies } from "./emit/workflow-steps.js";
+import { type SentRecordResolver, workflowBodies } from "./emit/workflow-send.js";
 import {
   AUDIT_RECORDS_FIELD,
   HTTP_METRICS_FIELD,

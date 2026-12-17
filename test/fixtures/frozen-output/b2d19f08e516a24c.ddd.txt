@@ -10,11 +10,11 @@
 // the e2e block reads the stamp back over the wire.
 system WorkflowReactionIsolation {
   subdomain Stock {
-    context Stock with scaffoldHandlers {
+    context Stock has scaffoldHandlers {
       event BinCleared { bin: Bin id }
       event BinDrained { bin: Bin id }
       event BinShelved { bin: Bin id }
-      aggregate Bin with crudish {
+      aggregate Bin has crudish {
         name: string
         operation clear() {
           emit BinCleared { bin: id }
@@ -26,8 +26,7 @@ system WorkflowReactionIsolation {
           emit BinShelved { bin: id }
         }
       }
-      repository Bins for Bin { }
-      aggregate Item with crudish {
+      aggregate Item has crudish {
         bin: Bin id
         status: string
         // Written by the trigger, never by the app.
@@ -36,19 +35,18 @@ system WorkflowReactionIsolation {
           status := s
         }
       }
-      repository Items for Item { }
       criterion InBin(b: Bin id) of Item = bin == b
       // Serializable: its event-started `create` and its `on` reactor.
       workflow Pinned transactional(serializable) {
         bin: Bin id
         create(e: BinCleared) by e.bin {
-          let rows = Items.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
+          let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
             i.touch("cleared")
           }
         }
         on(e: BinDrained) by e.bin {
-          let rows = Items.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
+          let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
             i.touch("drained")
           }
@@ -58,7 +56,7 @@ system WorkflowReactionIsolation {
       workflow Unpinned {
         bin: Bin id
         create(e: BinShelved) by e.bin {
-          let rows = Items.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
+          let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
             i.touch("shelved")
           }
@@ -66,7 +64,7 @@ system WorkflowReactionIsolation {
       }
     }
   }
-  api StockApi with scaffoldApi(of: Stock)
+  api StockApi has scaffoldApi(of: Stock)
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg, index: [Item.bin] }
   deployable d {

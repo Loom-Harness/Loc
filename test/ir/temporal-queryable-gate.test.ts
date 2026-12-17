@@ -24,10 +24,9 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (pred: string) => `
   context Billing {
     aggregate Invoice { dueDate: datetime }
-    repository Invoices for Invoice
     criterion W(q: datetime) of Invoice = ${pred}
     queryHandler ListW(q: datetime): Invoice[] {
-      let r = Invoices.all(W(q))
+      let r = Invoice.all(W(q))
       return r
     }
   }

@@ -7,13 +7,13 @@
 // `dotnet build /warnaserror`.
 
 system DapperDocument {
-  api CartsApi with scaffoldApi(of: Sales)
+  api CartsApi has scaffoldApi(of: Sales)
 
   subdomain Sales {
-    context Carts with scaffoldHandlers {
+    context Carts has scaffoldHandlers {
       enum LineKind { Physical, Digital }
 
-      aggregate Cart shape: document with crudish {
+      aggregate Cart has crudish {
         customer: string
         total:    Money
         note:     string?
@@ -33,14 +33,13 @@ system DapperDocument {
         }
       }
 
-      repository Carts for Cart { }
       criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
     }
   }
 
   storage pg { type: postgres }
 
-  resource cartsState { for: Carts, kind: state, use: pg }
+  resource cartsState { for: Carts, kind: state, use: pg, shape: { Cart: document } }
 
   deployable api {
     platform: dotnet { persistence: dapper }

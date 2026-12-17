@@ -12,7 +12,7 @@
 // Postgres round-trip persists the child row with the correct `order_id` FK.
 system VanillaRelationalMutation {
   subdomain Core {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Order {
         code: string
         contains lines: Line[]
@@ -21,11 +21,10 @@ system VanillaRelationalMutation {
           lines += Line { sku: sku }
         }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(c: string) of Order = this.code == c
     }
   }
-  api CatalogApi with scaffoldApi(of: Core)
+  api CatalogApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg }
   deployable api {

@@ -23,25 +23,25 @@ import { parseString } from "../_helpers/parse.js";
 import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-const POLICY = `policy { read Order requires currentUser.role == "clerk" }`;
+const POLICY = `policy { read Order requires currentUser.role == clerk }`;
 
 const SYSTEM = (
   opts: { policy?: string; extra?: string; enforcement?: string; platform?: string } = {},
 ): string => `
 system Shop {
+  roles { clerk }
   user { role: string }
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldDashboard {
+    context Orders has scaffoldHandlers, scaffoldDashboard {
       aggregate Order {
         code: string
         total: money
         createdAt: datetime
       }
-      repository Orders for Order { }
       ${opts.policy ?? POLICY}${opts.extra ?? ""}
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   auth { enforcement: ${opts.enforcement ?? "denyByDefault"} oidc { issuer: "https://issuer.example", clientId: "web" } }
@@ -108,7 +108,7 @@ describe("scaffoldDashboard — projections inherit the aggregate's read gate", 
       "projection/OrderTotals",
       "projection/OrderPerDay",
     ]);
-    expect(diags[0]!.message).toContain("`with scaffoldDashboard`");
+    expect(diags[0]!.message).toContain("`has scaffoldDashboard`");
     expect(diags[0]!.message).toContain("policy { read Order requires <expr> }");
   });
 

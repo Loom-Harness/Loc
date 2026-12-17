@@ -29,7 +29,7 @@ describe("`Self id` anchored capability type (typed-capabilities.md)", () => {
     const ir = await buildLoomModel(`
       capability tenantRegistry { parent: Self id? }
       system D { subdomain M { context C {
-        aggregate Org with tenantRegistry { name: string }
+        aggregate Org is tenantRegistry { name: string }
       }}}
     `);
     expect(parentType(findAgg(ir, "Org"))).toEqual({
@@ -42,8 +42,8 @@ describe("`Self id` anchored capability type (typed-capabilities.md)", () => {
     const ir = await buildLoomModel(`
       capability tenantRegistry { parent: Self id? }
       system D { subdomain M { context C {
-        aggregate Org    with tenantRegistry { name: string }
-        aggregate Region with tenantRegistry { label: string }
+        aggregate Org is tenantRegistry { name: string }
+        aggregate Region is tenantRegistry { label: string }
       }}}
     `);
     expect(
@@ -58,7 +58,7 @@ describe("`Self id` anchored capability type (typed-capabilities.md)", () => {
     const viaCapability = await buildLoomModel(`
       capability tenantRegistry { parent: Self id? }
       system D { subdomain M { context C {
-        aggregate Org with tenantRegistry { name: string }
+        aggregate Org is tenantRegistry { name: string }
       }}}
     `);
     const handWritten = await buildLoomModel(`
@@ -86,8 +86,8 @@ describe("capability membership (AggregateIR.capabilities)", () => {
     const ir = await buildLoomModel(`
       capability trashable { isDeleted: bool  filter !this.isDeleted }
       system D { subdomain M { context C {
-        aggregate Order with auditable, trashable { subject: string }
-        aggregate Doc { subject: string  implements trashable }
+        aggregate Order is auditable, trashable { subject: string }
+        aggregate Doc is trashable { subject: string }
         aggregate Plain { subject: string }
       }}}
     `);
@@ -102,7 +102,7 @@ describe("capability membership (AggregateIR.capabilities)", () => {
     const ir = await buildLoomModel(`
       capability trashable { isDeleted: bool  filter !this.isDeleted }
       system D { subdomain M {
-        context C with trashable {
+        context C is trashable {
           aggregate Order { subject: string }
           aggregate Invoice { total: int }
         }

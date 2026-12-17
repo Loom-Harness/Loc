@@ -31,10 +31,8 @@ system X {
   auth { enforcement: opt, oidc { issuer: env("I") clientId: env("C") } }
   subdomain S { context C {
     valueObject Price { amount: decimal  currency: string }
-    aggregate Technician with crudish { fullName: string  derived display: string = fullName }
-    aggregate WorkOrder with crudish { technicianId: Technician id?  priority: int  cost: Price  derived display: string = "wo" }
-    repository Technicians for Technician
-    repository WorkOrders for WorkOrder
+    aggregate Technician has crudish { fullName: string  derived display: string = fullName }
+    aggregate WorkOrder has crudish { technicianId: Technician id?  priority: int  cost: Price  derived display: string = "wo" }
     criterion Mine of WorkOrder = this.technicianId == currentUser.technicianId
     criterion NotMine of WorkOrder = currentUser.technicianId != this.technicianId
     criterion ByTech(t: Technician id?) of WorkOrder = this.technicianId == t
@@ -43,14 +41,14 @@ system X {
     criterion BossOf of WorkOrder = this.technicianId == currentUser.boss
     criterion Pricey of WorkOrder = this.cost.amount > 100
     criterion InCur(c: string) of WorkOrder = this.cost.currency == c
-    queryHandler ListMine(): WorkOrder[] { let r = WorkOrders.all(Mine) return r }
-    queryHandler ListNotMine(): WorkOrder[] { let r = WorkOrders.all(NotMine) return r }
-    queryHandler ListByTech(t: Technician id?): WorkOrder[] { let r = WorkOrders.all(ByTech(t)) return r }
-    queryHandler ListAbove(p: int?): WorkOrder[] { let r = WorkOrders.all(Above(p)) return r }
-    queryHandler ListExact(t: Technician id): WorkOrder[] { let r = WorkOrders.all(Exact(t)) return r }
-    queryHandler ListBossOf(): WorkOrder[] { let r = WorkOrders.all(BossOf) return r }
-    queryHandler ListPricey(): WorkOrder[] { let r = WorkOrders.all(Pricey) return r }
-    queryHandler ListInCur(c: string): WorkOrder[] { let r = WorkOrders.all(InCur(c)) return r }
+    queryHandler ListMine(): WorkOrder[] { let r = WorkOrder.all(Mine) return r }
+    queryHandler ListNotMine(): WorkOrder[] { let r = WorkOrder.all(NotMine) return r }
+    queryHandler ListByTech(t: Technician id?): WorkOrder[] { let r = WorkOrder.all(ByTech(t)) return r }
+    queryHandler ListAbove(p: int?): WorkOrder[] { let r = WorkOrder.all(Above(p)) return r }
+    queryHandler ListExact(t: Technician id): WorkOrder[] { let r = WorkOrder.all(Exact(t)) return r }
+    queryHandler ListBossOf(): WorkOrder[] { let r = WorkOrder.all(BossOf) return r }
+    queryHandler ListPricey(): WorkOrder[] { let r = WorkOrder.all(Pricey) return r }
+    queryHandler ListInCur(c: string): WorkOrder[] { let r = WorkOrder.all(InCur(c)) return r }
     policy { read WorkOrder requires true }
   } }
   storage p { type: postgres }

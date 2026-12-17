@@ -9,6 +9,7 @@
 // audit columns, soft-delete, optimistic concurrency, and per-request tenant
 // scoping are all *mixed in* by name, not hand-threaded through every method.
 system Todo {
+  roles { admin }
 
   // The verifier decodes this claim shape per request; `currentUser.<field>`
   // type-checks against it.
@@ -30,7 +31,7 @@ system Todo {
       tasksComplete
     }
 
-    context Work with scaffoldHandlers {
+    context Work has scaffoldHandlers {
 
       enum Status { Open, InProgress, Done }
       enum Priority { Low, Normal, High, Urgent }
@@ -39,7 +40,7 @@ system Todo {
       event ProjectArchived { project: Project id, at: datetime }
 
       // The tenant registry — self-keyed, no tenant marker.
-      aggregate Organization with crudish {
+      aggregate Organization has crudish {
         name: string
         invariant name.length > 0
         derived display: string = name
@@ -48,7 +49,7 @@ system Todo {
       // tenantOwned  → tenantId column + per-request read filter + create stamp
       // auditable    → createdAt/updatedAt/createdBy/updatedBy + stamps
       // softDeletable→ isDeleted/deletedAt + read filter; softDelete → ops
-      aggregate Project with crudish, tenantOwned, auditable, softDeletable, softDelete {
+      aggregate Project is tenantOwned, auditable, softDeletable has crudish, softDelete {
         name: string
         description: string?
         archived: bool immutable
@@ -57,7 +58,7 @@ system Todo {
         derived display: string = name
 
         operation archive() {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
                 || currentUser.permissions.contains(permissions.projectsArchive)
           precondition archived == false
           archived := true
@@ -65,12 +66,10 @@ system Todo {
         }
       }
 
-      repository Projects for Project { }
-      repository Organizations for Organization { }
       criterion ProjectsActive of Project = this.archived == false
 
       // versioned → optimistic-concurrency `version` column + 409 on conflict
-      aggregate Task with crudish, tenantOwned, auditable, softDeletable, softDelete, versioned {
+      aggregate Task is tenantOwned, auditable, softDeletable, versioned has crudish, softDelete {
         project: Project id
         title: string
         status: Status immutable
@@ -82,7 +81,7 @@ system Todo {
         derived active: bool = status != Done
 
         operation complete() {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
                 || currentUser.permissions.contains(permissions.tasksComplete)
           precondition status != Done
           status := Done
@@ -100,7 +99,6 @@ system Todo {
 
       criterion InProject(projectId: Project id) of Task = this.project == projectId
 
-      repository Tasks for Task { }
       criterion TasksByProject(projectId: Project id) of Task = this.project == projectId
 
       retrieval OpenByPriority(projectId: Project id) of Task {
@@ -108,17 +106,17 @@ system Todo {
         sort:  [priority desc]
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Organization requires currentUser.role == "admin" }
+      policy { write Organization requires currentUser.role == admin }
     }
   }
 
-  ui WebApp with scaffold(subdomains: [Core]) { }
+  ui WebApp has scaffold(subdomains: [Core]) { }
 
   storage primary { type: postgres }
   resource appState { for: Work, kind: state, use: primary,
                       index: [Task.status, Task.project, Project.archived] }
 
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   deployable api {
     platform: node
     contexts: [Work]

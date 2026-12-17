@@ -14,23 +14,22 @@ system JavaTenancy {
   user { id: guid  tenantId: string }
 
   subdomain Core {
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       aggregate Account {
         tenantId: string
         balance: int
         // Always-on row scoping by the requesting principal's tenant.
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
       queryHandler ListByMinBalance(min: int): Account paged {
-        let r = Accounts.all(AccountsByMinBalance(min))
+        let r = Account.all(AccountsByMinBalance(min))
         return r
       }
     }
   }
 
-  api LedgerApi with scaffoldApi(of: Core)
+  api LedgerApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
   deployable api1 {

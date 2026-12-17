@@ -14,39 +14,38 @@
 // none of its rows.  Another tenant's row never joins: the save naming it is
 // refused (the foreign-id check, `foreign-id-check`).
 system SiblingReadPolicy {
+  roles { manager }
   user { id: string  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
 
   subdomain Sales {
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       aggregate Org { name: string }
     }
 
-    context Customers with scaffoldHandlers {
-      aggregate Customer with tenantOwned {
+    context Customers has scaffoldHandlers {
+      aggregate Customer is tenantOwned {
         name: string
-        email: string mask unless currentUser.role == "manager"
+        email: string mask unless currentUser.role == manager
         create(name: string, email: string) {
           name := name
           email := email
         }
       }
-      aggregate Vault with tenantOwned {
+      aggregate Vault is tenantOwned {
         code: string
         create(code: string) {
           code := code
         }
       }
-      repository Customers for Customer { }
-      repository Vaults for Vault { }
       policy {
-        read Vault requires currentUser.role == "manager"
+        read Vault requires currentUser.role == manager
       }
     }
 
-    context Orders with scaffoldHandlers {
-      aggregate Order with tenantOwned {
+    context Orders has scaffoldHandlers {
+      aggregate Order is tenantOwned {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?
@@ -56,7 +55,6 @@ system SiblingReadPolicy {
           vault := vault
         }
       }
-      repository Orders for Order { }
 
       projection OrderCard {
         item: string
@@ -82,7 +80,7 @@ system SiblingReadPolicy {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
 
   storage pg { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: pg }

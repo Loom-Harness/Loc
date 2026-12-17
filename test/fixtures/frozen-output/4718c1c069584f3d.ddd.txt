@@ -12,9 +12,9 @@
 // `{ ifMatch: v }` is the e2e call's third argument — it sends `If-Match: "v"`.
 system ScaffoldHandlersConcurrency {
   subdomain Notes {
-    context Notes with scaffoldHandlers {
+    context Notes has scaffoldHandlers {
       error Busy { code: string }
-      aggregate Note with versioned, crudish {
+      aggregate Note is versioned has crudish {
         text: string
         pokes: int
 
@@ -28,10 +28,9 @@ system ScaffoldHandlersConcurrency {
           return pokes
         }
       }
-      repository NoteRepo for Note { }
     }
   }
-  api NotesApi with scaffoldApi(of: Notes) {
+  api NotesApi has scaffoldApi(of: Notes) {
     httpStatus Busy -> 409
   }
   storage pg { type: postgres }

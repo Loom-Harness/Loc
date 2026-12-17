@@ -21,20 +21,19 @@ import { buildLoomModel, buildLoomModelUnchecked, enrichedContexts } from "../_h
 
 const SRC = `
   system S { subdomain M { context C {
-    aggregate Product with crudish, softDeletable {
+    aggregate Product is softDeletable has crudish {
       sku: string  region: string  price: int
       operation reprice(to: int) { price := to }
     }
-    repository Products for Product { }
     criterion InRegion(region: string) of Product = this.region == region
     domainService Q {
-      operation ever(id: Product id): bool { return Products.find(id) ignoring softDeletable != null }
-      operation used(r: string): bool { return Products.find(InRegion(r)) ignoring * != null }
+      operation ever(id: Product id): bool { return Product.find(id) ignoring softDeletable != null }
+      operation used(r: string): bool { return Product.find(InRegion(r)) ignoring * != null }
     }
     workflow w {
       create(r: string) {
-        if let p = Products.find(InRegion(r)) ignoring softDeletable { p.reprice(1) }
-        if let q = Products.find(InRegion(r)) { q.reprice(2) }
+        if let p = Product.find(InRegion(r)) ignoring softDeletable { p.reprice(1) }
+        if let q = Product.find(InRegion(r)) { q.reprice(2) }
       }
     }
   }}}`;
@@ -158,8 +157,8 @@ describe("validation", () => {
     // criterion checks are not skipped for a source that has a `findMethod`.
     const loom = await buildLoomModelUnchecked(
       SRC.replace(
-        "if let p = Products.find(InRegion(r)) ignoring softDeletable",
-        "if let p = Products.find(InRegion(r, r)) ignoring softDeletable",
+        "if let p = Product.find(InRegion(r)) ignoring softDeletable",
+        "if let p = Product.find(InRegion(r, r)) ignoring softDeletable",
       ),
       "the AST arity check also fires; this pins the IR-level one behind it",
     );

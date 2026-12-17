@@ -16,7 +16,7 @@ system Demo {
   subdomain S {
     context C {
       enum Status { Open, Done }
-      aggregate Task with crudish {
+      aggregate Task has crudish {
         title: string
         qty: int
         price: money
@@ -88,7 +88,7 @@ system Demo {
   subdomain S {
     context C {
       enum Status { Open, Done }
-      aggregate Task with crudish {
+      aggregate Task has crudish {
         title: string
         qty: int
         status: Status
@@ -130,12 +130,9 @@ const ID_TARGET = "loom.create-field-id-target";
 
 const twoAggregates = (call: string) => `
 context C {
-  aggregate A with crudish { code: string  derived display: string = code }
-  aggregate B with crudish { label: string  derived display: string = label }
-  aggregate R with crudish { a: A id  n: int  at: datetime  ref: guid }
-  repository As for A { }
-  repository Bs for B { }
-  repository Rs for R { }
+  aggregate A has crudish { code: string  derived display: string = code }
+  aggregate B has crudish { label: string  derived display: string = label }
+  aggregate R has crudish { a: A id  n: int  at: datetime  ref: guid }
   workflow W {
     create(aid: A id, bid: B id, s: string) {
       ${call}

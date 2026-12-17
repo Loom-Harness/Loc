@@ -25,9 +25,8 @@ system FullstackDemo {
       name: string
       derived display: string = name
     }
-    repository Orders for Order { }
   } }
-  ui WebApp with scaffold(subdomains: [Sales]) { }
+  ui WebApp has scaffold(subdomains: [Sales]) { }
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg }
   deployable app { platform: dotnet design: mantine, contexts: [T], dataSources: [tState], ui: WebApp, port: 8080, serves: none
@@ -42,7 +41,6 @@ const BACKEND_ONLY_SOURCE = `system BackendOnly {
         name: string
         derived display: string = name
       }
-      repository Orders for Order { }
     }
   }
 

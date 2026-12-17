@@ -19,7 +19,6 @@ describe("derived display (user-facing label)", () => {
           name: string
           derived display: string = name
         }
-        repository Users for User { }
       }
     `);
     const u = allAggregates(loom).find((a) => a.name === "User")!;
@@ -78,7 +77,6 @@ describe("string(aggregate) — explicit conversion via display", () => {
           derived display: string = firstName
           derived greeting: string = string(this)
         }
-        repository Users for User { }
       }
     `);
     const u = allAggregates(loom).find((a) => a.name === "User")!;
@@ -98,7 +96,6 @@ describe("string(aggregate) — explicit conversion via display", () => {
           name: string
           derived greeting: string = string(this)
         }
-        repository Users for User { }
       }
     `);
     expect(errors.some((e) => /has no display form/i.test(e))).toBe(true);
@@ -114,7 +111,6 @@ describe("implicit `string + aggregate` — admits when display present", () => 
           derived display: string = name
           derived greeting: string = "hi " + this
         }
-        repository Users for User { }
       }
     `);
     const u = allAggregates(loom).find((a) => a.name === "User")!;
@@ -134,7 +130,6 @@ describe("implicit `string + aggregate` — admits when display present", () => 
           name: string
           derived greeting: string = "hi " + this
         }
-        repository Users for User { }
       }
     `);
     // Should reject — aggregate without display can't participate in string concat.
@@ -149,7 +144,6 @@ describe("auto-injected `derived inspect`", () => {
         aggregate User {
           name: string
         }
-        repository Users for User { }
       }
     `);
     const u = allAggregates(loom).find((a) => a.name === "User")!;
@@ -181,7 +175,6 @@ describe("auto-injected `derived inspect`", () => {
           name: string
           derived inspect: string = "custom: " + name
         }
-        repository Users for User { }
       }
     `);
     const u = allAggregates(loom).find((a) => a.name === "User")!;
@@ -198,7 +191,6 @@ describe("auto-injected `derived inspect`", () => {
         aggregate User {
           name: string
         }
-        repository Users for User { }
       }
     `);
     const u = allAggregates(loom).find((a) => a.name === "User")!;
@@ -226,7 +218,6 @@ describe("auto-injected `derived inspect`", () => {
           sku: string
           price: Cost
         }
-        repository Products for Product { }
       }
     `);
     const p = allAggregates(loom).find((a) => a.name === "Product")!;
@@ -274,7 +265,6 @@ describe("auto-injected `derived inspect`", () => {
           userId: string
           authToken: Token sensitive(pii)
         }
-        repository Sessions for Session { }
       }
     `);
     const s = allAggregates(loom).find((a) => a.name === "Session")!;
@@ -312,7 +302,6 @@ describe("auto-injected `derived inspect`", () => {
         aggregate Payment {
           card: CardInfo
         }
-        repository Payments for Payment { }
       }
     `);
     const p = allAggregates(loom).find((a) => a.name === "Payment")!;
@@ -346,7 +335,6 @@ describe("auto-injected `derived inspect`", () => {
           name: string
           ssn: string sensitive(pii)
         }
-        repository Users for User { }
       }
     `);
     const u = allAggregates(loom).find((a) => a.name === "User")!;

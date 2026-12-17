@@ -29,15 +29,15 @@ system Billder {
       aggregate Plan crossTenant { code: string  monthlyPrice: decimal }
     }
     context Invoicing {
-      aggregate Invoice with tenantOwned { number: string  amountDue: decimal }
+      aggregate Invoice is tenantOwned { number: string  amountDue: decimal }
     }
     context Accounts {
-      // The registry — named in `of`, no tenancy marker.  `with crudish` is not
+      // The registry — named in `of`, no tenancy marker.  `has crudish` is not
       // decoration: the signup bootstrap two sections down turns on `POST
       // /organizations` existing, and an aggregate with no `create` emits a
       // read-only API.  `tenancy-owned.ddd` — the fixture that pins the
       // bootstrap end-to-end — declares it the same way.
-      aggregate Organization with crudish { name: string }
+      aggregate Organization has crudish { name: string }
     }
   }
   // deployables need `auth: required` — the filter/stamp read the principal
@@ -48,7 +48,7 @@ system Billder {
   `user {}` / `auth {}`). Names the user-shape field that carries the tenant id
   and the one aggregate that is the tenant registry. At most one per system;
   the claim field must exist on `user {}`; the registry must exist.
-- **`with tenantOwned`** — a built-in prelude capability
+- **`is tenantOwned`** — a built-in prelude capability
   (`src/macros/prelude.ts`, next to `auditable` / `softDeletable`). Unfold it
   and you get exactly:
 
@@ -56,7 +56,7 @@ system Billder {
   aggregate Invoice {
     number: string
     amountDue: decimal
-    // — what `with tenantOwned` expands to —
+    // — what `is tenantOwned` expands to —
     tenantId: string internal
     stamp onCreate { tenantId := currentUser.tenantId }
     filter this.tenantId == currentUser.tenantId
@@ -115,7 +115,7 @@ system Billder {
   (`Plan`, `Country`). A stance marker: attaches nothing, generates nothing — it
   exists so "no tenant filter" is a declared decision, never an accident. It sits
   in the header region **after** the aggregate name, alongside the realization
-  axes (`persistedAs:` / `shape:` / `inheritanceUsing:`) and order-independent
+  axis (`persistedAs:`) and order-independent
   with them — `aggregate Plan crossTenant { … }`. It is deliberately *not* a
   leading adjective like `abstract`: `abstract` says what the aggregate **is**,
   while `crossTenant` declares how it **participates** in the `tenancy by`
@@ -270,10 +270,40 @@ If the cross-tenant read is deliberate, gate it behind an explicit
 platform-admin `requires` and keep it off tenant-facing APIs; the warning
 stays, as the standing record that this read crosses the boundary.
 
+## Unique keys are per org
+
+A `unique (…)` on a `tenantOwned` aggregate is unique inside each org: its
+index leads with `tenant_id`, so two orgs may hold the same value, and a 409
+never tells one org that another holds it. The rare key no two orgs may share
+is written `unique (…) ignoring tenantOwned`, which keeps the index global; the
+clause is an error on an aggregate that is not tenant-owned
+(`loom.unique-ignoring-invalid`). A key that already names `tenantId` renders
+once, with no second `tenant_id`.
+
+```ddd
+aggregate Item with tenantOwned, crudish {
+  sku: string
+  serial: string
+  unique (sku)                            // per org
+  unique (serial) ignoring tenantOwned    // across every org
+}
+```
+
+```sql
+CREATE UNIQUE INDEX "items_tenant_id_sku_uq" ON "items" ("tenant_id", "sku");
+CREATE UNIQUE INDEX "items_serial_uq" ON "items" ("serial");
+```
+
+The fields an index covers are `uniqueKeyFields` (`src/ir/plan/unique-key.ts`);
+the migration chain and the ORM schemas read them there
+(`test/system/unique-key-census.test.ts`). Turning an existing key per-org is a
+schema change `ddd migrate add` records: the old index is dropped and the
+tenant-led one created.
+
 ## The explicit-stance rule (the safety story)
 
 Under a system with `tenancy by`, **every persisted aggregate must declare a
-stance** — `with tenantOwned` or `crossTenant` (the registry and abstract
+stance** — `is tenantOwned` or `crossTenant` (the registry and abstract
 bases are exempt; a subtype inherits its base's stance). An unmarked aggregate is a hard error:
 
 | Code | Fires when | Severity |
@@ -281,7 +311,7 @@ bases are exempt; a subtype inherits its base's stance). An unmarked aggregate i
 | `loom.tenancy-stance-unmarked` | unmarked aggregate under a `tenancy by` system | error |
 | linking error (`Could not resolve reference …`) | `user.<claim>` not on the `user {}` shape, or `of` names a non-existent aggregate — both bindings are real cross-references (navigation / rename / find-refs work) | error |
 | `loom.tenancy-duplicate` | more than one `tenancy by` | error |
-| `loom.tenant-owned-without-tenancy` | `with tenantOwned` but no `tenancy by` | error |
+| `loom.tenant-owned-without-tenancy` | `is tenantOwned` but no `tenancy by` | error |
 | `loom.cross-tenant-without-tenancy` | `crossTenant` but no `tenancy by` | warning |
 | `loom.tenancy-conflicting-stance` | both markers on one aggregate (or a marker on the registry) | error |
 | `loom.tenancy-inherited-stance-conflict` | a subtype declares the OPPOSITE stance from the abstract base it `extends` | error |
@@ -297,7 +327,7 @@ bases are exempt; a subtype inherits its base's stance). An unmarked aggregate i
 
 An abstract base is exempt from the rule because it persists no rows; its
 stance reaches every subtype (D-INHERITED-CAPABILITIES). `abstract aggregate
-Vehicle with tenantOwned` makes each `… extends Vehicle` tenant-owned — the
+Vehicle is tenantOwned` makes each `… extends Vehicle` tenant-owned — the
 column, the stamp that fills it and the filter that scopes reads by it — with
 no marker of its own. Writing `crossTenant` on such a subtype is
 `loom.tenancy-inherited-stance-conflict`: the subtype would be both tenant data
@@ -362,9 +392,9 @@ tenant's row is refused **exactly as an id naming no row at all** — same statu
 same problem body — so the refusal reveals nothing about other tenants' rows.
 
 ```ddd
-aggregate Invoice with tenantOwned, crudish { number: string }
-aggregate Plan crossTenant with crudish { code: string }
-aggregate Payment with tenantOwned, crudish {
+aggregate Invoice is tenantOwned has crudish { number: string }
+aggregate Plan crossTenant has crudish { code: string }
+aggregate Payment is tenantOwned has crudish {
   invoice: Invoice id      // probed: must be readable by the caller
   plan: Plan id?           // crossTenant: any existing plan (the FK decides)
   operation relink(to: Invoice id) { invoice := to }
@@ -401,7 +431,7 @@ foreign key with `ON DELETE RESTRICT`, see
 
 ```ddd
 context Orders {
-  aggregate Order with tenantOwned, crudish {
+  aggregate Order is tenantOwned has crudish {
     customer: Customers.Customer id   // probed: Customer's gate, then its scope
   }
 }
@@ -443,12 +473,12 @@ unless the field is `unchecked`.
 ## Event-sourced aggregates — the tenant lives on the stream
 
 An event-sourced aggregate (`persistedAs: eventLog`) has no state row to carry
-a `tenantId` column, so `with tenantOwned` puts the tenant **on its stream**,
+a `tenantId` column, so `is tenantOwned` puts the tenant **on its stream**,
 as metadata of every stored event. Event payloads stay pure domain data.
 
 ```ddd
 event Opened { ledger: Ledger id }
-aggregate Ledger persistedAs: eventLog with tenantOwned {
+aggregate Ledger persistedAs: eventLog is tenantOwned {
   opened: bool
   create open() { emit Opened { ledger: id } }
   apply(e: Opened) { opened := true }
@@ -533,7 +563,7 @@ rows no tenant command owns. Under `tenancy by`, a fold over tenant events
   `tenant_id = currentUser.<claim>`.
 
 ```ddd
-aggregate Acct with tenantOwned, crudish {
+aggregate Acct is tenantOwned has crudish {
   owner: string
   operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
 }
@@ -627,12 +657,11 @@ tenantOwned` (`Repo.all(C) ignoring tenantOwned`, `Repo.getBy(…) ignoring
 tenantOwned`), or `loom.timer-tenant-read` (error) refuses it.
 
 ```ddd
-repository Jobs for Job
 criterion ByCode(c: string) of Job = this.code == c
 workflow sweepRun {
   sweep: Sweep id
   create(t: SweepTick) by t.sweep {
-    let js = Jobs.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
+    let js = Job.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
     for j in js { j.close() }
   }
 }
@@ -650,10 +679,10 @@ and writes in the event's tenant too
 await runAsEventOrigin({ tenant: aggregate.tenantId, causedBy: origin?.causedBy ?? null }, dispatchAll);
 ```
 
-## The registry — `implements tenantRegistry`
+## The registry — `is tenantRegistry`
 
 The tenant registry is flat: a list of orgs with no hierarchy. The aggregate is
-marked with `implements tenantRegistry` — a built-in prelude capability
+marked with `is tenantRegistry` — a built-in prelude capability
 (`src/macros/prelude.ts`, next to `tenantOwned`) that adds no field. A registry
 row is visible to its own org only, plus a registry rule an author writes (see
 [the access reason](#the-access-reason-and-the-access-record)). An app that
@@ -663,9 +692,8 @@ access meaning, and a parent org does not see its child orgs' rows.
 ```ddd
 tenancy by user.tenantId of Organization
 
-aggregate Organization with crudish {
+aggregate Organization is tenantRegistry has crudish {
   name: string
-  implements tenantRegistry
 }
 ```
 
@@ -687,7 +715,7 @@ Reach = the union of the levels whose `when` admits the caller, else `local`
 - **`local`** — the caller's operating org, `tenant_id = organizationContext.org`:
   the reach of an aggregate no level rule names.
 - **`own`** — the rows of the caller's org the caller created: `local` AND
-  `createdBy = currentUser.id`. It needs a creator column — `with auditable`.
+  `createdBy = currentUser.id`. It needs a creator column — `is auditable`.
 - **`allow <level> on X [as x] [when <cond>] [where <predicate>]`** gives the
   callers `<cond>` admits that level, narrowed to the rows `<predicate>`
   admits. `<cond>` is decided per caller before the query: it compares
@@ -712,8 +740,8 @@ Reach = the union of the levels whose `when` admits the caller, else `local`
 
 ```ddd
 policy {
-  allow crossTenant on Customer when currentUser.role == "admin"   // admins read every org's customers
-  allow crossTenant on Tags when currentUser.role == "admin"       // …and every org's rows of the Tags fold
+  allow crossTenant on Customer when currentUser.role == admin   // admins read every org's customers
+  allow crossTenant on Tags when currentUser.role == admin       // …and every org's rows of the Tags fold
 }
 ```
 
@@ -731,8 +759,8 @@ The rung is rendered on `platform: node`; the frozen backends refuse it
 
 ```ddd
 context Books {
-  aggregate Memo with tenantOwned, crudish { label: string }
-  aggregate Note with tenantOwned, crudish { label: string  hits: int }
+  aggregate Memo is tenantOwned has crudish { label: string }
+  aggregate Note is tenantOwned has crudish { label: string  hits: int }
   // …
   policy {
     allow local on Memo       // the floor, spelled out
@@ -781,8 +809,8 @@ shared row, so a read grantee cannot write itself a write share:
 
 ```ddd
 context Catalog {
-  aggregate Category with tenantOwned, crudish { name: string }
-  aggregate CategoryShare with tenantOwned, crudish(updateOnly: true) {
+  aggregate Category is tenantOwned has crudish { name: string }
+  aggregate CategoryShare is tenantOwned has crudish(updateOnly: true) {
     category: Category id
     grantee: string
     write: bool
@@ -794,8 +822,8 @@ context Catalog {
     }
     destroy { }
   }
-  aggregate Product with tenantOwned, crudish { name: string  category: Category id }
-  aggregate Note with tenantOwned, auditable, crudish { body: string }
+  aggregate Product is tenantOwned has crudish { name: string  category: Category id }
+  aggregate Note is tenantOwned, auditable has crudish { body: string }
 
   policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
   policy SharedWithMe(p: Product): bool =
@@ -806,9 +834,9 @@ context Catalog {
     allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId
     allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId && s.write
     allow on Product as p where SharedWithMe(p)   // products follow their category
-    allow local on Note when currentUser.role == "manager"
-    allow own on Note when currentUser.role == "clerk"
-    allow local on Note as n when currentUser.role == "reviewer" where n.body != "draft"
+    allow local on Note when currentUser.role == manager
+    allow own on Note when currentUser.role == clerk
+    allow local on Note as n when currentUser.role == reviewer where n.body != "draft"
   }
 }
 ```
@@ -943,12 +971,11 @@ system OrgContext {
 
   subdomain Core {
     context Books {
-      aggregate Account with tenantOwned, crudish {   // filter + stamp: organizationContext.org
+      aggregate Account is tenantOwned has crudish {   // filter + stamp: organizationContext.org
         label: string
       }
-      aggregate Org with crudish {
+      aggregate Org is tenantRegistry has crudish {
         name: string
-        implements tenantRegistry
       }
     }
   }
@@ -1050,11 +1077,11 @@ capability `accessRecord` (`loom.access-record-required`), is `tenantOwned`
 registry is hosted.
 
 ```ddd
-aggregate Org with crudish { name: string  implements tenantRegistry }
-aggregate AccessRecord with tenantOwned, accessRecord { }
+aggregate Org is tenantRegistry has crudish { name: string }
+aggregate AccessRecord is tenantOwned, accessRecord { }
 policy {
-  allow crossTenant on Org when currentUser.role == "support"
-  read AccessRecord requires currentUser.role == "admin" || currentUser.role == "support"
+  allow crossTenant on Org when currentUser.role == support
+  read AccessRecord requires currentUser.role == admin || currentUser.role == support
 }
 ```
 
@@ -1122,8 +1149,8 @@ row, and is never written back: renaming a member renames them in every past
 entry.
 
 ```ddd
-aggregate Member with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) { }
-aggregate Account audited with tenantOwned, crudish { label: string }
+aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) { }
+aggregate Account audited is tenantOwned has crudish { label: string }
 ```
 
 Each actor resolves to one of three kinds, tried in this order:

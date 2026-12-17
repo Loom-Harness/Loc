@@ -3,7 +3,7 @@ system S {
   subdomain Core {
     context Core {
       valueObject Tag { name: string weight: int }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         name: string
         cap: int
         entity Line {
@@ -19,7 +19,6 @@ system S {
           expect(o.lines.where(t => t.qty > 5).count + t).toBe(2)
         }
       }
-      repository Orders for Order { }
       test "integration shadow" {
         let o = Order.create(name: "a", cap: 1)
         let l = 3

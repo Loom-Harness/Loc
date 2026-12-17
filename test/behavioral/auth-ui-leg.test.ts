@@ -11,7 +11,7 @@
 // roles the gates name).
 //
 // MUTATION-PROVEN (file copy, restored and md5-verified, wave C3 3b):
-//   - deleting `requires currentUser.role == "admin"` from page Admin fails
+//   - deleting `requires currentUser.role == admin` from page Admin fails
 //     "every gate site the leg asserts is declared" naming Admin;
 //   - adding an `auth { provider: keycloak … }` block fails "the backend
 //     authenticates through its dev stub";
@@ -98,7 +98,7 @@ describe("runtime auth-UI leg — the fixture it drives", () => {
     expect(["admin", "superadmin"]).not.toContain(viewer![1]);
     const fixture = read(FIXTURE);
     for (const role of ["admin", "superadmin"]) {
-      expect(fixture).toContain(`currentUser.role == "${role}"`);
+      expect(fixture).toContain(`currentUser.role == ${role}`);
     }
   });
 });

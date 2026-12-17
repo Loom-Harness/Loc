@@ -28,11 +28,12 @@ import { parseString } from "../_helpers/parse.js";
 /** An audited aggregate carrying one of every access role the diff boundary
  *  has an opinion about, plus a masked field and an unaudited sibling. */
 const SRC = `system S {
+  roles { hr }
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
     context C {
-      aggregate Employee audited with versioned {
+      aggregate Employee audited is versioned {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
         ssn: string secret
@@ -47,10 +48,9 @@ const SRC = `system S {
         }
         operation rename(name: string) { name := name }
       }
-      repository Employees for Employee
       criterion EmployeesByName(name: string) of Employee = this.name == name
 
-      aggregate Plain with crudish {
+      aggregate Plain has crudish {
         code: string
       }
     }
@@ -145,7 +145,7 @@ describe("entity history — inherited read gate", () => {
     const ctx = await contextOf(
       SRC.replace(
         "      criterion EmployeesByName(name: string) of Employee = this.name == name",
-        `      criterion EmployeesByName(name: string) of Employee = this.name == name\n      policy { read Employee requires currentUser.role == "hr" }`,
+        `      criterion EmployeesByName(name: string) of Employee = this.name == name\n      policy { read Employee requires currentUser.role == hr }`,
       ),
     );
     const history = repoFor(ctx, "Employee").historyFind;
@@ -185,7 +185,7 @@ describe("entity history — denyByDefault", () => {
   it("clears once the list read is gated — history inherits it", async () => {
     const gated = withEnforcement(SRC).replace(
       "      criterion EmployeesByName(name: string) of Employee = this.name == name",
-      `      criterion EmployeesByName(name: string) of Employee = this.name == name\n      policy { read Employee requires currentUser.role == "hr" }`,
+      `      criterion EmployeesByName(name: string) of Employee = this.name == name\n      policy { read Employee requires currentUser.role == hr }`,
     );
     expect(await codesFor(gated)).not.toContain("loom.audit-history-ungated");
   });

@@ -11,17 +11,15 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const FIXTURE = `
   system S {
     subdomain Ops {
-      context Ops with scaffoldHandlers {
-        aggregate Widget with crudish {
+      context Ops has scaffoldHandlers {
+        aggregate Widget has crudish {
           label: string
           size: int
         }
         aggregate Gadget { name: string }
-        repository Widgets for Widget { }
-        repository Gadgets for Gadget { }
       }
     }
-    api OpsApi with scaffoldApi(of: Ops)
+    api OpsApi has scaffoldApi(of: Ops)
     ui WebApp {
       api Ops: OpsApi
       page List {
@@ -51,10 +49,8 @@ describe("React canonical-destroy → useDelete hook", () => {
   it("adds the api.delete helper to the shared client", async () => {
     const files = await generateSystemFiles(FIXTURE);
     const client = files.get("web/src/api/client.ts");
-    // Routes through `request` (aliased to rawFetch without auth: ui, the
-    // 401-refresh wrapper under it) — same shape as get/post.
+    // Routes through `request` — same shape as get/post.
     expect(client).toContain('delete: (path: string) => request(path, { method: "DELETE" })');
-    expect(client).toContain("const request = rawFetch;");
   });
 
   it("does NOT emit useDelete for a plain aggregate (gating)", async () => {

@@ -51,7 +51,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
         filter !this.isDeleted
       }
       system Demo { subdomain M { context C {
-        aggregate Order with trashable { subject: string }
+        aggregate Order is trashable { subject: string }
       }}}
     `);
     const handWritten = await buildHostedModel(`
@@ -82,7 +82,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
         stamp onUpdate { updatedAt := now() }
       }
       system Demo { subdomain M { context C {
-        aggregate Order with tracked { subject: string }
+        aggregate Order is tracked { subject: string }
       }}}
     `);
     const handWritten = await buildHostedModel(`
@@ -113,8 +113,8 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
         filter !this.isDeleted
       }
       system Demo { subdomain M { context C {
-        aggregate Order with trashable { subject: string }
-        aggregate Invoice with trashable { total: int }
+        aggregate Order is trashable { subject: string }
+        aggregate Invoice is trashable { total: int }
       }}}
     `);
     for (const name of ["Order", "Invoice"]) {
@@ -131,7 +131,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
         filter !this.isDeleted
       }
       system Demo { subdomain M { context C {
-        aggregate Order with trashable { subject: string }
+        aggregate Order is trashable { subject: string }
       }}}
     `);
     expect(errors).toEqual([]);
@@ -144,7 +144,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
         filter !this.isDeleted
       }
       system Demo { subdomain M {
-        context C with trashable {
+        context C is trashable {
           aggregate Order { subject: string }
           aggregate Invoice { total: int }
         }
@@ -164,7 +164,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
         stamp onCreate { createdAt := now() }
       }
       system Demo { subdomain M {
-        context C with tracked {
+        context C is tracked {
           aggregate Order { subject: string }
         }
       }}
@@ -176,7 +176,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
       }
       system Demo { subdomain M {
         context C {
-          aggregate Order with tracked { subject: string }
+          aggregate Order is tracked { subject: string }
         }
       }}
     `);
@@ -195,7 +195,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
         filter !this.isDeleted
       }
       system Demo { subdomain M {
-        context C with trashable {
+        context C is trashable {
           aggregate Order { subject: string  isDeleted: bool }
         }
       }}
@@ -206,13 +206,13 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     expect(responseRows(ir, agg).filter((f) => f.name === "isDeleted").length).toBe(1);
   });
 
-  it("an unknown `with` name that is neither macro nor capability errors", async () => {
+  it("an unknown `has` name that is no macro errors", async () => {
     const { errors } = await parseString(`
       system Demo { subdomain M { context C {
-        aggregate Order with nope { subject: string }
+        aggregate Order has nope { subject: string }
       }}}
     `);
-    expect(errors.join("\n")).toMatch(/Unknown macro or capability 'nope'/);
+    expect(errors.join("\n")).toMatch(/Unknown macro 'nope'/);
   });
 
   // --- Phase 4b: typed `implements <Cap>` (synonym of `with <Cap>`) ----------
@@ -224,7 +224,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
         filter !this.isDeleted
       }
       system Demo { subdomain M { context C {
-        aggregate Order { implements trashable  subject: string }
+        aggregate Order is trashable {  subject: string }
       }}}
     `);
     const viaWith = await buildHostedModel(`
@@ -233,7 +233,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
         filter !this.isDeleted
       }
       system Demo { subdomain M { context C {
-        aggregate Order with trashable { subject: string }
+        aggregate Order is trashable { subject: string }
       }}}
     `);
     const a = findAgg(viaImplements, "Order");
@@ -251,8 +251,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
         filter !this.isDeleted
       }
       system Demo { subdomain M {
-        context C {
-          implements trashable
+        context C is trashable {
           aggregate Order { subject: string }
           aggregate Invoice { total: int }
         }
@@ -265,12 +264,12 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     }
   });
 
-  it("typed `implements` naming no capability errors", async () => {
+  it("an `is` item naming no capability errors", async () => {
     const { errors } = await parseString(`
       system Demo { subdomain M { context C {
-        aggregate Order { implements nope  subject: string }
+        aggregate Order is nope {  subject: string }
       }}}
     `);
-    expect(errors.join("\n")).toMatch(/Unknown capability 'nope' in 'implements'/);
+    expect(errors.join("\n")).toMatch(/Unknown capability 'nope'/);
   });
 });

@@ -21,11 +21,10 @@ const CRUDISH = `
 system Cargo {
   subdomain Core {
     context Ships {
-      aggregate Ship with crudish {
+      aggregate Ship has crudish {
         name: string
         st: string
       }
-      repository Ships for Ship { }
     }
   }
   storage primary { type: postgres }

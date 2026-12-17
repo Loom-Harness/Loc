@@ -13,12 +13,11 @@ import { pyFile } from "../_helpers/python-layout.js";
 const system = (handlers: string): string => `system Shop {
   subdomain Sales {
     context Ordering {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         carrier: string = ""
         operation ship(c: string) { carrier := c }
       }
-      repository Orders for Order { }
 ${handlers}
     }
   }
@@ -35,18 +34,18 @@ ${handlers}
 
 const TWO = system(`      command ShipOrder { id: Order id  carrier: string }
       commandHandler ShipOrderHandler(cmd: ShipOrder) {
-        let o = Orders.get(cmd.id)
+        let o = Order.get(cmd.id)
         o.ship(cmd.carrier)
       }
       query GetOrderCarrier { id: Order id  prefix: string }
       queryHandler GetOrderCarrierHandler(q: GetOrderCarrier): string {
-        let o = Orders.get(q.id)
+        let o = Order.get(q.id)
         return q.prefix + o.carrier
       }`);
 
 const ONE = system(`      command ShipOrder { id: Order id  carrier: string }
       commandHandler ShipOrderHandler(cmd: ShipOrder) {
-        let o = Orders.get(cmd.id)
+        let o = Order.get(cmd.id)
         o.ship(cmd.carrier)
       }`);
 

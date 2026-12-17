@@ -13,7 +13,6 @@ system Shop {
   subdomain Sales {
     context Orders {
       aggregate Order { quantity: int  amount: int }
-      repository Orders for Order { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
@@ -81,8 +80,6 @@ system Shop {
     context Orders {
       aggregate Order { quantity: int }
       aggregate Invoice { total: int }
-      repository Orders for Order { }
-      repository Invoices for Invoice { }
     }
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }

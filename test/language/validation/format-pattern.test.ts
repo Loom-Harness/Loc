@@ -17,7 +17,6 @@ const wrap = (body: string): string => `
       pattern: string
       ${body}
     }
-    repository Orders for Order { }
   }
 `;
 const found = async (body: string) =>
