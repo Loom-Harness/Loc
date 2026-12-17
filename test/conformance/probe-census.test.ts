@@ -82,8 +82,15 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  are audit-entry-store's by-id read, and two change-audited's (the by-id read and its `read AuditEntry` gate): the built-in
  *  `AuditEntry` store has no create route, so the planner has no row to seed;
  *  audit-entry-store's ladder carries the gate on a missing id instead, and
- *  change-audited's `test e2e` reads the rows its observers append. */
-const NOT_PROBED_CEILING = 135;
+ *  change-audited's `test e2e` reads the rows its observers append.  Six are
+ *  exists-cross-context's: `Doc`'s create gate and its `Passed` criterion read
+ *  `Pass` through `exists`, so, as with `relabel`, the planner has no value to
+ *  satisfy them; that fixture's `test e2e` drives both arms.  Ten are
+ *  tenant-links-sharing's `DocShare` surface, as `shareable`'s are: its create
+ *  and revoke gates read rows through `exists` and its grantee invariants
+ *  admit no value the planner derives; that fixture's `test e2e` drives the
+ *  share through a link, an unlink and a re-link. */
+const NOT_PROBED_CEILING = 151;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

@@ -21,7 +21,10 @@
       "route:GET /api/orgs": "tenantRegistryRow",
       "route:GET /api/tenant_links/{id}": "getById",
       "route:GET /api/tenant_links": "autoFindAll",
-      "route:POST /api/docs/{id}/update": "crudishUpdate"
+      "route:POST /api/docs/{id}/update": "crudishUpdate",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
+      "route:POST /api/orgs": "tenantRegistryRow"
     }
   },
   "authzLadder": {
@@ -79,7 +82,12 @@
     "getById GET /api/docs/{id}": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "getById GET /api/tenant_links/{id}": "sharedTenancyIdentity",
-    "operation POST /api/docs/{id}/update": "sharedTenancyIdentity"
+    "operation POST /api/docs/{id}/update": "sharedTenancyIdentity",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity"
   },
   "typing": {
     "unknown{no-rule}": {

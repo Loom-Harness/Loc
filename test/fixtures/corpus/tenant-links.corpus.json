@@ -15,7 +15,10 @@
     "uncalled": {
       "getOrgById": "tenantRegistryRow",
       "allOrg": "tenantRegistryRow",
-      "getTenantLinkById": "getById"
+      "getTenantLinkById": "getById",
+      "createOrg": "tenantRegistryRow",
+      "destroyOrg": "tenantRegistryRow",
+      "updateOrg": "tenantRegistryRow"
     }
   },
   "authzLadder": {
@@ -56,7 +59,10 @@
     "find GET /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/tenant_links/{id}": "sharedTenancyIdentity",
     "find GET /api/tenant_links": "sharedTenancyIdentity",
-    "explicitHandler POST /api/tenant_links/unlink": "sharedTenancyIdentity"
+    "explicitHandler POST /api/tenant_links/unlink": "sharedTenancyIdentity",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity"
   },
   "typing": {
     "unknown{no-rule}": {

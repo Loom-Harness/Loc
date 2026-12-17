@@ -18,7 +18,7 @@ system TenantLinksSharing {
   subdomain Ops {
     permissions { manage }
     context Directory with scaffoldHandlers {
-      aggregate Org with links(manage: manage) {
+      aggregate Org with links(manage: manage), crudish {
         name: string
       }
       repository Orgs for Org { }

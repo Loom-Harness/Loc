@@ -20,7 +20,7 @@ system TenantLinks {
   subdomain Ops {
     permissions { manage }
     context Directory {
-      aggregate Org with links(manage: manage) {
+      aggregate Org with links(manage: manage), crudish {
         name: string
       }
       repository Orgs for Org { }
