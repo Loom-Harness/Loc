@@ -132,6 +132,15 @@ export const messages = {
     `and a served sensitive field must say who reads it.  \`mask unless\` sees only \`currentUser\`, so name the policy: ` +
     `\`tenantMembership(profileReaders: <Policy>)\`, where \`policy <Policy>(): bool = …\` holds for a caller allowed to read profiles.`,
   // ----------------------------------------------------------------------
+  // `links` — src/macros/stdlib/tenantLinks/links.macro.ts
+  // ----------------------------------------------------------------------
+  "loom.tenant-links-no-tenancy": (p: { name: unknown }) =>
+    `aggregate '${p.name}' has \`links\`, but the system declares no \`tenancy by user.<claim> of <Registry>\`: ` +
+    `a link joins two orgs, and without a tenancy there are none.  Declare the tenancy, or drop \`links\`.`,
+  "loom.tenant-links-not-registry": (p: { name: unknown; registry: unknown }) =>
+    `aggregate '${p.name}' has \`links\`, but links join orgs, and the org registry is '${p.registry}'.  ` +
+    `Move \`links(manage: …)\` onto '${p.registry}'.`,
+  // ----------------------------------------------------------------------
   // `accessRecord` — src/ir/validate/checks/access-record-checks.ts
   // ----------------------------------------------------------------------
   "loom.access-record-required": (p: { registry: unknown }) =>

@@ -182,6 +182,9 @@ interface Inventory {
    * to call and is not a boolean gate, so a macro that splices
    * `requires <Name>()` must never resolve one. */
   Policy: Map<string, AstNode>;
+  /** Declared permissions (`permissions { orgsLink }`) keyed by name — the
+   *  `manage:` target of `links`. */
+  Permission: Map<string, AstNode>;
   /** Typed capability declarations (typed-capabilities.md) keyed by name.
    * A `with <cap>` clause resolves against this when no macro matches. */
   Capability: Map<string, Capability>;
@@ -213,6 +216,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Criterion: new Map(),
     Retrieval: new Map(),
     Policy: new Map(),
+    Permission: new Map(),
     Capability: new Map(),
     servedContexts: new Set(),
     expanded: new WeakSet(),
@@ -233,6 +237,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       // `policy X(): bool = …` from the read-ladder `policy X { … }`.
       else if (isPolicyDecl(node) && node.returnType) inv.Policy.set(named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
+      else if (node.$type === "PermissionDecl") inv.Permission.set(named.name, node);
       if (isDeployable(node)) {
         for (const ref of node.contextRefs) inv.servedContexts.add(ref.$refText);
       }

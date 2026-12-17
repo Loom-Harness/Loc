@@ -630,6 +630,36 @@ a `tenancy by` system (`loom.tenant-registry-without-tenancy`), **exactly one**
 aggregate (`loom.tenancy-registry-duplicate`), and it must be the `of <Registry>`
 target (`loom.tenancy-registry-not-target`). Rows carry `tenantId` only.
 
+## Links between orgs
+
+Two orgs are linked when each holds a `TenantLink` row naming the other:
+acme's row `{ other: globex }` and globex's row `{ other: acme }`. The rows are
+plain tenant-owned rows, so each org reads its own links through the ordinary
+tenant floor. The orgs are linked only while both rows exist.
+`with links(manage: P)` on the registry writes the `TenantLink` aggregate and
+the admin's link and unlink ([`17-auth.md`](language-reference/17-auth.md#links-between-orgs--links)):
+
+```ddd
+permissions { orgsLink }
+aggregate Org with links(manage: orgsLink) { name: string }
+
+seed default raw {
+  Org { id: "…acme", name: "Acme" }
+  Org { id: "…initech", name: "Initech" }
+  TenantLink { tenantId: "…acme", other: "…initech" }
+  TenantLink { tenantId: "…initech", other: "…acme" }
+}
+```
+
+- **Linking.** `LinkTenants { a, b }` writes both rows in one transaction,
+  each inside `with organizationContext.org = … { }`, so there is never half
+  a link. A seed writes both rows as `raw` rows.
+- **Unlinking.** `UnlinkTenants { a, b }` deletes both rows in one transaction.
+- **Who.** Only a caller whose token holds `P` writes or deletes a link row;
+  the gate is on `TenantLink`'s own `create` and `destroy`, so every path that
+  writes one is gated (403). A link is made by a system admin or a seed; an org
+  cannot link itself to another.
+
 ## The `policy {}` block — levels, row rules and `deny`
 
 A `policy {}` context member sets, per tenant-owned aggregate, what the caller

@@ -686,6 +686,47 @@ An active membership also admits the operating-org switch: a caller whose `x-org
 | `tenantMembership` on an aggregate that is not `tenantOwned` | `loom.tenant-membership-not-tenant-owned` |
 | `tenantMembership` without `profileReaders` | `loom.tenant-membership-no-readers` |
 
+### Links between orgs — `links`
+
+`with links(manage: P)` on the registry links orgs to each other, so that sharing and events can cross between two linked orgs. `P` is a declared permission (`permissions { orgsLink }`); only a caller holding it in the token makes or ends a link. A link is two plain tenant-owned rows, one in each org, and the two orgs are linked only while both rows exist. `links` is an ordinary macro: it writes these declarations beside the registry (`unfold` ejects them as editable source, and an authored declaration of the same name wins):
+
+- `aggregate TenantLink with tenantOwned { other: <Registry> id }`, whose `create` and `destroy` both begin `requires currentUser.permissions.contains(permissions.P)` (403);
+- `repository TenantLinks` and `criterion TenantLinkTo(o)` (`other == o`);
+- `command LinkTenants { a, b }` and `commandHandler LinkTenantsHandler`, which writes a row in `a` naming `b` and a row in `b` naming `a`, each inside `with organizationContext.org = … { }`, in one transaction;
+- `command UnlinkTenants { a, b }` and `commandHandler UnlinkTenantsHandler`, which deletes both rows the same way.
+
+Each org reads its own links through the ordinary tenant floor. A seed links two orgs by writing both rows as `raw` rows. The author routes the two commands from an `api`. Each `with` block runs in a request frame, so it is an ordinary override: it warns (`loom.with-org-override`) and writes an `org-override` log line.
+
+```ddd
+permissions { orgsLink }
+aggregate Org with links(manage: orgsLink) { name: string }
+api Admin {
+  route POST "/tenant-links" send Directory.LinkTenants
+  route POST "/tenant-links/unlink" send Directory.UnlinkTenants
+}
+```
+
+::: tabs backend
+== node
+```ts
+// <ctx>/dispatch.ts — dispatchLinkTenants: both rows in one transaction
+const __response = await db.transaction(async (tx) => {
+  await runInOrg(cmd.a, { site: "Directory" }, async (currentUser) => {
+    if (!((currentUser.permissions).includes("core.orgsLink"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.orgsLink)");
+    const ab = TenantLink.create({ other: cmd.b });
+    await tenantLinks.save(ab);
+  });
+  await runInOrg(cmd.b, { site: "Directory" }, async (currentUser) => { /* the row in b naming a */ });
+});
+```
+::: end
+
+| Situation | Diagnostic |
+| --- | --- |
+| `links` in a system with no `tenancy by … of <Registry>` | `loom.tenant-links-no-tenancy` |
+| `links` on an aggregate other than the registry | `loom.tenant-links-not-registry` |
+| `manage:` names no declared permission | `loom.macro-arg-unresolved-ref` |
+
 ### `read` — who may read an aggregate
 
 The same block holds each aggregate's **read gate**: one `read <Aggregate> requires <expr>` line that covers every read of it — the list `GET /<plural>`, the by-id `GET /<plural>/{id}`, each repository find's route, the audit history read, the scaffolded List page, and every `queryHandler` / `commandHandler` whose body reads the aggregate (a hand-written routed handler gets the gate as a leading `requires`, so it answers the same 403 as the derived routes; a handler reading several gated aggregates carries one gate per aggregate, in first-read order). It is evaluated **before** the load (403, so `/{id}` answers the same for an existing and a missing id — no existence oracle) and may read only `currentUser` and constants. An exposure gate (`scaffoldPaged(requires:)`, a route / handler `requires`) still ANDs on top. A repository `find` carries no `requires` of its own.

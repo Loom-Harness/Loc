@@ -1,0 +1,13 @@
+{
+  "title": "`links(manage: P)` on the registry — an admin links and unlinks two orgs, a row in each; each org reads its own links",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

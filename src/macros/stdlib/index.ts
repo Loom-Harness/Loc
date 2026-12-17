@@ -18,6 +18,7 @@ import scaffoldWorkflow from "./scaffold/scaffoldWorkflow.macro.js";
 import shareable from "./shareable/shareable.js";
 import softDelete from "./softDelete/softDelete.macro.js";
 import softDeleteByDefault from "./softDelete/softDeleteByDefault.macro.js";
+import links from "./tenantLinks/links.macro.js";
 import tenantMembership from "./tenantMembership/tenantMembership.js";
 
 let _loaded = false;
@@ -81,6 +82,8 @@ export function loadStdlibMacros(): void {
   registerMacro(shareable);
   // Tenant membership: the member surface plus the erase-everywhere fan-out.
   registerMacro(tenantMembership);
+  // Links between orgs: a TenantLink row in each org, written in pairs.
+  registerMacro(links);
 }
 
 /** Test/harness hook: allow tests that reset the registry to

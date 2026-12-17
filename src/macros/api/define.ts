@@ -93,7 +93,8 @@ export type NamedDeclKind =
   | "EnumDecl"
   | "Criterion"
   | "Retrieval"
-  | "Policy";
+  | "Policy"
+  | "Permission";
 
 /** A declared parameter list: name -> spec. */
 export type ParamSpec = Record<string, ParamType>;
