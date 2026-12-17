@@ -292,8 +292,25 @@ TestE2E:
 
 Subdomain:
     'subdomain' name=ID '{'
-        (contexts+=BoundedContext | permissions+=PermissionsBlock | sensitivity+=SensitivityCatalogue)*
+        (contexts+=BoundedContext | permissions+=PermissionsBlock | sensitivity+=SensitivityCatalogue | tenancies+=TenancyBlock)*
     '}';
+
+// A subdomain's tenancy: the registry aggregate, and one `using` entry per
+// tenancy-wide binding.  An entry binds an author's aggregate to the runtime
+// concept it plays; its arguments are the binding's own (docs/tenancy.md →
+// "The tenancy block").  It lives in the subdomain that declares the registry.
+//
+//   tenancy using Org {
+//     membership using Member(profileReaders: MemberProfileReader)
+//     partnership using Partner(manage: orgsLink)
+//   }
+TenancyBlock:
+    'tenancy' 'using' registry=[Aggregate:ID] ('{' entries+=TenancyEntry* '}')?;
+
+// `kind` is checked by the validator (`membership` / `partnership`), so the
+// two words stay ordinary identifiers everywhere else.
+TenancyEntry:
+    kind=ID 'using' binding=MacroCall;
 
 // The subdomain's sensitivity catalogue: the data categories a field of its
 // contexts may be tagged with (`sensitive(pii)`).  A tag no catalogue
@@ -1180,7 +1197,7 @@ EnumDecl:
 // and Dart), so they stay admissible as value names; so is `published`, the
 // declaration prefix, which is a common status value.
 EnumValue:
-    name=(ID | 'step' | 'undo' | 'final' | 'published' | 'bytes' | 'unchecked' | 'is' | 'has');
+    name=(ID | 'step' | 'undo' | 'final' | 'published' | 'bytes' | 'unchecked' | 'using' | 'is' | 'has');
 
 ValueObject:
     (published?='published')? (legacySpelling?='valueobject' | 'valueObject') name=ID '{'
@@ -2090,7 +2107,7 @@ DomainService:
 // NOT carry `private` / `extern` / `audited` / `when` — those are
 // aggregate-operation-only.
 DomainServiceOperation:
-    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'bytes' | 'unchecked' | 'is' | 'has') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'bytes' | 'unchecked' | 'using' | 'is' | 'has') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
     (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         stmts+=Statement*
     '}';
@@ -2300,7 +2317,7 @@ FunctionDecl:
 // `{ allowed }`.  Distinct from `requires` (auth, 403) and `precondition`
 // (argument validation inside the body, 400).
 Operation:
-    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final' | 'bytes' | 'unchecked' | 'is' | 'has') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final' | 'bytes' | 'unchecked' | 'using' | 'is' | 'has') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         body+=Statement*
     '}';
@@ -2431,7 +2448,7 @@ SoftKeywordsExceptSort returns string:
       | 'shape' | 'sharedTable' | 'sidebar' | 'slot' | 'snapshot'
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
-      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user'
+      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
       | 'valueobject' | 'valueObject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'
       | 'step' | 'undo' | 'final';
@@ -2586,14 +2603,12 @@ Statement:
   | WithStmt
   | AssignOrCallStmt;
 
-// `as tenant o { … }` — the tenant scope block of a tenant-less body (a
-// reaction to a `crossTenant` event or a timer tick): inside it, reads,
-// sends, creates and raised events run as the system principal of row `o`'s
-// tenant.  `o` is a registry row or a tenant-owned row read under `ignoring
-// tenantOwned` (tenancy.md).  No other statement starts with `as`; `tenant`
-// is soft (a field may still be named `tenant`).
+// `as tenant o { … }` — the removed spelling of `with organizationContext.org
+// = o.tenantId { … }`.  It still parses so the error lands on the keyword the
+// author wrote (`validators/removed-forms.ts`).  No other statement starts with
+// `as`; `tenant` is soft (a field may still be named `tenant`).
 AsTenantStmt:
-    'as' 'tenant' row=ForIterable '{'
+    legacyAsTenant?='as' 'tenant' row=ForIterable '{'
         body+=Statement*
     '}';
 

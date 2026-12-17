@@ -63,8 +63,7 @@ export const messages = {
     arg: unknown;
     params: unknown;
   }) =>
-    `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that ` +
-    `operation.  Its parameters: ${p.params}.`,
+    `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that operation.  Its parameters: ${p.params}.`,
   "loom.api-call-argument#missing": (p: {
     site: unknown;
     api: unknown;
@@ -78,6 +77,8 @@ export const messages = {
     `${p.site} gives an \`Anchor\` an \`href:\` that is no api route; \`href:\` takes \`<Api>.<route>(…)\`, \`to:\` an in-app path.`,
   "loom.api-call-unrouted-probe": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} asks \`can ${p.api}.${p.operation}(…)\`, but ${p.api} routes no probe for it; only a write with a \`when\` has one.`,
+  "loom.api-call-argument#onresult": (p: { site: unknown; reason: unknown }) =>
+    `${p.site} has an \`onResult:\` a form cannot run: ${p.reason}.`,
   "loom.api-call-argument#bare": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} names \`${p.api}.${p.operation}\` without calling it; only an \`OperationForm\` takes a write on an aggregate by name.`,
   "loom.api-call-unserved": (p: {
@@ -91,8 +92,7 @@ export const messages = {
   }) =>
     `${p.site} of ui '${p.ui}' calls \`${p.api}.${p.operation}(…)\`, but frontend deployable ` +
     `'${p.deployable}' is generated against '${p.backend}', which serves only [${p.served}].  A page ` +
-    `calls only operations of the apis its backend serves.  Add '${p.api}' to the \`serves:\` of ` +
-    `'${p.backend}', or call an operation of a served api.`,
+    `calls only operations of the apis its backend serves.  Add '${p.api}' to the \`serves:\` of '${p.backend}', or call an operation of a served api.`,
   "loom.anonymous-route-tenant-data": (p: { route: unknown; names: unknown }) =>
     `${p.route} is answered without sign-in (its only gate is \`requires true\`), but it reaches the tenant-owned rows of ${p.names}.  An anonymous caller has no tenant, so there is no tenant its reads could be scoped to or its writes stamped with.  Gate the route on the signed-in caller (\`requires currentUser.…\`), or serve data that is not tenant-owned.`,
   "loom.cache-read-uncached#event-sourced": (p: { aggregate: unknown; resource: unknown }) =>

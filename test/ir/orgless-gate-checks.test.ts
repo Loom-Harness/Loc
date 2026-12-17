@@ -4,6 +4,8 @@
 // The runtime half (a permission gate on shared data admits any org's holder)
 // is the `orgless-gate` corpus fixture.
 
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
@@ -72,5 +74,59 @@ describe("loom.tenancy-orgless-gate", () => {
     );
     expect(msgs).toHaveLength(1);
     expect(msgs[0]).toContain("'organizationContext.org'");
+  });
+});
+
+describe("loom.tenancy-orgless-gate — workflow instances", () => {
+  const wf = (event: string) =>
+    sys("operation reprice() { emit PlanRepriced { plan: id } }", "").replace(
+      "      policy {",
+      `      event PlanRepriced crossTenant { plan: Plan id }
+      aggregate Bill is tenantOwned has crud { n: int  operation issue() { emit BillIssued { bill: id } } }
+      event BillIssued { bill: Bill id }
+      workflow watch requires currentUser.role == admin {
+        ${event === "PlanRepriced" ? "ref: Plan id" : "ref: Bill id"}
+        create(e: ${event}) by ${event === "PlanRepriced" ? "e.plan" : "e.bill"} { }
+      }
+      policy {`,
+    );
+
+  it("refuses a role read gate on instances a crossTenant event starts", async () => {
+    const msgs = await fired(wf("PlanRepriced"));
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toContain("workflow 'watch'");
+  });
+
+  it("admits it on instances a tenant event starts", async () => {
+    expect(await fired(wf("BillIssued"))).toEqual([]);
+  });
+});
+
+describe("loom.tenancy-orgless-gate — dead letters", () => {
+  const SRC = fs
+    .readFileSync(path.resolve(__dirname, "../behavioral/dead-letters.ddd"), "utf8")
+    .replace(
+      "user { id: string  tenantId: string  permissions: string[] }",
+      "roles { ops }\n  user { id: string  tenantId: string  role: string  permissions: string[] }",
+    )
+    .replace(
+      "read DeadLetter requires currentUser.permissions.contains(permissions.opsRead)",
+      "read DeadLetter requires currentUser.role == ops",
+    );
+  const shared = SRC.replace(
+    "      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }",
+    `      aggregate Plan crossTenant has crud { code: string  operation reprice() { emit PlanRepriced { plan: id } } }
+      event PlanRepriced crossTenant { plan: Plan id }
+      channel Lifecycle { carries: [OrderPlaced, PlanRepriced]  delivery: queue  retention: work }`,
+  );
+
+  it("refuses a role gate when a durable channel carries a crossTenant event", async () => {
+    const msgs = await fired(shared);
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toContain("gates the dead letters");
+  });
+
+  it("admits it when every parked delivery has an org", async () => {
+    expect(await fired(SRC)).toEqual([]);
   });
 });

@@ -5,6 +5,12 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.tenancy-block-duplicate": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-block-registry-elsewhere": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-block-registry-mismatch": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-entry-kind": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-entry-duplicate": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-entry-unknown-aggregate": "../tenancy.md#the-tenancy-block",
   "loom.cross-tenant-rung-ungated": "17-auth.md#row-rules-when-and-own",
   "loom.tenancy-root-create-ungated": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
   "loom.tenancy-ref-unresolvable": "02-systems-and-topology.md#reference-admission",
@@ -22,14 +28,11 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.share-host-bypass": "17-auth.md#sharing--shareable",
   "loom.share-create-ungated": "17-auth.md#sharing--shareable",
   "loom.tenantless-tenant-work": "17-auth.md#tenant-less-bodies",
-  "loom.tenant-scope-outside-tenantless": "17-auth.md#tenant-less-bodies",
   "loom.with-provider": "17-auth.md#the-with-statement",
   "loom.with-placement": "17-auth.md#the-with-statement",
   "loom.with-org-without-tenancy": "17-auth.md#the-with-statement",
   "loom.with-org-value": "17-auth.md#the-with-statement",
   "loom.with-org-override": "17-auth.md#the-with-statement",
-  "loom.tenant-scope-row": "17-auth.md#tenant-less-bodies",
-  "loom.tenant-scope-without-tenancy": "17-auth.md#tenant-less-bodies",
   "loom.cross-tenant-event-raised": "17-auth.md#tenant-less-bodies",
   "loom.cross-tenant-event-ui": "17-auth.md#tenant-less-bodies",
   "loom.tenant-registry-not-constructible":
