@@ -125,7 +125,10 @@ const REGISTERED: Ratchet[] = [
     // 26 -> 27: +WithStmt — `with organizationContext.org` needs `tenancy by`,
     // which showcase.ddd does not declare; covered by the tenant-with corpus
     // fixture.
-    max: 27,
+    // 27 -> 29: +TenancyBlock +TenancyEntry — the tenancy block names the
+    // registry of a `tenancy by` system, which showcase.ddd does not declare;
+    // covered by the tenancy-block validation tests and the tenancy fixtures.
+    max: 29,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).
