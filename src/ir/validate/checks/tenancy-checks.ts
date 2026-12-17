@@ -705,20 +705,26 @@ function validateUniqueIgnoring(sys: SystemIR, diags: LoomDiagnostic[]): void {
       for (const agg of ctx.aggregates) {
         for (const uk of agg.uniqueKeys ?? []) {
           if (uk.ignoring === undefined) continue;
-          const params = { source: uk.source, name: agg.name, capability: uk.ignoring };
           const at = { source: `${ctx.name}/${agg.name}`, origin: agg.origin };
           if (uk.ignoring !== TENANT_OWNED_CAPABILITY) {
             diags.push({
               severity: "error",
               code: "loom.unique-ignoring-invalid",
-              message: diagMessage("loom.unique-ignoring-invalid#capability", params),
+              message: diagMessage("loom.unique-ignoring-invalid#capability", {
+                source: uk.source,
+                name: agg.name,
+                capability: uk.ignoring,
+              }),
               ...at,
             });
           } else if (!hasTenantOwned(agg)) {
             diags.push({
               severity: "error",
               code: "loom.unique-ignoring-invalid",
-              message: diagMessage("loom.unique-ignoring-invalid", params),
+              message: diagMessage("loom.unique-ignoring-invalid", {
+                source: uk.source,
+                name: agg.name,
+              }),
               ...at,
             });
           }
