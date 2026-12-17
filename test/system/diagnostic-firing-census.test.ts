@@ -4089,6 +4089,10 @@ system S {
     "system S { subdomain M { context C {\n" +
     "  aggregate Order {\n    implements softDeletable\n    code: string\n  }\n} } }",
 
+  "loom.removed-macro-name":
+    "system S { subdomain M { context C {\n" +
+    "  aggregate Order has crudish { code: string }\n} } }",
+
   // The `repository` declaration is the point of this fixture, so keep it as written.
   "loom.removed-repository":
     "system S { subdomain M { context C {\n" +
@@ -4101,10 +4105,6 @@ system S {
   "loom.removed-resource-knob":
     "system S { subdomain D { context C { aggregate Thing { name: string } } }\n" +
     "  storage pg { type: postgres }\n  resource st { for: C, kind: state, use: pg, retain: 5 } }",
-
-  "loom.removed-macro-name":
-    "system S { subdomain M { context C {\n" +
-    "  aggregate Order has crudish { code: string }\n} } }",
 
   // The dropped spelling still parses so the error lands on the keyword; the old
   // spelling (`where:`) is the point of this fixture, so keep it as written.
