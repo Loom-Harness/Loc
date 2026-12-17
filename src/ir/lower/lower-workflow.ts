@@ -47,6 +47,7 @@ import {
   isReturnStmt,
   isSendStmt,
   isStepStmt,
+  isWithStmt,
   isWorkflow,
   isWorkflowCreateDecl,
 } from "../../language/generated/ast.js";
@@ -994,6 +995,28 @@ function lowerWorkflowStatementInner(
         kind: "as-tenant",
         row,
         rowAggregate: rowType.kind === "entity" ? rowType.name : "Unknown",
+        body: body.statements,
+        savesInScope: computeSaves(body.statements, repoForAgg, undefined, saveResolver),
+      },
+      envAfter: env,
+    };
+  }
+  if (isWithStmt(stmt)) {
+    // Only `organizationContext.org` lowers; the AST validator refuses every
+    // other provider before lowering reaches a model that would be generated.
+    const org = lowerExpr(stmt.value, env);
+    const body = lowerWorkflowStatements(
+      stmt.body,
+      env,
+      aggsByName,
+      reposByName,
+      repoForAgg,
+      saveResolver,
+    );
+    return {
+      stmt: {
+        kind: "with-org",
+        org,
         body: body.statements,
         savesInScope: computeSaves(body.statements, repoForAgg, undefined, saveResolver),
       },

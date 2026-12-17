@@ -115,7 +115,7 @@ gets attributed to a later, innocent commit.
 | **Per-PR, every push** (required) | `test.yml` (fast vitest ×4 shards + the corpus-census job; coverage is nightly-only) + lint + web-tsc → `tests-passed` (unfiltered on PRs); `langium-generated`; `workflow-lint`; the typecheck/compile gates for the reference pair (`hono-build`, `generated-react-build`, `corpus-build`'s node cell); `behavioral-e2e` (Hono on PGlite, daemonless) as the runtime canary; `pr-gate` (the aggregate verdict over everything that triggered) | Cheap, parallel, no docker/db. Catches most regressions with fast feedback. |
 | **Per-PR, path-scoped** (binding via `pr-gate`) | The node runtime legs `behavioral-e2e-mikroorm` + `behavioral-ui-e2e` (each fires when the PR touches its backend's emitters, the shared IR, or the harness); `hono-obs-e2e`; `hono-oidc-e2e`; `generated-react-e2e`; `migration-evolution-e2e` (also in the queue); `tenancy-e2e`'s five `flat` cells; `pairwise`'s generation sweep and node compile cell (`compile-node`, kept out of the queue); the `pages` build (docs/web/src) | Docker/boot cost paid only by the PRs that can break them; when they fire, `pr-gate` makes them blocking. Each file's `paths:` block is the authority on *when*; their nightly run covers the rest (see "Post-merge net"). Every leg that exercises only a frozen target is in the next lane instead. |
 | **Frozen-target legs** (per-PR only on a lock re-mint or `run-frozen`; nightly; never in the queue) | The .NET / Java / Python / Elixir build, corpus and behavioral legs (`{dotnet,java,python,elixir-vanilla}-build`, `corpus-elixir-build`, the frozen cells of `corpus-build`, `behavioral-e2e-{dotnet,java,python,elixir,dapper}`), the Vue / Svelte / Angular / Feliz / Flutter builds and SPA smokes, `behavioral-ui-vue-e2e`, `behavioral-heex-ui-e2e`, `phoenix-ui-e2e`, `elixir-vanilla-vo-e2e`, the `{dotnet,java,python,elixir-vanilla}-obs-e2e` and `{dotnet,java,python}-oidc-e2e` legs, `elixir-oidc-e2e` | A frozen target's output is locked in the fast suite, so these can fail only after a declared re-mint. See "Frozen-target legs". |
-| **Merge queue** (`merge_group`, runs once on the final candidate — **LIVE since 2026-09-07**) | The 13 wired gates (branch protection itself requires only `tests passed` + `pr-gate`): the cheap broad set over the combined tree (`tests passed`, langium drift, `build-generated-ts`, `corpus-build` (its node cell; the frozen cells skip), `generated-react-build`, `parity`, headless `behavioral`), `migration-evolution-e2e` (its full-tree run; its per-PR block is path-scoped), plus the four gates the queue is the ONLY pre-merge run for unless a `run-*` label asks earlier (`tenancy-e2e` beyond its `flat` cells, `channels-e2e`, `api-call-e2e`, `auth-oidc-compose-e2e`) | Catches what per-PR CI structurally cannot: two PRs green apart, red together. Everything already binding per-PR is deliberately NOT required here — see "What the queue requires, and what it does not". |
+| **Merge queue** (`merge_group`, runs once on the final candidate — **LIVE since 2026-09-07**) | The 13 wired gates (branch protection itself requires only `tests passed` + `pr-gate`): the cheap broad set over the combined tree (`tests passed`, langium drift, `build-generated-ts`, `corpus-build` (its node cell; the frozen cells skip), `generated-react-build`, `parity`, headless `behavioral-passed`), `migration-evolution-e2e` (its full-tree run; its per-PR block is path-scoped), plus the four gates the queue is the ONLY pre-merge run for unless a `run-*` label asks earlier (`tenancy-e2e` beyond its `flat` cells, `channels-e2e`, `api-call-e2e`, `auth-oidc-compose-e2e`) | Catches what per-PR CI structurally cannot: two PRs green apart, red together. Everything already binding per-PR is deliberately NOT required here — see "What the queue requires, and what it does not". |
 | **Nightly / label** (unchanged) | `conformance-full`, `generated-a11y`, `frontend-fullstack-e2e`, `k8s-e2e` | Broad, slow, low churn — post-hoc is fine. |
 
 Note: `generated-react-build` runs a **slice** on PRs and in the merge queue, and
@@ -854,7 +854,7 @@ Per-PR lane — cheap, already runs on every push:
 | `generated-feliz-build.yml` | `feliz-build` |
 | `generated-flutter-build.yml` | `flutter-build` |
 | `conformance-parity.yml` | `parity` |
-| `behavioral-e2e.yml` | `behavioral` |
+| `behavioral-e2e.yml` | `behavioral-passed` |
 
 Queue-heavy lane — the docker/boot gates. Several of these are no longer
 label-only (the `behavioral-e2e-*` legs, the five `*-obs-e2e`, the
@@ -1208,17 +1208,33 @@ Both cost something, and the trade is not symmetric:
   genuinely hung job then holds a runner slot for longer, against a pool of
   ~20.
 - **Splitting** bounds each half, but spends a second slot *on every run* (not
-  just hung ones), re-pays the prelude, and needs a shard manifest — the
-  behavioral runners take an explicit case list, so a new corpus case that no
-  shard names would run in neither half. A split that silently drops cases is
-  worse than a slow leg.
+  just hung ones) and re-pays the prelude. The split must be derived from the
+  case list, never a hand-kept manifest: a new corpus case that no shard names
+  would run in neither half, and a split that silently drops cases is worse
+  than a slow leg. The node leg's split (`test/behavioral/shard.mjs`) is
+  round-robin over the name-sorted list, and every shard re-proves it covers
+  the list exactly once before it runs.
 
 Prefer raising unless the leg is slow enough that its own variance no longer
 fits any sane budget. **A leg that is slow is a different problem from a leg
 that is tight-budgeted, and it wants a different fix** — the budget stops the
 bleeding, cutting the runtime is the repair.
 
-### The 2026-11-16 node re-measure (current for node)
+### The 2026-12-16 node shard split (current for node)
+
+The node leg ran its 286 cases strictly serially for ~30 minutes (median ~34
+minutes a job, 6 queue runs a day killed at the 40m cap). It now runs as four
+matrix shards (`behavioral (shard i/4)`), each a round-robin quarter of the
+name-sorted case list, behind one rollup check, `behavioral-passed`. The
+per-shard cap is the owner's 60m; it carries no measured p95 yet, so it sits in
+the ratchet's owner-set list until `ci-budget-report.mjs` has uncensored shard
+samples to derive it from.
+
+| leg | job median | job p95 | job max | was | now |
+|---|---:|---:|---:|---:|---:|
+| `behavioral-e2e` (node, per shard) | — | — | — | 40m | **60m** |
+
+### The 2026-11-16 node re-measure (superseded)
 
 `behavioral-e2e` (node) ran 12–25 minutes in the merge queue and was cancelled
 at its 25m cap. Job-execution seconds from the Actions API, n=20 successful

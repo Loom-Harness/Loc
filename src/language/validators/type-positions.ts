@@ -11,10 +11,12 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import {
+  isCriterion,
   isEventDecl,
   isNamedType,
   isPayloadDecl,
   isPrimitiveType,
+  isRetrieval,
   isTypeAtom,
   isTypeRef,
   type Model,
@@ -80,6 +82,8 @@ export function checkAuditEntryPositions(model: Model, accept: ValidationAccepto
     // A macro copies a refused field into the records it synthesises; the
     // refusal stands once, where the author wrote it.
     if (!node.base.$cstNode?.text.includes(AUDIT_ENTRY_TYPE)) continue;
+    // `of AuditEntry` on a criterion or retrieval names the built-in aggregate.
+    if ((isCriterion(node.$container) || isRetrieval(node.$container)) && isTypeRef(node)) continue;
     const position = typeRefPosition(node);
     const rule = positionRule("builtin-record", position);
     if (rule.verdict === "refused") {

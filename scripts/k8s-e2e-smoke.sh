@@ -80,6 +80,10 @@ step "Stand up a throwaway postgres (Service name 'db', database '${DB}')"
 # keywords / asyncpg / JDBC / ecto), so we DON'T override it — we just point the
 # shared `db` host at this pod, with the matching user/password and the one
 # database the backend expects (POSTGRES_DB=${DB}, its storage's database).
+# The generated `db-init` SQL creates each backend's runtime role (the login the
+# chart's DATABASE_URL names) and its CONNECT grant — the same file compose's
+# db-bootstrap runs.  Postgres feeds it to psql on first start.
+kubectl -n "$NS" create configmap db-init --from-file="${OUT}/db-init/00-create-databases.sql"
 kubectl -n "$NS" apply -f - <<YAML
 apiVersion: apps/v1
 kind: Deployment
@@ -100,10 +104,15 @@ spec:
             - { name: POSTGRES_PASSWORD, value: postgres }
             - { name: POSTGRES_DB, value: ${DB} }
           ports: [{ containerPort: 5432 }]
+          volumeMounts:
+            - { name: db-init, mountPath: /docker-entrypoint-initdb.d }
           readinessProbe:
             exec: { command: ["pg_isready", "-U", "postgres"] }
             initialDelaySeconds: 3
             periodSeconds: 3
+      volumes:
+        - name: db-init
+          configMap: { name: db-init }
 ---
 apiVersion: v1
 kind: Service
