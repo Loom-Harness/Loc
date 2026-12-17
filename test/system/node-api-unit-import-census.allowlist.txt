@@ -338,6 +338,13 @@ error-codes.ddd d/shop-api/routes.ts repository shop/category.repository
 error-codes.ddd d/shop-api/routes.ts repository shop/product.repository
 error-codes.ddd d/shop-api/routes.ts repository shop/ticket.repository
 error-codes.ddd d/shop-api/ticket.routes.ts repository shop/ticket.repository
+event-org.ddd d/core-api/invoice.routes.ts aggregate billing/invoice
+event-org.ddd d/core-api/invoice.routes.ts repository billing/invoice.repository
+event-org.ddd d/core-api/org.routes.ts aggregate billing/org
+event-org.ddd d/core-api/org.routes.ts repository billing/org.repository
+event-org.ddd d/core-api/plan.routes.ts aggregate billing/plan
+event-org.ddd d/core-api/plan.routes.ts repository billing/plan.repository
+event-org.ddd d/core-api/routes.ts host-schema host/schema
 event-sourcing.ddd d/ledger-api/account.routes.ts repository accounts/account.repository
 event-sourcing.ddd d/ledger-api/routes.ts host-schema host/schema
 event-sourcing.ddd d/ledger-api/routes.ts repository accounts/account.repository

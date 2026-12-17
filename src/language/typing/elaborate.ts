@@ -67,8 +67,8 @@ import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
 import { apiCoveredSubdomain } from "../api-subdomain.js";
 import { declaredInheritanceOf, declaredShapeOf } from "../binding-layout.js";
-import { catalogueEntry, isPermissionPosition } from "../catalogue.js";
 import { auditEntryCandidate, isAuditEntryKeyword } from "../builtin-audit-entries.js";
+import { catalogueEntry, isPermissionPosition } from "../catalogue.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import { declaredCreateParams, factoryArgs, namedEventLogCreate } from "../factory-call.js";
 import type {

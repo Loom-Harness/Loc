@@ -138,7 +138,7 @@ system TenantShop {
       aggregate Order is tenantOwned has crudish { status: string }
       aggregate Plan crossTenant has crudish { title: string }
       event OrderPlaced { order: Order id, at: datetime }
-      event PlanPublished { plan: Plan id, at: datetime }
+      event PlanPublished crossTenant { plan: Plan id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, PlanPublished]  delivery: broadcast  retention: ephemeral }
     }
     context Accounts has scaffoldHandlers {

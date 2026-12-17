@@ -90,7 +90,7 @@ system TenantRealtime {
     aggregate Organization has crudish { name: string }
 
     event OrderPlaced { order: Order id, at: datetime }
-    event PlanPublished { plan: Plan id, at: datetime }
+    event PlanPublished crossTenant { plan: Plan id, at: datetime }
 
     channel Lifecycle {
       carries: [OrderPlaced, PlanPublished]
