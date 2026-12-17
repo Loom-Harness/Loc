@@ -124,6 +124,20 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
     "the removed `repository` declaration still parses so it can be refused (`loom.removed-repository`); no corpus fixture writes one",
   // A storage `connection:` clause parses but no backend reads it, so every
   // authored form is refused (`loom.reserved-not-emitted`, an error).
+  // The removed `layout` and `menu { }` spellings still parse so the validator can
+  // refuse them (`loom.removed-layout`, `loom.removed-menu`); no fixture may author
+  // them, and the one that proves the refusal does not count as authoring.
+  Layout: "the removed `layout <Name> { … }` declaration, refused by loom.removed-layout",
+  LayoutMainSlot: "slot of the removed `layout` declaration",
+  LayoutNamedSlot: "slot of the removed `layout` declaration",
+  LayoutProp: "the removed page property `layout:`, refused by loom.removed-layout",
+  MenuBlock: "the removed ui-level `menu { }` block, refused by loom.removed-menu",
+  MenuLink: "link of the removed `menu { }` block",
+  MenuLinkProp: "property of a link of the removed `menu { }` block",
+  MenuMetaEntry: "entry of the page menu metadata the scaffold macros synthesise; never written",
+  MenuSection: "section of the removed `menu { }` block",
+  PageMenuMeta:
+    "page menu metadata only the scaffold macros synthesise; written, it is refused by loom.removed-menu",
   EnvConnectionSource: "storage `connection: env(…)` is reserved and not emitted",
   LiteralConnectionSource: "storage `connection: literal(…)` is reserved and not emitted",
   SecretConnectionSource: "storage `connection: secret(…)` is reserved and not emitted",

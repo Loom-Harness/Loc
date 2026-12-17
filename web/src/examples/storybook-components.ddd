@@ -137,13 +137,6 @@ system Storybook {
         }}
       }
     }
-
-    // Single-page storybook — one menu link.
-    menu {
-      section "Storybook" {
-        link Catalog
-      }
-    }
   }
 
   // Hono backend — empty but required so the playground's

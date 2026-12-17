@@ -15,9 +15,8 @@
 // text (a bare `ref`, `{count}` alone) has nothing to translate and is skipped.
 //
 // KEYS — D-I18N-KEY (PINNED).  Inline literals are content-hashed:
-// `<Ui>.page.<Page>.<role>.<hash>` / `<Ui>.component.<Comp>.<role>.<hash>` /
-// `<Ui>.menu.<role>.<hash>`.  `role` (the slot the text sits in) is part of the key
-// so two different-role occurrences of the same string in one page don't
+// `<Ui>.page.<Page>.<role>.<hash>` / `<Ui>.component.<Comp>.<role>.<hash>`.
+// `role` (the slot the text sits in) is part of the key so two different-role occurrences of the same string in one page don't
 // collide; the content hash makes the key reorder-invariant and re-key on a
 // rephrase.  Named `text { }` entries (stable keys) are a later slice.
 //
@@ -27,7 +26,7 @@
 // the emitted `<FormattedMessage id>` must line up with the catalog key.
 // ---------------------------------------------------------------------------
 
-import type { ActionIR, ExprIR, LayoutIR, UiIR } from "../../ir/types/loom-ir.js";
+import type { ActionIR, ExprIR, UiIR } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import {
   type IcuMessage,
@@ -36,14 +35,13 @@ import {
   richTextEmphasisCalls,
   richTextMessage,
 } from "../../ir/util/icu-message.js";
-import { explicitMenuReadsPageLabel } from "../../ir/util/page-menu.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../ir/util/walk.js";
 
 export { type IcuMessage, icuFromConcat, literalString };
 
 import { contentHash } from "../../util/content-hash.js";
 import { USER_VISIBLE_SLOTS } from "../../util/user-visible-slots.js";
-import { frameKeyPrefix, layoutKeyPrefix, subframeKeyPrefix } from "../_frontend/layout-key.js";
+import { frameKeyPrefix, subframeKeyPrefix } from "../_frontend/frame-key.js";
 import { chromeEntriesFor } from "./i18n-chrome.js";
 import { namedArgValue, positionalArgs } from "./shared/args.js";
 
@@ -113,11 +111,6 @@ export function pageNameEntry(
 /** The key prefix of a component's inline strings: `<Ui>.component.<Comp>`. */
 export function componentKeyPrefix(ui: { name: string }, component: { name: string }): string {
   return `${ui.name}.component.${component.name}`;
-}
-
-/** The key prefix of the ui-level `menu { … }` chrome: `<Ui>.menu`. */
-export function menuKeyPrefix(ui: { name: string }): string {
-  return `${ui.name}.menu`;
 }
 
 /** The key prefix of a component rendered inline within a body keyed under
@@ -232,19 +225,10 @@ function collectExpr(e: ExprIR, prefix: string, out: MessageEntry[], folded: Set
   }
 }
 
-/** The named layouts, among `layouts`, that a page of `ui` selects. */
-function layoutsSelectedBy(ui: UiIR, layouts: readonly LayoutIR[]): LayoutIR[] {
-  const selected = new Set<string>();
-  for (const page of ui.pages) {
-    if (page.layout?.kind === "named") selected.add(page.layout.ref);
-  }
-  return layouts.filter((l) => selected.has(l.name));
-}
-
 /** Extract every user-visible source-language string from a UI declaration.
  *  Pure and order-deterministic (walks pages, then components, then menu, in
  *  declaration order); the renderer dedupes + sorts. */
-export function collectUiMessages(ui: UiIR, layouts: readonly LayoutIR[] = []): MessageEntry[] {
+export function collectUiMessages(ui: UiIR): MessageEntry[] {
   const out: MessageEntry[] = [];
 
   for (const page of ui.pages) {
@@ -280,12 +264,9 @@ export function collectUiMessages(ui: UiIR, layouts: readonly LayoutIR[] = []): 
     collectBody(page.body, prefix, out);
     collectActions(page.actions, prefix, out);
 
-    // Per-page sidebar chrome — `menu { section: "…", label: "…" }` metadata.
-    // An explicit ui `menu { … }` replaces the page-derived sidebar, so there a
-    // page's metadata is catalogued only where a `link Page` still reads it.
+    // Per-page sidebar chrome — the `section` / `label` menu metadata.
     for (const entry of page.menuMeta?.entries ?? []) {
       if (entry.name !== "section" && entry.name !== "label") continue;
-      if (ui.menu && (entry.name === "section" || !explicitMenuReadsPageLabel(page, ui))) continue;
       if (entry.value.kind === "modelText") {
         out.push({
           key: entry.value.key,
@@ -312,41 +293,12 @@ export function collectUiMessages(ui: UiIR, layouts: readonly LayoutIR[] = []): 
     collectActions(store.actions, `${ui.name}.store.${store.name}`, out);
   }
 
-  // The slots of every named layout a page of this ui selects, keyed under
-  // `<Ui>.layout.<Layout>` — what the frontends' layout emitters look up.
   // The markup of every `frame:`, keyed under `<Ui>.frame[.<area>]`.
   for (const frame of ui.frames ?? []) {
     collectBody(frame.markup, frameKeyPrefix(ui, frame), out);
   }
   for (const sub of ui.subframes ?? []) {
     collectBody(sub.markup, subframeKeyPrefix(ui, sub), out);
-  }
-  for (const layout of layoutsSelectedBy(ui, layouts)) {
-    const prefix = layoutKeyPrefix(ui, layout);
-    collectBody(layout.header, prefix, out);
-    collectBody(layout.sidebar, prefix, out);
-    collectBody(layout.footer, prefix, out);
-  }
-
-  // UI-level `menu { section "…" { link "L" -> "url" } }` chrome.
-  for (const section of ui.menu?.sections ?? []) {
-    if (section.label) {
-      out.push({
-        key: messageKey(menuKeyPrefix(ui), "section", section.label),
-        message: section.label,
-      });
-    }
-    for (const link of section.links) {
-      if (link.kind === "external" && link.label) {
-        out.push({ key: messageKey(menuKeyPrefix(ui), "link", link.label), message: link.label });
-      } else if (link.kind === "page") {
-        const label = link.props.find((p) => p.name === "label");
-        const message = literalString(label?.value);
-        if (message !== undefined) {
-          out.push({ key: messageKey(menuKeyPrefix(ui), "link", message), message });
-        }
-      }
-    }
   }
 
   return out;

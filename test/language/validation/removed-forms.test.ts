@@ -125,6 +125,54 @@ describe("removed forms", () => {
       expect(codes(unit.diagnostics)).not.toContain("loom.removed-resource-knob");
     });
   });
+
+  const uiSrc = (ui: string, system = ""): string => `
+    system S {
+      ${system}
+      ui Web { ${ui} }
+    }
+  `;
+
+  it("a `layout` declaration is refused with `frame:` named", async () => {
+    const { diagnostics } = await parseString(
+      uiSrc('page Home { route: "/" body: Text { "x" } }', "layout Shell { main }"),
+    );
+    expect(codes(diagnostics)).toContain("loom.removed-layout");
+    expect(diagnostics.find((d) => d.code === "loom.removed-layout")?.message).toContain("frame:");
+  });
+
+  it("a page's `layout:` is refused with `frame:` named", async () => {
+    const { diagnostics } = await parseString(
+      uiSrc('page Home { route: "/" layout: none body: Text { "x" } }'),
+    );
+    expect(codes(diagnostics)).toContain("loom.removed-layout");
+  });
+
+  it("a ui's `menu { }` block is refused with the frame's `nav:` named", async () => {
+    const { diagnostics } = await parseString(
+      uiSrc('page Home { route: "/" body: Text { "x" } } menu { section "Main" { link Home } }'),
+    );
+    expect(codes(diagnostics)).toContain("loom.removed-menu");
+    expect(diagnostics.find((d) => d.code === "loom.removed-menu")?.message).toContain("nav:");
+  });
+
+  it("a page's `menu { }` metadata is refused", async () => {
+    const { diagnostics } = await parseString(
+      uiSrc('page Home { route: "/" menu { section: "Main" } body: Text { "x" } }'),
+    );
+    expect(codes(diagnostics)).toContain("loom.removed-menu");
+  });
+
+  it("a frame with a nav is accepted", async () => {
+    const { diagnostics } = await parseString(
+      uiSrc(
+        'frame: Frame { nav: Nav { NavLink { Home() } } } page Home { route: "/" title: "Home" body: Text { "x" } }',
+      ),
+    );
+    const c = codes(diagnostics);
+    expect(c).not.toContain("loom.removed-layout");
+    expect(c).not.toContain("loom.removed-menu");
+  });
 });
 
 describe("removed `repository` declaration", () => {

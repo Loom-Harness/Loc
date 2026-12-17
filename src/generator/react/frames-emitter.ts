@@ -22,12 +22,51 @@ import {
   externFrameWrapperFromPages,
   externFrameWrapperPath,
 } from "../_frontend/extern-shim.js";
-import { frameKeyPrefix, subframeKeyPrefix } from "../_frontend/layout-key.js";
+import { frameKeyPrefix, subframeKeyPrefix } from "../_frontend/frame-key.js";
 import type { LoadedPack } from "../_packs/loader.js";
 import { namedArgValue } from "../_walker/shared/args.js";
-import { walkSlot } from "./layouts-emitter.js";
+import { walkBodyToTsx } from "./body-walker.js";
 import { hostKey, type SubframedRoutes } from "./pages-emitter.js";
 import type { ImportVM } from "./templating/view-models.js";
+
+interface WalkedSlot {
+  jsx: string;
+  imports: Map<string, Set<string>>;
+  usesNavigate: boolean;
+  usesRouterLink: boolean;
+  /** A gated `NavLink` reads the session user the host must bind. */
+  usesCurrentUser: boolean;
+  usedUserComponents: Set<string>;
+}
+
+function walkSlot(
+  body: ExprIR,
+  pack: LoadedPack,
+  userComponents: ReadonlyMap<string, readonly ParamIR[]>,
+  i18nPrefix: string | undefined,
+  navGates: ReadonlyMap<string, ExprIR> = new Map(),
+): WalkedSlot {
+  const { tsx, imports, usesNavigate, usesRouterLink, usesCurrentUser, usedUserComponents } =
+    walkBodyToTsx(
+      body,
+      pack,
+      new Set(),
+      new Set(),
+      userComponents,
+      [],
+      new Map(),
+      undefined,
+      new Map(),
+      new Map(),
+      new Map(),
+      new Set(),
+      new Set(),
+      false,
+      i18nPrefix,
+      navGates,
+    );
+  return { jsx: tsx, imports, usesNavigate, usesRouterLink, usesCurrentUser, usedUserComponents };
+}
 
 /** One walked frame: its JSX (the `Frame` call, with the routed page in its
  *  main region), its not-found route element, and what the JSX needs. */

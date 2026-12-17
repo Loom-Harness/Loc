@@ -17,5 +17,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.removed-string-permission": "17-auth.md#roles--the-role-catalogue",
   "loom.removed-with-header": "11-capabilities-filters-stamps.md#declaration-header",
   "loom.removed-implements": "11-capabilities-filters-stamps.md#declaration-header",
+  "loom.removed-layout": "15-ui-pages-structure.md#frames",
+  "loom.removed-menu": "15-ui-pages-structure.md#frames",
   "loom.removed-macro-name": "../scaffold-macros.md#crud",
 };
