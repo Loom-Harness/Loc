@@ -33,6 +33,7 @@ import {
   opOperation,
   SCHEMA_NAMES,
 } from "../generator/_symbols/plan.js";
+import { accessRecord, switchLeavesHomeOrg } from "../ir/plan/access-record.js";
 import { createRequestRecord } from "../ir/plan/create-request.js";
 import { createRequestRequiredNames } from "../ir/plan/create-request-required.js";
 import { mountedSurfaceView, servesDerivedRoute } from "../ir/plan/derived-surface.js";
@@ -124,7 +125,11 @@ import {
   opWorkflowInstanceById,
   opWorkflowInstances,
 } from "../util/openapi-ids.js";
-import { ORG_CONTEXT_HEADER } from "../util/principal.js";
+import {
+  ACCESS_REASON_HEADER,
+  ACCESS_REASON_MAX_LENGTH,
+  ORG_CONTEXT_HEADER,
+} from "../util/principal.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { routeSegmentFor } from "../util/storage-names.js";
 import { contextForEmission, systemForEmission } from "./deployable-view.js";
@@ -1128,6 +1133,8 @@ function withSecurity(
   const anonymous = new Set(anonymousRoutes(entrySurface({ deployable: d, contexts, sys })));
   const oidc = !!sys.auth;
   const orgContext = orgContextDeclared(sys);
+  // A switch out of the home org must say why (`x-access-reason`), else 400.
+  const accessReason = orgContext && accessRecord(sys) !== undefined && switchLeavesHomeOrg(sys);
   const requirement = oidc ? [{ bearerAuth: [] }, { sessionCookie: [] }] : [{ bearerAuth: [] }];
   for (const [path, item] of Object.entries(doc.paths)) {
     for (const [method, op] of Object.entries(item)) {
@@ -1136,6 +1143,7 @@ function withSecurity(
       const responses = op.responses as Record<string, Schema>;
       op.responses = {
         ...(orgContext ? { 403: problem(403) } : {}),
+        ...(accessReason ? { 400: problem(400) } : {}),
         ...responses,
         401: problem(401),
       };
@@ -1143,6 +1151,7 @@ function withSecurity(
         op.parameters = [
           ...((op.parameters as Schema[]) ?? []),
           { $ref: "#/components/parameters/OrgContext" },
+          ...(accessReason ? [{ $ref: "#/components/parameters/AccessReason" }] : []),
         ];
       }
     }
@@ -1159,6 +1168,18 @@ function withSecurity(
         required: false,
         schema: { type: "string", format: "uuid" },
       },
+      ...(accessReason
+        ? {
+            AccessReason: {
+              name: ACCESS_REASON_HEADER,
+              in: "header",
+              required: false,
+              description:
+                "Required (1 to 200 characters) when x-org-context names an org the caller holds no membership in; omitted it is answered 400.",
+              schema: { type: "string", minLength: 1, maxLength: ACCESS_REASON_MAX_LENGTH },
+            },
+          }
+        : {}),
     };
   }
   return components;
