@@ -374,7 +374,7 @@ function hasSyntaxErrors(doc: LangiumDocument): boolean {
 }
 
 /** The macro each `tenancy using` entry kind applies to the aggregate it binds. */
-export const TENANCY_ENTRY_MACROS: Readonly<Record<string, string>> = {
+const TENANCY_ENTRY_MACROS: Readonly<Record<string, string>> = {
   membership: "tenantMembership",
   partnership: "partnership",
 };
