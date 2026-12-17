@@ -114,3 +114,20 @@ export function callParameters(
   }
   return out;
 }
+
+/** The writes `uis` call on a record they name (`SalesApi.shipOrder(id: …)`), as
+ *  `<Aggregate>.<operation>`: each needs a hook that takes the record at invocation. */
+export function namedInstanceWritesOf(
+  uis: readonly UiIR[],
+  sys: Pick<SystemIR, "apis">,
+): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const ui of uis) {
+    for (const c of pageCallsOf(ui, sys)) {
+      const op = c.resolved?.pageApiOp;
+      if (!op || op.bare || op.kind !== "operation") continue;
+      if (c.resolved?.argNames?.includes("id")) out.add(`${op.aggregate}.${op.verb}`);
+    }
+  }
+  return out;
+}

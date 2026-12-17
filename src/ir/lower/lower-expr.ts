@@ -978,6 +978,10 @@ function applySuffixToRecv(
       if (declared) callIR.resultType = declared;
       return { recv: callIR, recvType: declared ?? { kind: "primitive", name: "string" } };
     }
+    // `ship(row.id)`: a page action called with the arguments its control supplies.
+    if (recv.kind === "action-ref" && !recv.storeName) {
+      return { recv: { ...recv, callArgs: args }, recvType: { kind: "primitive", name: "string" } };
+    }
     const callIR: ExprIR = {
       kind: "call",
       callKind: "free",

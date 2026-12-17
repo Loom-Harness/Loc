@@ -165,6 +165,9 @@ export type ExprIR = (
       kind: "action-ref";
       actionName: string;
       paramType?: TypeIR;
+      /** The arguments of `onClick: ship(row.id)`: the action runs with these when the control
+       *  fires, evaluated where the control stands (a row binding is in scope there). */
+      callArgs?: ExprIR[];
       /** Set when the handler reference is a bare STORE action (`onClick:
        *  Cart.clear`) rather than a sibling page/component action — the store
        *  analogue of a page `action-ref`.  Backends bind it through the store
