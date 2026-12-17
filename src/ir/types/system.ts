@@ -297,6 +297,9 @@ export interface AuthIR {
 export interface TenancyIR {
   claimField: string;
   registryName: string;
+  /** The aggregates the registry subdomain's `tenancy using <Registry> { … }`
+   *  entries bind, by kind: `membership using M(…)`, `partnership using P(…)`. */
+  bindings?: { membership?: string; partnership?: string };
 }
 
 /** End-to-end test that targets a running deployable. */

@@ -125,6 +125,37 @@ system Billder {
   **derived self-scope filter** (below). Who may read or edit
   organizations beyond that is authorization's job.
 
+## The tenancy block
+
+The subdomain that owns the registry declares the system's tenancy in one
+block. Each tenancy-wide binding of a runtime concept to an author's aggregate
+is a `using` entry in it:
+
+```ddd
+subdomain Core {
+  tenancy using Org {
+    membership using Member(profileReaders: MemberProfileReader)
+    partnership using Partner(manage: orgsLink)
+  }
+  context People {
+    aggregate Org with crudish { name: string }
+    aggregate Member with tenantOwned { }
+  }
+}
+```
+
+- An entry applies its kind's macro to the aggregate it names, with the
+  entry's arguments: `membership using Member(…)` is the membership surface
+  (`tenantMembership`) on `Member`, and `partnership using Partner(…)` the
+  partnership surface on `Partner`. `unfold` shows what each one adds.
+- The block lives in the subdomain that declares the registry
+  (`loom.tenancy-block-registry-elsewhere`), at most once per subdomain
+  (`loom.tenancy-block-duplicate`), and names the registry of the system's
+  `tenancy by … of <Registry>` (`loom.tenancy-block-registry-mismatch`).
+- Each kind appears at most once (`loom.tenancy-entry-duplicate`), the kinds
+  are `membership` and `partnership` (`loom.tenancy-entry-kind`), and an entry
+  binds a declared aggregate (`loom.tenancy-entry-unknown-aggregate`).
+
 ## The registry: derived self-scope + claim-less bootstrap
 
 `tenantId ≡ <Registry>.id` is a **derived type link**:
