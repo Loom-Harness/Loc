@@ -1,0 +1,77 @@
+// Surface fixture: the deployment and storage knobs no shipped model writes —
+// a state binding with a `schema`, `tablePrefix`, `isolationLevel` and
+// a `cache` binding with `keyPrefix` and `ttl`, the `persistence:` axis, the
+// `java` and `python` backends, and a workflow at each isolation level.
+version 0
+
+system Fleet {
+  context Garage {
+    aggregate Truck {
+      plate: string
+      create(plate: string)
+    }
+    repository Trucks for Truck
+
+    workflow inspect transactional(readUncommitted) {
+      create(plate: string) {
+        let t = Truck.create(plate: plate)
+      }
+    }
+    workflow overhaul transactional(readCommitted) {
+      create(plate: string) {
+        let t = Truck.create(plate: plate)
+      }
+    }
+    workflow retire transactional(repeatableRead) {
+      create(plate: string) {
+        let t = Truck.create(plate: plate)
+      }
+    }
+  }
+
+  context Depot {
+    aggregate Bay {
+      label: string
+      create(label: string)
+    }
+    repository Bays for Bay
+  }
+  context Yard {
+    aggregate Slot {
+      label: string
+      create(label: string)
+    }
+    repository Slots for Slot
+  }
+
+  storage primarySql { type: postgres }
+  storage hotCache { type: redis }
+
+  resource garageState {
+    for: Garage, kind: state, use: primarySql,
+    schema: "garage", tablePrefix: "fl_", isolationLevel: serializable
+  }
+  resource garageCache { for: Garage, kind: cache, use: hotCache, keyPrefix: "fleet", ttl: 30 }
+  resource depotState { for: Depot, kind: state, use: primarySql }
+  resource yardState { for: Yard, kind: state, use: primarySql }
+
+
+  deployable fleetNode {
+    platform: node { persistence: drizzle }
+    contexts: [Garage]
+    dataSources: [garageState, garageCache]
+    serves: none
+  }
+  deployable fleetJava {
+    platform: java { persistence: jpa }
+    contexts: [Depot]
+    dataSources: [depotState]
+    serves: none
+  }
+  deployable fleetPython {
+    platform: python
+    contexts: [Yard]
+    dataSources: [yardState]
+    serves: none
+  }
+}
