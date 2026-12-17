@@ -78,7 +78,6 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
             site: c.site,
             api: c.api,
             operation: c.operation,
-            method: op.method,
           }),
           source: `${ui.name}/${c.site}`,
         });
