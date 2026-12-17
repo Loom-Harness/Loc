@@ -622,7 +622,7 @@ exempt: each of its rows is an org.
 
 ```ddd
 policy { write Plan requires currentUser.permissions.contains(permissions.manage) }   // ok
-policy { write Plan requires currentUser.role == "admin" }   // error: loom.tenancy-orgless-gate
+policy { write Plan requires currentUser.role == admin }   // error: loom.tenancy-orgless-gate
 ```
 
 A context whose aggregates are all `crossTenant` or the registry,

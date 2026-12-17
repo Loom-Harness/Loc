@@ -12,22 +12,21 @@ import { parseString } from "../_helpers/parse.js";
 
 const sys = (planMembers: string, policy: string) => `
 system S {
+  roles { admin, clerk }
   user { id: guid  tenantId: string  role: string  permissions: string[] }
   tenancy by user.tenantId of Org
   subdomain D {
     permissions { manage }
-    context C with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Plan crossTenant with crudish { code: string ${planMembers} }
-      repository Plans for Plan { }
-      repository Orgs for Org { }
+    context C has scaffoldHandlers {
+      aggregate Org has crudish { name: string }
+      aggregate Plan crossTenant has crudish { code: string ${planMembers} }
       policy {
         ${policy}
-        write Org requires currentUser.role == "admin"
+        write Org requires currentUser.role == admin
       }
     }
   }
-  api Api with scaffoldApi(of: D)
+  api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
@@ -53,7 +52,7 @@ describe("loom.tenancy-orgless-gate", () => {
     const msgs = await fired(
       sys(
         "",
-        'write Plan requires currentUser.role == "admin"\n read Plan requires currentUser.role == "clerk"',
+        "write Plan requires currentUser.role == admin\n read Plan requires currentUser.role == clerk",
       ),
     );
     expect(msgs).toHaveLength(2);
@@ -62,7 +61,7 @@ describe("loom.tenancy-orgless-gate", () => {
 
   it("refuses the role in an operation's requires", async () => {
     const msgs = await fired(
-      sys('operation retire() { requires currentUser.role == "admin"  code := "x" }', ""),
+      sys('operation retire() { requires currentUser.role == admin  code := "x" }', ""),
     );
     expect(msgs).toHaveLength(1);
   });

@@ -6,27 +6,28 @@
 // caller without the permission is refused whatever their role.  The
 // deployable platform is substituted per leg.
 system OrglessGate {
+  roles { admin }
   user { id: string  tenantId: string  role: string  permissions: string[] }
 
   tenancy by user.tenantId of Org
 
   subdomain Ops {
     permissions { manage }
-    context Catalog with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Catalog has scaffoldHandlers {
+      aggregate Org has crudish {
         name: string
       }
-      aggregate Plan crossTenant with crudish {
+      aggregate Plan crossTenant has crudish {
         code: string
       }
       policy {
         write Plan requires currentUser.permissions.contains(permissions.manage)
         // Who may found a tenant: the registry's create is the root-org create.
-        write Org requires currentUser.role == "admin"
+        write Org requires currentUser.role == admin
       }
     }
   }
-  api CoreApi with scaffoldApi(of: Ops)
+  api CoreApi has scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

@@ -5,11 +5,11 @@
   "apiCaller": {
     "//": "The fixture's subject is the write gate on shared data; the registry (`Org`) serves no rows the harness principal can read.",
     "uncalled": {
-      "createOrg": "tenantRegistryRow",
-      "getOrgById": "tenantRegistryRow",
-      "destroyOrg": "tenantRegistryRow",
-      "updateOrg": "tenantRegistryRow",
-      "allOrg": "tenantRegistryRow"
+      "route:GET /api/orgs/{id}": "getById",
+      "route:POST /api/orgs": "create",
+      "route:POST /api/orgs/{id}/update": "crudishUpdate",
+      "route:DELETE /api/orgs/{id}": "destroy",
+      "route:GET /api/orgs": "autoFindAll"
     }
   },
   "authzGate": {
@@ -18,7 +18,11 @@
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
-    "find GET /api/orgs": "sharedTenancyIdentity"
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity"
   },
   "authzLadder": {
     "//": "The write gate on shared data reads the `manage` permission: the visitor (no permission) is refused 403 whatever its role, the authorized principal admitted.",
