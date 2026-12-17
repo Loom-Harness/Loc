@@ -30,7 +30,7 @@ import { classifyTenantStance, eventOrg } from "../util/tenant-stance.js";
 /** True when `agg` holds org-less (shared) data under `sys`: it is declared
  *  `crossTenant`.  The registry, a `tenantOwned` aggregate and an aggregate
  *  of a system without tenancy are not. */
-function aggregateIsOrgless(
+export function aggregateIsOrgless(
   sys: Pick<SystemIR, "tenancy">,
   agg: Pick<AggregateIR, "name" | "capabilities">,
 ): boolean {

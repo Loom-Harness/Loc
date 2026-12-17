@@ -1,0 +1,79 @@
+// Gates on org-less data (docs/tenancy.md → "An event's org and shared data").
+//
+// A shared aggregate (one not tenant-owned) is read by every org, so no org frames a request
+// on it: a gate there may read the token's `permissions` (and the caller's
+// identity), but `currentUser.role` — the caller's role IN an org, read from
+// their membership — and `organizationContext` name an org the shared row
+// does not belong to.  Either would admit or refuse a caller by whichever org
+// the request happened to arrive in.  The registry is exempt: each of its rows
+// is an org, and the role there is the caller's role in that row's org.
+
+import { diagMessage } from "../../../diagnostics/messages.js";
+import { PRINCIPAL_ROLE } from "../../../util/principal.js";
+import { aggregateIsOrgless } from "../../plan/event-org.js";
+import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../../types/loom-ir.js";
+import { callerGates } from "../../util/op-gates.js";
+import { isOrgContextRead } from "../../util/org-context.js";
+import { walkExprDeep } from "../../util/walk.js";
+import type { LoomDiagnostic } from "./diagnostic.js";
+
+/** What an org-less gate may not read. */
+type OrgRead = "currentUser.role" | "organizationContext.org";
+
+/** The first org-scoped read in `e`, if any. */
+function orgRead(e: ExprIR | undefined): OrgRead | undefined {
+  let hit: OrgRead | undefined;
+  walkExprDeep(e, (x) => {
+    if (hit) return;
+    if (isOrgContextRead(x)) hit = "organizationContext.org";
+    else if (
+      x.kind === "member" &&
+      x.member === PRINCIPAL_ROLE &&
+      x.receiver.kind === "ref" &&
+      x.receiver.refKind === "current-user"
+    )
+      hit = "currentUser.role";
+  });
+  return hit;
+}
+
+/** Every gate expression on `agg`, with the site it is written at. */
+function gatesOf(
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+): { site: string; expr: ExprIR | undefined }[] {
+  const mine = <T extends { aggregate: string }>(xs: readonly T[] | undefined): T[] =>
+    (xs ?? []).filter((x) => x.aggregate === agg.name);
+  return [
+    ...callerGates(agg).map((g) => ({ site: g.source, expr: g.expr })),
+    ...mine(ctx.policyReadGates).map((g) => ({ site: g.source, expr: g.gate })),
+    ...mine(ctx.policyWriteGates).map((g) => ({ site: g.source, expr: g.gate })),
+    ...mine(ctx.policyReadLevels).map((g) => ({ site: g.source, expr: g.where })),
+    ...mine(ctx.policyWriteLevels).map((g) => ({ site: g.source, expr: g.where })),
+    ...mine(ctx.policyRowRules).map((g) => ({ site: g.source, expr: g.where })),
+  ];
+}
+
+export function validateOrglessGates(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  if (!sys.tenancy) return;
+  for (const sd of sys.subdomains) {
+    for (const ctx of sd.contexts) {
+      for (const agg of ctx.aggregates) {
+        if (!aggregateIsOrgless(sys, agg)) continue;
+        const seen = new Set<string>();
+        for (const { site, expr } of gatesOf(agg, ctx)) {
+          const read = orgRead(expr);
+          if (!read || seen.has(site)) continue;
+          seen.add(site);
+          diags.push({
+            severity: "error",
+            code: "loom.tenancy-orgless-gate",
+            message: diagMessage("loom.tenancy-orgless-gate", { name: agg.name, site, read }),
+            source: `${ctx.name}/${agg.name}`,
+            origin: agg.origin,
+          });
+        }
+      }
+    }
+  }
+}

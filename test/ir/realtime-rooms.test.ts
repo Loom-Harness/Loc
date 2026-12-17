@@ -241,7 +241,7 @@ describe("realtime tenant classification is fail-closed", () => {
     expect(plan.tenantEventTypes.has("PlanPublished")).toBe(false);
   });
 
-  it("a tenant event raised by a `crossTenant` aggregate carries the raiser's org", async () => {
+  it("a tenant event raised by a shared aggregate carries the raiser's org", async () => {
     const plan = await planFor(CLASSIFY_SYS, "Billing");
     expect(plan.tenantEventTypes.has("PlanNoted")).toBe(true);
   });

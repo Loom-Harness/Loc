@@ -35,7 +35,7 @@ import {
 } from "../types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "./canonical-lifecycle.js";
 import { isMergePatchUpdate } from "./merge-patch.js";
-import { isPrincipalRoleRead } from "./system-principal.js";
+import { isPrincipalIsSystem, isPrincipalRoleRead } from "./system-principal.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
@@ -463,6 +463,9 @@ export function clientActionGates(
         ok = false;
       }
       if (serverOnlyRole && isPrincipalRoleRead(e)) ok = false;
+      // The system principal never drives a client: a gate that admits it is
+      // the server's to decide.
+      if (isPrincipalIsSystem(e)) ok = false;
     });
     return ok;
   });
