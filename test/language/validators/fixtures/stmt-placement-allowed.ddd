@@ -10,9 +10,9 @@
 // placement codes are ABSENT rather than that the file is diagnostic-free.
 system AllowedPlacement {
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       error NotAllowed { reason: string }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         reserved: bool
         operation place(): Order or NotAllowed { reserved := true  return this }
@@ -76,7 +76,7 @@ system AllowedPlacement {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
 

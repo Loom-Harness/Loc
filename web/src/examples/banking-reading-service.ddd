@@ -12,9 +12,9 @@
 system Banking {
 
   subdomain Accounts {
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
 
-      aggregate Account with crudish {
+      aggregate Account has crudish {
         holder: string check holderIsRequired: holder.trim().length > 0
         balance: Money
         unique (holder)
@@ -46,7 +46,7 @@ system Banking {
 
   storage primary { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: primary }
-  api AccountsApi with scaffoldApi(of: Accounts)
+  api AccountsApi has scaffoldApi(of: Accounts)
   deployable api {
     platform: node
     contexts: [Accounts]

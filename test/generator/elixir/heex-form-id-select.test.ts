@@ -52,15 +52,15 @@ describe("HEEx form — `X id` field renders as <.input type='select'>", () => {
       `
       system Demo {
         subdomain M {
-          context C with scaffoldHandlers {
+          context C has scaffoldHandlers {
             aggregate Customer { name: string }
-            aggregate Order with crudish {
+            aggregate Order has crudish {
               customerId: Customer id
               derived display: string = "ord"
             }
           }
         }
-        api DemoApi with scaffoldApi(of: M)
+        api DemoApi has scaffoldApi(of: M)
         ui DemoUi {
           page NewOrder { route: "/orders/new" body: CreateForm { of: Order } }
         }

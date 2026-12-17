@@ -2,7 +2,7 @@
 system InvApp {
   subdomain S {
     context C {
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         qty: int
         ratio: decimal
         invariant qty <= 99

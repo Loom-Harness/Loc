@@ -25,15 +25,16 @@
 //   - action: the Approve button on a Job's page is shown to admin only, and
 //             the backend refuses a non-admin `approve` with a 403.
 system Gatekeeper {
+  roles { admin superadmin }
   user { id: string  role: string }
 
   subdomain Ops {
-    context Work with scaffoldHandlers {
-      aggregate Job with crudish {
+    context Work has scaffoldHandlers {
+      aggregate Job has crudish {
         title: string
         status: string
         operation approve() {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           status := "approved"
         }
       }
@@ -43,7 +44,7 @@ system Gatekeeper {
   storage primary { type: postgres }
   resource jobState { for: Work, kind: state, use: primary }
 
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has scaffoldApi(of: Ops)
   deployable api {
     platform: node
     contexts: [Work]
@@ -56,8 +57,8 @@ system Gatekeeper {
   ui WebApp {
     api Ops: OpsApi
     page Public { route: "/public" body: Heading { "Public" } }
-    page Admin { route: "/admin" requires currentUser.role == "admin" body: Heading { "Admin Area" } }
-    page Super { route: "/super" requires currentUser.role == "superadmin" body: Heading { "Super Area" } }
+    page Admin { route: "/admin" requires currentUser.role == admin body: Heading { "Admin Area" } }
+    page Super { route: "/super" requires currentUser.role == superadmin body: Heading { "Super Area" } }
     page Job {
       route: "/jobs/:id"
       body: QueryView {

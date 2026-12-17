@@ -45,7 +45,7 @@ async function setup(withModule: boolean) {
   const factory = shared.workspace.LangiumDocumentFactory;
   const docs = shared.workspace.LangiumDocuments;
   // The previous workspace's file, still in the server, then the new one's —
-  // both declare `valueobject Cost` and a `with crudish` aggregate using it.
+  // both declare `valueobject Cost` and a `has crudish` aggregate using it.
   const stale = factory.fromString(STALE, URI.parse("inmemory:///old/main.ddd"));
   const current = factory.fromString(ACME, URI.parse("inmemory:///workspace/main.ddd"));
   docs.addDocument(stale);

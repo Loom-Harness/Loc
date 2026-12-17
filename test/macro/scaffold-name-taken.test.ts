@@ -12,12 +12,12 @@ import { parseString } from "../_helpers/parse.js";
 const model = (authored: string): string => `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Order { status: string  operation ship() { status := "shipped" } }
         ${authored}
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }

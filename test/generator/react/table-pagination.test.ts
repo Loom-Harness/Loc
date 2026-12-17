@@ -12,11 +12,11 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 // pages client-side.
 const SCAFFOLD = `
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Customer shape: document { name: string }
+    context Orders has scaffoldHandlers {
+      aggregate Customer { name: string }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
 `;
 
@@ -33,7 +33,7 @@ async function genPage(body: string, state = `state { pageNum: int = 1 }`) {
         }
       }
       storage loomDb { type: postgres }
-      resource ordersState { for: Orders, kind: state, use: loomDb }
+      resource ordersState { for: Orders, kind: state, use: loomDb, shape: { Customer: document } }
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web { platform: web design: mantine, targets: api, ui: WebApp { Sales: api }, port: 3001 }
     }

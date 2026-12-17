@@ -11,22 +11,23 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string): string => `
 system Mem {
+  roles { admin }
   user { id: string  tenantId: string  email: string? }
   tenancy by user.tenantId of Org
   subdomain Core {
     sensitivity { pii }
-    context People with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
+    context People has scaffoldHandlers {
+      aggregate Org has crudish { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member with tenantOwned, tenantMembership(profileReaders: Readers) {
+      aggregate Member is tenantOwned has tenantMembership(profileReaders: Readers) {
         operation rename(to: string) {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           name := to
         }
       }
     }
   }
-  api MemApi with scaffoldApi(of: Core)
+  api MemApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {
@@ -69,7 +70,7 @@ describe("currentUser.role without a role claim", () => {
   it("types in a system with a membership aggregate and is refused without one", async () => {
     await expect(parseValid(system("node"))).resolves.toBeDefined();
     const without = system("node")
-      .replace(", tenantMembership(profileReaders: Readers)", "")
+      .replace(" has tenantMembership(profileReaders: Readers)", "")
       .replace("sensitivity { pii }", "");
     await expect(parseValid(without)).rejects.toThrow(/not a claim on the principal/);
   });

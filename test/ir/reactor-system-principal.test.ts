@@ -37,7 +37,7 @@ system S {
   subdomain D {
     permissions { close }
     context Ord {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         done: bool
         derived display: string = code
@@ -47,7 +47,7 @@ system S {
         }
       }
       event Shipped { order: Order id, at: datetime }
-      aggregate Box with crudish {
+      aggregate Box has crudish {
         label: string
         derived display: string = label
         operation ship(o: Order id) { emit Shipped { order: o, at: now() } }
@@ -158,7 +158,7 @@ system Sweeper {
     context Jobs {
       aggregate Sweep crossTenant { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
-      aggregate Job with tenantOwned, crudish {
+      aggregate Job is tenantOwned has crudish {
         code: string
         done: bool
         derived display: string = code
@@ -179,7 +179,7 @@ system Sweeper {
       }
     }
     context Accounts {
-      aggregate Organization with crudish { name: string }
+      aggregate Organization has crudish { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }

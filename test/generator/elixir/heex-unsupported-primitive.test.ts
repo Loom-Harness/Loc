@@ -12,11 +12,11 @@ import { generateSystemFilesUnchecked } from "../../_helpers/index.js";
 const SRC = `
 system Demo {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Doc { name: string }
     }
   }
-  api DemoApi with scaffoldApi(of: M)
+  api DemoApi has scaffoldApi(of: M)
   ui DemoUi {
     page Landing {
       route: "/"

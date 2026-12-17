@@ -5,14 +5,15 @@
 // `<%= if @current_user.role == "agent" do %> … <% end %>`.  An ungated page's
 // link stays unwrapped.
 system Helpdesk {
+  roles { agent }
   user {
     id: string
     role: string
   }
 
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket has crudish {
         subject: string
         open: bool
       }
@@ -22,7 +23,7 @@ system Helpdesk {
   ui Console {
     page Admin {
       route: "/admin"
-      requires currentUser.role == "agent"
+      requires currentUser.role == agent
       body: Stack { Heading("Admin", level: 1) }
     }
     page Public {
@@ -40,7 +41,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
 
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable phoenixApp {
     platform: elixir
     design: coreComponents

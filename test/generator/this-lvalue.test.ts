@@ -38,7 +38,7 @@ import { javaFile } from "../_helpers/java-layout.js";
 const SHADOWED = `
 system Shop {
   subdomain Sales {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
       aggregate Product {
         name: string
         total: money
@@ -51,7 +51,7 @@ system Shop {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: db }
   deployable honoApi   { platform: node   contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
@@ -145,7 +145,7 @@ describe("G3 — `this.` on the left of `:=`", () => {
     const src = `
       system S { subdomain D { context C {
         valueObject LineItem { sku: string }
-        aggregate Order with crudish { reference: string  items: LineItem[] }
+        aggregate Order has crudish { reference: string  items: LineItem[] }
       } } }`;
     const { diagnostics } = await parseString(src, { validate: true });
     expect(diagnostics.filter((d) => d.code === "loom.assign-type-mismatch")).toEqual([]);

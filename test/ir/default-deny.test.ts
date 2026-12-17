@@ -41,10 +41,11 @@ const reads = (agg: string, gate = "requires true"): string => `policy { read ${
 function sys(opts: { enforcement: string; authRequired: boolean; gate: string }): string {
   return `
 system Helpdesk {
+  roles { agent admin }
   user { id: string role: string }
   auth { enforcement: ${opts.enforcement} }
   subdomain S {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket {
         open: bool
         operation close() { ${opts.gate}open := false }
@@ -54,7 +55,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: S)
+  api SupportApi has scaffoldApi(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080${opts.authRequired ? " auth: required" : ""} }
 }
 `;
@@ -75,7 +76,7 @@ describe("default-deny enforcement", () => {
       sys({
         enforcement: "denyByDefault",
         authRequired: true,
-        gate: 'requires currentUser.role == "agent"\n        ',
+        gate: "requires currentUser.role == agent\n        ",
       }),
     );
     expect(errs).toEqual([]);
@@ -108,10 +109,11 @@ describe("default-deny enforcement", () => {
   function commandSys(gate: string, findGate = ""): string {
     return `
 system Helpdesk {
+  roles { agent admin }
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket {
         subject: string
         open: bool
@@ -125,14 +127,14 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: S)
+  api SupportApi has scaffoldApi(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
 `;
   }
 
-  const OP_GATE = 'requires currentUser.role == "agent"\n        ';
-  const FIND_GATE = 'requires currentUser.role == "agent" ';
+  const OP_GATE = "requires currentUser.role == agent\n        ";
+  const FIND_GATE = "requires currentUser.role == agent ";
 
   it("rejects an ungated public create under denyByDefault", async () => {
     const errs = await denyErrors(commandSys(""));
@@ -161,10 +163,11 @@ system Helpdesk {
     // decision 2026-10-11), then an error.
     const src = (repoBody: string): string => `
 system Helpdesk {
+  roles { agent admin }
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket {
         subject: string
         operation rename(s: string) requires true { subject := s }
@@ -174,7 +177,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: S)
+  api SupportApi has scaffoldApi(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
 `;
@@ -206,10 +209,11 @@ system Helpdesk {
   function projectionSys(foldedGate: string, queryGate: string): string {
     return `
 system Helpdesk {
+  roles { agent admin }
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket { subject: string  open: bool }
       ${reads("Ticket")}
       event Opened { ticket: Ticket id  subject: string }
@@ -228,13 +232,13 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: S)
+  api SupportApi has scaffoldApi(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
 `;
   }
 
-  const PROJ_GATE = 'requires currentUser.role == "agent" ';
+  const PROJ_GATE = "requires currentUser.role == agent ";
 
   it("rejects an ungated FOLDED projection under denyByDefault", async () => {
     // `/projections/ticket_book` and `/projections/ticket_book/{key}` publish
@@ -287,20 +291,21 @@ function handlerSys(opts: { gate: string; extern: boolean }): string {
       }`;
   return `
 system Shop {
+  roles { agent }
   auth { enforcement: denyByDefault }
   user { id: string  role: string }
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       aggregate Order {
         code: string
         status: string
-        operation cancel() requires currentUser.role == "agent" { status := "cancelled" }
+        operation cancel() requires currentUser.role == agent { status := "cancelled" }
       }
       ${reads("Order")}
 ${handler}
     }
   }
-  api ShopApi with scaffoldApi(of: Sales) {
+  api ShopApi has scaffoldApi(of: Sales) {
     route POST "/orders/cancel" -> Ordering.CancelOrder
   }
   storage pg { type: postgres }
@@ -325,7 +330,7 @@ describe("default-deny — route-bound explicit handlers", () => {
 
   it("accepts a route-bound commandHandler whose body declares a gate", async () => {
     const errs = await denyErrors(
-      handlerSys({ gate: 'requires currentUser.role == "agent"', extern: false }),
+      handlerSys({ gate: "requires currentUser.role == agent", extern: false }),
     );
     expect(errs.join("\n")).not.toContain("CancelOrder");
   });
@@ -346,7 +351,7 @@ describe("default-deny — route-bound explicit handlers", () => {
 
   it("accepts an `extern` handler whose gates-only body declares a gate", async () => {
     const errs = await denyErrors(
-      handlerSys({ gate: 'requires currentUser.role == "agent"', extern: true }),
+      handlerSys({ gate: "requires currentUser.role == agent", extern: true }),
     );
     expect(errs.join("\n")).not.toContain("CancelOrder");
   });
@@ -358,10 +363,11 @@ describe("default-deny — route-bound explicit handlers", () => {
 function externOpSys(gate: string): string {
   return `
 system P {
+  roles { agent admin }
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: env("OIDC_ISSUER") clientId: "p" audience: "p-api" } }
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Invoice {
         amount: decimal
         create() { requires true }
@@ -373,7 +379,7 @@ system P {
       ${reads("Invoice")}
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
@@ -421,10 +427,11 @@ describe("an event-sourced create under denyByDefault", () => {
   function esSys(gate: string): string {
     return `
 system Ledger {
+  roles { agent admin }
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       event Opened { account: Account id, owner: string }
       aggregate Account persistedAs: eventLog {
         owner: string
@@ -437,7 +444,7 @@ system Ledger {
   storage primary { type: postgres }
   resource st { for: Accounts, kind: state, use: primary }
   resource el { for: Accounts, kind: eventLog, use: primary }
-  api LedgerApi with scaffoldApi(of: S)
+  api LedgerApi has scaffoldApi(of: S)
   deployable api { platform: node contexts: [Accounts] serves: LedgerApi dataSources: [st, el] port: 8080 auth: required }
 }
 `;
@@ -484,7 +491,7 @@ system Ledger {
     // The other half of the same fact: the gate is both REQUIRED and ACCEPTED
     // there, so the elixir model is satisfiable in the ordinary way.
     const diags = await allDiags(
-      esSys('requires currentUser.role == "admin" ').replace(
+      esSys("requires currentUser.role == admin ").replace(
         "platform: node",
         "platform: elixir design: coreComponents",
       ),
@@ -496,7 +503,7 @@ system Ledger {
     // The other side of the vice, unchanged: the refusal is right — the ES
     // create body renders into a domain `_init` with no principal in scope.
     // Downgrading the default-deny arm must not have downgraded THIS.
-    const diags = await allDiags(esSys('requires currentUser.role == "admin" '));
+    const diags = await allDiags(esSys("requires currentUser.role == admin "));
     const codes = diags.filter((x) => x.severity === "error").map((x) => x.code);
     expect(codes).toContain("loom.target-unsupported");
   });
@@ -507,10 +514,11 @@ system Ledger {
     // not to "a create".
     const diags = await allDiags(`
 system Ledger {
+  roles { agent admin }
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       aggregate Account {
         owner: string
         create(o: string) { owner := o }
@@ -520,7 +528,7 @@ system Ledger {
   }
   storage primary { type: postgres }
   resource st { for: Accounts, kind: state, use: primary }
-  api LedgerApi with scaffoldApi(of: S)
+  api LedgerApi has scaffoldApi(of: S)
   deployable api { platform: node contexts: [Accounts] serves: LedgerApi dataSources: [st] port: 8080 auth: required }
 }
 `);
@@ -538,10 +546,11 @@ describe("the lifecycle arm of `loom.default-deny-ungated` names the POSITION", 
     // to "the posture is unsatisfiable".
     const errs = await denyErrors(`
 system Helpdesk {
+  roles { agent admin }
   user { id: string role: string }
   auth { enforcement: denyByDefault }
   subdomain S {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket {
         subject: string
         create(s: string) { subject := s }
@@ -551,7 +560,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: S)
+  api SupportApi has scaffoldApi(of: S)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
 }
 `);
@@ -570,10 +579,11 @@ system Helpdesk {
 describe("default-deny — scaffolded handlers defer to the aggregate gate", () => {
   const scaffolded = (gate: string): string => `
 system Shop {
+  roles { agent admin }
   auth { enforcement: denyByDefault }
   user { id: string  role: string }
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       aggregate Order {
         code: string
         status: string
@@ -582,7 +592,7 @@ system Shop {
       ${reads("Order")}
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable d { platform: node contexts: [Ordering] dataSources: [st] serves: ShopApi port: 4000 auth: required }

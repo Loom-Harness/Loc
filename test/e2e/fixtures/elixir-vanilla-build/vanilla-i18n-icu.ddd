@@ -27,7 +27,7 @@
 // pinned separately — see `test/generator/elixir/i18n-runtime.test.ts`.
 system VanillaI18nIcu {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Order {
         code: string
         total: money
@@ -36,7 +36,7 @@ system VanillaI18nIcu {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 

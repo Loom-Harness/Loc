@@ -21,9 +21,18 @@ async function contextOf(src: string): Promise<EnrichedBoundedContextIR> {
   throw new Error("no context");
 }
 
-const wrap = (body: string) => `system S { subdomain M { context C {
+/** `layout` is the state binding's layout clauses (`shape: { … }`); with none
+ *  the context is left unbound. */
+const wrap = (body: string, layout?: string) => `system S { subdomain M { context C {
   ${body}
-} } }`;
+} }${
+  layout
+    ? `
+  storage pg { type: postgres }
+  resource cState { for: C, kind: state, use: pg, ${layout} }
+`
+    : " "
+}}`;
 
 describe("seederAggregate — event-sourced aggregates", () => {
   const SRC = wrap(`
@@ -80,7 +89,7 @@ describe("seederAggregate — relational / state aggregates", () => {
   it("derives createParams from the full create-input field set", async () => {
     const ctx = await contextOf(
       wrap(`
-        aggregate Product with crudish {
+        aggregate Product has crudish {
           sku: string
           stock: int
         }
@@ -96,7 +105,7 @@ describe("seederAggregate — relational / state aggregates", () => {
     const ctx = await contextOf(
       wrap(`
         abstract aggregate Base { name: string }
-        aggregate Child extends Base with crudish { extra: int }
+        aggregate Child extends Base has crudish { extra: int }
       `),
     );
     const base = ctx.aggregates.find((a) => a.name === "Base")!;
@@ -106,9 +115,12 @@ describe("seederAggregate — relational / state aggregates", () => {
 
   it("derives persistenceKind: document for a `shape: document` aggregate", async () => {
     const ctx = await contextOf(
-      wrap(`
-        aggregate Article shape: document, with crudish { title: string }
-      `),
+      wrap(
+        `
+        aggregate Article has crudish { title: string }
+      `,
+        "shape: { Article: document }",
+      ),
     );
     const agg = ctx.aggregates.find((a) => a.name === "Article")!;
     expect(seederAggregate(agg)!.persistenceKind).toBe("document");
@@ -119,7 +131,7 @@ describe("seederAggregate — omission values", () => {
   it("a field/param with an explicit default omits to that default", async () => {
     const ctx = await contextOf(
       wrap(`
-        aggregate Product with crudish {
+        aggregate Product has crudish {
           sku: string
           stock: int = 0
         }
@@ -133,7 +145,7 @@ describe("seederAggregate — omission values", () => {
   it("a bare optional field/param omits to null", async () => {
     const ctx = await contextOf(
       wrap(`
-        aggregate Product with crudish {
+        aggregate Product has crudish {
           sku: string
           note: string?
         }
@@ -147,7 +159,7 @@ describe("seederAggregate — omission values", () => {
   it("a bare non-optional bool field/param omits to false", async () => {
     const ctx = await contextOf(
       wrap(`
-        aggregate Product with crudish {
+        aggregate Product has crudish {
           sku: string
           active: bool
         }

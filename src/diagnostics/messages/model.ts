@@ -46,7 +46,7 @@ export const messages = {
     `'${p.type}' construction is missing required field${p.length}: ${p.missing}.`,
   "loom.create-form-no-create": (p: { name: unknown }) =>
     `\`CreateForm { of: ${p.name} }\` submits a create, and \`${p.name}\` serves none — give it ` +
-    `one: \`aggregate ${p.name} with crudish { … }\`, or a \`create(…) { … }\` member.`,
+    `one: \`aggregate ${p.name} has crudish { … }\`, or a \`create(…) { … }\` member.`,
   "loom.create-server-field": (p: { name: unknown; name2: unknown; serverOwned: unknown }) =>
     `'${p.name}.create' can't set '${p.name2}' — it's a server-owned (${p.serverOwned}) field, ` +
     `populated automatically and absent from the factory input. Remove it.`,
@@ -106,10 +106,10 @@ export const messages = {
     `'${p.actual}' if it references that aggregate.`,
   "loom.aggregate-not-constructible": (p: { name: unknown }) =>
     `No code path can create a '${p.name}': it declares no 'create' (and no ` +
-    `'with crudish'), no workflow or commandHandler builds one, and it is not ` +
+    `'has crudish'), no workflow or commandHandler builds one, and it is not ` +
     `seeded or event-sourced. Its table can only ever be empty, so 'POST' is ` +
     `405 and every read over it returns nothing. Add a 'create', give it ` +
-    `'with crudish', or say in a comment that it is populated out of band.`,
+    `'has crudish', or say in a comment that it is populated out of band.`,
   "loom.aggregate-not-a-builder": (p: { name: unknown }) =>
     `'${p.name}' is an aggregate — construct it with '${p.name}.create(…)', not '${p.name} { … }'. ` +
     `The '{ }' builder literal is for value objects and entity parts.`,
@@ -143,7 +143,7 @@ export const messages = {
     `Aggregate '${p.name}' extends '${p.baseName}', which is not abstract. ` +
     `Only an 'abstract aggregate' may be extended.`,
   "loom.inheritance-modifier-misplaced": (p: { inheritanceUsing: unknown; name: unknown }) =>
-    `'inheritanceUsing(${p.inheritanceUsing})' is only valid on an 'abstract' base ` +
+    `\`inheritanceUsing: { ${p.name}: ${p.inheritanceUsing} }\` is only valid for an 'abstract' base ` +
     `or an 'extends' subtype; '${p.name}' is neither.`,
   "loom.abstract-aggregate-behavior": (p: { name: unknown; kw: unknown }) =>
     `Abstract aggregate '${p.name}' cannot declare a '${p.kw}' action — abstract ` +
@@ -168,10 +168,10 @@ export const messages = {
     `subtype instead.`,
   "loom.es-tph-forced-own-table": (p: { name: unknown; why: unknown; baseName: unknown }) =>
     `'${p.name}' is ${p.why} but extends the sharedTable (TPH) base '${p.baseName}'. ` +
-    `An event-sourced / document / embedded concrete cannot share the base table — declare ` +
-    `'inheritanceUsing: ownTable' on '${p.name}'.`,
+    `A document / embedded concrete cannot share the base table — add ` +
+    `\`${p.name}: ownTable\` to the \`inheritanceUsing: { … }\` map of the binding.`,
   "loom.tph-own-override-unsupported": (p: { name: unknown; baseName: unknown }) =>
-    `'${p.name}' declares inheritanceUsing: ownTable under the sharedTable (TPH) base ` +
+    `The binding's \`inheritanceUsing: { ${p.name}: ownTable }\` sits under the sharedTable (TPH) base ` +
     `'${p.baseName}' — a per-concrete storage override (mixed strategy) is not supported ` +
     `yet. The override concrete would live in its own table, outside the shared one, so ` +
     `'find all ${p.baseName}' and polymorphic '${p.baseName} id' references can't see it. ` +
@@ -186,13 +186,13 @@ export const messages = {
     `aggregate and has no repository of its own. Repositories belong to concrete subtypes.`,
   "loom.polymorphic-id-ref-unsupported": (p: { name: unknown }) =>
     `'${p.name} id' references the abstract base '${p.name}', which uses ` +
-    `inheritanceUsing: ownTable (TPC) — there is no single table to key against, so the ` +
+    `\`inheritanceUsing: { ${p.name}: ownTable }\` (TPC) — there is no single table to key against, so the ` +
     `foreign-key target is ambiguous across the per-concrete tables. Reference a concrete ` +
     `subtype's id (e.g. 'Customer id'), or change '${p.name}' to ` +
-    `inheritanceUsing: sharedTable (TPH) to allow polymorphic references.`,
+    `sharedTable (TPH) in the binding's \`inheritanceUsing:\` map to allow polymorphic references.`,
   "loom.polymorphic-id-ref-mixed-strategy": (p: { name: unknown; names: unknown }) =>
     `'${p.name} id' references the abstract base '${p.name}', but its hierarchy mixes ` +
-    `storage strategies: ${p.names} override(s) to inheritanceUsing: ownTable and live in a ` +
+    `storage strategies: ${p.names} override(s) to \`ownTable\` in the binding's \`inheritanceUsing:\` map and live in a ` +
     `separate table, so a polymorphic '${p.name} id' would silently miss them. Reference ` +
     `a concrete subtype's id instead, or make every concrete sharedTable (TPH) so the ` +
     `whole hierarchy shares one table.`,
@@ -338,7 +338,7 @@ export const messages = {
     createStampFields: unknown;
   }) =>
     `aggregate '${p.name}' create '${p.cName}' reads an audit stamp field ` +
-    `(${p.createStampFields}) that 'with auditable' only populates at persist time. ` +
+    `(${p.createStampFields}) that 'is auditable' only populates at persist time. ` +
     `The value is unset while the create body runs (it lands when the unit of work flushes). ` +
     `Remove the in-body read, or compute the value explicitly instead of relying on the audit stamp.`,
   "loom.stamp-read-before-flush#aggregate-operation-reads": (p: {
@@ -347,7 +347,7 @@ export const messages = {
     updateStampFields: unknown;
   }) =>
     `aggregate '${p.name}' operation '${p.opName}' reads an audit stamp field ` +
-    `(${p.updateStampFields}) that 'with auditable' updates only at persist time. ` +
+    `(${p.updateStampFields}) that 'is auditable' updates only at persist time. ` +
     `The new value is not applied until this operation's unit of work flushes, so the body would ` +
     `observe the prior value. Remove the in-body read, or compute the value explicitly.`,
 
@@ -373,7 +373,7 @@ export const messages = {
   // src/ir/validate/checks/crudish-hard-delete-checks.ts
   // ----------------------------------------------------------------------
   "loom.crudish-hard-delete": (p: { name: unknown }) =>
-    `'${p.name}' is 'softDeletable', but the 'destroy' that 'crudish' emits is a HARD delete: 'DELETE /{id}' removes the row, it does not set 'isDeleted'. To make soft delete the only way out, write 'with crudish(updateOnly: true), softDeletable, softDelete' (and declare the 'create' you still want) — the soft delete is then 'POST /{id}/soft_delete'. Keep 'crudish' as it is if a physical delete (an admin purge, an erasure request) is what you mean.`,
+    `'${p.name}' is 'softDeletable', but the 'destroy' that 'crudish' emits is a HARD delete: 'DELETE /{id}' removes the row, it does not set 'isDeleted'. To make soft delete the only way out, write 'is softDeletable has crudish(updateOnly: true), softDelete' (and declare the 'create' you still want) — the soft delete is then 'POST /{id}/soft_delete'. Keep 'crudish' as it is if a physical delete (an admin purge, an erasure request) is what you mean.`,
   "loom.valueobject-no-required-field": (p: { field: unknown; vo: unknown }) =>
     `'${p.field}' is an optional '${p.vo}', and '${p.vo}' has no required field: stored as columns, an absent '${p.vo}' and one with every field unset are the same row, which reads back as absent. Make one of its fields required if the two must be told apart.`,
 
@@ -388,7 +388,7 @@ export const messages = {
     `so every backend deliberately emits no \`create\`.${p.blocking}  ` +
     `An aggregate is constructible only when every invariant can be satisfied from the create input alone; ` +
     `one that reads containments, managed fields or post-create state cannot be built by a plain create. ` +
-    `Build it through an explicit \`create(...)\` action (or \`with crudish\`), or relax the invariant to the create payload. ` +
+    `Build it through an explicit \`create(...)\` action (or \`has crudish\`), or relax the invariant to the create payload. ` +
     `Left alone this emits \`${p.agg}.create(...)\` against a class that has none — the generated project fails its own compiler.`,
   "loom.create-call-missing-field": (p: {
     agg: unknown;
@@ -453,7 +453,7 @@ export const messages = {
   }) =>
     `Deployable '${p.dep}' (platform ${p.family}) hosts aggregate '${p.ctxName}.${p.name}' ` +
     `with a lifecycle stamp that references currentUser (e.g. \`createdBy := currentUser\` ` +
-    `from \`with audit\`), but the deployable has no auth — there is no request-scoped ` +
+    `from \`is auditable\`), but the deployable has no auth — there is no request-scoped ` +
     `${p.principalNoun} to stamp from. Add 'auth: required' (and a system 'user {}' block), or use ` +
     `non-principal stamps (e.g. \`stamp onCreate { createdAt := now() }\`).`,
   "loom.stamp-on-event-sourced-invalid": (p: {
@@ -484,8 +484,8 @@ export const messages = {
   "loom.tph-backend-unsupported": (p: { name: unknown; role: unknown; how: unknown }) =>
     `aggregate '${p.name}' (${p.role}) resolves to sharedTable (TPH) inheritance via ` +
     `${p.how}, but no backend deployable hosts this context, so there is no TPH storage ` +
-    `emission target. Host the context on a backend deployable, or declare ` +
-    `'inheritanceUsing: ownTable' to use the per-concrete (TPC) layout. ` +
+    `emission target. Host the context on a backend deployable, or write ` +
+    `\`inheritanceUsing: { ${p.name}: ownTable }\` on the context's \`kind: state\` binding to use the per-concrete (TPC) layout. ` +
     `Tracked in aggregate-inheritance.md I2/I3.`,
   "loom.provenanced-backend-unsupported": (p: { name: unknown; names: unknown }) =>
     `aggregate '${p.name}' has provenanced field(s) ${p.names}, but no backend deployable ` +

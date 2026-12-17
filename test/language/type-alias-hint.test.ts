@@ -22,7 +22,7 @@ system S {
     context C {
       valueObject Addr { city: string }
       event Done { total: int }
-      aggregate Task with crudish {
+      aggregate Task has crudish {
         title: string
         ${members}
       }

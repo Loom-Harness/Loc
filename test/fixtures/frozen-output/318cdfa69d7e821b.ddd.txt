@@ -32,8 +32,8 @@
 // verb set, and the block at the foot of this file is the cascade.
 system WorkflowCreateState {
   subdomain Fulfil {
-    context Fulfil with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Fulfil has scaffoldHandlers {
+      aggregate Order has crudish {
         sku: string
         status: string
 
@@ -119,7 +119,7 @@ system WorkflowCreateState {
     }
   }
 
-  api FulfilApi with scaffoldApi(of: Fulfil)
+  api FulfilApi has scaffoldApi(of: Fulfil)
   storage primary { type: postgres }
   resource fulfilState { for: Fulfil, kind: state, use: primary }
   deployable d {

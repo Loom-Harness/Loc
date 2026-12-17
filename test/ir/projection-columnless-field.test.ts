@@ -57,12 +57,12 @@ const PLATFORMS = [
 const SYS = (platform: string, body: string) => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       valueObject Cost { amount: money  currency: string }
       ${body}
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }

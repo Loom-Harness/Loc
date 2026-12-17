@@ -27,11 +27,11 @@ const CODE = "loom.slot-outside-component";
 const wrap = (uiBody: string) => `
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Customer { name: string }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   ui Web {
     framework: react
     api C: A

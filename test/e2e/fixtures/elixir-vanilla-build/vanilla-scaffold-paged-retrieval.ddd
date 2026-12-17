@@ -8,6 +8,7 @@
 // or an unused binding only fails under `mix compile --warnings-as-errors`,
 // which is what this fixture reaches.
 system P {
+  roles { staff }
   user { id: string  role: string }
   auth {
     enforcement: opt
@@ -15,13 +16,13 @@ system P {
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") }
   }
   subdomain S {
-    context C with scaffoldHandlers, scaffoldPaged(of: MyThings, requires: Staff) {
-      aggregate Thing with crudish {
+    context C has scaffoldHandlers, scaffoldPaged(of: MyThings, requires: Staff) {
+      aggregate Thing has crudish {
         name: string
         owner: string
         rank: int
       }
-      policy Staff(): bool = currentUser.role == "staff"
+      policy Staff(): bool = currentUser.role == staff
       criterion OwnedBy(o: string) of Thing = owner == o
       retrieval MyThings(o: string) of Thing {
         where OwnedBy(o)
@@ -29,7 +30,7 @@ system P {
       }
     }
   }
-  api PApi with scaffoldApi(of: S), scaffoldPagedApi(of: MyThings) { }
+  api PApi has scaffoldApi(of: S), scaffoldPagedApi(of: MyThings) { }
   storage primary { type: postgres }
   resource s { for: C, kind: state, use: primary, index: [Thing.owner] }
   deployable api {

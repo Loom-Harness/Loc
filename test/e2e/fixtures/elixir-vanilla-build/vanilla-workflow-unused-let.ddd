@@ -20,9 +20,9 @@
 // variable (a hard `** (CompileError)`, not a warning).
 system Catalog {
   subdomain Core {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       event Resolved { label: string }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: string
       }
       criterion Locate(ref: string) of Order = this.customerId == ref
@@ -83,7 +83,7 @@ system Catalog {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Core) {
+  api CatalogApi has scaffoldApi(of: Core) {
     route GET "/orders/describe" -> Shop.DescribeOrder
   }
   storage pg { type: postgres }

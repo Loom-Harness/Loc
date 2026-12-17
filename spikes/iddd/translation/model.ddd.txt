@@ -8,6 +8,7 @@
 import "../kernel.ddd"
 
 system SaaSOvation {
+  roles { platformAdmin }
   user { id: string  tenantId: string  username: string  role: string }
 
   tenancy by user.tenantId of Tenant
@@ -22,7 +23,7 @@ system SaaSOvation {
 // are deliberately NOT modelled (see FINDINGS.md).
 
   subdomain IdentityAccess {
-    context Identity with scaffoldHandlers {
+    context Identity has scaffoldHandlers {
 
       // Enablement (identity/Enablement.java): enabled flag + optional window.
       published valueobject Enablement {
@@ -73,7 +74,7 @@ system SaaSOvation {
         // (loom.tenancy-root-create-ungated); `requires` is only legal as a
         // body statement of a create, not as a header clause.
         create(name: string, description: string) {
-          requires currentUser.role == "platformAdmin"
+          requires currentUser.role == platformAdmin
           emit TenantProvisioned { tenant: id }
         }
 
@@ -145,7 +146,7 @@ system SaaSOvation {
       published event PersonNameChanged { user: User id, username: string, name: FullName, occurredOn: datetime }
       published event PersonContactInformationChanged { user: User id, username: string, contactInformation: ContactInformation, occurredOn: datetime }
 
-      aggregate User with tenantOwned {
+      aggregate User is tenantOwned {
         username: string immutable check usernameIs3To250: username.length >= 3 && username.length <= 250
         enablement: Enablement
         // Person is a separate entity upstream (with its own tenantId and a
@@ -195,7 +196,7 @@ system SaaSOvation {
       published event GroupGroupAdded { group: Group id, groupName: string, nestedGroupName: string }
       published event GroupGroupRemoved { group: Group id, groupName: string, nestedGroupName: string }
 
-      aggregate Group with tenantOwned {
+      aggregate Group is tenantOwned {
         name: string check groupNameRequiredAtMost100: name.trim().length >= 1 && name.length <= 100
         description: string check groupDescriptionRequiredAtMost250: description.trim().length >= 1 && description.length <= 250
         members: GroupMember[]
@@ -275,7 +276,7 @@ system SaaSOvation {
       published event GroupAssignedToRole { role: Role id, roleName: string, groupName: string }
       published event GroupUnassignedFromRole { role: Role id, roleName: string, groupName: string }
 
-      aggregate Role with tenantOwned {
+      aggregate Role is tenantOwned {
         name: string check roleNameRequiredAtMost250: name.trim().length >= 1 && name.length <= 250
         description: string check roleDescriptionRequiredAtMost250: description.trim().length >= 1 && description.length <= 250
         supportsNesting: bool = false
@@ -438,7 +439,7 @@ system SaaSOvation {
     // Team: ProductOwner / TeamMember, mirrored from IdentityAccess role
     // assignments (the upstream's RabbitMQ*Listener anti-corruption layer).
     // ------------------------------------------------------------------
-    context Team with scaffoldHandlers {
+    context Team has scaffoldHandlers {
 
       // MemberChangeTracker: guards against out-of-order notifications by
       // remembering when each attribute last changed.
@@ -454,7 +455,7 @@ system SaaSOvation {
       // team/Member.java — abstract base.  Loom forbids behaviour on an
       // abstract base (loom.abstract-aggregate-behavior), so the four change
       // operations are written out twice, once per subtype.
-      abstract aggregate Member inheritanceUsing: ownTable with tenantOwned {
+      abstract aggregate Member is tenantOwned {
         username: string check usernameIsValid: username.trim().length > 0 && username.length <= 250
         firstName: string? check firstNameIsShort: firstName == null || firstName.length <= 50
         lastName: string? check lastNameIsShort: lastName == null || lastName.length <= 50
@@ -465,7 +466,7 @@ system SaaSOvation {
         derived display: string = username
       }
 
-      aggregate ProductOwner extends Member inheritanceUsing: ownTable {
+      aggregate ProductOwner extends Member {
         create(username: string, firstName: string?, lastName: string?, emailAddress: string?, changeTracker: MemberChangeTracker)
 
         operation changeEmailAddress(emailAddress: string, asOf: datetime) {
@@ -495,7 +496,7 @@ system SaaSOvation {
         }
       }
 
-      aggregate TeamMember extends Member inheritanceUsing: ownTable {
+      aggregate TeamMember extends Member {
         create(username: string, firstName: string?, lastName: string?, emailAddress: string?, changeTracker: MemberChangeTracker)
 
         operation changeEmailAddress(emailAddress: string, asOf: datetime) {
@@ -526,7 +527,7 @@ system SaaSOvation {
       }
 
       // team/Team.java
-      aggregate Team with tenantOwned {
+      aggregate Team is tenantOwned {
         name: string check teamNameRequiredAtMost100: name.trim().length > 0 && name.length <= 100
         productOwner: ProductOwner id?
         teamMembers: TeamMember id[]
@@ -608,7 +609,7 @@ system SaaSOvation {
     // ------------------------------------------------------------------
     // Products: Product, BacklogItem (+Task), Release, Sprint.
     // ------------------------------------------------------------------
-    context Products with scaffoldHandlers {
+    context Products has scaffoldHandlers {
 
       published enum DiscussionAvailability { AddOnNotEnabled, Failed, NotRequested, Ready, Requested }
       enum BacklogItemStatus { Planned, Scheduled, Committed, Done, Removed }
@@ -657,7 +658,7 @@ system SaaSOvation {
       event ProductReleaseScheduled { product: Product id, release: Release id, name: string, description: string, begins: datetime, ends: datetime }
       event ProductSprintScheduled { product: Product id, sprint: Sprint id, name: string, goals: string, begins: datetime, ends: datetime }
 
-      aggregate Product with tenantOwned {
+      aggregate Product is tenantOwned {
         name: string check nameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
         description: string check descriptionMustBeProvidedAndAtMost500: description.trim().length > 0 && description.length <= 500
         // "The productOwner must have the same tenant." — reference admission.
@@ -763,7 +764,7 @@ system SaaSOvation {
       event TaskStatusChanged { backlogItem: BacklogItem id, task: string, status: TaskStatus }
       event TaskHoursRemainingEstimated { backlogItem: BacklogItem id, task: string, hoursRemaining: int }
 
-      aggregate BacklogItem with tenantOwned {
+      aggregate BacklogItem is tenantOwned {
         product: Product id immutable
         summary: string check summaryMustBeProvidedAndAtMost100: summary.trim().length > 0 && summary.length <= 100
         story: string? check storyAtMost65000: story == null || story.length <= 65000
@@ -1052,7 +1053,7 @@ system SaaSOvation {
       }
 
       // ================= Release / Sprint =================
-      aggregate Release with tenantOwned {
+      aggregate Release is tenantOwned {
         product: Product id immutable
         name: string check releaseNameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
         description: string check releaseDescriptionAtMost500: description.length <= 500
@@ -1095,7 +1096,7 @@ system SaaSOvation {
         }
       }
 
-      aggregate Sprint with tenantOwned {
+      aggregate Sprint is tenantOwned {
         product: Product id immutable
         name: string check sprintNameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
         goals: string check goalsAtMost500: goals.length <= 500
@@ -1277,7 +1278,7 @@ system SaaSOvation {
   // here they are `persistedAs: eventLog` with `apply` folds.
   // ------------------------------------------------------------------
   subdomain Collaboration {
-    context Forums with scaffoldHandlers {
+    context Forums has scaffoldHandlers {
 
       // Author / Creator / Moderator / Owner / Participant are five
       // identical Collaborator subclasses upstream (identity, name, email).
@@ -1294,7 +1295,7 @@ system SaaSOvation {
       event ForumClosed { forum: Forum id }
       event ForumReopened { forum: Forum id }
 
-      aggregate Forum persistedAs: eventLog with tenantOwned {
+      aggregate Forum persistedAs: eventLog is tenantOwned {
         creator: Collaborator
         moderator: Collaborator
         subject: string
@@ -1345,7 +1346,7 @@ system SaaSOvation {
       // `forum: Forum id` is refused on an event-sourced tenantOwned
       // aggregate (loom.target-unsupported: reference admission cannot run),
       // so the references below are opaque strings.
-      aggregate Discussion persistedAs: eventLog with tenantOwned {
+      aggregate Discussion persistedAs: eventLog is tenantOwned {
         forum: string
         author: Collaborator
         subject: string
@@ -1373,7 +1374,7 @@ system SaaSOvation {
       event PostedToDiscussion { post: Post id, forum: string, discussion: string, replyTo: string?, author: Collaborator, subject: string, bodyText: string, occurredOn: datetime }
       event PostContentAltered { post: Post id, subject: string, bodyText: string, occurredOn: datetime }
 
-      aggregate Post persistedAs: eventLog with tenantOwned {
+      aggregate Post persistedAs: eventLog is tenantOwned {
         forum: string
         discussion: string
         replyTo: string?
@@ -1465,14 +1466,14 @@ system SaaSOvation {
     }
   }
 
-  api IdentityApi with scaffoldApi(of: IdentityAccess)
-  api AgilePMApi with scaffoldApi(of: AgilePM)
-  api CollaborationApi with scaffoldApi(of: Collaboration)
+  api IdentityApi has scaffoldApi(of: IdentityAccess)
+  api AgilePMApi has scaffoldApi(of: AgilePM)
+  api CollaborationApi has scaffoldApi(of: Collaboration)
 
   storage pg { type: postgres }
   timerSource discussionTimeouts { for: DiscussionTimeoutTick, cron: "*/1 * * * *" }
   resource identityState { for: Identity, kind: state, use: pg }
-  resource teamState { for: Team, kind: state, use: pg }
+  resource teamState { for: Team, kind: state, use: pg, inheritanceUsing: { Member: ownTable, ProductOwner: ownTable, TeamMember: ownTable } }
   resource productsState { for: Products, kind: state, use: pg }
   resource forumsLog { for: Forums, kind: eventLog, use: pg }
 

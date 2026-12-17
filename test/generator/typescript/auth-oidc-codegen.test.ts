@@ -10,6 +10,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const OIDC = `
 system Helpdesk {
+  roles { agent }
   user { id: string role: string email: string permissions: string[] }
   auth {
     enforcement: opt
@@ -22,16 +23,16 @@ system Helpdesk {
     claims: { role: "realm_access.roles" }
   }
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context C has scaffoldHandlers {
+      aggregate Ticket has crudish {
         subject: string
         operation close() {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
         }
       }
     }
   }
-  api SApi with scaffoldApi(of: S)
+  api SApi has scaffoldApi(of: S)
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 auth: required }
@@ -42,13 +43,14 @@ system Helpdesk {
 // hand-registered dev stub stays and no OIDC file is emitted.
 const STUB_ONLY = `
 system Helpdesk {
+  roles { agent }
   user { id: string role: string }
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Ticket with crudish { subject: string }
+    context C has scaffoldHandlers {
+      aggregate Ticket has crudish { subject: string }
     }
   }
-  api SApi with scaffoldApi(of: S)
+  api SApi has scaffoldApi(of: S)
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 auth: required }
@@ -60,7 +62,7 @@ system Helpdesk {
 const OPTIONAL_CLAIMS = OIDC.replace(
   "user { id: string role: string email: string permissions: string[] }",
   "user { id: string role: string email: string permissions: string[] agentId: string? customerId: Ticket id? }",
-).replace('requires currentUser.role == "agent"', "requires currentUser.agentId != null");
+).replace("requires currentUser.role == agent", "requires currentUser.agentId != null");
 
 /** Run the emitted `toUser` projection (plus the `claim` reader and
  *  `REQUIRED_CLAIMS` it uses) on a decoded payload.  Transpiled, not

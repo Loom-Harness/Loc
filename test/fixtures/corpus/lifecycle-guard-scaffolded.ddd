@@ -1,6 +1,6 @@
 // The canonical `create` / `destroy` AUTHORIZATION GATE served through
 // handlers — the twin of `lifecycle-guard.ddd`, spelled with
-// `context … with scaffoldHandlers` + `api … with scaffoldApi(of: …)` instead
+// `context … has scaffoldHandlers` + `api … has scaffoldApi(of: …)` instead
 // of the derived routes of `api … from …`.
 //
 // A scaffolded handler is the request door: `POST /shipments` runs
@@ -32,7 +32,7 @@ system LifecycleGuardScaffolded {
   subdomain Ops {
     permissions { manage }
 
-    context Warehouse with scaffoldHandlers {
+    context Warehouse has scaffoldHandlers {
       aggregate Shipment {
         reference: string
         quantity: int = 0
@@ -156,7 +156,7 @@ system LifecycleGuardScaffolded {
     expect(api.crates.getById(crate)).toThrow(404)
   }
 
-  api WarehouseApi with scaffoldApi(of: Ops)
+  api WarehouseApi has scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource warehouseState { for: Warehouse, kind: state, use: primary }
 

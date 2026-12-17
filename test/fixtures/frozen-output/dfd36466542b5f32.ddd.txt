@@ -4,7 +4,7 @@
 // the route sends.
 system IdResultAnswersObject {
   subdomain Shop {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Order {
         code: string
         create(code: string) { }
@@ -18,7 +18,7 @@ system IdResultAnswersObject {
     }
   }
 
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi has scaffoldApi(of: Shop) {
     route POST "/register" send Sales.Register
   }
   storage primary { type: postgres }

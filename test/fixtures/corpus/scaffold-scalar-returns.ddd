@@ -5,8 +5,8 @@
 // (RS-38), and money at the fixed four-place scale (RS-12).
 system ScaffoldScalarReturns {
   subdomain Shop {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         placedAt: datetime
         price: money
 
@@ -21,7 +21,7 @@ system ScaffoldScalarReturns {
     }
   }
 
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable d {

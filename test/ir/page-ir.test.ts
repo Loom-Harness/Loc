@@ -72,7 +72,7 @@ describe("page metamodel — IR shape", () => {
     expect(firstSystem(loom).uis.map((u) => u.name)).toEqual(["A", "B", "C"]);
   });
 
-  it("`with scaffold(subdomains: [...])` synthesises pages by AST time", async () => {
+  it("`has scaffold(subdomains: [...])` synthesises pages by AST time", async () => {
     // The `scaffold` macro splices Page AST nodes into the ui's
     // members at the IndexedContent phase; by the time we lower
     // to IR, every page is a regular PageIR with no special
@@ -81,8 +81,8 @@ describe("page metamodel — IR shape", () => {
     // the Phase 4 finalisation commit).
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context A { aggregate Order with crudish { x: int } } }
-        ui WebApp with scaffold(subdomains: [M]) {
+        subdomain M { context A { aggregate Order has crudish { x: int } } }
+        ui WebApp has scaffold(subdomains: [M]) {
         }
       }
     `);

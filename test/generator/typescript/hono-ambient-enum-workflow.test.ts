@@ -19,7 +19,7 @@ const SRC = `
 
   system Sys {
     subdomain Ops {
-      context Ops with scaffoldHandlers {
+      context Ops has scaffoldHandlers {
         aggregate Task {
           title: string
           priority: Priority
@@ -31,7 +31,7 @@ const SRC = `
         }
       }
     }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has scaffoldApi(of: Ops)
     storage primary { type: postgres }
     resource opsState { for: Ops, kind: state, use: primary }
     deployable api { platform: node

@@ -12,21 +12,22 @@ import { buildLoomModel } from "../../_helpers/index.js";
 
 const MODEL = (handlers: string) => `
 system Shop {
+  roles { agent clerk }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Org { name: string }
-      aggregate Order with tenantOwned, crudish {
+      aggregate Order is tenantOwned has crudish {
         code: string
         closed: bool = false
-        operation close() requires currentUser.role == "agent" when !closed { closed := true }
+        operation close() requires currentUser.role == agent when !closed { closed := true }
       }
-      policy { read Order requires currentUser.role == "clerk" }
+      policy { read Order requires currentUser.role == clerk }
       ${handlers}
     }
   }
-  api ShopApi with scaffoldApi(of: Sales) {
+  api ShopApi has scaffoldApi(of: Sales) {
     route POST "/orders/{id}/close_twice" -> Orders.CloseTwice
   }
   storage primary { type: postgres }

@@ -1,13 +1,14 @@
 
   system S {
+    roles { admin }
     user { id: guid  role: string  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain D {
-      context C with scaffoldHandlers {
-        aggregate Thing shape: document, with crudish, tenantOwned {
+      context C has scaffoldHandlers {
+        aggregate Thing is tenantOwned has crudish {
           label: string
         }
-        aggregate Note shape: document, with crudish, tenantOwned {
+        aggregate Note is tenantOwned has crudish {
           body: string
         }
         policy {
@@ -15,14 +16,14 @@
           deny on Note
         }
       }
-      context R with scaffoldHandlers {
-        aggregate Org with crudish { name: string  implements tenantRegistry }
-        policy { write Org requires currentUser.role == "admin" }
+      context R has scaffoldHandlers {
+        aggregate Org is tenantRegistry has crudish { name: string }
+        policy { write Org requires currentUser.role == admin }
       }
     }
-    api MainApi with scaffoldApi(of: D)
+    api MainApi has scaffoldApi(of: D)
     storage primary { type: postgres }
-    resource mainState { for: C, kind: state, use: primary }
+    resource mainState { for: C, kind: state, use: primary, shape: { Thing: document, Note: document } }
     resource regState { for: R, kind: state, use: primary }
     deployable api {
       platform: dotnet { persistence: dapper }

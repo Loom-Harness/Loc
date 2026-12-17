@@ -11,9 +11,9 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `
 system Demo {
-  subdomain S { context C with scaffoldHandlers {
+  subdomain S { context C has scaffoldHandlers {
     error Nope { resource: string }
-    aggregate Thing with crudish {
+    aggregate Thing has crudish {
       name: string
       operation probe(): string or Nope { return name }
       operation tag(): string {
@@ -23,7 +23,7 @@ system Demo {
       }
     }
   } }
-  api A with scaffoldApi(of: S) { httpStatus Nope -> 409 }
+  api A has scaffoldApi(of: S) { httpStatus Nope -> 409 }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: A }

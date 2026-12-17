@@ -1,6 +1,6 @@
 # Macro authoring API
 
-Macros are compile-time `with <name>(...)` clauses that splice
+Macros are compile-time `has <name>(...)` header items that splice
 declarations into the host AST before lowering.  Every shipped stdlib
 macro (see [`scaffold-macros.md`](scaffold-macros.md)) is written
 against this API; future project-local macros will use the same
@@ -55,7 +55,7 @@ The four host kinds:
 | `"api"` | `Api` | `Route[]` — `route <METHOD> <path> -> Context.Handler` / `send Context.Record` bindings, spliced into the api's `routes[]` (`scaffoldApi`, `scaffoldPagedApi`). |
 
 The expander rejects a macro applied at the wrong target with a
-validator error pointing at the `with` clause.
+validator error pointing at the `has` item.
 
 ## `params` — typed parameter declarations
 
@@ -149,8 +149,8 @@ carry `origin` metadata.  The full surface is `src/macros/api/`:
 | `requiresStmt(expr)` | `requires <expr>` — the in-body 403 authorization gate.  The ONLY surface a macro-emitted aggregate `create` / `destroy` has for one: neither carries a header `requires` clause.  Pair it with `callExpr(policyName, [])` for `requires <Policy>()`. |
 | `contextFilter(expr)` | A `filter <expr>` aggregate / context member. |
 | `contextStamp({ onCreate?, onUpdate? })` | One `stamp onCreate { … }` / `stamp onUpdate { … }` member per non-empty event. |
-| `implementsCapabilityRef(cap)` | A typed `implements <Cap>` member: the expander resolves the declared capability and splices its members in (at context scope, into every aggregate). |
-| `aggregate(name, members, opts?)` | A whole `aggregate` declaration for a `context`-target macro; `opts.with` lists its `with` entries (applied by the expander like hand-written ones). |
+| `applyCapability(cap)` | An `is <Cap>` capability application on the host (`unfold` prints it in the header): the expander resolves the declared capability and splices its members in (at context scope, into every aggregate). |
+| `aggregate(name, members, opts?)` | A whole `aggregate` declaration for a `context`-target macro; `opts.is` lists its `is` capabilities (applied by the expander like hand-written ones). |
 | `enumDecl(name, values)` | An `enum` declaration. |
 | `invariant(name, expr)` | An `invariant [<name>:] <expr>` aggregate member. |
 | `policyFn(name, params, body)` | A named policy function `policy <Name>(<params>): bool = <body>`. |
@@ -213,7 +213,7 @@ Write a **capability** when the feature is fields plus read/save-path hooks
 (`filter`, `stamp`) — it needs no TypeScript and stays a pure mixin.  Write a
 **macro** when it adds declarations or behaviour (operations, aggregates,
 events, policies, workflows, pages).  When a feature needs both, pair them
-(`with softDeletable, softDelete`).  The full table, and the one built-in that
+(`is softDeletable has softDelete`).  The full table, and the one built-in that
 combines both under a single name (`shareable`), is in
 [`capabilities.md`](capabilities.md#relationship-to-macros).
 
@@ -223,7 +223,7 @@ Macro expansion is **AST phase ②**, between parse and scope/link
 (see [`technical.md`](technical.md)).  Implications:
 
 - Macros see the **raw AST**, before name resolution or type
-  inference.  References inside a `with X(...)` arg are
+  inference.  References inside a `has X(...)` arg are
   resolved by the validator *before* expansion via the param
   kind (`ref`/`refList`), so `target` and `args` are already
   pointing at concrete AST nodes.
@@ -252,7 +252,7 @@ export default defineMacro({
 ```
 ```ddd
 context C {
-  aggregate Doc with noted { title: string }
+  aggregate Doc has noted { title: string }
   // unfolds to, beside Doc:
   aggregate DocNote { text: string }
 }
@@ -314,7 +314,7 @@ export default defineMacro({
 Usage:
 
 ```ddd
-aggregate Order with tagged {
+aggregate Order has tagged {
   total: int
 }
 ```
@@ -333,9 +333,9 @@ aggregate Order {
 - [`scaffold-macros.md`](scaffold-macros.md) — the stdlib macros
   this API ships.  Read those for examples of every helper in use.
 - [`capabilities.md`](capabilities.md) — the `filter` / `stamp` /
-  `implements` surface that `contextFilter` / `contextStamp` /
+  `is` surface that `contextFilter` / `contextStamp` /
   `implementsCapability` factories emit.
 - [`technical.md`](technical.md) — phase ② macro expansion in the
   compiler pipeline.
-- [`language.md`](language.md) — the `with <macro>(...)` clause
+- [`language.md`](language.md) — the `has <macro>(...)` header item
   surface (where macros are invoked).

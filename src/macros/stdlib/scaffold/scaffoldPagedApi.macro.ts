@@ -12,7 +12,7 @@ import {
  * (read-path-architecture.md, "The ergonomic default").  The transport twin of
  * `scaffoldPaged`:
  *
- *   api SalesApi with scaffoldPagedApi(of: InRegion) { }
+ *   api SalesApi has scaffoldPagedApi(of: InRegion) { }
  *
  *   ↓ SalesApi gains
  *
@@ -24,7 +24,7 @@ import {
  * method, path, and handler segment all derive from it (the aggregate +
  * context both come off its `of T` target and its container context), so the
  * route always resolves to the handler that macro emits — `scaffoldPaged` must
- * be applied to the read's context (`context X with scaffoldPaged(of: <read>)`)
+ * be applied to the read's context (`context X has scaffoldPaged(of: <read>)`)
  * to supply it.  The gate is the handler's (`scaffoldPaged(requires:)`). */
 export default defineMacro({
   name: "scaffoldPagedApi",

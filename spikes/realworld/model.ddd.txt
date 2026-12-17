@@ -77,7 +77,7 @@ system Conduit {
         }
       }
 
-      aggregate Article with auditable {
+      aggregate Article is auditable {
         slug: string managed
         title: string
         description: string
@@ -131,7 +131,7 @@ system Conduit {
       }
 
       // WIRE: RealWorld comment ids are integers; Loom ids are uuids.
-      aggregate Comment with auditable {
+      aggregate Comment is auditable {
         article: Article id
         author: Profile id
         body: string
@@ -476,7 +476,7 @@ system Conduit {
     auth: required
   }
 
-  ui ConduitWeb with scaffold(subdomains: [Social]) { }
+  ui ConduitWeb has scaffold(subdomains: [Social]) { }
   deployable web {
     platform: web
     targets: api

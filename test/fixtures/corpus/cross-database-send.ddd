@@ -7,8 +7,8 @@
 // returns the stored result instead of opening a second bill.
 system CrossDatabaseSend {
   subdomain Shop {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish {
         ref: string
         bill: Billing.Bill id unchecked
       }
@@ -31,8 +31,8 @@ system CrossDatabaseSend {
         }
       }
     }
-    context Billing with scaffoldHandlers {
-      aggregate Bill with crudish {
+    context Billing has scaffoldHandlers {
+      aggregate Bill has crudish {
         ref: string
         amt: int
       }
@@ -44,7 +44,7 @@ system CrossDatabaseSend {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage main { type: postgres }
   storage ledger { type: postgres }
   resource salesState { for: Sales, kind: state, use: main }

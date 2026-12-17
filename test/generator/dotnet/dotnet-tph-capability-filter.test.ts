@@ -127,8 +127,8 @@ describe(".NET TPH × capability filter", () => {
       system Acme {
         subdomain Registry {
           context Fleet {
-            abstract aggregate Vehicle with softDeletable { name: string }
-            aggregate Car extends Vehicle with crudish { doors: int }
+            abstract aggregate Vehicle is softDeletable { name: string }
+            aggregate Car extends Vehicle has crudish { doors: int }
           }
         }
         storage primary { type: postgres }
@@ -156,8 +156,8 @@ describe(".NET TPH × capability filter", () => {
         subdomain Registry {
           context Fleet {
             abstract aggregate Vehicle { name: string }
-            aggregate Car extends Vehicle with softDeletable, crudish { doors: int }
-            aggregate Truck extends Vehicle with crudish { payloadKg: int }
+            aggregate Car extends Vehicle is softDeletable has crudish { doors: int }
+            aggregate Truck extends Vehicle has crudish { payloadKg: int }
             criterion WithDeleted of Car = this.doors >= 0
             workflow Sweep {
               create(x: int) {
@@ -233,8 +233,8 @@ describe(".NET TPH × capability filter", () => {
         subdomain Registry {
           context Accounts { aggregate Org { title: string } }
           context Fleet {
-            abstract aggregate Vehicle with tenantOwned { name: string }
-            aggregate Car extends Vehicle with tenantOwned { doors: int }
+            abstract aggregate Vehicle is tenantOwned { name: string }
+            aggregate Car extends Vehicle is tenantOwned { doors: int }
             aggregate Truck extends Vehicle { payloadKg: int }
             criterion TrucksAnyTenant of Truck = this.payloadKg > 0
             workflow Sweep {

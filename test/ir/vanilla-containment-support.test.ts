@@ -41,7 +41,7 @@ function sys(
   platform: string,
   opts: { contains: boolean; shape?: string; mutates?: boolean; nested?: boolean },
 ): string {
-  const shapeMod = opts.shape ? ` shape(${opts.shape})` : "";
+  const layout = opts.shape ? `, shape: { Order: ${opts.shape} }` : "";
   const op = opts.mutates
     ? `
         operation addItem(sku: string, qty: int) { items += Item { sku: sku, qty: qty } }`
@@ -57,15 +57,15 @@ function sys(
   return `
 system Shop {
   subdomain Sales {
-    context Shop with scaffoldHandlers {
-      aggregate Order${shapeMod} {
+    context Shop has scaffoldHandlers {
+      aggregate Order {
         code: string${body}
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg${layout} }
   deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
 }
 `;

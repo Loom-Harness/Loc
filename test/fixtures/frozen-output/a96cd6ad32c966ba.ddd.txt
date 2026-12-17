@@ -1,7 +1,7 @@
 
 system RealtimeNgShop {
   subdomain Shipping {
-  context Fulfillment with scaffoldHandlers {
+  context Fulfillment has scaffoldHandlers {
     aggregate Order { customerId: string  status: string  total: int }
 
     event OrderPlaced { order: Order id, at: datetime }
@@ -13,7 +13,7 @@ system RealtimeNgShop {
     }
   }
   }
-  api FulfillmentApi with scaffoldApi(of: Shipping)
+  api FulfillmentApi has scaffoldApi(of: Shipping)
   ui WebApp {
     framework: angular
     api Fulfillment: FulfillmentApi

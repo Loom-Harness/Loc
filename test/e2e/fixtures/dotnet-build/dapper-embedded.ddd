@@ -7,13 +7,13 @@
 // Build under `dotnet build /warnaserror`.
 
 system DapperEmbedded {
-  api CartsApi with scaffoldApi(of: Sales)
+  api CartsApi has scaffoldApi(of: Sales)
 
   subdomain Sales {
-    context Carts with scaffoldHandlers {
+    context Carts has scaffoldHandlers {
       enum LineKind { Physical, Digital }
 
-      aggregate Cart shape: embedded with crudish {
+      aggregate Cart has crudish {
         customer: string
         total:    Money
         note:     string?
@@ -39,7 +39,7 @@ system DapperEmbedded {
 
   storage pg { type: postgres }
 
-  resource cartsState { for: Carts, kind: state, use: pg }
+  resource cartsState { for: Carts, kind: state, use: pg, shape: { Cart: embedded } }
 
   deployable api {
     platform: dotnet { persistence: dapper }

@@ -10,8 +10,8 @@
 // journal key the generated SQL was correct and simply never executed.
 system ShopJournal {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Catalog has scaffoldHandlers {
+      aggregate Product has crudish {
         name: string
         price: money
         notes: string?
@@ -19,15 +19,15 @@ system ShopJournal {
     }
   }
   subdomain Billing {
-    context Billing with scaffoldHandlers {
-      aggregate Invoice with crudish {
+    context Billing has scaffoldHandlers {
+      aggregate Invoice has crudish {
         ref: string
         total: int provenanced
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
-  api BillingApi with scaffoldApi(of: Billing)
+  api CatalogApi has scaffoldApi(of: Catalog)
+  api BillingApi has scaffoldApi(of: Billing)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }

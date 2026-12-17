@@ -30,7 +30,7 @@ import { parseString } from "../../_helpers/parse.js";
  *  attributable to the splice. */
 const pageWith = (body: string) => `system S {
   subdomain Sub { context C {
-    aggregate Task with crudish { title: string }
+    aggregate Task has crudish { title: string }
   } }
   ui WebApp {
     page Board {
@@ -77,7 +77,7 @@ describe("F4 — a broken parse is not spoken over", () => {
     // when one of them is a consequence of the other and the tree is a guess.
     const { diagnostics } = await parseString(`system S {
       subdomain Sub { context C {
-        aggregate Task with crudish { title: string = = }
+        aggregate Task has crudish { title: string = = }
       } }
       ui WebApp {
         page Board { route: "/board"  body: Stack { Fooo { "x" } } }
@@ -237,9 +237,9 @@ describe("F10 — no ComputedScopes warning on an unresolved reference", () => {
       file,
       `system S {
          subdomain Sub { context C {
-           aggregate Task with crudish { title: str }
+           aggregate Task has crudish { title: str }
          } }
-         ui WebApp with scaffold(subdomains: [Sub]) { }
+         ui WebApp has scaffold(subdomains: [Sub]) { }
          storage pg { type: postgres }
          resource st { for: C, kind: state, use: pg }
          deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none

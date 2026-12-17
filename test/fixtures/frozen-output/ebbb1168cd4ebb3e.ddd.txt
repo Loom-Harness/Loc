@@ -1,17 +1,17 @@
 
       system Demo {
         subdomain M {
-          context C with scaffoldHandlers {
+          context C has scaffoldHandlers {
             aggregate Customer { name: string  derived display: string = name }
-            aggregate Product with crudish { sku: string  derived display: string = sku }
-            aggregate Order with crudish {
+            aggregate Product has crudish { sku: string  derived display: string = sku }
+            aggregate Order has crudish {
               customerId: Customer id
               productId: Product id
               derived display: string = "ord"
             }
           }
         }
-        api DemoApi with scaffoldApi(of: M)
+        api DemoApi has scaffoldApi(of: M)
         ui DemoUi {
           page NewOrder {
             route: "/orders/new"

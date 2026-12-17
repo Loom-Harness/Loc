@@ -7,6 +7,7 @@ import {
   readArgString,
 } from "../../macros/api/_read.js";
 import { BUILTIN_PACK_LATEST } from "../../util/builtin-formats.js";
+import { renderHeader, wordedCalls } from "../decl-header.js";
 import type {
   ActionDecl,
   Aggregate,
@@ -40,6 +41,7 @@ import type {
   Property,
   Repository,
   Requirement,
+  RolesBlock,
   Solution,
   StateBlock,
   Statement,
@@ -301,6 +303,8 @@ export function printStructural(node: AstNode): string {
       return frameClauseText(node as import("../generated/ast.js").FrameClause);
     case "PermissionsBlock":
       return printPermissionsBlock(node as PermissionsBlock);
+    case "RolesBlock":
+      return printRolesBlock(node as RolesBlock);
     case "UiApiParam":
       return printUiApiParam(node as UiApiParam);
     case "UiChannelParam":
@@ -358,6 +362,12 @@ function printPermissionsBlock(node: PermissionsBlock): string {
     return `${d.name} implies ${targets}`;
   };
   return `permissions {\n${indent(node.decls.map(printDecl).join(", "))}\n}`;
+}
+
+function printRolesBlock(node: RolesBlock): string {
+  const printDecl = (d: (typeof node.decls)[number]): string =>
+    d.grants.length === 0 ? d.name : `${d.name} grants [${d.grants.join(", ")}]`;
+  return commaBlock("roles", () => node.decls.map(printDecl));
 }
 
 function printThemeBlock(node: ThemeBlock): string {
@@ -457,7 +467,15 @@ function printDataSource(node: import("../generated/ast.js").Resource): string {
   if (node.ttl) items.push(`ttl: ${node.ttl}`);
   if (node.isolationLevel) items.push(`isolationLevel: ${node.isolationLevel}`);
   if (node.readonly) items.push(`readonly: true`);
-  if (node.shape) items.push(`shape: ${node.shape}`);
+  if (node.legacyShape) items.push(`shape: ${node.legacyShape}`);
+  if (node.shapes.length > 0) {
+    items.push(`shape: { ${node.shapes.map((e) => `${e.aggregate}: ${e.shape}`).join(", ")} }`);
+  }
+  if (node.layouts.length > 0) {
+    items.push(
+      `inheritanceUsing: { ${node.layouts.map((e) => `${e.aggregate}: ${e.layout}`).join(", ")} }`,
+    );
+  }
   if (node.indexes.length > 0) {
     // `Entity.col` for a single column, `Entity.(a, b)` for a composite —
     // mirrors the `IndexSpec` grammar (explicit entity qualification).
@@ -490,7 +508,7 @@ function printApi(node: Api): string {
   // `from <Subdomain>` still parses (the validator refuses it with
   // `loom.api-from-removed`), so a source that carries it prints back unchanged.
   const from = node.source ? ` from ${node.source.$refText}` : "";
-  const head = `api ${node.name}${printWithClause(node.withClause)}${from}`;
+  const head = `api ${node.name}${printHeader(node.header)}${from}`;
   const items: string[] = [];
   if (node.urlStyle) items.push(`urlStyle: ${node.urlStyle}`);
   for (const s of node.statuses ?? []) items.push(`httpStatus ${s.error} -> ${s.code}`);
@@ -574,7 +592,7 @@ function printTestE2E(node: TestE2E): string {
 // ---------------------------------------------------------------------------
 
 function printUi(node: Ui): string {
-  return declBlock(`ui ${node.name}${printWithClause(node.withClause)}`, () => [
+  return declBlock(`ui ${node.name}${printHeader(node.header)}`, () => [
     // `framework:` is a direct property of the `ui` node, not a member, so the
     // members-only walk below dropped it — a printed ui silently lost its
     // framework and reverted to the default on re-parse (so the LSP
@@ -722,11 +740,14 @@ function printMenuLink(node: MenuLink): string {
 // ---------------------------------------------------------------------------
 
 function printBoundedContext(node: BoundedContext): string {
-  return declBlock(`context ${node.name}${printWithClause(node.withClause)}`, () =>
-    // a synthesized repository (no source text) is not part of the written model
-    node.members
-      .filter((m) => !(m.$type === "Repository" && !m.$cstNode))
-      .map((m) => printContextMember(m)),
+  return declBlock(
+    `context ${node.name}${printHeader(node.header, appliedCapabilities(node))}`,
+    () =>
+      // a synthesized repository (no source text) is not part of the written model
+      node.members
+        .filter((m) => !(m.$type === "Repository" && !m.$cstNode))
+        .filter((m) => !isAppliedCapability(m))
+        .map((m) => printContextMember(m)),
   );
 }
 
@@ -832,15 +853,17 @@ function printAggregate(node: Aggregate): string {
   // Header modifiers in grammar order (ddd.langium `Aggregate`, M-T5.17
   // + the sort-by-meaning amendment):
   //   [abstract] aggregate <name> [extends <Base>]
-  //   [persistedAs: …] [shape: …] [inheritanceUsing: …] [crossTenant] [with …]
+  //   [persistedAs: …] [crossTenant] [audited] [with …]
   const abstract = node.isAbstract ? "abstract " : "";
   const ext = node.superType ? ` extends ${node.superType.$refText}` : "";
   // Enum-axis modifiers emit the canonical colon form (M-T5.17 finding #1),
   // matching every other enum-value pick in Loom (`type:`, `kind:`, `platform:`).
   const persistedAs = node.persistedAs ? ` persistedAs: ${node.persistedAs}` : "";
-  const shape = node.shape ? ` shape: ${node.shape}` : "";
-  const inheritanceUsing = node.inheritanceUsing
-    ? ` inheritanceUsing: ${node.inheritanceUsing}`
+  // The removed `shape:` / `inheritanceUsing:` header spellings still print, so
+  // a printed source keeps the error the validator raises on them.
+  const shape = node.legacyShape ? ` shape: ${node.legacyShape}` : "";
+  const inheritanceUsing = node.legacyInheritanceUsing
+    ? ` inheritanceUsing: ${node.legacyInheritanceUsing}`
     : "";
   // `crossTenant` (multi-tenancy) is a realization modifier, so it
   // prints in the header region beside the enum axes rather than in the prefix
@@ -851,15 +874,39 @@ function printAggregate(node: Aggregate): string {
   // same category as `crossTenant` (participation in a compiler-owned facility).
   const audited = node.audited ? " audited" : "";
   return declBlock(
-    `${abstract}aggregate ${node.name}${ext}${persistedAs}${shape}${inheritanceUsing}${crossTenant}${audited}${printWithClause(node.withClause)}`,
-    () => node.members.map(printStructural),
+    `${abstract}aggregate ${node.name}${ext}${persistedAs}${shape}${inheritanceUsing}${crossTenant}${audited}${printHeader(node.header, appliedCapabilities(node))}`,
+    () => node.members.filter((m) => !isAppliedCapability(m)).map(printStructural),
   );
 }
 
-function printWithClause(wc: import("../generated/ast.js").WithClause | undefined): string {
-  if (!wc || (wc.calls ?? []).length === 0) return "";
-  const parts = (wc.calls ?? []).map((c) => printMacroCall(c));
-  return ` with ${parts.join(", ")}`;
+/** The canonical header: one `is` list, then one `has` list, each word once,
+ *  items in source order.  The removed `with` words print last, as written. */
+/** A capability a macro applied to its host: an `ImplementsDecl` member with no
+ *  source text (one the author wrote is the removed `implements` and prints as
+ *  written). */
+function isAppliedCapability(m: { $type: string; $cstNode?: unknown }): boolean {
+  return m.$type === "ImplementsDecl" && !m.$cstNode;
+}
+
+function appliedCapabilities(host: {
+  members: readonly { $type: string; $cstNode?: unknown }[];
+}): string[] {
+  return host.members.flatMap((m) =>
+    isAppliedCapability(m) && "cap" in m && typeof m.cap === "string" && m.cap ? [m.cap] : [],
+  );
+}
+
+function printHeader(
+  header: import("../generated/ast.js").DeclHeader | undefined,
+  appliedCaps: readonly string[] = [],
+): string {
+  const items = [
+    ...wordedCalls(header).map((i) => ({ word: i.word, text: printMacroCall(i.call) })),
+    // A capability a macro applied to its host reads as one more `is` item,
+    // applied after the written ones.
+    ...appliedCaps.map((text) => ({ word: "is" as const, text })),
+  ];
+  return items.length === 0 ? "" : ` ${renderHeader(items)}`;
 }
 
 function printMacroCall(c: import("../generated/ast.js").MacroCall): string {
@@ -895,8 +942,9 @@ function printEntityPart(node: EntityPart): string {
 
 function printEventDecl(node: EventDecl): string {
   const across = node.crossTenant ? " crossTenant" : "";
-  return commaBlock(`${publishedPrefix(node)}event ${node.name}${across}`, () =>
-    node.fields.map(printProperty),
+  return commaBlock(
+    `${publishedPrefix(node)}event ${node.name}${across}${printHeader(node.header)}`,
+    () => node.fields.map(printProperty),
   );
 }
 

@@ -25,8 +25,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYSTEM = (platform: string, extra = "") => `
 system MergePatch {
   subdomain Work {
-    context Desk with scaffoldHandlers {
-      aggregate Memo with crudish {
+    context Desk has scaffoldHandlers {
+      aggregate Memo has crudish {
         title: string
         note: string?
         pages: int
@@ -37,7 +37,7 @@ system MergePatch {
       }
     }
   }
-  api DeskApi with scaffoldApi(of: Work)
+  api DeskApi has scaffoldApi(of: Work)
   storage primary { type: postgres }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {
@@ -90,7 +90,7 @@ describe("merge-patch update — the shared predicate", () => {
   it("refuses an `update` whose body does more than assign its own parameters", async () => {
     const model = await buildLoomModel(
       SYSTEM("node").replace(
-        "aggregate Memo with crudish {",
+        "aggregate Memo has crudish {",
         "aggregate Memo {\n        operation update(pages: int) { pages := pages + 1 }",
       ),
     );

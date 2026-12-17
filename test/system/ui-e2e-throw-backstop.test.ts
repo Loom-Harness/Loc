@@ -28,7 +28,7 @@ const src = (assertion: string): string => `
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: string
         status: string
         invariant customerId.length > 0
@@ -37,7 +37,7 @@ system Shop {
     }
   }
 
-  ui WebApp with scaffold(subdomains: [Sales]) { }
+  ui WebApp has scaffold(subdomains: [Sales]) { }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
 
@@ -76,7 +76,7 @@ describe("ui e2e renderer — a dropped toThrow status is a loud failure, not a 
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: string
         status: string
         derived display: string = customerId

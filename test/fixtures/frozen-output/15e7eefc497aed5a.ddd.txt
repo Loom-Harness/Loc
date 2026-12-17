@@ -1,6 +1,6 @@
 
 system Shop {
-  subdomain Sales { context Orders with scaffoldHandlers {
+  subdomain Sales { context Orders has scaffoldHandlers {
     aggregate Product {
       label: string
       default: int
@@ -15,10 +15,10 @@ system Shop {
       select class = p.class, default = count()
     }
   } }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  ui App with scaffold(subdomains: [Sales]) {
+  ui App has scaffold(subdomains: [Sales]) {
     api Shop: ShopApi
     page Sorted { route: "/sorted"
       state { sortKey: string = ""  sortDir: string = "asc"  q: string = "" }

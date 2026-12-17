@@ -14,7 +14,7 @@ system ServerDefaultsScaffolded {
   user { id: string  role: string }
 
   subdomain Desk {
-    context Support with scaffoldHandlers {
+    context Support has scaffoldHandlers {
       aggregate Ticket {
         title: string
         openedAt: datetime = now()
@@ -40,7 +40,7 @@ system ServerDefaultsScaffolded {
     expect(api.tickets.all().total).toBe(2)
   }
 
-  api DeskApi with scaffoldApi(of: Desk)
+  api DeskApi has scaffoldApi(of: Desk)
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
 

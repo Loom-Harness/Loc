@@ -48,7 +48,7 @@ export function apiResourceBindings(deployable: DeployableIR, sys: SystemIR): Ap
 
 /** The contexts a binding's client may expose operations for.
  *
- *  The api's subdomain is NOT the answer.  `api A with scaffoldApi(of: D)` names a subdomain,
+ *  The api's subdomain is NOT the answer.  `api A has scaffoldApi(of: D)` names a subdomain,
  *  but the deployable that `serves:` it mounts routes only for the contexts IT
  *  hosts — so taking every context of the subdomain emits client functions for
  *  operations the callee does not answer, which compile clean and 404 at

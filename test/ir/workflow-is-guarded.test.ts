@@ -10,10 +10,11 @@ import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
 
 const model = (body: string) => `
   system S {
+    roles { admin }
     user { id: string  role: string }
     subdomain D {
       context C {
-        aggregate Job with crudish { title: string  operation touch() { title := title } }
+        aggregate Job has crudish { title: string  operation touch() { title := title } }
         workflow W {
           create(job: Job id) {
             ${body}
@@ -40,14 +41,14 @@ async function guarded(body: string): Promise<boolean> {
 describe("workflowIsGuarded", () => {
   it("sees a top-level requires", async () => {
     expect(
-      await guarded(`requires currentUser.role == "admin"\n let j = Jobs.get(job)\n j.touch()`),
+      await guarded(`requires currentUser.role == admin\n let j = Jobs.get(job)\n j.touch()`),
     ).toBe(true);
   });
 
   it("sees a requires inside an `if let` branch", async () => {
     expect(
       await guarded(
-        `if let j = Jobs.find(job) {\n requires currentUser.role == "admin"\n j.touch()\n }`,
+        `if let j = Jobs.find(job) {\n requires currentUser.role == admin\n j.touch()\n }`,
       ),
     ).toBe(true);
   });

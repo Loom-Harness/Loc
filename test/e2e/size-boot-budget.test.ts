@@ -47,10 +47,10 @@ const ENABLED = process.env.LOOM_SIZE_BOOT === "1" || SHARD !== undefined;
 
 const DOMAIN = `
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum Status { Open, Closed }
-      aggregate Customer with crudish { name: string  email: string  derived display: string = name }
-      aggregate Order with crudish {
+      aggregate Customer has crudish { name: string  email: string  derived display: string = name }
+      aggregate Order has crudish {
         code: string
         customer: Customer id
         status: Status
@@ -59,13 +59,13 @@ const DOMAIN = `
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }`;
 
 const frontendSystem = (framework: string, pack: string): string => `
 system Budget {${DOMAIN}
-  ui Web with scaffold(aggregates: [Customer, Order]) {
+  ui Web has scaffold(aggregates: [Customer, Order]) {
     framework: ${framework}
     api Sales: SalesApi
   }

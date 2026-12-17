@@ -11,15 +11,15 @@
 //         second compare is `comparison-overlap` under --strict.
 system LintResidue {
   subdomain Ops {
-    context Ops with scaffoldHandlers {
+    context Ops has scaffoldHandlers {
       enum WoStatus { Draft, Scheduled, Completed }
-      aggregate Tech with crudish { name: string }
-      aggregate Job with crudish {
+      aggregate Tech has crudish { name: string }
+      aggregate Job has crudish {
         title: string
         note: string
         operation mark(n: string) { note := n }
       }
-      aggregate WorkOrder with crudish {
+      aggregate WorkOrder has crudish {
         code: string
         status: WoStatus = Draft
         operation schedule() when status == Draft { status := Scheduled }
@@ -42,7 +42,7 @@ system LintResidue {
       }
     }
   }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has scaffoldApi(of: Ops)
   storage pg { type: postgres }
   resource opsState { for: Ops, kind: state, use: pg }
   deployable api {

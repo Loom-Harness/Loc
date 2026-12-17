@@ -26,8 +26,8 @@ import { parseString } from "../../_helpers/parse.js";
 
 const ORDERS = `subdomain Sales {
   context Orders {
-    policy IsAdmin(): bool = currentUser.role == "admin"
-    aggregate Order with crudish { n: int }
+    policy IsAdmin(): bool = currentUser.role == admin
+    aggregate Order has crudish { n: int }
   }
 }
 `;
@@ -37,6 +37,7 @@ const ORDERS = `subdomain Sales {
 const main = (members: string, root = "") => `import "./orders.ddd"
 ${root}
 system Shop {
+  roles { admin root }
   user { id: string  role: string }
   subdomain Ops {
     context Fulfilment {
@@ -137,7 +138,7 @@ describe("loom.policy-out-of-scope — a policy declared in another file", () =>
   it("is silent when the calling context declares its own policy of that name", async () => {
     const errors = await errorsOf(
       main(
-        `policy IsAdmin(): bool = currentUser.role == "root"\n      ${shipment(
+        `policy IsAdmin(): bool = currentUser.role == root\n      ${shipment(
           `secret: string mask unless IsAdmin\n        operation go() requires adminish() && IsAdmin() { label := "x" }`,
         )}`,
         `function adminish(): bool = IsAdmin()`,
@@ -151,10 +152,11 @@ describe("loom.policy-out-of-scope — the same-file controls", () => {
   const twoContexts = (gate: string, root = "") => `
     ${root}
     system Shop {
+      roles { admin }
       user { id: string  role: string }
       subdomain Sales {
         context Orders {
-          policy IsAdmin(): bool = currentUser.role == "admin"
+          policy IsAdmin(): bool = currentUser.role == admin
           aggregate Order { n: int  operation bump() requires ${gate} { n := n + 1 } }
         }
         context Billing {

@@ -16,6 +16,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 function source(body: string, opts: { user?: boolean } = {}) {
   return `
 system S {
+  roles { admin }
   ${opts.user ? "user { id: guid  role: string }" : ""}
   subdomain D { context Ops {
     aggregate Order { ref: string }
@@ -73,7 +74,7 @@ describe("stateless reactions — field-less workflow with only `on` handlers", 
 
   it("a header `requires` is refused", async () => {
     const { diags } = await check(
-      `workflow Ship requires currentUser.role == "admin" { on(e: OrderPaid) { let o = Order.create(ref: "x") } }`,
+      `workflow Ship requires currentUser.role == admin { on(e: OrderPaid) { let o = Order.create(ref: "x") } }`,
       { user: true },
     );
     const d = errs(diags).find((x) => x.code === "loom.workflow-gate-not-current-user");

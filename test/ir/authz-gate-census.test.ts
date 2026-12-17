@@ -733,19 +733,20 @@ describe("authz gate census — every emitted gate has a refused caller or a pin
 
 const MUT_SOURCE = `
 system Mut {
+  roles { agent }
   user { id: string  role: string }
   subdomain Core {
-    context Ops with scaffoldHandlers {
-      aggregate Widget with crudish {
+    context Ops has scaffoldHandlers {
+      aggregate Widget has crudish {
         name: string
         operation rename(to: string) {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           name := to
         }
       }
     }
   }
-  api OpsApi with scaffoldApi(of: Core)
+  api OpsApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource widgetState { for: Ops, kind: state, use: primary }
   deployable d {
@@ -861,13 +862,14 @@ describe("authz gate census — mutation proof", () => {
 // read-seam filter — not only when it spells a `requires` itself.
 const MUT_HANDLER_SOURCE = `
 system MutHandler {
+  roles { agent }
   user { id: string  role: string }
   subdomain Core {
-    context Ops with scaffoldHandlers {
-      aggregate Widget with crudish { name: string }
-      aggregate Gadget with crudish { name: string }
+    context Ops has scaffoldHandlers {
+      aggregate Widget has crudish { name: string }
+      aggregate Gadget has crudish { name: string }
       criterion ByName(name: string) of Widget = this.name == name
-      policy { read Widget requires currentUser.role == "agent" }
+      policy { read Widget requires currentUser.role == agent }
       queryHandler GetWidget(name: string): Widget {
         if let w = Widget.find(ByName(name)) { return w } else { notFound }
       }
@@ -877,7 +879,7 @@ system MutHandler {
       }
     }
   }
-  api OpsApi with scaffoldApi(of: Core) {
+  api OpsApi has scaffoldApi(of: Core) {
     route GET "/widgets/by_name/{name}" -> Ops.GetWidget
     route GET "/gadgets/one/{gadgetId}" -> Ops.GetGadget
   }

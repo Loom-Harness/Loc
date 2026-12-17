@@ -5,7 +5,7 @@
 // client-side routing.
 system PyFullstack {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Order {
         name: string
         derived display: string = name
@@ -13,9 +13,9 @@ system PyFullstack {
     }
   }
 
-  ui WebApp with scaffold(subdomains: [Sales]) { }
+  ui WebApp has scaffold(subdomains: [Sales]) { }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
 
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }

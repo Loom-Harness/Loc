@@ -16,35 +16,35 @@
 // The header is a request fact the `test e2e` vocabulary cannot set, so the
 // runtime half is the booted `accessRecord` case of the node `tenancy-org-context` leg of tenancy-e2e.
 system AccessRecords {
+  roles { support admin }
   user { id: guid  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Books with scaffoldHandlers {
-      aggregate Account with tenantOwned, crudish {
+    context Books has scaffoldHandlers {
+      aggregate Account is tenantOwned has crudish {
         label: string
       }
       // Populated out of band: the switch gate writes it, no request creates one.
-      aggregate AccessRecord with tenantOwned, accessRecord { }
-      aggregate Org with crudish {
+      aggregate AccessRecord is tenantOwned, accessRecord { }
+      aggregate Org is tenantRegistry has crudish {
         name: string
-        implements tenantRegistry
       }
 
 
       policy {
         // Support reads every org's registry row, so may switch into any org.
-        allow crossTenant on Org when currentUser.role == "support"
+        allow crossTenant on Org when currentUser.role == support
         // The records are read by the org's admins and by support.
-        read AccessRecord requires currentUser.role == "admin" || currentUser.role == "support"
+        read AccessRecord requires currentUser.role == admin || currentUser.role == support
         // Who may found a tenant: the registry's create is the root-org create.
-        write Org requires currentUser.role == "admin"
+        write Org requires currentUser.role == admin
       }
     }
   }
 
-  api BooksApi with scaffoldApi(of: Core)
+  api BooksApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {

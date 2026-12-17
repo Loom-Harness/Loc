@@ -604,7 +604,7 @@ inside a payload.
   bind to an author-declared `create(…)` signature only, in its
   parameter order; trailing parameters may be left out when they are
   optional or defaulted.  With no declared signature (none, the one
-  `with crudish` synthesizes, an event-sourced create) name each
+  `has crudish` synthesizes, an event-sourced create) name each
   argument.  Positions with no signature, more positions than
   parameters, positional and named arguments mixed, a name that is not
   an input, or a name given twice is `loom.create-args`.
@@ -852,7 +852,7 @@ the failed reaction leaves **no effects** of its own, and the backend logs one
 `reactor_failed` line (`handler`, `event_type`, `event_id`, `error`):
 
 ```ddd
-aggregate Ticket with crudish {
+aggregate Ticket has crudish {
   email: string
   status: string
   operation resolve() {

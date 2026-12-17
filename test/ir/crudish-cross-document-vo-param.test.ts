@@ -68,7 +68,7 @@ describe("crudish update params resolve cross-document shared-kernel types", () 
         import "./shared.ddd"
         system Demo {
           subdomain Sales { context Orders {
-            aggregate Order with crudish {
+            aggregate Order has crudish {
               reference: string
               price: Cost
               priority: Priority = Normal

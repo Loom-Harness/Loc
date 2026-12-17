@@ -1,4 +1,4 @@
-// `tenantMembership` — what `with tenantOwned, tenantMembership(profileReaders: P)`
+// `tenantMembership` — what `is tenantOwned has tenantMembership(profileReaders: P)`
 // on aggregate H unfolds to.  H is one person's membership of one tenant: the
 // same user holds a row in each tenant they belong to, so "erase this user"
 // is a fan-out across tenants.
@@ -35,6 +35,7 @@
 // `unfold` ejects them as editable source.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { headerCalls } from "../../../language/decl-header.js";
 import { plural } from "../../../util/naming.js";
 import { membershipFeedHandlerName } from "../../../util/principal.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
@@ -103,7 +104,7 @@ const userType = (t: TypeRef | undefined, optional = false): TypeRef => {
  *  user's membership count, and a bound rather than "all rows". */
 const FAN_OUT_LIMIT = 1000;
 
-/** `aggregate H with tenantOwned, tenantMembership(profileReaders: P)`:
+/** `aggregate H is tenantOwned has tenantMembership(profileReaders: P)`:
  *  emits the membership surface.  A marker: H keeps the `tenantMembership`
  *  tag.  Refused without a `tenancy by`, without `tenantOwned` on H, and
  *  without `profileReaders`. */
@@ -129,7 +130,7 @@ export default defineMacro({
         diagMessage("loom.tenant-membership-no-tenancy", { name: host.name }),
         "loom.tenant-membership-no-tenancy",
       );
-    if (!host.withClause?.calls.some((c) => c.name === "tenantOwned"))
+    if (!headerCalls(host.header).some((c) => c.name === "tenantOwned"))
       return refuse(
         diagMessage("loom.tenant-membership-not-tenant-owned", { name: host.name }),
         "loom.tenant-membership-not-tenant-owned",

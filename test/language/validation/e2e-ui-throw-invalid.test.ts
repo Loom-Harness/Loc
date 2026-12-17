@@ -32,7 +32,7 @@ const system = (target: string, body: string): string => `
   system S {
     subdomain D {
       context C {
-        aggregate Technician with crudish {
+        aggregate Technician has crudish {
           name: string
           skill: string
           invariant name.length > 0
@@ -41,7 +41,7 @@ const system = (target: string, body: string): string => `
       }
     }
 
-    ui WebApp with scaffold(subdomains: [D]) { }
+    ui WebApp has scaffold(subdomains: [D]) { }
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
 
@@ -62,7 +62,7 @@ const fullstack = (body: string): string => `
   system S {
     subdomain D {
       context C {
-        aggregate Technician with crudish {
+        aggregate Technician has crudish {
           name: string
           skill: string
           invariant name.length > 0
@@ -71,7 +71,7 @@ const fullstack = (body: string): string => `
       }
     }
 
-    ui WebApp with scaffold(subdomains: [D]) { }
+    ui WebApp has scaffold(subdomains: [D]) { }
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
 

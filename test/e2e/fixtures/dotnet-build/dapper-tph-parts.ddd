@@ -10,22 +10,22 @@
 // wiring against the table-less concrete are the type-sensitive parts.
 
 system DapperTphParts {
-  api RegistryApi with scaffoldApi(of: Registry)
+  api RegistryApi has scaffoldApi(of: Registry)
 
   subdomain Registry {
-    context Parties with scaffoldHandlers {
+    context Parties has scaffoldHandlers {
       enum NoteKind { Internal, Public }
 
-      aggregate Tag with crudish {
+      aggregate Tag has crudish {
         label: string
       }
 
-      abstract aggregate Party inheritanceUsing: sharedTable {
+      abstract aggregate Party {
         name:  string
         email: string
       }
 
-      aggregate Customer extends Party with crudish {
+      aggregate Customer extends Party has crudish {
         creditLimit: int
         // nested entity parts (incl. a part-in-part) hanging off the shared base row
         contains notes: Note[]
@@ -43,7 +43,7 @@ system DapperTphParts {
         entity Profile { bio: string }
       }
 
-      aggregate Vendor extends Party with crudish {
+      aggregate Vendor extends Party has crudish {
         rating: int
       }
 
@@ -52,7 +52,7 @@ system DapperTphParts {
 
   storage pg { type: postgres }
 
-  resource partiesState { for: Parties, kind: state, use: pg }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 
   deployable api {
     platform: dotnet { persistence: dapper }

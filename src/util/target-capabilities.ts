@@ -149,10 +149,10 @@ export type BackendConstruct =
    *  body re-checks the row's write scope before the write and rolls back on
    *  a miss (`ir/util/write-scope-guards.ts`). */
   | "effect:mutate-held-row@command-body"
-  /** `with tenantOwned` on a `persistedAs: eventLog` aggregate — a stream
+  /** `is tenantOwned` on a `persistedAs: eventLog` aggregate — a stream
    *  that carries its tenant as stored-event metadata (`stream-tenancy.ts`). */
   | "capability:tenantOwned@event-sourced"
-  /** `with shareable` on a state aggregate — the share aggregate it unfolds to
+  /** `has shareable` on a state aggregate — the share aggregate it unfolds to
    *  and the row rules that open the row to its grantees (D-SHARING). */
   | "capability:shareable@aggregate"
   /** `resource r { kind: cache, … }` — the by-id read cache, with its `ttl`

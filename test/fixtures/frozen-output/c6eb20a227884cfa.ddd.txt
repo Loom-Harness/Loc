@@ -22,29 +22,29 @@
 // layouts.  Keep it that way.
 system Parties {
   subdomain Registry {
-    context Parties with scaffoldHandlers, scaffoldGet(of: ByEmail) {
+    context Parties has scaffoldHandlers, scaffoldGet(of: ByEmail) {
       valueObject SiteCode {
         region: string
         code: string
       }
-      abstract aggregate Party inheritanceUsing: sharedTable {
+      abstract aggregate Party {
         name: string
         email: string
       }
-      aggregate Customer extends Party with crudish {
+      aggregate Customer extends Party has crudish {
         creditLimit: int
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
       aggregate Vendor extends Party { rating: int  site: SiteCode }
-      abstract aggregate Asset inheritanceUsing: ownTable { label: string }
+      abstract aggregate Asset { label: string }
       aggregate Machine extends Asset { serial: string  site: SiteCode }
       aggregate Vehicle extends Asset { plate: string }
       criterion ByEmail(email: string) of Customer = this.email == email
     }
   }
-  api PartiesApi with scaffoldApi(of: Registry), scaffoldGetApi(of: ByEmail)
+  api PartiesApi has scaffoldApi(of: Registry), scaffoldGetApi(of: ByEmail)
   storage pg { type: postgres }
-  resource partiesState { for: Parties, kind: state, use: pg }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, Asset: ownTable } }
   deployable d {
     platform: java
     contexts: [Parties]

@@ -5,13 +5,13 @@
 // which no stream is left in) move schema instead of dropping and recreating.
 system MoveEvo {
   subdomain Notes {
-    context A with scaffoldHandlers {
-      aggregate Keep with crudish { name: string }
+    context A has scaffoldHandlers {
+      aggregate Keep has crudish { name: string }
     }
   }
   subdomain Archive {
-    context B with scaffoldHandlers {
-      aggregate Note with crudish {
+    context B has scaffoldHandlers {
+      aggregate Note has crudish {
         text: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -24,8 +24,8 @@ system MoveEvo {
       }
     }
   }
-  api NotesApi with scaffoldApi(of: Notes)
-  api ArchiveApi with scaffoldApi(of: Archive)
+  api NotesApi has scaffoldApi(of: Notes)
+  api ArchiveApi has scaffoldApi(of: Archive)
   storage primary { type: postgres }
   resource aState { for: A, kind: state, use: primary }
   resource bState { for: B, kind: state, use: primary }

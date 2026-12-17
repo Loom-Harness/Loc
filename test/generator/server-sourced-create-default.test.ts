@@ -16,14 +16,14 @@ const HONO = (field: string, extra = "") => `
   system S {
     ${extra}
     subdomain Sales {
-      context Sales with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Sales has scaffoldHandlers {
+        aggregate Order has crudish {
           customerId: string
           ${field}
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage db { type: postgres }
     resource st { for: Sales, kind: state, use: db }
     deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000${extra ? " auth: required" : ""} }

@@ -57,14 +57,16 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
     expectRoundTrips(`system S {
   subdomain D {
     context C {
-      abstract aggregate Account inheritanceUsing: ownTable {
+      abstract aggregate Account {
         owner: string
       }
-      aggregate CheckingAccount extends Account inheritanceUsing: ownTable with crudish {
+      aggregate CheckingAccount extends Account has crudish {
         overdraftLimit: int
       }
     }
   }
+  storage pg { type: postgres }
+  resource cState { for: C, kind: state, use: pg, inheritanceUsing: { Account: ownTable, CheckingAccount: ownTable } }
 }
 `);
   });
@@ -73,14 +75,16 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
     expectRoundTrips(`system S {
   subdomain D {
     context C {
-      abstract aggregate PaymentMethod inheritanceUsing: sharedTable {
+      abstract aggregate PaymentMethod {
         label: string
       }
-      aggregate CreditCard extends PaymentMethod with crudish {
+      aggregate CreditCard extends PaymentMethod has crudish {
         last4: string
       }
     }
   }
+  storage pg { type: postgres }
+  resource cState { for: C, kind: state, use: pg, inheritanceUsing: { PaymentMethod: sharedTable } }
 }
 `);
   });
@@ -138,7 +142,7 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
     expectRoundTrips(`system S {
   subdomain D {
     context C {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         reference: string
       }
     }

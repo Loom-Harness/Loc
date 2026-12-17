@@ -22,14 +22,14 @@ async function lowered(src: string) {
 
 const handlerSys = (body: string) => `
 system S {
-  subdomain D { context Billing with scaffoldHandlers {
-    aggregate Invoice with crudish { email: string }
+  subdomain D { context Billing has scaffoldHandlers {
+    aggregate Invoice has crudish { email: string }
     commandHandler Run(email: string): int {
       ${body}
       return 1
     }
   } }
-  api A with scaffoldApi(of: D) { route POST "/run/{email}" -> Billing.Run }
+  api A has scaffoldApi(of: D) { route POST "/run/{email}" -> Billing.Run }
   storage pg { type: postgres }
   storage box { type: smtp, config: { from: "billing@rm.test" } }
   storage blobs { type: s3, config: { bucket: "b" } }
@@ -69,15 +69,15 @@ describe("loom.effect-in-transaction / loom.effect-in-query", () => {
 
   const resourceSys = (members: string) => `
 system S {
-  subdomain D { context Billing with scaffoldHandlers {
-    aggregate Invoice with crudish {
+  subdomain D { context Billing has scaffoldHandlers {
+    aggregate Invoice has crudish {
       email: string
       operation ping() { emit Pinged { invoice: id, email: email } }
     }
     event Pinged { invoice: Invoice id  email: string }
     ${members}
   } }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   storage box { type: smtp, config: { from: "billing@rm.test" } }
   storage blobs { type: s3, config: { bucket: "b" } }
@@ -138,8 +138,8 @@ system S {
         mail.send(email, "Hi", "Body")
         return 1
       }`).replace(
-      "api A with scaffoldApi(of: D)",
-      `api A with scaffoldApi(of: D) { route GET "/peek/{email}" -> Billing.Peek }`,
+      "api A has scaffoldApi(of: D)",
+      `api A has scaffoldApi(of: D) { route GET "/peek/{email}" -> Billing.Peek }`,
     );
     const hits = await hints(src, "loom.effect-in-query");
     expect(hits.map((h) => h.message)).toEqual([
@@ -154,11 +154,11 @@ system S {
       `
 system S {
   subdomain D {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { code: string }
     }
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish { code: string }
+    context Shipping has scaffoldHandlers {
+      aggregate Shipment has crudish { code: string }
       workflow Place transactional {
         create(id: Orders.Order id, code: string) {
           let o = orders.getOrderById(id)
@@ -168,7 +168,7 @@ system S {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: D)
+  api OrdersApi has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }
@@ -199,7 +199,7 @@ system S {
 const wfSys = (wf: string) => `
 system S {
   subdomain M { context C {
-    aggregate Item with crudish {
+    aggregate Item has crudish {
       qty: int
       operation take() { precondition qty > 0  qty := qty - 1 }
     }

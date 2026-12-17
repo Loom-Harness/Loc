@@ -3,12 +3,12 @@
 // answers 422 and none of the rows it saved before the failure stay.
 system HandlerLoopBoundary {
   subdomain Stock {
-    context Stock with scaffoldHandlers {
-      aggregate Bin with crudish {
+    context Stock has scaffoldHandlers {
+      aggregate Bin has crudish {
         name: string
       }
 
-      aggregate Item with crudish {
+      aggregate Item has crudish {
         bin: Bin id
         status: string
 
@@ -31,7 +31,7 @@ system HandlerLoopBoundary {
     }
   }
 
-  api StockApi with scaffoldApi(of: Stock) {
+  api StockApi has scaffoldApi(of: Stock) {
     route POST "/bins/{b}/archive" -> Stock.ArchiveBin
   }
   storage pg { type: postgres }

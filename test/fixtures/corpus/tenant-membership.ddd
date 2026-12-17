@@ -19,21 +19,22 @@
 // cannot send; the wire golden holds the resolved actors of the reads below, and
 // `test/behavioral/history-actors.mjs` asserts each arm on the raw body.
 system Mem {
+  roles { admin }
   user { id: string  tenantId: string  email: string? }
 
   tenancy by user.tenantId of Org
 
   subdomain Core {
     sensitivity { pii }
-    context People with scaffoldHandlers {
-      aggregate Org with crudish {
+    context People has scaffoldHandlers {
+      aggregate Org has crudish {
         name: string
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member audited with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) {
+      aggregate Member audited is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) {
         operation rename(to: string) {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           name := to
         }
       }
@@ -50,7 +51,7 @@ system Mem {
       }
     }
   }
-  api MemApi with scaffoldApi(of: Core) {
+  api MemApi has scaffoldApi(of: Core) {
     route GET "/members/mine" -> People.ListMyMembers
   }
   storage primary { type: postgres }

@@ -1,9 +1,9 @@
 
 system Persisted {
-  subdomain S { context Ops with scaffoldHandlers {
+  subdomain S { context Ops has scaffoldHandlers {
     aggregate Product { name: string  price: money }
     } }
-  api OpsApi with scaffoldApi(of: S)
+  api OpsApi has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   ui App {

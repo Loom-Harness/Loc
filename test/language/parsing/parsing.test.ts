@@ -235,6 +235,7 @@ describe("parsing & validation of examples", () => {
     const doc = await helper(
       `
       system Acme {
+        roles { manager }
         user {
           id: string
           role: string
@@ -284,6 +285,7 @@ describe("parsing & validation of examples", () => {
     const doc = await helper(
       `
       system Acme {
+        roles { manager }
         user {
           id: string
           role: string
@@ -293,7 +295,7 @@ describe("parsing & validation of examples", () => {
             aggregate Order {
               status: string
               operation cancel() {
-                requires currentUser.role == "manager"
+                requires currentUser.role == manager
                 status := "cancelled"
               }
             }
@@ -403,7 +405,7 @@ describe("page metamodel — grammar smoke tests", () => {
     const { errors } = await parseSnippet(`
       system Acme {
         subdomain Sales { context S { } }
-        ui WebApp with scaffold(subdomains: [Sales]) {
+        ui WebApp has scaffold(subdomains: [Sales]) {
         }
       }
     `);
@@ -413,7 +415,7 @@ describe("page metamodel — grammar smoke tests", () => {
   it("parses every scaffold selector kind", async () => {
     const { errors } = await parseSnippet(`
       system Acme {
-        ui A with scaffold(subdomains: [M], contexts: [S], aggregates: [Order, Customer], workflows: [placeOrder], views: [ActiveOrders]) {
+        ui A has scaffold(subdomains: [M], contexts: [S], aggregates: [Order, Customer], workflows: [placeOrder], views: [ActiveOrders]) {
         }
       }
     `);
