@@ -93,7 +93,8 @@ export type NamedDeclKind =
   | "EnumDecl"
   | "Criterion"
   | "Retrieval"
-  | "Policy";
+  | "Policy"
+  | "Permission";
 
 /** A declared parameter list: name -> spec. */
 export type ParamSpec = Record<string, ParamType>;
@@ -169,6 +170,8 @@ export interface MacroFacts {
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type. */
   userIdType?: TypeRef;
+  /** The names of the `user { … }` block's fields. */
+  userFields?: ReadonlySet<string>;
 }
 
 /** A macro registered with the compiler.  Stdlib ships these

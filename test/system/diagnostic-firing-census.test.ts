@@ -5115,10 +5115,10 @@ system S {
   // with a bare `RangeError: Maximum call stack size exceeded`.
   // A tenancy registry nothing can create — the signup loop's step one is
   // missing, so the first tenant can never exist.
-  // `tenantMembership` without the policy that names who reads the profile.
-  "loom.tenant-membership-no-readers": `
+  // `tenantMembership` without the permission that gates managing members.
+  "loom.tenant-membership-no-manage": `
 system S {
-  user { id: string  tenantId: string  email: string? }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   tenancy by user.tenantId of Org
   subdomain M {
     context C has scaffoldHandlers {
@@ -5128,7 +5128,6 @@ system S {
     }
   }
 }`,
-  // `tenantMembership` with no `tenancy by … of <Registry>` to hold a membership per tenant.
   "loom.tenant-membership-no-tenancy": `
 context C {
   policy Readers(): bool = currentUser.email != null
@@ -5144,6 +5143,21 @@ system S {
       aggregate Org has crudish { name: string }
       policy Readers(): bool = currentUser.email != null
       aggregate Member has tenantMembership(profileReaders: Readers) { }
+      policy { write Org requires currentUser.tenantId == "root" }
+    }
+  }
+}`,
+  // `tenantMembership` on a principal that cannot be invited: no verified e-mail.
+  "loom.tenant-membership-user-fields": `
+system S {
+  roles { admin grants [manage] }
+  user { id: string  tenantId: string  permissions: string[] }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    permissions { manage }
+    context C has scaffoldHandlers {
+      aggregate Org has crudish { name: string }
+      aggregate Member is tenantOwned has tenantMembership(manage: manage) { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }

@@ -33,6 +33,11 @@ export const PRINCIPAL_ROLE = "role";
  *  tenant's membership table. */
 export const TENANT_MEMBERSHIP_CAPABILITY = "tenantMembership";
 
+/** The principal fields a pending membership binds on: the e-mail the row was
+ *  invited by, and whether the identity provider verified it. */
+export const INVITE_EMAIL_CLAIM = "email";
+export const INVITE_VERIFIED_CLAIM = "emailVerified";
+
 /** The name of the query handler `tenantMembership` emits on host `host`: the
  *  caller's own active memberships in every tenant. */
 export function membershipFeedHandlerName(host: string): string {

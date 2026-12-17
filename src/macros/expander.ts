@@ -186,6 +186,9 @@ interface Inventory {
    * to call and is not a boolean gate, so a macro that splices
    * `requires <Name>()` must never resolve one. */
   Policy: Map<string, AstNode>;
+  /** Permission declarations (`permissions { ordersRead }`) keyed by name — the
+   *  `manage:` target of the membership macro. */
+  Permission: Map<string, AstNode>;
   /** Typed capability declarations (typed-capabilities.md) keyed by name.
    * A `with <cap>` clause resolves against this when no macro matches. */
   Capability: Map<string, Capability>;
@@ -196,6 +199,8 @@ interface Inventory {
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type, when the workspace declares one. */
   userIdType?: TypeRef;
+  /** The `user { … }` block's field names, when the workspace declares one. */
+  userFields?: Set<string>;
   /** The contexts a deployable's `contexts: [...]` serves directly — each
    *  such context gets the scaffold's contract records spliced (see
    *  `spliceImplicitApiContracts`). */
@@ -217,6 +222,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Criterion: new Map(),
     Retrieval: new Map(),
     Policy: new Map(),
+    Permission: new Map(),
     Capability: new Map(),
     servedContexts: new Set(),
     expanded: new WeakSet(),
@@ -236,6 +242,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       // Function form only — `returnType` present discriminates
       // `policy X(): bool = …` from the read-ladder `policy X { … }`.
       else if (isPolicyDecl(node) && node.returnType) inv.Policy.set(named.name, node);
+      else if (node.$type === "PermissionDecl") inv.Permission.set(named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
       if (isDeployable(node)) {
         for (const ref of node.contextRefs) inv.servedContexts.add(ref.$refText);
@@ -249,6 +256,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       if (isUserBlock(node)) {
         const id = node.fields.find((f) => f.name === "id");
         if (id?.type) inv.userIdType = id.type;
+        inv.userFields = new Set(node.fields.map((f) => f.name));
       }
     }
   };
@@ -795,7 +803,11 @@ function expandOneCall(
         error: (code, message) =>
           recordDiagnostic(doc, { severity: "error", code, message, node: call, property: "name" }),
         sibling: markSibling,
-        facts: { tenancyRegistry: inv.tenancyRegistry, userIdType: inv.userIdType },
+        facts: {
+          tenancyRegistry: inv.tenancyRegistry,
+          userIdType: inv.userIdType,
+          userFields: inv.userFields,
+        },
       }),
     );
   } catch (err) {

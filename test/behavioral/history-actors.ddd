@@ -15,13 +15,14 @@
 // Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
 system HistoryActors {
-  roles { admin }
-  user { id: string  tenantId: string  email: string?  staff: bool }
+  roles { admin grants [membersManage] }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[]  staff: bool }
 
   tenancy by user.tenantId of Org
 
   subdomain Core {
     sensitivity { pii }
+    permissions { membersManage }
     context People has scaffoldHandlers {
       aggregate Org is tenantRegistry {
         name: string
@@ -29,7 +30,7 @@ system HistoryActors {
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) {
+      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) {
         operation rename(to: string) {
           requires currentUser.role == admin
           name := to

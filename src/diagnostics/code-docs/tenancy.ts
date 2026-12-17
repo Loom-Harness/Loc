@@ -12,7 +12,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.shareable-not-tenant-owned": "17-auth.md#sharing--shareable",
   "loom.tenant-membership-no-tenancy": "17-auth.md#membership--tenantmembership",
   "loom.tenant-membership-not-tenant-owned": "17-auth.md#membership--tenantmembership",
-  "loom.tenant-membership-no-readers": "17-auth.md#membership--tenantmembership",
+  "loom.tenant-membership-no-manage": "17-auth.md#membership--tenantmembership",
+  "loom.tenant-membership-user-fields": "17-auth.md#membership--tenantmembership",
   "loom.access-record-required":
     "02-systems-and-topology.md#the-access-reason-and-the-access-record",
   "loom.access-record-not-tenant-owned":

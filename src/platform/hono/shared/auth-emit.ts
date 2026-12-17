@@ -19,7 +19,11 @@ import {
   effectivePermissions,
   roleGrantsTable,
 } from "../../../ir/plan/effective-permissions.js";
-import { membershipAdmitsSwitch, membershipRole } from "../../../ir/plan/membership-role.js";
+import {
+  type MembershipBindPlan,
+  membershipAdmitsSwitch,
+  membershipRole,
+} from "../../../ir/plan/membership-role.js";
 import { principalCopy } from "../../../ir/plan/principal-copy.js";
 import type {
   AuthIR,
@@ -117,6 +121,7 @@ export function emitAuthFiles(
       recordsAccess,
       membershipAdmitsSwitch(sys, hostedContextNames) !== undefined,
       effectivePermissions(sys),
+      membershipRole(sys)?.bind,
     ),
   );
   out.set(authFile("openapi-security"), renderOpenApiSecurity(!!oidc, plan.gate));
@@ -529,6 +534,7 @@ function renderMiddleware(
   recordsAccess: boolean,
   admitsMember: boolean,
   grants: EffectivePermissionsPlan | undefined,
+  bindPlan: MembershipBindPlan | undefined,
 ): string {
   const orgContext = plan.gate;
   const host = !!plan.registry;
@@ -766,6 +772,11 @@ function malformedDevClaims(c: Context, detail: string) {
   // membership there is refused 403 before any handler runs, except on the
   // exempt routes, where `role` reads null and the route's own gate decides.
   const membershipIdField = idField ?? "id";
+  const bindEmail = bindPlan?.emailClaim ?? "email";
+  const bindVerified = bindPlan?.verifiedClaim ?? "emailVerified";
+  const bindName = bindPlan?.nameClaim
+    ? `user.${bindPlan.nameClaim} == null ? null : String(user.${bindPlan.nameClaim})`
+    : "null";
   const membershipOrgExpr = orgContext
     ? "user.operatingOrg"
     : tenantClaim
@@ -782,6 +793,9 @@ export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new Set(${JSON
  *  \`userId\`'s active membership in \`org\` (the request's operating org), or null. */
 export interface MembershipRoles {
   roleOf(userId: string, org: string): Promise<string | null>;
+  /** Bind every pending membership invited by \`email\` (case-insensitive,
+   *  not expired) to \`userId\`, copying \`name\` when given. */
+  bind(userId: string, email: string, name: string | null): Promise<void>;
 }
 
 /** Binds \`currentUser.role\` to the caller's active membership in the operating
@@ -797,7 +811,13 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
       return;
     }
     const org = ${membershipOrgExpr};
-    const role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.${membershipIdField}), org);
+    let role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.${membershipIdField}), org);
+    // The miss path binds the caller's pending invites first: a verified
+    // e-mail claims every invited row addressed to it, in every org.
+    if (role === null && user.isSystem !== true && user.${bindEmail} != null && user.${bindVerified} === true) {
+      await roles.bind(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
+      if (org !== "") role = await roles.roleOf(String(user.${membershipIdField}), org);
+    }
     if (role === null) {
       const exempt = matchedRoutes(c).some(
         (r) => r.method !== "ALL" && MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(routeKey(r.method, r.path)),

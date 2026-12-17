@@ -216,17 +216,40 @@ function renderTestResetRoute(
 
 /** The registry-style object `membershipRoleMiddleware` is given: `roleOf` reads
  *  the role of the user's active membership row in the request's operating org,
- *  or null.  Under drizzle it reads through the aggregate's own read scope — the
- *  tenant floor, which is the operating org — like every other read of the table. */
+ *  or null; `bind` claims the pending rows invited by the caller's e-mail.
+ *  Under drizzle `roleOf` reads through the aggregate's own read scope — the
+ *  tenant floor, which is the operating org — like every other read of the
+ *  table; `bind` crosses orgs by design (an invite binds wherever it was made). */
 function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolean): string {
-  const { aggregate: agg } = plan;
+  const { aggregate: agg, bind: b } = plan;
+  const ttlMs = b.ttlDays * 24 * 60 * 60 * 1000;
+  const cutoff = `new Date(Date.now() - ${ttlMs})`;
+  const nameSet = (name: string) => `...(${name} === null ? {} : { ${b.nameField}: ${name} })`;
   if (usingMikro) {
     const row = JSON.stringify(`${agg.name}Row`);
-    return `{\n    async roleOf(userId, org) {\n      return (await db.fork().findOne<{ ${plan.roleField}: string }>(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null;\n    },\n  }`;
+    return [
+      "{",
+      "    async roleOf(userId, org) {",
+      `      return (await db.fork().findOne<{ ${plan.roleField}: string }>(${row}, { ${plan.tenantField}: org, ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)} }))?.${plan.roleField} ?? null;`,
+      "    },",
+      "    async bind(userId, email, name) {",
+      `      await db.fork().nativeUpdate(${row}, { ${plan.statusField}: ${JSON.stringify(b.invitedValue)}, ${b.emailField}: { $ilike: email.replace(/[\\\\%_]/g, (m) => "\\\\" + m) }, $or: [{ ${b.invitedAtField}: null }, { ${b.invitedAtField}: { $gt: ${cutoff} } }] }, { ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} });`,
+      "    },",
+      "  }",
+    ].join("\n");
   }
   const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
   const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
-  return `{\n    async roleOf(userId) {\n      return (await db.select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}())).limit(1))[0]?.role ?? null;\n    },\n  }`;
+  return [
+    "{",
+    "    async roleOf(userId) {",
+    `      return (await db.select({ role: ${t}.${plan.roleField} }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.userField}, userId), ${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(plan.activeValue)}), ${scope}())).limit(1))[0]?.role ?? null;`,
+    "    },",
+    "    async bind(userId, email, name) {",
+    `      await db.update(${t}).set({ ${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ${nameSet("name")} }).where(${T.and}(${T.eq}(${t}.${plan.statusField}, ${JSON.stringify(b.invitedValue)}), ${T.sql}\`lower(\${${t}.${b.emailField}}) = lower(\${email})\`, ${T.sql}\`(\${${t}.${b.invitedAtField}} is null or \${${t}.${b.invitedAtField}} > \${${cutoff}})\`));`,
+    "    },",
+    "  }",
+  ].join("\n");
 }
 
 export function renderHttpIndex(

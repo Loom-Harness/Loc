@@ -12,10 +12,20 @@
 // (founding an org, so the founder's own gate decides), the caller's own
 // memberships feed, and the session probe.
 //
+// A pending row (`status` invited, no `user`) binds on the miss path: when the
+// lookup finds no active row and the principal's e-mail is verified, the
+// server first claims every invited row whose e-mail equals the principal's,
+// case-insensitively and not older than the invite lifetime, setting `user`,
+// `name` (from the token, when the principal carries one) and `status` active.
+// A bound member's requests never run it, and the e-mail is never consulted
+// again once bound.
+//
 // This module decides WHICH aggregate that is and which of its fields carry the
-// lookup; each backend only renders the lookup.
+// lookup and the bind; each backend only renders them.
 
 import {
+  INVITE_EMAIL_CLAIM,
+  INVITE_VERIFIED_CLAIM,
   membershipFeedHandlerName,
   PRINCIPAL_ROLE,
   TENANT_MEMBERSHIP_CAPABILITY,
@@ -40,7 +50,31 @@ export interface MembershipRolePlan {
   readonly activeValue: string;
   /** The tenant column the operating org is matched against. */
   readonly tenantField: string;
+  /** How a pending row binds to its invitee. */
+  readonly bind: MembershipBindPlan;
 }
+
+/** The bind of a pending membership row on the miss path. */
+export interface MembershipBindPlan {
+  /** The status value of a row waiting for its invitee. */
+  readonly invitedValue: string;
+  /** The row's invited e-mail, compared case-insensitively. */
+  readonly emailField: string;
+  /** When the row was invited; a row with none (a seed row) never expires. */
+  readonly invitedAtField: string;
+  /** The member name the token's name is copied into. */
+  readonly nameField: string;
+  /** Days an invite stays bindable. */
+  readonly ttlDays: number;
+  /** The principal's e-mail and verified flag. */
+  readonly emailClaim: string;
+  readonly verifiedClaim: string;
+  /** The principal's display name, when the `user { }` block declares one. */
+  readonly nameClaim: string | undefined;
+}
+
+/** Days a pending membership stays bindable. */
+const INVITE_TTL_DAYS = 14;
 
 /** The membership aggregate of `sys`, or `undefined` when it declares none.
  *  The first one in declaration order when there are several. */
@@ -58,6 +92,16 @@ export function membershipRole(sys: SystemIR): MembershipRolePlan | undefined {
           statusField: "status",
           activeValue: "active",
           tenantField: TENANT_OWNED_TENANT_ID_FIELD,
+          bind: {
+            invitedValue: "invited",
+            emailField: "email",
+            invitedAtField: "invitedAt",
+            nameField: "name",
+            ttlDays: INVITE_TTL_DAYS,
+            emailClaim: INVITE_EMAIL_CLAIM,
+            verifiedClaim: INVITE_VERIFIED_CLAIM,
+            nameClaim: sys.user?.fields.some((f) => f.name === "name") ? "name" : undefined,
+          },
         };
       }
     }

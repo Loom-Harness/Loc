@@ -17,6 +17,7 @@ import {
   type BoundedContext,
   type DomainService,
   isAggregate,
+  isBoolLit,
   isDomainService,
   isExpectStmt,
   isLetStmt,
@@ -131,8 +132,9 @@ export function lowerTestPrincipal(node: TestPrincipal | undefined): TestPrincip
   const claims: TestPrincipalClaimIR[] = [];
   for (const c of node.claims) {
     const v = c.value;
-    let value: string | string[] | undefined;
+    let value: string | string[] | boolean | undefined;
     if (isStringLit(v)) value = v.value;
+    else if (isBoolLit(v)) value = v.value === "true";
     else if (isListLit(v) && v.elements.every(isStringLit)) {
       value = v.elements.map((e) => (isStringLit(e) ? e.value : ""));
     }

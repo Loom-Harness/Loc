@@ -12,16 +12,17 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, membership = true): string => `
 system Mem {
-  user { id: string  tenantId: string  email: string? }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   tenancy by user.tenantId of Org
   subdomain Core {
+    permissions { membersManage }
     sensitivity { pii }
     context People has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       ${
         membership
           ? `policy Readers(): bool = currentUser.email != null
-      aggregate Member is tenantOwned has tenantMembership(profileReaders: Readers) { }`
+      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: Readers) { }`
           : ""
       }
       aggregate Account audited is tenantOwned has crudish { label: string }

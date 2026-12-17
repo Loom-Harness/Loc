@@ -1108,7 +1108,7 @@ row, and is never written back: renaming a member renames them in every past
 entry.
 
 ```ddd
-aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) { }
+aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) { }
 aggregate Account audited is tenantOwned has crudish { label: string }
 ```
 

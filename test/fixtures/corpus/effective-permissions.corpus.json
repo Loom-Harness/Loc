@@ -42,7 +42,11 @@
     "operation POST /api/members/{id}/leave": "sharedTenancyIdentity",
     "operation POST /api/orders/{id}/close": "sharedTenancyIdentity",
     "operation POST /api/orders/{id}/update": "sharedTenancyIdentity",
-    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity"
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/change_role": "sharedTenancyIdentity",
+    "operation POST /api/members/{id}/revoke": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/change_role": "sharedTenancyIdentity",
+    "explicitHandler POST /api/members/{id}/revoke": "sharedTenancyIdentity"
   },
   "apiCaller": {
     "//": "The fixture's subject is which permissions a member holds; the registry's crud surface, the list reads and the member operations the scenarios do not need are driven by `tenant-membership`.",
@@ -59,7 +63,20 @@
       "route:GET /api/members": "autoFindAll",
       "route:GET /api/orders": "autoFindAll",
       "route:POST /api/orders/{id}/update": "crudishUpdate",
-      "route:DELETE /api/orders/{id}": "destroy"
+      "route:DELETE /api/orders/{id}": "destroy",
+      "route:POST /api/members/{id}/change_role": "domainOp",
+      "route:POST /api/members/{id}/revoke": "domainOp"
+    }
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the bare `null` literal of the membership's erase operation (`email := null`): the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    },
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the `page: { offset, limit }` object literal of the fan-out's paged repository read, and the one row of the seed dataset: the pass has no rule for either",
+      "issue": "#5931"
     }
   },
   "typing": {

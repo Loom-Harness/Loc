@@ -85,8 +85,11 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  change-audited's `test e2e` reads the rows its observers append.  Twenty-five
  *  are effective-permissions', for tenant-membership's reasons: its permission
  *  gates are met by a membership role's grants, never by claim values, and the
- *  planner seeds no membership; its `test e2e` drives each gate from both sides. */
-const NOT_PROBED_CEILING = 160;
+ *  planner seeds no membership; its `test e2e` drives each gate from both sides.
+ *  Fifteen more are the membership's invite, `changeRole` and `revoke` gates
+ *  across those fixtures: they admit a holder of the manage permission, which
+ *  only a membership role grants. */
+const NOT_PROBED_CEILING = 175;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

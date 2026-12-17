@@ -298,7 +298,7 @@ export interface TestPrincipalIR extends Sourced {
 export interface TestPrincipalClaimIR extends Sourced {
   /** The `user { … }` field the claim sets. */
   name: string;
-  value: string | readonly string[];
+  value: string | readonly string[] | boolean;
 }
 
 export type TestStmtIR =
