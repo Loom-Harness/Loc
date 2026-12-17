@@ -38,3 +38,14 @@ When a check is red on your PR **because `main` is red too**, or because of an e
 2. Then PRs that are green and `clean`, smallest first.
 3. Stacks land bottom-up; a stacked PR waits for its base rather than merging the base in repeatedly.
 4. Large folds (hundreds of files, or deleting a corpus other PRs edit) land last, after the backlog drains, so they rebase once instead of conflicting with everything.
+
+## 5. Merge queue and holds
+
+- **A hold has a cause; find it.** Never reopen a PR, recreate its commits or close-and-reopen to get around a hold (a same-SHA reopen inherits the stale state). Read the PR's checks, the queue entry and the ruleset, then report the cause to the coordinator.
+- **Arm auto-merge with squash and verify it.** A queue entry that reads `merge_method: merge` is expected (the ruleset's merge-queue method is MERGE); don't fight it. If a green, armed PR stays out of an idle queue for ~15 min, re-arm once; then its owner pushes a real new commit.
+- **Stuck `pr-gate` on the queue head.** When every check on a merge-group head has finished but `pr-gate` is still `in_progress`, re-run that SHA's "PR gate" run. Don't push or reopen.
+- **Retargeting a stacked PR's base cancels its running checks.** Re-run them once after the retarget.
+- **Every docker/compose job pulls through the mirror.** Docker Hub refuses runner pulls ("authentication required"); a new docker job runs `.github/actions/docker-mirror` first.
+- **Growing a ratchet needs a reason and a payback.** Raising an allowlist, a ceiling or unfreeze debt puts the reason in the PR body and files a payback issue.
+- **Hand-offs go to the coordinator.** A worker sends its hand-off to the coordinator, which relays it to the conductor; sibling sessions cannot always message each other.
+

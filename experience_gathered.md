@@ -7087,3 +7087,35 @@ The playground boots each Node deployable in its own worker and one PGlite per
   drove the in-process SMTP fake with `execFileSync` hung: the fake listens in
   the same process, and a synchronous child blocks the loop it answers on. Drive
   an in-process fake with an async child (`execFile`), or from another process.
+
+## 142. Merge-queue and CI-infrastructure gotchas (2026-12-17)
+
+- **Docker Hub refuses runner pulls.** A `docker compose` / `docker run` /
+  `docker build` pull of `postgres:18-alpine` fails with "authentication
+  required – incorrect username or password", and every compose-booting gate
+  fails at once. `services:` containers already name `mirror.gcr.io`; the
+  daemon does not. Every job that pulls through the daemon runs
+  `.github/actions/docker-mirror` first. A new docker job without it is red
+  the next time Docker Hub throttles.
+- **A merge-queue head can finish every check and still not merge.** `pr-gate`
+  stays `in_progress` on the merge-group SHA when its last `workflow_run`
+  evaluation was cancelled (per-SHA concurrency) or skipped, so no final
+  verdict is posted and the queue stalls behind the head. Re-run that SHA's
+  "PR gate" run (the `merge_group` one); do not push or reopen.
+- **A queue entry that reads `merge_method: merge` is normal.** The ruleset's
+  merge-queue method is MERGE, so auto-merge shown with that method on an
+  entry is the queue's own, not a mis-arm. Arm auto-merge with squash and
+  verify it took; a green, armed PR that stays out of an idle queue ~15 min
+  is re-armed once, then its owner pushes a real new commit.
+- **Reopening a PR keeps its stale state.** A same-SHA reopen inherits the
+  hold of the PR it replaces; a new commit enters at once. The cause of a
+  hold is found and reported, not routed around.
+- **Retargeting a stacked PR's base cancels its running checks.** The head
+  then shows cancelled runs and no verdict; re-run them after the retarget.
+- **A test that creates a Postgres role fails on a shared CI cluster.** Roles
+  are cluster-wide, so a leftover from an earlier run survives the database
+  drop. Create with `DROP ROLE IF EXISTS` first, and tolerate roles other
+  tests left.
+- **A conductor session near 500k tokens of context stops acting.** It reads,
+  plans and does not call tools. Rotate it at about 400k with a hand-off.
+

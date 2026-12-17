@@ -117,6 +117,19 @@ A fleet does not send one PR per worker through the merge queue. Each queue entr
 - **A queue timeout drops auto-merge.** When the merge queue removes a train for exceeding its checks timeout (a `removed_from_merge_queue` event, not a failed check), auto-merge is switched off. Re-enable it by hand once the cause is clear, or the train sits ready and never re-enters the queue.
 - **A conflicted PR runs no workflows.** GitHub starts no `pull_request` workflow on a PR that conflicts with its base, so nothing reports on its head; the scheduled `pr-gate` sweep marks it failed with "PR conflicts with main". Merge `main` and push.
 
+## Merge queue and conductor rules
+
+- **Holds.** A hold has a cause. Find it and report it to the coordinator; never reopen the PR or recreate its commits to get past it.
+- **Arming.** Arm auto-merge with squash and verify it. A queue entry that reads `merge_method: merge` is expected: the ruleset's merge-queue method is MERGE. A green, armed PR that stays out of an idle queue for ~15 min is re-armed once; then its owner pushes a real new commit.
+- **Stuck gate.** When a queue head has every check finished and `pr-gate` still `in_progress`, the queue stalls. Re-run that SHA's "PR gate" run.
+- **Retargets.** Retargeting a stacked PR's base cancels its running checks; re-run them after the retarget.
+- **Docker jobs.** Docker Hub refuses runner pulls, so every job that runs docker or compose uses `.github/actions/docker-mirror` (`mirror.gcr.io`).
+- **New workflows.** A new workflow is added to the `workflow_run` list in `pr-gate.yml`, to the `ci-red-alarm.yml` list when it is scheduled, and to the skip-gate and local-run-mapping censuses; its on-demand waiver goes once it is wired. The owner-approval request for a workflow edit lists all of these.
+- **Ratchets.** Growing one (allowlist, ceiling, unfreeze debt) needs a reason in the PR body and a payback issue.
+- **Hand-offs.** Workers send hand-offs to the coordinator, which relays them to the conductor; sibling sessions can't always message each other.
+- **Shared Postgres.** A test on a shared CI cluster tolerates cluster-wide leftovers such as roles (`DROP ROLE IF EXISTS`).
+- **Conductor context.** A conductor near 500k context stops acting; rotate it at about 400k.
+
 ## The kickoff prompt
 
 > Work issue **#N** in Loom-Harness/Loc. Follow `docs/agent-runbook.md` end to end — verify on fresh `main`, claim on the issue, file anything you discover instead of fixing it, and stop when the PR is green.
