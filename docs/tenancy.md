@@ -776,9 +776,16 @@ block's `partnership using` entry binds. A plain `shareable` adds no
 partnership check.
 
 ```ddd
-tenancy using Org { partnership using Partner(manage: orgsLink) }
-aggregate Doc with tenantOwned, shareable(partners: Partner), crudish { title: string }
-policy { allow share on Doc when currentUser.role == "manager" }
+subdomain Ops {
+  permissions { orgsLink }
+  tenancy using Org { partnership using Partner(manage: orgsLink) }
+  context Directory {
+    aggregate Org with crudish { name: string }
+    aggregate Partner with tenantOwned { }
+    aggregate Doc with tenantOwned, shareable(partners: Partner), crudish { title: string }
+    policy { allow share on Doc when currentUser.role == "manager" }
+  }
+}
 ```
 
 - **An org grantee must be a partner.** The share's `create` requires
