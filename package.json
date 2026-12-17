@@ -194,6 +194,7 @@
     "@vue/compiler-sfc": "3.5.44",
     "fake-indexeddb": "^6.2.5",
     "happy-dom": "^20.10.6",
+    "intl-messageformat": "10.7.18",
     "isomorphic-git": "^1.38.5",
     "langium-cli": "~4.3.0",
     "loglevel": "1.9.2",

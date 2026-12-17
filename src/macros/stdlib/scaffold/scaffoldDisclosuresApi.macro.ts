@@ -5,7 +5,7 @@ import { queryRecordName } from "./_handlers-shared.js";
 
 /** The `route` half of `scaffoldDisclosures`:
  *
- *   api ShopApi with routes(of: Sales), scaffoldDisclosuresApi(of: Order) { }
+ *   api ShopApi has routes(of: Sales), scaffoldDisclosuresApi(of: Order) { }
  *
  *   ↓ ShopApi gains
  *
