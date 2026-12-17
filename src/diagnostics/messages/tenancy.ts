@@ -19,6 +19,7 @@ export const segments = [
   "share",
   "access",
   "with",
+  "partnership",
 ] as const;
 
 export const messages = {
@@ -132,14 +133,17 @@ export const messages = {
     `and a served sensitive field must say who reads it.  \`mask unless\` sees only \`currentUser\`, so name the policy: ` +
     `\`tenantMembership(profileReaders: <Policy>)\`, where \`policy <Policy>(): bool = …\` holds for a caller allowed to read profiles.`,
   // ----------------------------------------------------------------------
-  // `links` — src/macros/stdlib/tenantLinks/links.macro.ts
+  // `partnership` — src/macros/stdlib/partnership/partnership.macro.ts
   // ----------------------------------------------------------------------
-  "loom.tenant-links-no-tenancy": (p: { name: unknown }) =>
-    `aggregate '${p.name}' has \`links\`, but the system declares no \`tenancy by user.<claim> of <Registry>\`: ` +
-    `a link joins two orgs, and without a tenancy there are none.  Declare the tenancy, or drop \`links\`.`,
-  "loom.tenant-links-not-registry": (p: { name: unknown; registry: unknown }) =>
-    `aggregate '${p.name}' has \`links\`, but links join orgs, and the org registry is '${p.registry}'.  ` +
-    `Move \`links(manage: …)\` onto '${p.registry}'.`,
+  "loom.partnership-no-tenancy": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is bound by \`partnership using\`, but the system declares no \`tenancy by user.<claim> of <Registry>\`: ` +
+    `a partnership joins two orgs, and without a tenancy there are none.  Declare the tenancy, or drop the entry.`,
+  "loom.partnership-not-bound": (p: { name: unknown; registry: unknown }) =>
+    `aggregate '${p.name}' applies \`partnership\` by hand.  A partnership is a binding of the tenancy: write ` +
+    `\`partnership using ${p.name}(manage: <permission>)\` in the \`tenancy using ${p.registry} { … }\` block.`,
+  "loom.partnership-not-tenant-owned": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is bound by \`partnership using\` but is not \`tenantOwned\`: a partnership is one row ` +
+    `in each of the two orgs.  Add \`with tenantOwned\` to '${p.name}'.`,
   // ----------------------------------------------------------------------
   // `accessRecord` — src/ir/validate/checks/access-record-checks.ts
   // ----------------------------------------------------------------------

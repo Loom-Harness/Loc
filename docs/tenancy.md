@@ -661,35 +661,51 @@ a `tenancy by` system (`loom.tenant-registry-without-tenancy`), **exactly one**
 aggregate (`loom.tenancy-registry-duplicate`), and it must be the `of <Registry>`
 target (`loom.tenancy-registry-not-target`). Rows carry `tenantId` only.
 
-## Links between orgs
+## Partnership between orgs
 
-Two orgs are linked when each holds a `TenantLink` row naming the other:
-acme's row `{ other: globex }` and globex's row `{ other: acme }`. The rows are
-plain tenant-owned rows, so each org reads its own links through the ordinary
-tenant floor. The orgs are linked only while both rows exist.
-`with links(manage: P)` on the registry writes the `TenantLink` aggregate and
-the admin's link and unlink ([`17-auth.md`](language-reference/17-auth.md#links-between-orgs--links)):
+Two orgs are partners when each holds a row of the partnership aggregate
+naming the other: acme's row `{ other: globex }` and globex's row
+`{ other: acme }`. The author declares the aggregate, tenant-owned, and binds
+it with a `partnership using` entry in the tenancy block; the entry adds the
+link field, the gated create and destroy, the events and the admin's link and
+unlink ([`17-auth.md`](language-reference/17-auth.md#partnership-between-orgs--partnership-using)).
+The rows are plain tenant-owned rows, so each org reads its own partners
+through the ordinary tenant floor. The orgs are partners only while both rows
+exist.
 
 ```ddd
-permissions { orgsLink }
-aggregate Org with links(manage: orgsLink) { name: string }
-
-seed default raw {
-  Org { id: "…acme", name: "Acme" }
-  Org { id: "…initech", name: "Initech" }
-  TenantLink { tenantId: "…acme", other: "…initech" }
-  TenantLink { tenantId: "…initech", other: "…acme" }
+subdomain Ops {
+  permissions { orgsLink }
+  tenancy using Org { partnership using Partner(manage: orgsLink) }
+  context Directory {
+    aggregate Org with crudish { name: string }
+    aggregate Partner with tenantOwned { note: string? }
+    seed default raw {
+      Org { id: "…acme", name: "Acme" }
+      Org { id: "…initech", name: "Initech" }
+      Partner { tenantId: "…acme", other: "…initech" }
+      Partner { tenantId: "…initech", other: "…acme" }
+    }
+  }
 }
 ```
 
-- **Linking.** `LinkTenants { a, b }` writes both rows in one transaction,
+- **Linking.** `LinkPartner { a, b }` writes both rows in one transaction,
   each inside `with organizationContext.org = … { }`, so there is never half
-  a link. A seed writes both rows as `raw` rows.
-- **Unlinking.** `UnlinkTenants { a, b }` deletes both rows in one transaction.
-- **Who.** Only a caller whose token holds `P` writes or deletes a link row;
-  the gate is on `TenantLink`'s own `create` and `destroy`, so every path that
-  writes one is gated (403). A link is made by a system admin or a seed; an org
-  cannot link itself to another.
+  a partnership. Each row's create raises `PartnerLinked`. A seed writes both
+  rows as `raw` rows.
+- **Unlinking.** `UnlinkPartner { a, b }` deletes both rows in one
+  transaction and raises `PartnerUnlinked` for each.
+- **Who.** Only a caller whose token holds `P` writes or deletes a partner
+  row; the gate is on `Partner`'s own `create` and `destroy`, so every path
+  that writes one is gated (403). A partnership is made by a system admin or a
+  seed; an org cannot make itself another's partner.
+- **The author's fields.** The author may add fields to `Partner`; they are
+  optional or defaulted, because a link writes `other` only.
+- The entry is the only way to apply the partnership surface: a hand-written
+  `partnership(…)` is `loom.partnership-not-bound`, the bound aggregate is
+  `tenantOwned` (`loom.partnership-not-tenant-owned`), and the system declares
+  a tenancy (`loom.partnership-no-tenancy`).
 
 ## The `policy {}` block — levels, row rules and `deny`
 

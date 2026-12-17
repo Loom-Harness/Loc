@@ -185,7 +185,7 @@ interface Inventory {
    * `requires <Name>()` must never resolve one. */
   Policy: Map<string, AstNode>;
   /** Declared permissions (`permissions { orgsLink }`) keyed by name — the
-   *  `manage:` target of `links`. */
+   *  `manage:` target of `partnership`. */
   Permission: Map<string, AstNode>;
   /** Typed capability declarations (typed-capabilities.md) keyed by name.
    * A `with <cap>` clause resolves against this when no macro matches. */
@@ -752,7 +752,11 @@ function expandOneCall(
         error: (code, message) =>
           recordDiagnostic(doc, { severity: "error", code, message, node: call, property: "name" }),
         sibling: markSibling,
-        facts: { tenancyRegistry: inv.tenancyRegistry, userIdType: inv.userIdType },
+        facts: {
+          tenancyRegistry: inv.tenancyRegistry,
+          userIdType: inv.userIdType,
+          partnership: boundBy(inv, "partnership"),
+        },
       }),
     );
   } catch (err) {
@@ -1498,6 +1502,14 @@ export function collectUnresolvedMacroRefs(
     });
   });
   _macroDepsByDoc.set(AstUtils.getDocument(model), { unresolved, providers });
+}
+
+/** The aggregate the tenancy block's `<kind> using` entry binds, when one does. */
+function boundBy(inv: Inventory, kind: string): string | undefined {
+  for (const [name, entries] of inv.tenancyEntries) {
+    if (entries.some((e) => e.kind === kind)) return name;
+  }
+  return undefined;
 }
 
 function resolveRef(inv: Inventory, kinds: RefKinds, name: string): AstNode | undefined {
