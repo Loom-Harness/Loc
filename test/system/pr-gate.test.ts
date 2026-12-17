@@ -598,6 +598,69 @@ function jobGuard(job: string): string {
 }
 
 const evalJobGuard = () => jobGuard("pr-gate-eval");
+
+/** Evaluate the subset of the Actions expression language the `if:` guards
+ *  here use: `'literal'`, dotted context paths (absent ⇒ null), `==`, `!=`,
+ *  `!`, `&&`, `||` and parentheses.  Anything else throws, so a guard that
+ *  grows a construct this does not know fails loudly instead of misreading. */
+function evalGhExpr(src: string, ctx: Record<string, unknown>): boolean {
+  const tokens = src.match(/'[^']*'|==|!=|&&|\|\||[!()]|[A-Za-z_][\w.-]*|\S/g) ?? [];
+  let i = 0;
+  const peek = () => tokens[i];
+  const take = (t?: string) => {
+    const tok = tokens[i++];
+    if (t !== undefined && tok !== t) throw new Error(`expected ${t}, got ${tok} in ${src}`);
+    return tok;
+  };
+  const truthy = (v: unknown) => v !== null && v !== undefined && v !== false && v !== "";
+  const primary = (): unknown => {
+    const tok = take();
+    if (tok === "(") {
+      const v = or();
+      take(")");
+      return v;
+    }
+    if (tok === "!") return !truthy(primary());
+    if (tok?.startsWith("'")) return tok.slice(1, -1);
+    if (tok && /^[A-Za-z_]/.test(tok)) {
+      if (tok === "true" || tok === "false") return tok === "true";
+      return tok
+        .split(".")
+        .reduce<unknown>((o, k) => (o as Record<string, unknown> | null)?.[k] ?? null, ctx);
+    }
+    throw new Error(`unsupported token ${tok} in ${src}`);
+  };
+  const cmp = (): unknown => {
+    const l = primary();
+    if (peek() === "==" || peek() === "!=") {
+      const op = take();
+      const r = primary();
+      return op === "==" ? l === r : l !== r;
+    }
+    return l;
+  };
+  const and = (): unknown => {
+    let v = cmp();
+    while (peek() === "&&") {
+      take();
+      const r = cmp();
+      v = truthy(v) && truthy(r);
+    }
+    return v;
+  };
+  const or = (): unknown => {
+    let v = and();
+    while (peek() === "||") {
+      take();
+      const r = and();
+      v = truthy(v) || truthy(r);
+    }
+    return v;
+  };
+  const v = or();
+  if (i !== tokens.length) throw new Error(`trailing ${tokens.slice(i).join(" ")} in ${src}`);
+  return truthy(v);
+}
 const sweepJobGuard = () => jobGuard("sweep");
 
 /** The sweep job's OWN concurrency block — the workflow-level one is keyed per
@@ -684,6 +747,33 @@ describe("pr-gate survives a SHA whose evaluations stop arriving", () => {
     // contexts whose head SHA this gate publishes on.
     expect(guard).toContain("github.event.workflow_run.event == 'pull_request'");
     expect(guard).toContain("github.event.workflow_run.event == 'merge_group'");
+  });
+
+  // The guard is EVALUATED, not grepped: a completion of a skipped run is the
+  // one thing it may drop, and a failed, cancelled or timed-out completion must
+  // still start an evaluation, or a red check stops flipping the verdict.
+  it.each([
+    ["pull_request", undefined, undefined, true],
+    ["merge_group", undefined, undefined, true],
+    ["workflow_run", "pull_request", "failure", true],
+    ["workflow_run", "merge_group", "failure", true],
+    ["workflow_run", "pull_request", "success", true],
+    ["workflow_run", "pull_request", "cancelled", true],
+    ["workflow_run", "merge_group", "timed_out", true],
+    ["workflow_run", "pull_request", "action_required", true],
+    ["workflow_run", "pull_request", "skipped", false],
+    ["workflow_run", "merge_group", "skipped", false],
+    ["workflow_run", "push", "failure", false],
+    ["schedule", undefined, undefined, false],
+  ] as const)("on %s (run event %s, conclusion %s) evaluates: %s", (eventName, runEvent, conclusion, runs) => {
+    const guard = evalJobGuard().replace(/^\s*if:\s*>-?/, "");
+    const ctx = {
+      github: {
+        event_name: eventName,
+        event: runEvent ? { workflow_run: { event: runEvent, conclusion } } : {},
+      },
+    };
+    expect(evalGhExpr(guard, ctx), guard).toBe(runs);
   });
 
   it("the sweep runs on ACTIVITY, not only on the cron that does not fire", () => {

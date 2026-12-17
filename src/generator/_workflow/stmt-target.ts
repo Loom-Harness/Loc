@@ -54,7 +54,7 @@ type UnrenderedKind = "send" | "step";
  *  (`LiveWorkflowStmtTarget`), so a kind added here needs no edit in a frozen
  *  backend; phase ⑦ refuses it on every frozen target, so the spine never asks
  *  a frozen table for it. */
-export type PostFreezeWorkflowKind = "as-tenant";
+export type PostFreezeWorkflowKind = "as-tenant" | "with-org";
 
 /** The statement kinds no statement table renders: a read that stands only as
  *  the returned run of a `paged` queryHandler, whose route renders it with the
@@ -433,6 +433,10 @@ function renderWorkflowStmtOwn(
       const live = liveLeaf(target, "asTenant", st);
       return live(st, indent, renderWorkflowStmts(st.body, target, indent + target.indentUnit));
     }
+    case "with-org": {
+      const live = liveLeaf(target, "withOrg", st);
+      return live(st, indent, renderWorkflowStmts(st.body, target, indent + target.indentUnit));
+    }
     case "event-stream-let":
       return pagedRouteOnly(st);
   }
@@ -625,6 +629,7 @@ function bindsResult(st: WorkflowStmtIR): boolean {
     case "send":
     case "step":
     case "as-tenant":
+    case "with-org":
       return false;
     default: {
       const _exhaustive: never = st;
@@ -812,10 +817,11 @@ function lowerPipelineStmtOwn(
     case "event-stream-let":
       return pagedRouteOnly(st);
     case "as-tenant":
+    case "with-org":
       // The pipeline strategy renders only frozen targets; phase ⑦ refuses
       // post-freeze kinds there.
       throw new Error(
-        "workflow `as-tenant` reached a frozen backend emitter; phase ⑦ refuses it there (loom.target-frozen-unsupported)",
+        "workflow `as-tenant`/`with-org` reached a frozen backend emitter; phase ⑦ refuses it there (loom.target-frozen-unsupported)",
       );
   }
 }

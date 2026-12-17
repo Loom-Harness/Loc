@@ -83,6 +83,7 @@ export function namesBound(bodies: readonly (readonly WorkflowStmtIR[])[]): stri
           case "not-found":
           case "step":
           case "as-tenant":
+          case "with-org":
             break;
           case "send":
             if (s.result) out.add(s.result.name);
