@@ -5104,6 +5104,29 @@ system S {
   deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required }
 }`,
 
+  // `links` with no `tenancy by … of <Registry>`: there are no orgs to link.
+  "loom.tenant-links-no-tenancy": `
+system S {
+  user { id: string  permissions: string[] }
+  subdomain M {
+    permissions { manage }
+    context C { aggregate Org with links(manage: manage) { name: string } }
+  }
+}`,
+  // `links` on an aggregate that is not the registry.
+  "loom.tenant-links-not-registry": `
+system S {
+  user { id: string  tenantId: string  permissions: string[] }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    permissions { manage }
+    context C {
+      aggregate Org { name: string }
+      aggregate Team with links(manage: manage) { name: string }
+      policy { write Org requires currentUser.permissions.contains(permissions.manage) }
+    }
+  }
+}`,
   // A part that contains itself.  The natural domain is ordinary (a sub-task
   // tree), and before the check this parsed clean and then killed `generate`
   // with a bare `RangeError: Maximum call stack size exceeded`.

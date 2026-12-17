@@ -67,7 +67,7 @@ import {
 } from "../../api/index.js";
 
 /** The declarations `links` writes, named once. */
-export const TENANT_LINK = {
+const TENANT_LINK = {
   aggregate: "TenantLink",
   repository: "TenantLinks",
   criterion: "TenantLinkTo",

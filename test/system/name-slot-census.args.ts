@@ -114,6 +114,13 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
+  links: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with links(manage: m, zzzNotAParam: 1) { name: string } } permissions { m } }  }`,
+      "zzzNotAParam",
+    ),
+  },
   tenantMembership: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(

@@ -1,5 +1,5 @@
 {
-  "title": "`links(manage: P)` on the registry — an admin links and unlinks two orgs, a row in each; each org reads its own links",
+  "title": "`links(manage: P)` on the registry \u2014 an admin links and unlinks two orgs, a row in each; each org reads its own links",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -9,5 +9,62 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "apiCaller": {
+    "//": "The fixture's subject is the link and unlink commands and the authored MyLinks read; the routes derived around the registry and TenantLink are driven by their refusals (create, destroy) and by the ladder.",
+    "uncalled": {
+      "getOrgById": "tenantRegistryRow",
+      "allOrg": "tenantRegistryRow",
+      "getTenantLinkById": "getById",
+      "allTenantLink": "autoFindAll"
+    }
+  },
+  "authzLadder": {
+    "//": "The permission half of TenantLink's derived create and destroy: the ladder's authorized principal holds `ops.manage`, the unauthorized one does not.  The seeded row's `other` names a raw-seeded org.",
+    "seed": {
+      "path": "/api/tenant_links",
+      "body": {
+        "other": "a0000000-0000-4000-8000-000000000002"
+      }
+    },
+    "gated": [
+      {
+        "label": "a link row needs the permission",
+        "method": "POST",
+        "path": "/api/tenant_links",
+        "body": {
+          "other": "a0000000-0000-4000-8000-000000000003"
+        },
+        "arms": {
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "deleting a link row needs the permission",
+        "method": "DELETE",
+        "path": "/api/tenant_links/{id}",
+        "arms": {
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      }
+    ]
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here each org reading only its own links is the e2e body itself.",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/tenant_links/{id}": "sharedTenancyIdentity",
+    "find GET /api/tenant_links": "sharedTenancyIdentity",
+    "explicitHandler POST /api/tenant-links/unlink": "sharedTenancyIdentity",
+    "explicitHandler GET /api/tenant-links": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 7,
+      "why": "the five raw seed rows (#6425) and the two `page: { offset, limit }` object literals of the unlink handler's paged reads (#5931): the pass has no rule for either",
+      "issue": "#5931"
+    }
+  }
 }
