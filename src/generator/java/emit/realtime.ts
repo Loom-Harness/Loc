@@ -26,8 +26,8 @@ import { JAVA_NUMERIC } from "../numeric-codec.js";
 // Two topologies (channels.md "Realtime topology" — rooms + policy-derived
 // routing v1), mirroring the Hono backend: an untenanted context is
 // broadcast-to-all (byte-identical); a tenant-owned context scopes delivery by
-// the tenant claim (`currentUser.<claim>`, the bound `tenancy by
-// user.<claim>` — NOT the row column `tenantId`), so a tenant-scoped event
+// the tenant claim (`currentUser.<claim>`, the deployable's
+// `tenant: user.<claim>` — NOT the row column `tenantId`), so a tenant-scoped event
 // reaches only subscribers in the emitter's tenant room — never cross-tenant.  A
 // connection derives its room from the verified principal at connect (never a
 // client value); an unauthenticated connection joins no room.  The authorized
@@ -205,8 +205,8 @@ function renderRoomScopedController(
   const typeSet = types.map((t) => `"${t}"`).join(", ");
   const tenantTypes = [...plan.tenantEventTypes].sort();
   const tenantSet = tenantTypes.map((t) => `"${t}"`).join(", ");
-  // The `User` record accessor holding the room key — the bound `tenancy by
-  // user.<claim>`.  `emit/auth.ts` declares record components under the
+  // The `User` record accessor holding the room key — the deployable's
+  // `tenant: user.<claim>`.  `emit/auth.ts` declares record components under the
   // field's own name, so the accessor is the claim verbatim.
   const claim = plan.tenantClaimField;
   const idFieldEntries = tenantTypes

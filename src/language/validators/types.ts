@@ -311,7 +311,7 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
         // SOURCE-WRITTEN ACCESSES ONLY (`ms.$cstNode`).  A capability / macro
         // splice carries no CST node, and a claim it reads is not text the
         // author wrote: the `tenantOwned` capability reads the claim
-        // `tenancy by user.<claim>` declares, or `tenantId` when the workspace
+        // `tenant: user.<claim>` declares, or `tenantId` when the workspace
         // declares no tenancy, and the tenancy checks own that pairing.  A
         // hand-written access always has a CST node, and where a macro CLONES
         // a user expression the original still carries its own CST and is

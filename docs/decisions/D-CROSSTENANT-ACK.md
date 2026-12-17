@@ -31,7 +31,7 @@ rule naming the target); (c) mint a new clause
   exception whose semantics differ from identical syntax on the next aggregate.
 
 **Consequences.** A new `loom.crosstenant-needs-policy` requires every
-`crossTenant` aggregate under a `tenancy by` system to carry an explicit
+`crossTenant` aggregate in a tenant system to carry an explicit
 authorization rule naming it; a `deny` rule satisfies it, and so does any
 `allow`/`policy` rule that names the target. Two fixtures gain the line
 (`tenancy-owned.ddd`, `policy-deny.ddd`). D-TENANCY-SCOPE's safety note —

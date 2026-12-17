@@ -189,7 +189,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
       const events = ch.carries.map((c) => c.ref).filter((e) => e !== undefined);
       return this.createScopeForNodes(events);
     }
-    // `tenancy by user.<claim> of <Registry>` — the claim resolves against the
+    // `tenancy using <Registry>` — the claim resolves against the
     // enclosing system's `user { … }` block fields, and ONLY in that position
     // (the same targeted-scoping trick that keeps EventDecl/PayloadDecl visible
     // only in workflow create params): user fields are not globally

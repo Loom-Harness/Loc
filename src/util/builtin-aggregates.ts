@@ -79,7 +79,7 @@ export type BuiltinStore =
       /** The field naming the event a row delivers: a row belongs to the
        *  context that declares that event, so each context sees only its own. */
       readonly eventField: string;
-      /** Under a `tenancy by` system: the column holding a row's tenant, so a
+      /** Under a system with a tenancy: the column holding a row's tenant, so a
        *  read takes the tenant floor like any `tenantOwned` aggregate. */
       readonly tenantColumn: string;
     }

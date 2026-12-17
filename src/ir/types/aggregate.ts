@@ -159,7 +159,7 @@ export interface AggregateIR extends Sourced {
   derivedSurface?: "unmounted" | { readonly api: string };
   /** Tenancy header flag (tenancy.md).  `true` for an
    * `crossTenant aggregate X { … }` — shared reference data that opts out
-   * of the tenant filter under a `tenancy by` system.  `false`
+   * of the tenant filter under a system with a tenancy.  `false`
    * when not declared.  The aggregate's tenancy *stance* (owned / cross /
    * unmarked / registry) is classified on demand by the phase-⑦ tenancy
    * checks from this flag + capabilities + `SystemIR.tenancy` — never

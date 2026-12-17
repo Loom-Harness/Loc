@@ -190,10 +190,10 @@ interface Inventory {
   /** Typed capability declarations (typed-capabilities.md) keyed by name.
    * A `with <cap>` clause resolves against this when no macro matches. */
   Capability: Map<string, Capability>;
-  /** The claim `tenancy by user.<claim> of …` names (its written name: macro
-   *  expansion runs before linking), when the workspace declares one. */
+  /** The claim the deployables' `tenant: user.<claim>` name (its written name:
+   *  macro expansion runs before linking), when one does. */
   tenancyClaim?: string;
-  /** The `tenancy by … of <Registry>` aggregate's written name. */
+  /** The `tenancy using <Registry>` aggregate's written name. */
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type, when the workspace declares one. */
   userIdType?: TypeRef;
@@ -1063,11 +1063,10 @@ function resolveSelfTypes(root: AstNode, hostName: string, buildRef: BuildRef): 
   }
 }
 
-/** Bind `tenantOwned`'s anchor to the system.  Under `tenancy by
- *  user.<claim>`, the prelude's `organizationContext.org` stays (the operating
+/** Bind `tenantOwned`'s anchor to the system.  Under a tenancy, the prelude's `organizationContext.org` stays (the operating
  *  org), and an author-declared `tenantOwned` that spells
  *  `currentUser.tenantId` reads the declared claim instead — a member the
- *  principal really has.  With no `tenancy by` there is no operating org, so
+ *  principal really has.  With no tenancy there is no operating org, so
  *  `organizationContext.org` falls back to `currentUser.tenantId`.  The ROW
  *  column stays `tenantId`: the capability owns that name. */
 function resolveTenancyAnchor(root: AstNode, claim: string | undefined): void {

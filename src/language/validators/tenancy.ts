@@ -1,6 +1,6 @@
 // Tenancy declaration checks (multi-tenancy —
 // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/multi-tenancy-implementation.md §1) — the system-level
-// `tenancy by user.<claim> of <Registry>` line.
+// `tenancy using <Registry>` line.
 //
 // This file owns the single-document AST rules (mirrors `auth.ts`):
 //   - the `tenancy using` block's own rules (`loom.tenancy-block-*`, `loom.tenancy-entry-*`)
@@ -42,7 +42,7 @@ import { modelContents } from "./model-contents.js";
 const TENANCY_ENTRY_KINDS = ["membership", "partnership"] as const;
 
 /** `tenancy using <Registry> { … }` in a subdomain: the registry is declared in
- *  that subdomain, agrees with the system's `tenancy by … of <Registry>`, and
+ *  that subdomain, agrees with the system's `tenancy using <Registry>`, and
  *  each entry is one known kind, at most once, binding an aggregate. */
 function checkTenancyBlocks(system: System, accept: ValidationAcceptor): void {
   const aggregates = new Map<string, AstNode>();

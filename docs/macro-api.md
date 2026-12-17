@@ -115,7 +115,7 @@ expand({ target, args, origin, invokeMacro, warn, error, sibling, facts }):
 | `invokeMacro(name, { target, args? })` | Programmatic invocation of another registered macro.  Used by composer macros (`scaffoldContext` calls `scaffoldAggregate`; `softDeleteByDefault` calls `softDelete` per aggregate).  The returned nodes are tagged with the passed target, not the caller's host — splice-time descendant checks reject inside-out invocation (an aggregate macro can't call a context macro). |
 | `warn(code, message)` / `error(code, message)` | Report a `loom.*` warning or error against the `with` call.  The code needs a catalog entry like any other. |
 | `sibling(node)` | Mark `node` as a declaration emitted **beside** the host: the expander splices it into the host aggregate's context and expands its own `with` clause once.  See [Sibling emission](#sibling-emission). |
-| `facts` | Workspace facts read off the model's written declarations: `tenancyRegistry` (the `tenancy by … of <Registry>` name) and `userIdType` (the `user { id: <T> }` type). |
+| `facts` | Workspace facts read off the model's written declarations: `tenancyRegistry` (the `tenancy using <Registry>` name) and `userIdType` (the `user { id: <T> }` type). |
 
 The returned array's element type is enforced at the TS level:
 `target: "aggregate"` requires `AggregateMember[]`, `"ui"` requires

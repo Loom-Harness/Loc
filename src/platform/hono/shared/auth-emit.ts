@@ -90,7 +90,7 @@ export function emitAuthFiles(
   if (!sys.user) return;
   const membership = membershipRole(sys) !== undefined;
   const oidc = sys.auth;
-  // The tenancy claim field, when the system declares `tenancy by …`.
+  // The tenancy claim field, when the system declares `tenancy using …`.
   const tenantClaim = sys.tenancy?.claimField;
   // The operating-scope facts (`organizationContext`): the switch gate is
   // emitted only when the system declares tenancy and something in it reads

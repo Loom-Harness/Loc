@@ -13,7 +13,7 @@
 //   repository DeadLetters for DeadLetter
 //   response DeadLetterResponse { …the same fields… }
 //
-// Under a `tenancy by` system the aggregate is tenant-owned, exactly as
+// Under a system with a tenancy the aggregate is tenant-owned, exactly as
 // `is tenantOwned` would make it: an internal `tenantId` (the row's tenant)
 // and the tenant floor `this.tenantId == organizationContext.org`.
 //

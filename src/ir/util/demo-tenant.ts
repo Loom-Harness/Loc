@@ -1,6 +1,6 @@
 // The bundled dev Keycloak's demo TENANT (eval-closure item #26).
 //
-// Under `tenancy by user.<claim> of <Registry>` the demo user's tenancy claim
+// Under `tenancy using <Registry>` the demo user's tenancy claim
 // used to be seeded `demo-<claim>` — not a uuid.  Every registry repository's
 // self-scope reads `<registry>.id = <claim>` only when the claim parses as a
 // uuid (else it matches nothing), so the demo user's registry list was

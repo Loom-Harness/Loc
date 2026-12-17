@@ -65,8 +65,8 @@ export function idColumnVsOperatingOrg(
   return null;
 }
 
-/** The tenancy registry's context — the context declaring the `tenancy by …
- *  of <Registry>` target — when the system has one. */
+/** The tenancy registry's context — the context declaring the
+ *  `tenancy using <Registry>` target — when the system has one. */
 export function registryContextName(
   sys: Pick<SystemIR, "subdomains" | "tenancy">,
 ): string | undefined {

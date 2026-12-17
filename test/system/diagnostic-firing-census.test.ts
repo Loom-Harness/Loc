@@ -5033,19 +5033,6 @@ system S {
       aggregate Member with tenantOwned { }
     }
   }\n  subdomain Other { tenancy using Org { membership using Member(profileReaders: Readers) } context X { aggregate Y { n: string } } }
-}`, // The block names another registry than `tenancy by … of`.
-  "loom.tenancy-block-registry-mismatch": `
-system S {
-  user { id: string  tenantId: string  email: string? }
-  subdomain Core {
-    tenancy using Org
-    tenancy using Member
-    context People {
-      aggregate Org { name: string }
-      policy Readers(): bool = currentUser.email != null
-      aggregate Member is tenantOwned { }
-    }
-  }
 }`, // One entry kind twice.
   "loom.tenancy-entry-duplicate": `
 system S {

@@ -106,7 +106,7 @@ const FAN_OUT_LIMIT = 1000;
 
 /** `aggregate H is tenantOwned has tenantMembership(profileReaders: P)`:
  *  emits the membership surface.  A marker: H keeps the `tenantMembership`
- *  tag.  Refused without a `tenancy by`, without `tenantOwned` on H, and
+ *  tag.  Refused without a tenancy, without `tenantOwned` on H, and
  *  without `profileReaders`. */
 export default defineMacro({
   name: "tenantMembership",

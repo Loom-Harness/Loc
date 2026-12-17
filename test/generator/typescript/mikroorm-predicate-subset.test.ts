@@ -213,7 +213,8 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
         }
         aggregate Org is tenantRegistry has crudish { name: string }
         policy { write Org requires currentUser.isSystem }
-      `).replace("subdomain D {", "subdomain D {\n    tenancy using Org")
+      `)
+      .replace("subdomain D {", "subdomain D {\n    tenancy using Org")
       .replace("auth: required", "auth: required tenant: user.tenantId");
     expect(await file(src, "host/entities.ts")).toContain(
       "tenantId: requireCurrentUser().operatingOrg",

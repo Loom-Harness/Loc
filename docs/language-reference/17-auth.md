@@ -19,9 +19,9 @@ system Helpdesk {
     enforcement: opt
     claims: { role: "realm_access.roles", permissions: "resource_access.helpdesk.roles" }
   }
-  tenancy by user.tenantId of Organization
 
   subdomain Support {
+    tenancy using Organization
     permissions {
       ticketsRead,
       ticketsClose implies ticketsRead,
@@ -74,7 +74,7 @@ system Helpdesk {
   resource supportState { for: Support, kind: state, use: primary }
   api SupportApi has scaffoldApi(of: Support)
 
-  deployable apiNode { platform: node contexts: [Support] dataSources: [supportState] serves: SupportApi port: 3000 auth: required }
+  deployable apiNode { platform: node contexts: [Support] dataSources: [supportState] serves: SupportApi port: 3000 auth: required tenant: user.tenantId }
   // … one deployable per backend in the real fixture
 }
 ```
@@ -87,7 +87,7 @@ system Helpdesk {
 user { id: string  role: string  permissions: string[]  tenantId: string }
 ```
 
-The declared fields are the *claims*, and under a `tenancy by` declaration they are the whole principal: the tenancy claim is the caller's home org. Beside them the principal carries only the reactor members `isSystem` / `causedBy` (see [Reactors](#reactors--the-system-principal-currentuserissystem)).
+The declared fields are the *claims*, and in a tenant system they are the whole principal: the tenancy claim is the caller's home org. Beside them the principal carries only the reactor members `isSystem` / `causedBy` (see [Reactors](#reactors--the-system-principal-currentuserissystem)).
 
 ::: tabs backend
 == node
@@ -511,7 +511,7 @@ policy {
 }
 ```
 
-An anonymous caller has no tenant, so under a `tenancy by` system such a route may not reach tenant-owned rows — its own aggregate's, or any its body reads or writes (`loom.anonymous-route-tenant-data`). The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend still signs the caller in on such a route (a known difference that fails closed: 401 for an anonymous caller).
+An anonymous caller has no tenant, so in a tenant system such a route may not reach tenant-owned rows — its own aggregate's, or any its body reads or writes (`loom.anonymous-route-tenant-data`). The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend still signs the caller in on such a route (a known difference that fails closed: 401 for an anonymous caller).
 
 **No principal, no gate.** A `requires` gate (or a principal-reading lifecycle stamp such as `is auditable`'s `createdBy := currentUser`) on a deployable without `auth: required` would emit an unbound identifier and fail to compile — so it is caught first: `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth`.
 
@@ -686,7 +686,7 @@ if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(I
 
 | Situation | Diagnostic |
 | --- | --- |
-| `shareable` in a system with no `tenancy by … of <Registry>` | `loom.shareable-no-tenancy` |
+| `shareable` in a system with no `tenancy using <Registry>` block | `loom.shareable-no-tenancy` |
 | `shareable` on an aggregate that is not `tenantOwned` | `loom.shareable-not-tenant-owned` |
 | `allow share on X` where X is not `shareable` | `loom.policy-share-not-shareable` |
 | A share `when` that reads anything but the caller | `loom.policy-when-not-caller-only` |
@@ -709,7 +709,7 @@ An active membership also admits the operating-org switch: a caller whose `x-org
 
 | Situation | Diagnostic |
 | --- | --- |
-| `tenantMembership` in a system with no `tenancy by … of <Registry>` | `loom.tenant-membership-no-tenancy` |
+| `tenantMembership` in a system with no `tenancy using <Registry>` block | `loom.tenant-membership-no-tenancy` |
 | `tenantMembership` on an aggregate that is not `tenantOwned` | `loom.tenant-membership-not-tenant-owned` |
 | `tenantMembership` without `profileReaders` | `loom.tenant-membership-no-readers` |
 
@@ -925,22 +925,27 @@ Two diagnostics follow from the rule:
 - **`loom.reactor-gate-unsatisfiable`** (warning) — a reactor reaches a `requires` (its own, or the hoisted gate of an operation it calls) that reads `currentUser` and never mentions `currentUser.isSystem`. With every claim empty that gate refuses every event with 403. Add the disjunct, call an ungated operation, or move the check onto the command that emits the event.
 - **`loom.timer-tenant-read`** (error) — a reactor on a `timerSource` tick reads a `tenantOwned` aggregate. A tick has no originating request, so the system principal has no tenant and the read's tenant filter matches nothing. Make the cross-tenant read explicit — a `find` (or inline `Repo.all`) with `ignoring tenantOwned`.
 
-## Tenancy — `tenancy by user.<claim> of <Registry>`
+## Tenancy — `tenancy using <Registry>`
 
-Multi-tenancy is the auth layer's data-partitioning half and shares its principal. One system-level line names the claim and the registry; each aggregate then declares an explicit stance:
+Multi-tenancy is the auth layer's data-partitioning half and shares its principal. A `tenancy using` block in the registry's subdomain names the registry, each backend deployable names the claim with `tenant: user.<claim>`, and each aggregate then declares an explicit stance:
 
 ```ddd
-tenancy by user.tenantId of Organization
-aggregate Ticket is tenantOwned { … }        // stamped + filtered by the claim
-aggregate Plan crossTenant { … }               // shared reference data, opts out (header-region marker)
-aggregate Organization is tenantRegistry { }   // the flat tenant registry
+subdomain Support {
+  tenancy using Organization                       // in the subdomain that declares Organization
+  context Desk {
+    aggregate Ticket is tenantOwned { … }        // stamped + filtered by the claim
+    aggregate Plan crossTenant { … }               // shared reference data, opts out (header-region marker)
+    aggregate Organization is tenantRegistry { }   // the flat tenant registry
+  }
+}
+// deployable api { … auth: required  tenant: user.tenantId }
 ```
 
 `is tenantOwned` splices `tenantId: string internal`, an `onCreate` stamp `tenantId := currentUser.tenantId`, and the filter `this.tenantId == currentUser.tenantId` — `tenantId` is the only column tenancy adds to a row. `is tenantRegistry` marks the flat registry and adds no field, so a registry row is visible to its own org only. `crossTenant` rides the aggregate **header region** (`aggregate Plan crossTenant { … }`), not a prefix.
 
-Every persisted aggregate under a `tenancy by` system must take a stance (`loom.tenancy-stance-unmarked`; a subtype inherits its abstract base's stance). The other gates: `loom.tenancy-duplicate`, `loom.tenancy-conflicting-stance`, `loom.tenancy-inherited-stance-conflict`, `loom.tenancy-claim-type-mismatch`, `loom.tenant-owned-claim-type`, `loom.tenant-owned-without-tenancy`, `loom.cross-tenant-without-tenancy` (warning), `loom.tenant-registry-without-tenancy`, `loom.tenancy-registry-duplicate`, `loom.tenancy-registry-not-target`, `loom.tenancy-registry-marked`, and `loom.unique-ignoring-invalid` (`unique (…) ignoring tenantOwned` on an aggregate that is not tenant-owned). A `unique (…)` on a tenant-owned aggregate is unique inside each org; `ignoring tenantOwned` keeps it global ([`tenancy.md`](../tenancy.md#unique-keys-are-per-org)). A seed row on a tenant-owned aggregate must use `seed <dataset> raw { … }`, because the domain create path stamps from a principal a first-boot seeder does not have (`loom.seed-tenant-owned-needs-raw`).
+Every persisted aggregate in a tenant system must take a stance (`loom.tenancy-stance-unmarked`; a subtype inherits its abstract base's stance). The other gates: `loom.tenancy-claim-disagreement`, `loom.tenancy-tenant-missing`, `loom.tenancy-conflicting-stance`, `loom.tenancy-inherited-stance-conflict`, `loom.tenancy-claim-type-mismatch`, `loom.tenant-owned-claim-type`, `loom.tenant-owned-without-tenancy`, `loom.cross-tenant-without-tenancy` (warning), `loom.tenant-registry-without-tenancy`, `loom.tenancy-registry-duplicate`, `loom.tenancy-registry-not-target`, `loom.tenancy-registry-marked`, and `loom.unique-ignoring-invalid` (`unique (…) ignoring tenantOwned` on an aggregate that is not tenant-owned). A `unique (…)` on a tenant-owned aggregate is unique inside each org; `ignoring tenantOwned` keeps it global ([`tenancy.md`](../tenancy.md#unique-keys-are-per-org)). A seed row on a tenant-owned aggregate must use `seed <dataset> raw { … }`, because the domain create path stamps from a principal a first-boot seeder does not have (`loom.seed-tenant-owned-needs-raw`).
 
-Declaration syntax also appears in [Systems & deployables](02-systems-and-topology.md#tenancy-by-userclaim-of-registry); the full design — registry bootstrap, per-backend filters, the flat registry — is [`../tenancy.md`](../tenancy.md).
+Declaration syntax also appears in [Systems & deployables](02-systems-and-topology.md#tenancy-using-registry); the full design — registry bootstrap, per-backend filters, the flat registry — is [`../tenancy.md`](../tenancy.md).
 
 ### `write` — who may write an aggregate
 
@@ -984,7 +989,7 @@ Every entry writes one structured `org-override` log line (provider, value, site
 | --- | --- |
 | `with` over a provider other than `organizationContext.org` (`currentUser` included) | `loom.with-provider` |
 | `with` outside a workflow or handler body | `loom.with-placement` |
-| `with organizationContext.org` in a system with no `tenancy by` | `loom.with-org-without-tenancy` |
+| `with organizationContext.org` in a system with no tenancy | `loom.with-org-without-tenancy` |
 | The value is not an org id | `loom.with-org-value` |
 | The block replaces an org the frame has (warning) | `loom.with-org-override` |
 | `with` on a frozen backend | `loom.target-frozen-unsupported` |

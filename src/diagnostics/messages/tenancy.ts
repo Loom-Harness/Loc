@@ -156,7 +156,7 @@ export const messages = {
   // src/ir/validate/checks/policy-scope-checks.ts
   // ----------------------------------------------------------------------
   "loom.shareable-no-tenancy": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is \`shareable\`, but the system declares no \`tenancy by user.<claim> of <Registry>\`: ` +
+    `aggregate '${p.name}' is \`shareable\`, but the system declares no \`tenancy using <Registry>\` block: ` +
     `a share names its grantee by registry org, and visibility beyond one's org needs an org to start from.  ` +
     `Declare the tenancy, or drop \`shareable\`.`,
   "loom.shareable-not-tenant-owned": (p: { name: unknown }) =>
@@ -166,7 +166,7 @@ export const messages = {
   // `tenantMembership` — src/macros/stdlib/tenantMembership/tenantMembership.ts
   // ----------------------------------------------------------------------
   "loom.tenant-membership-no-tenancy": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is a \`tenantMembership\`, but the system declares no \`tenancy by user.<claim> of <Registry>\`: ` +
+    `aggregate '${p.name}' is a \`tenantMembership\`, but the system declares no \`tenancy using <Registry>\` block: ` +
     `a membership is one row per tenant the user belongs to, and without a tenancy there is no tenant to hold it in.  ` +
     `Declare the tenancy, or drop \`tenantMembership\`.`,
   "loom.tenant-membership-not-tenant-owned": (p: { name: unknown }) =>
@@ -215,7 +215,7 @@ export const messages = {
   // never exist — a bootstrap that cannot start, which is not obvious from the
   // model and was not reported.
   "loom.tenant-registry-not-constructible": (p: { name: unknown }) =>
-    `'${p.name}' is the tenant registry ('tenancy by user.<claim> of ${p.name}') but nothing can ` +
+    `'${p.name}' is the tenant registry ('tenancy using ${p.name}') but nothing can ` +
     `create one: it declares no 'create', no workflow saves one, and no seed names it, so the ` +
     `generated API is read-only. A tenant's claim value IS a ${p.name} row's id, so with no way ` +
     `to create one the first tenant can never exist. Add 'has crudish' (or declare a 'create') ` +
@@ -317,7 +317,7 @@ export const messages = {
     scoped: unknown;
   }) =>
     `Projection '${p.ctxName}.${p.name}' folds the crossTenant event(s) ${p.crossTenant} ` +
-    `and the tenant event(s) ${p.scoped}. A folded projection under 'tenancy by' ` +
+    `and the tenant event(s) ${p.scoped}. A folded projection under a tenancy ` +
     `keys and reads its rows by the event's tenant, and a crossTenant event carries no tenant, ` +
     `so the two cannot share one read model. Split it into two projections: one over the ` +
     `crossTenant events (exempt from tenant scoping) and one over the tenant events.`,
@@ -345,7 +345,7 @@ export const messages = {
     `'auth: required' to '${p.dep}'.`,
   "loom.tenant-registry-without-tenancy": (p: { agg: unknown; name: unknown }) =>
     `aggregate '${p.agg}' implements 'tenantRegistry' but system '${p.name}' declares no ` +
-    `'tenancy by user.<claim> of <Registry>' line.  The registry marker is ` +
+    `'tenancy using <Registry>' block.  The registry marker is ` +
     `only meaningful under a tenancy declaration — add it, or drop 'is tenantRegistry'.`,
   "loom.tenancy-registry-duplicate": (p: {
     name: unknown;
@@ -355,10 +355,10 @@ export const messages = {
   }) =>
     `system '${p.name}' has ${p.length} aggregates implementing 'tenantRegistry' ` +
     `(${p.registries}); the tenant registry is singular — ` +
-    `keep it on exactly one aggregate (the '${p.registryName}' named in 'tenancy by … of').`,
+    `keep it on exactly one aggregate (the '${p.registryName}' named in 'tenancy using').`,
   "loom.tenancy-registry-not-target": (p: { agg: unknown; registryName: unknown }) =>
     `aggregate '${p.agg}' implements 'tenantRegistry' but the tenancy registry is ` +
-    `'${p.registryName}' ('tenancy by … of ${p.registryName}').  The marker ` +
+    `'${p.registryName}' ('tenancy using ${p.registryName}').  The marker ` +
     `belongs on the registry itself — move 'is tenantRegistry' onto ` +
     `'${p.registryName}'.`,
   "loom.tenancy-claim-type-mismatch": (p: {
@@ -382,15 +382,15 @@ export const messages = {
     `the stances are mutually exclusive — keep exactly one.`,
   "loom.tenant-owned-without-tenancy": (p: { name: unknown; sysName: unknown }) =>
     `aggregate '${p.name}' implements 'tenantOwned' but system '${p.sysName}' ` +
-    `declares no 'tenancy by user.<claim> of <Registry>' line.  Add the tenancy ` +
+    `declares no 'tenancy using <Registry>' block.  Add the tenancy ` +
     `declaration, or drop 'is tenantOwned'.`,
   "loom.cross-tenant-without-tenancy": (p: { name: unknown; sysName: unknown }) =>
     `aggregate '${p.name}' is marked 'crossTenant' but system '${p.sysName}' ` +
-    `declares no 'tenancy by' line — there is no tenant scoping to opt out of, ` +
+    `declares no 'tenancy using' block — there is no tenant scoping to opt out of, ` +
     `so the flag has no effect.`,
   "loom.tenancy-registry-marked": (p: { name: unknown; owned: unknown }) =>
     `aggregate '${p.name}' is the tenancy registry (named in ` +
-    `'tenancy by ... of ${p.name}') and must not be marked ` +
+    `'tenancy using ${p.name}') and must not be marked ` +
     `${p.owned} — the registry is ` +
     `self-keyed; drop the marker.`,
   "loom.tenancy-stance-unmarked": (p: { name: unknown }) =>

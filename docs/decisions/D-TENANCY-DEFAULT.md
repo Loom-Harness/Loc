@@ -6,8 +6,8 @@
 have Loom implicitly attach the `tenantOwned` capability, injecting
 `tenantId`/`dataKey` — the distant-injection magic the capability model forbids.
 
-**Decision.** **No silent default.** An unmarked aggregate under a `tenancy by`
-system is **unscoped**; a **lint** flags it and suggests the explicit marker
+**Decision.** **No silent default.** An unmarked aggregate in a tenant
+system (one with a `tenancy using` block) is **unscoped**; a **lint** flags it and suggests the explicit marker
 (`is tenantOwned` or `crossTenant`). Fields only ever come from an explicit,
 unfoldable capability. The lint's **severity is the fail-open/fail-closed knob**:
 **error** (recommended — the common case is tenant data, so the unmarked fallback

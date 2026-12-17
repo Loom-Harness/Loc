@@ -113,7 +113,7 @@ export class DeclIndex {
   private readonly enumValueOwners = new Map<string, EnumDecl[]>();
   readonly users: UserBlock[] = [];
   readonly roleDecls: RoleDecl[] = [];
-  /** `tenancy by … of <Registry>` — composed like `users` (one system). */
+  /** `tenancy using <Registry>` — composed like `users` (one system). */
   readonly tenancies: TenancyBlock[] = [];
   /** Aggregates declared `has tenantMembership(...)`. */
   readonly membershipHosts: Aggregate[] = [];

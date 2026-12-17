@@ -23,14 +23,14 @@ import { validateRefScopes } from "./ref-scope-checks.js";
 // ---------------------------------------------------------------------------
 // Tenancy checks (tenancy.md).
 //
-// The AST-level tenancy rule (duplicate `tenancy by`) lives in
+// The AST-level tenancy rules (the `tenancy using` block) live in
 // `src/language/validators/tenancy.ts`; claim / registry existence is the
 // LINKER's job (both bindings are real cross-references — an
 // unknown name is a parse-level "Could not resolve reference …", not the
 // former `loom.tenancy-registry-unknown` / `loom.tenancy-unknown-claim`).
 // This leaf owns everything that needs the merged, fully-lowered model:
 //
-//   - the explicit-stance lint: under a `tenancy by` system every
+//   - the explicit-stance lint: under a system with a tenancy every
 //     row-persisting aggregate must pick a side — `is tenantOwned`
 //     (tenant data) or `crossTenant` (shared data)
 //     (`loom.tenancy-stance-unmarked`).  The registry is exempt (self-keyed;
@@ -39,7 +39,7 @@ import { validateRefScopes } from "./ref-scope-checks.js";
 //     persist no rows of their own — no repository, no table; the
 //     requirement falls on the TPC/TPH concretes, which inherit the base's
 //     stance and capabilities — D-INHERITED-CAPABILITIES).
-//   - stance markers without a `tenancy by` declaration:
+//   - stance markers without a tenancy:
 //     `loom.tenant-owned-without-tenancy` (error — the capability stamps and
 //     filters by a claim no declaration names) and
 //     `loom.cross-tenant-without-tenancy` (warning — intent declared,
@@ -59,7 +59,7 @@ function typeName(t: TypeIR): string {
 }
 
 /** Structural checks for the `tenantRegistry` marker capability (tenancy.md):
- *  it is opted into only under a `tenancy by` system, exactly one aggregate
+ *  it is opted into only under a system with a tenancy, exactly one aggregate
  *  carries it, and that aggregate is the `of <Registry>` target. */
 function validateTenantRegistry(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const registries: { ctx: string; agg: string }[] = [];
@@ -72,7 +72,7 @@ function validateTenantRegistry(sys: SystemIR, diags: LoomDiagnostic[]): void {
   }
   if (registries.length === 0) return;
 
-  // The tree has no meaning without the `tenancy by` declaration that names
+  // The tree has no meaning without a tenancy that names
   // the registry — fail-closed.
   if (!sys.tenancy) {
     for (const r of registries) {
@@ -419,7 +419,7 @@ function validateOrgContextGate(sys: SystemIR, diags: LoomDiagnostic[]): void {
   }
 }
 
-/** A folded (`on(e: …)`) projection under `tenancy by` whose folded events
+/** A folded (`on(e: …)`) projection under a tenancy whose folded events
  *  come from BOTH `crossTenant` aggregates and tenant-scoped producers is
  *  refused: a scoped fold row is keyed and read by the event's tenant, and a
  *  `crossTenant` event carries none, so its fold would land under whichever
@@ -763,7 +763,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
         }
 
         if (!tenancy) {
-          // Stance markers only mean something under a `tenancy by` system.
+          // Stance markers only mean something under a system with a tenancy.
           if (owned) {
             diags.push({
               severity: "error",
@@ -891,7 +891,7 @@ function inheritedStance(
 /** The tenant registry must be constructible, or the system can never onboard
  *  its first tenant.
  *
- *  `tenancy by user.<claim> of <Registry>` makes the registry's id the tenant
+ *  `tenancy using <Registry>` makes the registry's id the tenant
  *  identity — a principal's claim IS a registry row's id.  So the signup loop
  *  is: create a registry row, issue a token whose claim is that row's id, read
  *  it back.  An aggregate with no `create` emits a read-only API, which breaks

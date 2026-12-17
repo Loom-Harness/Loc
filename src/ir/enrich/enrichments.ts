@@ -301,8 +301,7 @@ function enrichSystem(
       withSiblingEnums(withSiblingValueObjects(c, systemValueObjects), systemEnums),
     ),
   }));
-  // Derive the registry's self-scope filter from the `tenancy by`
-  // declaration.  See `applyRegistrySelfScope` below.
+  // Derive the registry's self-scope filter from the tenancy.  See `applyRegistrySelfScope` below.
   const subdomainsScoped = subdomainsWithSiblings
     .map((m) => applyRegistrySelfScope(m, sys))
     .map((m) => applyFoldTenancy(m, sys))
@@ -482,7 +481,7 @@ function assignMigrationsOwner(
 // ---------------------------------------------------------------------------
 // Registry self-scope (tenancy.md).
 //
-// Under `tenancy by user.<claim> of <Registry>`, the registry aggregate is
+// Under `tenancy using <Registry>`, the registry aggregate is
 // self-keyed: its "tenant" IS its own primary key (`tenantId ≡ <Registry>.id`).
 // Every read of the registry must therefore be scoped to the caller's own
 // org — `this.id == currentUser.<claim>` — a predicate the author never

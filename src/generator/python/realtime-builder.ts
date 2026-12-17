@@ -28,8 +28,8 @@ import { authModule, eventImportLines } from "./layout.js";
 // Two topologies (channels.md "Realtime topology" — rooms + policy-derived
 // routing v1), mirroring the Hono backend: an untenanted context is
 // broadcast-to-all (byte-identical); a tenant-owned context scopes delivery by
-// the tenant claim (`currentUser.<claim>`, the bound `tenancy by
-// user.<claim>` — NOT the row column `tenantId`), so a tenant-scoped event
+// the tenant claim (`currentUser.<claim>`, the deployable's
+// `tenant: user.<claim>` — NOT the row column `tenantId`), so a tenant-scoped event
 // reaches only subscribers in the emitter's tenant room — never cross-tenant.
 // A connection derives its room from the verified principal at connect (never
 // a client value); an unauthenticated connection joins no room.  The

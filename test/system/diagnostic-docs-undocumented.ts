@@ -266,7 +266,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.table-filter-unsupported",
   "loom.tenancy-claim-type-mismatch",
   "loom.tenancy-conflicting-stance",
-  "loom.tenancy-duplicate",
   "loom.tenancy-inherited-stance-conflict",
   "loom.tenancy-registry-duplicate",
   "loom.tenancy-registry-marked",

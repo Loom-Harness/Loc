@@ -226,8 +226,7 @@ Under an `auth: required` deployable the repositories read the request principal
 ```ddd
 system P {
   user { id: guid  tenantId: string  roles: string[] }
-  tenancy by user.tenantId of Org
-  subdomain S { context C has scaffoldHandlers {
+  subdomain S { tenancy using Org  context C has scaffoldHandlers {
     aggregate Org has crudish { name: string }
     aggregate Note is tenantOwned has crudish { text: string }
 
@@ -244,7 +243,7 @@ system P {
     }
   } }
   …
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required  tenant: user.tenantId }
 }
 ```
 
