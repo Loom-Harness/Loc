@@ -85,6 +85,7 @@ import {
   isStepStmt,
   isStore,
   isUi,
+  isWithStmt,
   isWorkflowCreateDecl,
   type Model,
 } from "../generated/ast.js";
@@ -265,6 +266,36 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
         diagMessage("loom.workflow-send-placement#outside", { owner: describeOwner(node) }),
         { node, code: "loom.workflow-send-placement" },
       );
+      continue;
+    }
+    // `with <provider> = <value> { … }` — the one construct that reconfigures
+    // a provider for a scope.  Only `organizationContext.org` exists; `currentUser`
+    // is refused until the service-principal declaration lands.  A workflow or
+    // handler body only.
+    if (isWithStmt(node)) {
+      if (node.provider === "currentUser") {
+        accept("error", diagMessage("loom.with-provider#current-user", {}), {
+          node,
+          property: "provider",
+          code: "loom.with-provider",
+        });
+        continue;
+      }
+      if (node.provider !== "organizationContext.org") {
+        accept("error", diagMessage("loom.with-provider#unknown", { provider: node.provider }), {
+          node,
+          property: "provider",
+          code: "loom.with-provider",
+        });
+        continue;
+      }
+      if (zoneOf(node) !== "workflow") {
+        accept("error", diagMessage("loom.with-placement", { owner: describeOwner(node) }), {
+          node,
+          property: "provider",
+          code: "loom.with-placement",
+        });
+      }
       continue;
     }
     // `for … in …` — workflow / handler bodies only TODAY (M-T5.30).

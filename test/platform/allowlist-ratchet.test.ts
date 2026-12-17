@@ -125,7 +125,10 @@ const REGISTERED: Ratchet[] = [
     // 26 -> 27: +ImplementsDecl — the removed `implements` form parses only
     // to be refused, and a macro-applied capability has no source text, so
     // showcase.ddd never parses the node (#7593, open).
-    max: 27,
+    // 27 -> 28: +WithStmt — `with organizationContext.org` needs `tenancy by`,
+    // which showcase.ddd does not declare; covered by the tenant-with corpus
+    // fixture.
+    max: 28,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

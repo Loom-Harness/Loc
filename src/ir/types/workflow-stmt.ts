@@ -354,6 +354,19 @@ export type WorkflowStmtIR = (
        *  body's exit. */
       savesInScope: { name: string; aggName: string; repoName: string }[];
     }
+  | {
+      // `with organizationContext.org = <org> { … }` — the body runs with the
+      // operating org replaced by `org`.  The caller stays the caller (nothing
+      // becomes the system principal, `causedBy` never changes); inside the
+      // block filters, stamps, gates, masks, nested calls, sends and local
+      // emits read the new org.
+      kind: "with-org";
+      org: ExprIR;
+      body: WorkflowStmtIR[];
+      /** What the body creates or mutates, saved at the block's end, inside
+       *  the new org's frame. */
+      savesInScope: { name: string; aggName: string; repoName: string }[];
+    }
   | ({
       // `match <subject> { V b => { … } … else => { … } }` used for its
       // effects in a workflow / handler body — the statement twin of the

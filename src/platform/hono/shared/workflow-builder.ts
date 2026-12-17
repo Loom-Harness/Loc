@@ -4263,6 +4263,20 @@ export function honoWorkflowStmtTarget(
         `${indent}});`,
       ];
     },
+    withOrg: (st, indent, bodyLines) => {
+      // `with organizationContext.org = x { … }` → the body, and the saves it
+      // owes, run in a frame whose operating org is `x`.  The frame's
+      // principal is handed to the body as `currentUser`, so every filter,
+      // stamp, gate and mask below reads `x`.
+      const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;
+      return [
+        `${indent}await ${ref(tsNamed(authModule("middleware"), "runInOrg"))}(${renderArg(st.org)}, { site: ${JSON.stringify(site)} }, async (currentUser) => {`,
+        `${indent}  void currentUser;`,
+        ...bodyLines,
+        ...blockSaves(`${indent}  `, st.savesInScope),
+        `${indent}});`,
+      ];
+    },
     if: (st, indent, thenLines, elseLines) => {
       // `if c { … } else { … }` → a JS `if`; each branch's dirty bindings save
       // at that branch's end.

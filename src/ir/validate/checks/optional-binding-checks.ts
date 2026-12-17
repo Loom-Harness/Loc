@@ -89,6 +89,7 @@ function checkBody(
         checkBody(st.elseBody ?? [], new Set(scope), report);
         break;
       case "as-tenant":
+      case "with-org":
         // The block narrows no binding; its body sees the enclosing scope.
         checkBody(st.body, new Set(scope), report);
         break;

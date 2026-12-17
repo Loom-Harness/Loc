@@ -189,6 +189,7 @@ import {
   isUiNotification,
   isUnaryExpr,
   isValueObject,
+  isWithStmt,
   isWorkflow,
   isWorkflowCreateDecl,
   type PayloadDecl,
@@ -455,6 +456,11 @@ export class Elaborator {
       const body = inner.child();
       body.bind(node.var, elementOf(it) ?? Ty.unknown("no-rule"), node, "let");
       this.visitBlock(node.body, body);
+      return;
+    }
+    if (isWithStmt(node)) {
+      this.synth(node.value, inner);
+      this.visitBlock(node.body, inner.child());
       return;
     }
     if (isAsTenantStmt(node)) {

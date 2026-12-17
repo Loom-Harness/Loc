@@ -220,4 +220,8 @@ export const ROWS_A: Record<string, SlotRow> = {
   "LiteralAuthValue.value": {
     free: "a literal issuer URL or client id; compared with the IdP at runtime, not a declared name",
   },
+  "WithStmt.provider": {
+    resolves: "loom.with-provider",
+    fixture: fx(ops(`operation o(x: string) { with ghost = x { } }`), "ghost"),
+  },
 };

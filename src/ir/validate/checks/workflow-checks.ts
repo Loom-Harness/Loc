@@ -1789,6 +1789,9 @@ function validateWorkflowStatements(
         case "as-tenant":
           nestedWith(inner.body, undefined, "", "", "as-tenant");
           break;
+        case "with-org":
+          nestedWith(inner.body, undefined, "", "", "if");
+          break;
         case "variant-match":
           checkMatchArmOpCalls(inner, nestedWith);
           break;
@@ -2185,6 +2188,9 @@ function validateWorkflowStatements(
         // The block binds nothing: its body's op-calls are checked the way an
         // `if` branch's are.
         checkNestedBodyOpCalls(st.body, "", "as-tenant");
+        break;
+      case "with-org":
+        checkNestedBodyOpCalls(st.body, "", "if");
         break;
       case "variant-match":
         // Each arm's binding is bound for its own body only; the arm bodies'
