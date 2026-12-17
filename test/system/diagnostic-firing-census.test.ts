@@ -4071,6 +4071,28 @@ system S {
   "loom.removed-aggregate-layout-header": layoutSystem(
     "aggregate Cart shape: document { name: string }",
   ),
+  // `as tenant` is the removed spelling of the `with` block.
+  "loom.removed-as-tenant": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C has scaffoldHandlers {
+      aggregate Org has crudish { name: string }
+      aggregate Note is tenantOwned has crudish { text: string }
+      event Noted { at: string }
+      repository Orgs for Org { }
+      criterion AllOrgs of Org = true
+      workflow w {
+        at: string
+        create(e: Noted) by e.at {
+          let os = Orgs.all(AllOrgs)
+          for o in os { as tenant o { let n = Note.create(text: "x") } }
+        }
+      }
+    }
+  }
+}`,
   // Written with `=` on purpose: this fixture proves the old backfill spelling is refused.
   "loom.removed-backfill-equals":
     "system S { subdomain M { context C {\n" +
@@ -4978,6 +5000,85 @@ system GridOnFlutter {
     "deployable api2 { platform: node targets: api contexts: [Orders] dataSources: [st] port: 3002 }",
   ),
 
+  // Two `tenancy using` blocks in one subdomain.
+  "loom.tenancy-block-duplicate": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain Core {
+    tenancy using Org { membership using Member(profileReaders: Readers) }\n    tenancy using Org
+    context People {
+      aggregate Org { name: string }
+      policy Readers(): bool = currentUser.email != null
+      aggregate Member with tenantOwned { }
+    }
+  }
+}`, // The block sits in another subdomain than the registry's.
+  "loom.tenancy-block-registry-elsewhere": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain Core {
+    
+    context People {
+      aggregate Org { name: string }
+      policy Readers(): bool = currentUser.email != null
+      aggregate Member with tenantOwned { }
+    }
+  }\n  subdomain Other { tenancy using Org { membership using Member(profileReaders: Readers) } context X { aggregate Y { n: string } } }
+}`, // The block names another registry than `tenancy by … of`.
+  "loom.tenancy-block-registry-mismatch": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain Core {
+    tenancy using Member
+    context People {
+      aggregate Org { name: string }
+      policy Readers(): bool = currentUser.email != null
+      aggregate Member is tenantOwned { }
+    }
+  }
+}`, // One entry kind twice.
+  "loom.tenancy-entry-duplicate": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain Core {
+    tenancy using Org { membership using Member(profileReaders: Readers)  membership using Member(profileReaders: Readers) }
+    context People {
+      aggregate Org { name: string }
+      policy Readers(): bool = currentUser.email != null
+      aggregate Member is tenantOwned { }
+    }
+  }
+}`, // An entry kind that is no tenancy binding.
+  "loom.tenancy-entry-kind": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain Core {
+    tenancy using Org { friendship using Member() }
+    context People {
+      aggregate Org { name: string }
+      policy Readers(): bool = currentUser.email != null
+      aggregate Member is tenantOwned { }
+    }
+  }
+}`, // An entry binding no declared aggregate.
+  "loom.tenancy-entry-unknown-aggregate": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  tenancy by user.tenantId of Org
+  subdomain Core {
+    tenancy using Org { membership using Nobody() }
+    context People {
+      aggregate Org { name: string }
+      policy Readers(): bool = currentUser.email != null
+      aggregate Member is tenantOwned { }
+    }
+  }
+}`,
   // F-005: a one-word `ignoring tenantOwned` on an UNGATED query-time
   // projection under `enforcement: opt` (the language default until M-T3.1) — 0 errors /
   // 0 warnings before the gate, while the emitted route served every
@@ -5210,86 +5311,6 @@ system Billder {
   resource b { for: Accounts, kind: state, use: primary }
   deployable api { platform: node, contexts: [Accounts], dataSources: [b], auth: required, port: 3000, serves: none
 }
-}`,
-  // `as tenant` in a reaction to a tenant event.
-  "loom.tenant-scope-outside-tenantless": `
-system S {
-  roles { admin }
-  user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
-  subdomain M {
-    context C has scaffoldHandlers {
-      aggregate Org has crudish { name: string }
-      aggregate Invoice is tenantOwned has crudish { amountDue: int }
-      aggregate Note is tenantOwned has crudish { text: string }
-      aggregate Plan crossTenant has crudish {
-        code: string
-        operation reprice() { emit Repriced { plan: this.id } }
-      }
-      event Repriced crossTenant { plan: Plan id }
-      event Noted { at: string }
-      criterion Owing of Invoice = this.amountDue > 0
-      workflow w {
-        at: string
-        create(e: Noted) by e.at {
-          let owing = Invoice.all(Owing) ignoring tenantOwned
-          for o in owing { as tenant o { let n = Note.create(text: "x") } }
-        }
-      }
-      policy { write Org requires currentUser.role == admin }
-    }
-  }
-}`,
-  // `as tenant` over a `crossTenant` row, which names no tenant.
-  "loom.tenant-scope-row": `
-system S {
-  roles { admin }
-  user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
-  subdomain M {
-    context C has scaffoldHandlers {
-      aggregate Org has crudish { name: string }
-      aggregate Invoice is tenantOwned has crudish { amountDue: int }
-      aggregate Note is tenantOwned has crudish { text: string }
-      aggregate Plan crossTenant has crudish {
-        code: string
-        operation reprice() { emit Repriced { plan: this.id } }
-      }
-      event Repriced crossTenant { plan: Plan id }
-      event Noted { at: string }
-      criterion Owing of Invoice = this.amountDue > 0
-      criterion AllPlans of Plan = true
-      workflow w {
-        plan: Plan id
-        create(e: Repriced) by e.plan {
-          let ps = Plan.all(AllPlans)
-          for p in ps { as tenant p { let n = Note.create(text: "x") } }
-        }
-      }
-      policy { write Org requires currentUser.role == admin }
-    }
-  }
-}`,
-  // `as tenant` in a system with no `tenancy by`.
-  "loom.tenant-scope-without-tenancy": `
-system S {
-  subdomain M {
-    context C has scaffoldHandlers {
-      aggregate Plan has crudish {
-        code: string
-        operation reprice() { emit Repriced { plan: this.id } }
-      }
-      event Repriced crossTenant { plan: Plan id }
-      criterion AllPlans of Plan = true
-      workflow w {
-        plan: Plan id
-        create(e: Repriced) by e.plan {
-          let ps = Plan.all(AllPlans)
-          for p in ps { as tenant p { } }
-        }
-      }
-    }
-  }
 }`,
   // A reaction to a `crossTenant` event creates a tenant-owned row outside a tenant scope.
   "loom.tenantless-tenant-work": `

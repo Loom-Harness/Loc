@@ -81,7 +81,6 @@ export function namesBound(bodies: readonly (readonly WorkflowStmtIR[])[]): stri
           case "resource-call":
           case "domain-service-call":
           case "not-found":
-          case "as-tenant":
           case "with-user":
           case "with-org":
             break;

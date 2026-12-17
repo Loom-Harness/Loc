@@ -86,9 +86,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `theme`, the service principals — absent keeps a system that declares
   // none byte-identical), each theme token (absent = the design pack's default), the OIDC
   // endpoints a preset may leave unset, the auth preset name, the principal's
-  // tenancy registry, a timer's inert clauses, and a storage's instance /
+  // tenancy registry, the tenancy block's two bindings (a block may bind
+  // neither, and a system may declare no block), a timer's inert clauses, and a storage's instance /
   // connection (absent = derived by the orchestrator).
-  "system.ts": 27,
+  "system.ts": 30,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.

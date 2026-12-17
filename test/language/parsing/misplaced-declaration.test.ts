@@ -203,7 +203,7 @@ describe("the keyword → scope table is derived from the grammar", () => {
     ["api", ["top", "system"]],
     ["auth", ["top", "system"]],
     ["user", ["top", "system"]],
-    ["tenancy", ["system"]],
+    ["tenancy", ["system", "subdomain"]],
     ["context", ["top", "system", "subdomain"]],
     ["permissions", ["subdomain"]],
     ["operation", ["aggregate"]],

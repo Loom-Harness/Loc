@@ -1016,7 +1016,7 @@ await runInOrg(cmd.org, { site: "Billing:1877" }, async (currentUser) => {
 });
 ```
 
-Every entry writes one structured `org-override` log line (provider, value, site, `causedBy`, and whether the frame had an org before). A block that replaces an org the frame already has also warns (`loom.with-org-override`); a block in a tenant-less body (a timer tick or a reaction to a `crossTenant` event) enters an org from a frame that has none, so it is audited and not warned. `as tenant` blocks in a tenant-less body stay valid until the `with` form replaces them.
+Every entry writes one structured `org-override` log line (provider, value, site, `causedBy`, and whether the frame had an org before). A block that replaces an org the frame already has also warns (`loom.with-org-override`); a block in a tenant-less body (a timer tick or a reaction to a `crossTenant` event) enters an org from a frame that has none, so it is audited and not warned. `as tenant o { … }` is the removed spelling (`loom.removed-as-tenant`).
 
 | Situation | Diagnostic |
 | --- | --- |
@@ -1038,7 +1038,7 @@ workflow nightly {
   create(t: NightTick) by t.run {
     let owing = Invoices.all(Owing) ignoring tenantOwned
     for o in owing {
-      as tenant o { let reminder = Reminder.create(invoice: o.id) }
+      with organizationContext.org = o.tenantId { let reminder = Reminder.create(invoice: o.number) }
     }
   }
 }
@@ -1048,13 +1048,10 @@ A `crossTenant` event is raised only by its timer, an operation of a `crossTenan
 
 | Situation | Diagnostic |
 | --- | --- |
-| A tenant-less body creates a tenant-owned row, raises a tenant event or sends outside `as tenant` (`#create` / `#emit` / `#send`), or — reacting to a `crossTenant` event — reads a tenant-owned aggregate without `ignoring tenantOwned` (`#read`) | `loom.tenantless-tenant-work` |
-| `as tenant` in a body that has a tenant | `loom.tenant-scope-outside-tenantless` |
-| `as tenant o` where `o` is neither a registry row nor a tenant-owned row | `loom.tenant-scope-row` |
-| `as tenant` with no `tenancy by` | `loom.tenant-scope-without-tenancy` |
+| A tenant-less body creates a tenant-owned row, raises a tenant event or sends outside a `with organizationContext.org` block (`#create` / `#emit` / `#send`), or — reacting to a `crossTenant` event — reads a tenant-owned aggregate without `ignoring tenantOwned` (`#read`) | `loom.tenantless-tenant-work` |
+| `as tenant o { … }` (removed; write the `with` form) | `loom.removed-as-tenant` |
 | A `crossTenant` event raised from a tenant's request or reaction | `loom.cross-tenant-event-raised` |
 | A ui listening to a `crossTenant` event | `loom.cross-tenant-event-ui` |
-| `as tenant` on a frozen backend | `loom.target-frozen-unsupported` |
 
 ## `sensitive(...)` — field tagging
 

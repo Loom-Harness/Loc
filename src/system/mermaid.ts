@@ -308,13 +308,6 @@ function matchArmLabels(s: Extract<WorkflowStmtIR, { kind: "variant-match" }>): 
   return `{ ${arms.join(" | ")} }`;
 }
 
-/** The row an `as tenant` block runs as, for a node label: the binding it
- *  names, or its aggregate when the row is a longer expression (the statement
- *  carries no source text). */
-function asTenantRow(s: Extract<WorkflowStmtIR, { kind: "as-tenant" }>): string {
-  return s.row.kind === "ref" ? s.row.name : s.rowAggregate;
-}
-
 interface StepNode {
   id: string;
   decl: string;
@@ -383,8 +376,6 @@ function stepNode(id: string, s: WorkflowStmtIR): StepNode {
       return { id, decl: `${id}["${label("notFound")}"]` };
     case "send":
       return { id, decl: `${id}["${label(`send ${s.record}`)}"]` };
-    case "as-tenant":
-      return { id, decl: `${id}["${label(`as tenant ${asTenantRow(s)}`)}"]` };
     case "with-org":
       return { id, decl: `${id}["${label("with organizationContext.org")}"]` };
     case "with-user":
@@ -658,8 +649,6 @@ function sequenceMessages(s: WorkflowStmtIR): SeqLine[] {
       return [note("notFound")];
     case "send":
       return [call(s.context, `${s.record}`)];
-    case "as-tenant":
-      return [note(`as tenant ${asTenantRow(s)}`), ...s.body.flatMap(sequenceMessages)];
     case "with-org":
       return [note("with organizationContext.org"), ...s.body.flatMap(sequenceMessages)];
     case "with-user":
