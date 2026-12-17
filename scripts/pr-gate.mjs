@@ -283,12 +283,13 @@ export function verdict({ total, pending, failed }, pr = {}) {
 //                     on a PR that has barely started.
 //   TAIL_BUDGET_MS    minutes from that evaluation to the last completion:
 //                     median 1.2, and 9 of 10 within 5.  15 min covers nine
-//                     outright; the tenth (#2721, 16.9 min) re-arms from the
-//                     next completion instead.
+//                     outright; a longer tail is carried by the hand-off
+//                     below, not by the next completion's dispatch.
 //
 // Cost: the workflow-level concurrency group is keyed per SHA and serialises,
-// so at most ONE watcher runs per SHA, for at most `TAIL_BUDGET_MS`, and it
-// exits the moment the verdict goes terminal (median ~1 min).  That is the
+// so at most ONE watcher runs per SHA, for at most `TAIL_BUDGET_MS` per link
+// of a hand-off chain, and it exits the moment the verdict goes terminal
+// (median ~1 min).  That is the
 // bounded version of v1's parked poller, which waited up to 80 minutes for
 // EVERY PR from the moment it opened.
 // ---------------------------------------------------------------------------
@@ -582,18 +583,116 @@ export async function watchTail(repo, sha, token, initial, opts = {}) {
   } = opts;
   const deadline = now() + budgetMs;
   let last = initial;
+  let lastSnapshot = null;
   log(
     `  pr-gate: near-green — watching this SHA for up to ${Math.round(budgetMs / 60_000)}m rather than waiting for the next dispatch`,
   );
   while (now() < deadline) {
     await sleep(pollMs);
-    const { verdict: v, published } = await evaluateOnce(repo, sha, token, opts, last);
+    const { snapshot, verdict: v, published } = await evaluateOnce(repo, sha, token, opts, last);
     if (published) log(`  pr-gate tail: ${v.state.toUpperCase()} — ${v.summary}`);
     last = v;
-    if (v.state !== "pending") return last;
+    lastSnapshot = snapshot;
+    if (v.state !== "pending") return { ...last, snapshot: lastSnapshot };
   }
-  log("  pr-gate: tail watch budget spent — the next completion re-arms it");
-  return last;
+  log("  pr-gate: tail watch budget spent");
+  return { ...last, snapshot: lastSnapshot };
+}
+
+// ---------------------------------------------------------------------------
+// THE HAND-OFF — a watch never ends on a non-terminal SHA without a successor.
+//
+// The watch above has a budget, and a SHA's last check can outlive it.  When
+// the budget runs out, the only thing left to re-evaluate the SHA is the
+// `workflow_run` dispatch of that last completion — and that dispatch is not
+// delivered every time.  Measured on a merge-queue head (b1fec757,
+// 2026-12-17): the watch armed by the 07:07:01Z completion ran its
+// budget out at 07:36:48Z with `test (corpus censuses)` still running; that
+// check finished at 07:43:57Z and NO `PR gate` run was created for it (the one
+// run created near it, 07:44:03Z, was a pending run in another SHA's group,
+// evicted with zero jobs).  The group head sat at `in_progress` until a hand
+// re-run at 08:11Z.  Neither concurrency nor the skipped-completion guard was
+// involved: every completion on that SHA was `success`, and nothing cancels a
+// running evaluation.
+//
+// So a watch that ends on a still-near-green SHA dispatches its own successor
+// with `workflow_dispatch`, which is an API call that creates the run — it does
+// not ride the event stream that drops.  The successor carries the SHA as an
+// input, joins the same per-SHA concurrency group (so it starts only once this
+// run has exited) and watches again.  A failure is terminal and never hands
+// off; a SHA that stopped being near-green (a re-run added checks) has pending
+// completions of its own to dispatch evaluations.
+//
+// `HANDOFF_MAX` bounds one chain, because each link holds a runner: the
+// longest leg on this repo (`test (corpus censuses)`, ~51 min) finishes within
+// the first watch plus three hand-offs (60 min).  A completion that IS
+// delivered starts a fresh chain at generation 0.  Past the cap, the sweep
+// (activity-driven) and `pr-gate-watchdog.yml` (cron) reconcile the SHA.
+// ---------------------------------------------------------------------------
+
+/** Successive hand-offs one chain may make after its first watch. */
+export const HANDOFF_MAX = 3;
+
+/**
+ * Must a watch that has just ended dispatch a successor?
+ *
+ * @param {{total: number, pending: string[], failed: string[]} | null} snapshot - the watch's last read
+ * @param {number} generation - hand-offs already made in this chain
+ * @returns {boolean}
+ */
+export function shouldHandOff(snapshot, generation) {
+  return snapshot !== null && shouldWatchTail(snapshot) && generation < HANDOFF_MAX;
+}
+
+/** The workflow file the hand-off dispatches — this gate's own. */
+export const GATE_WORKFLOW = "pr-gate.yml";
+
+/**
+ * Dispatch the successor evaluation of `sha` as a `workflow_dispatch` run of
+ * this workflow on the default branch.
+ *
+ * @param {string} repo
+ * @param {string} sha
+ * @param {string} token
+ * @param {number} generation - the successor's generation
+ * @param {string} ref - the branch to run the workflow from (the default branch)
+ */
+export async function dispatchSuccessor(repo, sha, token, generation, ref, opts = {}) {
+  const res = await apiFetch(
+    `https://api.github.com/repos/${repo}/actions/workflows/${GATE_WORKFLOW}/dispatches`,
+    {
+      method: "POST",
+      headers: { ...API_HEADERS(token), "content-type": "application/json" },
+      body: JSON.stringify({ ref, inputs: { head_sha: sha, generation: String(generation) } }),
+    },
+    opts,
+  );
+  if (!res.ok)
+    throw new Error(`GitHub API ${res.status} dispatching the successor: ${await res.text()}`);
+}
+
+/**
+ * One single-SHA evaluation end to end: read, publish, watch a near-green
+ * tail, and hand off when the watch ends short of a terminal verdict.
+ *
+ * @returns {Promise<{verdict: {state: string, summary: string}, handedOff: boolean}>}
+ */
+export async function evaluateSha(repo, sha, token, generation, ref, opts = {}) {
+  const log = opts.log ?? ((m) => console.log(m));
+  const { snapshot, verdict: v } = await evaluateOnce(repo, sha, token, opts);
+  log(`pr-gate: ${v.state.toUpperCase()} — ${v.summary}`);
+  // A non-terminal verdict on a near-green SHA is the park: the dispatch that
+  // would clear it is the one that gets dropped.  Watch it out here instead.
+  if (!shouldWatchTail(snapshot)) return { verdict: v, handedOff: false };
+  const end = await watchTail(repo, sha, token, v, opts);
+  if (!shouldHandOff(end.snapshot, generation)) {
+    if (end.state === "pending")
+      log("  pr-gate: hand-off cap reached — the sweep and watchdog reconcile this SHA");
+    return { verdict: end, handedOff: false };
+  }
+  await dispatchSuccessor(repo, sha, token, generation + 1, ref, opts);
+  log(`  pr-gate: still near-green — dispatched successor generation ${generation + 1}`);
+  return { verdict: end, handedOff: true };
 }
 
 /**
@@ -645,58 +744,96 @@ async function prConflicted(repo, number, token) {
   return pr.mergeable_state === "dirty";
 }
 
-/** The SECOND line of defence, behind the tail watch.  It re-derives the
- *  verdict for every OPEN PR and posts only where it differs from what is
- *  already published.
+/** The ref prefix GitHub gives every live merge-queue group. */
+export const QUEUE_REF_PREFIX = "gh-readonly-queue/";
+
+/** The head of every live merge-queue group.  A group's head is not an open
+ *  PR's head, so without this the reconcilers never reach the queue — the one
+ *  place a parked gate blocks every entry behind it. */
+async function fetchQueueHeads(repo, token) {
+  const res = await apiFetch(
+    `https://api.github.com/repos/${repo}/git/matching-refs/heads/${QUEUE_REF_PREFIX}`,
+    { headers: API_HEADERS(token) },
+  );
+  if (!res.ok) throw new Error(`GitHub API ${res.status} listing queue refs: ${await res.text()}`);
+  const refs = await res.json();
+  return refs.map((r) => ({
+    label: r.ref.replace(/^refs\/heads\//, ""),
+    sha: r.object.sha,
+  }));
+}
+
+/**
+ * The heads a reconciler visits: every open PR's and every live merge-queue
+ * group's.  Duplicated SHAs are visited once.
  *
- *  What it is a net FOR is contested (see the header of this file): #2859
- *  showed that the branch-filtered evaluation counts this comment used to
- *  cite (#2464) cannot demonstrate a dropped dispatch, and the C0 unfiltered
- *  census counted 13 of 178 eligible completions producing no run.  What IS
- *  observed either way is a green PR whose published verdict stays
- *  non-terminal long after its last check finished, and the net is worth
- *  having.  It is not the primary answer, because it rides the SAME event
- *  stream: an outage that swallows a SHA's tail dispatch swallows the sweeps
- *  too.  The tail watch is what closes a park in-run; this reconciles a SHA
- *  whose watcher had already exited — a re-run landing hours later, a verdict
- *  posted by an older revision of this script, an evaluation that died on a
- *  5xx.
+ * @param {ReadonlyArray<{number: number, sha: string}>} prs
+ * @param {ReadonlyArray<{label: string, sha: string}>} queue
+ * @returns {{label: string, sha: string, pr: number | null}[]}
+ */
+export function reconcileTargets(prs, queue) {
+  const seen = new Set();
+  const out = [];
+  for (const t of [
+    ...prs.map((p) => ({ label: `#${p.number}`, sha: p.sha, pr: p.number })),
+    ...queue.map((q) => ({ label: q.label, sha: q.sha, pr: null })),
+  ]) {
+    if (seen.has(t.sha)) continue;
+    seen.add(t.sha);
+    out.push(t);
+  }
+  return out;
+}
+
+/**
+ * Watchdog posting rule: publish only a TERMINAL fresh verdict that the SHA
+ * does not already carry — a head whose checks have all finished (or one has
+ * failed) while `pr-gate` still reads `in_progress`, is absent, or says the
+ * opposite.  A pending fresh verdict is left alone: the event-driven path and
+ * the tail watch own a SHA that still has checks running.
  *
- *  It does NOT cap an outage at one sweep interval — that claim was here, in
- *  `pr-gate.yml` and in `docs/ci-gating.md`, and none of the three had been
- *  measured.  GitHub runs the every-15-minutes schedule far slower than
- *  requested: re-measured 2026-09-10, the 30 most recent `schedule` runs span
- *  100.9 HOURS (mean gap 3.48 h, median 3.49 h, shortest gap in that window
- *  91 min) — and five of the 30 are outright failures, from the window where
- *  the scheduled sweep collided with its own concurrency group.  Treat the
- *  sweep as an eventual backstop on the order of hours, not a 15-minute cap;
- *  when a green PR is parked, force a fresh evaluation instead of waiting.
+ * @param {"success" | "failure" | "pending" | "absent"} current
+ * @param {{state: string}} fresh
+ */
+export function watchdogShouldPost(current, fresh) {
+  return fresh.state !== "pending" && current !== fresh.state;
+}
+
+/** Re-derive the verdict for every open PR head and live merge-group head,
+ *  and post it where `shouldPost(current, fresh)` says the published one is
+ *  wrong.  Two callers:
  *
- *  Open PRs are the whole reach: a head INSIDE the merge queue is not an open
- *  PR's head, so nothing here ever reconciles it.  In-queue, event-driven
- *  evaluation plus the tail watch (a merge-group head takes the same
- *  single-SHA path) are the only mechanisms; the queue's checks timeout ejects
- *  rather than heals.
+ *   * the SWEEP (`sweepShouldPost`), a job of `pr-gate.yml` that rides a
+ *     throttled share of `workflow_run` events, so it runs while the repo is
+ *     busy — which is when parks happen;
+ *   * the WATCHDOG (`watchdogShouldPost`), `pr-gate-watchdog.yml` on a cron,
+ *     for a repo that has gone quiet.  The cron is a request, not a cadence:
+ *     scheduled runs on this account arrive hours apart, so it is the last
+ *     backstop, not a bound.
  *
- *  (Spell that cadence out in words, never as the cron literal — the slash-star
- *  sequence closes this block comment and breaks the file.  Which is how this
- *  paragraph was first written, and what `test/system/pr-gate.test.ts` caught.) */
-async function sweep(repo, token) {
+ *  Both sit behind the tail watch and its hand-off, which close a park in-run.
+ *
+ *  (Spell the cron cadence in words, never as the cron literal — the
+ *  slash-star sequence closes this block comment and breaks the file.) */
+async function reconcile(repo, token, shouldPost, mode) {
   const prs = await fetchOpenPrHeads(repo, token);
-  console.log(`pr-gate sweep: ${prs.length} open PR(s)`);
-  for (const pr of prs) {
-    const runs = await fetchCheckRuns(repo, pr.sha, token);
+  const queue = await fetchQueueHeads(repo, token);
+  const targets = reconcileTargets(prs, queue);
+  console.log(`pr-gate ${mode}: ${prs.length} open PR(s), ${queue.length} merge-group head(s)`);
+  for (const t of targets) {
+    const runs = await fetchCheckRuns(repo, t.sha, token);
     const snapshot = evaluate(runs, SELF_NAMES);
-    // Only a head nothing has reported on can be a conflict park; reading the
-    // PR for every other head would spend a call per open PR for nothing.
-    const conflicted = snapshot.total === 0 && (await prConflicted(repo, pr.number, token));
+    // Only a PR head nothing has reported on can be a conflict park; reading
+    // the PR for every other head would spend a call per open PR for nothing.
+    const conflicted =
+      t.pr !== null && snapshot.total === 0 && (await prConflicted(repo, t.pr, token));
     const v = verdict(snapshot, { conflicted });
     const current = currentGateState(runs);
-    if (sweepShouldPost(current, v)) {
-      await publishCheck(repo, pr.sha, token, v, existingGateRunId(runs));
-      console.log(`  #${pr.number} ${pr.sha.slice(0, 8)}: ${current} -> ${v.state} — ${v.summary}`);
+    if (shouldPost(current, v)) {
+      await publishCheck(repo, t.sha, token, v, existingGateRunId(runs));
+      console.log(`  ${t.label} ${t.sha.slice(0, 8)}: ${current} -> ${v.state} — ${v.summary}`);
     } else {
-      console.log(`  #${pr.number} ${pr.sha.slice(0, 8)}: ${current} (unchanged)`);
+      console.log(`  ${t.label} ${t.sha.slice(0, 8)}: ${current} (unchanged)`);
     }
   }
 }
@@ -710,18 +847,22 @@ async function main() {
     process.exit(2);
   }
 
-  // No HEAD_SHA = sweep mode (schedule / workflow_dispatch): reconcile every
-  // open PR instead of evaluating one SHA.
-  if (!sha) {
-    await sweep(repo, token);
+  // `pr-gate-watchdog.yml`: reconcile every stuck head, publish nothing else.
+  if (process.env.PR_GATE_MODE === "watchdog") {
+    await reconcile(repo, token, watchdogShouldPost, "watchdog");
     return;
   }
 
-  const { snapshot, verdict: v } = await evaluateOnce(repo, sha, token);
-  console.log(`pr-gate: ${v.state.toUpperCase()} — ${v.summary}`);
-  // A non-terminal verdict on a near-green SHA is the park: the dispatch that
-  // would clear it is the one that gets dropped.  Watch it out here instead.
-  if (shouldWatchTail(snapshot)) await watchTail(repo, sha, token, v);
+  // No HEAD_SHA = sweep mode (schedule / workflow_dispatch / throttled
+  // workflow_run): reconcile every open PR and merge-group head.
+  if (!sha) {
+    await reconcile(repo, token, sweepShouldPost, "sweep");
+    return;
+  }
+
+  const generation = Number(process.env.HANDOFF_GENERATION ?? "0") || 0;
+  const ref = process.env.DEFAULT_BRANCH || "main";
+  await evaluateSha(repo, sha, token, generation, ref);
   // The verdict lives in the posted `pr-gate` check; this job succeeds as long
   // as it evaluated and published (an API failure above exits non-zero).
 }
