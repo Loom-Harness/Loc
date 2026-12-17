@@ -89,7 +89,7 @@ const NON_PAGED_SRC = `
 system Sales {
   subdomain M {
     context C has scaffoldHandlers {
-      aggregate Order shape: document {
+      aggregate Order {
         code: string
         qty: int
         derived display: string = code
@@ -99,7 +99,7 @@ system Sales {
   api SalesApi has scaffoldApi(of: M)
   ui SalesUi has scaffold(subdomains: [M]) { }
   storage loomDb { type: postgres }
-  resource cState { for: C, kind: state, use: loomDb }
+  resource cState { for: C, kind: state, use: loomDb, shape: { Order: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: SalesApi,
     ui: SalesUi, port: 4000

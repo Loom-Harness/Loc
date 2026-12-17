@@ -41,7 +41,7 @@ system Fleets {
     }
   }
   storage primary { type: postgres }
-  resource fleetState { for: Fleet, kind: state, use: primary }
+  resource fleetState { for: Fleet, kind: state, use: primary, inheritanceUsing: { Vehicle: ${layout} } }
   deployable api { platform: ${platformSource(platform)} contexts: [Fleet] dataSources: [fleetState] port: 3000  serves: none }
 }`;
 }

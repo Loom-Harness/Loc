@@ -23,7 +23,7 @@ system ConcurrencyTwoWritersSystem {
         operation retitle(t: string): string { title := t  return title }
       }
 
-      aggregate Memo shape: document has crudish {
+      aggregate Memo has crudish {
         body: string
 
         operation rewrite(b: string) { body := b }
@@ -32,7 +32,7 @@ system ConcurrencyTwoWritersSystem {
   }
   api DocsApi has scaffoldApi(of: Docs)
   storage pg { type: postgres }
-  resource docsState { for: Docs, kind: state, use: pg }
+  resource docsState { for: Docs, kind: state, use: pg, shape: { Memo: document } }
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Docs]

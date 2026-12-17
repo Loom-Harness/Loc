@@ -16,13 +16,13 @@ system Tj {
   subdomain Registry {
     context Parties has scaffoldHandlers {
       aggregate Tag has crudish { label: string }
-      abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+      abstract aggregate Party { name: string }
       aggregate Customer extends Party has crudish { tags: Tag id[] }
     }
   }
   api A has scaffoldApi(of: Registry)
   storage pg { type: postgres }
-  resource s { for: Parties, kind: state, use: pg }
+  resource s { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
   deployable d {
     platform: dotnet
     contexts: [Parties]

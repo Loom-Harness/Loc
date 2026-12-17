@@ -77,7 +77,7 @@ function replaceNode(node: AstNode, source: string, summary: string): JsonFixHin
 
 /** A `header-end` insert: put `source` just before the declaration's opening
  *  `{` — the slot every header clause lives in (`persistedAs: eventLog`,
- *  `inheritanceUsing: ownTable`, `persistedAs: eventLog`). */
+ *  `crossTenant`). */
 function headerInsert(node: AstNode, source: string, summary: string): JsonFixHint | undefined {
   const target = addressOf(node);
   if (!target) return undefined;
@@ -237,16 +237,6 @@ const PROVIDERS: Record<string, FixHintProvider> = {
     const source = cst.text.replace(/^derived\s+/, "");
     if (source === cst.text) return undefined; // no leading `derived` to drop
     return replaceNode(node, source, "Drop 'derived' — keep it as a value-object field.");
-  },
-
-  // An event-sourced / document concrete of a sharedTable (TPH) base is forced
-  // onto its own table → add `inheritanceUsing: ownTable` to the aggregate
-  // header (a position-aware `header-end` insert).  Only the absent-clause case
-  // is auto-fixed; when the aggregate already declares `inheritanceUsing` it
-  // needs a clause-replace (the clause isn't node-addressable), so skip.
-  "loom.es-tph-forced-own-table": (_d, _doc, node) => {
-    if (!isAggregate(node) || node.inheritanceUsing || !headerInsertSafe(node)) return undefined;
-    return headerInsert(node, "inheritanceUsing: ownTable", "Use inheritanceUsing: ownTable.");
   },
 
   // `apply(e: Placed) { … }` on a state-truth aggregate → add `persistedAs:

@@ -150,7 +150,7 @@ system MoneyNullable {
         }
       }
 
-      aggregate Ledger shape: document {
+      aggregate Ledger {
         balance: money
         limit: money?
 
@@ -188,7 +188,7 @@ system MoneyNullable {
     route GET "/ledgers/over/{min}" -> Billing.ListLedgersOver
   }
   storage primary { type: postgres }
-  resource billingState { for: Billing, kind: state, use: primary }
+  resource billingState { for: Billing, kind: state, use: primary, shape: { Ledger: document } }
   deployable d {
     platform: __PLATFORM__
     contexts: [Billing]

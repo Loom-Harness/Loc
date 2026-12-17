@@ -5,10 +5,10 @@
     tenancy by user.tenantId of Org
     subdomain D {
       context C has scaffoldHandlers {
-        aggregate Thing shape: document, is tenantOwned has crudish {
+        aggregate Thing is tenantOwned has crudish {
           label: string
         }
-        aggregate Note shape: document, is tenantOwned has crudish {
+        aggregate Note is tenantOwned has crudish {
           body: string
         }
         policy {
@@ -23,7 +23,7 @@
     }
     api MainApi has scaffoldApi(of: D)
     storage primary { type: postgres }
-    resource mainState { for: C, kind: state, use: primary }
+    resource mainState { for: C, kind: state, use: primary, shape: { Thing: document, Note: document } }
     resource regState { for: R, kind: state, use: primary }
     deployable api {
       platform: dotnet { persistence: dapper }

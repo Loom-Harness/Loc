@@ -43,7 +43,7 @@ system InheritanceReadRestrictions {
   subdomain Fleet {
     context Fleet has scaffoldHandlers, scaffoldGet(of: ByPlate), scaffoldGet(of: ByName) {
       // ── TPH: one shared `vehicles` table, discriminated by `kind` ────────
-      abstract aggregate Vehicle inheritanceUsing: sharedTable is tenantOwned {
+      abstract aggregate Vehicle is tenantOwned {
         plate: string
       }
 
@@ -87,17 +87,17 @@ system InheritanceReadRestrictions {
       }
 
       // ── TPC: one table per concrete, per-concrete ids ─────────────────────
-      abstract aggregate Crew inheritanceUsing: ownTable is tenantOwned {
+      abstract aggregate Crew is tenantOwned {
         name: string
       }
-      aggregate Driver extends Crew inheritanceUsing: ownTable is tenantOwned, softDeletable has crudish(updateOnly: true), softDelete {
+      aggregate Driver extends Crew is tenantOwned, softDeletable has crudish(updateOnly: true), softDelete {
         licence: string
         create(name: string, licence: string) {
           name := name
           licence := licence
         }
       }
-      aggregate Dispatcher extends Crew inheritanceUsing: ownTable is tenantOwned has crudish {
+      aggregate Dispatcher extends Crew is tenantOwned has crudish {
         desk: int = 0
       }
       criterion ByName(n: string) of Driver = this.name == n
@@ -126,7 +126,7 @@ system InheritanceReadRestrictions {
   }
 
   storage pg { type: postgres }
-  resource fleetState { for: Fleet, kind: state, use: pg }
+  resource fleetState { for: Fleet, kind: state, use: pg, inheritanceUsing: { Vehicle: sharedTable, Crew: ownTable, Driver: ownTable, Dispatcher: ownTable } }
   resource accountsState { for: Accounts, kind: state, use: pg }
   deployable d {
     platform: python

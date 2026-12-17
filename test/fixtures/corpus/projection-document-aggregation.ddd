@@ -56,7 +56,7 @@
 system ProjectionDocumentAggregation {
   subdomain Cms {
     context Cms has scaffoldHandlers {
-      aggregate Article shape: document, has crudish {
+      aggregate Article has crudish {
         title: string
         viewCount: int
       }
@@ -88,7 +88,7 @@ system ProjectionDocumentAggregation {
   }
   api CmsApi has scaffoldApi(of: Cms)
   storage primary { type: postgres }
-  resource cmsState { for: Cms, kind: state, use: primary }
+  resource cmsState { for: Cms, kind: state, use: primary, shape: { Article: document } }
   deployable d {
     platform: __PLATFORM__
     contexts: [Cms]

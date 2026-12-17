@@ -37,7 +37,7 @@ const SOURCE = `
 system DocReadOrder {
   subdomain C {
     context C has scaffoldHandlers {
-      aggregate Thing shape: document, has crudish {
+      aggregate Thing has crudish {
         title: string
       }
 
@@ -52,7 +52,7 @@ system DocReadOrder {
   }
   api A has scaffoldApi(of: C)
   storage primary { type: postgres }
-  resource st { for: C, kind: state, use: primary }
+  resource st { for: C, kind: state, use: primary, shape: { Thing: document } }
   deployable d {
     platform: __PLATFORM__
     contexts: [C]

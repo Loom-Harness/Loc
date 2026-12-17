@@ -66,6 +66,7 @@ import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
 import { apiCoveredSubdomain } from "../api-subdomain.js";
+import { declaredInheritanceOf, declaredShapeOf } from "../binding-layout.js";
 import { catalogueEntry, isPermissionPosition } from "../catalogue.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import { declaredCreateParams, factoryArgs, namedEventLogCreate } from "../factory-call.js";
@@ -3102,12 +3103,12 @@ export type { Model, Statement };
 function implicitAllPaged(agg: Aggregate): boolean {
   return (
     agg.persistedAs !== "eventLog" &&
-    (agg.shape ?? "relational") === "relational" &&
+    (declaredShapeOf(agg) ?? "relational") === "relational" &&
     !(agg.superType && effectiveLayoutAst(agg) === "ownTable")
   );
 }
 
-/** A participant's inheritance layout: its own `inheritanceUsing`, else the
+/** A participant's inheritance layout: its own binding entry, else the
  *  root base's, else `sharedTable` (`effectiveLayout` in
  *  `ir/util/inheritance.ts` resolves the same chain on the IR). */
 function effectiveLayoutAst(agg: Aggregate): "sharedTable" | "ownTable" {
@@ -3119,6 +3120,6 @@ function effectiveLayoutAst(agg: Aggregate): "sharedTable" | "ownTable" {
     root = cur;
     cur = cur.superType?.ref;
   }
-  const own = agg.inheritanceUsing ?? root.inheritanceUsing;
+  const own = declaredInheritanceOf(agg) ?? declaredInheritanceOf(root);
   return own === "ownTable" ? "ownTable" : "sharedTable";
 }

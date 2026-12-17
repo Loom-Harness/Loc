@@ -3,7 +3,7 @@ system Fixture {
 
   context Carts has scaffoldHandlers {
     valueObject Cost { amount: int currency: string }
-    aggregate Cart shape: document has crudish {
+    aggregate Cart has crudish {
       customer: string
       contains boxes: Box[]
       entity Box {
@@ -20,7 +20,7 @@ system Fixture {
   }
   api FixtureApi has scaffoldApi(of: Fixture)
   storage pg { type: postgres }
-  resource CartsState { for: Carts, kind: state, use: pg }
+  resource CartsState { for: Carts, kind: state, use: pg, shape: { Cart: document } }
   deployable app {
     platform: dotnet
     contexts: [Carts]

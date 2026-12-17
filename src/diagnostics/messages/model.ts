@@ -143,7 +143,7 @@ export const messages = {
     `Aggregate '${p.name}' extends '${p.baseName}', which is not abstract. ` +
     `Only an 'abstract aggregate' may be extended.`,
   "loom.inheritance-modifier-misplaced": (p: { inheritanceUsing: unknown; name: unknown }) =>
-    `'inheritanceUsing(${p.inheritanceUsing})' is only valid on an 'abstract' base ` +
+    `\`inheritanceUsing: { ${p.name}: ${p.inheritanceUsing} }\` is only valid for an 'abstract' base ` +
     `or an 'extends' subtype; '${p.name}' is neither.`,
   "loom.abstract-aggregate-behavior": (p: { name: unknown; kw: unknown }) =>
     `Abstract aggregate '${p.name}' cannot declare a '${p.kw}' action — abstract ` +
@@ -168,10 +168,10 @@ export const messages = {
     `subtype instead.`,
   "loom.es-tph-forced-own-table": (p: { name: unknown; why: unknown; baseName: unknown }) =>
     `'${p.name}' is ${p.why} but extends the sharedTable (TPH) base '${p.baseName}'. ` +
-    `An event-sourced / document / embedded concrete cannot share the base table — declare ` +
-    `'inheritanceUsing: ownTable' on '${p.name}'.`,
+    `A document / embedded concrete cannot share the base table — add ` +
+    `\`${p.name}: ownTable\` to the \`inheritanceUsing: { … }\` map of the binding.`,
   "loom.tph-own-override-unsupported": (p: { name: unknown; baseName: unknown }) =>
-    `'${p.name}' declares inheritanceUsing: ownTable under the sharedTable (TPH) base ` +
+    `The binding's \`inheritanceUsing: { ${p.name}: ownTable }\` sits under the sharedTable (TPH) base ` +
     `'${p.baseName}' — a per-concrete storage override (mixed strategy) is not supported ` +
     `yet. The override concrete would live in its own table, outside the shared one, so ` +
     `'find all ${p.baseName}' and polymorphic '${p.baseName} id' references can't see it. ` +
@@ -186,13 +186,13 @@ export const messages = {
     `aggregate and has no repository of its own. Repositories belong to concrete subtypes.`,
   "loom.polymorphic-id-ref-unsupported": (p: { name: unknown }) =>
     `'${p.name} id' references the abstract base '${p.name}', which uses ` +
-    `inheritanceUsing: ownTable (TPC) — there is no single table to key against, so the ` +
+    `\`inheritanceUsing: { ${p.name}: ownTable }\` (TPC) — there is no single table to key against, so the ` +
     `foreign-key target is ambiguous across the per-concrete tables. Reference a concrete ` +
     `subtype's id (e.g. 'Customer id'), or change '${p.name}' to ` +
-    `inheritanceUsing: sharedTable (TPH) to allow polymorphic references.`,
+    `sharedTable (TPH) in the binding's \`inheritanceUsing:\` map to allow polymorphic references.`,
   "loom.polymorphic-id-ref-mixed-strategy": (p: { name: unknown; names: unknown }) =>
     `'${p.name} id' references the abstract base '${p.name}', but its hierarchy mixes ` +
-    `storage strategies: ${p.names} override(s) to inheritanceUsing: ownTable and live in a ` +
+    `storage strategies: ${p.names} override(s) to \`ownTable\` in the binding's \`inheritanceUsing:\` map and live in a ` +
     `separate table, so a polymorphic '${p.name} id' would silently miss them. Reference ` +
     `a concrete subtype's id instead, or make every concrete sharedTable (TPH) so the ` +
     `whole hierarchy shares one table.`,
@@ -484,8 +484,8 @@ export const messages = {
   "loom.tph-backend-unsupported": (p: { name: unknown; role: unknown; how: unknown }) =>
     `aggregate '${p.name}' (${p.role}) resolves to sharedTable (TPH) inheritance via ` +
     `${p.how}, but no backend deployable hosts this context, so there is no TPH storage ` +
-    `emission target. Host the context on a backend deployable, or declare ` +
-    `'inheritanceUsing: ownTable' to use the per-concrete (TPC) layout. ` +
+    `emission target. Host the context on a backend deployable, or write ` +
+    `\`inheritanceUsing: { ${p.name}: ownTable }\` on the context's \`kind: state\` binding to use the per-concrete (TPC) layout. ` +
     `Tracked in aggregate-inheritance.md I2/I3.`,
   "loom.provenanced-backend-unsupported": (p: { name: unknown; names: unknown }) =>
     `aggregate '${p.name}' has provenanced field(s) ${p.names}, but no backend deployable ` +

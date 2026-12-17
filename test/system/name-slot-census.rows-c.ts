@@ -134,6 +134,13 @@ system S { subdomain D { context C {
     resolves: "loom.workflow-send-record",
     fixture: slotFx(sendSys(`send Nope { }`), "Nope"),
   },
+  "ShapeEntry.aggregate": {
+    resolves: "loom.resource-layout-unknown-aggregate",
+    fixture: fx(
+      `system S { subdomain D { context C has scaffoldHandlers { aggregate T { name: string } } }  storage pg { type: postgres }  resource cs { for: C, kind: state, use: pg, shape: { ZzzNoSuch: document } } }`,
+      "ZzzNoSuch",
+    ),
+  },
   "SensitivityCatalogue.tags": {
     declares:
       "the sensitivity categories a subdomain declares; `sensitive(<tag>)` is checked against them",

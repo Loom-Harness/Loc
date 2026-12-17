@@ -67,12 +67,12 @@ system PagedLocals {
       queryHandler PageBasket(query: int, result: int, rootRows: int, rootIds: int): Basket paged { let r = Basket.all(BasketPaged(query, result, rootRows, rootIds))  return r }
       criterion OrderBySort(sortable: string, sortField: string, orderBy: string, total: int, items: int) of Order = this.code == sortable && this.region == sortField && this.total == total
       queryHandler PageOrderBySort(sortable: string, sortField: string, orderBy: string, total: int, items: int): Order paged { let r = Order.all(OrderBySort(sortable, sortField, orderBy, total, items))  return r }
-      aggregate Doc shape: document has crudish { total: int  offset: int }
+      aggregate Doc has crudish { total: int  offset: int }
       criterion DocByTotal(total: int, offset: int, totalPages: int, items: int, matched: int) of Doc = this.total == total && this.offset == offset
       queryHandler PageDocByTotal(total: int, offset: int, totalPages: int, items: int, matched: int): Doc paged { let r = Doc.all(DocByTotal(total, offset, totalPages, items, matched))  return r }
       criterion DocRun(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int) of Doc = this.total == query && this.offset == result && this.total == rootRows && this.total == rootIds && this.total == page && this.total == rows
       queryHandler RunDoc(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int): Doc[] { let r = Doc.all(DocRun(query, result, rootRows, rootIds, page, rows))  return r }
-      aggregate Emb shape: embedded has crudish {
+      aggregate Emb has crudish {
         total: int  offset: int
         contains lines: Line[]
         entity Line { sku: string }
@@ -96,7 +96,7 @@ system PagedLocals {
   }
   api A has scaffoldApi(of: S)
   storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
+  resource st { for: C, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }
   resource lg { for: C, kind: eventLog, use: pg }
   deployable d {
     platform: node${persistence}

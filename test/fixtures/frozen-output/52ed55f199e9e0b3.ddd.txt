@@ -2,7 +2,7 @@
 system Shop {
   subdomain Sales {
     context Ordering has scaffoldHandlers {
-      aggregate Order shape: document {
+      aggregate Order {
         code: string
         status: string
         operation cancel() { status := "cancelled" }
@@ -26,6 +26,6 @@ system Shop {
     route POST "/orders/{orderId}/cancellations" -> Ordering.RequestCancellation
   }
   storage pg { type: postgres }
-  resource st { for: Ordering, kind: state, use: pg }
+  resource st { for: Ordering, kind: state, use: pg, shape: { Order: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
 }

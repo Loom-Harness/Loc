@@ -9,7 +9,7 @@
 system VanillaEmbedParts {
   subdomain Core {
     context Shop has scaffoldHandlers {
-      aggregate Order shape: embedded {
+      aggregate Order {
         code: string
         contains lines: Line[]
         entity Line { sku: string  qty: int }
@@ -22,7 +22,7 @@ system VanillaEmbedParts {
   }
   api CatalogApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
-  resource orderState { for: Shop, kind: state, use: pg }
+  resource orderState { for: Shop, kind: state, use: pg, shape: { Order: embedded } }
   deployable api {
     platform: elixir
     design: coreComponents

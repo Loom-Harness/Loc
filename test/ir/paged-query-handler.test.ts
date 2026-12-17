@@ -97,7 +97,7 @@ describe("paged queryHandler — Hono emission", () => {
 // retrieval's `where`, ordered by its `sort:` — the declared order is the
 // route's default (`sort` defaults to `""`, which every paged find reads as
 // "the declared order, then `id`").
-const SYS_RETRIEVAL = (platform: string, aggHeader = "", extra = ""): string => `
+const SYS_RETRIEVAL = (platform: string, aggHeader = "", extra = "", layout = ""): string => `
 system S {
   subdomain Sales {
     context Orders has scaffoldHandlers {
@@ -113,7 +113,7 @@ system S {
   }
   api A has scaffoldApi(of: Sales) { route GET "/orders/via-retrieval" -> Orders.ListViaRetrieval }
   storage pg { type: postgres }
-  resource s { for: Orders, kind: state, use: pg }
+  resource s { for: Orders, kind: state, use: pg${layout} }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
 }`;
 
@@ -163,7 +163,7 @@ describe("paged queryHandler — body shape refusal (loom.paged-query-handler-sh
   });
 
   it("refuses a sorted retrieval over an aggregate that pages in memory", async () => {
-    const diags = await shapeDiags(SYS_RETRIEVAL("node", " shape: document"));
+    const diags = await shapeDiags(SYS_RETRIEVAL("node", "", "", ", shape: { Order: document }"));
     expect(diags.map((d) => d.severity)).toEqual(["error"]);
     expect(diags[0]!.message).toContain("pages retrieval 'RegionByCode'");
     expect(diags[0]!.message).toContain("not a single-table relational aggregate");

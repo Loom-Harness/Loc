@@ -12,7 +12,7 @@ system DapperTpc {
   subdomain Registry {
     context Parties has scaffoldHandlers {
       // Abstract TPC base — owns no table; its fields merge into each concrete.
-      abstract aggregate Party inheritanceUsing: ownTable {
+      abstract aggregate Party {
         name:  string
         email: string
       }
@@ -32,7 +32,7 @@ system DapperTpc {
 
   storage pg { type: postgres }
 
-  resource partiesState { for: Parties, kind: state, use: pg }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: ownTable } }
 
   deployable api {
     platform: dotnet { persistence: dapper }

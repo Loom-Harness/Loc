@@ -21,13 +21,13 @@ system P {
   subdomain S {
     context C has scaffoldHandlers {
       event Opened { ledger: Ledger id, owner: string }
-      aggregate Emb shape: embedded has crudish {
+      aggregate Emb has crudish {
         owner: string
         total: money
         contains lines: Line[]
         entity Line { label: string }
       }
-      aggregate Doc shape: document has crudish { region: string  total: money }
+      aggregate Doc has crudish { region: string  total: money }
       aggregate Ledger persistedAs: eventLog {
         owner: string
         create open(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -47,7 +47,7 @@ system P {
     route GET "/ledgers/by_owner/{owner}" -> C.ListLedgersByOwner
   }
   storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
+  resource st { for: C, kind: state, use: pg, shape: { Emb: embedded, Doc: document } }
   resource lg { for: C, kind: eventLog, use: pg }
   deployable d {
     platform: node${persistence}

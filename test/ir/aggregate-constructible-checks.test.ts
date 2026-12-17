@@ -130,7 +130,7 @@ describe("loom.aggregate-not-constructible", () => {
     // "something extends me" rule keeps it quiet.
     expect(
       await flagged(`
-    aggregate Vehicle inheritanceUsing: sharedTable { vin: string }
+    aggregate Vehicle { vin: string }
     aggregate Car extends Vehicle has crudish { doors: int }`),
     ).toEqual([]);
   });
@@ -141,7 +141,7 @@ describe("loom.aggregate-not-constructible", () => {
     // `Ghost` is the control — a leaf subtype with no create of its own.
     expect(
       await flagged(`
-    abstract aggregate Party inheritanceUsing: sharedTable { label: string }
+    abstract aggregate Party { label: string }
     aggregate Person extends Party has crudish { name: string }
     aggregate Ghost extends Party { spooky: bool }`),
     ).toEqual(["Ghost"]);

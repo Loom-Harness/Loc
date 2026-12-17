@@ -130,7 +130,7 @@ const tph = (latheKey: boolean): string => `
 system Shop {
   subdomain Floor {
     context Floor has scaffoldHandlers {
-      abstract aggregate Machine inheritanceUsing: sharedTable {
+      abstract aggregate Machine {
         serial: string
         unique (serial)
       }
@@ -143,7 +143,7 @@ system Shop {
   }
   api FloorApi has scaffoldApi(of: Floor)
   storage pg { type: postgres }
-  resource st { for: Floor, kind: state, use: pg }
+  resource st { for: Floor, kind: state, use: pg, inheritanceUsing: { Machine: sharedTable } }
   deployable api { platform: elixir design: coreComponents, contexts: [Floor], dataSources: [st], serves: FloorApi, port: 4000 }
 }
 `;

@@ -38,11 +38,11 @@ const system = (platform: string) => `
     tenancy by user.tenantId of Org
     subdomain S {
       context C has scaffoldHandlers {
-        aggregate Thing shape: document has crudish, is tenantOwned {
+        aggregate Thing has crudish, is tenantOwned {
           label: string
           amount: int = 0
         }
-        aggregate Note shape: document has crudish, is tenantOwned {
+        aggregate Note has crudish, is tenantOwned {
           body: string
         }
         criterion Labelled(l: string) of Thing = this.label == l
@@ -63,7 +63,7 @@ const system = (platform: string) => `
     }
     api DocApi has scaffoldApi(of: S) { route GET "/things/labelled" -> C.GetLabelled }
     storage primarySql { type: postgres }
-    resource cState { for: C, kind: state, use: primarySql }
+    resource cState { for: C, kind: state, use: primarySql, shape: { Thing: document, Note: document } }
     resource rState { for: R, kind: state, use: primarySql }
     deployable api {
       platform: ${platformSource(platform)}

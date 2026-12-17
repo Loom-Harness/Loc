@@ -17,7 +17,7 @@ subdomain Crm {
     // Each backend auto-emits a polymorphic reader that unions the
     // concrete loaders, and `Contact id` refs resolve against the one
     // shared identity.
-    abstract aggregate Contact inheritanceUsing: sharedTable {
+    abstract aggregate Contact {
       displayName: string
       email: string check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
       invariant displayNameIsRequired: displayName.length > 0

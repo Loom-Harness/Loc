@@ -8,7 +8,7 @@
 system DocumentFilter {
   subdomain Sales {
     context Shop has scaffoldHandlers {
-      aggregate Cart shape: document {
+      aggregate Cart {
         label: string
         isDeleted: bool
         // soft-delete capability — every read hides a deleted cart.
@@ -18,7 +18,7 @@ system DocumentFilter {
       criterion CartsFirst(l: string) of Cart = label == l
       criterion CartsByLabel(l: string) of Cart = label == l
 
-      aggregate Wishlist shape: embedded {
+      aggregate Wishlist {
         label: string
         archived: bool
         // soft-delete on a root scalar column — AND-ed into the SQL where.
@@ -32,7 +32,7 @@ system DocumentFilter {
   }
   api ShopApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document, Wishlist: embedded } }
   deployable api {
     platform: node
     contexts: [Shop]

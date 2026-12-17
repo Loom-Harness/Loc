@@ -1,8 +1,8 @@
 # 8. Inheritance & polymorphism
 
-> **Grammar:** `abstract` prefix on `Aggregate`, `extends`, `inheritanceUsing:` header modifier · **Validators:** `loom.extends-non-abstract`, `loom.extends-self`, `loom.extends-cycle`, `loom.inheritance-modifier-misplaced`, `loom.abstract-aggregate-behavior`, `loom.abstract-aggregate-contains`, `loom.abstract-repository`, `loom.polymorphic-id-ref-unsupported`, `loom.polymorphic-id-ref-mixed-strategy`, `loom.es-tph-forced-own-table`, `loom.tph-own-override-unsupported`, `loom.tph-backend-unsupported`, `loom.seed-abstract-aggregate`, `loom.tenancy-inherited-stance-conflict` · **Docs:** [`../inheritance.md`](../inheritance.md)
+> **Grammar:** `abstract` prefix on `Aggregate`, `extends`, the `inheritanceUsing: { … }` map of `Resource` · **Validators:** `loom.extends-non-abstract`, `loom.extends-self`, `loom.extends-cycle`, `loom.inheritance-modifier-misplaced`, `loom.abstract-aggregate-behavior`, `loom.abstract-aggregate-contains`, `loom.abstract-repository`, `loom.polymorphic-id-ref-unsupported`, `loom.polymorphic-id-ref-mixed-strategy`, `loom.es-tph-forced-own-table`, `loom.tph-own-override-unsupported`, `loom.tph-backend-unsupported`, `loom.seed-abstract-aggregate`, `loom.tenancy-inherited-stance-conflict` · **Docs:** [`../inheritance.md`](../inheritance.md)
 
-One aggregate may `extend` another so subtypes share a field set and can be read polymorphically. An `abstract aggregate` declares the base; concrete aggregates `extends` it; the `inheritanceUsing: …` header modifier chooses how the hierarchy maps to tables. The whole chapter hinges on one fork: **`sharedTable` (TPH) — one table plus a `kind` discriminator — vs `ownTable` (TPC) — one table per concrete subtype.** That choice changes the emitted SQL, the polymorphic reader, and whether `<Base> id` references are legal; everything below shows both.
+One aggregate may `extend` another so subtypes share a field set and can be read polymorphically. An `abstract aggregate` declares the base; concrete aggregates `extends` it; the `inheritanceUsing: { … }` map on the context's `resource` binding chooses how the hierarchy maps to tables. The whole chapter hinges on one fork: **`sharedTable` (TPH) — one table plus a `kind` discriminator — vs `ownTable` (TPC) — one table per concrete subtype.** That choice changes the emitted SQL, the polymorphic reader, and whether `<Base> id` references are legal; everything below shows both.
 
 All examples are generated from one scratch `system` (`Parties` TPH + `Assets` TPC) once per backend pin; output is excerpted.
 
@@ -11,7 +11,7 @@ All examples are generated from one scratch `system` (`Parties` TPH + `Assets` T
 `abstract aggregate <Name>` is a base that is never instantiated. It declares **no repository of its own** and gets no write surface — only the shared fields the subtypes inherit. (It is not entirely invisible at the edges: under TPH the shared table is *named for the base* and .NET/Java/Elixir map it through a base entity/schema, and Phoenix additionally mounts read-only base routes — see the polymorphic reader below.) It may not declare lifecycle behaviour (`create` / `destroy` / `operation` → `loom.abstract-aggregate-behavior`), may not `contains` a part (`loom.abstract-aggregate-contains` — the base has no reader or writer for the part's table), and no `repository` may target it (`loom.abstract-repository`). A `seed` row on it is rejected too (`loom.seed-abstract-aggregate`).
 
 ```ddd
-abstract aggregate Party inheritanceUsing: sharedTable {
+abstract aggregate Party {
   name: string
   email: string
   derived display: string = name
@@ -157,11 +157,14 @@ end
 
 ## `inheritanceUsing: …` — the storage strategy
 
-`inheritanceUsing: sharedTable|ownTable` is a **header modifier** on the abstract base (and optionally each concrete). It is legal only on an abstract base or a subtype (`loom.inheritance-modifier-misplaced`); omitted, it defaults to **`sharedTable`**. This single keyword is the whole fork — the same `.ddd` declaration produces fundamentally different schemas:
+`inheritanceUsing: { <Agg>: sharedTable|ownTable }` is a **per-aggregate map on the context's `kind: state` `resource` binding**, naming the abstract base (and optionally each concrete). An entry is legal only for an abstract base or a subtype (`loom.inheritance-modifier-misplaced`) and never for a `persistedAs: eventLog` aggregate (`loom.resource-layout-on-event-sourced`); with no entry a hierarchy defaults to **`sharedTable`**. The layout is a storage fact, so the aggregate header takes no such clause (`loom.removed-aggregate-layout-header`; `node scripts/codemod-binding-layout.mjs <files…>` moves old clauses onto the binding). This single entry is the whole fork — the same aggregates produce fundamentally different schemas:
 
 ```ddd
-abstract aggregate Party inheritanceUsing: sharedTable { … }   // TPH
-abstract aggregate Asset inheritanceUsing: ownTable    { … }   // TPC
+abstract aggregate Party { … }
+abstract aggregate Asset { … }
+
+resource registryState { for: Registry, kind: state, use: pg,
+  inheritanceUsing: { Party: sharedTable, Asset: ownTable } }   // Party → TPH, Asset → TPC
 ```
 
 The SQL the migration emitter derives from the shared `MigrationsIR` is the clearest contrast. (Postgres SQL is byte-identical across node/Hono, Python, and Java — all three consume the same `sql-pg.ts` renderer; .NET wraps the same SQL in an EF `migrationBuilder.Sql(…)` call, and Elixir maps it to an Ecto migration, both shown after.)
@@ -211,23 +214,27 @@ The two differences that follow from the table shape:
 - **Nullability.** TPH forces every per-concrete column nullable (a `Customer` row has no `rating`); TPC keeps them `NOT NULL` because each table is homogeneous.
 - **Discriminator.** TPH adds a non-null `kind` column that every concrete repo stamps and filters on (`where: record.kind == "Customer"` in the Ecto reads, `put_change(:kind, "Customer")` on insert); TPC has none — the table name *is* the type.
 
-### `sharedTable` beats the `shape:` modifier
+### `sharedTable` beats the binding's `shape:`
 
-A concrete carries its own storage modifiers (`shape:`, `persistedAs:`), and under `sharedTable` they collide with the strategy: the concrete owns no table of its own, so there is nowhere to put a document column. The rule is **TPH wins** ([D-TPH-BEATS-SHAPE](../decisions/D-TPH-BEATS-SHAPE.md)), and the language refuses every non-relational shape under a TPH base:
+A concrete carries its own storage declarations (a `shape:` entry on the binding, `persistedAs:` on its header), and under `sharedTable` they collide with the strategy: the concrete owns no table of its own, so there is nowhere to put a document column. The rule is **TPH wins** ([D-TPH-BEATS-SHAPE](../decisions/D-TPH-BEATS-SHAPE.md)), and the language refuses a `document` or `embedded` shape under a TPH base, and gives an event-sourced concrete its own storage:
 
 | concrete declares | under a `sharedTable` base |
 |---|---|
 | `shape: relational` (default) | the ordinary TPH concrete — columns on the shared table, containments as child tables FK'd to it |
 | `shape: embedded` | **refused**, same code and same remedy — an embedded aggregate is stored as a whole-aggregate document, so it cannot share the base table |
-| `shape: document` | **refused** — `loom.es-tph-forced-own-table`: a whole-aggregate jsonb blob has no queryable root row to share. Declare `inheritanceUsing: ownTable` on the concrete. |
-| `persistedAs: eventLog` | **refused**, same code and same remedy — an event stream is not a row at all |
+| `shape: document` | **refused** — `loom.es-tph-forced-own-table`: a whole-aggregate jsonb blob has no queryable root row to share. Add `<Concrete>: ownTable` to the binding's `inheritanceUsing:` map. |
+| `persistedAs: eventLog` | **`ownTable`, derived** — an event stream is not a row at all, so it never shares the base table. No entry is written: an `inheritanceUsing:` entry for an event-sourced aggregate is `loom.resource-layout-on-event-sourced` |
 
 ```ddd
-abstract aggregate Shipment inheritanceUsing: sharedTable { reference: string }
+abstract aggregate Shipment { reference: string }
 
-aggregate Container extends Shipment shape: embedded inheritanceUsing: ownTable {   // the explicit ownTable is what makes it legal
+aggregate Container extends Shipment {
   harbour: string
 }
+
+resource shipmentState { for: Shipping, kind: state, use: pg,
+  shape: { Container: embedded },
+  inheritanceUsing: { Shipment: sharedTable, Container: ownTable } }   // the explicit ownTable is what makes it legal
 ```
 
 Phase ⑨ is the authority here — `MigrationsIR` decides what tables exist, and it tests the inheritance strategy before the saving shape — so every backend's schema and repository emission is measured against that DDL, not against the modifier.
@@ -419,17 +426,17 @@ CREATE INDEX "orders_payer_idx" ON "parties"."orders" ("payer");
 Under **TPC** identity stays per-concrete; there is no shared `<Base>Id` and the FK would be ambiguous across the N concrete tables — so it is rejected at IR-validate time:
 
 ```ddd
-abstract aggregate Asset inheritanceUsing: ownTable { label: string }
+abstract aggregate Asset { label: string }              // inheritanceUsing: { Asset: ownTable } on the binding
 aggregate Machine extends Asset { serial: string }
 aggregate Order { asset: Asset id }   // ← rejected under ownTable
 ```
 
 ```
 error  loom.polymorphic-id-ref-unsupported
-'Asset id' references the abstract base 'Asset', which uses inheritanceUsing: ownTable
+'Asset id' references the abstract base 'Asset', which uses `inheritanceUsing: { Asset: ownTable }`
 (TPC) — there is no single table to key against, so the foreign-key target is ambiguous
 across the per-concrete tables. Reference a concrete subtype's id (e.g. 'Customer id'),
-or change 'Asset' to inheritanceUsing: sharedTable (TPH) to allow polymorphic references.
+or change 'Asset' to sharedTable (TPH) in the binding's `inheritanceUsing:` map to allow polymorphic references.
 ```
 
 ## Backend gating & validation
@@ -444,14 +451,14 @@ Both strategies emit on **all five backends** (node/Hono, .NET, Phoenix, Python,
 |---|---|
 | `loom.extends-non-abstract` | `extends` names an aggregate that is not `abstract` |
 | `loom.extends-self` / `loom.extends-cycle` | an aggregate `extends` itself / an `extends` loop (`A extends B extends A`) |
-| `loom.inheritance-modifier-misplaced` | `inheritanceUsing: …` on an aggregate that is neither an abstract base nor a subtype |
+| `loom.inheritance-modifier-misplaced` | an `inheritanceUsing:` entry for an aggregate that is neither an abstract base nor a subtype |
 | `loom.abstract-aggregate-behavior` | an abstract base declares `create` / `destroy` / `operation` |
 | `loom.abstract-aggregate-contains` | an abstract base declares `contains` — the part would have no reader and no writer |
 | `loom.abstract-repository` | a `repository` targets an abstract base |
 | `loom.seed-abstract-aggregate` | a `seed` row names an abstract base (no create factory, no repository) |
 | `loom.polymorphic-id-ref-unsupported` | a `<Base> id` reference to an `ownTable` (TPC) base |
 | `loom.polymorphic-id-ref-mixed-strategy` | a `<Base> id` reference into a hierarchy with an `ownTable` override concrete |
-| `loom.es-tph-forced-own-table` | a `persistedAs: eventLog` / `shape: document` / `shape: embedded` concrete under a TPH base must declare `inheritanceUsing: ownTable` explicitly (the three non-relational shapes; D-ES-TPH + D-EMBEDDED-TPH) |
+| `loom.es-tph-forced-own-table` | a `shape: document` / `shape: embedded` concrete under a TPH base must carry an explicit `<Concrete>: ownTable` entry in the binding's `inheritanceUsing:` map (an event-sourced concrete is `ownTable` by derivation; D-ES-TPH + D-EMBEDDED-TPH) |
 | `loom.tph-own-override-unsupported` | a *voluntary* per-concrete `ownTable` override under a TPH base (mixed strategy) |
 | `loom.tenancy-inherited-stance-conflict` | a subtype takes the opposite tenancy stance (`crossTenant`) from its `tenantOwned` base |
 | `loom.tph-backend-unsupported` | a TPH hierarchy whose context no TPH-capable backend deployable hosts (all five backends are TPH-capable, so in practice: no backend host at all) |

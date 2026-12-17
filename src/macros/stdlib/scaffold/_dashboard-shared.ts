@@ -9,6 +9,7 @@
 // name here, so a card can never bind a projection the other half didn't emit.
 // ---------------------------------------------------------------------------
 
+import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import type { Aggregate, BoundedContext, Projection } from "../../../language/generated/ast.js";
 import { isBoundedContext, isProjection, isProperty } from "../../../language/generated/ast.js";
@@ -50,7 +51,7 @@ export function hasDashboardTable(agg: Aggregate): boolean {
  *  level, which phase ② cannot see.  That residual is caught honestly by the IR
  *  gate rather than miscompiled. */
 export function fieldsAreColumns(agg: Aggregate): boolean {
-  return agg.shape !== "document";
+  return declaredShapeOf(agg) !== "document";
 }
 
 /** The projection name the dashboard scaffold uses for an aggregate.

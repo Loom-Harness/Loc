@@ -655,12 +655,12 @@ const PAGED_TABLE = (frontend: string, design: string, extra = "") => `
   system S {
     subdomain Sales {
       context Orders has scaffoldHandlers {
-        aggregate Customer shape: document { name: string }
+        aggregate Customer { name: string }
       }
     }
     api SalesApi has scaffoldApi(of: Sales)
     storage pg { type: postgres }
-    resource ordersState { for: Orders, kind: state, use: pg }
+    resource ordersState { for: Orders, kind: state, use: pg, shape: { Customer: document } }
     ui WebApp {${frameworkClause(frontend)}
       api Sales: SalesApi
       page X {

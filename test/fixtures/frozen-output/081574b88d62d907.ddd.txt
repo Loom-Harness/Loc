@@ -25,7 +25,7 @@ system ProjectionTphSource {
   subdomain Claims {
     context Claims has scaffoldHandlers {
       enum ClaimStatus { Intake, Closed }
-      abstract aggregate Claim inheritanceUsing: sharedTable {
+      abstract aggregate Claim {
         reference: string
         status: ClaimStatus = Intake
       }
@@ -67,7 +67,7 @@ system ProjectionTphSource {
   }
   api ClaimsApi has scaffoldApi(of: Claims)
   storage primary { type: postgres }
-  resource claimsState { for: Claims, kind: state, use: primary }
+  resource claimsState { for: Claims, kind: state, use: primary, inheritanceUsing: { Claim: sharedTable } }
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Claims]

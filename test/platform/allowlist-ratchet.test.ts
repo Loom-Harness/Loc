@@ -128,7 +128,9 @@ const REGISTERED: Ratchet[] = [
     // 27 -> 28: +WithStmt — `with organizationContext.org` needs `tenancy by`,
     // which showcase.ddd does not declare; covered by the tenant-with corpus
     // fixture.
-    max: 28,
+    // 28 -> 30: +ShapeEntry, +LayoutEntry — a binding's per-aggregate layout
+    // map moves a table layout no conformance probe observes (#7594, open).
+    max: 30,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

@@ -175,7 +175,7 @@ describe("Hono ERP-bundle generator regressions", () => {
       system Sys {
         subdomain D {
           context Crm has scaffoldHandlers {
-            abstract aggregate Contact inheritanceUsing: sharedTable {
+            abstract aggregate Contact {
               email: string
             }
             aggregate PersonContact extends Contact has crudish {
@@ -184,7 +184,7 @@ describe("Hono ERP-bundle generator regressions", () => {
           }
         }
         storage primary { type: postgres }
-        resource crmState { for: Crm, kind: state, use: primary }
+        resource crmState { for: Crm, kind: state, use: primary, inheritanceUsing: { Contact: sharedTable } }
         deployable api {
           platform: node
           contexts: [Crm]
@@ -215,14 +215,14 @@ describe("Hono ERP-bundle generator regressions", () => {
       system Sys {
         subdomain D {
           context Catalog has scaffoldHandlers {
-            abstract aggregate Product inheritanceUsing: sharedTable { title: string }
+            abstract aggregate Product { title: string }
             aggregate Car extends Product { price: Cost }
             aggregate Bike extends Product { note: string }
             aggregate Depot { anchor: Product id }
           }
         }
         storage primary { type: postgres }
-        resource catalogState { for: Catalog, kind: state, use: primary }
+        resource catalogState { for: Catalog, kind: state, use: primary, inheritanceUsing: { Product: sharedTable } }
         deployable api {
           platform: node
           contexts: [Catalog]

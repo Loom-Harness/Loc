@@ -74,7 +74,7 @@ system SeedValues {
       // A raw row names only the columns it declares, so an embedded root's
       // optimistic-concurrency counter must come from its column DEFAULT —
       // without one the INSERT violates NOT NULL and the stack never boots.
-      aggregate Rack shape: embedded, has crudish { label: string }
+      aggregate Rack has crudish { label: string }
       seed default raw {
         Rack { id: "44444444-4444-4444-8444-444444444444", label: "Top" }
       }
@@ -86,7 +86,7 @@ system SeedValues {
   }
   api CatalogApi has scaffoldApi(of: Catalog)
   storage primary { type: postgres }
-  resource catalogState { for: Catalog, kind: state, use: primary }
+  resource catalogState { for: Catalog, kind: state, use: primary, shape: { Rack: embedded } }
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Catalog]

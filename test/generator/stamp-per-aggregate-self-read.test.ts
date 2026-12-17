@@ -32,7 +32,7 @@ const source = (platform: string, shape = ""): string => `system Desk {
         author: string managed
         stamp onCreate { author := currentUser.id }
       }
-      aggregate Ticket ${shape}has crudish is auditable {
+      aggregate Ticket has crudish is auditable {
         subject: string
         priority: Priority = Low
         dueAt: datetime managed
@@ -43,7 +43,7 @@ const source = (platform: string, shape = ""): string => `system Desk {
   }
   api A has scaffoldApi(of: S)
   storage primary { type: postgres }
-  resource st { for: Support, kind: state, use: primary }
+  resource st { for: Support, kind: state, use: primary${shape ? `, shape: { Ticket: ${shape} }` : ""} }
   deployable api1 {
     platform: ${platformSource(platform)}
     contexts: [Support]
@@ -136,6 +136,6 @@ describe("loom.stamp-reads-aggregate-unsupported", () => {
 
   it("stays silent for the relational elixir shape and for document on other backends", async () => {
     expect(await diagnose("elixir", "")).toEqual([]);
-    expect(await diagnose("node", "shape: document ")).toEqual([]);
+    expect(await diagnose("node", "document")).toEqual([]);
   });
 });

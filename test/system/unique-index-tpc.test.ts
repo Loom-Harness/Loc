@@ -21,19 +21,19 @@ const system = (platform: string, layout = "ownTable", extra = "") => `
 system Crm {
   subdomain Crm {
     context Parties has scaffoldHandlers {
-      abstract aggregate Party inheritanceUsing: ${layout} {
+      abstract aggregate Party {
         name: string
         email: string
         unique (email)
       }
-      aggregate Customer extends Party inheritanceUsing: ${layout} { creditLimit: decimal }
-      aggregate Supplier extends Party inheritanceUsing: ${layout} { rating: int }
+      aggregate Customer extends Party { creditLimit: decimal }
+      aggregate Supplier extends Party { rating: int }
       ${extra}
     }
   }
   api CrmApi has scaffoldApi(of: Crm)
   storage pg { type: postgres }
-  resource partiesState { for: Parties, kind: state, use: pg }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: ${layout}, Customer: ${layout}, Supplier: ${layout} } }
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Parties]
@@ -124,7 +124,7 @@ describe("loom.unique-tpc-not-hierarchy-wide", () => {
     expect(hits).toHaveLength(1);
     expect(hits[0]!.severity).toBe("warning");
     expect(hits[0]!.message).toContain("customers, suppliers");
-    expect(hits[0]!.message).toContain("inheritanceUsing: sharedTable");
+    expect(hits[0]!.message).toContain("inheritanceUsing: { Party: sharedTable }");
   });
 
   it("is silent under TPH — one shared table, one hierarchy-wide index", async () => {

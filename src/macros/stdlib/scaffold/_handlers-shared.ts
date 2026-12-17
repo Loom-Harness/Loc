@@ -18,6 +18,7 @@
 
 import { AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { isEventSourcedAst } from "../../../language/event-stream-ast.js";
 import type {
   Aggregate,
@@ -323,7 +324,7 @@ export function listReadTargets(
   return partitionAggregates(ctx).served.filter(
     ({ agg }) =>
       agg.persistedAs !== "eventLog" &&
-      (agg.shape ?? "relational") === "relational" &&
+      (declaredShapeOf(agg) ?? "relational") === "relational" &&
       !agg.superType &&
       !agg.isAbstract,
   );

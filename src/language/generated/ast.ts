@@ -409,12 +409,12 @@ export interface Aggregate extends langium.AstNode {
     audited: boolean;
     crossTenant: boolean;
     header?: DeclHeader;
-    inheritanceUsing?: InheritanceLayout;
     isAbstract: boolean;
+    legacyInheritanceUsing?: InheritanceLayout;
+    legacyShape?: SavingShape;
     members: Array<AggregateMember>;
     name: string;
     persistedAs?: TruthKind;
-    shape?: SavingShape;
     superType?: langium.Reference<Aggregate>;
 }
 
@@ -423,12 +423,12 @@ export const Aggregate = {
     audited: 'audited',
     crossTenant: 'crossTenant',
     header: 'header',
-    inheritanceUsing: 'inheritanceUsing',
     isAbstract: 'isAbstract',
+    legacyInheritanceUsing: 'legacyInheritanceUsing',
+    legacyShape: 'legacyShape',
     members: 'members',
     name: 'name',
     persistedAs: 'persistedAs',
-    shape: 'shape',
     superType: 'superType'
 } as const;
 
@@ -1958,6 +1958,23 @@ export function isLayout(item: unknown): item is Layout {
     return reflection.isInstance(item, Layout.$type);
 }
 
+export interface LayoutEntry extends langium.AstNode {
+    readonly $container: Resource;
+    readonly $type: 'LayoutEntry';
+    aggregate: string;
+    layout: InheritanceLayout;
+}
+
+export const LayoutEntry = {
+    $type: 'LayoutEntry',
+    aggregate: 'aggregate',
+    layout: 'layout'
+} as const;
+
+export function isLayoutEntry(item: unknown): item is LayoutEntry {
+    return reflection.isInstance(item, LayoutEntry.$type);
+}
+
 export interface LayoutMainSlot extends langium.AstNode {
     readonly $container: Layout;
     readonly $type: 'LayoutMainSlot';
@@ -3440,14 +3457,16 @@ export interface Resource extends langium.AstNode {
     isolationLevel?: IsolationLevel;
     keyPrefix?: string;
     kind?: DataSourceKind;
+    layouts: Array<LayoutEntry>;
     legacyEvery?: number;
     legacyKind?: RemovedDataSourceKind;
     legacyRetain?: number;
+    legacyShape?: SavingShape;
     legacyTtl?: number;
     name: LooseName;
     readonly: boolean;
     schema?: string;
-    shape?: SavingShape;
+    shapes: Array<ShapeEntry>;
     tablePrefix?: string;
     ttl?: string;
     use?: langium.Reference<ResourceTarget>;
@@ -3461,14 +3480,16 @@ export const Resource = {
     isolationLevel: 'isolationLevel',
     keyPrefix: 'keyPrefix',
     kind: 'kind',
+    layouts: 'layouts',
     legacyEvery: 'legacyEvery',
     legacyKind: 'legacyKind',
     legacyRetain: 'legacyRetain',
+    legacyShape: 'legacyShape',
     legacyTtl: 'legacyTtl',
     name: 'name',
     readonly: 'readonly',
     schema: 'schema',
-    shape: 'shape',
+    shapes: 'shapes',
     tablePrefix: 'tablePrefix',
     ttl: 'ttl',
     use: 'use'
@@ -3820,6 +3841,23 @@ export type SessionMode = 'cookie' | 'jwt';
 
 export function isSessionMode(item: unknown): item is SessionMode {
     return item === 'cookie' || item === 'jwt';
+}
+
+export interface ShapeEntry extends langium.AstNode {
+    readonly $container: Resource;
+    readonly $type: 'ShapeEntry';
+    aggregate: string;
+    shape: SavingShape;
+}
+
+export const ShapeEntry = {
+    $type: 'ShapeEntry',
+    aggregate: 'aggregate',
+    shape: 'shape'
+} as const;
+
+export function isShapeEntry(item: unknown): item is ShapeEntry {
+    return reflection.isInstance(item, ShapeEntry.$type);
 }
 
 export interface SlotType extends langium.AstNode {
@@ -5017,6 +5055,7 @@ export type DddAstType = {
     LValue: LValue
     Lambda: Lambda
     Layout: Layout
+    LayoutEntry: LayoutEntry
     LayoutMainSlot: LayoutMainSlot
     LayoutNamedSlot: LayoutNamedSlot
     LayoutProp: LayoutProp
@@ -5113,6 +5152,7 @@ export type DddAstType = {
     SensitivityCatalogue: SensitivityCatalogue
     SensitivityClause: SensitivityClause
     ServiceConnectionSource: ServiceConnectionSource
+    ShapeEntry: ShapeEntry
     SlotType: SlotType
     Solution: Solution
     SortItem: SortItem
@@ -5249,13 +5289,17 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Aggregate.header,
                     optional: true
                 },
-                inheritanceUsing: {
-                    name: Aggregate.inheritanceUsing,
-                    optional: true
-                },
                 isAbstract: {
                     name: Aggregate.isAbstract,
                     defaultValue: false,
+                    optional: true
+                },
+                legacyInheritanceUsing: {
+                    name: Aggregate.legacyInheritanceUsing,
+                    optional: true
+                },
+                legacyShape: {
+                    name: Aggregate.legacyShape,
                     optional: true
                 },
                 members: {
@@ -5268,10 +5312,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 persistedAs: {
                     name: Aggregate.persistedAs,
-                    optional: true
-                },
-                shape: {
-                    name: Aggregate.shape,
                     optional: true
                 },
                 superType: {
@@ -6661,6 +6701,18 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: [ModelMember.$type, SystemMember.$type, Targetable.$type]
         },
+        LayoutEntry: {
+            name: LayoutEntry.$type,
+            properties: {
+                aggregate: {
+                    name: LayoutEntry.aggregate
+                },
+                layout: {
+                    name: LayoutEntry.layout
+                }
+            },
+            superTypes: []
+        },
         LayoutMainSlot: {
             name: LayoutMainSlot.$type,
             properties: {
@@ -7879,6 +7931,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Resource.kind,
                     optional: true
                 },
+                layouts: {
+                    name: Resource.layouts,
+                    defaultValue: [],
+                    optional: true
+                },
                 legacyEvery: {
                     name: Resource.legacyEvery,
                     optional: true
@@ -7889,6 +7946,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 legacyRetain: {
                     name: Resource.legacyRetain,
+                    optional: true
+                },
+                legacyShape: {
+                    name: Resource.legacyShape,
                     optional: true
                 },
                 legacyTtl: {
@@ -7907,8 +7968,9 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Resource.schema,
                     optional: true
                 },
-                shape: {
-                    name: Resource.shape,
+                shapes: {
+                    name: Resource.shapes,
+                    defaultValue: [],
                     optional: true
                 },
                 tablePrefix: {
@@ -8189,6 +8251,18 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [ConnectionSource.$type]
+        },
+        ShapeEntry: {
+            name: ShapeEntry.$type,
+            properties: {
+                aggregate: {
+                    name: ShapeEntry.aggregate
+                },
+                shape: {
+                    name: ShapeEntry.shape
+                }
+            },
+            superTypes: []
         },
         SlotType: {
             name: SlotType.$type,

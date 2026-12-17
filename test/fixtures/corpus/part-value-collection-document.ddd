@@ -9,7 +9,7 @@ system PartValueCollectionDocument {
   subdomain Pricing {
     context Matching has scaffoldHandlers {
       valueObject Cond { attr: string  min: int }
-      aggregate RuleSet shape: document, has crudish {
+      aggregate RuleSet has crudish {
         name: string
         contains rules: Rule[]
         entity Rule {
@@ -32,7 +32,7 @@ system PartValueCollectionDocument {
 
   api MatchingApi has scaffoldApi(of: Pricing)
   storage pg { type: postgres }
-  resource matchingState { for: Matching, kind: state, use: pg }
+  resource matchingState { for: Matching, kind: state, use: pg, shape: { RuleSet: document } }
 
   deployable d {
     platform: __PLATFORM__

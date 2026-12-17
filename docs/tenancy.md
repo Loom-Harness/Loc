@@ -115,7 +115,7 @@ system Billder {
   (`Plan`, `Country`). A stance marker: attaches nothing, generates nothing — it
   exists so "no tenant filter" is a declared decision, never an accident. It sits
   in the header region **after** the aggregate name, alongside the realization
-  axes (`persistedAs:` / `shape:` / `inheritanceUsing:`) and order-independent
+  axis (`persistedAs:`) and order-independent
   with them — `aggregate Plan crossTenant { … }`. It is deliberately *not* a
   leading adjective like `abstract`: `abstract` says what the aggregate **is**,
   while `crossTenant` declares how it **participates** in the `tenancy by`

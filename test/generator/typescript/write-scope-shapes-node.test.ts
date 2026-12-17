@@ -26,8 +26,8 @@ const denySystem = (platform: string) => `
     subdomain S {
       context C has scaffoldHandlers {
         aggregate Rel is tenantOwned has crudish { balance: int }
-        aggregate Doc shape: document is tenantOwned, has crudish { balance: int }
-        aggregate Emb shape: embedded is tenantOwned, has crudish { balance: int }
+        aggregate Doc is tenantOwned, has crudish { balance: int }
+        aggregate Emb is tenantOwned, has crudish { balance: int }
         event EsOpened { es: Es id, balance: int }
         aggregate Es persistedAs: eventLog, crossTenant {
           balance: int
@@ -47,7 +47,7 @@ const denySystem = (platform: string) => `
     }
     api ShapesApi has scaffoldApi(of: S)
     storage primarySql { type: postgres }
-    resource shapesState { for: C, kind: state, use: primarySql }
+    resource shapesState { for: C, kind: state, use: primarySql, shape: { Doc: document, Emb: embedded } }
     resource shapesLog { for: C, kind: eventLog, use: primarySql }
     deployable d {
       platform: ${platformSource(platform)}

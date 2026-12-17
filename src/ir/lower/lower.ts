@@ -1,5 +1,6 @@
 import { type AstNode, AstUtils } from "langium";
 import { apiCoveredSubdomain } from "../../language/api-subdomain.js";
+import { type DeclaredLayout, layoutOfAggregate } from "../../language/binding-layout.js";
 import { builtinsFor, contextMembers } from "../../language/builtin-libraries.js";
 import { setComposedRoles } from "../../language/catalogue.js";
 import { headerCalls } from "../../language/decl-header.js";
@@ -900,6 +901,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
       const apiTarget = useRef !== undefined && isApi(useRef) ? useRef : undefined;
       return {
         name: d.name,
+        origin: originFor(d),
         contextName: d.context?.ref?.name ?? "",
         kind: d.kind as DataSourceKind,
         storageName: apiTarget ? "" : (useRef?.name ?? ""),
@@ -914,7 +916,20 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
             }
           : {}),
         ...(d.readonly ? { readonly: true } : {}),
-        ...(d.shape == null ? {} : { shape: d.shape as DataSourceIR["shape"] }),
+        ...(d.shapes.length === 0
+          ? {}
+          : {
+              shapes: Object.fromEntries(
+                d.shapes.map((e) => [e.aggregate, e.shape]),
+              ) as NonNullable<DataSourceIR["shapes"]>,
+            }),
+        ...(d.layouts.length === 0
+          ? {}
+          : {
+              inheritanceLayouts: Object.fromEntries(
+                d.layouts.map((e) => [e.aggregate, e.layout]),
+              ) as NonNullable<DataSourceIR["inheritanceLayouts"]>,
+            }),
         manualIndexes: d.indexes.map((spec) => ({
           entity: spec.entity,
           columns: [...spec.columns],
@@ -1491,7 +1506,17 @@ function lowerContext(
     else if (isEventDecl(m)) events.push(lowerEvent(m, env));
     else if (isPayloadDecl(m)) payloads.push(lowerPayload(m, env));
     else if (isAggregate(m)) {
-      const agg = lowerAggregate(m, env, ctxCaps);
+      const agg = lowerAggregate(
+        m,
+        env,
+        ctxCaps,
+        layoutOfAggregate(
+          m,
+          members.filter(
+            (b): b is Resource => isResource(b) && b.kind === "state" && b.context?.ref === ctx,
+          ),
+        ),
+      );
       aggregates.push(
         builtins.has(m) && builtinAggregate(m.name) ? { ...agg, builtin: true } : agg,
       );
@@ -1830,6 +1855,7 @@ function lowerAggregate(
   agg: Aggregate,
   env: Env,
   contextLevelCaps: ContextLevelCapabilities = EMPTY_CONTEXT_CAPABILITIES,
+  layout: DeclaredLayout = {},
 ): AggregateIR {
   const inner = inAggregate(env, agg);
   const props = valueProperties(agg.members);
@@ -1900,14 +1926,14 @@ function lowerAggregate(
     ...(observers.length > 0 ? { observers } : {}),
     capabilities,
     persistedAs: agg.persistedAs as "state" | "eventLog" | undefined,
-    savingShape: (agg.shape as import("../types/loom-ir.js").SavingShape | undefined) ?? undefined,
+    savingShape: layout.shape as import("../types/loom-ir.js").SavingShape | undefined,
     appliers,
     isAbstract: agg.isAbstract,
     crossTenant: agg.crossTenant,
     extendsAggregate: agg.superType?.ref?.name ?? agg.superType?.$refText ?? undefined,
-    inheritanceUsing:
-      (agg.inheritanceUsing as import("../types/loom-ir.js").InheritanceLayout | undefined) ??
-      undefined,
+    inheritanceUsing: layout.inheritanceUsing as
+      | import("../types/loom-ir.js").InheritanceLayout
+      | undefined,
     origin: originFor(agg),
   };
 }

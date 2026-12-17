@@ -118,7 +118,7 @@ const PINNED: Record<string, Pin> = {
     reason:
       "WeakMap keyed by the AST root it types; reassigned empty by `invalidateTyping` on every `DocumentBuilder.onUpdate`.",
   },
-  "src/language/typing/shared.ts:composedRootsOf": {
+  "src/language/composed-roots.ts:composedRootsOf": {
     discipline: "keyed-cache",
     reason:
       "WeakMap keyed by a parsed AST root, bound to its workspace's import-closure lookup at the Parsed build phase; a lookup only answers for a root its workspace still holds.",

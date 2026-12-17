@@ -19,7 +19,7 @@ async function hits(source: string): Promise<LoomDiagnostic[]> {
   return validateLoomModel(enrichLoomModel(lowerModel(model))).filter((d) => d.code === CODE);
 }
 
-const sys = (header: string, body: string, extra = "") => `
+const sys = (header: string, body: string, extra = "", layout = "") => `
   system S {
     subdomain Core {
       context People has scaffoldHandlers {
@@ -34,7 +34,7 @@ const sys = (header: string, body: string, extra = "") => `
     }
     api A has scaffoldApi(of: Core)
     storage pg { type: postgres }
-    resource st { for: People, kind: state, use: pg }
+    resource st { for: People, kind: state, use: pg${layout} }
     deployable api { platform: node  contexts: [People]  dataSources: [st]  serves: A  port: 3000 }
   }
 `;
@@ -74,6 +74,8 @@ describe(CODE, () => {
   });
 
   it("stays silent on a document-shaped aggregate (stored as JSON)", async () => {
-    expect(await hits(sys("shape: document has crudish", "note: Note?"))).toEqual([]);
+    expect(
+      await hits(sys("has crudish", "note: Note?", "", ", shape: { Person: document }")),
+    ).toEqual([]);
   });
 });

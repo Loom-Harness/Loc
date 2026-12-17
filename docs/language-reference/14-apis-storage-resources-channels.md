@@ -396,7 +396,8 @@ Each optional knob is gated to the kinds / storage types where it's meaningful (
 | `ttl` | cache expiry, a duration literal (`60s`, `5m`, `1h`, `1d`) | `kind: cache` only |
 | `isolationLevel` | `readUncommitted` … `serializable` | relational, non-`cache` |
 | `readonly` | read-only binding | — |
-| `shape` | `relational` \| `embedded` \| `document` saving shape | — |
+| `shape` | per-aggregate saving shape, `{ Cart: document }` — [below](#per-aggregate-layout-shape-and-inheritanceusing) | `kind: state` only |
+| `inheritanceUsing` | per-aggregate inheritance table layout, `{ Party: ownTable }` | `kind: state` only |
 | `index` | manual performance indexes, `[Entity.col, Entity.(a, b)]` | `kind: state` only (`loom.resource-index-non-state`); unknown entity / column is `loom.resource-index-unknown-entity` / `-unknown-column` |
 | `config` | vendor parameters, validated against the sourceType's config schema | per sourceType (`loom.config-key-unknown`, …) |
 
@@ -405,6 +406,33 @@ Each optional knob is gated to the kinds / storage types where it's meaningful (
 > **Not realized on any backend.** The `readonly` knob parses and type-checks but no emitter reads it. It is refused as `loom.target-unsupported#resource-knob-unrealized` rather than accepted as a no-op.
 >
 > `kind: cache` (with `ttl` / `keyPrefix`) is the by-id read cache — [resources.md → The by-id read cache](../resources.md#the-by-id-read-cache--kind-cache).
+
+### Per-aggregate layout: `shape` and `inheritanceUsing`
+
+How an aggregate is laid out in storage is a storage fact, so it is written on the context's `kind: state` binding and never on the aggregate header. Both knobs are maps from an aggregate of the bound context to its layout:
+
+```ddd
+context Shopping {
+  aggregate Customer with crudish { name: string }                     // relational (the default)
+  aggregate Cart with crudish { status: string  contains items: CartItem[]  entity CartItem { sku: string } }
+  aggregate Ledger persistedAs: eventLog { … }                         // event sourcing stays on the header
+  abstract aggregate Payment { amount: decimal }
+  aggregate CardPayment extends Payment with crudish { last4: string }
+}
+
+resource shopState {
+  for: Shopping, kind: state, use: primary,
+  shape: { Cart: document },                                           // relational | embedded | document
+  inheritanceUsing: { Payment: ownTable, CardPayment: ownTable }       // sharedTable | ownTable
+}
+```
+
+- A `shape` value is `relational` (table-per-entity, the default), `embedded` (queryable root row, contained parts folded into JSONB columns) or `document` (the whole aggregate as one `(id, data, version)` JSONB row). An aggregate the map does not name is relational. An `inheritanceUsing` value is `sharedTable` (TPH) or `ownTable` (TPC); see [chapter 8](08-inheritance-and-polymorphism.md#inheritanceusing---the-storage-strategy).
+- An entry names an aggregate of the bound context (`loom.resource-layout-unknown-aggregate`), once (`loom.resource-layout-duplicate`), on a `kind: state` binding (`loom.resource-layout-not-state`).
+- An entry never names a `persistedAs: eventLog` aggregate: an event log is a stream with no table layout to choose, so the entry is `loom.resource-layout-on-event-sourced`.
+- A refusal a layout causes (`loom.saving-shape-unsupported`, `loom.tph-backend-unsupported`, `loom.es-tph-forced-own-table`) points at the binding's entry.
+- The layout can change the API. A `document` or `embedded` aggregate's list read answers a bare array, where a relational one answers the `paged` envelope ([payloads → the implicit list read](../payloads.md#the-implicit-list-read-follows-the-bindings-shape)).
+- The old spellings — `aggregate Cart shape: document { … }`, `abstract aggregate Payment inheritanceUsing: ownTable { … }` and a bare `shape: document` on a binding — are refused (`loom.removed-aggregate-layout-header`, `loom.removed-binding-shape-scalar`). `node scripts/codemod-binding-layout.mjs <files…>` rewrites them: it removes each header clause and adds it to the context's `kind: state` binding (adding the binding when the source has none).
 
 ### Reserved table names
 

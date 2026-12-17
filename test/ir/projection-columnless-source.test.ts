@@ -60,7 +60,7 @@ const PLATFORMS = [
 ];
 
 /** Relational source (the control), with a swappable aggregate header + query. */
-const SYS = (platform: string, aggHeader: string, projection: string, extra = "") => `
+const SYS = (platform: string, aggHeader: string, projection: string, extra = "", layout = "") => `
 system S {
   subdomain Sales {
     context Orders has scaffoldHandlers {
@@ -70,13 +70,14 @@ system S {
   }
   api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource s { for: Orders, kind: state, use: pg }
+  resource s { for: Orders, kind: state, use: pg${layout} }
   ${extra}
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s${extra ? ", es" : ""}], serves: A, port: 4000 }
 }`;
 
 const RELATIONAL_AGG = `aggregate Order { code: string  total: int }`;
-const DOCUMENT_AGG = `aggregate Order shape: document, has crudish { code: string  total: int }`;
+const DOCUMENT_AGG = `aggregate Order has crudish { code: string  total: int }`;
+const DOCUMENT_LAYOUT = ", shape: { Order: document }";
 const EVENTLOG_AGG = `event OrderPlaced { total: int }
       aggregate Order persistedAs: eventLog {
         code: string
@@ -136,7 +137,9 @@ describe("column-less direct-table projection source", () => {
   describe("is refused on every backend", () => {
     for (const platform of PLATFORMS) {
       it(`${platform} — aggregation over a 'shape: document' source`, async () => {
-        expect(await codesFor(SYS(platform, DOCUMENT_AGG, SUM_PROJECTION))).toContain(CODE);
+        expect(
+          await codesFor(SYS(platform, DOCUMENT_AGG, SUM_PROJECTION, "", DOCUMENT_LAYOUT)),
+        ).toContain(CODE);
       });
 
       it(`${platform} — aggregation over an event-sourced source`, async () => {
@@ -149,7 +152,9 @@ describe("column-less direct-table projection source", () => {
         // The second direct-table arm.  `group by o.code` names a column too,
         // so a gate that only looked at the aggregate `select`s would let the
         // grouped arm through — the exact shape of the original miscompile.
-        expect(await codesFor(SYS(platform, DOCUMENT_AGG, GROUPED_PROJECTION))).toContain(CODE);
+        expect(
+          await codesFor(SYS(platform, DOCUMENT_AGG, GROUPED_PROJECTION, "", DOCUMENT_LAYOUT)),
+        ).toContain(CODE);
       });
     }
   });
@@ -164,13 +169,17 @@ describe("column-less direct-table projection source", () => {
         // A document table IS `(id, data, version)`, so a row count names a
         // real column.  `scaffoldDashboard` emits exactly this per aggregate;
         // refusing it would break dashboards on every document-shaped model.
-        expect(await codesFor(SYS(platform, DOCUMENT_AGG, COUNT_PROJECTION))).not.toContain(CODE);
+        expect(
+          await codesFor(SYS(platform, DOCUMENT_AGG, COUNT_PROJECTION, "", DOCUMENT_LAYOUT)),
+        ).not.toContain(CODE);
       });
 
       it(`${platform} — the PER-ROW arm over a document source`, async () => {
         // Arm-shaped, not source-shaped: the per-row read goes through the
         // aggregate's repository, which hydrates the blob perfectly well.
-        expect(await codesFor(SYS(platform, DOCUMENT_AGG, PER_ROW_PROJECTION))).not.toContain(CODE);
+        expect(
+          await codesFor(SYS(platform, DOCUMENT_AGG, PER_ROW_PROJECTION, "", DOCUMENT_LAYOUT)),
+        ).not.toContain(CODE);
       });
     }
   });
@@ -182,7 +191,7 @@ describe("column-less direct-table projection source", () => {
 system S {
   subdomain Sales {
     context Orders has scaffoldHandlers {
-      abstract aggregate Payment inheritanceUsing: ownTable { amount: int }
+      abstract aggregate Payment { amount: int }
       aggregate CardPayment extends Payment { last4: string }
       projection PayVolume {
         n: int
@@ -194,7 +203,7 @@ system S {
   }
   api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource s { for: Orders, kind: state, use: pg }
+  resource s { for: Orders, kind: state, use: pg, inheritanceUsing: { Payment: ownTable } }
   deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
 }`;
     expect(await codesFor(src)).toContain(CODE);
@@ -216,7 +225,7 @@ system S {
   subdomain Sales {
     context Orders has scaffoldHandlers {
       aggregate Tenant is tenantRegistry has crudish { slug: string }
-      aggregate Order shape: document, is tenantOwned has crudish { code: string  total: int }
+      aggregate Order is tenantOwned has crudish { code: string  total: int }
       projection OrderVolume {
         orders: int
         from Order as o
@@ -227,7 +236,7 @@ system S {
   }
   api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource s { for: Orders, kind: state, use: pg }
+  resource s { for: Orders, kind: state, use: pg, shape: { Order: document } }
   deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required }
 }`;
     expect(await codesFor(src)).not.toContain(CODE);
@@ -250,7 +259,7 @@ system S {
     context Orders has scaffoldHandlers, scaffoldDashboard {
       event OrderPlaced { total: int }
       aggregate Relational { total: int  createdAt: datetime }
-      aggregate Doc shape: document, has crudish { total: int  createdAt: datetime }
+      aggregate Doc has crudish { total: int  createdAt: datetime }
       aggregate Streamed persistedAs: eventLog {
         total: int
         operation place(t: int) { emit OrderPlaced { total: t } }
@@ -260,7 +269,7 @@ system S {
   }
   api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource s { for: Orders, kind: state, use: pg }
+  resource s { for: Orders, kind: state, use: pg, shape: { Doc: document } }
   resource es { for: Orders, kind: eventLog, use: pg }
   deployable d { platform: node, contexts: [Orders], dataSources: [s, es], serves: A, port: 4000 }
 }`;
@@ -270,7 +279,9 @@ system S {
   it("names the offending column and the shape that lacks it", async () => {
     // The message has to say WHICH member has no column and WHY, or the author
     // cannot tell a document-shape problem from a typo.
-    const [message] = await messagesFor(SYS("node", DOCUMENT_AGG, SUM_PROJECTION));
+    const [message] = await messagesFor(
+      SYS("node", DOCUMENT_AGG, SUM_PROJECTION, "", DOCUMENT_LAYOUT),
+    );
     expect(message).toContain("'Orders.OrderVolume'");
     expect(message).toContain("'total'");
     expect(message).toContain("'shape: document' aggregate 'Order'");
@@ -284,7 +295,7 @@ system S {
     // It used to be `loom.dapper-unsupported`, which told the author to switch
     // adapters — advice that could not work, since EF Core miscompiles it too.
     const codes = await codesFor(
-      SYS("dotnet { persistence: dapper }", DOCUMENT_AGG, SUM_PROJECTION),
+      SYS("dotnet { persistence: dapper }", DOCUMENT_AGG, SUM_PROJECTION, "", DOCUMENT_LAYOUT),
     );
     expect(codes).toContain(CODE);
     expect(codes).not.toContain("loom.dapper-unsupported");

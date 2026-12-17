@@ -35,13 +35,13 @@ const system = (platform: string, bare: boolean, gate: string) => `system Shop {
   user { id: string role: string }
   subdomain Sales {
     context Orders has scaffoldHandlers {
-      aggregate Order${bare ? " shape: document" : ""} { code: string }
+      aggregate Order { code: string }
       ${gate ? `policy { read Order ${gate} }` : ""}
     }
   }
   api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource ordersState { for: Orders, kind: state, use: pg }
+  resource ordersState { for: Orders, kind: state, use: pg${bare ? ", shape: { Order: document }" : ""} }
   deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }
 }`;
 

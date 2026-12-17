@@ -17,7 +17,7 @@ system DocTenancy {
 
   subdomain D {
     context Shop has scaffoldHandlers {
-      aggregate Order shape: document {
+      aggregate Order {
         tenantId: string
         code: string
         // Always-on row scoping: every read of Order is constrained to the
@@ -31,7 +31,7 @@ system DocTenancy {
 
   api A has scaffoldApi(of: D)
   storage primary { type: postgres }
-  resource st { for: Shop, kind: state, use: primary }
+  resource st { for: Shop, kind: state, use: primary, shape: { Order: document } }
   deployable api {
     platform: node
     contexts: [Shop]

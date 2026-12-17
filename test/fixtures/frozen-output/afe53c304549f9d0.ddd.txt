@@ -33,7 +33,7 @@ system InheritanceBaseReads {
   subdomain Fleet {
     context Fleet has scaffoldHandlers {
       // ── TPH ────────────────────────────────────────────────────────────
-      abstract aggregate Vehicle inheritanceUsing: sharedTable is archivable {
+      abstract aggregate Vehicle is archivable {
         plate: string
       }
       aggregate Car extends Vehicle has crudish {
@@ -52,7 +52,7 @@ system InheritanceBaseReads {
       // A second TPH hierarchy, read ONLY by the polymorphic-read block below:
       // the booted legs share one database across a case's blocks, so a
       // hierarchy of its own is what lets that block count from zero.
-      abstract aggregate Equipment inheritanceUsing: sharedTable is archivable {
+      abstract aggregate Equipment is archivable {
         tag: string
       }
       aggregate Crane extends Equipment has crudish {
@@ -72,16 +72,16 @@ system InheritanceBaseReads {
       }
 
       // ── TPC ────────────────────────────────────────────────────────────
-      abstract aggregate Crew inheritanceUsing: ownTable is archivable {
+      abstract aggregate Crew is archivable {
         name: string
       }
-      aggregate Driver extends Crew inheritanceUsing: ownTable has crudish {
+      aggregate Driver extends Crew has crudish {
         licence: string
         operation archive() {
           archived := true
         }
       }
-      aggregate Dispatcher extends Crew inheritanceUsing: ownTable has crudish {
+      aggregate Dispatcher extends Crew has crudish {
         desk: int = 0
       }
     }
@@ -90,7 +90,7 @@ system InheritanceBaseReads {
   api FleetApi has scaffoldApi(of: Fleet)
 
   storage pg { type: postgres }
-  resource fleetState { for: Fleet, kind: state, use: pg }
+  resource fleetState { for: Fleet, kind: state, use: pg, inheritanceUsing: { Vehicle: sharedTable, Equipment: sharedTable, Crew: ownTable, Driver: ownTable, Dispatcher: ownTable } }
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Fleet]

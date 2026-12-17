@@ -30,13 +30,13 @@ function src(platform: string, withChild: boolean): string {
 system Plant {
   subdomain Shop {
     context Shop has scaffoldHandlers {
-      abstract aggregate Asset inheritanceUsing: sharedTable { label: string }${withChild ? CHILD : ""}
+      abstract aggregate Asset { label: string }${withChild ? CHILD : ""}
       aggregate Note has crudish { text: string }
     }
   }
   api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
-  resource shopState { for: Shop, kind: state, use: primary }
+  resource shopState { for: Shop, kind: state, use: primary, inheritanceUsing: { Asset: sharedTable } }
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Shop]

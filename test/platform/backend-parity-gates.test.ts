@@ -77,7 +77,7 @@ system Crit {
 // cross-tenant read, #2527 follow-up 1), which is why it earns its own row:
 // passing the relational case says nothing about this one.
 const documentFilterDdd = (platform: string): string =>
-  filterDdd(platform).replace("aggregate Order {", "aggregate Order shape: document {");
+  filterDdd(platform).replace("use: primary }", "use: primary, shape: { Order: document } }");
 
 // …and the THIRD saving shape.  `shape: embedded` keeps the ROOT's own fields as
 // columns (so the predicate can still be a column narrowing) while the
@@ -89,7 +89,7 @@ const documentFilterDdd = (platform: string): string =>
 // into whole-row-then-filter would lose exactly that string.
 const embeddedFilterDdd = (platform: string): string =>
   filterDdd(platform)
-    .replace("aggregate Order {", "aggregate Order shape: embedded {")
+    .replace("use: primary }", "use: primary, shape: { Order: embedded } }")
     .replace(
       "        filter !this.archived",
       "        filter !this.archived\n        contains lines: Line[]\n        entity Line { sku: string }",

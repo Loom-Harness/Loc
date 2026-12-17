@@ -30,13 +30,13 @@ async function honoFilterErrors(source: string): Promise<string[]> {
 }
 
 function sys(platform: string, opts: { shape?: string; filter: string }): string {
-  const shapeMod = opts.shape ? ` shape(${opts.shape})` : "";
+  const layout = opts.shape ? `, shape: { Cart: ${opts.shape} }` : "";
   return `
 system Shop {
   user { id: string  tenantId: string }
   subdomain Sales {
     context Shop has scaffoldHandlers {
-      aggregate Cart${shapeMod} {
+      aggregate Cart {
         total: int
         tenantId: string
         isDeleted: bool
@@ -46,7 +46,7 @@ system Shop {
   }
   api ShopApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg${layout} }
   deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: ShopApi, auth: required, port: 4000 }
 }
 `;

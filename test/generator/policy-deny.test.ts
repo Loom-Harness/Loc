@@ -85,12 +85,12 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
       subdomain S {
         context C has scaffoldHandlers {
           event Opened { ledger: Ledger id, owner: string }
-          aggregate Emb shape: embedded, is tenantOwned has crudish {
+          aggregate Emb is tenantOwned has crudish {
             code: string
             contains lines: Line[]
             entity Line { label: string }
           }
-          aggregate Doc shape: document, is tenantOwned has crudish { code: string }
+          aggregate Doc is tenantOwned has crudish { code: string }
           aggregate Ledger crossTenant persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -110,7 +110,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
       }
       api ShopApi has scaffoldApi(of: S)
       storage primarySql { type: postgres }
-      resource shopState { for: C, kind: state, use: primarySql }
+      resource shopState { for: C, kind: state, use: primarySql, shape: { Emb: embedded, Doc: document } }
       resource shopLog { for: C, kind: eventLog, use: primarySql }
       resource registryState { for: Registry, kind: state, use: primarySql }
       deployable api {
@@ -215,7 +215,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
       subdomain S {
         context C has scaffoldHandlers {
           event Opened { ledger: Ledger id, owner: string }
-          aggregate Doc shape: document, is tenantOwned has crudish { code: string }
+          aggregate Doc is tenantOwned has crudish { code: string }
           aggregate Ledger crossTenant persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -234,7 +234,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
       }
       api ShopApi has scaffoldApi(of: S)
       storage primarySql { type: postgres }
-      resource shopState { for: C, kind: state, use: primarySql }
+      resource shopState { for: C, kind: state, use: primarySql, shape: { Doc: document } }
       resource shopLog { for: C, kind: eventLog, use: primarySql }
       resource registryState { for: Registry, kind: state, use: primarySql }
       deployable api {

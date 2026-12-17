@@ -5,9 +5,9 @@ system Fleet {
   subdomain D {
     context Fleet has scaffoldHandlers {
       
-      abstract aggregate Asset inheritanceUsing: ownTable { label: string }
+      abstract aggregate Asset { label: string }
       aggregate Machine extends Asset is tenantOwned has crudish { serial: string }
-      aggregate Rig extends Asset shape: document, is tenantOwned has crudish { tag: string }
+      aggregate Rig extends Asset is tenantOwned has crudish { tag: string }
 
     }
     context Registry has scaffoldHandlers {
@@ -19,7 +19,7 @@ system Fleet {
   }
   api A has scaffoldApi(of: D)
   storage primary { type: postgres }
-  resource st { for: Fleet, kind: state, use: primary }
+  resource st { for: Fleet, kind: state, use: primary, shape: { Rig: document }, inheritanceUsing: { Asset: ownTable } }
   resource rt { for: Registry, kind: state, use: primary }
   deployable api {
     platform: elixir

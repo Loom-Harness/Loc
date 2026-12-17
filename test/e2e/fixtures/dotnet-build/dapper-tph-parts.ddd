@@ -20,7 +20,7 @@ system DapperTphParts {
         label: string
       }
 
-      abstract aggregate Party inheritanceUsing: sharedTable {
+      abstract aggregate Party {
         name:  string
         email: string
       }
@@ -52,7 +52,7 @@ system DapperTphParts {
 
   storage pg { type: postgres }
 
-  resource partiesState { for: Parties, kind: state, use: pg }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 
   deployable api {
     platform: dotnet { persistence: dapper }

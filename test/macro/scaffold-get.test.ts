@@ -238,11 +238,15 @@ describe("scaffoldGet — call-site refusals", () => {
   });
 
   it("an event-log or document aggregate", async () => {
+    // `persistedAs:` is written on the header; `shape:` on the context's binding.
     for (const shape of ["persistedAs: eventLog", "shape: document"]) {
-      const src = SYS("node", " has scaffoldGet(of: ByCode)", "").replace(
-        "aggregate Order {",
-        `aggregate Order ${shape} {`,
-      );
+      const base = SYS("node", " has scaffoldGet(of: ByCode)", "");
+      const src = shape.startsWith("persistedAs")
+        ? base.replace("aggregate Order {", `aggregate Order ${shape} {`)
+        : base.replace(
+            "resource st { for: Sales, kind: state, use: pg }",
+            "resource st { for: Sales, kind: state, use: pg, shape: { Order: document } }",
+          );
       const { errors } = await parseString(src);
       expect(errors.join("\n")).toContain(`'Order' is ${shape}`);
     }

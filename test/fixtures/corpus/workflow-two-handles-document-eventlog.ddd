@@ -21,7 +21,7 @@
 system WorkflowTwoHandlesDocumentEventlog {
   subdomain Bank {
     context Ledger has scaffoldHandlers {
-      aggregate Note shape: document has crudish {
+      aggregate Note has crudish {
         text: string
         hits: int
 
@@ -107,7 +107,7 @@ system WorkflowTwoHandlesDocumentEventlog {
 
   api LedgerApi has scaffoldApi(of: Bank)
   storage pg { type: postgres }
-  resource ledgerState { for: Ledger, kind: state, use: pg }
+  resource ledgerState { for: Ledger, kind: state, use: pg, shape: { Note: document } }
   resource ledgerLog { for: Ledger, kind: eventLog, use: pg }
 
   deployable d {

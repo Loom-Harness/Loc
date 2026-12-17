@@ -21,7 +21,7 @@ system Payments {
 
       // Abstract base: shared fields, no table / repository / routes of its
       // own — TPH folds every subtype into one `payment_methods` table.
-      abstract aggregate PaymentMethod inheritanceUsing: sharedTable {
+      abstract aggregate PaymentMethod {
         holderName: string
         last4: string
         invariant holderName.length > 0
@@ -54,7 +54,7 @@ system Payments {
   }
 
   storage primary { type: postgres }
-  resource walletState { for: Wallet, kind: state, use: primary }
+  resource walletState { for: Wallet, kind: state, use: primary, inheritanceUsing: { PaymentMethod: sharedTable } }
 
   deployable api {
     platform: __PLATFORM__

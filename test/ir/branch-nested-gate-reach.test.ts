@@ -142,7 +142,7 @@ function vanillaDocument(stmts: string): string {
   return `system DocSys {
   subdomain Cms {
     context Cms has scaffoldHandlers {
-      aggregate Article shape: document {
+      aggregate Article {
         title: string
         viewCount: int
         create(title: string, viewCount: int) { }
@@ -155,7 +155,7 @@ ${stmts}
   }
   api CmsApi has scaffoldApi(of: Cms)
   storage primary { type: postgres }
-  resource cmsState { for: Cms, kind: state, use: primary }
+  resource cmsState { for: Cms, kind: state, use: primary, shape: { Article: document } }
   deployable d { platform: elixir design: coreComponents  contexts: [Cms]  dataSources: [cmsState]  serves: CmsApi  port: 4000 }
 }`;
 }

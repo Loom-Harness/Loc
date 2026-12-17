@@ -27,7 +27,7 @@ system PersistenceShapes {
 
       // --- TPC inheritance (ownTable) ------------------------------------
       // Abstract base: shared fields, no table / repository of its own.
-      abstract aggregate Account inheritanceUsing: ownTable {
+      abstract aggregate Account {
         owner: string
         kind: AccountKind
         invariant ownerIsRequired: owner.trim().length > 0
@@ -36,10 +36,10 @@ system PersistenceShapes {
 
       // Each concrete is its own table; both inherit owner / kind and add
       // their own columns.  `has crudish` gives them create/update/destroy.
-      aggregate CheckingAccount extends Account inheritanceUsing: ownTable has crudish {
+      aggregate CheckingAccount extends Account has crudish {
         overdraftLimit: money check overdraftLimitCannotBeNegative: overdraftLimit >= 0
       }
-      aggregate SavingsAccount extends Account inheritanceUsing: ownTable has crudish {
+      aggregate SavingsAccount extends Account has crudish {
         interestRate: decimal check interestRateMustBeBetweenZeroAndOne: interestRate >= 0 && interestRate <= 1
       }
 
@@ -68,7 +68,7 @@ system PersistenceShapes {
       // The whole aggregate (root + contained items) serialises to one
       // JSONB blob.  Document/embedded aggregates use an explicit
       // canonical create (no crudish hard-delete on a blob).
-      aggregate Receipt shape: document {
+      aggregate Receipt {
         store: string check storeIsRequired: store.trim().length > 0
         contains lines: ReceiptLine[]
 
@@ -92,7 +92,7 @@ system PersistenceShapes {
       // --- shape: embedded -----------------------------------------------
       // The root (owner, label) stays queryable columns; the contained
       // TagItem parts fold into a JSONB column.
-      aggregate TagList shape: embedded {
+      aggregate TagList {
         owner: string check tagListOwnerIsRequired: owner.trim().length > 0
         label: string
         contains tags: TagItem[]
@@ -117,7 +117,7 @@ system PersistenceShapes {
   }
 
   storage primary { type: postgres }
-  resource ledgerState { for: Ledger, kind: state, use: primary }
+  resource ledgerState { for: Ledger, kind: state, use: primary, shape: { Receipt: document, TagList: embedded }, inheritanceUsing: { Account: ownTable, CheckingAccount: ownTable, SavingsAccount: ownTable } }
 
   api LedgerApi has scaffoldApi(of: Ledger)
   deployable api {

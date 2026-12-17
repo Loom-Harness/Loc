@@ -27,7 +27,7 @@ const SRC = (platform: string) => `
   system S {
     subdomain D {
       context C has scaffoldHandlers {
-        aggregate Article shape: document has crudish, is softDeletable {
+        aggregate Article has crudish, is softDeletable {
           title: string
           viewCount: int
         }
@@ -45,7 +45,7 @@ const SRC = (platform: string) => `
     }
     api Api has scaffoldApi(of: D)
     storage primary { type: postgres }
-    resource cState { for: C, kind: state, use: primary }
+    resource cState { for: C, kind: state, use: primary, shape: { Article: document } }
     deployable d {
       platform: ${platformSource(platform)}
       contexts: [C]

@@ -18,7 +18,7 @@ system EmbTenancy {
 
   subdomain D {
     context Shop has scaffoldHandlers {
-      aggregate Order shape: embedded {
+      aggregate Order {
         tenantId: string
         code: string
         // Always-on row scoping by the requesting principal's tenant.
@@ -39,7 +39,7 @@ system EmbTenancy {
 
   api A has scaffoldApi(of: D)
   storage primary { type: postgres }
-  resource st { for: Shop, kind: state, use: primary }
+  resource st { for: Shop, kind: state, use: primary, shape: { Order: embedded } }
   deployable embApi {
     platform: java
     contexts: [Shop]

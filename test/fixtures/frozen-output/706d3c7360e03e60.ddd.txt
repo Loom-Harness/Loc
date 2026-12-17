@@ -3,7 +3,7 @@
     subdomain M {
       context C has scaffoldHandlers {
         aggregate Doc has crudish { name: string  derived display: string = name }
-        aggregate Note shape: document, has crudish { title: string  derived display: string = title }
+        aggregate Note has crudish { title: string  derived display: string = title }
       }
     }
     api DemoApi has scaffoldApi(of: M)
@@ -16,7 +16,7 @@
       } }
     }
     storage pg { type: postgres }
-    resource st { for: C, kind: state, use: pg }
+    resource st { for: C, kind: state, use: pg, shape: { Note: document } }
     deployable phoenixApp {
       platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: DemoApi, port: 4000
       ui: DemoUi { Api: phoenixApp }

@@ -327,7 +327,7 @@ system S {
 
 /** A ledger context whose `Account.withdraw` answers `int or Insufficient`,
  *  plus `members`, hosted on `platform`. */
-const ledgerWitness = (platform: string, members: string): string => `
+const ledgerWitness = (platform: string, members: string, layout = ""): string => `
 system Bank {
   subdomain D {
     context Ledger {
@@ -343,7 +343,7 @@ system Bank {
     }
   }
   storage pg { type: postgres }
-  resource st { for: Ledger, kind: state, use: pg }
+  resource st { for: Ledger, kind: state, use: pg${layout} }
   deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], dataSources: [st], serves: none port: 4000 }
 }
 `;
@@ -605,13 +605,13 @@ system R {
     context Main has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Invoice is tenantOwned has crudish { number: string }
-      aggregate Payment shape: document is tenantOwned has crudish { invoice: Invoice id  amount: int }
+      aggregate Payment is tenantOwned has crudish { invoice: Invoice id  amount: int }
       policy { write Org requires currentUser.isSystem }
     }
   }
   api MainApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
-  resource st { for: Main, kind: state, use: pg }
+  resource st { for: Main, kind: state, use: pg, shape: { Payment: document } }
   deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
 }
 `,
@@ -721,11 +721,12 @@ system M {
   "member:precondition@unrendered-shape": (platform) =>
     ledgerWitness(
       platform,
-      `aggregate Blob shape: document {
+      `aggregate Blob {
         n: int
         precondition onUpdate persisted.n == n
       }
      `,
+      ", shape: { Blob: document }",
     ),
   // A routed workflow `create` answering `T or E`.
   "return:expected-failure@entry-point": (platform) =>
@@ -794,7 +795,7 @@ system Shop {
         currency: string
         function caption(): string = currency
       }
-      aggregate Cart shape: document has crudish {
+      aggregate Cart has crudish {
         qty: int
         price: Price
         derived tag: string = price.caption()
@@ -806,14 +807,14 @@ system Shop {
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: none port: 4000 }
 }`,
   // A document aggregate's stamp computed from its own fields.
   "stamp:reads-aggregate@document": (platform) => `
 system P {
   subdomain D { context Orders has scaffoldHandlers {
-    aggregate Order shape: document has crudish {
+    aggregate Order has crudish {
       qty: int
       total: int managed
       function doubled(): int = qty * 2
@@ -822,7 +823,7 @@ system P {
   } }
   api A has scaffoldApi(of: D)
   storage pg { type: postgres }
-  resource st { for: Orders, kind: state, use: pg }
+  resource st { for: Orders, kind: state, use: pg, shape: { Order: document } }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
 }`,
   // A value object whose wire-model name is another value object's name.

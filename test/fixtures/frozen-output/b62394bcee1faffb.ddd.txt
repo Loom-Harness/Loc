@@ -16,7 +16,7 @@ system Grouping {
         }
       }
 
-      aggregate Note shape: document, has crudish {
+      aggregate Note has crudish {
         status: OrderStatus
         body: string
         function isMutable(): bool = status == Draft
@@ -40,7 +40,7 @@ system Grouping {
   }
   api ShopApi has scaffoldApi(of: S)
   storage primary { type: postgres }
-  resource st { for: Shop, kind: state, use: primary }
+  resource st { for: Shop, kind: state, use: primary, shape: { Note: document } }
   deployable app {
     platform: elixir
     design: coreComponents

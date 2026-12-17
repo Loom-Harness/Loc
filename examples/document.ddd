@@ -25,7 +25,7 @@ context Shopping has scaffoldHandlers {
     create(name: string) { name := name }
   }
 
-  aggregate Cart shape: document {
+  aggregate Cart {
     customerId: Customer id
     status: CartStatus
     contains items: CartItem[]
@@ -76,7 +76,7 @@ context Shopping has scaffoldHandlers {
 
   // shape: embedded — the root (customerId, label) stays queryable
   // columns; the contained WishItem parts fold into a JSONB column.
-  aggregate Wishlist shape: embedded {
+  aggregate Wishlist {
     customerId: Customer id
     label: string check labelMustBeAtMostEightyCharacters: label.length <= 80
     contains items: WishItem[]
@@ -107,7 +107,7 @@ context Shopping has scaffoldHandlers {
 // The deployment: one node backend hosting the context, persisted to postgres.
 system Shopping {
   storage db { type: postgres }
-  resource shoppingState { for: Shopping, kind: state, use: db }
+  resource shoppingState { for: Shopping, kind: state, use: db, shape: { Cart: document, Wishlist: embedded } }
   api ShoppingApi has scaffoldApi(of: Shopping)
   deployable shopping { platform: node, contexts: [Shopping], dataSources: [shoppingState], serves: ShoppingApi }
 }

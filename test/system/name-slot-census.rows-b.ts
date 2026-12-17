@@ -58,6 +58,13 @@ export const ROWS_B: Record<string, SlotRow> = {
   "MenuLink.externalUrl": { free: "the href of an external sidebar link, an opaque URL" },
   "MenuSection.label": { free: "the visible heading of a sidebar section" },
   "NotFoundStmt.detail": { free: "the human-readable detail text of the 404 a handler answers" },
+  "LayoutEntry.aggregate": {
+    resolves: "loom.resource-layout-unknown-aggregate",
+    fixture: fx(
+      `system S { subdomain D { context C has scaffoldHandlers { aggregate T { name: string } } }  storage pg { type: postgres }  resource cs { for: C, kind: state, use: pg, inheritanceUsing: { ZzzNoSuch: ownTable } } }`,
+      "ZzzNoSuch",
+    ),
+  },
   "OgImageProp.value": { free: "the og:image URL a page publishes in its meta tags" },
   "OidcConfig.scopes": {
     free: "OAuth scope strings the identity provider defines, opaque to the model",

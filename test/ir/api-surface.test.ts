@@ -316,7 +316,7 @@ const HIERARCHY_SOURCE = `
 system Fleet {
   subdomain Core {
     context Yard has scaffoldHandlers {
-      abstract aggregate Vehicle inheritanceUsing: sharedTable {
+      abstract aggregate Vehicle {
         name: string
       }
       aggregate Car extends Vehicle has crudish {
@@ -325,7 +325,7 @@ system Fleet {
     }
   }
   storage primary { type: postgres }
-  resource yardState { for: Yard, kind: state, use: primary }
+  resource yardState { for: Yard, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable } }
   api CoreApi has scaffoldApi(of: Core)
   deployable yardSvc { platform: node contexts: [Yard] dataSources: [yardState] port: 3000 serves: CoreApi }
 }

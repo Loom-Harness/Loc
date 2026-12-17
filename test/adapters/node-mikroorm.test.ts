@@ -742,7 +742,7 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
   subdomain S {
     context O has scaffoldHandlers {
       enum CardNetwork { Visa, Mastercard, Amex }
-      abstract aggregate PaymentMethod inheritanceUsing: ${layout} {
+      abstract aggregate PaymentMethod {
         holderName: string
         last4: string
       }
@@ -760,7 +760,7 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, inheritanceUsing: { PaymentMethod: ${layout} } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -997,7 +997,7 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
   subdomain S {
     context O has scaffoldHandlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate TagList shape: embedded has crudish {
+      aggregate TagList has crudish {
         owner: string
         contains lines: TagItem[]
         entity TagItem { name: string  price: Cost }
@@ -1005,7 +1005,7 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, shape: { TagList: embedded } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -1055,7 +1055,7 @@ describe("mikroorm — shape: document (wave 3)", () => {
   api A has scaffoldApi(of: S) { route GET "/articles/popular" -> O.GetArticlesPopular }
   subdomain S {
     context O has scaffoldHandlers {
-      aggregate Article shape: document, has crudish {
+      aggregate Article has crudish {
         title: string
         viewCount: int
         contains sections: Section[]
@@ -1071,7 +1071,7 @@ describe("mikroorm — shape: document (wave 3)", () => {
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, shape: { Article: document } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -1371,7 +1371,7 @@ describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () 
   subdomain S {
     context O has scaffoldHandlers {
       aggregate Player has crudish { name: string }
-      aggregate Team shape: embedded has crudish {
+      aggregate Team has crudish {
         name: string
         roster: Player id[]
         contains badges: Badge[]
@@ -1381,7 +1381,7 @@ describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () 
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, shape: { Team: embedded } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -1434,7 +1434,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
     context O has scaffoldHandlers {
       enum CardNetwork { Visa, Mastercard, Amex }
       valueObject Cost { amount: int  currency: string }
-      abstract aggregate PaymentMethod inheritanceUsing: ${layout} {
+      abstract aggregate PaymentMethod {
         holderName: string
         last4: string
       }
@@ -1453,7 +1453,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, inheritanceUsing: { PaymentMethod: ${layout} } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -1510,7 +1510,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
   api A has scaffoldApi(of: S)
   subdomain S {
     context O has scaffoldHandlers {
-      abstract aggregate Doc inheritanceUsing: sharedTable {
+      abstract aggregate Doc {
         title: string
         contains tags: Tag[]
         entity Tag { label: string }
@@ -1519,7 +1519,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, inheritanceUsing: { Doc: sharedTable } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
     const { errors } = await emit(src);
@@ -1666,7 +1666,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
 // asserting only the relational shape would have missed three of the four.
 // ---------------------------------------------------------------------------
 describe("mikroorm — a `mask unless` repository imports the User its signature names", () => {
-  const masked = (header: string) => `system M {
+  const masked = (header: string, layout = "") => `system M {
   user { id: guid  role: string  permissions: string[] }
   api A has scaffoldApi(of: S)
   subdomain S {
@@ -1681,7 +1681,7 @@ describe("mikroorm — a `mask unless` repository imports the User its signature
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg${layout} }
   deployable api {
     platform: node { persistence: mikroorm }
     contexts: [O]
@@ -1723,8 +1723,8 @@ describe("mikroorm — a `mask unless` repository imports the User its signature
 
   const CASES: [string, string][] = [
     ["relational", masked("has crudish")],
-    ["shape: document", masked("shape: document, has crudish")],
-    ["shape: embedded", masked("shape: embedded, has crudish")],
+    ["shape: document", masked("has crudish", ", shape: { Doc: document }")],
+    ["shape: embedded", masked("has crudish", ", shape: { Doc: embedded }")],
     ["persistedAs: eventLog", MASKED_ES],
   ];
 

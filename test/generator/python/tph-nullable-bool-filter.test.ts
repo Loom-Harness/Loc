@@ -30,7 +30,7 @@ const src = `
 system S {
   subdomain D {
     context C has scaffoldHandlers {
-      abstract aggregate ThingBase inheritanceUsing: sharedTable {
+      abstract aggregate ThingBase {
         note: string
       }
       // (1) negated:  the softDeletable shape.
@@ -59,7 +59,7 @@ system S {
   }
   api A has scaffoldApi(of: D)
   storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
+  resource st { for: C, kind: state, use: pg, inheritanceUsing: { ThingBase: sharedTable } }
   deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4000 }
 }
 `;

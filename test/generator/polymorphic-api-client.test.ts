@@ -21,13 +21,13 @@ const source = (caller: string): string => `
 system Poly {
   subdomain D {
     context Fleet has scaffoldHandlers {
-      abstract aggregate Vehicle inheritanceUsing: sharedTable { plate: string }
+      abstract aggregate Vehicle { plate: string }
       aggregate Car extends Vehicle has crudish { seats: int }
       aggregate Truck extends Vehicle has crudish { payloadKg: int = 0 }
 
-      abstract aggregate Crew inheritanceUsing: ownTable { name: string }
-      aggregate Driver extends Crew inheritanceUsing: ownTable has crudish { licence: string }
-      aggregate Dispatcher extends Crew inheritanceUsing: ownTable has crudish { desk: int = 0 }
+      abstract aggregate Crew { name: string }
+      aggregate Driver extends Crew has crudish { licence: string }
+      aggregate Dispatcher extends Crew has crudish { desk: int = 0 }
     }
   }
   subdomain Y {
@@ -37,7 +37,7 @@ system Poly {
   }
   api FleetApi has scaffoldApi(of: D)
   storage pg { type: postgres }
-  resource fleetState { for: Fleet, kind: state, use: pg }
+  resource fleetState { for: Fleet, kind: state, use: pg, inheritanceUsing: { Vehicle: sharedTable, Crew: ownTable, Driver: ownTable, Dispatcher: ownTable } }
   resource yardState  { for: Yard,  kind: state, use: pg }
   resource fleet      { for: Yard,  kind: api,   use: FleetApi }
   deployable fleetSvc {

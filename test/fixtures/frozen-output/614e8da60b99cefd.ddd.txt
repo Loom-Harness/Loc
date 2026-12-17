@@ -4,7 +4,7 @@ system Carting {
     context Carts has scaffoldHandlers {
       valueObject Cost { amount: int  currency: string }
       error AlreadyClosed { message: string }
-      aggregate Cart shape: document has crudish {
+      aggregate Cart has crudish {
         subtotal: Cost
         itemCount: int
         function isCheap(): bool = subtotal.amount < 100
@@ -24,7 +24,7 @@ system Carting {
   }
   api CartsApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource cartState { for: Carts, kind: state, use: pg }
+  resource cartState { for: Carts, kind: state, use: pg, shape: { Cart: document } }
   deployable api {
     platform: elixir
     design: coreComponents
