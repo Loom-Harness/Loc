@@ -1,7 +1,7 @@
 // Surface fixture: the deployment and storage knobs no shipped model writes —
-// a state binding with a `schema`, `tablePrefix`, `isolationLevel` and
-// a `cache` binding with `keyPrefix` and `ttl`, the `persistence:` axis, the
-// `java` and `python` backends, and a workflow at each isolation level.
+// a state binding with a `schema`, `tablePrefix` and an `isolationLevel` at
+// each level, a `cache` binding with `keyPrefix` and `ttl`, the `persistence:`
+// axis, and the `java` and `python` backends.
 version 0
 
 system Fleet {
@@ -11,24 +11,7 @@ system Fleet {
       create(plate: string)
     }
     repository Trucks for Truck
-
-    workflow inspect transactional(readUncommitted) {
-      create(plate: string) {
-        let t = Truck.create(plate: plate)
-      }
-    }
-    workflow overhaul transactional(readCommitted) {
-      create(plate: string) {
-        let t = Truck.create(plate: plate)
-      }
-    }
-    workflow retire transactional(repeatableRead) {
-      create(plate: string) {
-        let t = Truck.create(plate: plate)
-      }
-    }
   }
-
   context Depot {
     aggregate Bay {
       label: string
@@ -43,6 +26,13 @@ system Fleet {
     }
     repository Slots for Slot
   }
+  context Dock {
+    aggregate Berth {
+      label: string
+      create(label: string)
+    }
+    repository Berths for Berth
+  }
 
   storage primarySql { type: postgres }
   storage hotCache { type: redis }
@@ -52,9 +42,9 @@ system Fleet {
     schema: "garage", tablePrefix: "fl_", isolationLevel: serializable
   }
   resource garageCache { for: Garage, kind: cache, use: hotCache, keyPrefix: "fleet", ttl: 30 }
-  resource depotState { for: Depot, kind: state, use: primarySql }
-  resource yardState { for: Yard, kind: state, use: primarySql }
-
+  resource depotState { for: Depot, kind: state, use: primarySql, isolationLevel: readCommitted }
+  resource yardState { for: Yard, kind: state, use: primarySql, isolationLevel: readUncommitted }
+  resource dockState { for: Dock, kind: state, use: primarySql, isolationLevel: repeatableRead }
 
   deployable fleetNode {
     platform: node { persistence: drizzle }
@@ -72,6 +62,13 @@ system Fleet {
     platform: python
     contexts: [Yard]
     dataSources: [yardState]
+    serves: none
+  }
+  deployable fleetDock {
+    platform: node
+    port: 3010
+    contexts: [Dock]
+    dataSources: [dockState]
     serves: none
   }
 }
