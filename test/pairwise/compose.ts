@@ -264,6 +264,8 @@ export function composeSource(c: SourceCase): string {
   );
   if (needsUser(cap, authz)) {
     L.push("  user { id: guid  role: string  tenantId: string  permissions: string[] }");
+    const roles = [...(authz === "requires" ? ["agent"] : []), ...(tenancy ? ["admin"] : [])];
+    if (roles.length > 0) L.push(`  roles { ${roles.join(" ")} }`);
   }
   if (tenancy) L.push("  tenancy by user.tenantId of Org");
   L.push("  subdomain Core {");
