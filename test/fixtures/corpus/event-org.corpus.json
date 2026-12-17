@@ -1,0 +1,36 @@
+{
+  "title": "An event's org: a tenant event raised on shared (`crossTenant`) data folds under the raiser's org; tenant data stays in its org, shared data is read by every org",
+  "doc": "tenancy",
+  "backends": "ALL",
+  "apiCaller": {
+    "//": "The fixture's subject is the org a tenant event carries into its fold; the registry (`Org`) serves no rows the harness principal can read.",
+    "uncalled": {
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
+      "route:GET /api/orgs": "tenantRegistryRow"
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-org statement is the e2e body itself (each org reads its own fold row and invoices, both read the shared plan).",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/invoices": "sharedTenancyIdentity",
+    "getById GET /api/invoices/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/invoices/{id}": "sharedTenancyIdentity",
+    "operation POST /api/invoices/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/invoices": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/invoices/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/invoices/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/invoices": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler POST /api/invoices/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity"
+  }
+}

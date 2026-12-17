@@ -55,7 +55,7 @@ system Acme {
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment has crudish {
-        orderRef: Orders.Order id
+        orderRef: Orders.Order id${platform === "node" ? " unchecked" : ""}
         status: string
       }
       workflow Fulfil {

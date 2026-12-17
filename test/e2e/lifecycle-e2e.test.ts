@@ -131,7 +131,7 @@ system Lifecycle {
     }
     context Shipping has scaffoldHandlers {
       aggregate Shipment has crudish {
-        orderRef: Orders.Order id
+        orderRef: Orders.Order id${cell.backend === "node" ? " unchecked" : ""}
         status: string
       }
       workflow Fulfil {

@@ -206,7 +206,7 @@ system Acme {
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment has crudish {
-        orderRef: Orders.Order id
+        orderRef: Orders.Order id unchecked
         status: string
       }
       workflow Fulfil {
