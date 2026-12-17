@@ -1,7 +1,7 @@
 
 system EsRC {
   subdomain Fleet {
-    context Fleet has scaffoldHandlers {
+    context Fleet has handlers {
       event ShipNamed { ship: Ship id, name: string }
       event SailorHired { ship: Ship id, sailor: Sailor id }
       aggregate Ship persistedAs: eventLog {
@@ -12,13 +12,13 @@ system EsRC {
         apply(e: ShipNamed) { homePort := e.name }
         apply(e: SailorHired) { crewIds += e.sailor }
       }
-      aggregate Sailor has crudish {
+      aggregate Sailor has crud {
         name: string
         mateIds: Sailor id[]
       }
     }
   }
-  api FleetApi has scaffoldApi(of: Fleet)
+  api FleetApi has routes(of: Fleet)
   storage pg { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: pg }
   resource fleetLog { for: Fleet, kind: eventLog, use: pg }

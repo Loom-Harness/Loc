@@ -17,10 +17,10 @@
 //
 system MatchOpResult {
   subdomain Banking {
-    context Ledger has scaffoldHandlers {
+    context Ledger has handlers {
       error Insufficient { needed: int }
 
-      aggregate Account has crudish {
+      aggregate Account has crud {
         owner: string
         balance: int
         operation withdraw(amt: int): int or Insufficient {
@@ -32,9 +32,9 @@ system MatchOpResult {
         }
       }
 
-      aggregate Note has crudish { text: string }
+      aggregate Note has crud { text: string }
 
-      aggregate Receipt has crudish { left: int }
+      aggregate Receipt has crud { left: int }
 
       workflow Pay {
         create(account: Account id, amt: int) {
@@ -70,7 +70,7 @@ system MatchOpResult {
       }
     }
   }
-  api BankApi has scaffoldApi(of: Banking) {
+  api BankApi has routes(of: Banking) {
     httpStatus Insufficient -> 409
   }
   storage primary { type: postgres }

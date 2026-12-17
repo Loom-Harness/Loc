@@ -27,12 +27,12 @@
 // into the baseline snapshot.
 system ShopEvo {
   subdomain Catalog {
-    context Catalog has scaffoldHandlers {
+    context Catalog has handlers {
       enum Status { draft, live }
       enum Stage { drafted, done }
       enum Aisle { front, back }
       valueObject Shelf { row: int  aisle: Aisle }
-      aggregate Product has crudish {
+      aggregate Product has crud {
         name: string
         unitPrice: money
         sku: string
@@ -44,7 +44,7 @@ system ShopEvo {
       }
     }
   }
-  api CatalogApi has scaffoldApi(of: Catalog)
+  api CatalogApi has routes(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

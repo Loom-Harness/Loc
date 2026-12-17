@@ -30,13 +30,13 @@ describe("scope: match-await error-variant naming", () => {
   it("resolves a context-local error variant named in a UI match-await arm", async () => {
     const { errors } = await parseString(`
       system Demo {
-        subdomain S { context C has scaffoldHandlers {
+        subdomain S { context C has handlers {
           error Failed { reason: string }
           aggregate Order { code: string
             operation confirm(): Order or Failed { return Failed { reason: code } }
           }
         } }
-        api CApi has scaffoldApi(of: S)
+        api CApi has routes(of: S)
         ui Web {
           api C: CApi
           page Detail {
@@ -62,7 +62,7 @@ describe("scope: match-await error-variant naming", () => {
     // so naming it in the arm must still fail to resolve (no global leak).
     const { errors } = await parseString(`
       system Demo {
-        subdomain S { context C has scaffoldHandlers {
+        subdomain S { context C has handlers {
           error Failed { reason: string }
           aggregate Order { code: string
             operation confirm(): Order or Failed { return Failed { reason: code } }
@@ -72,7 +72,7 @@ describe("scope: match-await error-variant naming", () => {
           error Other { note: string }
           aggregate Thing { label: string }
         } }
-        api CApi has scaffoldApi(of: S)
+        api CApi has routes(of: S)
         ui Web {
           api C: CApi
           page Detail {

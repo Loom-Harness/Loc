@@ -91,9 +91,9 @@ Such a name is refused at validation with `loom.reserved-type-name`, on every pl
 
 ```ddd
 context Shop {
-  aggregate Schema has crudish { path: string }    // error: loom.reserved-type-name
-  aggregate SchemaLog has crudish { path: string } // fine
-  aggregate Request has crudish { path: string }   // fine: the python routes alias FastAPI's Request
+  aggregate Schema has crud { path: string }    // error: loom.reserved-type-name
+  aggregate SchemaLog has crud { path: string } // fine
+  aggregate Request has crud { path: string }   // fine: the python routes alias FastAPI's Request
 }
 ```
 

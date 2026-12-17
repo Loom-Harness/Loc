@@ -17,8 +17,8 @@
 // asserts the ones with a portable spelling.
 system FoldInitialValuesSys {
   subdomain Reading {
-    context Reading has scaffoldHandlers {
-      aggregate Article has crudish {
+    context Reading has handlers {
+      aggregate Article has crud {
         path: string
         operation view() { emit ArticleViewed { articleRef: id } }
       }
@@ -42,7 +42,7 @@ system FoldInitialValuesSys {
       }
     }
   }
-  api ReadingApi has scaffoldApi(of: Reading)
+  api ReadingApi has routes(of: Reading)
   storage pg { type: postgres }
   resource readingState { for: Reading, kind: state, use: pg }
   deployable d {

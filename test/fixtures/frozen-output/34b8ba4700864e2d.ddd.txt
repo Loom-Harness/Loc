@@ -1,9 +1,9 @@
 
   system S {
-    subdomain M { context C has scaffoldHandlers {
-      aggregate Order has crudish { customer: string  derived display: string = this.customer }
+    subdomain M { context C has handlers {
+      aggregate Order has crud { customer: string  derived display: string = this.customer }
     } }
-    api A has scaffoldApi(of: M)
+    api A has routes(of: M)
     ui WebApp {
       framework: vue
       page OrderAdmin {

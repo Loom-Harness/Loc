@@ -42,7 +42,7 @@ async function parseModel(
 const SYSTEM = (body: string) => `
 system S {
   subdomain M {
-    context C has scaffoldHandlers {
+    context C has handlers {
       aggregate Cart {
         label: string
         derived display: string = label
@@ -58,7 +58,7 @@ ${body}
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi has scaffoldApi(of: M)
+  api MApi has routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
@@ -103,11 +103,11 @@ describe("provenanced — grammar", () => {
   // risks the expression greedily swallowing it).
   describe("provenanced — flag-modifier order", () => {
     const aggWith = (fieldLine: string) => `
-system S { subdomain M { context C has scaffoldHandlers {
+system S { subdomain M { context C has handlers {
   aggregate Cart { ${fieldLine}
     operation noop() { }
   }
-} } api MApi has scaffoldApi(of: M) deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
+} } api MApi has routes(of: M) deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
 `;
 
     it("parses when `provenanced` precedes sensitivity, access, and a default", async () => {
@@ -158,7 +158,7 @@ describe("provenanced — validation", () => {
   it("warns when a provenanced field is never written", async () => {
     // `total` is provenanced but no operation assigns it here.
     const src = `
-system S { subdomain M { context C has scaffoldHandlers {
+system S { subdomain M { context C has handlers {
   aggregate Cart {
     label: string
     derived display: string = label
@@ -166,7 +166,7 @@ system S { subdomain M { context C has scaffoldHandlers {
     operation noop(x: int) { precondition x > 0 }
   }
   criterion CartsByLabel(label: string) of Cart = this.label == label
-} } api MApi has scaffoldApi(of: M) deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
+} } api MApi has routes(of: M) deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
 `;
     const { warnings } = await parseModel(src);
     expect(warnings.some((w) => /Provenanced field 'total'.*never written/.test(w))).toBe(true);
@@ -463,7 +463,7 @@ describe("provenanced — snapshot capture", () => {
 const SYSTEM_WF = `
 system S {
   subdomain M {
-    context C has scaffoldHandlers {
+    context C has handlers {
       aggregate Cart {
         label: string
         total: int provenanced
@@ -482,7 +482,7 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi has scaffoldApi(of: M)
+  api MApi has routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
@@ -526,7 +526,7 @@ describe("provenanced — workflow capture", () => {
 const SYSTEM_REACTOR = `
 system S {
   subdomain M {
-    context C has scaffoldHandlers {
+    context C has handlers {
       aggregate Order { customerId: string  status: string }
       aggregate Shipment {
         orderRef: Order id
@@ -551,7 +551,7 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi has scaffoldApi(of: M)
+  api MApi has routes(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;

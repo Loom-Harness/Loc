@@ -27,7 +27,7 @@
 // `<Compile Remove="Tests/**" />`.
 system UnitTestOmission {
   subdomain Support {
-    context Desk has scaffoldHandlers {
+    context Desk has handlers {
 
       enum Severity { Low, Normal, High }
 
@@ -49,11 +49,11 @@ system UnitTestOmission {
         }
       }
 
-      aggregate Agent has crudish {
+      aggregate Agent has crud {
         name: string
       }
 
-      aggregate Ticket has crudish {
+      aggregate Ticket has crud {
         code: string
         // plain optionals: no factory default
         note: string?
@@ -99,7 +99,7 @@ system UnitTestOmission {
     }
   }
 
-  api DeskApi has scaffoldApi(of: Support)
+  api DeskApi has routes(of: Support)
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
   // A mailer puts MailKit in the API csproj.  NuGet audits the test project's

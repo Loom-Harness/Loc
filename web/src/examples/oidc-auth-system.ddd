@@ -39,13 +39,13 @@ system Desk {
   subdomain Support {
     permissions { closeNotes }
 
-    context Notes has scaffoldHandlers {
-      aggregate Org is tenantRegistry has crudish {
+    context Notes has handlers {
+      aggregate Org is tenantRegistry has crud {
         name: string check orgNameIsRequired: name.trim().length > 0
         derived display: string = name
       }
 
-      aggregate Note is tenantOwned has crudish {
+      aggregate Note is tenantOwned has crud {
         body: string check noteBodyIsRequired: body.trim().length > 0
         open: bool immutable
 
@@ -61,7 +61,7 @@ system Desk {
 
   storage primary { type: postgres }
   resource noteState { for: Notes, kind: state, use: primary }
-  api DeskApi has scaffoldApi(of: Support)
+  api DeskApi has routes(of: Support)
 
   ui DeskWeb has scaffold(subdomains: [Support]) {
   }

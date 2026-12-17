@@ -13,9 +13,9 @@ const DDD = `
 system SortShop {
   roles { admin }
   user { id: string  role: string }
-  subdomain Sales { context Orders has scaffoldHandlers {
+  subdomain Sales { context Orders has handlers {
     enum Tier { Gold, Silver }
-    aggregate Customer is versioned has crudish {
+    aggregate Customer is versioned has crud {
       name: string
       tier: Tier
       salary: money mask unless currentUser.role == admin
@@ -28,7 +28,7 @@ system SortShop {
       derived display: string = name
     }
   } }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }
   ui WebApp has scaffold(subdomains: [Sales]) { api Sales: SalesApi }

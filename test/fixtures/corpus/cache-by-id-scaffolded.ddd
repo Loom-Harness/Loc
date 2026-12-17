@@ -1,6 +1,6 @@
 // The by-id read cache served through handlers — the twin of
-// `cache-by-id.ddd`, spelled with `context … has scaffoldHandlers` +
-// `api … has scaffoldApi(of: …)` instead of the derived routes of
+// `cache-by-id.ddd`, spelled with `context … has handlers` +
+// `api … has routes(of: …)` instead of the derived routes of
 // `api … from …`.
 //
 // `Item`'s routes are scaffolded handlers: `GET /items/{id}` runs the
@@ -22,11 +22,11 @@ system CacheByIdScaffolded {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Catalog has scaffoldHandlers {
+    context Catalog has handlers {
       aggregate Org {
         name: string
       }
-      aggregate Item is tenantOwned, softDeletable has crudish(updateOnly: true), softDelete {
+      aggregate Item is tenantOwned, softDeletable has crud(updateOnly: true), softDelete {
         name: string
         cost: int mask unless currentUser.role == manager
         create(name: string, cost: int) {
@@ -37,7 +37,7 @@ system CacheByIdScaffolded {
           name := to
         }
       }
-      aggregate Note is tenantOwned, auditable has crudish {
+      aggregate Note is tenantOwned, auditable has crud {
         body: string
       }
       workflow relabel {
@@ -52,7 +52,7 @@ system CacheByIdScaffolded {
       }
     }
   }
-  api CatalogApi has scaffoldApi(of: Core)
+  api CatalogApi has routes(of: Core)
   storage primary { type: postgres }
   storage hot { type: inMemory }
   resource catalogState { for: Catalog, kind: state, use: primary }

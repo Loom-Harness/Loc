@@ -1226,7 +1226,7 @@ of operations on the aggregate:
 | `X.all` (optionally `(page, size, sortKey, sortDir)`) | the auto-`findAll` — paged by default (§9.2) |
 | `X.byId(id)` | the by-id fetch |
 | `X.history(id)` | the derived entity trail, on an **audited** aggregate ([`audit.md`](audit.md)) |
-| `X.<find>(args…)` | any `find` declared on `X`'s repository — including the paged `findAllBy<Criterion>` that `scaffoldPaged` synthesizes |
+| `X.<find>(args…)` | any `find` declared on `X`'s repository — including the paged `findAllBy<Criterion>` that `pagedHandler` synthesizes |
 | `<apiHandle>.<Projection>` | a readable query-time projection ([`projections`](language.md)) |
 
 Anything else names no declaration, and is refused with
@@ -1286,9 +1286,9 @@ scaffold(workflows: [placeOrder]) → page PlaceOrderWorkflow (+ the shared Work
 
 Siblings in the family, documented in [`scaffold-macros.md`](scaffold-macros.md):
 `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow`
-(the ui-side composers and leaves), `scaffoldApi` / `scaffoldHandlers` /
-`scaffoldPaged` / `scaffoldPagedApi` (the api/context side), and
-**`scaffoldDashboard`** (target `context`), which emits one singleton query-time
+(the ui-side composers and leaves), `routes` / `handlers` /
+`pagedHandler` / `pagedRoute` (the api/context side), and
+**`dashboard`** (target `context`), which emits one singleton query-time
 `projection` per aggregate — a row count plus a sum per numeric/money field,
 aggregated in SQL — while the ui-side `scaffold` grows `Home` a matching row of
 `Stat` tiles bound to it (a money tile through `Money`).  Both halves derive the
@@ -1825,7 +1825,7 @@ real sort + pagination on HEEx).
 - [`actions.md`](actions.md) — named `action`s, lambda-vs-action, `match await`,
   the effect marker, error variants.
 - [`scaffold-macros.md`](scaffold-macros.md) — the macro stdlib (`scaffold`
-  family incl. `scaffoldDashboard`, `crudish`, `softDelete`) and what `unfold`
+  family incl. `dashboard`, `crud`, `softDelete`) and what `unfold`
   writes back.
 - [`customization-gradient.md`](customization-gradient.md) — the no-code →
   full-code override path.

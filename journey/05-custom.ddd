@@ -23,21 +23,21 @@ component TaskActions(task: Task) {
 system Todo {
 
   subdomain Core {
-    context Work has scaffoldHandlers {
+    context Work has handlers {
 
       enum Status { Open, InProgress, Done }
       enum Priority { Low, Normal, High, Urgent }
 
       event TaskCompleted { task: Task id, at: datetime }
 
-      aggregate Project has crudish {
+      aggregate Project has crud {
         name: string
         archived: bool
         invariant name.length > 0
         derived display: string = name
       }
 
-      aggregate Task has crudish {
+      aggregate Task has crud {
         project: Project id
         title: string
         status: Status immutable
@@ -64,7 +64,7 @@ system Todo {
     }
   }
 
-  api WorkApi has scaffoldApi(of: Core)
+  api WorkApi has routes(of: Core)
 
   // Fully hand-written console — no `has scaffold`. Every region is explicit.
   ui Board {

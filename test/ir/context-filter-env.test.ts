@@ -29,21 +29,21 @@ import { parseString } from "../_helpers/parse.js";
 
 const SRC = `
 system Demo {
-  subdomain M { context Sales has scaffoldHandlers {
+  subdomain M { context Sales has handlers {
     filter !this.isDeleted
     stamp onCreate { touchedBy := this.subject }
-    aggregate Order has crudish {
+    aggregate Order has crud {
       subject: string
       isDeleted: bool
       touchedBy: string managed
     }
-    aggregate Customer has crudish {
+    aggregate Customer has crud {
       subject: string
       isDeleted: bool
       touchedBy: string managed
     }
   }}
-  api A has scaffoldApi(of: M)
+  api A has routes(of: M)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: dotnet contexts: [Sales] dataSources: [st] serves: A port: 3000 }

@@ -16,7 +16,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SYSTEM_SRC = `
 system Sys {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order {
         name: string
         status: string
@@ -35,7 +35,7 @@ system Sys {
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   deployable api {
     platform: dotnet
     contexts: [Orders]

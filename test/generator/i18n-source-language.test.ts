@@ -9,11 +9,11 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const DOMAIN = `
     subdomain S {
-      context C has scaffoldHandlers {
-        aggregate Doc has crudish { name: string }
+      context C has handlers {
+        aggregate Doc has crud { name: string }
       }
     }
-    api DemoApi has scaffoldApi(of: S)`;
+    api DemoApi has routes(of: S)`;
 
 const UI = `
     ui Web {

@@ -20,7 +20,7 @@ system Shop {
   subdomain Sales {
     context Orders {
       enum Status { Draft, Placed }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         status: Status
       }
@@ -130,7 +130,7 @@ describe("validator — e2e unresolved ref", () => {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order has crudish { code: string }
+      aggregate Order has crud { code: string }
     }
   }
   storage pg { type: postgres }

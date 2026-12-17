@@ -14,8 +14,8 @@ const sys = (framework: string, state: string) => `
 enum Theme { light, dark }
 system Prefs {
   subdomain S {
-    context Ops has scaffoldHandlers {
-      aggregate Job has crudish { name: string }
+    context Ops has handlers {
+      aggregate Job has crud { name: string }
     }
   }
   ui App {
@@ -30,7 +30,7 @@ ${state}
       body: Stack { Text { "x" } }
     }
   }
-  api OpsApi has scaffoldApi(of: S)
+  api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }

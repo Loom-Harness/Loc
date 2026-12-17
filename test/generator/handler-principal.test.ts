@@ -1,5 +1,5 @@
 // A routed `queryHandler` / `commandHandler` whose body reads `currentUser` —
-// a `requires` gate (`scaffoldGet` splices the aggregate's `policy { read … }`
+// a `requires` gate (`getHandler` splices the aggregate's `policy { read … }`
 // gate into the handler it generates) or its `return` expression — must bind
 // the principal before the rendered body names it.  Each backend threads it
 // the way its workflows and paged-run handlers already do:
@@ -44,8 +44,8 @@ system Sys {
   roles { agent }
   user { id: string role: string }
   subdomain S {
-    context Tickets has scaffoldHandlers {
-      aggregate Ticket has crudish { subject: string open: bool }
+    context Tickets has handlers {
+      aggregate Ticket has crud { subject: string open: bool }
       criterion BySubject(s: string) of Ticket = this.subject == s${withUser ? USER_HANDLERS : ""}
       queryHandler FindPlain(s: string): Ticket[] {
         let r = Ticket.all(BySubject(s))
@@ -55,21 +55,21 @@ system Sys {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary, index: [Ticket.subject] }
-  api Api has scaffoldApi(of: S) {${withUser ? USER_ROUTES : ""}
+  api Api has routes(of: S) {${withUser ? USER_ROUTES : ""}
     route GET "/plain_tickets/{s}" -> Tickets.FindPlain
   }
   deployable api { platform: ${platformSource(platform)}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
 }
 `;
 
-/** `scaffoldGet` over a read-gated aggregate — the gate is spliced into the
+/** `getHandler` over a read-gated aggregate — the gate is spliced into the
  *  generated `GetTicketBySubject` handler. */
 const scaffolded = (platform: string): string => `
 system Sys {
   roles { agent }
   user { id: string role: string }
   subdomain S {
-    context Tickets has scaffoldHandlers, scaffoldGet(of: BySubject) {
+    context Tickets has handlers, getHandler(of: BySubject) {
       aggregate Ticket { subject: string open: bool }
       criterion BySubject(s: string) of Ticket = this.subject == s
       policy { read Ticket requires currentUser.role == agent }
@@ -77,7 +77,7 @@ system Sys {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary, index: [Ticket.subject] }
-  api Api has scaffoldApi(of: S), scaffoldGetApi(of: BySubject)
+  api Api has routes(of: S), getRoute(of: BySubject)
   deployable api { platform: ${platformSource(platform)}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
 }
 `;
@@ -162,7 +162,7 @@ describe("a routed handler that reads currentUser binds it", () => {
   });
 
   // A tenant-scoped retrieval reads the actor off `opts[:current_user]`; the
-  // single-row criterion read `scaffoldGet` generates must pass it, or the
+  // single-row criterion read `getHandler` generates must pass it, or the
   // `tenant_id == ^nil` conjunct matches no row and every GET is a 404.
   it("elixir: a single-row criterion read over a tenantOwned aggregate passes the actor", async () => {
     const files = await generateSystemFiles(`
@@ -171,19 +171,19 @@ system Ten {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Sales {
-    context Orders has scaffoldHandlers, scaffoldGet(of: ByCode) {
-      aggregate Order is tenantOwned has crudish { code: string }
+    context Orders has handlers, getHandler(of: ByCode) {
+      aggregate Order is tenantOwned has crud { code: string }
       criterion ByCode(c: string) of Order = this.code == c
       queryHandler CodeTaken(c: string): bool {
         let o = Order.find(ByCode(c))
         return o != null
       }
     }
-    context Accounts has scaffoldHandlers {
+    context Accounts has handlers {
       aggregate Organization { name: string }
     }
   }
-  api OrdersApi has scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode)
+  api OrdersApi has routes(of: Sales), getRoute(of: ByCode)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg, index: [Order.code] }
   resource accountsState { for: Accounts, kind: state, use: pg }

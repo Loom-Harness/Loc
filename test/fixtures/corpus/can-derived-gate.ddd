@@ -1,11 +1,11 @@
 // shape: a permission query whose operation's `when` reads a DERIVED member.
-// `scaffoldHandlers` writes `return CanResult { allowed: can o.escalate() }`;
+// `handlers` writes `return CanResult { allowed: can o.escalate() }`;
 // the gate inlines the derived member's body read off the loaded row
 // (`o.status == "open"`), so every target answers it from the row's fields.
 system CanDerivedGate {
   subdomain Desk {
-    context Support has scaffoldHandlers {
-      aggregate Ticket has crudish(updateOnly: true) {
+    context Support has handlers {
+      aggregate Ticket has crud(updateOnly: true) {
         title: string
         status: string managed = "open"
         derived isOpen: bool = status == "open"
@@ -18,7 +18,7 @@ system CanDerivedGate {
       }
     }
   }
-  api DeskApi has scaffoldApi(of: Desk)
+  api DeskApi has routes(of: Desk)
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
   deployable d {

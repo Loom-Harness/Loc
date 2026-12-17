@@ -50,7 +50,7 @@ export function wordedCalls(
 /** The header text for `items` (each a source slice under its word).  Items
  *  apply in source order, so the printed form keeps the order: the `is` items
  *  first and the `has` items after when the source already reads that way (the
- *  canonical form), otherwise one run per change of word (`has crudish is
+ *  canonical form), otherwise one run per change of word (`has crud is
  *  tenantOwned`), so a reformat never changes what a header expands to. */
 export function renderHeader(items: readonly { word: HeaderWord; text: string }[]): string {
   const runs: { word: HeaderWord; texts: string[] }[] = [];

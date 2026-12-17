@@ -7,11 +7,11 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 // this-relative defaults fall back on both.
 
 const SRC = (frontend: string, port: number) => `
-system S { subdomain M { context C has scaffoldHandlers {
-  aggregate Order has crudish { customerId: string status: string = "draft" active: bool = true
+system S { subdomain M { context C has handlers {
+  aggregate Order has crud { customerId: string status: string = "draft" active: bool = true
     operation cancel(reason: string = "customer request") { status := reason } }
   } }
-  api Api has scaffoldApi(of: M)
+  api Api has routes(of: M)
   ui Web has scaffold(aggregates: [Order]) { ${frontend === "feliz" ? "" : `framework: ${frontend} `}api C: Api
     page NewOrder { route: "/orders/create" body: CreateForm { of: Order } } }
   storage loomDb { type: postgres }

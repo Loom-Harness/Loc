@@ -551,7 +551,7 @@ function htmlInputTypeForIRType(t: TypeIR): string {
 /** `DestroyForm(of: <Agg>)` → a confirm-delete `<.button>` that calls the
  *  aggregate's destroy context function (`destroy_<agg>!(id)`) and navigates
  *  to its list route.  Requires a canonical `destroy` (declare `destroy { }`
- *  or `with crudish`).  Hosted on a detail page, where the route `id` param is
+ *  or `with crud`).  Hosted on a detail page, where the route `id` param is
  *  assigned as `@id`.  The delete handler is recorded as a `byId` ActionBinding
  *  and hoisted to the LiveView by the emitter (reusing `Action`'s machinery). */
 export function renderDestroyForm(
@@ -570,7 +570,7 @@ export function renderDestroyForm(
   if (!agg)
     return `<!-- ${giveUpText("loom.page-ref-unreachable", `DestroyForm(of: ${ofName}): aggregate not found`)} -->`;
   if (!canonicalDestroy(agg)) {
-    return `<!-- ${giveUpText("loom.page-ref-unreachable", `DestroyForm(of: ${ofName}): no canonical destroy — declare 'destroy { }' (or use 'with crudish')`)} -->`;
+    return `<!-- ${giveUpText("loom.page-ref-unreachable", `DestroyForm(of: ${ofName}): no canonical destroy — declare 'destroy { }' (or use 'with crud')`)} -->`;
   }
   const eventName = `destroy_${snake(ofName)}`;
   const thenRoute = `/${routeSegmentFor(ofName)}`;

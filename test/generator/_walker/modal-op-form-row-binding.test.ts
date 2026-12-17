@@ -48,8 +48,8 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 const rowModalSystem = (framework: string): string => `
   system Boards {
     subdomain Sales {
-      context Sales has scaffoldHandlers {
-        aggregate Order has crudish {
+      context Sales has handlers {
+        aggregate Order has crud {
           code: string
           confirmed: bool
           function isMutable(): bool = confirmed == false
@@ -61,7 +61,7 @@ const rowModalSystem = (framework: string): string => `
         }
       }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     ui Web {
       framework: ${framework}
       api Sales: SalesApi
@@ -136,8 +136,8 @@ describe("the sibling shape that MUST keep working — a single-record data bind
   const detailModalSystem = `
     system Details {
       subdomain Sales {
-        context Sales has scaffoldHandlers {
-          aggregate Order has crudish {
+        context Sales has handlers {
+          aggregate Order has crud {
             code: string
             confirmed: bool
             operation confirm(note: string) { confirmed := true }
@@ -145,7 +145,7 @@ describe("the sibling shape that MUST keep working — a single-record data bind
           }
         }
       }
-      api SalesApi has scaffoldApi(of: Sales)
+      api SalesApi has routes(of: Sales)
       ui Web {
         api Sales: SalesApi
         page Detail {

@@ -1,16 +1,16 @@
 system Storefront {
-  api ShopApi has scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
 
   subdomain Catalog {
-    context Cat has scaffoldHandlers {
+    context Cat has handlers {
       enum Status { active inactive archived }
       valueObject Contact { email: string?  phone: string? }
-      aggregate Category has crudish {
+      aggregate Category has crud {
         name: string
         derived display: string = name
       }
       error ProductUnavailable { sku: string }
-      aggregate Product has crudish {
+      aggregate Product has crud {
         name:     string
         price:    money
         // M-T1.22 — the numeric surface `dotnet fable` had never

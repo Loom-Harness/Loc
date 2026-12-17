@@ -25,15 +25,15 @@ const PAGE_OF: Record<string, RegExp> = {
 const SYSTEM = (framework: string, design: string): string => `
 system S {
   subdomain D {
-    context C has scaffoldHandlers {
+    context C has handlers {
       valueObject LineItem { sku: string  qty: int  price: money }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         reference: string
         items: LineItem[]
       }
     }
   }
-  api Api has scaffoldApi(of: D)
+  api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui W {

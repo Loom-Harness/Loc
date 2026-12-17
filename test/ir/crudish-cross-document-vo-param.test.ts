@@ -11,7 +11,7 @@ import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { loadProject } from "../../src/language/project-loader.js";
 
-// Regression: a `crudish` macro synthesises one `update` param per writable
+// Regression: a `crud` macro synthesises one `update` param per writable
 // field, typed by cloning the field's TypeRef.  Macro-emitted references
 // carry no `$refNode`, so Langium's Linker skips them and `ref` stays
 // undefined; lower-types then falls back to resolving the reference *text*.
@@ -44,7 +44,7 @@ async function loadAggregate(entryDdd: string, name: string): Promise<AggregateI
   throw new Error(`aggregate ${name} not found`);
 }
 
-describe("crudish update params resolve cross-document shared-kernel types", () => {
+describe("crud update params resolve cross-document shared-kernel types", () => {
   let tmp: string;
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-xdoc-vo-"));
@@ -68,7 +68,7 @@ describe("crudish update params resolve cross-document shared-kernel types", () 
         import "./shared.ddd"
         system Demo {
           subdomain Sales { context Orders {
-            aggregate Order has crudish {
+            aggregate Order has crud {
               reference: string
               price: Cost
               priority: Priority = Normal

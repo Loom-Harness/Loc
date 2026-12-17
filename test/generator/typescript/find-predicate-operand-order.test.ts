@@ -31,11 +31,11 @@ const system = (body: string, persistence: string) => `
   system S {
     user { id: guid  tenantId: string }
     subdomain D {
-      context C has scaffoldHandlers {
+      context C has handlers {
         ${body}
       }
     }
-    api A has scaffoldApi(of: D)
+    api A has routes(of: D)
     storage primary { type: postgres }
     resource s1 { for: C, kind: state, use: primary }
     deployable api {
@@ -146,7 +146,7 @@ describe("orientComparison", () => {
 // ---------------------------------------------------------------------------
 
 const FINDS = `
-        aggregate Item has crudish {
+        aggregate Item has crud {
           qty: int
         }
 ${criterionReads({
@@ -203,7 +203,7 @@ describe("drizzle: a value-on-left comparison commutes with its operator", () =>
 // is not separately exercised here.
 const POSITIONS = `
         criterion Cheap of Item = 10 > this.qty
-        aggregate Item has crudish {
+        aggregate Item has crud {
           qty: int
           filter 0 < this.qty
         }

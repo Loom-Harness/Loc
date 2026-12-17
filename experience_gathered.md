@@ -1062,7 +1062,7 @@ fallback paths, and centralising AST construction. Lessons:
   wrappers (`mkProperty`, `mkTypeRef`, `mkStateField`, etc.) the macros
   call. Net: 29 `as unknown as <AstType>` casts in
   `factories.ts`/`ui-factories.ts` → 1 internal cast in `_mk.ts`. The
-  pattern then extended to `crudish.macro.ts` (PR #628) and the web
+  pattern then extended to `crud.macro.ts` (PR #628) and the web
   builder's AST construction sites (PR #638). Lesson: when a structural
   cast is genuinely needed (Langium AST types model the post-link
   state; pre-link literals legitimately lack `$container`), centralise
@@ -2836,7 +2836,7 @@ matching `useFieldArray` module hoist is emitted by the pack's **decls** templat
 - operation-form modal → `form-op-module.hbs`  (**missed**)
 - workflow form → `form-runs-decls.hbs`  (**missed**)
 
-A `crudish` aggregate's scaffolded Detail page hosts the Update **op** form, so an
+A `crud` aggregate's scaffolded Detail page hosts the Update **op** form, so an
 editable object array there rendered `itemsFields`/`appendItems` with no hoist →
 `TS2304: Cannot find name 'itemsFields'`. It slipped because the create form
 (New page) was the only leg with CI/test coverage — the reference example had no
@@ -3950,7 +3950,7 @@ The rules this pays for:
 
 ## 70. A macro's AST does not lower like the parser's — and a gate written against one rejects the other (2026-08-04)
 
-`scaffoldDashboard` stopped generating on `main`. Every `has scaffoldDashboard`
+`dashboard` stopped generating on `main`. Every `has dashboard`
 context died on the macro's OWN emitted projection:
 
     projection 'OrderTotals': 'select totalSum = sum(…)' aggregates a computed
@@ -3976,7 +3976,7 @@ output the emitters had been rendering correctly all along.
 - **Two sources produce IR: the parser and the macro layer.** A validator arm
   exercised only through `parseString` fixtures has seen half its input. When
   a gate constrains expression SHAPE, test it against a macro-built expression
-  too — the stdlib macros (`scaffold*`, `crudish`, `softDelete`) are a
+  too — the stdlib macros (`scaffold*`, `crud`, `softDelete`) are a
   second, equally real front end.
 - **`git checkout <commit-before-the-gate>` settles authorship in one command.**
   "Did I break this, or was it always broken?" is answerable, not arguable: the
@@ -5544,7 +5544,7 @@ Three things worth keeping:
    document, and only the last was recorded — four Validated documents then
    lingered for the life of the process. Isolation had made that invisible
    (the leak died with the file); shared, it crossed into the next file, whose
-   `aggregate Item has crudish` came back with **two** canonical `create`s
+   `aggregate Item has crud` came back with **two** canonical `create`s
    because the build now walked a stranger's leftover documents too. The
    helper is serialised and evicts every pending URI. The general lesson is
    §58's twin: a per-file sandbox is a cache with no invalidation story —

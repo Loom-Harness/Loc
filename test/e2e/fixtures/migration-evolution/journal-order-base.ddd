@@ -21,23 +21,23 @@
 // Ecto all track each migration by identity, so none of them can renumber).
 system ShopJournal {
   subdomain Catalog {
-    context Catalog has scaffoldHandlers {
-      aggregate Product has crudish {
+    context Catalog has handlers {
+      aggregate Product has crud {
         name: string
         price: money
       }
     }
   }
   subdomain Billing {
-    context Billing has scaffoldHandlers {
-      aggregate Invoice has crudish {
+    context Billing has handlers {
+      aggregate Invoice has crud {
         ref: string
         total: int provenanced
       }
     }
   }
-  api CatalogApi has scaffoldApi(of: Catalog)
-  api BillingApi has scaffoldApi(of: Billing)
+  api CatalogApi has routes(of: Catalog)
+  api BillingApi has routes(of: Billing)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }

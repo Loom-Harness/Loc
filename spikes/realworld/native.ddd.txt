@@ -16,7 +16,7 @@ system Conduit {
   }
 
   subdomain Social {
-    context Blog has scaffoldHandlers, scaffoldPaged(of: RecentTagged, requires: Anyone), scaffoldPaged(of: RecentByAuthor, requires: Anyone), scaffoldPaged(of: RecentFavoritedBy, requires: Anyone), scaffoldPaged(of: Feed, requires: SignedIn), scaffoldPaged(of: Thread, requires: Anyone) {
+    context Blog has handlers, pagedHandler(of: RecentTagged, requires: Anyone), pagedHandler(of: RecentByAuthor, requires: Anyone), pagedHandler(of: RecentFavoritedBy, requires: Anyone), pagedHandler(of: Feed, requires: SignedIn), pagedHandler(of: Thread, requires: Anyone) {
 
       policy Anyone(): bool = true
       policy SignedIn(): bool = currentUser.id != ""
@@ -51,7 +51,7 @@ system Conduit {
       // Ownership: `allow write own` composes with the tenant floor and is
       // refused on a non-tenant aggregate, and the context `write X requires`
       // gate reads only the caller — so each owned member carries
-      // `requires createdBy == currentUser.id` by hand, and `crudish`
+      // `requires createdBy == currentUser.id` by hand, and `crud`
       // (whose `requires:` takes a parameterless policy) cannot carry it.
       aggregate Article is auditable {
         slug: string
@@ -164,7 +164,7 @@ system Conduit {
   storage primary { type: postgres }
   resource blogState { for: Blog, kind: state, use: primary }
 
-  api ConduitApi has scaffoldApi(of: Social), scaffoldPagedApi(of: RecentTagged), scaffoldPagedApi(of: RecentByAuthor), scaffoldPagedApi(of: RecentFavoritedBy), scaffoldPagedApi(of: Feed), scaffoldPagedApi(of: Thread) { }
+  api ConduitApi has routes(of: Social), pagedRoute(of: RecentTagged), pagedRoute(of: RecentByAuthor), pagedRoute(of: RecentFavoritedBy), pagedRoute(of: Feed), pagedRoute(of: Thread) { }
 
   deployable api {
     platform: node

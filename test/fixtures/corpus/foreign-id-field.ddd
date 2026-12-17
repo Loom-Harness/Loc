@@ -19,18 +19,18 @@
 // separate, pre-existing defect this fixture does not gate.
 system Cover {
   subdomain Policies {
-    context Policies has scaffoldHandlers {
-      aggregate Pol has crudish {
+    context Policies has handlers {
+      aggregate Pol has crud {
         name: string
       }
     }
   }
   subdomain Claims {
-    context Claims has scaffoldHandlers {
+    context Claims has handlers {
       event Linked {
         pol: Policies.Pol id
       }
-      aggregate Clm has crudish {
+      aggregate Clm has crud {
         pol: Policies.Pol id unchecked
         others: Policies.Pol id[] unchecked
         maybe: Policies.Pol id? unchecked
@@ -46,8 +46,8 @@ system Cover {
       }
     }
   }
-  api PoliciesApi has scaffoldApi(of: Policies)
-  api ClaimsApi has scaffoldApi(of: Claims)
+  api PoliciesApi has routes(of: Policies)
+  api ClaimsApi has routes(of: Claims)
   storage primary { type: postgres }
   resource polState { for: Policies, kind: state, use: primary }
   resource clmState { for: Claims, kind: state, use: primary }

@@ -2,7 +2,7 @@
 system S {
   subdomain Work {
     context Work {
-      aggregate Event has crudish {
+      aggregate Event has crud {
         title: string
         done: bool
       }

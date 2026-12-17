@@ -22,7 +22,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const system = (aggName: string) => `
   system P {
     subdomain S {
-      context C has scaffoldHandlers {
+      context C has handlers {
         aggregate ${aggName} {
           label: string
           derived display: string = label
@@ -30,7 +30,7 @@ const system = (aggName: string) => `
       }
     }
     ui W has scaffold(subdomains: [S]) { }
-    api PApi has scaffoldApi(of: S)
+    api PApi has routes(of: S)
     storage primary { type: postgres }
     resource s { for: C, kind: state, use: primary }
     deployable api {
@@ -69,7 +69,7 @@ const appFs = async (aggName: string): Promise<string> => {
 const OP_SYSTEM = `
   system P {
     subdomain S {
-      context C has scaffoldHandlers {
+      context C has handlers {
         aggregate Target {
           label: string
           derived display: string = label
@@ -84,7 +84,7 @@ const OP_SYSTEM = `
       }
     }
     ui W has scaffold(subdomains: [S]) { }
-    api PApi has scaffoldApi(of: S)
+    api PApi has routes(of: S)
     storage primary { type: postgres }
     resource s { for: C, kind: state, use: primary }
     deployable api {

@@ -9,11 +9,11 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SYSTEM = (body: string) => `
   system Shop {
     subdomain Sales {
-      context Sales has scaffoldHandlers {
-        aggregate Order has crudish { status: string }
+      context Sales has handlers {
+        aggregate Order has crud { status: string }
       }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     ui Web {
       api Sales: SalesApi
       page Home { route: "/" state { status: string = "" } body: ${body} }

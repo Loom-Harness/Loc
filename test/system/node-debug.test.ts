@@ -31,7 +31,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SOURCE = `
 system NodeDebugDemo {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       valueObject Cost {
         amount: int
         currency: string
@@ -47,12 +47,12 @@ system NodeDebugDemo {
     }
   }
   subdomain Finance {
-    context Billing has scaffoldHandlers {
+    context Billing has handlers {
       aggregate Invoice { code: string }
     }
   }
   subdomain Logistics {
-    context Shipping has scaffoldHandlers {
+    context Shipping has handlers {
       aggregate Parcel { code: string }
     }
   }
@@ -61,9 +61,9 @@ system NodeDebugDemo {
   resource ordersState { for: Orders, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
-  api SalesApi has scaffoldApi(of: Sales)
-  api FinanceApi has scaffoldApi(of: Finance)
-  api LogisticsApi has scaffoldApi(of: Logistics)
+  api SalesApi has routes(of: Sales)
+  api FinanceApi has routes(of: Finance)
+  api LogisticsApi has routes(of: Logistics)
 
   deployable honoApi   { platform: node   contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
   deployable honoApi2  { platform: node   contexts: [Billing] dataSources: [billingState] serves: FinanceApi port: 3002 }
@@ -186,13 +186,13 @@ describe("Node debug wiring (--sourcemap only)", () => {
     const PYTHON_ONLY = `
 system PythonOnlyDemo {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order { customerName: string }
     }
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   deployable pyApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }
 }
 `;

@@ -6,7 +6,7 @@
 // and `precondition` (argument validation, 400).
 system WhenSys {
   subdomain Orders {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order {
         status: string
         total: int
@@ -25,7 +25,7 @@ system WhenSys {
       }
     }
   }
-  api OrdersApi has scaffoldApi(of: Orders)
+  api OrdersApi has routes(of: Orders)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {

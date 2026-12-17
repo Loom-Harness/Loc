@@ -21,8 +21,8 @@ system AuthArray {
   roles { admin }
   user { id: string role: string permissions: string[] }
   subdomain S {
-    context C has scaffoldHandlers {
-      aggregate Item has crudish {
+    context C has handlers {
+      aggregate Item has crud {
         name: string
         tags: string[]?
         active: bool
@@ -48,7 +48,7 @@ system AuthArray {
       }
     }
   }
-  api SApi has scaffoldApi(of: S)
+  api SApi has routes(of: S)
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 auth: required }

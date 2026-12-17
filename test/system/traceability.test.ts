@@ -139,7 +139,7 @@ describe("traceability IR", () => {
       system Shop {
         subdomain Sales {
           context Orders {
-            aggregate Order has crudish {
+            aggregate Order has crud {
               total: int
               invariant nonNegative: total >= 0
             }
@@ -188,7 +188,7 @@ describe("traceability IR", () => {
       system Shop {
         subdomain Sales {
           context Orders {
-            aggregate Order has crudish {
+            aggregate Order has crud {
               total: int
               operation ship() { total := total + 1 }
             }

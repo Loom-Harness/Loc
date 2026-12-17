@@ -587,7 +587,7 @@ function workflowCreateResultOwner(namedType: AstNode | undefined): AstNode | un
 }
 
 /** Every payload/error decl reachable through a UI's `api X: Y` handles — each
- *  `UiApiParam` resolves to its `Api`, whose `scaffoldApi(of: <Subdomain>)` subdomain contains
+ *  `UiApiParam` resolves to its `Api`, whose `routes(of: <Subdomain>)` subdomain contains
  *  the bounded contexts whose context-local `error`/`payload` types a `match
  *  await` arm in this UI may name.  Used to widen the union-variant arm scope
  *  without exporting context payloads globally (they must not leak across
