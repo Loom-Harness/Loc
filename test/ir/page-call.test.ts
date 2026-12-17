@@ -213,3 +213,71 @@ system S {
     );
   });
 });
+
+describe("an explicit api route a page links to", () => {
+  const model = (body: string, frontend = "react") =>
+    `system S {
+  subdomain Sales {
+    context SalesCtx has scaffoldHandlers {
+      aggregate Order has crudish { customerId: string }
+      criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
+      queryHandler ListOrdersByCustomer(customerId: string): Order[] {
+        let r = Order.all(OrdersByCustomer(customerId))
+        return r
+      }
+    }
+  }
+  api SalesApi has scaffoldApi(of: Sales) {
+    route GET "/orders/by_customer/{customerId}" -> SalesCtx.ListOrdersByCustomer
+  }
+  storage db { type: postgres }
+  resource st { for: SalesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  ui Web {
+    framework: react
+    page Board {
+      route: "/board"
+      body: __BODY__
+    }
+  }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}
+`
+      .replace("__BODY__", body)
+      .replace("framework: react", `framework: ${frontend}`)
+      .replace(
+        "platform: web, design: shadcn",
+        `platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}`,
+      );
+  const problems = async (body: string, frontend?: string) =>
+    validateLoomModel(await lowered(model(body, frontend)))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.code);
+  const link = 'Anchor { "Export", href: SalesApi.listOrdersByCustomer(customerId: "c1") }';
+
+  it("resolves the route by its handler's id", async () => {
+    expect(await problems(link)).toEqual([]);
+  });
+
+  it("refuses the route anywhere but an Anchor href", async () => {
+    expect(await problems('Text { SalesApi.listOrdersByCustomer(customerId: "c1") }')).toContain(
+      "loom.api-call-argument",
+    );
+  });
+
+  it("refuses an href that is no api route", async () => {
+    expect(await problems('Anchor { "x", href: "/somewhere" }')).toContain(
+      "loom.api-call-argument",
+    );
+  });
+
+  it("checks the route's arguments like any call", async () => {
+    expect(await problems('Anchor { "x", href: SalesApi.listOrdersByCustomer() }')).toContain(
+      "loom.api-call-argument",
+    );
+  });
+
+  it("refuses the link on a frozen frontend", async () => {
+    expect(await problems(link, "vue")).toContain("loom.target-frozen-unsupported");
+  });
+});

@@ -27,6 +27,9 @@ describe("runtime kit census", () => {
     emitObservabilityFiles(out, "svc");
     for (const f of files) {
       if (f === "platform/obs/service.ts") continue;
+      // The scheduler kit ships with a deployable that owns timers; its
+      // verbatim-copy check is in test/platform/hono-timer-scheduler.test.ts.
+      if (f.startsWith("platform/scheduler/")) continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );
