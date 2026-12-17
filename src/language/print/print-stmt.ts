@@ -108,6 +108,8 @@ export function printStmt(node: Statement): string {
     }
     case "AsTenantStmt":
       return stmtBlock(`as tenant ${printExpr(node.row)}`, node.body);
+    case "WithStmt":
+      return stmtBlock(`with ${node.provider} = ${printExpr(node.value)}`, node.body);
     default: {
       const exhaustive: never = node;
       throw new Error(`printStmt: unhandled node ${(exhaustive as { $type: string }).$type}`);

@@ -139,6 +139,31 @@ const MIKRO_SKIP = {
     "#7119: a reactor dispatched after an audited operation opens its transaction on the operation's committed one (`Transaction is already committed`), so the `causedBy` stamp case never saves its receipt",
 };
 
+/** The further databases of a deployable that keeps state in several (the
+ *  generated `platform/databases.ts`, first one first), each created on
+ *  DATABASE_URL's server and emptied; answers the variables naming them. */
+async function prepareExtraDatabases(deplDir) {
+  const file = join(deplDir, "platform/databases.ts");
+  if (!existsSync(file)) return {};
+  const rows = [...readFileSync(file, "utf8").matchAll(/\{ name: "([^"]+)", url: "([^"]+)"/g)].slice(1);
+  const env = {};
+  const admin = new pg.Client({ connectionString: DATABASE_URL });
+  await admin.connect();
+  try {
+    for (const [, name, variable] of rows) {
+      const exists = await admin.query("select 1 from pg_database where datname = $1", [name]);
+      if (exists.rows.length === 0) await admin.query(`create database "${name}"`);
+      const url = new URL(DATABASE_URL);
+      url.pathname = `/${name}`;
+      env[variable] = url.toString();
+      await resetDatabase(env[variable]);
+    }
+  } finally {
+    await admin.end();
+  }
+  return env;
+}
+
 /** Inject a `persistence: mikroorm` realization clause onto the `platform: node`
  *  deployable so the SAME corpus source generates the MikroORM db/ layer instead
  *  of the default drizzle.  The corpus fixtures declare no explicit persistence
@@ -247,6 +272,7 @@ async function runCase(c) {
   const workDir = join(WORK, c.name);
   mkdirSync(workDir, { recursive: true });
   let server;
+  let extraDbEnv = {};
   // The fake services the case's model needs (test/support/fakes/), up
   // before the boot so their env reaches it.
   let fakes = null;
@@ -299,6 +325,10 @@ async function runCase(c) {
       // from the previous case would otherwise linger), else the 2nd case sees
       // rows/columns it didn't create.
       await resetDatabase(DATABASE_URL);
+      // A deployable that keeps state in several databases connects to each
+      // further one through its own variable: each is created beside
+      // DATABASE_URL's on the same server and cleaned the same way.
+      extraDbEnv = await prepareExtraDatabases(deplDir);
 
       // Boot the generated Hono server (`npm run dev`).  `schema.update()` runs
       // before serve(), so a listening port implies a migrated schema.
@@ -313,7 +343,7 @@ async function runCase(c) {
         cwd: deplDir,
         stdio: "pipe",
         detached: true, // own process group so we can SIGTERM tsx + its child
-        env: { ...process.env, DATABASE_URL, PORT: String(PORT), ...oidcEnv, ...fakes.env },
+        env: { ...process.env, DATABASE_URL, ...extraDbEnv, PORT: String(PORT), ...oidcEnv, ...fakes.env },
       });
       let serverLog = "";
       server.stdout.on("data", (d) => { serverLog += d; });

@@ -38,6 +38,7 @@ import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
+import { ownHandle } from "../own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import {
@@ -644,6 +645,8 @@ export function renderMikroRepository(
   ctx: EnrichedBoundedContextIR,
   /** The references into other contexts the save checks. */
   foreign: readonly ForeignProbe[] = [],
+  /** The context's database, on a deployable with several (`ownHandle`). */
+  database?: string,
 ): string {
   // TPH (aggregate-inheritance.md, sharedTable): a concrete subtype is a
   // subclass schema of the base's single-table-inheritance root, so `row` is
@@ -1006,7 +1009,7 @@ export function renderMikroRepository(
     `    em: ${TT.EntityManager},`,
     `    events: ${TT.DomainEventDispatcher},`,
     `  ) {`,
-    `    this.em = em;`,
+    `    this.em = ${ownHandle(database, "em")};`,
     `    this.events = events;`,
     `  }`,
     "",
