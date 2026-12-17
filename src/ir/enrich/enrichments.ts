@@ -1483,6 +1483,7 @@ function tailBindType(stmt: WorkflowStmtIR): TypeIR | undefined {
     case "resource-call":
     case "send":
     case "as-tenant":
+    case "with-org":
       return undefined;
     default: {
       const _exhaustive: never = stmt;

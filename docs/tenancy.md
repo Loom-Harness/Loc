@@ -874,6 +874,10 @@ await runAsEventOrigin({ tenant: String(o.tenantId), causedBy: currentEventOrigi
 });
 ```
 
+### The `with` statement
+
+`with organizationContext.org = <org id> { … }` runs its body in the named org in any workflow or handler body, a request frame included. The caller stays the caller, `causedBy` never changes, and inside the block filters, stamps, gates, masks and sends read the named org. Each entry writes an `org-override` log line; replacing an org the frame already has warns (`loom.with-org-override`), entering one from a tenant-less body (a timer tick, a `crossTenant` reaction) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
+
 ## `organizationContext` — the operating scope and its switch gate
 
 `currentUser` is the **principal**: who is calling, their permissions, and —

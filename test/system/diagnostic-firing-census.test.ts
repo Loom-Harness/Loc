@@ -5910,6 +5910,91 @@ system VanillaActor {
       operation addLine(qty: int) when qty > 0 { total := total + qty }
     }
    `),
+  // A request-frame block replaces the caller's org.
+  "loom.with-org-override": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C with scaffoldHandlers {
+      aggregate Org with crudish { name: string }
+      aggregate Note with tenantOwned, crudish { text: string }
+      command Remind { org: string }
+      commandHandler Handler(cmd: Remind): int {
+        with organizationContext.org = cmd.org { }
+        return 1
+      }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
+  // The org value is not an org id.
+  "loom.with-org-value": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C with scaffoldHandlers {
+      aggregate Org with crudish { name: string }
+      aggregate Note with tenantOwned, crudish { text: string }
+      command Remind { org: string, n: int }
+      commandHandler Handler(cmd: Remind): int {
+        with organizationContext.org = cmd.n { }
+        return 1
+      }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
+  // `with organizationContext.org` in a system with no `tenancy by`.
+  "loom.with-org-without-tenancy": `
+system S {
+  user { id: string  role: string }
+  subdomain M {
+    context C with scaffoldHandlers {
+      aggregate Note with crudish { text: string }
+      command Remind { org: string }
+      commandHandler Handler(cmd: Remind): int {
+        with organizationContext.org = cmd.org { }
+        return 1
+      }
+    }
+  }
+}`,
+  // `with` outside a workflow or handler body.
+  "loom.with-placement": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C with scaffoldHandlers {
+      aggregate Org with crudish { name: string }
+      aggregate Note with tenantOwned, crudish {
+        text: string
+        operation touch(o: string) { with organizationContext.org = o { } }
+      }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
+  // `with` over a provider that does not exist.
+  "loom.with-provider": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C with scaffoldHandlers {
+      aggregate Org with crudish { name: string }
+      aggregate Note with tenantOwned, crudish { text: string }
+      command Remind { org: string }
+      commandHandler Handler(cmd: Remind): int {
+        with currentUser = cmd { }
+        return 1
+      }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
   // An event-sourced workflow with only a command-triggered create and no
   // id-shaped state field: its event stream has no key, so it is refused even
   // though nothing consumes an event (the .NET / Java / Elixir ES emitters

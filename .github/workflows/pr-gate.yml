@@ -344,10 +344,19 @@ jobs:
     # (`event_name != 'workflow_run' || …`).  The sweep is its own job now,
     # because it needs a throttle and a concurrency group this one must not
     # have; running it in both places would only sweep twice.
+    #
+    # A completion whose run was itself SKIPPED (every job's guard false: a
+    # draft-guarded leg on a draft PR, a label-guarded leg without its label)
+    # is not evaluated.  Its jobs reported `skipped` the moment they were
+    # created, so it has no running check whose end could flip the verdict;
+    # about a third of all completions are skipped, and each would otherwise
+    # take a runner for a ~22 s no-op.  Every other conclusion — failure,
+    # cancelled and timed_out included — is evaluated as before.
     if: >-
       github.event_name == 'pull_request'
       || github.event_name == 'merge_group'
       || (github.event_name == 'workflow_run'
+      && github.event.workflow_run.conclusion != 'skipped'
       && (github.event.workflow_run.event == 'pull_request'
       || github.event.workflow_run.event == 'merge_group'))
     runs-on: ubuntu-latest

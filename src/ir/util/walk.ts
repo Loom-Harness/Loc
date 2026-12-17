@@ -281,6 +281,10 @@ export function walkWorkflowStmtChildren(s: WorkflowStmtIR, v: WorkflowStmtChild
       expr?.(s.row);
       for (const st of s.body) wf?.(st);
       break;
+    case "with-org":
+      expr?.(s.org);
+      for (const st of s.body) wf?.(st);
+      break;
     default: {
       const _exhaustive: never = s;
       void _exhaustive;

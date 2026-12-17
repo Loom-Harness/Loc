@@ -67,12 +67,12 @@ const MEASURED_P95_SECONDS: Readonly<Record<string, number>> = {
 };
 
 /**
- * Legs whose budget the owner set above what the rule yields (ruling 826): the
- * project-per-context .NET build is slower than the single-project one the
- * measured p95 was taken on, so these two carry a fixed 90 until a fresh
- * measurement replaces them.  The node leg carries 60: its runs hit the 40m
- * cap, so its measured p95 is censored.  A leg listed here skips the rule
- * check below.
+ * Legs whose budget the owner set instead of the rule.  .NET and Dapper (ruling
+ * 826): the project-per-context build is slower than the single-project one the
+ * measured p95 was taken on, so they carry a fixed 90 until a fresh measurement
+ * replaces them.  Node: the leg runs as four shards with no measured shard p95
+ * yet, so each shard carries the owner's 60.  A leg listed here skips
+ * the rule check below.
  */
 const OWNER_SET: ReadonlySet<string> = new Set([
   "behavioral-e2e.yml",

@@ -122,7 +122,10 @@ const REGISTERED: Ratchet[] = [
     // five; covered by the observe-write corpus fixture (#7261, open).
     // 28 -> 26: -CommandHandler -HandlerRef — showcase.ddd's `api … from`
     // now emits the scaffolded handlers on node.
-    max: 26,
+    // 26 -> 27: +WithStmt — `with organizationContext.org` needs `tenancy by`,
+    // which showcase.ddd does not declare; covered by the tenant-with corpus
+    // fixture.
+    max: 27,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).
