@@ -32,7 +32,6 @@ system TenantLinks {
       aggregate Partner with tenantOwned {
         note: string?
       }
-      repository Orgs for Org { }
 
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "Acme" }
