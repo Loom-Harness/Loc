@@ -23,6 +23,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
+import { ownHandle } from "../own-handle.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import {
   docTypeAlias,
@@ -76,6 +77,8 @@ export function renderMikroDocumentRepository(
   agg: EnrichedAggregateIR,
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
+  /** The context's database, on a deployable with several (`ownHandle`). */
+  database?: string,
 ): string {
   const row = rowClassOf(agg.name);
   const idVar = `${TT.Ids}.${agg.name}Id`;
@@ -249,7 +252,7 @@ export function renderMikroDocumentRepository(
     `    em: ${TT.EntityManager},`,
     `    events: ${TT.DomainEventDispatcher},`,
     `  ) {`,
-    `    this.em = em;`,
+    `    this.em = ${ownHandle(database, "em")};`,
     `    this.events = events;`,
     `  }`,
     "",

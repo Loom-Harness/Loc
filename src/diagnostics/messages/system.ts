@@ -258,11 +258,13 @@ export const messages = {
     resources: unknown;
   }) =>
     `Deployable '${p.name}' binds ${p.resources} of context '${p.context}' to ${p.storages}.  A context lives in one database: its state, snapshot and eventLog tables are in its one migration chain.  Bind every database resource of '${p.context}' to one storage.`,
-  "loom.datasource-several-databases-unsupported#mikroorm": (p: {
-    name: unknown;
-    databases: unknown;
+  "loom.datasource-several-databases-unsupported#send": (p: {
+    owner: unknown;
+    record: unknown;
+    database: unknown;
+    deployable: unknown;
   }) =>
-    `Deployable '${p.name}' keeps state in several databases (${p.databases}) and uses \`persistence: mikroorm\`, which opens one connection.  Use the default persistence, or bind every state resource of '${p.name}' to one storage.`,
+    `${p.owner}: \`send ${p.record}\` commits in database '${p.database}' by itself, which deployable '${p.deployable}' renders on \`persistence: drizzle\` only.  Bind both contexts' state resources to one storage, or use the default persistence.`,
   "loom.datasource-several-databases-unsupported#projection": (p: {
     projection: unknown;
     source: unknown;

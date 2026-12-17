@@ -23,7 +23,10 @@ import { contextDatabase, databaseEnvs, databasesOf } from "../../../ir/util/dat
 import { lines } from "../../../util/code-builder.js";
 
 /** The text of `platform/databases.ts` for `databases` (first one first). */
-export function renderDatabasesModule(databases: readonly DatabaseBinding[]): string {
+export function renderDatabasesModule(
+  databases: readonly DatabaseBinding[],
+  usingMikro = false,
+): string {
   const rows = databases.map((db) => {
     const env = databaseEnvs(db);
     return `  { name: ${JSON.stringify(db.name)}, url: ${JSON.stringify(env.url)}, migratorUrl: ${JSON.stringify(env.migratorUrl)} },`;
@@ -33,10 +36,18 @@ export function renderDatabasesModule(databases: readonly DatabaseBinding[]): st
     "// The databases this deployable keeps state in.  A transaction never spans",
     "// two of them: a context's code runs on its own database (`onDatabase`), and",
     "// a transaction opened there stays on it.",
-    `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
-    `import type * as schema from "${NODE_MODULES.hostSchema}";`,
-    "",
-    "type Db = NodePgDatabase<typeof schema>;",
+    ...(usingMikro
+      ? [
+          `import type { EntityManager } from "@mikro-orm/postgresql";`,
+          "",
+          "type Db = EntityManager;",
+        ]
+      : [
+          `import type { NodePgDatabase } from "drizzle-orm/node-postgres";`,
+          `import type * as schema from "${NODE_MODULES.hostSchema}";`,
+          "",
+          "type Db = NodePgDatabase<typeof schema>;",
+        ]),
     "",
     "/** Every database, the first one first, with the variables naming its",
     " *  runtime and migrator connections. */",
@@ -83,13 +94,13 @@ export function renderDatabasesModule(databases: readonly DatabaseBinding[]): st
 }
 
 /** The database context `name`'s code runs on, on a deployable keeping state in
- *  several (drizzle only); undefined on one with a single database. */
+ *  several; undefined on one with a single database. */
 export function databaseOfContext(
   sys: SystemIR,
   deployable: DeployableIR,
   name: string,
 ): string | undefined {
-  return deployable.persistence !== "mikroorm" && databasesOf(sys, deployable).length > 1
+  return databasesOf(sys, deployable).length > 1
     ? contextDatabase(sys, deployable, name)?.name
     : undefined;
 }

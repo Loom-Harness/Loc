@@ -296,6 +296,14 @@ describe("validators", () => {
     });
     expect(transactional.map((d) => d.code)).toContain("loom.workflow-step-cross-storage");
     expect(transactional.map((d) => d.code)).not.toContain("loom.effect-in-transaction");
+    // The effect-keyed send renders on drizzle only.
+    const mikro = await codesFor(`          send Billing.Charge { amount: 1 }`, {
+      billingStorage: true,
+      platform: "node { persistence: mikroorm }",
+    });
+    expect(
+      mikro.find((d) => d.code === "loom.datasource-several-databases-unsupported")?.message,
+    ).toContain("renders on `persistence: drizzle` only");
 
     const shared = await load(`          send Billing.Charge { amount: 1 }`);
     const sharedApi = shared.sys.deployables.find((d) => d.name === "api")!;

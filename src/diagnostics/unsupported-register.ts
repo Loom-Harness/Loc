@@ -141,9 +141,9 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     kind: "gap",
     site: "src/ir/validate/checks/datasource-checks.ts#validateSeveralDatabases",
     what:
-      "a node deployable that keeps state in several databases, with `persistence: mikroorm` " +
-      "(one connection), or a projection reading a context of another database (the producer's " +
-      "read port is not generated)",
+      "a projection reading a context of another database of the same node deployable (the " +
+      "producer's read port is not generated), and a workflow `send` to another database of a " +
+      "`persistence: mikroorm` deployable (the effect-keyed send renders on drizzle only)",
     mission: "#7514",
   },
   {
