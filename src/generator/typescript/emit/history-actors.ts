@@ -4,7 +4,7 @@
 //
 // One per-project module whose `resolveHistoryActors(db, entries, tenant)` turns
 // each history entry's stored principal copy into the actor the viewed tenant
-// sees: a member by name (masked as the membership's own read masks it), a
+// sees: a declared service principal as `service:<Name>`, a member by name (masked as the membership's own read masks it), a
 // pseudonym for an actor whose home org is not the tenant, or the
 // stored copy with no name.  The decisions — the kinds, their order, the
 // pseudonym's spelling — are `src/ir/plan/history-actor.ts`'s; the statements
@@ -73,6 +73,14 @@ export function renderHistoryActorsModule(
     "type Row = Record<string, unknown>;",
     "",
     `const MEMBERS = ${J(st.members)};`,
+    ...(hosts.services.length > 0
+      ? [
+          "/** The declared service principals by id: no membership row names them. */",
+          `const SERVICES: Readonly<Record<string, { name: string; role: string }>> = ${J(
+            Object.fromEntries(hosts.services.map((p) => [p.id, { name: p.display, role: p.role }])),
+          )};`,
+        ]
+      : []),
     ...(st.access ? [`const ACCESS = ${J(st.access)};`] : []),
     "",
     "/** `?` marks a value; an array value is a list, spelled `?, ?, …`. */",
@@ -166,6 +174,12 @@ export function renderHistoryActorsModule(
     "  return entries.map((e, i) => {",
     "    const a = actors[i];",
     "    if (!a) return e;",
+    ...(hosts.services.length > 0
+      ? [
+          "    const service = SERVICES[a.id];",
+          `    if (service !== undefined) return { ...e, actor: { ...a, kind: ${J(K.service)}, name: service.name, role: service.role } };`,
+        ]
+      : []),
     "    const m = members.get(a.id);",
     "    if (m) {",
     mask ? `      const shown = currentUser !== null && (${mask});` : "      const shown = true;",
