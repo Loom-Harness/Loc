@@ -11,6 +11,7 @@
 // fixed by the raw seed so a principal's tenant claim names a real org.  The
 // deployable platform is substituted per leg.
 system TenantLinksSharing {
+  roles { manager clerk admin }
   user { id: string  tenantId: string  role: string  permissions: string[] }
 
   tenancy by user.tenantId of Org
@@ -33,7 +34,7 @@ system TenantLinksSharing {
       aggregate Doc is tenantOwned, has shareable(partners: Partner), crudish {
         title: string
       }
-      policy { allow share on Doc when currentUser.role == "manager" }
+      policy { allow share on Doc when currentUser.role == manager }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.permissions.contains(permissions.manage) }
     }
