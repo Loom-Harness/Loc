@@ -701,7 +701,7 @@ if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(I
 
 Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bound), `email` (both `sensitive(pii)` and `mask unless P()`, or `mask unless false` with no `profileReaders`: nobody reads them), `invitedAt: datetime? managed = now()`, `status: HStatus managed = invited`, and:
 
-- `create(email, role)` — the invite. Gated by `currentUser.isSystem || currentUser.permissions.contains(M)`; it writes a row with no user and raises `HInvited { member, email, role }`, the hook an author sends mail from.
+- `create(email, role)` — the invite. Gated by `currentUser.isSystem || currentUser.permissions.contains(M)`; its request carries only `email` and `role` (the bind writes `user` and `name`), it refuses a missing e-mail, writes a row with no user and raises `HInvited { member, email, role }`, the hook an author sends mail from.
 - `operation changeRole(role)` and `operation revoke()` (status `revoked`) — the same gate, on an invited or active row. `remove` is the repository's read name, so the operation is `revoke`.
 - `operation leave()` — the member's own act.
 - `operation erase()` — blanks `name` and `email`, status `erased`.

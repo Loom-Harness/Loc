@@ -134,6 +134,7 @@ system Mem {
     expect(api.members.create({ email: "dan@x.test", role: "clerk" })).toThrow(403)
     expect(api.members.changeRole(c, { role: "admin" })).toThrow(403)
     as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    expect(api.members.create({ role: "clerk" })).toThrow(422)
     api.members.changeRole(c, { role: "admin" })
     as { id: "cy", tenantId: "acme", email: "cy@x.test", emailVerified: true }
     let d = api.members.create({ email: "dan@x.test", role: "clerk" })

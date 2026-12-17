@@ -96,6 +96,7 @@ import {
   isStampDecl,
   isSubdomain,
 } from "../../language/generated/ast.js";
+import { macroCreateNarrows } from "../../util/principal.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import {
   mkApiStatus,
@@ -1561,7 +1562,8 @@ function writableCreateFieldsOf(target: Aggregate, fields: readonly Property[]):
  * would name fields the declared factory does not take.
  *
  * Mirrors the IR rule: a macro-synthesized create (`has crudish`, tagged with
- * an origin token) and an event-sourced aggregate are never narrowed.
+ * an origin token) and an event-sourced aggregate are never narrowed, except
+ * the membership invite ({@link macroCreateNarrows}).
  */
 export function createInputProperties(
   target: Aggregate,
@@ -1577,7 +1579,8 @@ export function createInputProperties(
     (m) =>
       m.$type === "Create" &&
       !(m as { name?: string }).name &&
-      (m as { [ORIGIN_PROP]?: OriginToken })[ORIGIN_PROP] === undefined,
+      ((m as { [ORIGIN_PROP]?: OriginToken })[ORIGIN_PROP] === undefined ||
+        macroCreateNarrows((m as { [ORIGIN_PROP]?: OriginToken })[ORIGIN_PROP]?.macroName)),
   ) as { params?: readonly { name: string }[] } | undefined;
   if (!create?.params || create.params.length === 0) return writable;
   const names = new Set(create.params.map((p) => p.name));

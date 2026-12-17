@@ -43,11 +43,12 @@ const HAND = `
         invitedAt: datetime? managed = now()
         derived org: string = tenantId
         status: MemberStatus managed = MemberStatus.invited
-        create(email: string, role: string) {
+        create(email: string?, role: string) {
           requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
+          precondition email != null
           email := email
           role := role
-          emit MemberInvited { member: id, email: email, role: role }
+          emit MemberInvited { member: id, email: email ?? "", role: role }
         }
         operation changeRole(role: string) {
           requires currentUser.isSystem || currentUser.permissions.contains(membersManage)

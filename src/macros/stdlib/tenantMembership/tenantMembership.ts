@@ -15,7 +15,8 @@
 //   invited)
 //   derived org: string = tenantId — the row's tenant on the wire (`tenantId`
 //     itself is internal), so the feed below can name each org
-//   create(email, role) — the invite: `requires currentUser.isSystem ||
+//   create(email, role) — the invite, whose request carries only these two
+//     (the bind writes `user`): `requires currentUser.isSystem ||
 //     currentUser.permissions.contains(P)`, raises `HInvited`
 //   operation changeRole(role), revoke() — the same gate (`remove` is the
 //     repository's read name)
@@ -224,14 +225,16 @@ export default defineMacro({
       derivedProp("org", primType("string"), nameRef("tenantId")),
       field("status", namedType(n.status), { access: "managed", default: status("invited") }),
       create(
-        [param("email", primType("string")), param("role", primType("string"))],
+        [param("email", primType("string", { optional: true })), param("role", primType("string"))],
         [
           requiresStmt(manages()),
+          preconditionStmt(binaryExpr(nameRef("email"), "!=", nullLit())),
           assignStmt("email", nameRef("email")),
           assignStmt("role", nameRef("role")),
           emitStmt(n.invited, [
             { name: "member", value: selfId() },
-            { name: "email", value: nameRef("email") },
+            // Never empty: the precondition above refuses a missing e-mail.
+            { name: "email", value: binaryExpr(nameRef("email"), "??", stringLit("")) },
             { name: "role", value: nameRef("role") },
           ]),
         ],
