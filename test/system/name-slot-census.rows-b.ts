@@ -167,6 +167,40 @@ system S {
       "nope",
     ),
   },
+  "PrincipalSetting.key": {
+    resolves: "loom.role-service-principal",
+    fixture: fx(
+      `
+system S {
+  roles { janitor }
+  user { id: string  role: string }
+  user Janitor { shift: janitor }
+  subdomain D {
+    context C has scaffoldHandlers {
+      aggregate Thing has crudish { name: string }
+    }
+  }
+}`,
+      "shift",
+    ),
+  },
+  "PrincipalSetting.value": {
+    resolves: "loom.role-unknown",
+    fixture: fx(
+      `
+system S {
+  roles { janitor }
+  user { id: string  role: string }
+  user Janitor { role: nope }
+  subdomain D {
+    context C has scaffoldHandlers {
+      aggregate Thing has crudish { name: string }
+    }
+  }
+}`,
+      "nope",
+    ),
+  },
   "RoleDecl.grants": {
     resolves: "loom.role-grant-unknown",
     fixture: fx(

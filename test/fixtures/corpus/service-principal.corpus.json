@@ -48,5 +48,11 @@
     "operation POST /api/orders/{id}/archive": "sharedTenancyIdentity",
     "operation POST /api/orders/{id}/update": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{unresolved-name}": {
+      "n": 2,
+      "why": "the `with currentUser =` values `Janitor` and `cause`: a declared service principal and the cause keyword, which the AST check resolves; the typing pass has no scope for either"
+    }
   }
 }
