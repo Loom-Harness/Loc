@@ -47,14 +47,14 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
   scaffoldDisclosures: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers, scaffoldDisclosures(of: T, zzzNotAParam: 1) { aggregate T with crudish { name: string } } }  }`,
+      `system S { subdomain D { context C has scaffoldHandlers, scaffoldDisclosures(of: T, zzzNotAParam: 1) { aggregate T has crudish { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
   scaffoldDisclosuresApi: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with crudish { name: string } } } api A with scaffoldDisclosuresApi(of: T, zzzNotAParam: 1) }`,
+      `system S { subdomain D { context C has scaffoldHandlers { aggregate T has crudish { name: string } } } api A has scaffoldDisclosuresApi(of: T, zzzNotAParam: 1) }`,
       "zzzNotAParam",
     ),
   },
