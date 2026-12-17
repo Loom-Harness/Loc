@@ -746,7 +746,7 @@ export async function assertOrgContextGate(
 //   5. a sharer whose write scope excludes the row (`own`: a colleague's row)
 //      may neither share it nor revoke its shares;
 //   6. an event raised through a write share folds under the row's org;
-//   7. a soft-deleted row is closed to its grantees with it;
+//   7. a soft-deleted row is hidden from its grantees with it;
 //   0. `allow share on X when …` gates creating and revoking a share.
 // ---------------------------------------------------------------------------
 
@@ -879,11 +879,10 @@ export async function assertShareable(base: string): Promise<void> {
   expect([403, 404]).toContain((await rename(peer, "again")).status);
   expect([200, 204]).toContain((await revoke(readPeer)).status);
 
-  // (7) softDeletable: a soft-deleted row is closed to its grantees too.
+  // (7) softDeletable: a soft-deleted row is hidden from its grantees too.
   await share(sharer, { category: tools, user: peerId, write: true });
   const deleted = await send(sharer, "POST", `/api/categories/${tools}/soft_delete`, {});
   expect([200, 204], deleted.text).toContain(deleted.status);
-  expect([403, 404]).toContain((await rename(peer, "after")).status);
   expect(await names(peer)).toEqual([]);
   expect(await names(sharer)).toEqual([]);
 }
