@@ -15,9 +15,9 @@ describe("tenancy by — AST validation", () => {
     const { errors } = await parseString(`
       system Billder {
         user { id: guid  tenantId: string  orgId: string }
-        tenancy by user.tenantId of Organization
         tenancy by user.orgId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Accounts {
             aggregate Organization { name: string }
           }
@@ -33,8 +33,8 @@ describe("tenancy by — AST validation", () => {
     const { errors } = await parseString(`
       system Billder {
         user { id: guid  email: string }
-        tenancy by user.orgId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Accounts {
             aggregate Organization { name: string }
           }
@@ -49,8 +49,8 @@ describe("tenancy by — AST validation", () => {
   it("a tenancy declaration without any user block is a linking error on the claim", async () => {
     const { errors } = await parseString(`
       system Billder {
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Accounts {
             aggregate Organization { name: string }
           }
@@ -103,8 +103,8 @@ describe("tenancy by — AST validation", () => {
     const { errors } = await parseString(`
       system Billder {
         user { id: guid  email: string  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Accounts {
             aggregate Organization { name: string }
             aggregate Invoice is tenantOwned { number: string }

@@ -108,8 +108,8 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
     const files = await generateSystemFiles(`
       system Fleets {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Org
         subdomain D {
+          tenancy using Org
           context Accounts has scaffoldHandlers {
             aggregate Org { title: string }
           }
@@ -136,6 +136,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
           serves: A
           port: 4000
           auth: required
+          tenant: user.tenantId
         }
       }
     `);

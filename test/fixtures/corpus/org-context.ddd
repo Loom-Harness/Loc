@@ -28,9 +28,8 @@ system OrgContext {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Books has scaffoldHandlers {
       aggregate Account is tenantOwned has crudish {
         label: string
@@ -68,5 +67,6 @@ system OrgContext {
     serves: BooksApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }

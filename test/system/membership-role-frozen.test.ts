@@ -13,8 +13,8 @@ const system = (platform: string): string => `
 system Mem {
   roles { admin }
   user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     sensitivity { pii }
     context People has scaffoldHandlers {
       aggregate Org has crudish { name: string }

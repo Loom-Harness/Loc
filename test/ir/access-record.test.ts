@@ -19,8 +19,8 @@ const system = (
 system S {
   roles { support name }
   user { id: guid  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org is tenantRegistry has crudish { name: string }
       aggregate Note is tenantOwned has crudish { text: string }

@@ -18,8 +18,8 @@ const model = (enforcement: string): string => `
 system S {
   user { id: string  tenantId: string }
   auth { ${enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context A has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Invoice is tenantOwned has crudish { number: string }
@@ -53,8 +53,8 @@ const hosted = (enforcement: string, deployables: string): string => `
 system S {
   user { id: string  tenantId: string }
   auth { ${enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context A has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Invoice is tenantOwned has crudish { number: string }
@@ -87,7 +87,7 @@ describe("a reference into another context the deployable reaches is checked on 
   });
 
   it("refuses every unreachable reference under denyByDefault, naming the fixes", async () => {
-    const d = `deployable api { platform: node  contexts: [B]  dataSources: [bState]  serves: MApi  port: 3000  auth: required }
+    const d = `deployable api { platform: node  contexts: [B]  dataSources: [bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }
   deployable other { platform: node  contexts: [A]  dataSources: [aState]  port: 3001  serves: none }`;
     const diags = await hostedDiags("", d);
     expect(diags.map((x) => [x.severity, x.source])).toEqual([

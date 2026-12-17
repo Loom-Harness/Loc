@@ -25,8 +25,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string) => `
   system Shop {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Organization
     subdomain Sales {
+      tenancy using Organization
       context Ordering has scaffoldHandlers {
         aggregate Invoice is tenantOwned { number: string }
         aggregate Organization { name: string }

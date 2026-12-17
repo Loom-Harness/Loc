@@ -47,16 +47,22 @@ export const messages = {
   "loom.tenancy-source-no-tenancy": (p: { deployable: unknown }) =>
     `deployable '${p.deployable}' declares \`tenant:\` but the system declares no tenancy.  Add a tenant ` +
     `registry, or remove the clause.`,
-  "loom.tenancy-source-claim-unknown": (p: {
+  "loom.tenancy-claim-disagreement": (p: {
     deployable: unknown;
     claim: unknown;
-    expected: unknown;
+    first: unknown;
+    firstClaim: unknown;
   }) =>
-    `deployable '${p.deployable}': \`tenant: user.${p.claim}\` names a claim other than the system's ` +
-    `tenancy claim '${p.expected}'.`,
+    `deployable '${p.deployable}' names its org by \`tenant: user.${p.claim}\`, but deployable ` +
+    `'${p.first}' names it by \`tenant: user.${p.firstClaim}\`.  A tenancy reads one token claim: ` +
+    `name the same claim on both.`,
   "loom.tenancy-source-frontend": (p: { deployable: unknown }) =>
     `deployable '${p.deployable}' is not a backend, so it has no request to name an org: ` +
     `\`tenant:\` belongs on the backend deployable.`,
+  "loom.tenancy-tenant-missing": (p: { deployable: unknown; claim: unknown }) =>
+    `deployable '${p.deployable}' serves tenant data but declares no \`tenant:\`.  Say how a request ` +
+    `names its org: \`tenant: user.${p.claim}\` (the token claim), \`tenant: header "x-tenant"\` or ` +
+    `\`tenant: path "org"\`.`,
   "loom.tenancy-registry-remote-unsupported": (p: { deployable: unknown; registry: unknown }) =>
     `deployable '${p.deployable}' takes its org from a header or path but does not host the tenant ` +
     `registry '${p.registry}': resolving an org through another deployable is not supported.  Host the ` +
@@ -239,9 +245,6 @@ export const messages = {
   "loom.tenancy-block-registry-elsewhere": (p: { registry: unknown; subdomain: unknown }) =>
     `\`tenancy using ${p.registry}\` sits in subdomain '${p.subdomain}', but '${p.registry}' is declared in ` +
     `another subdomain.  The block lives in the subdomain that owns the registry: move it there.`,
-  "loom.tenancy-block-registry-mismatch": (p: { registry: unknown; by: unknown }) =>
-    `\`tenancy using ${p.registry}\` names another registry than the system's \`tenancy by … of ${p.by}\`.  ` +
-    `A system has one registry: name '${p.by}' in the block.`,
   "loom.tenancy-entry-kind": (p: { kind: unknown; kinds: unknown }) =>
     `\`${p.kind} using …\` is not a tenancy binding.  A \`tenancy using\` block takes ${p.kinds}.`,
   "loom.tenancy-entry-duplicate": (p: { kind: unknown }) =>
@@ -249,8 +252,6 @@ export const messages = {
   "loom.tenancy-entry-unknown-aggregate": (p: { kind: unknown; name: unknown }) =>
     `\`${p.kind} using ${p.name}\` names no aggregate of this system.  The entry binds an aggregate ` +
     `the author declares: declare '${p.name}', or name an existing one.`,
-  "loom.tenancy-duplicate": (p: { name: unknown }) =>
-    `system '${p.name}' declares more than one 'tenancy by' line; keep just the first.`,
   "loom.org-context-surface#member": (p: { shape: unknown }) =>
     `'${p.shape}' is not an operating-scope read — 'organizationContext' exposes exactly one ` +
     `member, 'organizationContext.org' (the id of the org this request operates in).  The ` +

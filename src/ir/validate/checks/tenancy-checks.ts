@@ -548,11 +548,43 @@ function validateRootCreateGated(sys: SystemIR, diags: LoomDiagnostic[]): void {
  *  `auth: required`, a claim source names the system's tenancy claim, the
  *  clause needs a tenancy to name an org of, and an org named by header or
  *  path resolves against the registry, so the deployable hosts it. */
+/** A backend deployable that hosts a tenant-stamped aggregate or the registry
+ *  serves tenant data, so it must say how a request names its org. */
+function hostsTenantData(sys: SystemIR, d: SystemIR["deployables"][number]): boolean {
+  if (!backendPlatformNames().includes(d.platform)) return false;
+  const hosted = new Set(d.contextNames);
+  for (const sd of sys.subdomains)
+    for (const ctx of sd.contexts) {
+      if (!hosted.has(ctx.name)) continue;
+      for (const agg of ctx.aggregates) {
+        const stance = classifyTenantStance(agg, sys);
+        if (stance === "tenantOwned" || stance === "registry") return true;
+      }
+    }
+  return false;
+}
+
 function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const claimSources = sys.deployables.flatMap((d) =>
+    d.tenant?.kind === "claim" ? [{ name: d.name, claim: d.tenant.claim }] : [],
+  );
   for (const d of sys.deployables) {
     const t = d.tenant;
-    if (!t) continue;
     const source = `${sys.name}/${d.name}`;
+    if (!t) {
+      if (sys.tenancy && hostsTenantData(sys, d)) {
+        diags.push({
+          severity: "error",
+          code: "loom.tenancy-tenant-missing",
+          message: diagMessage("loom.tenancy-tenant-missing", {
+            deployable: d.name,
+            claim: sys.tenancy.claimField || "tenantId",
+          }),
+          source,
+        });
+      }
+      continue;
+    }
     if (!sys.tenancy) {
       diags.push({
         severity: "error",
@@ -572,14 +604,17 @@ function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
       continue;
     }
     if (t.kind === "claim") {
-      if (t.claim !== sys.tenancy.claimField)
+      // The tenancy reads one claim: the first claim-source deployable's.
+      const first = claimSources[0];
+      if (first && first.name !== d.name && first.claim !== t.claim)
         diags.push({
           severity: "error",
-          code: "loom.tenancy-source-claim-unknown",
-          message: diagMessage("loom.tenancy-source-claim-unknown", {
+          code: "loom.tenancy-claim-disagreement",
+          message: diagMessage("loom.tenancy-claim-disagreement", {
             deployable: d.name,
             claim: t.claim,
-            expected: sys.tenancy.claimField,
+            first: first.name,
+            firstClaim: first.claim,
           }),
           source,
         });

@@ -33,8 +33,8 @@ function findAgg(ir: LoomModel, name: string): AggregateIR {
 const TENANCY_SRC = `
   system Billder {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Organization
     subdomain Billing {
+      tenancy using Organization
       context Invoicing has scaffoldHandlers {
         aggregate Invoice is tenantOwned { number: string }
         aggregate Plan crossTenant { code: string }
@@ -104,8 +104,8 @@ describe("registry self-scope filter (enrichment derivation)", () => {
     const ir = await buildLoomModel(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Accounts has scaffoldHandlers {
             aggregate Organization {
               name: string
@@ -239,8 +239,8 @@ describe("registry filter trips the principal-filter auth gate", () => {
       `
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Accounts has scaffoldHandlers {
             aggregate Organization { name: string }
           }

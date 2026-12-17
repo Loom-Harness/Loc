@@ -34,9 +34,9 @@ system Desk {
 
   // Every note belongs to the tenant of the user who wrote it (the
   // `tenantId` claim), and a reader sees only its own tenant's notes.
-  tenancy by user.tenantId of Org
 
   subdomain Support {
+    tenancy using Org
     permissions { closeNotes }
 
     context Notes has scaffoldHandlers {
@@ -73,6 +73,7 @@ system Desk {
     dataSources: [noteState]
     port: 3000
     auth: required
+    tenant: user.tenantId
   }
 
   deployable web {

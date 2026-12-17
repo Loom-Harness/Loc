@@ -20,8 +20,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const fixture = (platform: string, auth = true): string => `
 system Acme {
   user { id: guid  tenantId: string  permissions: string[] }
-  tenancy by user.tenantId of Organization
   subdomain Sales {
+    tenancy using Organization
     permissions { found }
     context Orders {
       aggregate Order is tenantOwned has crudish {

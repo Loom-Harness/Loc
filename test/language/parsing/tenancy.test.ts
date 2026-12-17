@@ -48,8 +48,8 @@ describe("tenancy by — SystemMember grammar", () => {
     const { model, errors } = await parseString(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Accounts {
             aggregate Organization { name: string }
           }
@@ -77,8 +77,7 @@ describe("tenancy by — SystemMember grammar", () => {
     const { model, errors } = await parseString(`
       system D {
         user { id: guid  orgId: string }
-        tenancy by user.orgId of Org
-        subdomain M { context C {
+        subdomain M { tenancy using Org context C {
           aggregate Org { name: string }
         }}
       }
@@ -136,8 +135,8 @@ describe("tenancy surface — structural printer roundtrip", () => {
     const source = `
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Catalog {
             aggregate Plan crossTenant { code: string }
             aggregate Organization { name: string }

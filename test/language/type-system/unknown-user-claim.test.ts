@@ -102,8 +102,8 @@ criterion TicketsSecure of Ticket = status == "open"
     // `test/fixtures/corpus/tenancy-claim-name.ddd`).
     const src = `system S {
   user { id: guid  orgId: string }
-  tenancy by user.orgId of Organization
   subdomain Core {
+    tenancy using Organization
     context Billing {
       aggregate Invoice is tenantOwned has crudish { number: string }
     }

@@ -16,8 +16,8 @@ import { parseString } from "../../_helpers/parse.js";
 const SRC = `
 system S {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain D {
+    tenancy using Org
     context Billing with scaffoldHandlers {
       aggregate Invoice with tenantOwned, crudish { number: string }
       event InvoiceIssued { invoice: Invoice id }
@@ -51,6 +51,7 @@ system S {
     serves: Api
     port: 3000
     auth: required
+    tenant: user.tenantId
   }
 }`;
 

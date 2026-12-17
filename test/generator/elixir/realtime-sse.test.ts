@@ -106,8 +106,8 @@ system RtShop {
 const TENANT_SYS = `
 system RtTenant {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Tenant
   subdomain Sales {
+    tenancy using Tenant
     context Sales has scaffoldHandlers {
       aggregate Tenant is tenantRegistry { name: string }
       aggregate Order is tenantOwned {
@@ -129,6 +129,7 @@ system RtTenant {
     serves: SalesApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }
 `;

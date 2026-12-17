@@ -543,7 +543,7 @@ ${opts.ctxTest ?? ""}
   api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }
 ${opts.e2e ?? ""}
 }`;
 
@@ -639,8 +639,7 @@ const FIRING_FIXTURES: Record<string, string> = {
 system S {
   roles { support }
   user { id: guid  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
-  subdomain M { context C has scaffoldHandlers {
+  subdomain M { tenancy using Org context C has scaffoldHandlers {
     aggregate Org is tenantRegistry has crudish { name: string }
     aggregate Note is tenantOwned has crudish { text: string }
     policy { allow crossTenant on Org when currentUser.role == support  write Org requires true }
@@ -653,8 +652,7 @@ system S {
 system S {
   roles { support }
   user { id: guid  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
-  subdomain M { context C has scaffoldHandlers {
+  subdomain M { tenancy using Org context C has scaffoldHandlers {
     aggregate Org is tenantRegistry has crudish { name: string }
     aggregate Note is tenantOwned has crudish { text: string }
     policy { allow crossTenant on Org when currentUser.role == support  write Org requires true }
@@ -666,8 +664,7 @@ system S {
 system S {
   roles { support }
   user { id: guid  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
-  subdomain M { context C has scaffoldHandlers {
+  subdomain M { tenancy using Org context C has scaffoldHandlers {
     aggregate Org is tenantRegistry has crudish { name: string }
     aggregate Note is tenantOwned has crudish { text: string }
     policy { allow crossTenant on Org when currentUser.role == support  write Org requires true }
@@ -723,8 +720,7 @@ system EnumAmbiguity {
   "loom.anonymous-route-tenant-data": `
 system S {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
-  subdomain M { context C has scaffoldHandlers {
+  subdomain M { tenancy using Org context C has scaffoldHandlers {
     aggregate Org has crudish { name: string }
     aggregate Note is tenantOwned has crudish { text: string }
     policy { read Note requires true  read Org requires true }
@@ -733,7 +729,7 @@ system S {
   api A has scaffoldApi(of: M)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required tenant: user.tenantId }
 }`,
   // A page's call on an api operation: an argument that fills no parameter,
   // an unknown operation, and an api the page's backend does not serve.
@@ -772,8 +768,8 @@ system S {
   resource orgState { for: Orgs, kind: state, use: pg }
   resource saleState { for: Sales, kind: state, use: pg }
   resource orgs { for: Sales, kind: api, use: NetApi }
-  deployable netSvc { platform: python contexts: [Orgs] dataSources: [orgState] serves: NetApi auth: required port: 3000 }
-  deployable shopSvc { platform: node contexts: [Sales] dataSources: [saleState, orgs] serves: ShopApi auth: required port: 3001 }
+  deployable netSvc { platform: python contexts: [Orgs] dataSources: [orgState] serves: NetApi auth: required port: 3000 tenant: user.tenantId }
+  deployable shopSvc { platform: node contexts: [Sales] dataSources: [saleState, orgs] serves: ShopApi auth: required port: 3001 tenant: user.tenantId }
 }`,
   // An api with no `from`, no `with` macro and no `route` serves nothing.
   "loom.api-call-unknown-operation": `
@@ -1094,8 +1090,7 @@ system S {
   "loom.cache-read-uncached": `
 system S {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
-  subdomain D { context C has scaffoldHandlers {
+  subdomain D { tenancy using Org context C has scaffoldHandlers {
     aggregate Org has crudish { name: string }
     aggregate Share is tenantOwned has crudish { grantee: string }
     aggregate Doc is tenantOwned has crudish { title: string }
@@ -1109,7 +1104,7 @@ system S {
   storage hot { type: inMemory }
   resource cState { for: C, kind: state, use: primary }
   resource cCache { for: C, kind: cache, use: hot }
-  deployable api { platform: node, contexts: [C], dataSources: [cState, cCache], serves: A, port: 3000, auth: required }
+  deployable api { platform: node, contexts: [C], dataSources: [cState, cCache], serves: A, port: 3000, auth: required tenant: user.tenantId }
 }
 `,
   // A worker hosts the cached context on the same database but does not list
@@ -1445,8 +1440,8 @@ system WFN {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Invoice is tenantOwned has crudish { amountDue: int }
@@ -1499,8 +1494,8 @@ system RtShop {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Doc is tenantOwned has crudish { title: string }
@@ -1533,7 +1528,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
   "loom.datasource-context-unlisted": topology(
@@ -1596,7 +1591,7 @@ system S {
   api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Vault, kind: state, use: pg }
-  deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
   // F-004: `denyByDefault` + `persistedAs: eventLog`.  An event-sourced create
@@ -1625,7 +1620,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: Ledger, kind: state, use: pg }
   resource el { for: Ledger, kind: eventLog, use: pg }
-  deployable api { platform: node contexts: [Ledger] dataSources: [st, el] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [Ledger] dataSources: [st, el] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
   // Eval item 22 / ruling D5: the list read served by the injected `find all`.
@@ -1640,7 +1635,7 @@ system S {
   api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Vault, kind: state, use: pg }
-  deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
   "loom.deployable-shares-context": `
 system P {
@@ -2333,7 +2328,7 @@ system S {
   storage bus { type: kafka }
   resource st { for: C, kind: state, use: pg }
   channelSource outBus { for: Out, use: bus }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A channels: [outBus] port: 8080 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A channels: [outBus] port: 8080 auth: required tenant: user.tenantId }
 }`,
   // A masked value emitted on an event a channel publishes: every subscriber
   // would receive it in the clear.
@@ -3335,8 +3330,8 @@ system S {
   "loom.org-context-gate-unmet": `
 system OrgCtx {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Books has scaffoldHandlers {
       aggregate Note crossTenant {
         label: string
@@ -3357,8 +3352,8 @@ system OrgCtx {
   "loom.org-context-surface": `
 system OrgCtx {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Books has scaffoldHandlers {
       aggregate Account is tenantOwned has crudish {
         label: string
@@ -3638,8 +3633,8 @@ system S {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Doc is tenantOwned has crudish { title: string }
@@ -3676,8 +3671,8 @@ system S {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Doc is tenantOwned has crudish { title: string }
@@ -3703,8 +3698,8 @@ system S {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate A is tenantOwned has crudish { key: string }
@@ -3722,8 +3717,8 @@ system S {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Doc is tenantOwned has crudish { title: string }
@@ -3737,8 +3732,8 @@ system S {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       abstract aggregate Doc inheritanceUsing: sharedTable is tenantOwned { title: string }
@@ -3755,8 +3750,8 @@ system S {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Doc is tenantOwned has crudish { title: string }
@@ -3781,8 +3776,8 @@ system S {
 system S {
   roles { a admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Doc is tenantOwned has crudish { title: string }
@@ -3888,8 +3883,7 @@ system S {
   "loom.projection-document-source-capability-filtered": `
 system S {
   user { id: guid  org: string }
-  tenancy by user.org of Tenant
-  subdomain Sales { context Orders has scaffoldHandlers {
+  subdomain Sales { tenancy using Tenant context Orders has scaffoldHandlers {
     aggregate Tenant is tenantRegistry has crudish { slug: string }
     aggregate Order shape: document, is tenantOwned, softDeletable has crudish { code: string }
     projection OrderVolume {
@@ -3902,7 +3896,7 @@ system S {
   api Api has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg, shape: { Order: document } }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable d { platform: node contexts: [Orders] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
   // A required fold column whose type has no zero and that declares no default.
   "loom.projection-field-no-start": `
@@ -4104,8 +4098,8 @@ system S {
   "loom.removed-as-tenant": `
 system S {
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Note is tenantOwned has crudish { text: string }
@@ -4672,8 +4666,7 @@ system S {
   "loom.seed-tenant-owned-needs-raw": `
 system S {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
-  subdomain Sub { context C has scaffoldHandlers {
+  subdomain Sub { tenancy using Org context C has scaffoldHandlers {
     aggregate Invoice is tenantOwned has crudish { label: string }
     aggregate Org has crudish { name: string }
     seed default { Invoice { label: "Seeded" } }
@@ -4766,8 +4759,8 @@ system S {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Doc is tenantOwned has crudish { title: string }
@@ -4784,8 +4777,8 @@ system S {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context A has scaffoldHandlers {
       aggregate Org is tenantRegistry has crudish { name: string }
       aggregate Doc is tenantOwned has shareable, crudish { title: string }
@@ -4815,8 +4808,8 @@ context C {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Doc has shareable, crudish { title: string }
@@ -5021,7 +5014,6 @@ system GridOnFlutter {
   "loom.tenancy-block-duplicate": `
 system S {
   user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
   subdomain Core {
     tenancy using Org { membership using Member(profileReaders: Readers) }\n    tenancy using Org
     context People {
@@ -5034,7 +5026,6 @@ system S {
   "loom.tenancy-block-registry-elsewhere": `
 system S {
   user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
   subdomain Core {
     
     context People {
@@ -5047,8 +5038,8 @@ system S {
   "loom.tenancy-block-registry-mismatch": `
 system S {
   user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     tenancy using Member
     context People {
       aggregate Org { name: string }
@@ -5060,7 +5051,6 @@ system S {
   "loom.tenancy-entry-duplicate": `
 system S {
   user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
   subdomain Core {
     tenancy using Org { membership using Member(profileReaders: Readers)  membership using Member(profileReaders: Readers) }
     context People {
@@ -5073,7 +5063,6 @@ system S {
   "loom.tenancy-entry-kind": `
 system S {
   user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
   subdomain Core {
     tenancy using Org { friendship using Member() }
     context People {
@@ -5086,7 +5075,6 @@ system S {
   "loom.tenancy-entry-unknown-aggregate": `
 system S {
   user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
   subdomain Core {
     tenancy using Org { membership using Nobody() }
     context People {
@@ -5104,8 +5092,7 @@ system S {
 system S {
   user { id: guid  orgId: string }
   auth { enforcement: opt  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  tenancy by user.orgId of Org
-  subdomain Ops { context Work has scaffoldHandlers {
+  subdomain Ops { tenancy using Org context Work has scaffoldHandlers {
     aggregate Org has crudish { name: string }
     aggregate WorkOrder is tenantOwned has crudish { ref: string  amount: money }
     projection PlatformRevenue {
@@ -5118,7 +5105,7 @@ system S {
   api Api has scaffoldApi(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
-  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
   // A folded projection over a `crossTenant` event AND a tenant event: the
@@ -5126,8 +5113,7 @@ system S {
   "loom.tenancy-folded-projection-mixed": `
 system S {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
-  subdomain D { context C has scaffoldHandlers {
+  subdomain D { tenancy using Org context C has scaffoldHandlers {
     event Paid { ref: string, amount: int }
     event Booked crossTenant { ref: string, amount: int }
     aggregate Org has crudish { name: string }
@@ -5150,7 +5136,7 @@ system S {
   api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
   // A subtype taking the OPPOSITE tenancy stance from the base it inherits.
   // The base's `tenantOwned` reaches the subtype, so it would be both tenant
@@ -5158,8 +5144,7 @@ system S {
   "loom.tenancy-inherited-stance-conflict": `
 system S {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
-  subdomain Fleet { context Vehicles has scaffoldHandlers {
+  subdomain Fleet { tenancy using Org context Vehicles has scaffoldHandlers {
     aggregate Org has crudish { title: string }
     abstract aggregate Vehicle is tenantOwned { name: string }
     aggregate Car extends Vehicle crossTenant has crudish { doors: int }
@@ -5168,7 +5153,7 @@ system S {
   api Api has scaffoldApi(of: Fleet)
   storage pg { type: postgres }
   resource st { for: Vehicles, kind: state, use: pg }
-  deployable d { platform: node contexts: [Vehicles] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable d { platform: node contexts: [Vehicles] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
   // Shared (`crossTenant`) data holding an id of tenant data: every org would
@@ -5176,8 +5161,7 @@ system S {
   "loom.tenancy-orgless-ref": `
 system S {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
-  subdomain D { context C has scaffoldHandlers {
+  subdomain D { tenancy using Org context C has scaffoldHandlers {
     aggregate Org has crudish { name: string }
     aggregate Acct is tenantOwned has crudish { owner: string }
     aggregate Plan crossTenant has crudish { code: string  acct: Acct id }
@@ -5189,7 +5173,7 @@ system S {
   api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
   // A query-time projection over a tenant-scoped fold: the raw-table query
@@ -5197,8 +5181,7 @@ system S {
   "loom.tenancy-projection-over-scoped-fold": `
 system S {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
-  subdomain D { context C has scaffoldHandlers {
+  subdomain D { tenancy using Org context C has scaffoldHandlers {
     event Paid { acct: Acct id, amount: int }
     aggregate Org has crudish { name: string }
     aggregate Acct is tenantOwned has crudish {
@@ -5220,14 +5203,14 @@ system S {
   api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
   // A tenantOwned row referencing a tenantOwned aggregate of another context.
   "loom.tenancy-ref-unresolvable": `
 system S {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context A has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Invoice is tenantOwned has crudish { number: string }
@@ -5247,8 +5230,7 @@ system S {
   "loom.tenancy-registry-remote-unsupported": `
 system T {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
-  subdomain R { context Reg has scaffoldHandlers {
+  subdomain R { tenancy using Org context Reg has scaffoldHandlers {
     aggregate Org has crudish { name: string }
     policy { write Org requires currentUser.tenantId == "root" }
   } }
@@ -5265,14 +5247,13 @@ system T {
   "loom.tenancy-root-create-ungated": `
 system S {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
-  subdomain Ops { context Work has scaffoldHandlers {
+  subdomain Ops { tenancy using Org context Work has scaffoldHandlers {
     aggregate Org has crudish { name: string }
   } }
   api Api has scaffoldApi(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
-  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
   // A part that contains itself.  The natural domain is ordinary (a sub-task
@@ -5281,9 +5262,11 @@ system S {
   // A tenancy registry nothing can create — the signup loop's step one is
   // missing, so the first tenant can never exist.
   // `tenantMembership` without the policy that names who reads the profile.
-  "loom.tenancy-source-claim-unknown": tenantSourceSys({
+  // Two deployables name their org by different token claims.
+  "loom.tenancy-claim-disagreement": tenantSourceSys({
     deployable:
-      "deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.id }",
+      "deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }\n" +
+      "  deployable d2 { platform: node contexts: [C] dataSources: [st] serves: A port: 3001 auth: required tenant: user.id }",
   }),
   "loom.tenancy-source-frontend": tenantSourceSys({
     extra: '  ui WebApp { api T: A  page P { route: "/p"  body: Stack { } } }',
@@ -5319,8 +5302,8 @@ system S {
   "loom.tenant-membership-no-readers": `
 system S {
   user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Member is tenantOwned has tenantMembership { }
@@ -5338,8 +5321,8 @@ context C {
   "loom.tenant-membership-not-tenant-owned": `
 system S {
   user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       policy Readers(): bool = currentUser.email != null
@@ -5351,8 +5334,8 @@ system S {
   "loom.tenant-registry-not-constructible": `
 system Billder {
   user { id: guid  email: string  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Billing {
+    tenancy using Organization
     context Accounts {
       aggregate Organization { name: string }
     }
@@ -5367,8 +5350,8 @@ system Billder {
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Invoice is tenantOwned has crudish { amountDue: int }
@@ -5524,8 +5507,8 @@ system S {
   "loom.timer-tenant-read": `
 system TimerTenant {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Ops {
+    tenancy using Organization
     context Jobs has scaffoldHandlers {
       aggregate Sweep crossTenant { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
@@ -5785,7 +5768,7 @@ system P {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
   deployable app { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 auth: ui }
 }`,
 
@@ -6141,7 +6124,7 @@ system UpdateGate {
   api BillingApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: BillingApi, port: 3000, auth: required }
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: BillingApi, port: 3000, auth: required tenant: user.tenantId }
 }`,
 
   // A `slot` param on a WALKED component, on an Angular-hosted ui: the Angular
@@ -6211,7 +6194,7 @@ system VanillaActor {
   api BillingApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
-  deployable d { platform: elixir design: coreComponents, contexts: [Billing], dataSources: [st], serves: BillingApi, port: 4000, auth: required }
+  deployable d { platform: elixir design: coreComponents, contexts: [Billing], dataSources: [st], serves: BillingApi, port: 4000, auth: required tenant: user.tenantId }
 }`,
 
   // The three positional statements, each written in a place its lowerer
@@ -6248,8 +6231,8 @@ system VanillaActor {
   "loom.with-org-override": `
 system S {
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Note is tenantOwned has crudish { text: string }
@@ -6266,8 +6249,8 @@ system S {
   "loom.with-org-value": `
 system S {
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Note is tenantOwned has crudish { text: string }
@@ -6299,8 +6282,8 @@ system S {
   "loom.with-placement": `
 system S {
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Note is tenantOwned has crudish {
@@ -6315,8 +6298,8 @@ system S {
   "loom.with-provider": `
 system S {
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Note is tenantOwned has crudish { text: string }

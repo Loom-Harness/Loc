@@ -20,7 +20,6 @@ const SRC = `
 system S {
   roles { ops manager admin }
   user { id: guid  tenantId: string  role: string }
-  tenancy by user.tenantId of Organization
   subdomain Sales {
     context Customers has scaffoldHandlers {
       aggregate Customer is tenantOwned has crudish {
@@ -44,6 +43,7 @@ system S {
     }
   }
   subdomain Ops {
+    tenancy using Organization
     context Reports {
       projection CustomerNames {
         name: string
@@ -70,6 +70,7 @@ system S {
     serves: SalesApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
   deployable e {
     platform: node
@@ -77,6 +78,7 @@ system S {
     dataSources: [ordersState]
     port: 4001
     auth: required
+    tenant: user.tenantId
     serves: none
 }
 }`;

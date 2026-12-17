@@ -62,8 +62,8 @@ const SRC = `
 system R {
   roles { auditor manager clerk lead admin }
   user { id: string  tenantId: string  role: string  dept: string? }
-  tenancy by user.tenantId of Org
   subdomain S {
+    tenancy using Org
     context C {
       aggregate Org has crudish { name: string }
       aggregate Note is tenantOwned, auditable, softDeletable has crudish { body: string }

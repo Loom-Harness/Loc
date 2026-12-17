@@ -16,9 +16,8 @@ system TenantWith {
   user { id: string  tenantId: string  role: string }
   roles { admin }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Billing has scaffoldHandlers {
       aggregate Org has crudish {
         name: string
@@ -75,6 +74,7 @@ system TenantWith {
     serves: CoreApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "a with block creates each reminder in the named org, from a reactor and from a request" against d {

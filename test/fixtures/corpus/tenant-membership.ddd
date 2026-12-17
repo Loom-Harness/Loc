@@ -22,9 +22,8 @@ system Mem {
   roles { admin }
   user { id: string  tenantId: string  email: string? }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     sensitivity { pii }
     context People has scaffoldHandlers {
       aggregate Org has crudish {
@@ -63,6 +62,7 @@ system Mem {
     serves: MemApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "erase-everywhere blanks every membership the user holds" against d {

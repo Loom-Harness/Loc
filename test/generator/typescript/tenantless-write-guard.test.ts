@@ -8,8 +8,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system S {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C {
       aggregate Org has crudish { name: string }
       aggregate Doc is tenantOwned has crudish { title: string }

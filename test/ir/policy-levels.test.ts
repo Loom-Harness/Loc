@@ -15,8 +15,8 @@ import { parseString } from "../_helpers/parse.js";
 const shop = (opts: { policy: string; extra?: string }): string => `
   system Shop {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain S {
+      tenancy using Org
       context C has scaffoldHandlers {
         aggregate Invoice is tenantOwned { amount: int }
         aggregate Order is tenantOwned { total: int }
@@ -39,6 +39,7 @@ const shop = (opts: { policy: string; extra?: string }): string => `
       serves: ShopApi
       port: 3001
       auth: required
+      tenant: user.tenantId
     }
   }
 `;

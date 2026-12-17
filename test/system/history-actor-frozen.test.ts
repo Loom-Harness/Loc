@@ -13,8 +13,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string, membership = true): string => `
 system Mem {
   user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     sensitivity { pii }
     context People has scaffoldHandlers {
       aggregate Org has crudish { name: string }

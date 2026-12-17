@@ -24,8 +24,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string, policy = "deny write on Ledger") => `
 system F3 {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Books has scaffoldHandlers {
       aggregate Ledger is tenantOwned has crudish {
         label: string

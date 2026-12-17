@@ -16,8 +16,8 @@ const system = (policy: string, founded = false) => `
 system S {
   roles { admin boss }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Doc is tenantOwned, auditable has crudish { title: string  open: bool }
@@ -96,8 +96,8 @@ system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org { name: string }
       aggregate Doc is tenantOwned {
@@ -111,7 +111,7 @@ system S {
   api Api has scaffoldApi(of: M)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`;
   const ungated = async (policy: string) =>
     (await validate(guarded(policy))).diagnostics

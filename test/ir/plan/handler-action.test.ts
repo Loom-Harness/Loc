@@ -14,8 +14,8 @@ const MODEL = (handlers: string) => `
 system Shop {
   roles { agent clerk }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Sales {
+    tenancy using Org
     context Orders has scaffoldHandlers {
       aggregate Org { name: string }
       aggregate Order is tenantOwned has crudish {

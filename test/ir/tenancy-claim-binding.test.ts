@@ -119,8 +119,8 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
     const ir = await buildLoomModel(`
       system Billder {
         user { id: guid  orgId: string  tenantId: string }
-        tenancy by user.orgId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Invoicing {
             aggregate Invoice is tenantOwned {
               number: string

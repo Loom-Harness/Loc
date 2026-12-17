@@ -16,8 +16,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system P {
   user { id: guid  tenantId: string  roles: string[] }
-  tenancy by user.tenantId of Org
   subdomain S {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Note is tenantOwned has crudish { text: string }

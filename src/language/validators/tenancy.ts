@@ -3,7 +3,7 @@
 // `tenancy by user.<claim> of <Registry>` line.
 //
 // This file owns the single-document AST rules (mirrors `auth.ts`):
-//   - at most one `tenancy by` per system (`loom.tenancy-duplicate`)
+//   - the `tenancy using` block's own rules (`loom.tenancy-block-*`, `loom.tenancy-entry-*`)
 //
 // Since 1b.1 the claim / registry bindings are real Langium
 // cross-references, so their existence checks are the LINKER's job — an
@@ -32,7 +32,6 @@ import {
   isPostfixChain,
   isStoreDecl,
   isSubdomain,
-  isTenancyDecl,
   isUi,
   type Model,
   type System,
@@ -46,7 +45,6 @@ const TENANCY_ENTRY_KINDS = ["membership", "partnership"] as const;
  *  that subdomain, agrees with the system's `tenancy by … of <Registry>`, and
  *  each entry is one known kind, at most once, binding an aggregate. */
 function checkTenancyBlocks(system: System, accept: ValidationAcceptor): void {
-  const by = system.members.find(isTenancyDecl)?.registry?.$refText;
   const aggregates = new Map<string, AstNode>();
   for (const sub of system.members.filter(isSubdomain))
     for (const ctx of sub.contexts.filter(isBoundedContext))
@@ -66,13 +64,6 @@ function checkTenancyBlocks(system: System, accept: ValidationAcceptor): void {
           diagMessage("loom.tenancy-block-registry-elsewhere", { registry, subdomain: sub.name }),
           { node: block, property: "registry", code: "loom.tenancy-block-registry-elsewhere" },
         );
-      }
-      if (registry && by && by !== registry) {
-        accept("error", diagMessage("loom.tenancy-block-registry-mismatch", { registry, by }), {
-          node: block,
-          property: "registry",
-          code: "loom.tenancy-block-registry-mismatch",
-        });
       }
       const seen = new Set<string>();
       for (const entry of block.entries) {
@@ -110,16 +101,6 @@ function checkTenancyBlocks(system: System, accept: ValidationAcceptor): void {
 
 export function checkTenancyDecls(system: System, accept: ValidationAcceptor): void {
   checkTenancyBlocks(system, accept);
-  const decls = system.members.filter(isTenancyDecl);
-  if (decls.length === 0) return;
-
-  // At most one `tenancy by` per system — flag the extras, keep the first.
-  for (const extra of decls.slice(1)) {
-    accept("error", diagMessage("loom.tenancy-duplicate", { name: system.name }), {
-      node: extra,
-      code: "loom.tenancy-duplicate",
-    });
-  }
 }
 
 // ---------------------------------------------------------------------------

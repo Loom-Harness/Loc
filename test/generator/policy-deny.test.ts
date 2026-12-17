@@ -17,8 +17,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string) => `
   system Shop {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain S {
+      tenancy using Org
       context C has scaffoldHandlers {
         aggregate Account is tenantOwned has crudish { balance: int }
         aggregate Secret is tenantOwned has crudish { code: string }
@@ -81,8 +81,8 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
   const shapesSystem = `
     system Shop {
       user { id: guid  tenantId: string }
-      tenancy by user.tenantId of Org
       subdomain S {
+        tenancy using Org
         context C has scaffoldHandlers {
           event Opened { ledger: Ledger id, owner: string }
           aggregate Emb is tenantOwned has crudish {
@@ -120,6 +120,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
         serves: ShopApi
         port: 3001
         auth: required
+        tenant: user.tenantId
       }
     }
   `;
@@ -211,8 +212,8 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
   const blobSystem = `
     system Shop {
       user { id: guid  tenantId: string }
-      tenancy by user.tenantId of Org
       subdomain S {
+        tenancy using Org
         context C has scaffoldHandlers {
           event Opened { ledger: Ledger id, owner: string }
           aggregate Doc is tenantOwned has crudish { code: string }
@@ -244,6 +245,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
         serves: ShopApi
         port: 3001
         auth: required
+        tenant: user.tenantId
       }
     }
   `;

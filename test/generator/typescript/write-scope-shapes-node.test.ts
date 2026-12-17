@@ -22,8 +22,8 @@ const MIKRO = "node { persistence: mikroorm }";
 const denySystem = (platform: string) => `
   system WriteScopeShapesNode {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain S {
+      tenancy using Org
       context C has scaffoldHandlers {
         aggregate Rel is tenantOwned has crudish { balance: int }
         aggregate Doc is tenantOwned, has crudish { balance: int }

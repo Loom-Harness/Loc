@@ -25,9 +25,8 @@ system TenancyRegistryShop {
     claims: { tenantId: "tenant_id" }
   }
 
-  tenancy by user.tenantId of Organization
-
   subdomain Core {
+    tenancy using Organization
     context Accounts has scaffoldHandlers {
       // The registry — no marker, no hand-written filter; the self-scope is
       // derived from the `tenancy by` line.
@@ -57,5 +56,6 @@ system TenancyRegistryShop {
     dataSources: [accountsState]
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }

@@ -13,8 +13,8 @@ const system = (policy: string, extra = "") => `
 system S {
   roles { clerk }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C {
       aggregate Org has crudish { name: string }
       aggregate Doc is tenantOwned, auditable has crudish { title: string  owner: string }

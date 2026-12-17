@@ -23,7 +23,6 @@ const SRC = `system Shop {
     provider: keycloak,
     enforcement: denyByDefault
   }
-  tenancy by user.orgId of Tenant
   theme {
     primary: "#2f6feb"
   }
@@ -51,6 +50,7 @@ const SRC = `system Shop {
     main
   }
   subdomain Selling {
+    tenancy using Tenant
     permissions {
       read
       edit implies read

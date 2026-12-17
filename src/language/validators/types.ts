@@ -56,7 +56,7 @@ import {
   isRequiresStmt,
   isReturnStmt,
   isStringLit,
-  isTenancyDecl,
+  isTenancyBlock,
   isTernaryExpr,
   isTestE2E,
   isUi,
@@ -807,13 +807,13 @@ function isOrgContextOrg(e: Expression | undefined): boolean {
   );
 }
 
-/** Is `t` (optionally) the `id` of the `tenancy by … of <Registry>` aggregate? */
+/** Is `t` (optionally) the `id` of the `tenancy using <Registry>` aggregate? */
 function isRegistryIdTy(t: Ty, from: AstNode): boolean {
   const inner = t.kind === "optional" ? t.inner : t;
   if (inner.kind !== "id") return false;
   const root = AstUtils.findRootNode(from);
   for (const node of modelContents(root)) {
-    if (isTenancyDecl(node)) return node.registry?.$refText === inner.name;
+    if (isTenancyBlock(node)) return node.registry?.$refText === inner.name;
   }
   return false;
 }

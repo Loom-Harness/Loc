@@ -37,7 +37,7 @@ system PS {
   api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable api { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
+  deployable api { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required tenant: user.tenantId }
 }
 `;
 
@@ -78,7 +78,7 @@ system TS {
   api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Ledger, kind: state, use: primary }
-  deployable api { platform: dotnet, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }
+  deployable api { platform: dotnet, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required tenant: user.tenantId }
 }
 `;
     const files = await generateSystemFiles(claim);
@@ -105,8 +105,8 @@ system TS {
     const twoCaps = `
 system PS {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain D {
+    tenancy using Org
     context Orgs has scaffoldHandlers {
       aggregate Org has crudish { name: string  derived display: string = name }
       policy { write Org requires currentUser.isSystem }

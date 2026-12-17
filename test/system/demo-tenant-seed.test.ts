@@ -19,8 +19,8 @@ const system = (platform: string, authBlock: string) => `
 system Billing {
   user { id: string  orgId: string  role: string  permissions: string[] }
   ${authBlock}
-  tenancy by user.orgId of Org
   subdomain Money {
+    tenancy using Org
     permissions { manageOrgs }
     context Invoicing has scaffoldHandlers {
       aggregate Org { name: string  seats: int  active: bool }

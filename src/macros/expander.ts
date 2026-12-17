@@ -54,7 +54,6 @@ import {
   isSubdomain,
   isSystem,
   isTenancyBlock,
-  isTenancyDecl,
   isUi,
   isUserBlock,
   isWorkflow,
@@ -247,11 +246,11 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       }
     }
     for (const node of AstUtils.streamAllContents(root)) {
-      const claim = isTenancyDecl(node) ? node.claim?.$refText : undefined;
-      if (claim) inv.tenancyClaim = claim;
-      const registry = isTenancyDecl(node) ? node.registry?.$refText : undefined;
-      if (registry) inv.tenancyRegistry = registry;
+      const claim = isDeployable(node) ? node.tenant?.claim?.$refText : undefined;
+      if (claim && inv.tenancyClaim === undefined) inv.tenancyClaim = claim;
       if (isTenancyBlock(node)) {
+        if (node.registry?.$refText && inv.tenancyRegistry === undefined)
+          inv.tenancyRegistry = node.registry.$refText;
         for (const entry of node.entries) {
           const bound = entry.binding?.name;
           if (!bound) continue;

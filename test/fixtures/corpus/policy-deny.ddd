@@ -40,9 +40,8 @@ system PolicyDeny {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Vault has scaffoldHandlers {
       payload Settled { amt: int }
       payload Shortfall { need: int }
@@ -115,6 +114,7 @@ system PolicyDeny {
     serves: VaultApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   // The compile tier proves the always-false fragment RENDERS and BUILDS.  It

@@ -159,8 +159,8 @@ system T {
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }
     claims: { tenantId: "tenant_id" }
   }
-  tenancy by user.tenantId of Organization
   subdomain D {
+    tenancy using Organization
     context C has scaffoldHandlers {
       aggregate Organization { name: string }
       policy { read Organization requires true }
@@ -196,7 +196,7 @@ system T {
     route GET "/orders/scoped" -> C.ScopedCode
     route GET "/orders/mine" -> C.MyFirst
   }
-  deployable api { platform: node  contexts: [C]  serves: CApi  dataSources: [cState]  port: 3000  auth: required }
+  deployable api { platform: node  contexts: [C]  serves: CApi  dataSources: [cState]  port: 3000  auth: required tenant: user.tenantId }
 }`;
 
 describe("python — a widened currentUser criterion read reads the ambient principal", () => {

@@ -19,9 +19,8 @@ system TenantClaimName {
   roles { admin }
   user { id: guid  orgId: string  role: string }
 
-  tenancy by user.orgId of Organization
-
   subdomain Core {
+    tenancy using Organization
     context Billing has scaffoldHandlers {
       // The invoice number is unique PER TENANT, written with `tenantId`
       // (the same index as `unique (number)`).  A natural-key read names
@@ -91,6 +90,7 @@ system TenantClaimName {
     serves: BillingApi
     port: 4000
     auth: required
+    tenant: user.orgId
   }
 
   // Same round-trip assertion as tenancy-owned, against a principal whose

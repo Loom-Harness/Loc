@@ -11,8 +11,7 @@ const slotFx = (source: string, name: string) => {
 const tenantSys = (tenant: string, e2e = ""): string => `
 system S {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
-  subdomain D { context C has scaffoldHandlers {
+  subdomain D { tenancy using Org context C has scaffoldHandlers {
     aggregate Org has crudish { name: string }
     aggregate Note is tenantOwned has crudish { text: string }
     seed default raw { Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" } }
@@ -21,7 +20,7 @@ system S {
   api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required ${tenant} }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required ${tenant} tenant: user.tenantId }
   ${e2e}
 }`;
 

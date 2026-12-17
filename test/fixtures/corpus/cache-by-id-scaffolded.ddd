@@ -19,9 +19,8 @@ system CacheByIdScaffolded {
   roles { manager clerk }
   user { id: string  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Catalog has scaffoldHandlers {
       aggregate Org {
         name: string
@@ -64,6 +63,7 @@ system CacheByIdScaffolded {
     serves: CatalogApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "a by-id read is answered from the cache until a write evicts it" against d {

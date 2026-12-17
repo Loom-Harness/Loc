@@ -15,8 +15,8 @@ import { parseString } from "../_helpers/parse.js";
 const system = (body: string): string => `
 system Mem {
   user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     sensitivity { pii }
     context People {
       aggregate Org has crudish { name: string }

@@ -167,7 +167,7 @@ function ownedWitness(framework: string, spec: OwnedSpec): string {
   const host = framework === "feliz" || framework === "flutter" ? framework : "web";
   const deployables = lv
     ? `deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: WebApp { Sales: app }, port: 4000${spec.auth ? ", auth: required" : ""} }`
-    : `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000${spec.auth ? ", auth: required" : ""} }
+    : `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000${spec.auth ? ", auth: required" : ""} tenant: user.tenantId }
   deployable web { platform: ${host}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { Sales: api }${spec.auth ? ", auth: ui" : ""} }`;
   return `
 system W {
@@ -258,7 +258,7 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
     if (fw !== "phoenixLiveView") return ownedWitness(fw, { auth: true });
     return ownedWitness("phoenixLiveView", { auth: true }).replace(
       /deployable app \{[^\n]*\n?/,
-      `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000, auth: required }
+      `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000, auth: required tenant: user.tenantId }
   deployable web { platform: elixir design: coreComponents, targets: api, ui: WebApp { Sales: api }, port: 3001, auth: ui }
 `,
     );
@@ -398,8 +398,8 @@ system W {
 system W {
   roles { hr agent manager admin }
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has scaffoldHandlers {
       aggregate Ledger is tenantOwned has crudish {
         label: string
@@ -429,8 +429,8 @@ system W {
 system W {
   roles { manager admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has scaffoldHandlers {
       aggregate Org is tenantRegistry has crudish { name: string }
       aggregate Doc is tenantOwned has shareable, crudish { title: string }
@@ -449,8 +449,8 @@ system W {
 system W {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has scaffoldHandlers {
       event Opened { ledger: Ledger id }
       aggregate Ledger persistedAs: eventLog is tenantOwned {
@@ -512,8 +512,8 @@ system Bk {
 system W {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context A has scaffoldHandlers {
       aggregate Org is tenantRegistry has crudish { name: string }
       aggregate Doc is tenantOwned has shareable, crudish { title: string }
@@ -580,8 +580,8 @@ system T {
 system R {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Invoice is tenantOwned has crudish { number: string }
@@ -600,8 +600,8 @@ system R {
 system R {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Invoice is tenantOwned has crudish { number: string }

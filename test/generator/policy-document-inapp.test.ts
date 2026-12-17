@@ -35,8 +35,8 @@ const system = (platform: string) => `
   system DocPolicy {
     roles { admin }
     user { id: guid  role: string  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain S {
+      tenancy using Org
       context C has scaffoldHandlers {
         aggregate Thing has crudish, is tenantOwned {
           label: string

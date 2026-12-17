@@ -6,8 +6,8 @@
 // its predicate admits.
 system DeadLetterSys {
   user { id: string  tenantId: string  permissions: string[] }
-  tenancy by user.tenantId of Organization
   subdomain Ops {
+    tenancy using Organization
     permissions { shop, opsRead, opsRetry }
     context Orders has scaffoldHandlers {
       aggregate Gate is tenantOwned has crudish {
@@ -70,5 +70,6 @@ system DeadLetterSys {
     serves: OpsApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }

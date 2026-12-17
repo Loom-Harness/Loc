@@ -63,8 +63,8 @@ describe("loom.tenancy-stance-unmarked", () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Invoicing {
             aggregate Shipment { code: string }
             aggregate Organization { name: string }
@@ -87,8 +87,8 @@ describe("loom.tenancy-stance-unmarked", () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Invoicing {
             abstract aggregate Document { title: string }
             aggregate Invoice extends Document { number: string }
@@ -118,8 +118,8 @@ describe("loom.tenancy-stance-unmarked", () => {
     const diags = await tenancyDiags(`
       system Fleets {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Org
         subdomain D {
+          tenancy using Org
           context Fleet {
             abstract aggregate Vehicle is tenantOwned { name: string }
             aggregate Car extends Vehicle { doors: int }
@@ -142,8 +142,8 @@ describe("loom.tenancy-stance-unmarked", () => {
     const diags = await tenancyDiags(`
       system Fleets {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Org
         subdomain D {
+          tenancy using Org
           context Fleet {
             abstract aggregate Vehicle is tenantOwned { name: string }
             aggregate Car extends Vehicle crossTenant { doors: int }
@@ -164,8 +164,8 @@ describe("loom.tenancy-stance-unmarked", () => {
     const diags = await tenancyDiags(`
       system Fleets {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Org
         subdomain D {
+          tenancy using Org
           context Fleet {
             abstract aggregate Vehicle is tenantOwned { name: string }
             aggregate Car extends Vehicle is tenantOwned { doors: int }
@@ -235,8 +235,8 @@ describe("loom.tenancy-conflicting-stance", () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Invoicing {
             aggregate Invoice crossTenant is tenantOwned { number: string }
             aggregate Organization { name: string }
@@ -258,8 +258,8 @@ describe("loom.tenancy-registry-marked", () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Accounts {
             aggregate Organization crossTenant { name: string }
           }
@@ -278,8 +278,8 @@ describe("loom.tenancy-registry-marked", () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Accounts {
             aggregate Organization is tenantOwned { name: string }
           }
@@ -301,8 +301,8 @@ describe("the plan §1 worked example", () => {
   const WORKED_EXAMPLE = `
     system Billder {
       user { id: guid  email: string  tenantId: string }
-      tenancy by user.tenantId of Organization
       subdomain Billing {
+        tenancy using Organization
         context Catalog {
           aggregate Plan crossTenant { code: string  monthlyPrice: decimal }
         }
@@ -338,8 +338,8 @@ describe("loom.tenant-owned-claim-type (1b-tail)", () => {
   const sys = (claimType: string, agg: string) => `
     system Billder {
       user { id: guid  tenantId: ${claimType} }
-      tenancy by user.tenantId of Organization
       subdomain Billing {
+        tenancy using Organization
         context Invoicing {
           ${agg}
           aggregate Organization { name: string }
@@ -383,8 +383,8 @@ describe("tenantRegistry structural checks", () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Platform {
+          tenancy using Organization
           context Accounts {
             aggregate Organization is tenantRegistry {
               name: string
@@ -417,8 +417,8 @@ describe("tenantRegistry structural checks", () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Platform {
+          tenancy using Organization
           context Accounts {
             aggregate Organization is tenantRegistry {
               name: string
@@ -437,8 +437,8 @@ describe("tenantRegistry structural checks", () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Platform {
+          tenancy using Organization
           context Accounts {
             aggregate Organization { name: string }
             aggregate Division is tenantRegistry {

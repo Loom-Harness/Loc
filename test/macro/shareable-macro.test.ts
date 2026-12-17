@@ -17,8 +17,8 @@ const tagsOf = (a: Aggregate): string[] =>
 const system = (ctxHead: string, docDecl: string): string => `
 system S {
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C${ctxHead} {
       aggregate Org is tenantRegistry has crudish { name: string }
       ${docDecl}

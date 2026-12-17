@@ -37,7 +37,7 @@ import type {
   Resource,
   Retrieval,
   RoleDecl,
-  TenancyDecl,
+  TenancyBlock,
   UserBlock,
   ValueObject,
   Workflow,
@@ -65,7 +65,6 @@ import {
   isRolesBlock,
   isSubdomain,
   isSystem,
-  isTenancyDecl,
   isUserBlock,
   isValueObject,
   isWorkflow,
@@ -115,7 +114,7 @@ export class DeclIndex {
   readonly users: UserBlock[] = [];
   readonly roleDecls: RoleDecl[] = [];
   /** `tenancy by … of <Registry>` — composed like `users` (one system). */
-  readonly tenancies: TenancyDecl[] = [];
+  readonly tenancies: TenancyBlock[] = [];
   /** Aggregates declared `has tenantMembership(...)`. */
   readonly membershipHosts: Aggregate[] = [];
   /** The aggregates a `membership using` entry binds. */
@@ -148,7 +147,7 @@ export class DeclIndex {
       if (isSystem(n)) this.collectUsers(n.members);
       else if (isUserBlock(n)) this.users.push(n);
       else if (isRolesBlock(n)) this.roleDecls.push(...n.decls);
-      else if (isTenancyDecl(n)) this.tenancies.push(n);
+      else if (isSubdomain(n)) this.tenancies.push(...n.tenancies);
     }
   }
 
@@ -165,6 +164,7 @@ export class DeclIndex {
       else if (isSubdomain(n)) {
         // A `tenancy using` block's `membership using M(…)` makes M the
         // membership host, as `with tenantMembership` on M does.
+        this.tenancies.push(...n.tenancies);
         for (const t of n.tenancies)
           for (const e of t.entries)
             if (e.kind === "membership" && e.binding?.name)
@@ -175,7 +175,6 @@ export class DeclIndex {
         this.collect(n.members);
       } else if (isUserBlock(n)) this.users.push(n);
       else if (isRolesBlock(n)) this.roleDecls.push(...n.decls);
-      else if (isTenancyDecl(n)) this.tenancies.push(n);
       else if (isResource(n)) this.resources.push(n);
       else if (isApi(n)) this.apis.push(n);
       else if (isAggregate(n)) {
@@ -361,7 +360,7 @@ export class DeclIndex {
     return this.roleDecls.some((r) => r.name === name);
   }
 
-  /** The tenancy registry aggregate (`tenancy by … of <Registry>`). */
+  /** The tenancy registry aggregate (`tenancy using <Registry>`). */
   tenancyRegistry(): Aggregate | undefined {
     return this.tenancies[0]?.registry?.ref;
   }

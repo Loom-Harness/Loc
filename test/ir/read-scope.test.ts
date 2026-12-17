@@ -17,8 +17,8 @@ import { buildLoomModel, enrichedContexts } from "../_helpers/index.js";
 const FLEET = `
 system Fleets {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain D {
+    tenancy using Org
     context Fleet {
       abstract aggregate Vehicle is softDeletable, tenantOwned {
         name: string

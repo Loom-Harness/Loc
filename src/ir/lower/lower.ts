@@ -92,7 +92,6 @@ import {
   isStorage,
   isSubdomain,
   isSystem,
-  isTenancyDecl,
   isTestBlock,
   isTestCase,
   isTestE2E,
@@ -726,17 +725,6 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
       // system (validator enforces; last wins if the parser accepts
       // more).  Provider-preset resolution lives in `lowerAuth`.
       auth = lowerAuth(m);
-    } else if (isTenancyDecl(m)) {
-      // System-level tenancy declaration (tenancy.md), over real
-      // cross-references.  At most one per system (validator enforces; last
-      // wins if the parser accepts more).  Existence is the linker's job —
-      // lowering stays total on an unresolved ref by
-      // falling back to the source text, so the IR downstream is unchanged
-      // (plain names).
-      tenancy = {
-        claimField: m.claim?.ref?.name ?? m.claim?.$refText ?? "",
-        registryName: m.registry?.ref?.name ?? m.registry?.$refText ?? "",
-      };
     } else if (isI18nBlock(m)) {
       // At most one block (validator enforces); the first wins.
       if (m.source !== undefined && i18n.source === DEFAULT_SOURCE_LOCALE && !i18nSeen) {
@@ -751,15 +739,28 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
       theme = lowerTheme(m);
     }
   }
-  if (tenancy) {
-    for (const sub of members.filter(isSubdomain))
-      for (const block of sub.tenancies)
-        for (const entry of block.entries) {
-          const bound = entry.binding?.name;
-          if (bound && (entry.kind === "membership" || entry.kind === "partnership")) {
-            tenancy.bindings = { ...tenancy.bindings, [entry.kind]: bound };
-          }
+  // The tenancy block of the registry's subdomain names the registry; the
+  // claim is the one every claim-source deployable's `tenant: user.<claim>`
+  // names (the validator refuses two).
+  for (const sub of members.filter(isSubdomain)) {
+    for (const block of sub.tenancies) {
+      if (!tenancy) {
+        tenancy = {
+          claimField:
+            members
+              .filter(isDeployable)
+              .map((d) => d.tenant?.claim?.ref?.name ?? d.tenant?.claim?.$refText)
+              .find((c): c is string => !!c) ?? "",
+          registryName: block.registry?.ref?.name ?? block.registry?.$refText ?? "",
+        };
+      }
+      for (const entry of block.entries) {
+        const bound = entry.binding?.name;
+        if (bound && (entry.kind === "membership" || entry.kind === "partnership")) {
+          tenancy.bindings = { ...tenancy.bindings, [entry.kind]: bound };
         }
+      }
+    }
   }
   if (user && tenancy?.registryName) user.registry = tenancy.registryName;
   const subdomains: SubdomainIR[] = [];

@@ -164,7 +164,7 @@ function lowerTenantSource(d: Deployable): TenantSourceIR | undefined {
   const t = d.tenant;
   if (!t) return undefined;
   if (t.claim) return { kind: "claim", claim: t.claim.ref?.name ?? t.claim.$refText };
-  const via = t.via === "header" ? "header" : t.via === "path" ? "path" : undefined;
-  // A word other than `header` / `path` is the validator's error; the IR keeps the text.
-  return via ? { kind: via, name: t.name ?? "" } : undefined;
+  // A word other than `header` / `path` is the validator's error; the IR keeps
+  // the clause (as a header) so the deployable still counts as having one.
+  return { kind: t.via === "path" ? "path" : "header", name: t.name ?? "" };
 }

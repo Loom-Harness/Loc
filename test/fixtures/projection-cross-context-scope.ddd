@@ -19,9 +19,8 @@ system ProjectionCrossContextScope {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Organization
-
   subdomain Sales {
+    tenancy using Organization
     context Orders has scaffoldHandlers {
       aggregate Order is tenantOwned, softDeletable has crudish {
         code: string
@@ -72,5 +71,6 @@ system ProjectionCrossContextScope {
     serves: SalesApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }

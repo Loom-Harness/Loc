@@ -13,9 +13,8 @@ system CrossTenantRung {
   roles { admin }
   user { id: string  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Sales has scaffoldHandlers {
       aggregate Org has crudish {
         name: string
@@ -63,6 +62,7 @@ system CrossTenantRung {
     serves: SalesApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "an admin reads every tenant's customers; a clerk reads its own" against d {

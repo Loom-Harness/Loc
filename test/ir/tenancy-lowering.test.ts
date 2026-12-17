@@ -12,8 +12,8 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const TENANCY_SOURCE = `
 system Billder {
   user { id: guid  email: string  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Billing {
+    tenancy using Organization
     context Invoicing {
       aggregate Invoice is tenantOwned { number: string }
       aggregate Plan crossTenant { code: string }

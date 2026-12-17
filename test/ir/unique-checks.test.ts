@@ -61,8 +61,8 @@ describe("loom.unique-ignoring-invalid", () => {
   const sys = (agg: string) => `
     system Billder {
       user { id: guid  tenantId: string }
-      tenancy by user.tenantId of Organization
       subdomain Billing {
+        tenancy using Organization
         context Accounts {
           aggregate Organization { name: string }
           ${agg}
@@ -108,8 +108,8 @@ describe("`unique (…) ignoring tenantOwned` on a frozen target", () => {
   const sys = (platform: string) => `
     system Stock {
       user { id: guid  tenantId: string }
-      tenancy by user.tenantId of Org
       subdomain S {
+        tenancy using Org
         context C has scaffoldHandlers {
           aggregate Org has crudish { name: string }
           aggregate Item is tenantOwned has crudish { serial: string  unique (serial) ignoring tenantOwned }

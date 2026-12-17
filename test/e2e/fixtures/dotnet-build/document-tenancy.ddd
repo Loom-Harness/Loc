@@ -18,9 +18,8 @@ system DotnetDocTenancy {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Books has scaffoldHandlers {
       // The tenant floor on reads, and a `deny write` carve-out on both twins:
       // the narrowed write scope is what makes `GetByIdForWriteAsync` exist,
@@ -75,5 +74,6 @@ system DotnetDocTenancy {
     serves: BooksApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }

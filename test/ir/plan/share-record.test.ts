@@ -11,8 +11,8 @@ const system = (members: string, policy: string) => `
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C {
       aggregate Org has crudish { name: string  steward: string? }
       aggregate Doc is tenantOwned has crudish { title: string  reader: string }

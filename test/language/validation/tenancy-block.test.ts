@@ -19,8 +19,8 @@ import { parseString } from "../../_helpers/parse.js";
 const model = (block: string, opts: { memberWith?: string; extra?: string } = {}) => `
   system S {
     user { id: string  tenantId: string  email: string? }
-    tenancy by user.tenantId of Org
     subdomain Core {
+      tenancy using Org
       ${block}
       context People {
         aggregate Org { name: string }

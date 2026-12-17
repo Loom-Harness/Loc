@@ -47,8 +47,8 @@ const MODEL = `
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       policy { write Org requires currentUser.role == admin }
@@ -69,7 +69,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   api A has scaffoldApi(of: M)
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }
 }
 `;
 

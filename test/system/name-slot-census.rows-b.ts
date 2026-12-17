@@ -34,8 +34,8 @@ const rowRule = (rule: string): string => `
 system S {
   roles { manager }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Catalog {
       aggregate Org has crudish { name: string }
       aggregate Category is tenantOwned has crudish { name: string }

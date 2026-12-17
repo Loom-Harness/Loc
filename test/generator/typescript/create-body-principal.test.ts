@@ -11,8 +11,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system S {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context C has scaffoldHandlers {
       aggregate Org {
         name: string
@@ -53,7 +53,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   api SApi has scaffoldApi(of: Core)
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required, serves: SApi }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required, serves: SApi tenant: user.tenantId }
 }
 `;
 

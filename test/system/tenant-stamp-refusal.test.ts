@@ -24,9 +24,9 @@ const SRC = `
 system Multi {
   user { id: string  email: string  tenantId: string }
   auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") } }
-  tenancy by user.tenantId of Org
 
   subdomain S {
+    tenancy using Org
     context C {
       aggregate Org has crudish { name: string }
       aggregate Widget is tenantOwned has crudish { label: string }

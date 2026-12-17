@@ -66,8 +66,8 @@ const softDeleteSystem = (platform: string) => `
 const tenancySystem = (platform: string) => `
   system ProjTSys {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain Sales {
+      tenancy using Org
       context Orders has scaffoldHandlers {
         aggregate Order is tenantOwned has crudish {
           code: string

@@ -7,16 +7,15 @@
 export const anchors: Readonly<Record<string, string>> = {
   "loom.tenancy-block-duplicate": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-block-registry-elsewhere": "../tenancy.md#the-tenancy-block",
-  "loom.tenancy-block-registry-mismatch": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-entry-kind": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-entry-duplicate": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-entry-unknown-aggregate": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-source-unknown": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
   "loom.tenancy-source-needs-auth": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
   "loom.tenancy-source-no-tenancy": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
-  "loom.tenancy-source-claim-unknown":
-    "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
+  "loom.tenancy-claim-disagreement": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-source-frontend": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
+  "loom.tenancy-tenant-missing": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-registry-remote-unsupported":
     "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
   "loom.tenancy-test-org-context-placement": "17-auth.md#tenant-less-bodies",
