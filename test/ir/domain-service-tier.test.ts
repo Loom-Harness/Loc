@@ -24,7 +24,6 @@ const SRC = `
       }
       derived label: string = holder
     }
-    repository Accounts for Account { }
     criterion AccountsByHolder(holder: string) of Account = this.holder == holder
 
     domainService FeeQuote {
@@ -34,7 +33,7 @@ const SRC = `
     }
     domainService Registration {
       operation isTaken(holder: string): bool {
-        return Accounts.find(AccountsByHolder(holder)) == null
+        return Account.find(AccountsByHolder(holder)) == null
       }
     }
     domainService Transfer {

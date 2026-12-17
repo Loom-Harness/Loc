@@ -19,7 +19,6 @@ system DeclaredTimestamps {
           lines += Line { sku: sku, insertedAt: at, updatedAt: at }
         }
       }
-      repository Carts for Cart { }
     }
   }
 

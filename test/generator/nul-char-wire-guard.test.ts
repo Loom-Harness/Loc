@@ -60,7 +60,6 @@ system S {
         price: Cost
         invariant sku.matches("^[A-Z]+$")
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)
@@ -82,7 +81,6 @@ system S {
         sku: string
         placedAt: datetime
       }
-      repository Orders for Order { }
       workflow Pay {
         create(total: Cost) {
           let o = Order.create(sku: "x", placedAt: now())

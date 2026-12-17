@@ -18,7 +18,6 @@ system S {
   subdomain M {
     context C with scaffoldHandlers {
       aggregate Counter with crudish { label: string }
-      repository Counters for Counter { }
     }
   }
   api A with scaffoldApi(of: M)

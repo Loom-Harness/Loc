@@ -35,7 +35,6 @@ const MASKED = `system S {
         }
         operation rename(name: string) { name := name }
       }
-      repository Employees for Employee
       policy { read Employee requires currentUser.role == "hr" }
     }
   }

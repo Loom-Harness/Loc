@@ -12,15 +12,14 @@ system BypassShop {
         label: string
         filter this.label != ""
       }
-      repository Deeps for Deep
       criterion AllDeep of Deep = this.label != "y"
       criterion JustCap of Deep = this.label != "z"
       criterion DeepsScoped of Deep = this.label != "x"
       workflow Probe {
         create(x: int) {
-          if let a = Deeps.find(AllDeep()) ignoring * { }
-          if let b = Deeps.find(JustCap()) ignoring owned { }
-          if let c = Deeps.find(DeepsScoped()) { }
+          if let a = Deep.find(AllDeep()) ignoring * { }
+          if let b = Deep.find(JustCap()) ignoring owned { }
+          if let c = Deep.find(DeepsScoped()) { }
         }
       }
     }

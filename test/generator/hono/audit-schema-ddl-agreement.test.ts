@@ -45,7 +45,6 @@ system Acme {
         }
         destroy { }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

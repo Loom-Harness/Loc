@@ -27,8 +27,6 @@ system ShopArity {
         number: string
         amount: int
       }
-      repository Orders for Order
-      repository Invoices for Invoice
     }
   }
   api ShopApi with scaffoldApi(of: Sales)

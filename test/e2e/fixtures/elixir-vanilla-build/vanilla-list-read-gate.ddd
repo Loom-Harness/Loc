@@ -31,7 +31,6 @@ system Sales {
         total: money
         derived display: string = code
       }
-      repository Orders for Order {}
       // The read gate lands on the enrichment-injected paged `find all` — the
       // list the scaffolded LiveView calls (`list_orders/4`).
       policy { read Order requires currentUser.role == "clerk" }

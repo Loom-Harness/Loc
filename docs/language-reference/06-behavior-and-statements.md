@@ -911,9 +911,8 @@ context Sales {
     }
     operation touch() { code := "t" }
   }
-  repository Orders for Order
   commandHandler Close(orderId: Order id) {
-    let o = Orders.find(orderId)
+    let o = Order.find(orderId)
     match o {
       Order x => { x.touch() }
       else    => { notFound }
@@ -1105,9 +1104,8 @@ context Accounts {
     name: string
     operation rename(label: string) { name := label }
   }
-  repository Wallets for Wallet { }
   commandHandler RenameWallet(walletId: Wallet id, name: string): Wallet {
-    let w = Wallets.get(walletId)
+    let w = Wallet.get(walletId)
     w.rename(name)
     return w
   }
@@ -1343,7 +1341,6 @@ system Shop {
         }
         destroy() { }
       }
-      repository Orders for Order { }
 
       domainService Pricing {
         operation withTax(base: int): int { return base + base.divTrunc(5) }
@@ -1352,18 +1349,18 @@ system Shop {
       workflow checkout transactional {
         orderId: Order id
         create(target: Order id) by target {
-          let o = Orders.get(target)
+          let o = Order.get(target)
           o.place()
         }
       }
 
       commandHandler PlaceExistingOrder(orderId: Order id): Order {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         o.place()
         return o
       }
       queryHandler GetOrder(orderId: Order id): Order {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o
       }
     }

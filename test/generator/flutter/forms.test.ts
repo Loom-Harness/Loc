@@ -40,7 +40,6 @@ system FormsDemo {
         cost: Cost
         operation discount(percent: int) { }
       }
-      repository Products for Product { }
     }
   }
   api ShopApi with scaffoldApi(of: S)

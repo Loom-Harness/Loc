@@ -16,8 +16,6 @@ system Club {
           members -= t
         }
       }
-      repository Teams for Team { }
-      repository Tags for Tag { }
     }
   }
   api ClubApi with scaffoldApi(of: Core)

@@ -31,7 +31,6 @@ system FileStore {
         title: string
         doc: File?
       }
-      repository Attachments for Attachment { }
       criterion ByTitle(title: string) of Attachment = this.title == title
     }
   }

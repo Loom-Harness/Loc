@@ -18,7 +18,6 @@ system IfLetPlacement {
           if let c = code { code := c }
         }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

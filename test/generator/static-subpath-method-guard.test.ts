@@ -68,7 +68,6 @@ const CTX = `
       email: string
       name: string
     }
-    repository Customers for Customer
     criterion ByEmail(email: string) of Customer = this.email == email
   }
 `;

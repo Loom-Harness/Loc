@@ -32,13 +32,11 @@ system BclCollision {
         done: bool
         invariant title.length > 0
       }
-      repository Tasks for Task { }
 
       aggregate Queue with crudish {
         label: string
         depth: int
       }
-      repository Queues for Queue { }
     }
   }
 

@@ -25,7 +25,6 @@ system Gatekeeper {
           status := "approved"
         }
       }
-      repository Jobs for Job
       // Every read of Job is intentionally public (denyByDefault).
       policy { read Job requires true }
     }

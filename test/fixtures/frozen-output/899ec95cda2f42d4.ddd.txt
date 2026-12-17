@@ -24,7 +24,6 @@ system DecimalCallReductions {
 
         function boosted(a: Attribute): decimal = a.weight * 2
       }
-      repository Providers for Provider { }
 
       domainService Scoring {
         operation weightOf(a: Attribute): decimal {
@@ -52,7 +51,7 @@ system DecimalCallReductions {
 
       workflow scoreProvider {
         create(provider: Provider id): ScoreCard id {
-          let p = Providers.get(provider)
+          let p = Provider.get(provider)
           let card = ScoreCard.create(provider: provider, label: p.name, total: Scoring.total(p), mean: Scoring.mean(p), boosted: Scoring.boostedTotal(p))
           return card.id
         }

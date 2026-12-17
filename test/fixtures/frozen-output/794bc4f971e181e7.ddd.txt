@@ -27,7 +27,6 @@ system ManagedSeeds {
         seenAt: datetime internal
         create(title: string) { }
       }
-      repository Tickets for Ticket { }
     }
   }
   api DeskApi with scaffoldApi(of: Work)

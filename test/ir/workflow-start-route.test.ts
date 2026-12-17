@@ -18,7 +18,6 @@ system S {
   subdomain Core {
     context C with scaffoldHandlers {
       aggregate Item { label: string  create(label: string) { label := label } }
-      repository Items for Item {}
       workflow Relabel { item: Item id  ${create} }
     }
   }

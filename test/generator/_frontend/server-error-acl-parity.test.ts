@@ -63,7 +63,6 @@ const DOMAIN = `
         estimate: int?
         invariant estimateNonNegative: estimate == null || estimate >= 0
       }
-      repository Tickets for Ticket { }
     }
   }
   api WorkApi with scaffoldApi(of: Work)`;

@@ -22,7 +22,6 @@ system Crud {
         derived display: string = name
       }
 
-      repository Projects for Project { }
 
       enum Priority { Low, High }
 
@@ -47,7 +46,6 @@ system Crud {
         sort: [title asc]
       }
 
-      repository Tasks for Task { }
     }
   }
 

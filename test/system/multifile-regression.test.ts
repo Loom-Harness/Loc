@@ -74,7 +74,6 @@ describe("multi-file regression — byte-identical with the single-file baseline
                 price: Cost
                 create(sku: string, price: Cost) { sku := sku  price := price }
               }
-              repository Products for Product { }
             }
           }
           storage pg { type: postgres }

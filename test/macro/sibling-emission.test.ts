@@ -90,8 +90,8 @@ describe("macro sibling emission", () => {
     expect(errors).toEqual([]);
     const ctx = contextOf(model, "C");
     const names = ctx.members.map((m) => (m as { name?: string }).name);
-    expect(names).toEqual(["Doc", "DocKind", "DocNote"]);
-    expect(isEnumDecl(ctx.members[1])).toBe(true);
+    expect(names).toEqual(["Doc", "Docs", "DocKind", "DocNote", "DocNotes"]);
+    expect(isEnumDecl(ctx.members[2])).toBe(true);
     const doc = ctx.members[0] as Aggregate;
     expect(tagsOf(doc)).toContain(NOTE);
   });

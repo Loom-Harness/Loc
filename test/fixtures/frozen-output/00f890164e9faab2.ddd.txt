@@ -38,7 +38,6 @@ system Sharing {
         // THE POLICY POSITION — products follow their category's shares.
         filter exists CategoryShare as s where s.category == this.category && s.grantee == currentUser.id
       }
-      repository Products for Product
 
       // THE IN-APP POSITIONS — a `requires` gate and an operation `when` are
       // evaluated by the handler before any query runs, so their `exists` is a
@@ -68,7 +67,6 @@ system Sharing {
           requires exists Seal as z where z.category == this.category
         }
       }
-      repository Racks for Rack
       aggregate Seal with crudish {
         category: Category id
       }
@@ -79,7 +77,7 @@ system Sharing {
       // whoever asks.  (It reads `Product`, so the row filter above ANDs in.)
       criterion SharedWith(g: guid) of Product = exists CategoryShare as s where s.category == this.category && s.grantee == g
       queryHandler ListSharedWith(g: guid): Product[] {
-        let r = Products.all(SharedWith(g))
+        let r = Product.all(SharedWith(g))
         return r
       }
     }

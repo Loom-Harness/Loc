@@ -38,11 +38,9 @@ const TENANCY_SRC = `
       context Invoicing with scaffoldHandlers {
         aggregate Invoice with tenantOwned { number: string }
         aggregate Plan crossTenant { code: string }
-        repository Invoices for Invoice { }
       }
       context Accounts with scaffoldHandlers {
         aggregate Organization { name: string }
-        repository Organizations for Organization { }
       }
     }
   }
@@ -95,7 +93,6 @@ describe("registry self-scope filter (enrichment derivation)", () => {
         subdomain Core {
           context Accounts {
             aggregate Organization { name: string }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -115,7 +112,6 @@ describe("registry self-scope filter (enrichment derivation)", () => {
               active: bool
               filter this.active
             }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -247,7 +243,6 @@ describe("registry filter trips the principal-filter auth gate", () => {
         subdomain Billing {
           context Accounts with scaffoldHandlers {
             aggregate Organization { name: string }
-            repository Organizations for Organization { }
           }
         }
         api BillingApi with scaffoldApi(of: Billing)

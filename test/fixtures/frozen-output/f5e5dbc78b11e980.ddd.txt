@@ -2,9 +2,7 @@
 system Shop {
   subdomain Sales { context Ordering with scaffoldHandlers {
     aggregate Order { code: string  qty: int }
-    repository Orders for Order { }
     aggregate Customer { name: string }
-    repository Customers for Customer { }
     valueObject Address { street: string  city: string }
     test "an address holds its city" {
       let a = Address { street: "Main", city: "Oslo" }

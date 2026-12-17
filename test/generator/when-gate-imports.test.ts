@@ -32,7 +32,6 @@ system WhenImports {
           owner := "locked"
         }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: Sales)

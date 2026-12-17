@@ -35,12 +35,6 @@ system Fleets {
       aggregate Account with tenantOwned, crudish { label: string }
       aggregate Entry with tenantOwned, crudish { label: string }
       aggregate Secret with crudish { code: string }
-      repository Cars for Car { }
-      repository Trucks for Truck { }
-      repository Orgs for Org { }
-      repository Accounts for Account { }
-      repository Entries for Entry { }
-      repository Secrets for Secret { }
       policy {
         allow local on Account
         deny on Secret
@@ -221,10 +215,6 @@ system Poly {
       abstract aggregate Party inheritanceUsing: ownTable { name: string }
       aggregate Person extends Party { age: int  filter this.age > 0 }
       aggregate Company extends Party { size: int }
-      repository Cars for Car { }
-      repository Trucks for Truck { }
-      repository People for Person { }
-      repository Companies for Company { }
     }
   }
   storage primary { type: postgres }

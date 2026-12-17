@@ -64,17 +64,16 @@ const HAND = `
         }
       }
       event MemberUserErased crossTenant { erasure: MemberErasure id  user: string }
-      repository Members for Member { }
       criterion MemberOfUser(u: string) of Member = user == u
       criterion ActiveMemberOfUser(u: string) of Member = user == u && status == MemberStatus.active
       queryHandler ListMyMembers(): Member[] {
-        let r = Members.all(ActiveMemberOfUser(currentUser.id)) ignoring tenantOwned
+        let r = Member.all(ActiveMemberOfUser(currentUser.id)) ignoring tenantOwned
         return r
       }
       workflow MemberEraseEverywhere {
         erasure: MemberErasure id
         create(e: MemberUserErased) by e.erasure {
-          let rows = Members.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
+          let rows = Member.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
           for m in rows {
             with organizationContext.org = m.tenantId { m.erase() }
           }
@@ -119,7 +118,10 @@ describe("`with tenantMembership` macro", () => {
       // The host's members are the same set; `tenantOwned` splices its own
       // (tenantId, its stamp and filter) ahead of the macro's, where a hand-written
       // body would hold them after.
-      const norm = (t: string): string => (key === "Aggregate Member" ? sorted(t) : t);
+      // A hand-written read prints as authored (`Member.all`); the macro builds the
+      // repository spelling directly (`Members.all`) — the same read.
+      const spelled = (t: string): string => t.replaceAll("Members.all(", "Member.all(");
+      const norm = (t: string): string => spelled(key === "Aggregate Member" ? sorted(t) : t);
       expect(norm(got), key).toEqual(norm(text));
     }
   });

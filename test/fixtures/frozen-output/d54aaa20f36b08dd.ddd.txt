@@ -14,7 +14,6 @@ system L {
           emit Adjusted { sku: sku, delta: delta }
         }
       }
-      repository Items for Item { }
     }
   }
   api A with scaffoldApi(of: Core)

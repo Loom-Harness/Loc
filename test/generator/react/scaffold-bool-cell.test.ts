@@ -22,7 +22,6 @@ system Acme {
         handle: string
         onCall: bool
       }
-      repository Engineers for Engineer { }
     }
   }
   api PeopleApi with scaffoldApi(of: People)

@@ -380,7 +380,6 @@ const phoenixSystem = (t: Target, body: string, state: string): string => `
     subdomain Catalog {
       context Cat with scaffoldHandlers {
         aggregate Product { name: string }
-        repository Products for Product { }
       }
     }
     storage db { type: postgres }
@@ -408,7 +407,6 @@ const system = (t: Target, body: string, state: string): string => `
     subdomain Catalog {
       context Cat with scaffoldHandlers {
         aggregate Product { name: string }
-        repository Products for Product { }
       }
     }
     storage db { type: postgres }

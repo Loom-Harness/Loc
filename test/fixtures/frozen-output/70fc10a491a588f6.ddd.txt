@@ -11,8 +11,6 @@
           tags: Tag id[]
           names: string[]
         }
-        repository Tags for Tag { }
-        repository Posts for Post { }
       }
     }
     api PostsApi with scaffoldApi(of: Content)

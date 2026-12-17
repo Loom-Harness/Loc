@@ -66,12 +66,11 @@ system InheritanceReadRestrictions {
         payloadKg: int = 0
       }
 
-      repository Cars for Car { }
       // No clause: every conjunct (kind, seats, not-deleted, tenant).
       criterion ByPlate(p: string) of Car = this.plate == p
       // Drops ONLY the not-deleted conjunct.
       queryHandler GetCarByPlateAll(p: string): Car {
-        if let x = Cars.find(ByPlate(p)) ignoring softDeletable {
+        if let x = Car.find(ByPlate(p)) ignoring softDeletable {
           return x
         } else {
           notFound "not_found"
@@ -80,13 +79,12 @@ system InheritanceReadRestrictions {
       // Drops ONLY the tenant conjunct.  Deliberate for this fixture: it is
       // the one surface where tenant `globex` must SEE acme's row.
       queryHandler GetCarByPlateAnyTenant(p: string): Car {
-        if let x = Cars.find(ByPlate(p)) ignoring tenantOwned {
+        if let x = Car.find(ByPlate(p)) ignoring tenantOwned {
           return x
         } else {
           notFound "not_found"
         }
       }
-      repository Trucks for Truck { }
 
       // ── TPC: one table per concrete, per-concrete ids ─────────────────────
       abstract aggregate Crew inheritanceUsing: ownTable with tenantOwned {
@@ -102,16 +100,14 @@ system InheritanceReadRestrictions {
       aggregate Dispatcher extends Crew inheritanceUsing: ownTable with tenantOwned, crudish {
         desk: int = 0
       }
-      repository Drivers for Driver { }
       criterion ByName(n: string) of Driver = this.name == n
       queryHandler GetDriverByNameAll(n: string): Driver {
-        if let x = Drivers.find(ByName(n)) ignoring softDeletable {
+        if let x = Driver.find(ByName(n)) ignoring softDeletable {
           return x
         } else {
           notFound "not_found"
         }
       }
-      repository Dispatchers for Dispatcher { }
     }
 
     // The tenant registry only has to exist for `tenancy … of Organization`;

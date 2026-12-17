@@ -38,7 +38,6 @@ system PS {
         code: string
         createdByRole: string
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

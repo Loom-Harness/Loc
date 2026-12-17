@@ -10,7 +10,6 @@ system Shop {
         count: int
         reading: Reading
       }
-      repository Samples for Sample { }
       projection PriceStats {
         avgPrice: decimal
         orders: int

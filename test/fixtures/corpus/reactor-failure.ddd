@@ -20,13 +20,11 @@ system ReactorFailure {
           emit TicketResolved { ticket: id, email: email }
         }
       }
-      repository Tickets for Ticket { }
 
       aggregate Survey with crudish {
         ticket: Ticket id
         email: string
       }
-      repository Surveys for Survey { }
 
       channel DeskEvents {
         carries: TicketResolved

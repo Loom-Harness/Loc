@@ -103,7 +103,6 @@ function source(site: Site, type: string): string {
     aggregate X with crudish { n: int
       ${put(site.agg)}
     }
-    repository Xs for X { }
   } }
   ${put(site.sys)}
 }`;

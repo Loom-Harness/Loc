@@ -36,24 +36,21 @@ system Shop {
       }
       aggregate Customer { name: string }
       aggregate Tag { label: string }
-      repository Orders for Order { }
       criterion OrdersByCode(code: string) of Order = this.code == code
       queryHandler ListByCode(code: string): Order paged {
-        let r = Orders.all(OrdersByCode(code))
+        let r = Order.all(OrdersByCode(code))
         return r
       }
       criterion OrdersConfirmed of Order = this.status == confirmed
       queryHandler ListConfirmed(): Order paged {
-        let r = Orders.all(OrdersConfirmed())
+        let r = Order.all(OrdersConfirmed())
         return r
       }
       criterion OrdersInCity(city: string) of Order = this.shipTo.city == city
       queryHandler ListInCity(city: string): Order paged {
-        let r = Orders.all(OrdersInCity(city))
+        let r = Order.all(OrdersInCity(city))
         return r
       }
-      repository Customers for Customer { }
-      repository Tags for Tag { }
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)
@@ -107,7 +104,6 @@ describe("java validator — single-containment gate (S4)", () => {
               contains profile: Profile
               entity Profile { bio: string }
             }
-            repository People for Person { }
           }
         }
         api PeopleApi with scaffoldApi(of: Core)

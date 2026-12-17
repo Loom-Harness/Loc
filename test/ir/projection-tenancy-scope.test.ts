@@ -38,8 +38,6 @@ system R {
         owner: string
         operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
       }
-      repository Accts for Acct { }
-      repository Orgs for Org { }
       channel Ev { carries: Paid }
       projection Totals keyed by acct {
         acct: Acct id
@@ -70,7 +68,6 @@ system F3 {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order with tenantOwned, softDeletable, crudish { code: string  total: int }
-      repository Orders for Order { }
     }
     context Reports with scaffoldHandlers {
       projection Volume {

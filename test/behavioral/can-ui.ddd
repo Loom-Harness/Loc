@@ -21,7 +21,6 @@ system CanUiSystem {
           owner := to
         }
       }
-      repository Tickets for Ticket { }
     }
   }
 

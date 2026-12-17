@@ -67,7 +67,6 @@ system Helpdesk {
           open := true
         }
       }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }

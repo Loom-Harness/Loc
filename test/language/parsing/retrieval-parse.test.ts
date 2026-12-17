@@ -13,7 +13,6 @@ describe("parsing — retrieval declaration", () => {
     const { model, errors } = await parseString(`
       context Sales {
         aggregate Customer { active: bool  region: string  name: string }
-        repository Customers for Customer { }
 
         criterion ActiveCustomer of Customer = active
         criterion InRegion(region: string) of Customer = region == region
@@ -42,7 +41,6 @@ describe("parsing — retrieval declaration", () => {
     const { model, errors } = await parseString(`
       context Sales {
         aggregate Order { total: decimal  createdAt: string }
-        repository Orders for Order { }
 
         criterion HighValue of Order = total > 1000
 
@@ -74,7 +72,6 @@ describe("parsing — retrieval declaration", () => {
           desc: bool
           retrieval: string
         }
-        repository Things for Thing { }
       }
     `);
     expect(errors).toEqual([]);

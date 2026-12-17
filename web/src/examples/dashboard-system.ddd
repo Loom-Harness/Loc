@@ -60,8 +60,6 @@ system DashboardShop {
                 }
             }
 
-            repository Customers for Customer { }
-            repository Orders for Order { }
 
             criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
 

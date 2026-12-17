@@ -22,7 +22,6 @@ const BARE = `context Sales {
 const CHOOSE = `system Shop {
   context Orders {
     aggregate Order { name: string }
-    repository Orders for Order { }
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }

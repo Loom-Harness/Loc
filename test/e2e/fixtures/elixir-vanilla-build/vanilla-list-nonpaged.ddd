@@ -29,7 +29,6 @@ system Sales {
       }
       // `shape: document`: the `all` is NOT paged — the whole point of this
       // fixture.
-      repository Orders for Order
     }
   }
 

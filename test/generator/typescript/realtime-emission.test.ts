@@ -85,13 +85,11 @@ system TenantRealtime {
   subdomain Core {
   context Fulfillment with scaffoldHandlers {
     aggregate Order with tenantOwned, crudish { status: string }
-    repository Orders for Order { }
     aggregate Plan crossTenant with crudish { code: string }
-    repository Plans for Plan { }
     aggregate Organization with crudish { name: string }
 
     event OrderPlaced { order: Order id, at: datetime }
-    event PlanPublished { plan: Plan id, at: datetime }
+    event PlanPublished crossTenant { plan: Plan id, at: datetime }
 
     channel Lifecycle {
       carries: [OrderPlaced, PlanPublished]
@@ -173,13 +171,11 @@ system RealtimeShop {
       customerId: string  status: string  total: int
       derived display: string = customerId
     }
-    repository Orders for Order { }
     aggregate Shipment {
       orderRef: Order id
       status: string
       operation markTracked() { status := "Tracked" }
     }
-    repository Shipments for Shipment { }
 
     event OrderPlaced { order: Order id, at: datetime }
     event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
@@ -197,7 +193,7 @@ system RealtimeShop {
         emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
       }
       on(s: ShipmentRequested) by s.order {
-        let ship = Shipments.get(s.shipment)
+        let ship = Shipment.get(s.shipment)
         ship.markTracked()
       }
     }
@@ -340,7 +336,6 @@ system Clin {
     notes: string
     operation note(text: string) { notes := text  emit VisitNoted { visit: id, notes: text, ref: text } }
   }
-  repository Visits for Visit { }
   event VisitNoted { visit: Visit id  notes: string sensitive(phi)  ref: string mask unless currentUser.role == "doctor" }
   channel Live { carries: VisitNoted  delivery: broadcast  retention: ephemeral }
   }

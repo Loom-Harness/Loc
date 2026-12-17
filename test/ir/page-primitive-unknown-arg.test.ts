@@ -33,7 +33,6 @@ system Demo {
         name: string
         operation archive() { }
       }
-      repository Customers for Customer { }
     }
   }
   api A with scaffoldApi(of: S)

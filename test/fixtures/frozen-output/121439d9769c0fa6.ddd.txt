@@ -70,8 +70,6 @@ system HeexShowcase {
         derived display: string = code
       }
 
-      repository Customers for Customer { }
-      repository Orders for Order { }
 
       projection OrdersByStage {
         stage: string

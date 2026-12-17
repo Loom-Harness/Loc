@@ -20,7 +20,6 @@ system Shop {
         tags: string[]
         lines: LineItem[]
       }
-      repository Orders for Order { }
       workflow placeOrder transactional {
         create(customer: string, lines: LineItem[]) {
           let n = customer

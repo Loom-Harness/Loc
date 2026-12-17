@@ -10,8 +10,6 @@ system RC3 {
           precondition !(this.party.contains(pokemon))
         }
       }
-      repository Trainers for Trainer {}
-      repository Pokemons for Pokemon {}
     }
   }
   api RApi with scaffoldApi(of: Roster)

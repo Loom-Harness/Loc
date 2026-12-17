@@ -96,7 +96,6 @@ system MoneyNullable {
           expect(free.hasFee).toBe(true)
         }
       }
-      repository Invoices for Invoice { }
 
       aggregate Quote {
         fee: money?
@@ -150,7 +149,6 @@ system MoneyNullable {
           expect(empty.feeOverFive).toBe(true)
         }
       }
-      repository Quotes for Quote { }
 
       aggregate Ledger shape: document {
         balance: money
@@ -175,13 +173,12 @@ system MoneyNullable {
           limit := x
         }
       }
-      repository Ledgers for Ledger { }
       // An in-memory document find over money.
       criterion LedgersOver(min: money) of Ledger = this.balance > min
       // PAGED: a non-relational repository serves a criterion read through the
       // synthesised paged find; an unpaged `run` has no repository method there.
       queryHandler ListLedgersOver(min: money): Ledger paged {
-        let r = Ledgers.all(LedgersOver(min))
+        let r = Ledger.all(LedgersOver(min))
         return r
       }
     }

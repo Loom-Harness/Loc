@@ -49,7 +49,6 @@ system ProjectionVoRow {
         }
       }
 
-      repository Orders for Order { }
 
       event OrderPlaced { orderRef: Order id, stamp: Stamp, audit: Audit }
 

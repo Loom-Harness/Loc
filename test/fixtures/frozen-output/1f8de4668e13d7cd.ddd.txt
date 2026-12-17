@@ -2,7 +2,7 @@
 system Shop {
   subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order { customerId: string }
-    repository Orders for Order { } } }
+    } }
   api ShopApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

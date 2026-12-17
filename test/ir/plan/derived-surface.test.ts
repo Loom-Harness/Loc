@@ -16,13 +16,11 @@ system Shop {
   subdomain Sales {
     context Ordering with scaffoldHandlers {
       aggregate Order with crudish { code: string }
-      repository Orders for Order { }
     }
   }
   subdomain Fulfilment {
     context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish { carrier: string }
-      repository Shipments for Shipment { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

@@ -7,16 +7,15 @@ system Shop {
         status: string
         operation cancel() { status := "cancelled" }
       }
-      repository Orders for Order { }
       commandHandler RequestCancellation(orderId: Order id): Order id {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         o.cancel()
         return o.id
       }
       workflow cancelTwice transactional {
         create(src: Order id) {
-          let a = Orders.get(src)
-          let b = Orders.get(src)
+          let a = Order.get(src)
+          let b = Order.get(src)
           a.cancel()
           b.cancel()
         }

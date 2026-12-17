@@ -23,7 +23,6 @@ system S {
   subdomain Banking {
     context Accounts with scaffoldHandlers {
       aggregate Account { holder: string  balance: int }
-      repository AccountsRepo for Account { }
       criterion Rich of Account = balance > 1000
       criterion Above(n: int) of Account = balance > n
       ${extra}
@@ -59,7 +58,7 @@ function repoReadCall(body: StmtIR[]): CallOf<"repo-read"> {
 
 describe("B10 — domain-service criterion read carries the criterion", () => {
   it("lowers findAll(<Criterion>) to a repo-read marked synthCriterion + retrievalName", async () => {
-    const m = await enriched(`operation richOnes(): Account[] { return AccountsRepo.all(Rich) }`);
+    const m = await enriched(`operation richOnes(): Account[] { return Account.all(Rich) }`);
     const call = repoReadCall(opBody(m));
     expectCallKind(call, "repo-read");
     expect(call.repoRead?.op).toBe("select-many");
@@ -69,7 +68,7 @@ describe("B10 — domain-service criterion read carries the criterion", () => {
   });
 
   it("materialises the synthetic retrieval from a domain-service body (not just workflows)", async () => {
-    const m = await enriched(`operation richOnes(): Account[] { return AccountsRepo.all(Rich) }`);
+    const m = await enriched(`operation richOnes(): Account[] { return Account.all(Rich) }`);
     const ret = allContexts(m)[0]!.retrievals.find((r) => r.name === "findAllByRich");
     expect(ret, "findAllByRich retrieval materialised").toBeDefined();
     expect(ret?.targetType).toEqual({ kind: "entity", name: "Account", declKind: "aggregate" });
@@ -78,7 +77,7 @@ describe("B10 — domain-service criterion read carries the criterion", () => {
 
   it("carries a parameterised criterion's args through the read", async () => {
     const m = await enriched(
-      `operation richerThan(n: int): Account[] { return AccountsRepo.all(Above(n)) }`,
+      `operation richerThan(n: int): Account[] { return Account.all(Above(n)) }`,
     );
     const call = repoReadCall(opBody(m));
     expect(call.repoRead?.retrievalName).toBe("findAllByAbove");
@@ -89,7 +88,7 @@ describe("B10 — domain-service criterion read carries the criterion", () => {
 
   it("lowers Repo.run(<Retrieval>) to a repo-read against the named retrieval", async () => {
     const m = await enriched(
-      `operation recent(): Account[] { return AccountsRepo.all(Recent) }`,
+      `operation recent(): Account[] { return Account.all(Recent) }`,
       `retrieval Recent of Account = Rich`,
     );
     const call = repoReadCall(opBody(m));
@@ -99,7 +98,7 @@ describe("B10 — domain-service criterion read carries the criterion", () => {
 
   it("emits a Hono service that calls the retrieval method (criterion applied, not dropped)", async () => {
     const files = await generateSystemFiles(
-      SYS(`operation richOnes(): Account[] { return AccountsRepo.all(Rich) }`),
+      SYS(`operation richOnes(): Account[] { return Account.all(Rich) }`),
     );
     const services = [...files.entries()].find(([k]) => k.endsWith("accounts/services.ts"))?.[1];
     expect(services, "accounts/services.ts").toBeDefined();

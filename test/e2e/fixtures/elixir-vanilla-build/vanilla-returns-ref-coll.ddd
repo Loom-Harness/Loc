@@ -36,8 +36,6 @@ system Club {
         }
       }
 
-      repository Teams for Team { }
-      repository Tags for Tag { }
     }
   }
 

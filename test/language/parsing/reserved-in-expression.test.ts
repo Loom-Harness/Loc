@@ -40,7 +40,6 @@ async function errorsOf(src: string): Promise<string> {
 const READS_PARAM = (name: string) => `context C {
   aggregate A { startAt: datetime }
   criterion InWindow(${name}: datetime) of A = startAt >= ${name}
-  repository As for A { }
 }`;
 
 describe("a keyword where a name was legal", () => {
@@ -70,7 +69,6 @@ describe("a keyword where a name was legal", () => {
     const e = await errorsOf(`context C {
       aggregate A { startAt: datetime }
       criterion InWindow(x: datetime) of A = startAt >= match
-      repository As for A { }
     }`);
     expect(e).toContain("'match' is a Loom keyword, so it cannot be used as a name here");
     expect(e).not.toContain("cannot be READ as a name");
@@ -82,7 +80,6 @@ describe("a keyword where a name was legal", () => {
     // a resource's `kind:`, so this stays exactly as it was.
     const e = await errorsOf(`system S { subdomain M { context C {
       aggregate A { n: string  derived display: string = n }
-      repository As for A { }
     } }
     storage p { type: postgres }  resource r { for: C, kind: stat, use: p }
     deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none } }`);
@@ -101,7 +98,6 @@ describe("a keyword where a name was legal", () => {
     // closed set of resource kinds.
     const e = await errorsOf(`system S { subdomain M { context C {
       aggregate A { n: string  derived display: string = n }
-      repository As for A { }
     } }
     storage p { type: postgres }  resource r { for: C, kind: aggregate, use: p }
     deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none } }`);
@@ -118,7 +114,6 @@ describe("a keyword where a name was legal", () => {
     const e = await errorsOf(`context C {
       aggregate A { n: string }
       criterion Bad(x: int) of A = n == ?
-      repository As for A { }
     }`);
     expect(e).toContain("Unexpected '?'");
     expect(e).not.toContain("is a Loom keyword");

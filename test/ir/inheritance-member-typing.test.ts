@@ -60,7 +60,6 @@ const src = (body: string) => `
         aggregate Car extends Vehicle {
           doors: int
         }
-        repository Cars for Car { }
       }
     }
   }
@@ -93,7 +92,6 @@ describe("a subtype's `this.<baseField>` carries the base's declared type", () =
             criterion Probe of Car = this.tag > 1
             abstract aggregate Vehicle { tag: string }
             aggregate Car extends Vehicle { tag: int }
-            repository Cars for Car { }
           }
         }
       }
@@ -113,7 +111,6 @@ describe("a subtype's `this.<baseField>` carries the base's declared type", () =
             abstract aggregate Vehicle { retired: bool }
             abstract aggregate Car extends Vehicle { doors: int }
             aggregate Sedan extends Car { trimLevel: string }
-            repository Sedans for Sedan { }
           }
         }
       }

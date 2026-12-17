@@ -27,7 +27,6 @@ system PartValueCollectionDocument {
           expect(s.rules.first().conditions.count).toBe(2)
         }
       }
-      repository RuleSets for RuleSet { }
     }
   }
 

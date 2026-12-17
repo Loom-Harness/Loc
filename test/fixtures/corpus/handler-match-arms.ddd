@@ -13,7 +13,6 @@ system HandlerMatchArms {
         code: string
         create(code: string) { code := code }
       }
-      repository Items for Item { }
       commandHandler CheckStock(cmd: CheckStockCommand): int or OutOfStock {
         return match {
           cmd.wanted > 3 => OutOfStock { code: cmd.code },

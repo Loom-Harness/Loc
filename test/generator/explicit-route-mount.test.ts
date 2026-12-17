@@ -48,7 +48,6 @@ system Echoes {
         status: string
         operation cancel() { status := "cancelled" }
       }
-      repository Orders for Order { }
       commandHandler Echo(text: string): string { return text }
     }
   }
@@ -82,7 +81,6 @@ system Shop {
         operation cancel() when status == "new" { status := "cancelled" }
         destroy { }
       }
-      repository Orders for Order
     }
   }
   api SalesApi with scaffoldApi(of: Sales) {
@@ -300,7 +298,6 @@ system ExternHandlerSys {
         customerId: string
         status: string
       }
-      repository Orders for Order { }
       commandHandler PlaceOrder(customerId: string): Order id extern;
       queryHandler   GetQuote(sku: string): string extern;
     }

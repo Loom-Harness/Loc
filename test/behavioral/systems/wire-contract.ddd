@@ -69,7 +69,6 @@ system WireContract {
         }
       }
 
-      repository Listings for Listing { }
       criterion BySku(sku: string) of Listing = this.sku == sku
     }
   }

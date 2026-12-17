@@ -20,7 +20,6 @@ system Probe {
         }
       }
       criterion XItem of Item = this.name.startsWith("q")
-      repository Items for Item
     }
   }
   api SalesApi with scaffoldApi(of: Shop)

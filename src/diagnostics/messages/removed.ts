@@ -13,8 +13,16 @@ export const messages = {
   "loom.removed-as-tenant": () =>
     "`as tenant o { … }` is spelled `with organizationContext.org = o.tenantId { … }` " +
     "(`o.id` for a registry row).",
+  "loom.removed-resource-kind": (p: { kind: unknown }) =>
+    `\`kind: ${p.kind}\` is not a resource kind: no backend realizes it. Drop the resource, or bind the context's data with \`kind: state\` (relational) or \`kind: eventLog\`.`,
+  "loom.removed-resource-knob": (p: { knob: unknown }) =>
+    p.knob === "ttl"
+      ? "`ttl` takes a duration with a unit (`ttl: 60s`, `5m`, `1h`, `1d`), not a bare number."
+      : `\`${p.knob}\` is not a resource knob: it configured the dropped \`snapshot\` kind. Remove it.`,
   "loom.removed-union-bar": () =>
     "A union of payloads is spelled with `or`: write `payload Result = Ok or Failed`, not `Ok | Failed`.",
+  "loom.removed-repository": (p: { name: string }) =>
+    `There is no \`repository\` declaration: an aggregate is read through its own name. Delete \`repository ${p.name} for …\` and write \`Order.get(id)\`, \`Order.all()\`, \`Order.getBy(code: c)\`.`,
   "loom.removed-valueobject": () => "`valueobject` is spelled `valueObject` (capital O).",
   "loom.removed-backfill-equals": () =>
     "A migration backfill is assigned with `:=`: write `Order.status := <expr>`, not `Order.status = <expr>`.",

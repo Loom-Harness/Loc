@@ -10,7 +10,6 @@ system PyFullstack {
         name: string
         derived display: string = name
       }
-      repository Orders for Order { }
     }
   }
 

@@ -39,7 +39,6 @@ system OccDemo {
         title: string
         body: string
       }
-      repository Docs for Doc { }
     }
   }
 ${backend}
@@ -175,7 +174,6 @@ system OccDemo {
         title: string
         body: string
       }
-      repository Docs for Doc { }
     }
   }
 ${backend}

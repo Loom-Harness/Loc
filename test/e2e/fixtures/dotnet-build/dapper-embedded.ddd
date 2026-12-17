@@ -33,7 +33,6 @@ system DapperEmbedded {
         }
       }
 
-      repository Carts for Cart { }
       criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
     }
   }

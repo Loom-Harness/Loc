@@ -15,8 +15,6 @@ describe("parsing — domainService declaration", () => {
         error CouponExpired { code: string }
         aggregate Customer { tier: string }
         aggregate Cart { subtotal: money }
-        repository Customers for Customer { }
-        repository Carts for Cart { }
 
         domainService Pricing {
           operation quote(cart: Cart, customer: Customer): money {
@@ -50,7 +48,6 @@ describe("parsing — domainService declaration", () => {
       context Sales {
         valueObject Config { service: string }
         aggregate Cart { subtotal: money }
-        repository Carts for Cart { }
         domainService Pricing {
           operation quote(cart: Cart): money or string { return cart.subtotal }
         }
@@ -73,8 +70,6 @@ describe("parsing — domainService declaration", () => {
         aggregate Order {
           customer: Customer id
         }
-        repository Customers for Customer { }
-        repository Orders for Order { }
 
         domainService Reporting {
           operation describe(order: Order, customer: Customer): string {

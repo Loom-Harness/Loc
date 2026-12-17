@@ -15,7 +15,6 @@ system ApiClientFile {
         status: string
         spec: File?
       }
-      repository Orders for Order { }
     }
   }
   subdomain Shipping {
@@ -24,7 +23,6 @@ system ApiClientFile {
         orderCode: string
         status: string
       }
-      repository Shipments for Shipment { }
       workflow fulfil {
         create(orderId: string) {
           let o = orders.getOrderById(orderId)

@@ -40,7 +40,6 @@ system Conduit {
           image := image
         }
       }
-      repository Profiles for Profile { }
 
       aggregate Follow with auditable {
         followee: Profile id
@@ -48,7 +47,6 @@ system Conduit {
         create(followee: Profile id) { }
         destroy { requires createdBy == currentUser.id }
       }
-      repository Follows for Follow { }
 
       // Ownership: `allow write own` composes with the tenant floor and is
       // refused on a non-tenant aggregate, and the context `write X requires`
@@ -79,7 +77,6 @@ system Conduit {
         }
         destroy { requires createdBy == currentUser.id }
       }
-      repository Articles for Article { }
 
       // A tag on an article is its own row: `string[]` membership is not
       // queryable and a `string[]` cannot be grouped, a row can.
@@ -94,7 +91,6 @@ system Conduit {
         }
         destroy { requires createdBy == currentUser.id }
       }
-      repository Taggings for Tagging { }
 
       aggregate Favorite with auditable {
         article: Article id
@@ -102,7 +98,6 @@ system Conduit {
         create(article: Article id) { }
         destroy { requires createdBy == currentUser.id }
       }
-      repository Favorites for Favorite { }
 
       aggregate Comment with auditable {
         article: Article id
@@ -115,7 +110,6 @@ system Conduit {
         }
         destroy { requires createdBy == currentUser.id }
       }
-      repository Comments for Comment { }
 
       // ---- Reads --------------------------------------------------------------
       criterion Tagged(t: string) of Article =

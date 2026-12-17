@@ -58,7 +58,6 @@ system Shop {
         }
       }
 
-      repository Orders for Order { }
     }
   }
 
@@ -97,7 +96,6 @@ system S {
       entity Part { code: string, },
       contains parts: Part[],
     }
-    repository Things for Thing { }
   } }
   deployable api { platform: node, contexts: [C], port: 3000, auth: required, serves: none
 }
@@ -117,7 +115,6 @@ system S {
       a: string, b: int
       c: string, d: int
     }
-    repository Things for Thing { }
   } }
   deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }

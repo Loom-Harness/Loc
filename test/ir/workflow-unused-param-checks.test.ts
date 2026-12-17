@@ -28,7 +28,6 @@ const sys = (members: string) => `
       note: string
       operation retag(r: string) { reference := r }
     }
-    repository Claims for Claim { }
 ${members}
   }}}`;
 
@@ -76,7 +75,7 @@ describe("loom.workflow-param-unused", () => {
     criterion Open of Claim = note == "open"
     workflow file {
       create(reference: string) {
-        if let c = Claims.find(Open) {
+        if let c = Claim.find(Open) {
           c.retag(reference)
         }
       }

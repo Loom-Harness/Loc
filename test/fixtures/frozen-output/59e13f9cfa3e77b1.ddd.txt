@@ -17,7 +17,6 @@
           emit Filed { amount: amount }
         }
           }
-          repository Issues for Issue { }
         }
       }
       api TrackingApi with scaffoldApi(of: Core)

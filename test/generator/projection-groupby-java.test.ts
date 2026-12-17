@@ -31,7 +31,6 @@ const SRC = `system Shop {
         status: OrderStatus
         derived display: string = code
       }
-      repository Orders for Order { }
       criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
       projection SalesByStatus {
         status: OrderStatus

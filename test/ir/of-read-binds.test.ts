@@ -34,13 +34,12 @@ system Demo {
   subdomain S {
     context C with scaffoldHandlers {
       aggregate Customer { name: string  derived display: string = name }
-      repository Customers for Customer { }
       projection CustomerTotals {
         rowCount: int
         from Customer as c
         select rowCount = count()
       }
-      workflow onboard { create(name: string) { let c = Customers.all() } }
+      workflow onboard { create(name: string) { let c = Customer.all() } }
       event Seen { who: Customer id }
       workflow track { customerId: Customer id  create(e: Seen) by e.who { let seen = e.who } }
     }

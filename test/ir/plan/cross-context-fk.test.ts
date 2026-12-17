@@ -12,7 +12,6 @@ system R {
   subdomain Core {
     context Catalog with scaffoldHandlers {
       aggregate Product with crudish { name: string }
-      repository Products for Product { }
     }
     context Ordering with scaffoldHandlers {
       aggregate Order with crudish {
@@ -22,7 +21,6 @@ system R {
         contains lines: Line[]
         entity Line { product: Catalog.Product id }
       }
-      repository Orders for Order { }
     }
   }
   api CoreApi with scaffoldApi(of: Core)

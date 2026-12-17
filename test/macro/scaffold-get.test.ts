@@ -36,8 +36,6 @@ const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", ro
           sku: string
           unique (sku)
         }
-        repository Orders for Order { }
-        repository Items for Item { }
         policy Staff(): bool = true
         criterion ByCode(code: string) of Order = this.code == code
         ${body}
@@ -65,7 +63,7 @@ const HAND = (platform: string): string =>
     `query GetOrderByCodeQuery { code: string }
         queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order {
           requires Staff()
-          if let x = Orders.find(ByCode(query.code)) {
+          if let x = Order.find(ByCode(query.code)) {
             return x
           } else {
             notFound "not_found"
@@ -73,7 +71,7 @@ const HAND = (platform: string): string =>
         }
         query GetItemBySkuQuery { sku: string }
         queryHandler GetItemBySku(query: GetItemBySkuQuery): Item {
-          let x = Items.getBy(sku: query.sku)
+          let x = Item.getBy(sku: query.sku)
           return x
         }`,
     `

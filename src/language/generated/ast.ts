@@ -1157,10 +1157,10 @@ export function isCriterion(item: unknown): item is Criterion {
     return reflection.isInstance(item, Criterion.$type);
 }
 
-export type DataSourceKind = 'api' | 'cache' | 'eventLog' | 'mailer' | 'objectStore' | 'queue' | 'replica' | 'snapshot' | 'state';
+export type DataSourceKind = 'api' | 'cache' | 'eventLog' | 'mailer' | 'objectStore' | 'queue' | 'state';
 
 export function isDataSourceKind(item: unknown): item is DataSourceKind {
-    return item === 'state' || item === 'eventLog' || item === 'snapshot' || item === 'cache' || item === 'replica' || item === 'objectStore' || item === 'queue' || item === 'api' || item === 'mailer';
+    return item === 'state' || item === 'eventLog' || item === 'cache' || item === 'objectStore' || item === 'queue' || item === 'api' || item === 'mailer';
 }
 
 export interface DecLit extends langium.AstNode {
@@ -3299,6 +3299,12 @@ export function isRecordRef(item: unknown): item is RecordRef {
     return reflection.isInstance(item, RecordRef.$type);
 }
 
+export type RemovedDataSourceKind = 'replica' | 'snapshot';
+
+export function isRemovedDataSourceKind(item: unknown): item is RemovedDataSourceKind {
+    return item === 'snapshot' || item === 'replica';
+}
+
 export interface Repository extends langium.AstNode {
     readonly $container: BoundedContext;
     readonly $type: 'Repository';
@@ -3393,18 +3399,20 @@ export interface Resource extends langium.AstNode {
     readonly $type: 'Resource';
     config: Array<ConfigEntry>;
     context?: langium.Reference<BoundedContext>;
-    every?: number;
     indexes: Array<IndexSpec>;
     isolationLevel?: IsolationLevel;
     keyPrefix?: string;
     kind?: DataSourceKind;
+    legacyEvery?: number;
+    legacyKind?: RemovedDataSourceKind;
+    legacyRetain?: number;
+    legacyTtl?: number;
     name: LooseName;
     readonly: boolean;
-    retain?: number;
     schema?: string;
     shape?: SavingShape;
     tablePrefix?: string;
-    ttl?: number;
+    ttl?: string;
     use?: langium.Reference<ResourceTarget>;
 }
 
@@ -3412,14 +3420,16 @@ export const Resource = {
     $type: 'Resource',
     config: 'config',
     context: 'context',
-    every: 'every',
     indexes: 'indexes',
     isolationLevel: 'isolationLevel',
     keyPrefix: 'keyPrefix',
     kind: 'kind',
+    legacyEvery: 'legacyEvery',
+    legacyKind: 'legacyKind',
+    legacyRetain: 'legacyRetain',
+    legacyTtl: 'legacyTtl',
     name: 'name',
     readonly: 'readonly',
-    retain: 'retain',
     schema: 'schema',
     shape: 'shape',
     tablePrefix: 'tablePrefix',
@@ -4089,7 +4099,7 @@ export function isTableRename(item: unknown): item is TableRename {
     return reflection.isInstance(item, TableRename.$type);
 }
 
-export type Targetable = ActionDecl | Aggregate | Api | Area | BoundedContext | Capability | Channel | ChannelSource | CommandHandler | Component | Containment | Create | Criterion | Deployable | DerivedProp | Destroy | DomainService | DomainServiceOperation | EntityPart | EnumDecl | EnumValue | EventDecl | FunctionDecl | Invariant | Layout | LayoutNamedSlot | Operation | Page | PayloadDecl | PermissionDecl | PolicyDecl | PreconditionStmt | Projection | Property | QueryHandler | Repository | Resource | Retrieval | StateField | StepStmt | Storage | Store | Subdomain | TimerSource | Ui | UiFunction | UserField | ValueObject | Workflow | WorkflowCreateDecl;
+export type Targetable = ActionDecl | Aggregate | Api | Area | BoundedContext | Capability | Channel | ChannelSource | CommandHandler | Component | Containment | Create | Criterion | Deployable | DerivedProp | Destroy | DomainService | DomainServiceOperation | EntityPart | EnumDecl | EnumValue | EventDecl | FunctionDecl | Invariant | Layout | LayoutNamedSlot | Operation | Page | PayloadDecl | PermissionDecl | PolicyDecl | PreconditionStmt | Projection | Property | QueryHandler | Repository | Resource | Retrieval | StateField | Storage | Store | Subdomain | TimerSource | Ui | UiFunction | UserField | ValueObject | Workflow | WorkflowCreateDecl;
 
 export const Targetable = {
     $type: 'Targetable'
@@ -4654,11 +4664,13 @@ export interface Unique extends langium.AstNode {
     readonly $container: Aggregate;
     readonly $type: 'Unique';
     columns: Array<LooseName>;
+    ignoring?: string;
 }
 
 export const Unique = {
     $type: 'Unique',
-    columns: 'columns'
+    columns: 'columns',
+    ignoring: 'ignoring'
 } as const;
 
 export function isUnique(item: unknown): item is Unique {
@@ -7800,10 +7812,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     referenceType: BoundedContext.$type,
                     optional: true
                 },
-                every: {
-                    name: Resource.every,
-                    optional: true
-                },
                 indexes: {
                     name: Resource.indexes,
                     defaultValue: [],
@@ -7821,16 +7829,28 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Resource.kind,
                     optional: true
                 },
+                legacyEvery: {
+                    name: Resource.legacyEvery,
+                    optional: true
+                },
+                legacyKind: {
+                    name: Resource.legacyKind,
+                    optional: true
+                },
+                legacyRetain: {
+                    name: Resource.legacyRetain,
+                    optional: true
+                },
+                legacyTtl: {
+                    name: Resource.legacyTtl,
+                    optional: true
+                },
                 name: {
                     name: Resource.name
                 },
                 readonly: {
                     name: Resource.readonly,
                     defaultValue: false,
-                    optional: true
-                },
-                retain: {
-                    name: Resource.retain,
                     optional: true
                 },
                 schema: {
@@ -8228,7 +8248,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [Statement.$type, Targetable.$type]
+            superTypes: [Statement.$type]
         },
         Storage: {
             name: Storage.$type,
@@ -8857,6 +8877,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 columns: {
                     name: Unique.columns,
                     defaultValue: []
+                },
+                ignoring: {
+                    name: Unique.ignoring,
+                    optional: true
                 }
             },
             superTypes: [AggregateMember.$type]

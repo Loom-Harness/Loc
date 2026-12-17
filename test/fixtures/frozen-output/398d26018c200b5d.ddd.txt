@@ -68,7 +68,6 @@ system AdmittedTypeNames {
         lineRow: LineRow?
         all: All?
       }
-      repository Orders for Order { }
 
       aggregate WaitForDatabaseAsync with crudish {
         label: string
@@ -76,14 +75,12 @@ system AdmittedTypeNames {
         contains lines: Line[]
         entity Line { label: string }
       }
-      repository Waits for WaitForDatabaseAsync { }
 
       aggregate Queue with crudish {
         label: string
         depth: int
         openedAt: datetime
       }
-      repository Queues for Queue { }
 
       aggregate Ledger with crudish {
         label: string
@@ -105,7 +102,6 @@ system AdmittedTypeNames {
           price := to.max(fee)
         }
       }
-      repository Ledgers for Ledger { }
     }
   }
 

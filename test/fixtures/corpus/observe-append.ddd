@@ -24,7 +24,6 @@ system ObserveAppendSys {
         unique (note)
         create(note: string, qty: int) { }
       }
-      repository Ledgers for Ledger { }
 
       aggregate Order with crudish {
         title: string
@@ -33,7 +32,6 @@ system ObserveAppendSys {
         observe onUpdate when qty != persisted.qty { Ledger.create(note: title, qty: qty) }
         observe onDelete { Ledger.create(title, 0) }
       }
-      repository Orders for Order { }
     }
   }
   api ShopApi with scaffoldApi(of: Shop) {

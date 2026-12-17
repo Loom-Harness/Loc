@@ -26,7 +26,6 @@ system Sys {
       aggregate Order {
         name: string
       }
-      repository Orders for Order { }
       criterion OrdersByName(name: string) of Order = this.name == name
     }
   }

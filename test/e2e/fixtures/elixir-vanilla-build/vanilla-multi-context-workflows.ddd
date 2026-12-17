@@ -12,7 +12,6 @@ system VanillaMultiCtxWf {
         code: string
         active: bool
       }
-      repository Orders for Order { }
       workflow placeOrder {
         create(code: string) {
           precondition code.length > 0
@@ -26,7 +25,6 @@ system VanillaMultiCtxWf {
       aggregate Shipment {
         tracking: string
       }
-      repository Shipments for Shipment { }
       workflow scheduleShipment {
         create(tracking: string) {
           precondition tracking.length > 0

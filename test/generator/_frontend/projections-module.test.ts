@@ -58,7 +58,6 @@ system Shop {
         status: OrderStatus
         derived display: string = code
       }
-      repository Orders for Order {}
       event OrderPlaced { order: Order id  code: string }
       criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
 

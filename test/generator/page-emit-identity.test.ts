@@ -28,7 +28,6 @@ const DUPLICATE_NAME_ACROSS_AREAS = (extraDeployables: string, framework = "") =
     subdomain Sales {
       context Orders with scaffoldHandlers {
         aggregate Order { code: string  derived display: string = code }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -70,7 +69,6 @@ describe("D1 — React router imports the module the page emitter wrote", () => 
       subdomain Sales {
         context Orders with scaffoldHandlers {
           aggregate Order { code: string  derived display: string = code }
-          repository Orders for Order { }
         }
       }
       api SalesApi with scaffoldApi(of: Sales)
@@ -147,7 +145,6 @@ describe("D2 — the App shell imports where the conventional page really landed
         subdomain Sales {
           context Orders with scaffoldHandlers {
             aggregate Order with crudish { code: string  derived display: string = code }
-            repository Orders for Order { }
           }
         }
         api SalesApi with scaffoldApi(of: Sales)
@@ -263,7 +260,6 @@ describe("area-less pages keep their pre-existing identifiers", () => {
         subdomain Sales {
           context Orders with scaffoldHandlers {
             aggregate Order { code: string  derived display: string = code }
-            repository Orders for Order { }
           }
         }
         api SalesApi with scaffoldApi(of: Sales)

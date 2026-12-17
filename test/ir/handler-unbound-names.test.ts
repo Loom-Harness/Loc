@@ -27,13 +27,11 @@ const src = (handlers: string, extra = "") => `
         requiredSkill: string
         operation retire() { requiredSkill := "" }
       }
-      repository Assets for Asset { }
       aggregate Job {
         assetId: Asset id
         skill: string
         operation assign(s: string) { skill := s }
       }
-      repository Jobs for Job { }
       projection Seen keyed by jobId {
         jobId: Job id
         n: int
@@ -59,8 +57,8 @@ const codes = async (handlers: string, extra = ""): Promise<string[]> =>
 describe("a repository read inside a handler expression", () => {
   it("hoists a read in an operation-call argument instead of refusing it", async () => {
     const got = await codes(`commandHandler AssignJob(jobId: Job id) {
-        let job = Jobs.get(jobId)
-        job.assign(Assets.get(job.assetId).requiredSkill)
+        let job = Job.get(jobId)
+        job.assign(Asset.get(job.assetId).requiredSkill)
       }`);
     expect(got).not.toContain(INLINE);
     expect(got).not.toContain(UNKNOWN);
@@ -68,8 +66,8 @@ describe("a repository read inside a handler expression", () => {
 
   it("hoists one in a queryHandler's answered value", async () => {
     const got = await codes(`queryHandler SkillOf(jobId: Job id): string {
-        let job = Jobs.get(jobId)
-        return Assets.get(job.assetId).requiredSkill
+        let job = Job.get(jobId)
+        return Asset.get(job.assetId).requiredSkill
       }`);
     expect(got).not.toContain(INLINE);
     expect(got).not.toContain(UNKNOWN);
@@ -78,13 +76,13 @@ describe("a repository read inside a handler expression", () => {
   it("accepts the same reads bound to their own let", async () => {
     const got = await codes(`
       commandHandler AssignJob(jobId: Job id) {
-        let job = Jobs.get(jobId)
-        let asset = Assets.get(job.assetId)
+        let job = Job.get(jobId)
+        let asset = Asset.get(job.assetId)
         job.assign(asset.requiredSkill)
       }
       queryHandler SkillOf(jobId: Job id): string {
-        let job = Jobs.get(jobId)
-        let asset = Assets.get(job.assetId)
+        let job = Job.get(jobId)
+        let asset = Asset.get(job.assetId)
         return asset.requiredSkill
       }`);
     expect(got).not.toContain(INLINE);
@@ -95,7 +93,7 @@ describe("a repository read inside a handler expression", () => {
 describe("loom.handler-unknown-name", () => {
   it("flags a name declared nowhere", async () => {
     const got = await diags(`commandHandler AssignJob(jobId: Job id) {
-        let job = Jobs.get(jobId)
+        let job = Job.get(jobId)
         job.assign(Bogus.thing)
       }`);
     const hit = got.filter((d) => d.code === UNKNOWN);
@@ -117,12 +115,11 @@ describe("loom.handler-unknown-name", () => {
   it("names a repository of another context as one", async () => {
     const got = await diags(
       `commandHandler AssignJob(jobId: Job id) {
-        let job = Jobs.get(jobId)
-        job.assign(Gadgets.get(job.assetId).label)
+        let job = Job.get(jobId)
+        job.assign(Gadget.get(job.assetId).label)
       }`,
       `context Other {
         aggregate Gadget { label: string  operation x() { label := "" } }
-        repository Gadgets for Gadget { }
       }`,
     );
     const hit = got.filter((d) => d.code === UNKNOWN);
@@ -134,7 +131,7 @@ describe("loom.handler-unknown-name", () => {
     expect(
       await codes(
         `commandHandler AssignJob(jobId: Job id, s: string) {
-        let job = Jobs.get(jobId)
+        let job = Job.get(jobId)
         job.assign(s)
       }`,
       ),

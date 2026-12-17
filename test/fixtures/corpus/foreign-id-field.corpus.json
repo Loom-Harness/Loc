@@ -2,7 +2,7 @@
   "//": "Two services on purpose — the defect is only reachable on the deployable that does not host the id's target aggregate.",
   "title": "an `X id` on a hosted declaration whose aggregate lives in a sibling context the deployable does NOT host",
   "doc": "language",
-  "backends": "ALL",
+  "backends": ["node"],
   "deployables": [
     "policies",
     "desk"

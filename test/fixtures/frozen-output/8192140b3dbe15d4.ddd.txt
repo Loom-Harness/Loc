@@ -59,15 +59,14 @@ system IntrinsicsSystem {
         }
       }
       criterion Bobbish of Product as p = p.name.trim() == "Bob"
-      repository Products for Product { }
       criterion ProductsByExactName(q: string) of Product = this.name.trim() == q
       queryHandler ListProductsByExactName(q: string): Product[] {
-        let r = Products.all(ProductsByExactName(q))
+        let r = Product.all(ProductsByExactName(q))
         return r
       }
       criterion ProductsByLowerName(q: string) of Product = this.name.toLower() == q
       queryHandler ListProductsByLowerName(q: string): Product[] {
-        let r = Products.all(ProductsByLowerName(q))
+        let r = Product.all(ProductsByLowerName(q))
         return r
       }
       // Not `x`: a find parameter named `x` collides with the .NET emitter's
@@ -75,31 +74,31 @@ system IntrinsicsSystem {
       // handed off.
       criterion ProductsByFloorPrice(whole: money) of Product = this.price.floor() == whole
       queryHandler ListProductsByFloorPrice(whole: money): Product[] {
-        let r = Products.all(ProductsByFloorPrice(whole))
+        let r = Product.all(ProductsByFloorPrice(whole))
         return r
       }
       criterion ProductsByRoundedPrice(whole: money) of Product = this.price.round(0) == whole
       queryHandler ListProductsByRoundedPrice(whole: money): Product[] {
-        let r = Products.all(ProductsByRoundedPrice(whole))
+        let r = Product.all(ProductsByRoundedPrice(whole))
         return r
       }
       criterion ProductsByAbsQty(n: int) of Product = this.qty.abs() == n
       queryHandler ListProductsByAbsQty(n: int): Product[] {
-        let r = Products.all(ProductsByAbsQty(n))
+        let r = Product.all(ProductsByAbsQty(n))
         return r
       }
       queryHandler ListBobbish(): Product[] {
-        let r = Products.all(Bobbish())
+        let r = Product.all(Bobbish())
         return r
       }
       criterion ProductsByTrimmedQuery(q: string) of Product = this.name == q.trim()
       queryHandler ListProductsByTrimmedQuery(q: string): Product[] {
-        let r = Products.all(ProductsByTrimmedQuery(q))
+        let r = Product.all(ProductsByTrimmedQuery(q))
         return r
       }
       criterion ProductsByLoweredQuery(q: string) of Product = this.name.toLower() == q.toLower()
       queryHandler ListProductsByLoweredQuery(q: string): Product[] {
-        let r = Products.all(ProductsByLoweredQuery(q))
+        let r = Product.all(ProductsByLoweredQuery(q))
         return r
       }
     }

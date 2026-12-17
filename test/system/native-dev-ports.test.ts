@@ -28,7 +28,6 @@ function model(backend: string, frontend?: { framework: string; design?: string 
         aggregate Doctor with crudish {
           name: string
         }
-        repository Doctors for Doctor { }
       }
     }
     storage primary { type: postgres }

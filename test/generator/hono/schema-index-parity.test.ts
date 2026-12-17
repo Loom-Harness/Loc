@@ -15,7 +15,6 @@ system Acme {
   subdomain People {
     context Staff with scaffoldHandlers {
       aggregate Team { name: string }
-      repository Teams for Team { }
       aggregate Employee {
         name: string
         kind: string
@@ -24,7 +23,6 @@ system Acme {
         mentor: Team id?
         unique (badge)
       }
-      repository Employees for Employee { }
       criterion EmployeesByKind(kind: string) of Employee = this.kind == kind
       criterion EmployeesSeniors(k: string) of Employee = this.kind == k && this.name == "x"
       criterion EmployeesByTeam(team: Team id) of Employee = this.team == team
@@ -95,7 +93,6 @@ system Acme {
   subdomain People {
     context Staff with scaffoldHandlers {
       aggregate Team { name: string }
-      repository Teams for Team { }
       aggregate Order {
         status: string
         placedAt: datetime
@@ -103,7 +100,6 @@ system Acme {
         entity Line { team: Team id  qty: int }
         create() { requires true }
       }
-      repository Orders for Order { }
     }
   }
   api PeopleApi with scaffoldApi(of: People)

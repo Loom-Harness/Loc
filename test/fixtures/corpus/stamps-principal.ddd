@@ -41,7 +41,6 @@ system StampsPrincipal {
         title: string
         ownerRole: string managed
       }
-      repository Tickets for Ticket { }
     }
     // Its own context, so `Desk`'s context-wide stamp does not reach it.
     context Journal with scaffoldHandlers {
@@ -52,7 +51,6 @@ system StampsPrincipal {
       aggregate Note with crudish, auditable {
         body: string
       }
-      repository Notes for Note { }
     }
   }
   api DeskApi with scaffoldApi(of: Desk)

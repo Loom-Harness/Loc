@@ -33,7 +33,6 @@ system Soft {
         derived display: string = name
         operation archive() { }
       }
-      repository Projects for Project { }
     }
   }
   api WorkApi with scaffoldApi(of: Work)

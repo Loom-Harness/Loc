@@ -20,7 +20,6 @@ system Shop {
       code: string  status: string
       operation confirm(): Order or Rejected { status := "confirmed" }
     }
-    repository Orders for Order {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

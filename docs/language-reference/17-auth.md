@@ -58,12 +58,8 @@ system Helpdesk {
       aggregate Plan crossTenant with crudish { name: string }
       aggregate Organization with crudish { name: string  implements tenantRegistry }
 
-      repository Tickets for Ticket { }
       criterion TicketsMine of Ticket = assignee == currentUser.id
       criterion TicketsOpen of Ticket = status == Open
-      repository Secrets for Secret { }
-      repository Plans for Plan { }
-      repository Organizations for Organization { }
 
       policy {
         allow local on Ticket
@@ -691,7 +687,6 @@ An active membership also admits the operating-org switch: a caller whose `x-org
 The same block holds each aggregate's **read gate**: one `read <Aggregate> requires <expr>` line that covers every read of it — the list `GET /<plural>`, the by-id `GET /<plural>/{id}`, each repository find's route, the audit history read, the scaffolded List page, and every `queryHandler` / `commandHandler` whose body reads the aggregate (a hand-written routed handler gets the gate as a leading `requires`, so it answers the same 403 as the derived routes; a handler reading several gated aggregates carries one gate per aggregate, in first-read order). It is evaluated **before** the load (403, so `/{id}` answers the same for an existing and a missing id — no existence oracle) and may read only `currentUser` and constants. An exposure gate (`scaffoldPaged(requires:)`, a route / handler `requires`) still ANDs on top. A repository `find` carries no `requires` of its own.
 
 ```ddd
-repository Orders for Order { }
 policy {
   read Order requires currentUser.role == "clerk"
   read Product requires true          // intentionally public
@@ -789,7 +784,6 @@ Two more gates guard the read paths a mask cannot reach: `loom.field-mask-projec
 `currentUser` is a magic identifier resolving to the typed principal, in scope wherever an expression evaluates **per request**: operation and workflow bodies, `requires` gates, `mask unless` predicates, aggregate `test` bodies, and query filters (a `criterion` body, a repository `find`'s `where`). It is a compile error (`loom.currentuser-not-in-request-scope`) in an invariant, a derived property, or a `function` body — those can run outside a request.
 
 ```ddd
-repository Tickets for Ticket { }
 criterion TicketsMine of Ticket = assignee == currentUser.id
 ```
 
@@ -913,7 +907,7 @@ aggregate Organization { implements tenantRegistry }   // the flat tenant regist
 
 `with tenantOwned` splices `tenantId: string internal`, an `onCreate` stamp `tenantId := currentUser.tenantId`, and the filter `this.tenantId == currentUser.tenantId` — `tenantId` is the only column tenancy adds to a row. `implements tenantRegistry` marks the flat registry and adds no field, so a registry row is visible to its own org only. `crossTenant` rides the aggregate **header region** (`aggregate Plan crossTenant { … }`), not a prefix.
 
-Every persisted aggregate under a `tenancy by` system must take a stance (`loom.tenancy-stance-unmarked`; a subtype inherits its abstract base's stance). The other gates: `loom.tenancy-duplicate`, `loom.tenancy-conflicting-stance`, `loom.tenancy-inherited-stance-conflict`, `loom.tenancy-claim-type-mismatch`, `loom.tenant-owned-claim-type`, `loom.tenant-owned-without-tenancy`, `loom.cross-tenant-without-tenancy` (warning), `loom.tenant-registry-without-tenancy`, `loom.tenancy-registry-duplicate`, `loom.tenancy-registry-not-target`, `loom.tenancy-registry-marked`, and `loom.unique-missing-tenant-scope` (a `unique` on a tenant-owned aggregate that omits the discriminator is a *global* unique — usually a bug). A seed row on a tenant-owned aggregate must use `seed <dataset> raw { … }`, because the domain create path stamps from a principal a first-boot seeder does not have (`loom.seed-tenant-owned-needs-raw`).
+Every persisted aggregate under a `tenancy by` system must take a stance (`loom.tenancy-stance-unmarked`; a subtype inherits its abstract base's stance). The other gates: `loom.tenancy-duplicate`, `loom.tenancy-conflicting-stance`, `loom.tenancy-inherited-stance-conflict`, `loom.tenancy-claim-type-mismatch`, `loom.tenant-owned-claim-type`, `loom.tenant-owned-without-tenancy`, `loom.cross-tenant-without-tenancy` (warning), `loom.tenant-registry-without-tenancy`, `loom.tenancy-registry-duplicate`, `loom.tenancy-registry-not-target`, `loom.tenancy-registry-marked`, and `loom.unique-ignoring-invalid` (`unique (…) ignoring tenantOwned` on an aggregate that is not tenant-owned). A `unique (…)` on a tenant-owned aggregate is unique inside each org; `ignoring tenantOwned` keeps it global ([`tenancy.md`](../tenancy.md#unique-keys-are-per-org)). A seed row on a tenant-owned aggregate must use `seed <dataset> raw { … }`, because the domain create path stamps from a principal a first-boot seeder does not have (`loom.seed-tenant-owned-needs-raw`).
 
 Declaration syntax also appears in [Systems & deployables](02-systems-and-topology.md#tenancy-by-userclaim-of-registry); the full design — registry bootstrap, per-backend filters, the flat registry — is [`../tenancy.md`](../tenancy.md).
 
@@ -1047,6 +1041,6 @@ string("Ticket(" <> "id: " <> to_string(record.id) <> ", " <> "subject: " <> "'"
 | Ungated client-reachable surface under `denyByDefault` / ungated `audited` history | `loom.default-deny-ungated` / `loom.audit-history-ungated` |
 | A gate or a principal stamp on a deployable without auth | `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth` |
 | A page reads `currentUser` on a deployable with no session binding | `loom.current-user-needs-auth-ui` |
-| Tenancy stance / registry / claim-type problems | `loom.tenancy-*`, `loom.tenant-owned-*`, `loom.tenant-registry-without-tenancy`, `loom.cross-tenant-without-tenancy`, `loom.unique-missing-tenant-scope` |
+| Tenancy stance / registry / claim-type problems | `loom.tenancy-*`, `loom.tenant-owned-*`, `loom.tenant-registry-without-tenancy`, `loom.cross-tenant-without-tenancy`, `loom.unique-ignoring-invalid` |
 
 See [`../auth.md`](../auth.md) for the per-backend file layouts, the OIDC handshake route table, PKCE + refresh rotation, the bypass list, and the `auth: ui` frontend gate; [`../tenancy.md`](../tenancy.md) for the full multi-tenancy design.

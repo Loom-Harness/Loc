@@ -27,7 +27,6 @@ export const errorCodeSystem = (platform: ErrorCodePlatform, scaffold = true): s
           invariant qtyPositive: qty > 0
           invariant skuShape: sku.length >= 3
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

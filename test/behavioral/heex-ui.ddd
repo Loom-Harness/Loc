@@ -60,7 +60,6 @@ system HeexUiSystem {
         }
       }
 
-      repository Widgets for Widget { }
 
       // Typed text through the form text rule (heex-ui-roundtrip.pw.ts): a
       // number or amount the rule refuses is refused in its field and nothing
@@ -77,7 +76,6 @@ system HeexUiSystem {
         readAt: datetime = now()
         readBy: string = currentUser.role
       }
-      repository Meters for Meter { }
 
       // ── The authorization legs (heex-ui-auth.pw.ts) ────────────────────
       // A LiveView detail page must dispatch each operation form to the NAMED
@@ -117,7 +115,6 @@ system HeexUiSystem {
           tag := t
         }
       }
-      repository Claims for Claim { }
 
       // An OPTIONAL value object left blank in the create form is absent (nil),
       // and the detail page renders its leaves as empty — a dot read on the
@@ -126,7 +123,6 @@ system HeexUiSystem {
         subject: string
         reserve: Reserve?
       }
-      repository Memos for Memo { }
 
       // An event-sourced aggregate: its create form is its `create` action's
       // params (`owner`), bound to a plain form (there is no state changeset
@@ -143,7 +139,6 @@ system HeexUiSystem {
           balance := 0
         }
       }
-      repository Accounts for Account { }
 
       // A write-denied aggregate whose operation a LiveView `Action` button
       // invokes: the button's handler must load the row through the write
@@ -152,7 +147,6 @@ system HeexUiSystem {
         tally: int
         operation bump() { tally := tally + 1 }
       }
-      repository Ledgers for Ledger { }
       policy { deny write on Ledger }
 
       // A refused button submit is a toast, not a crash: `bump` breaks the
@@ -172,7 +166,6 @@ system HeexUiSystem {
           requires !held
         }
       }
-      repository Locks for Lock { }
 
       // A field named like a collection op: on a record, `.count` reads the
       // field.  Rendered as `Enum.count(@record)`, every read page of the
@@ -181,7 +174,6 @@ system HeexUiSystem {
         label: string
         count: int
       }
-      repository Counters for Counter { }
 
       // Covers every read of Claim: the list LiveView, the detail LiveView,
       // and the REST list / by-id routes.  `admin` is the dev stub's built-in
@@ -208,7 +200,6 @@ system HeexUiSystem {
         vip: bool
         level: int
       }
-      repository Dossiers for Dossier { }
       workflow Enrol {
         create(name: string, contact: ContactInput) {
           let d = Dossier.create(label: name + "|" + contact.email + "|" + contact.postal.city, score: contact.age + 1, vip: contact.vip, level: contact.postal.floor + 1)

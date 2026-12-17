@@ -29,7 +29,6 @@ const DOMAIN = `
           qty := qty + amount
         }
       }
-      repository Products for Product { }
 `;
 
 /** The same system on each backend, so the catalogs are directly comparable. */

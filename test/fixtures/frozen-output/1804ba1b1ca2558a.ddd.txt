@@ -8,11 +8,10 @@ system Sys {
         total: int
         filter this.total > 0
       }
-      repository Docs for Doc
       
       criterion AllRows of Doc = this.subject != ""
       queryHandler GetAllRows(): Doc {
-        if let d = Docs.find(AllRows) ignoring * {
+        if let d = Doc.find(AllRows) ignoring * {
           return d
         } else {
           notFound

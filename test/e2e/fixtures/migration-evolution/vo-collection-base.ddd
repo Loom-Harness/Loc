@@ -20,7 +20,6 @@ system OrderEvo {
       aggregate Order {
         note: string
       }
-      repository Orders for Order { }
     }
   }
   api OrdApi with scaffoldApi(of: Ordering)

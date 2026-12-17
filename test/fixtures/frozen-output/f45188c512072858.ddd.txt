@@ -8,11 +8,10 @@ system Sys {
         total: int
         
       }
-      repository Docs for Doc
       
       criterion Recent of Doc = this.subject != ""
       queryHandler GetRecent(): Doc {
-        if let d = Docs.find(Recent) ignoring softDeletable {
+        if let d = Doc.find(Recent) ignoring softDeletable {
           return d
         } else {
           notFound

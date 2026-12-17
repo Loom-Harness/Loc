@@ -46,7 +46,6 @@ system RealtimeAuth {
   subdomain Shipping {
   context Fulfillment with scaffoldHandlers {
     aggregate Order { customerId: string  status: string }
-    repository Orders for Order
     policy { read Order requires true }
     event OrderPlaced { order: Order id, at: datetime }
     channel Lifecycle {

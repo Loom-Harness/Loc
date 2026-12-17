@@ -679,7 +679,6 @@ system Mut {
         name: string
         operation rename(to: string) { name := to }
       }
-      repository Widgets for Widget { }
     }
   }
   storage primary { type: postgres }

@@ -40,7 +40,6 @@ system Ledgers {
           score := n
         }
       }
-      repository Ledgers for Ledger { }
     }
   }
   storage db { type: postgres }

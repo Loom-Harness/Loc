@@ -59,7 +59,6 @@ system VO {
         note: Note?
         span: Span?
       }
-      repository Orders for Order { }
     }
   }
   api SApi with scaffoldApi(of: S)

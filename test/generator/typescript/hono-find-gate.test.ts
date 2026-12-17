@@ -15,7 +15,6 @@ function sys(readClause: string): string {
     subdomain S {
       context Tickets with scaffoldHandlers, scaffoldGet(of: BySubject) {
         aggregate Ticket { subject: string open: bool }
-        repository Tickets for Ticket
         criterion BySubject(s: string) of Ticket = this.subject == s${readClause ? `\n        policy { read Ticket ${readClause}}` : ""}
       }
     }

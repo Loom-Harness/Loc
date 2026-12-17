@@ -16,7 +16,6 @@ system SeveralDatabases {
           emit OrderPlaced { order: id, ref: ref, amt: amt }
         }
       }
-      repository Orders for Order { }
       published event OrderPlaced { order: Order id, ref: string, amt: int }
       channel Placements {
         carries: OrderPlaced
@@ -29,7 +28,6 @@ system SeveralDatabases {
         ref: string
         amt: int
       }
-      repository Bills for Bill { }
       workflow Charge {
         order: Sales.Order id
         create(e: Sales.OrderPlaced) by e.order {

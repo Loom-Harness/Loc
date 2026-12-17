@@ -23,7 +23,6 @@ const VALID = `
     subdomain M {
       context C with scaffoldHandlers {
         aggregate Order { code: string }
-        repository Orders for Order { }
       }
     }
     api A with scaffoldApi(of: M)

@@ -16,7 +16,6 @@ system AuditStamps {
       aggregate Order with crudish, auditable {
         code: string
       }
-      repository Orders for Order { }
     }
   }
 

@@ -301,6 +301,36 @@ If the cross-tenant read is deliberate, gate it behind an explicit
 platform-admin `requires` and keep it off tenant-facing APIs; the warning
 stays, as the standing record that this read crosses the boundary.
 
+## Unique keys are per org
+
+A `unique (…)` on a `tenantOwned` aggregate is unique inside each org: its
+index leads with `tenant_id`, so two orgs may hold the same value, and a 409
+never tells one org that another holds it. The rare key no two orgs may share
+is written `unique (…) ignoring tenantOwned`, which keeps the index global; the
+clause is an error on an aggregate that is not tenant-owned
+(`loom.unique-ignoring-invalid`). A key that already names `tenantId` renders
+once, with no second `tenant_id`.
+
+```ddd
+aggregate Item with tenantOwned, crudish {
+  sku: string
+  serial: string
+  unique (sku)                            // per org
+  unique (serial) ignoring tenantOwned    // across every org
+}
+```
+
+```sql
+CREATE UNIQUE INDEX "items_tenant_id_sku_uq" ON "items" ("tenant_id", "sku");
+CREATE UNIQUE INDEX "items_serial_uq" ON "items" ("serial");
+```
+
+The fields an index covers are `uniqueKeyFields` (`src/ir/plan/unique-key.ts`);
+the migration chain and the ORM schemas read them there
+(`test/system/unique-key-census.test.ts`). Turning an existing key per-org is a
+schema change `ddd migrate add` records: the old index is dropped and the
+tenant-led one created.
+
 ## The explicit-stance rule (the safety story)
 
 Under a system with `tenancy by`, **every persisted aggregate must declare a
@@ -319,7 +349,8 @@ bases are exempt; a subtype inherits its base's stance). An unmarked aggregate i
 | `loom.tenancy-claim-type-mismatch` | the claim's type can't bind against the registry's `ids` type (see the id-vs-claim rule above) | error |
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `Repo.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
-| `loom.tenancy-folded-projection-mixed` | a folded projection whose events come from a `crossTenant` aggregate AND a tenant-scoped producer — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
+| `loom.tenancy-folded-projection-mixed` | a folded projection over a `crossTenant` event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
+| `loom.tenancy-orgless-ref` | a `crossTenant` aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-projection-over-scoped-fold` | a query-time projection `from <P>` over a tenant-scoped folded projection `P`: the query path reads its rows without the fold's tenant scope | error |
 
 ### Inheritance: a subtype inherits its base's stance
@@ -541,8 +572,9 @@ event-log schema, where `Repo.prepare_query/3` applies it).  node's
 ## Folded projections — rows carry the event's tenant
 
 A folded projection (`projection P keyed by k { on(e: Ev) { … } }`) writes
-rows no tenant command owns. Under `tenancy by`, a fold over events raised by a
-`tenantOwned` aggregate — state or event-sourced — is **tenant-scoped**:
+rows no tenant command owns. Under `tenancy by`, a fold over tenant events
+(see [An event's org and shared data](#an-events-org-and-shared-data)) is
+**tenant-scoped**:
 
 - **Stamp.** The fold reads the event's tenant from its metadata — the event
   origin of the frame the event is dispatched in (the raising request, the
@@ -588,17 +620,46 @@ const rows = await db.select().from(schema.totalses).where(eq(schema.totalses.te
 PRIMARY KEY ("tenant_id", "acct")
 ```
 
-A fold whose events all come from `crossTenant` aggregates is **exempt**: no
-tenant column, unscoped reads. A fold mixing `crossTenant` and tenant-scoped
-producers is refused (`loom.tenancy-folded-projection-mixed`): a
-`crossTenant` event carries no tenant, so its rows could be neither shared nor
-tenant-owned. Every other fold (a workflow or registry producer, or none
-found) is scoped — fail-closed. A query-time projection over a scoped fold
+A fold whose events are all `crossTenant` is **exempt**: no tenant column,
+unscoped reads. A fold mixing `crossTenant` and tenant events is refused
+(`loom.tenancy-folded-projection-mixed`): a `crossTenant` event carries no
+tenant, so its rows could be neither shared nor tenant-owned. Every other fold
+is scoped, whoever raises its events: a tenant event raised by a `crossTenant`
+aggregate folds under the raiser's org. A query-time projection over a scoped fold
 (`from Totals`) is refused (`loom.tenancy-projection-over-scoped-fold`).
 
 The fact is `foldTenancyVerdict` / `foldTenancyFor`
 (`src/ir/enrich/fold-tenancy.ts`); node (Drizzle and MikroORM), `dotnet` (EF
 and Dapper), `python`, `java` and `elixir` render it.
+
+## An event's org and shared data
+
+Under `tenancy by` an event carries an org — the tenant of the row it is raised
+on, else the raiser's — unless it is declared `crossTenant`. The one fact is
+`eventOrg` (`src/ir/util/tenant-stance.ts`): the fold's tenant column and the
+realtime room an event is routed to both read it, and
+`test/system/event-org-census.test.ts` refuses a reader that decides it again.
+
+A `crossTenant` aggregate or event is **shared** data: every org reads it. It
+holds no reference into tenant data (`loom.tenancy-orgless-ref`), since every
+org would see another org's row ids; it may reference the registry and other
+shared data. A context whose aggregates are all `crossTenant` or the registry,
+and whose events are all `crossTenant`, is a shared context: `ddd parse` lists
+the shared contexts after `OK`, and the reference OpenAPI document of a
+deployable hosting one lists them under `x-shared-contexts`.
+
+```ddd
+aggregate Plan crossTenant with crudish {
+  code: string
+  owner: Invoice id            // error: loom.tenancy-orgless-ref
+  operation note() { emit PlanNoted { plan: this.id } }
+}
+event PlanNoted { plan: Plan id }   // a tenant event: the raiser's org
+```
+
+```json
+{ "openapi": "3.1.0", "info": { … }, "x-shared-contexts": ["Catalog"], "paths": { … } }
+```
 
 ## Reactors and timers — the system principal's tenant
 
@@ -614,12 +675,11 @@ tenantOwned` (`Repo.all(C) ignoring tenantOwned`, `Repo.getBy(…) ignoring
 tenantOwned`), or `loom.timer-tenant-read` (error) refuses it.
 
 ```ddd
-repository Jobs for Job
 criterion ByCode(c: string) of Job = this.code == c
 workflow sweepRun {
   sweep: Sweep id
   create(t: SweepTick) by t.sweep {
-    let js = Jobs.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
+    let js = Job.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
     for j in js { j.close() }
   }
 }

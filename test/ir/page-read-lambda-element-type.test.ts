@@ -41,7 +41,6 @@ function system(pageBody: string, unpaged = false): string {
             qty: int
             label: string
           }
-          repository Orders for Order
         }
       }
       api SalesApi with scaffoldApi(of: Sales)

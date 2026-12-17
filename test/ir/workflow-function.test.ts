@@ -16,7 +16,6 @@ async function irErrorCodes(body: string): Promise<string[]> {
   const { model } = await parseString(
     `system S { subdomain M { context C {
       aggregate Order { total: int  priority: int  sla: int }
-      repository Orders for Order
       ${body}
     }}}`,
     { validate: false },
@@ -30,7 +29,6 @@ async function lowerFirstWorkflow(body: string) {
   const { model } = await parseString(
     `system S { subdomain M { context C {
       aggregate Order { total: int  priority: int  sla: int }
-      repository Orders for Order
       ${body}
     }}}`,
     { validate: false },

@@ -22,7 +22,6 @@ system Sys {
   subdomain S {
     context Tickets with scaffoldHandlers {
       aggregate Ticket audited with crudish { subject: string open: bool }
-      repository Tickets for Ticket
       ${policy}
     }
   }

@@ -37,7 +37,6 @@ system AuditUi {
   user { id: string  email: string }
   subdomain Shop { context Shop with scaffoldHandlers {
     aggregate Widget with crudish, auditable { code: string }
-    repository Widgets for Widget { }
   } }
   ui Console with scaffold(subdomains: [Shop]) { ${own ? "" : `framework: ${frontend}`} }
   api ShopApi with scaffoldApi(of: Shop)
@@ -55,7 +54,6 @@ const NO_PRINCIPAL = `
 system AuditUi {
   subdomain Shop { context Shop with scaffoldHandlers {
     aggregate Widget with crudish, auditable { code: string }
-    repository Widgets for Widget { }
   } }
   ui Console with scaffold(subdomains: [Shop]) { }
   api ShopApi with scaffoldApi(of: Shop)
@@ -74,8 +72,6 @@ system Refs {
   subdomain Shop { context Shop with scaffoldHandlers {
     aggregate User with crudish { email: string }
     aggregate Widget with crudish { code: string  owner: User id }
-    repository Widgets for Widget { }
-    repository Users for User { }
   } }
   ui Console with scaffold(subdomains: [Shop]) { }
   api ShopApi with scaffoldApi(of: Shop)
@@ -150,7 +146,6 @@ describe("`auditable` + a frontend — the principal is not a domain aggregate",
 system HandWritten {
   subdomain Shop { context Shop with scaffoldHandlers {
     aggregate Widget with crudish { code: string  owner: User id }
-    repository Widgets for Widget { }
   } }
   ui Console with scaffold(subdomains: [Shop]) { }
   api ShopApi with scaffoldApi(of: Shop)

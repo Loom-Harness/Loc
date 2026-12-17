@@ -28,7 +28,6 @@ system ContainedPartRemoval {
       valueObject Charge { label: string  amount: int }
 
       aggregate Tag with crudish { name: string }
-      repository Tags for Tag { }
 
       aggregate Cart with crudish {
         name: string
@@ -80,11 +79,10 @@ system ContainedPartRemoval {
           expect(c.charges.count).toBe(1)
         }
       }
-      repository Carts for Cart { }
 
       workflow dropVia {
         create(c: Cart id, sku: string) {
-          let cart = Carts.get(c)
+          let cart = Cart.get(c)
           cart.drop(sku)
         }
       }

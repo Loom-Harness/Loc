@@ -17,13 +17,11 @@ const SRC = `
       entity Bay { label: string }
     }
     aggregate Sku { name: string  unique (name) }
-    repository Warehouses for Warehouse { }
-    repository Skus for Sku { }
     queryHandler GetWarehouse(code: string): Warehouse {
-      if let x = Warehouses.findBy(code: code) { return x } else { notFound "not_found" }
+      if let x = Warehouse.findBy(code: code) { return x } else { notFound "not_found" }
     }
     queryHandler GetSku(name: string): Sku {
-      if let x = Skus.findBy(name: name) { return x } else { notFound "not_found" }
+      if let x = Sku.findBy(name: name) { return x } else { notFound "not_found" }
     }
   }
 `;

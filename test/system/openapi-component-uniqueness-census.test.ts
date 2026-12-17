@@ -187,7 +187,6 @@ describe("no generated OpenAPI document mints one component name twice (F-026, t
         scheduled: bool
         operation schedule(at: string) { this.scheduled := true }
       }
-      repository WorkOrders for WorkOrder { }
       workflow scheduleWorkOrder {
         create(note: string) { let w = WorkOrder.create(title: note, scheduled: false) }
       }

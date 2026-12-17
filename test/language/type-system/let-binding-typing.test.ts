@@ -22,7 +22,6 @@ describe("let-binding operand typing", () => {
             requires s > 5
           }
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/cannot compare 'string' with 'int'/);
@@ -38,7 +37,6 @@ describe("let-binding operand typing", () => {
             requires total > 5
           }
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -54,7 +52,6 @@ describe("let-binding operand typing", () => {
             requires alias > 5
           }
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/cannot compare 'string' with 'int'/);
@@ -71,7 +68,6 @@ describe("let-binding operand typing", () => {
             requires doubled > 1
           }
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -87,7 +83,6 @@ describe("let-binding operand typing", () => {
             requires label > n
           }
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/cannot compare 'string' with 'int'/);

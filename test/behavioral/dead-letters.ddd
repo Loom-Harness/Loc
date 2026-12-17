@@ -18,14 +18,12 @@ system DeadLetterSys {
           passed := passed + 1
         }
       }
-      repository Gates for Gate { }
       aggregate Order with tenantOwned, crudish {
         gate: Gate id
         operation place() {
           emit OrderPlaced { order: id, gate: gate, note: "confidential" }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced {
         order: Order id
         gate: Gate id
@@ -35,7 +33,7 @@ system DeadLetterSys {
       workflow Fulfil {
         orderId: Order id
         create(e: OrderPlaced) by e.order {
-          let g = Gates.get(e.gate)
+          let g = Gate.get(e.gate)
           g.pass()
         }
       }
@@ -47,7 +45,7 @@ system DeadLetterSys {
         write DeadLetter requires currentUser.permissions.contains(permissions.opsRetry)
       }
       queryHandler StuckDeliveries(): DeadLetter paged {
-        let r = DeadLetters.all()
+        let r = DeadLetter.all()
         return r
       }
     }

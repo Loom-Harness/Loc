@@ -20,7 +20,6 @@ system ProjectionSplitSys {
         page: string
         seconds: int
       }
-      repository Visits for Visit { }
       criterion LongVisits() of Visit = seconds > 0
       projection VisitStats {
         total: int
@@ -36,7 +35,6 @@ system ProjectionSplitSys {
         reference: string
         charged: Money
       }
-      repository Invoices for Invoice { }
     }
   }
   api AnalyticsApi with scaffoldApi(of: Analytics)

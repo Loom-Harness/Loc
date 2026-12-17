@@ -12,12 +12,10 @@ system Sales {
         customerId: Customer id
         status: OrderStatus
       }
-      repository Customers for Customer
-      repository Orders for Order
 
       workflow tagFirstByEmail {
         create(needle: string) {
-          if let c = Customers.findBy(email: needle) {
+          if let c = Customer.findBy(email: needle) {
           } else {
             notFound
           }
@@ -25,7 +23,7 @@ system Sales {
       }
       workflow requireByEmail {
         create(needle: string) {
-          let c = Customers.getBy(email: needle)
+          let c = Customer.getBy(email: needle)
         }
       }
     }

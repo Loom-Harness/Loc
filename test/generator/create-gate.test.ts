@@ -26,14 +26,12 @@ system Demo {
         sku: string
         price: decimal
       }
-      repository Products for Product { }
 
       aggregate Ledger {
         balance: decimal managed
         invariant balance >= 0
         operation adjust(delta: decimal) { balance := balance + delta }
       }
-      repository Ledgers for Ledger { }
     }
   }
   api ShopApi with scaffoldApi(of: Shop)

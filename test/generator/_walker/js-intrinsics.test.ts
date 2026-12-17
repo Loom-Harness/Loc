@@ -67,7 +67,6 @@ async function genBoth(expr: string, framework = "react", backendDerived = false
             d: decimal
             ${derived}
           }
-          repository Customers for Customer { }
         }
       }
       api SalesApi with scaffoldApi(of: Sales)

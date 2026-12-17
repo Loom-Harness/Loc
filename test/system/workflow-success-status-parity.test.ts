@@ -36,7 +36,6 @@ system WF {
         name: string
         qty: int
       }
-      repository Orders for Order { }
       workflow placeOrder {
         create(name: string, qty: int) {
           let o = Order.create(name: name, qty: qty)

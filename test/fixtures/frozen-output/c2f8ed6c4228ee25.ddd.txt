@@ -30,13 +30,11 @@ system WorkflowSaveOnceEffects {
           total := n * per
         }
       }
-      repository Counters for Counter { }
 
       aggregate Tally with crudish {
         counter: Counter id
         n: int
       }
-      repository Tallies for Tally { }
 
       criterion Rest of Counter = label != "main"
 
@@ -44,11 +42,11 @@ system WorkflowSaveOnceEffects {
       // bump runs inside a loop over the other counters.
       workflow bumpAll {
         create(c: Counter id) {
-          let x = Counters.get(c)
+          let x = Counter.get(c)
           x.bump()
           x.add(10)
           x.reprice(2)
-          for other in Counters.all(Rest, page: { offset: 0, limit: 10 }) {
+          for other in Counter.all(Rest, page: { offset: 0, limit: 10 }) {
             x.bump()
           }
           x.add(100)

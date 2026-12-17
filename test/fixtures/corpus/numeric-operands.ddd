@@ -88,7 +88,6 @@ system NumericOperands {
       // the expression gates this fixture witnesses.  The Ecto-filter-path
       // safety on that frozen target is held by its frozen-output lock
       // (test/system/frozen-output-lock-<k>.test.ts) instead.
-      repository Orders for Order { }
     }
   }
 

@@ -36,7 +36,6 @@ const SOURCE = `
             name := name
           }
         }
-        repository Products for Product { }
       }
     }
     api CatApi with scaffoldApi(of: Sales)

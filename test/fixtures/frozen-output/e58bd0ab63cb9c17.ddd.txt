@@ -9,7 +9,6 @@ system S {
         label: string
         ssn: string mask unless currentUser.permissions.contains(permissions.unmask)
       }
-      repository Things for Thing { }
     }
   }
   api MainApi with scaffoldApi(of: Core)

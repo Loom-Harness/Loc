@@ -38,7 +38,6 @@ const system = (target: string, body: string): string => `
           invariant name.length > 0
           derived display: string = name
         }
-        repository Technicians for Technician { }
       }
     }
 
@@ -69,7 +68,6 @@ const fullstack = (body: string): string => `
           invariant name.length > 0
           derived display: string = name
         }
-        repository Technicians for Technician { }
       }
     }
 
@@ -172,7 +170,6 @@ describe("toThrow in a ui e2e body — rejected, never silently weakened", () =>
                 expect(Technician.create(name: "")).toThrow()
               }
             }
-            repository Technicians for Technician { }
           }
         }
       }

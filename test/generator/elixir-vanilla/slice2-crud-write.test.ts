@@ -24,7 +24,6 @@ system Tasks {
         title: string
         done: bool
       }
-      repository Tasks for Task { }
     }
   }
   api TrackerApi with scaffoldApi(of: Productivity)

@@ -26,7 +26,6 @@ system S {
   api A with scaffoldApi(of: D)
   subdomain D { context C with scaffoldHandlers {
     aggregate Order { name: string }
-    repository Orders for Order {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

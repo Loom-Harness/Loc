@@ -54,7 +54,6 @@ system Ledger {
         }
       }
 
-      repository Accounts for Account
     }
   }
 

@@ -19,10 +19,9 @@ const SRC = `
       isDeleted: bool
       filter !this.isDeleted
     }
-    repository Docs for Doc { }
     criterion DocsBySubject(s: string) of Doc = subject == s
     queryHandler ListBySubject(s: string): Doc[] {
-      let r = Docs.all(DocsBySubject(s))
+      let r = Doc.all(DocsBySubject(s))
       return r
     }
   }
@@ -76,10 +75,9 @@ describe("typescript generator — capability filter (contextFilters)", () => {
           isDeleted: bool
           filter NotDeleted
         }
-        repository Docs for Doc { }
         criterion DocsBySubject(s: string) of Doc = subject == s
         queryHandler ListBySubject(s: string): Doc[] {
-          let r = Docs.all(DocsBySubject(s))
+          let r = Doc.all(DocsBySubject(s))
           return r
         }
       }
@@ -168,7 +166,6 @@ system T {
       `
       context Sales {
         aggregate Plain { subject: string }
-        repository Plains for Plain { }
         criterion PlainsBySubject(s: string) of Plain = subject == s
       }
     `,
@@ -198,7 +195,6 @@ system Bank {
         balance: int
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
       criterion AccountsRich(min: int) of Account = balance >= min
     }
   }

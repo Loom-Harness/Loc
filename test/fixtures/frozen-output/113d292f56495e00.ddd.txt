@@ -3,7 +3,6 @@ system Crm {
   subdomain Sales {
     context Sales with scaffoldHandlers {
       aggregate Customer with crudish { name: string  creditLimit: money }
-      repository Customers for Customer { }
       workflow OnboardCustomer {
         name: string
         create(name: string, creditLimit: money) { let c = Customer.create(name: name, creditLimit: creditLimit) }

@@ -22,7 +22,6 @@ const SRC = `
       }
       entity OrderLine { quantity: int  invariant quantity > 0 }
     }
-    repository Orders for Order { }
   }
 `;
 
@@ -112,7 +111,6 @@ const A4_SRC = `
       derived labelLen: int = lines.map(l => l.sku).join(", ").length
       entity OrderLine { qty: int  sku: string }
     }
-    repository Orders for Order { }
   }
 `;
 
@@ -193,7 +191,6 @@ describe("lowering — property-style first/firstOrNull → method-call (C1)", (
         derived firstQty: int = lines.first.qty
         entity CartLine { label: string  qty: int }
       }
-      repository Carts for Cart { }
     }
   `;
 
@@ -240,7 +237,6 @@ const MINMAX_SRC = `
       derived minAt: string = lines.min(l => l.at).p
       entity OrderLine { qty: int  price: money  at: datetime }
     }
-    repository Orders for Order { }
   }
 `;
 
@@ -289,7 +285,6 @@ const AVG_SRC = `
       derived avgQty: decimal? = lines.avg(l => l.qty)
       entity OrderLine { qty: int  price: money }
     }
-    repository Orders for Order { }
   }
 `;
 
@@ -382,7 +377,6 @@ const DIV_SRC = `
       derived q: decimal = a / b
       derived m: int = a % b
     }
-    repository Calcs for Calc { }
   }
 `;
 

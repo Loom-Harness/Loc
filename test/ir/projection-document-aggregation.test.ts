@@ -87,8 +87,6 @@ system S {
     context Orders with scaffoldHandlers {
       aggregate Tenant with tenantRegistry, crudish { slug: string }
       ${aggHeader}
-      repository Tenants for Tenant { }
-      repository Orders for Order { }
       ${projection}
     }
   }
@@ -105,7 +103,6 @@ system S {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       ${aggHeader}
-      repository Orders for Order { }
       ${projection}
     }
   }
@@ -337,9 +334,6 @@ system S {
         createdAt: datetime
       }
       aggregate Rel with tenantOwned, crudish { total: int  createdAt: datetime }
-      repository Tenants for Tenant { }
-      repository Docs for Doc { }
-      repository Rels for Rel { }
       policy { write Tenant requires currentUser.isSystem }
     }
   }

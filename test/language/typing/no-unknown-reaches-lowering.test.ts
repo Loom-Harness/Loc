@@ -38,7 +38,6 @@ const system = (ui: string, extra = "") => `system S {
         total: int
         operation close() { code := "closed" }
       }
-      repository Orders for Order { }
       projection Big { from Order as o where o.total > 10 }
       ${extra}
     }
@@ -150,7 +149,6 @@ describe("a principal claim with no `user { }` block", () => {
   it("is refused, naming the missing block", async () => {
     const src = `context C {
       aggregate Post { author: string }
-      repository Posts for Post
       criterion Mine of Post = author == currentUser.id
     }`;
     const { diagnostics } = await parseString(src, { validate: true });
@@ -163,7 +161,6 @@ describe("a principal claim with no `user { }` block", () => {
       user { id: string }
       subdomain D { context C with scaffoldHandlers {
         aggregate Post { author: string }
-        repository Posts for Post
         criterion Mine of Post = author == currentUser.id
       } }
     }`;
@@ -192,7 +189,6 @@ describe("domain expressions lowering reads are typed", () => {
       "",
       `valueObject Price { amount: decimal  currency: string }
       aggregate Item with crudish { price: Price }
-      repository Items for Item { }
       test "made" { let i = Item.create(price: { amount: 1.0, currency: "EUR" })  expect(i.price.currency).toBe("EUR") }`,
     );
     expect(await typeOfText(src, `{ amount: 1.0, currency: "EUR" }`)).toBe("vo:Price");

@@ -21,7 +21,6 @@ system StoreShowcase {
       aggregate Order with crudish {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
       }
-      repository Orders for Order { }
     }
   }
 

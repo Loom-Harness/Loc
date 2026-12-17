@@ -36,7 +36,6 @@ const DURABLE = (platform: string) => `system OS {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle {
         carries: OrderPlaced
@@ -49,7 +48,7 @@ const DURABLE = (platform: string) => `system OS {
       }
       workflow Replay transactional {
         create(o: Order id) {
-          let x = Orders.get(o)
+          let x = Order.get(o)
           emit OrderPlaced { order: x.id, at: now() }
         }
       }
@@ -81,7 +80,6 @@ const BROKER = (platform: string) => `system BS {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle {
         carries: OrderPlaced
@@ -225,7 +223,6 @@ const ES_DURABLE = (platform: string) => `system ES {
         create open(owner: string) { emit Opened { account: id, owner: owner } }
         apply(e: Opened) { owner := e.owner }
       }
-      repository Accounts for Account
       channel AccountLifecycle {
         carries: Opened
         delivery: queue

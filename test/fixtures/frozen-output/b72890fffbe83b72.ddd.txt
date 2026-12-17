@@ -9,7 +9,6 @@ system Storefront {
         active: bool
         operation activate() { requires currentUser.role == "admin" active := true }
       }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }

@@ -87,7 +87,6 @@ system FormSpecUi {
           premium: money
         }
       }
-      repository Providers for Provider { }
 
       // A workflow whose start answers the created record's id: its form opens
       // that record.
@@ -97,7 +96,6 @@ system FormSpecUi {
           return provider.id
         }
       }
-      repository Policies for Policy { }
 
       // A workflow parameter typed as a payload record is a nested field
       // group, recursively: one input per field of `ContactInput`, and of the
@@ -128,7 +126,6 @@ system FormSpecUi {
         countedAt: datetime = now()
         countedIn: string = currentUser.region
       }
-      repository Tallies for Tally { }
 
       // A required reference with nothing picked holds the submit: an
       // untouched create form never reaches the server.
@@ -136,7 +133,6 @@ system FormSpecUi {
         note: string
         provider: Provider id
       }
-      repository Claims for Claim { }
 
       // Typed text is sent as typed or refused in its field (P-UI-5): a
       // reading of `12abc` and a fee of `abc` hold the create, `42` and
@@ -149,14 +145,12 @@ system FormSpecUi {
         spare: int?
         surcharge: money?
       }
-      repository Meters for Meter { }
 
       // A rule judges a required field's blank: `""` is a value, and too short.
       aggregate Badge with crudish {
         code: string
         invariant code.length >= 2
       }
-      repository Badges for Badge { }
 
       // An event-sourced aggregate's create request is its `create` action's
       // params: the create form asks for `owner` alone, never the folded
@@ -173,7 +167,6 @@ system FormSpecUi {
           balance := 0
         }
       }
-      repository Accounts for Account { }
 
       // A refused button submit is a toast, not a crash: `bump` breaks the
       // invariant on its second run (422), and `held` refuses the delete
@@ -192,7 +185,6 @@ system FormSpecUi {
           requires !held
         }
       }
-      repository Locks for Lock { }
     }
   }
   api CoverApi with scaffoldApi(of: Cover)

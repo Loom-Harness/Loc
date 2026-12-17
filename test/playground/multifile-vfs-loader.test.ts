@@ -185,7 +185,6 @@ describe("playground project loader (VFS-backed)", () => {
                 price: Cost
                 create(sku: string, price: Cost) { sku := sku  price := price }
               }
-              repository Products for Product { }
             }
           }
           storage pg { type: postgres }

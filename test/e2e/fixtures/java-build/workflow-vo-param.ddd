@@ -18,7 +18,6 @@ system WalletSys {
         balance: Money
         threshold: decimal = 0
       }
-      repository Accounts for Account { }
 
       // VO-typed param (amount: Money) + int money-literal (threshold: 0).
       workflow topUp transactional {

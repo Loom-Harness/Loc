@@ -97,7 +97,6 @@ system Ing {
         best:   Offer
         operation reprice(newPrice: money, newQty: int) { price := newPrice qty := newQty }
       }
-      repository Products for Product
       criterion PricedFrom(p: money) of Product = this.price >= p
     }
   }

@@ -28,7 +28,6 @@ const ORDERS = `subdomain Sales {
   context Orders {
     policy IsAdmin(): bool = currentUser.role == "admin"
     aggregate Order with crudish { n: int }
-    repository RO for Order { }
   }
 }
 `;
@@ -42,7 +41,6 @@ system Shop {
   subdomain Ops {
     context Fulfilment {
       ${members}
-      repository RS for Shipment { }
     }
   }
   storage s { type: postgres }

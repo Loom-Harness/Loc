@@ -43,7 +43,6 @@ const CTX = `
         total := this.half()
       }
     }
-    repository Tickets for Ticket { }
   }
 `;
 

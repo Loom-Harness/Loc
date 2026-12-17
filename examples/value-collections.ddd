@@ -10,7 +10,6 @@ context Invoicing with scaffoldHandlers {
         surcharges: Money[]?
     }
 
-    repository Invoices for Invoice { }
 }
 }
 

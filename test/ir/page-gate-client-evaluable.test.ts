@@ -64,7 +64,6 @@ system Shop {
         active: bool
         operation activate() { active := true  emit ItemActivated { item: id } }
       }
-      repository Items for Item { }
       ${readGate}
       workflow Restock ${wfGate}{
         itemId: Item id

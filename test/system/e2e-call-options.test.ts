@@ -20,7 +20,6 @@ const sys = (body: string): string => `
           text: string
           operation retitle(text: string) { text := text }
         }
-        repository Notes for Note { }
       }
     }
     api A with scaffoldApi(of: D)
@@ -102,7 +101,6 @@ describe("e2e call options — `{ ifMatch: v }`", () => {
               apply(e: Opened) { owner := e.owner }
               apply(e: Renamed) { owner := e.owner }
             }
-            repository Accounts for Account { }
           }
         }
         api A with scaffoldApi(of: D)

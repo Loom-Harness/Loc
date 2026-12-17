@@ -59,7 +59,6 @@ system Crit {
         archived: bool
         filter !this.archived
       }
-      repository Orders for Order
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)
@@ -105,7 +104,6 @@ system OrderingSystem {
         total: int provenanced
         operation reprice(price: int) { total := price }
       }
-      repository Orders for Order
     }
   }
   api OrderingApi with scaffoldApi(of: Ordering)
@@ -122,7 +120,6 @@ system Shop {
         status: string
         operation cancel() audited { status := "cancelled" }
       }
-      repository Orders for Order
     }
   }
   storage pg { type: postgres }
@@ -142,7 +139,6 @@ system Ledger {
         operation deposit(amount: int) { emit Deposited { account: id, amount: amount } }
         apply(e: Deposited) { balance := balance + e.amount }
       }
-      repository Accounts for Account
     }
   }
   storage pg { type: postgres }
@@ -158,8 +154,6 @@ system TPH {
       abstract aggregate Vehicle { name: string }
       aggregate Car extends Vehicle { doors: int }
       aggregate Truck extends Vehicle { payloadKg: int }
-      repository Cars for Car
-      repository Trucks for Truck
     }
   }
   api A with scaffoldApi(of: D)
@@ -178,10 +172,9 @@ system PQH {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string  region: string }
-      repository Orders for Order
       criterion InRegion(rgn: string) of Order = region == rgn
       queryHandler ListInRegion(rgn: string): Order paged {
-        let r = Orders.all(InRegion(rgn))
+        let r = Order.all(InRegion(rgn))
         return r
       }
     }
@@ -200,7 +193,6 @@ system QTP {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string  total: int }
-      repository Orders for Order
       projection LiveTotals {
         code: string
         total: int
@@ -224,7 +216,6 @@ system WTA {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string  total: int }
-      repository Orders for Order
       projection OrderVolume {
         orders: int
         from Order as o
@@ -246,7 +237,6 @@ system GBP {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string  region: string  total: int }
-      repository Orders for Order
       projection ByRegion {
         region: string
         orders: int
@@ -270,7 +260,6 @@ const workflowSourceProjectionDdd = (platform: string): string => `
 system WSP {
   subdomain D { context C with scaffoldHandlers {
     aggregate Order { total: int  operation place() { emit OrderPlaced { order: id } } }
-    repository Orders for Order
     event OrderPlaced { order: Order id }
     event Paid { order: Order id }
     workflow Fulfil {
@@ -299,7 +288,6 @@ const projectionSourceProjectionDdd = (platform: string): string => `
 system PSP {
   subdomain D { context C with scaffoldHandlers {
     aggregate Order { total: int  operation place() { emit OrderPlaced { order: id, total: 1 } } }
-    repository Orders for Order
     event OrderPlaced { order: Order id  total: int }
     projection OrderTotals keyed by orderId {
       orderId: Order id
@@ -336,7 +324,6 @@ system Masked {
         name: string
         salary: int mask unless currentUser.role == "admin"
       }
-      repository Employees for Employee
     }
   }
   api A with scaffoldApi(of: People)
@@ -358,7 +345,6 @@ system ShopLc {
         create(status: string) audited { this.status := status }
         destroy() audited { }
       }
-      repository Orders for Order
     }
   }
   storage pg { type: postgres }
@@ -376,7 +362,6 @@ const eventSourcedWorkflowDdd = (platform: string): string => `
 system ESWF {
   subdomain D { context C with scaffoldHandlers {
     aggregate Order { total: int  operation place() { emit OrderPlaced { order: id } } }
-    repository Orders for Order
     event OrderPlaced { order: Order id }
     event Paid { order: Order id, amount: int }
     workflow Fulfil persistedAs: eventLog {
@@ -401,7 +386,6 @@ system GC {
   subdomain Sales {
     context Shop with scaffoldHandlers {
       aggregate Order { ref: string }
-      repository Orders for Order
     }
   }
   api A with scaffoldApi(of: Sales)
@@ -422,7 +406,6 @@ system WG {
         status: string
         operation cancel() when this.status != "shipped" { status := "cancelled" }
       }
-      repository Orders for Order
     }
   }
   api A with scaffoldApi(of: Sales)
@@ -443,7 +426,6 @@ system UR {
         code: string
         operation reject(): string or NotFound { return NotFound { resource: code } }
       }
-      repository Orders for Order
     }
   }
   api A with scaffoldApi(of: D)
@@ -475,17 +457,16 @@ system BypassShop {
         name: string
         price: int
       }
-      repository Products for Product
       criterion Named of Product = this.name != ""
       queryHandler GetRecent(): Product {
-        if let x = Products.find(Named()) ignoring softDeletable {
+        if let x = Product.find(Named()) ignoring softDeletable {
           return x
         } else {
           notFound "not_found"
         }
       }
       queryHandler GetNormal(): Product {
-        if let x = Products.find(Named()) {
+        if let x = Product.find(Named()) {
           return x
         } else {
           notFound "not_found"

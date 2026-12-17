@@ -34,7 +34,6 @@ describe("api binding + walker hook injection", () => {
         subdomain Sales {
           context Orders with scaffoldHandlers {
             aggregate Customer { name: string }
-            repository Customers for Customer
           }
         }
         api SalesApi with scaffoldApi(of: Sales)
@@ -69,7 +68,6 @@ describe("api binding + walker hook injection", () => {
         subdomain Sales {
           context Orders with scaffoldHandlers {
             aggregate Customer { name: string }
-            repository Customers for Customer
           }
         }
         api SalesApi with scaffoldApi(of: Sales)
@@ -105,7 +103,6 @@ describe("api binding + walker hook injection", () => {
         subdomain Sales {
           context Orders with scaffoldHandlers {
             aggregate Customer { name: string }
-            repository Customers for Customer
           }
         }
         api SalesApi with scaffoldApi(of: Sales)
@@ -140,7 +137,6 @@ describe("api binding + walker hook injection", () => {
         subdomain Sales {
           context Orders with scaffoldHandlers {
             aggregate Customer { name: string }
-            repository Customers for Customer
           }
         }
         api SalesApi with scaffoldApi(of: Sales)
@@ -174,7 +170,6 @@ describe("api binding + walker hook injection", () => {
         subdomain Sales {
           context Orders with scaffoldHandlers {
             aggregate Customer { name: string }
-            repository Customers for Customer
           }
         }
         api SalesApi with scaffoldApi(of: Sales)
@@ -211,7 +206,6 @@ describe("api binding + walker hook injection", () => {
         subdomain Sales {
           context Orders with scaffoldHandlers {
             aggregate Customer { name: string }
-            repository Customers for Customer
           }
         }
         api SalesApi with scaffoldApi(of: Sales)
@@ -250,7 +244,6 @@ describe("api binding + walker hook injection", () => {
         subdomain Sales {
           context Orders with scaffoldHandlers, scaffoldPaged(of: WithEmail) {
             aggregate Customer { name: string  email: string }
-            repository Customers for Customer
             criterion WithEmail(email: string) of Customer = this.email == email
           }
         }
@@ -288,7 +281,6 @@ describe("api binding + walker hook injection", () => {
         subdomain Sales {
           context Orders with scaffoldHandlers, scaffoldPaged(of: Over) {
             aggregate Customer { name: string  spend: money }
-            repository Customers for Customer
             criterion Over(amount: money) of Customer = this.spend >= amount
           }
         }

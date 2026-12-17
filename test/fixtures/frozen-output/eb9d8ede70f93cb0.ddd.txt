@@ -27,7 +27,6 @@ system Shop {
         }
         test "negative money rejected" { expect(Cost { amount: -1.0, currency: "USD" }).toThrow() }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

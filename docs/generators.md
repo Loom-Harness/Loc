@@ -1177,7 +1177,6 @@ aggregate Thing with crudish {
   unique (def)
   operation class(except: int) { this.def := "x" }
 }
-repository Things for Thing { }
 ```
 
 | position | what is emitted |

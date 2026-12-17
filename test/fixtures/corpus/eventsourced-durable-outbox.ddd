@@ -18,7 +18,6 @@ system EsDurableOutbox {
         apply(e: Opened) { owner := e.owner  balance := 0 }
         apply(e: Deposited) { balance := balance + e.amount }
       }
-      repository Accounts for Account
 
       channel AccountLifecycle {
         carries: [Opened, Deposited]

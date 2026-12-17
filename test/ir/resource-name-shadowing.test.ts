@@ -25,7 +25,6 @@ system Cargo {
         name: string
         st: string
       }
-      repository Ships for Ship { }
     }
   }
   storage primary { type: postgres }

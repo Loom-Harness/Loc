@@ -32,7 +32,6 @@ const src = (members: string) => `
 system S {
   subdomain D { context Bank with scaffoldHandlers {
     aggregate Account with crudish { number: string  balance: int }
-    repository Accounts for Account { }
     workflow open {
       ${members}
     }

@@ -38,7 +38,6 @@ system Shop {
         total: money
         placedAt: datetime
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

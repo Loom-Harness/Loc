@@ -56,7 +56,6 @@ system S {
           stock := stock - qty
         }
       }
-      repository Items for Item
       commandHandler Bump(amount: int, floor: int): int {
         precondition amount + 1 > floor
         return amount

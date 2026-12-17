@@ -2,7 +2,6 @@
   system S {
     subdomain M { context Sales with scaffoldHandlers {
       aggregate Thing { title: string }
-      repository Things for Thing { }
     } }
     api SalesApi with scaffoldApi(of: M)
     ui WebApp {

@@ -57,7 +57,6 @@ system RtGate {
   subdomain Shipping {
     context Fulfillment with scaffoldHandlers {
       aggregate Order { status: string }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }

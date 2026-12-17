@@ -64,10 +64,9 @@ system CoreShop {
           expect(o.total.amount).toBe(5.00)
         }
       }
-      repository Orders for Order { }
       criterion OrdersByStatus(s: Status) of Order = this.status == s
       queryHandler ListOrdersByStatus(s: Status): Order[] {
-        let r = Orders.all(OrdersByStatus(s))
+        let r = Order.all(OrdersByStatus(s))
         return r
       }
     }

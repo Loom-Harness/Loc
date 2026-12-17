@@ -49,7 +49,6 @@ const propSystem = (framework: string): string => `
           shipTo: Address
           derived display: string = sku
         }
-        repository Products for Product { }
       }
     }
     api ShopApi with scaffoldApi(of: Shop)
@@ -164,7 +163,6 @@ describe("a component parameter may be money / File / a value object", () => {
               sku: string
               derived display: string = sku
             }
-            repository Products for Product { }
           }
         }
         api ShopApi with scaffoldApi(of: Shop)

@@ -16,7 +16,6 @@ const src = (platform: string, select = "orderId = t.orderId, total = t.total") 
   system S {
     subdomain D { context C with scaffoldHandlers {
       aggregate Order { total: int  status: string }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id  total: int }
       projection OrderTotals keyed by orderId {
         orderId: Order id

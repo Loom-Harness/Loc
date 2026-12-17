@@ -21,7 +21,6 @@ system S {
   subdomain M {
     context C with scaffoldHandlers {
       aggregate Order with crudish { n: string  operation place() { emit Placed { order: id } } }
-      repository Orders for Order { }
       event Placed { order: Order id }
       channel L { carries: Placed  delivery: queue  retention: ${opts.durable === false ? "ephemeral" : "work"} }
       ${opts.ctx ?? ""}
@@ -94,7 +93,6 @@ describe("built-in aggregates", () => {
       top: `subdomain N {
     context E with scaffoldHandlers {
       aggregate Ticket with crudish { n: string  operation open() { emit Opened { ticket: id } } }
-      repository Tickets for Ticket { }
       event Opened { ticket: Ticket id }
       channel K { carries: Opened  delivery: queue  retention: work }
     }
@@ -120,8 +118,8 @@ describe("built-in aggregates", () => {
       system({
         ctx: `command Kill { letter: DeadLetter id }
         commandHandler Kill(cmd: Kill) {
-          let d = DeadLetters.get(cmd.letter)
-          DeadLetters.remove(d)
+          let d = DeadLetter.get(cmd.letter)
+          DeadLetter.remove(d)
         }`,
       }),
     );

@@ -21,20 +21,19 @@ system Shop {
         placedAt: datetime
         total: money
       }
-      repository Orders for Order { }
       criterion OrdersByStatus(s: Status) of Order = this.status == s
       criterion OrdersPlacedBefore(t: datetime) of Order = this.placedAt < t
       criterion OrdersOver(m: money) of Order = this.total > m
       queryHandler ListOrdersByStatus(s: Status): Order[] {
-        let r = Orders.all(OrdersByStatus(s))
+        let r = Order.all(OrdersByStatus(s))
         return r
       }
       queryHandler ListOrdersPlacedBefore(t: datetime): Order[] {
-        let r = Orders.all(OrdersPlacedBefore(t))
+        let r = Order.all(OrdersPlacedBefore(t))
         return r
       }
       queryHandler ListOrdersOver(m: money): Order[] {
-        let r = Orders.all(OrdersOver(m))
+        let r = Order.all(OrdersOver(m))
         return r
       }
     }

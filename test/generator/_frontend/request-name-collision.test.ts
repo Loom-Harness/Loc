@@ -58,11 +58,9 @@ system P {
       derived display: string = "w"
       operation schedule(tech: Tech id, at: datetime) { techId := tech  at := at }
     }
-    repository Techs for Tech {}
-    repository WorkOrders for WorkOrder {}
     workflow scheduleWorkOrder {
       create(workOrder: WorkOrder id, technician: Tech id, at: datetime) {
-        let w = WorkOrders.get(workOrder)
+        let w = WorkOrder.get(workOrder)
         w.schedule(technician, at)
       }
     }

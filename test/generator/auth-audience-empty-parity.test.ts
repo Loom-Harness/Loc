@@ -40,7 +40,6 @@ const SRC = (platform: string, audience: string) => `system S {
   }
   subdomain M { context C {
     aggregate Doc with crudish { title: string }
-    repository Docs for Doc { }
   } }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }

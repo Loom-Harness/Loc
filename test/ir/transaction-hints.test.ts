@@ -24,7 +24,6 @@ const handlerSys = (body: string) => `
 system S {
   subdomain D { context Billing with scaffoldHandlers {
     aggregate Invoice with crudish { email: string }
-    repository Invoices for Invoice { }
     commandHandler Run(email: string): int {
       ${body}
       return 1
@@ -76,7 +75,6 @@ system S {
       operation ping() { emit Pinged { invoice: id, email: email } }
     }
     event Pinged { invoice: Invoice id  email: string }
-    repository Invoices for Invoice { }
     ${members}
   } }
   api A with scaffoldApi(of: D)
@@ -158,11 +156,9 @@ system S {
   subdomain D {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string }
-      repository Orders for Order
     }
     context Shipping with scaffoldHandlers {
       aggregate Shipment with crudish { code: string }
-      repository Shipments for Shipment { }
       workflow Place transactional {
         create(id: Orders.Order id, code: string) {
           let o = orders.getOrderById(id)
@@ -208,7 +204,6 @@ system S {
       operation take() { precondition qty > 0  qty := qty - 1 }
     }
     criterion Any of Item = qty >= 0
-    repository Items for Item { }
     ${wf}
   } }
   storage pg { type: postgres }
@@ -216,7 +211,7 @@ system S {
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
 }`;
 
-const LOOP = `for x in Items.all(Any, page: { offset: 0, limit: 50 }) { x.take() }`;
+const LOOP = `for x in Item.all(Any, page: { offset: 0, limit: 50 }) { x.take() }`;
 
 describe("a workflow body that writes in a loop", () => {
   it("earns no hint: it writes once, at its end", async () => {
