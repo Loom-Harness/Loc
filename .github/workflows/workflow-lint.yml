@@ -61,9 +61,13 @@ jobs:
       # false-positive SC2016 on literal-markdown backticks / `node -e`
       # programs) — enforcing those repo-wide would block every PR for no
       # correctness gain. pyflakes stays off (separate concern). Official
-      # image — no third-party action version to rot.
+      # image — no third-party action version to rot.  Pulled through
+      # mirror.gcr.io: a `docker://` image is pulled while the job is set up,
+      # before any step could point the daemon at the mirror
+      # (.github/actions/docker-mirror), and Docker Hub refuses runner pulls
+      # at times.
       - name: actionlint
-        uses: docker://rhysd/actionlint:latest
+        uses: docker://mirror.gcr.io/rhysd/actionlint:latest
         env:
           SHELLCHECK_OPTS: --severity=warning
         with:

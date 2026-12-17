@@ -23,11 +23,11 @@
   "behavioural": {
     "xfail": {
       "mikroorm": {
-        "//": "The mikroorm adapter opens one connection; a deployable keeping state in several databases refuses it at generate time with loom.datasource-several-databases-unsupported (registered under #7514).",
+        "//": "A send to another database is effect-keyed on drizzle only; under mikroorm it refuses at generate time with loom.datasource-several-databases-unsupported (registered under #7514).",
         "issue": "#7514",
         "expect": "error",
         "match": "loom\\.datasource-several-databases-unsupported",
-        "reason": "`persistence: mikroorm` opens one connection; a deployable keeping state in several databases refuses it honestly at generate time"
+        "reason": "the effect-keyed send to another database renders on drizzle only; `persistence: mikroorm` refuses it honestly at generate time"
       }
     }
   },

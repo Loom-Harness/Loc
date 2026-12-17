@@ -427,9 +427,14 @@ describe("restApi routing", () => {
     const { prepareResourceFakes, setRoutedHosts } = await import(
       "../../web/src/runtime/resource-fakes.js"
     );
+    // `prepareResourceFakes` wraps `globalThis.fetch` for good (a worker never
+    // undoes it), so the original is taken BEFORE it and put back after: a
+    // wrapper left installed reads `self`, which a Node worker lacks, and breaks
+    // every later file that fetches in the same worker.
+    const originalFetch = globalThis.fetch;
+    const originalInfra = (globalThis as { __loomInfra?: unknown }).__loomInfra;
     prepareResourceFakes();
     const seen: string[] = [];
-    const realFetch = globalThis.fetch;
     globalThis.fetch = (async (u: unknown) => {
       seen.push(String(u));
       return new Response("{}");
@@ -442,7 +447,8 @@ describe("restApi routing", () => {
       await fakes?.restFetch("http://orders-svc:3000/orders");
       expect(seen).toEqual(["http://orders-svc:3000/orders"]);
     } finally {
-      globalThis.fetch = realFetch;
+      globalThis.fetch = originalFetch;
+      (globalThis as { __loomInfra?: unknown }).__loomInfra = originalInfra;
       setRoutedHosts(new Set());
     }
   });

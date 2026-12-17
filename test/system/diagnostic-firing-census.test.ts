@@ -1556,6 +1556,11 @@ system P {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { name: string }
       repository Orders for Order
+      projection InvoiceCount {
+        n: int
+        from Billing.Invoice as i
+        select n = count()
+      }
     }
     context Billing with scaffoldHandlers {
       aggregate Invoice with crudish { total: int }
@@ -1567,7 +1572,7 @@ system P {
   storage pg2 { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   resource st2 { for: Billing, kind: state, use: pg2 }
-  deployable api { platform: node { persistence: mikroorm } contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
+  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
 }`,
 
   "loom.default-deny-by-id-ungated": `
@@ -6153,6 +6158,91 @@ system VanillaActor {
     repository Orders for Order`),
   // A body that keeps a run (a lone send commits on its own) changes the
   // workflow's state after it, outside any step (row 668).
+  // A request-frame block replaces the caller's org.
+  "loom.with-org-override": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C with scaffoldHandlers {
+      aggregate Org with crudish { name: string }
+      aggregate Note with tenantOwned, crudish { text: string }
+      command Remind { org: string }
+      commandHandler Handler(cmd: Remind): int {
+        with organizationContext.org = cmd.org { }
+        return 1
+      }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
+  // The org value is not an org id.
+  "loom.with-org-value": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C with scaffoldHandlers {
+      aggregate Org with crudish { name: string }
+      aggregate Note with tenantOwned, crudish { text: string }
+      command Remind { org: string, n: int }
+      commandHandler Handler(cmd: Remind): int {
+        with organizationContext.org = cmd.n { }
+        return 1
+      }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
+  // `with organizationContext.org` in a system with no `tenancy by`.
+  "loom.with-org-without-tenancy": `
+system S {
+  user { id: string  role: string }
+  subdomain M {
+    context C with scaffoldHandlers {
+      aggregate Note with crudish { text: string }
+      command Remind { org: string }
+      commandHandler Handler(cmd: Remind): int {
+        with organizationContext.org = cmd.org { }
+        return 1
+      }
+    }
+  }
+}`,
+  // `with` outside a workflow or handler body.
+  "loom.with-placement": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C with scaffoldHandlers {
+      aggregate Org with crudish { name: string }
+      aggregate Note with tenantOwned, crudish {
+        text: string
+        operation touch(o: string) { with organizationContext.org = o { } }
+      }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
+  // `with` over a provider that does not exist.
+  "loom.with-provider": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C with scaffoldHandlers {
+      aggregate Org with crudish { name: string }
+      aggregate Note with tenantOwned, crudish { text: string }
+      command Remind { org: string }
+      commandHandler Handler(cmd: Remind): int {
+        with currentUser = cmd { }
+        return 1
+      }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
   "loom.workflow-change-between-steps": `
 system S {
   subdomain M {
