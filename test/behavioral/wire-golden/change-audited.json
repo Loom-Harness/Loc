@@ -1975,6 +1975,33 @@
     {
       "seq": 29,
       "method": "GET",
+      "path": "/api/audit/disclosures?row=probe",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit/disclosures",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/audit/disclosures?row=probe",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
       "path": "/api/audit_entries",
       "status": 403,
       "body": {
@@ -1987,7 +2014,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 32,
       "method": "GET",
       "path": "/api/audit_entries",
       "status": 200,
@@ -2262,7 +2289,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 33,
       "method": "GET",
       "path": "/api/audit_entries/{id}",
       "status": 403,
@@ -2276,7 +2303,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 34,
       "method": "GET",
       "path": "/api/audit_entries/{id}",
       "status": 404,
