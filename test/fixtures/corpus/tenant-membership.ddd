@@ -139,9 +139,9 @@ system Mem {
     as { id: "bob", tenantId: "acme", email: "bob@x.test" }
     let mine = api.people.listMyMembers()
     expect(mine.count()).toBe(2)
-    expect(mine.where(m => m.org == "acme").first().role).toBe("clerk")
-    expect(mine.where(m => m.org == "globex").first().role).toBe("owner")
-    expect(mine.where(m => m.org == "initech").count()).toBe(0)
+    expect(mine.where(m => m.tenant == "acme").first().role).toBe("clerk")
+    expect(mine.where(m => m.tenant == "globex").first().role).toBe("owner")
+    expect(mine.where(m => m.tenant == "initech").count()).toBe(0)
     as { id: "eve", tenantId: "acme", email: "eve@x.test" }
     let hers = api.people.listMyMembers()
     expect(hers.count()).toBe(1)
@@ -155,7 +155,7 @@ system Mem {
     expect(api.members.all()).toThrow(403)
     let mine = api.people.listMyMembers()
     expect(mine.count()).toBe(1)
-    expect(mine.first().org).toBe("globex")
+    expect(mine.first().tenant).toBe("globex")
   }
 
   test e2e "history reads for a member, for a masked caller and after the actor's membership is erased" against d {

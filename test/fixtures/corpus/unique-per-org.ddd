@@ -1,0 +1,60 @@
+// Unique keys are per tenant (docs/tenancy.md → "Unique keys are per tenant").
+//
+// `Item.sku` is unique inside each tenant: its index leads with `tenant_id`, so
+// two tenants may each hold sku "A-1" while one tenant cannot hold it twice.
+// `Item.serial` says `ignoring tenantOwned`: no two tenants may share a serial.
+// The deployable platform is substituted per leg.
+system UniquePerOrg {
+  user { id: string  tenantId: string  role: string }
+
+  tenancy by user.tenantId of Org
+
+  subdomain Core {
+    context Stock with scaffoldHandlers {
+      aggregate Org with crudish {
+        name: string
+      }
+      aggregate Item with tenantOwned, crudish {
+        sku: string
+        serial: string
+        unique (sku)
+        unique (serial) ignoring tenantOwned
+      }
+      // Who may found a tenant: the registry's create is the root-tenant create.
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+  api StockApi with scaffoldApi(of: Core)
+  storage primary { type: postgres }
+  resource stockState { for: Stock, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Stock]
+    dataSources: [stockState]
+    serves: StockApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a sku is unique inside a tenant; a serial across every tenant" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    let a1 = api.items.create({ sku: "A-1", serial: "S-1" })
+    // The same sku twice in one tenant is a conflict.
+    expect(api.items.create({ sku: "A-1", serial: "S-2" })).toThrow(409)
+
+    // Another tenant may hold the same sku.
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    let g1 = api.items.create({ sku: "A-1", serial: "S-3" })
+    expect(api.items.getById(g1).sku).toBe("A-1")
+    expect(api.items.all().total).toBe(1)
+    // A serial is unique across every tenant.
+    expect(api.items.create({ sku: "B-1", serial: "S-1" })).toThrow(409)
+
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    expect(api.items.getById(a1).serial).toBe("S-1")
+    api.items.update(a1, { sku: "A-2", serial: "S-1" })
+    expect(api.items.getById(g1)).toThrow(404)
+    api.items.destroy(a1)
+    expect(api.items.getById(a1)).toThrow(404)
+  }
+}

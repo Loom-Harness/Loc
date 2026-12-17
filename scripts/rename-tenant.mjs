@@ -74,6 +74,8 @@ const TOKEN = [
   [/\bPRINCIPAL_OPERATING_ORG\b/g, "PRINCIPAL_OPERATING_TENANT"],
   [/loom\.([a-z-]*)(?:org-less|orgless|tenant-less)-/g, "loom.$1tenantless-"],
   [/x-org-context/g, "x-tenant-context"],
+  [/\bx-org\b/g, "x-tenant"],
+  [/([?&])org=/g, "$1tenant="],
   [/X-Org-Context/g, "X-Tenant-Context"],
   [/loom\.org-context-/g, "loom.tenant-context-"],
   [/loom\.current-tenant-/g, "loom.tenant-context-"],
@@ -203,6 +205,7 @@ function rewrite(text, rel) {
     .map((line) => {
       if (line.includes(KEEP)) return line;
       let l = applyRules(line, TOKEN);
+      if (FILE_RULES[rel]) l = applyRules(l, FILE_RULES[rel]);
       if (proseOk) l = prose(l, rel);
       else if (/\.(ts|mts|mjs|tsx)$/.test(rel) && COMMENT_LINE.test(l)) l = proseSegment(l);
       else if (/^test\/.*\.(ts|mts)$/.test(rel) && ASSERT_LINE.test(l)) l = assertProse(l);
@@ -232,6 +235,11 @@ const files = execFileSync(
   .split("\0")
   .filter(Boolean);
 
+// The membership aggregate's derived `org` (now `tenant`) as read by its fixture and its wire golden.
+const FILE_RULES = {
+  "test/fixtures/corpus/tenant-membership.ddd": [[/\b(m|mine\.first\(\))\.org\b/g, "$1.tenant"]],
+  "test/behavioral/wire-golden/tenant-membership.json": [[/"org":/g, '"tenant":']],
+};
 const RENAMES = [
   [/org-context-header-census/, "tenant-context-header-census"],
   [/org-context-gate/, "current-tenant-gate"],

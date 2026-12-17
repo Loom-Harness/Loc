@@ -1,0 +1,39 @@
+// The fields a `unique (…)` key constrains (docs/tenancy.md → "Unique keys are
+// per tenant").
+//
+// On a `tenantOwned` aggregate a key is unique inside each tenant: the index
+// leads with the tenant column, so two tenants may hold the same value and neither
+// learns from a 409 that the other holds it.  `unique (…) ignoring tenantOwned`
+// keeps the key global, the rare case (a value no two tenants may share).  A key
+// that already names `tenantId` gets no second one.  Every index renderer (the
+// migration chain, the ORM schemas, a backend's constraint name) reads its
+// columns here; `test/system/unique-key-census.test.ts` refuses a renderer that
+// reads the key as written.
+
+import type { AggregateIR, UniqueKeyIR } from "../types/loom-ir.js";
+import {
+  hasTenantOwned,
+  TENANT_OWNED_CAPABILITY,
+  TENANT_OWNED_TENANT_ID_FIELD,
+} from "../util/tenant-stance.js";
+
+/** True when `uk` is unique inside each tenant: `agg` is `tenantOwned` and the
+ *  key does not say `ignoring tenantOwned`. */
+function uniqueKeyPerOrg(
+  agg: Pick<AggregateIR, "capabilities">,
+  uk: Pick<UniqueKeyIR, "ignoring">,
+): boolean {
+  return hasTenantOwned(agg) && uk.ignoring !== TENANT_OWNED_CAPABILITY;
+}
+
+/** The aggregate fields the index of `uk` covers, in index order. */
+export function uniqueKeyFields(
+  agg: Pick<AggregateIR, "capabilities">,
+  uk: Pick<UniqueKeyIR, "columns" | "ignoring">,
+): string[] {
+  const fields = [...uk.columns];
+  if (uniqueKeyPerOrg(agg, uk) && !fields.includes(TENANT_OWNED_TENANT_ID_FIELD)) {
+    fields.unshift(TENANT_OWNED_TENANT_ID_FIELD);
+  }
+  return fields;
+}

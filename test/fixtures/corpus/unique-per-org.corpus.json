@@ -1,0 +1,36 @@
+{
+  "title": "Unique keys are per tenant: a `tenantOwned` key is unique inside each tenant; `ignoring tenantOwned` keeps it unique across every tenant",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The fixture's subject is the per-tenant unique index; the registry (`Org`) serves no rows the harness principal can read.",
+    "uncalled": {
+      "createOrg": "tenantRegistryRow",
+      "getOrgById": "tenantRegistryRow",
+      "destroyOrg": "tenantRegistryRow",
+      "updateOrg": "tenantRegistryRow",
+      "allOrg": "tenantRegistryRow"
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-tenant statement is the e2e body itself (each tenant may hold the same sku).",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/items": "sharedTenancyIdentity",
+    "getById GET /api/items/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/items/{id}": "sharedTenancyIdentity",
+    "operation POST /api/items/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/items": "sharedTenancyIdentity"
+  }
+}

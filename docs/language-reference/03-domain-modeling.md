@@ -745,7 +745,7 @@ Seeding a value in the emitters instead would make the model compile while leavi
 
 ## `unique (…)` — the set-level invariant
 
-`unique (a, b)` declares a natural key: no two rows may share the listed tuple. It cannot run in the per-instance `_assertInvariants` floor, so the compiler **derives** its enforcement — a DB unique index (partial under `softDeletable`; tenant-scoped under `tenantOwned`, or `loom.unique-missing-tenant-scope`) plus a per-backend `23505 unique_violation → 409 Conflict` mapping. Columns are bare field names resolved against the aggregate (`loom.unique-unknown-field`, with a did-you-mean list; `loom.unique-duplicate-column`; a collection or value-object column is rejected — `loom.unique-collection-field` / `loom.unique-valueobject-field`); an event-sourced aggregate has no single table to constrain (`loom.unique-on-event-sourced`).
+`unique (a, b)` declares a natural key: no two rows may share the listed tuple. It cannot run in the per-instance `_assertInvariants` floor, so the compiler **derives** its enforcement — a DB unique index (partial under `softDeletable`; led by `tenant_id` under `tenantOwned`, so the key is unique inside each tenant, unless it says `ignoring tenantOwned` — `loom.unique-ignoring-invalid` elsewhere) plus a per-backend `23505 unique_violation → 409 Conflict` mapping. Columns are bare field names resolved against the aggregate (`loom.unique-unknown-field`, with a did-you-mean list; `loom.unique-duplicate-column`; a collection or value-object column is rejected — `loom.unique-collection-field` / `loom.unique-valueobject-field`); an event-sourced aggregate has no single table to constrain (`loom.unique-on-event-sourced`).
 
 ```ddd
 context Orders {

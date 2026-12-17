@@ -163,7 +163,7 @@ export default defineMacro({
         sensitive: ["pii"],
         maskUnless: mask(),
       }),
-      derivedProp("org", primType("string"), nameRef("tenantId")),
+      derivedProp("tenant", primType("string"), nameRef("tenantId")),
       field("status", namedType(n.status), { access: "managed", default: status("active") }),
       create(
         [

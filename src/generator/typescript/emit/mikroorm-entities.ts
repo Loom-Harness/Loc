@@ -17,6 +17,7 @@ import {
 } from "../../../ir/enrich/storage-names.js";
 import { eventLogTable, eventSourcedWorkflows, hasStateRow } from "../../../ir/plan/index.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import { absenceProbe, voLeaves } from "../../../ir/plan/value-object-columns.js";
 import type {
   AssociationIR,
@@ -942,13 +943,14 @@ function mikroUniquesLines(agg: EnrichedAggregateIR, pool: AggPool): string[] {
   const table = aggregateTableName(agg, pool);
   const softDeletable = agg.capabilities?.includes("softDeletable") ?? false;
   const entries = keys.map((uk) => {
-    const cols = uk.columns.map((c) => snake(c));
+    const fields = uniqueKeyFields(agg, uk);
+    const cols = fields.map((c) => snake(c));
     const name = `${table}_${cols.join("_")}_uq`;
     if (softDeletable) {
       const ddl = `create unique index "${name}" on "${table}" (${cols.map((c) => `"${c}"`).join(", ")}) where is_deleted = false`;
       return `    { name: "${name}", expression: ${JSON.stringify(ddl)} },`;
     }
-    const props = uk.columns.map((c) => JSON.stringify(c)).join(", ");
+    const props = fields.map((c) => JSON.stringify(c)).join(", ");
     return `    { name: "${name}", properties: [${props}] },`;
   });
   return [`  uniques: [`, ...entries, `  ],`];

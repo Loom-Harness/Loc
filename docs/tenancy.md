@@ -270,6 +270,36 @@ If the cross-tenant read is deliberate, gate it behind an explicit
 platform-admin `requires` and keep it off tenant-facing APIs; the warning
 stays, as the standing record that this read crosses the boundary.
 
+## Unique keys are per tenant
+
+A `unique (…)` on a `tenantOwned` aggregate is unique inside each tenant: its
+index leads with `tenant_id`, so two tenants may hold the same value, and a 409
+never tells one tenant that another holds it. The rare key no two tenants may share
+is written `unique (…) ignoring tenantOwned`, which keeps the index global; the
+clause is an error on an aggregate that is not tenant-owned
+(`loom.unique-ignoring-invalid`). A key that already names `tenantId` renders
+once, with no second `tenant_id`.
+
+```ddd
+aggregate Item with tenantOwned, crudish {
+  sku: string
+  serial: string
+  unique (sku)                            // per tenant
+  unique (serial) ignoring tenantOwned    // across every tenant
+}
+```
+
+```sql
+CREATE UNIQUE INDEX "items_tenant_id_sku_uq" ON "items" ("tenant_id", "sku");
+CREATE UNIQUE INDEX "items_serial_uq" ON "items" ("serial");
+```
+
+The fields an index covers are `uniqueKeyFields` (`src/ir/plan/unique-key.ts`);
+the migration chain and the ORM schemas read them there
+(`test/system/unique-key-census.test.ts`). Turning an existing key per-tenant is a
+schema change `ddd migrate add` records: the old index is dropped and the
+tenant-led one created.
+
 ## The explicit-stance rule (the safety story)
 
 Under a system with `tenancy by`, **every persisted aggregate must declare a

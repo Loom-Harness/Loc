@@ -16,11 +16,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
 import type { MacroDefinition } from "../../src/macros/api/define.js";
 import { assignStmt, field, operation, primType, stringLit } from "../../src/macros/api/index.js";
-import { lookupMacro, registerMacro } from "../../src/macros/registry.js";
+import {
+  _resetRegistryForTests,
+  allMacros,
+  lookupMacro,
+  registerMacro,
+} from "../../src/macros/registry.js";
 import { loadStdlibMacros } from "../../src/macros/stdlib/index.js";
 
 // The registry is process-global and stdlib-first (see
@@ -41,7 +46,14 @@ const definition = {
   ],
 } as unknown as MacroDefinition;
 
+const before = allMacros();
 if (!lookupMacro(MACRO)) registerMacro(definition);
+
+// The registry is process-global: put it back so no later file in this worker sees the test macro.
+afterAll(() => {
+  _resetRegistryForTests();
+  for (const m of before) registerMacro(m);
+});
 
 // Line 4 (1-based) / 3 (0-based); the macro name starts at 0-based column 36.
 const SOURCE = `system M {

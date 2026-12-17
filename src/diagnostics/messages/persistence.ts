@@ -353,10 +353,17 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/tenancy-checks.ts
   // ----------------------------------------------------------------------
-  "loom.unique-missing-tenant-scope": (p: { source: unknown; name: unknown; columns: unknown }) =>
-    `\`${p.source}\` on tenant-owned aggregate '${p.name}' omits the tenant ` +
-    `discriminator — this is a GLOBAL unique across all tenants. Did you mean ` +
-    `\`unique (tenantId, ${p.columns})\`?`,
+  "loom.unique-ignoring-invalid": (p: { source: unknown; name: unknown }) =>
+    `\`${p.source}\` on '${p.name}': \`ignoring tenantOwned\` keeps a key unique across every ` +
+    `tenant, so it belongs only on a \`tenantOwned\` aggregate, whose keys are otherwise unique ` +
+    `inside each tenant. '${p.name}' is not tenant-owned: drop the clause.`,
+  "loom.unique-ignoring-invalid#capability": (p: {
+    source: unknown;
+    name: unknown;
+    capability: unknown;
+  }) =>
+    `\`${p.source}\` on '${p.name}': a unique key ignores only \`tenantOwned\` (the tenant ` +
+    `scope of its index); '${p.capability}' scopes no key.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts

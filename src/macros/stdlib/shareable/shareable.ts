@@ -94,7 +94,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
   const createParams = [
     param(n.field, idRef(aggName)),
     param("granteeKind", namedType(SHARE_GRANTEE_KIND)),
-    param("org", idRef(opts.registry, { optional: true })),
+    param("tenant", idRef(opts.registry, { optional: true })),
     param("user", userParamType),
     param("write", primType("bool")),
   ];
@@ -122,7 +122,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
   const shareMembers: AggregateMember[] = [
     field(n.field, idRef(aggName)),
     field("granteeKind", namedType(SHARE_GRANTEE_KIND)),
-    field("org", idRef(opts.registry, { optional: true })),
+    field("tenant", idRef(opts.registry, { optional: true })),
     field("user", userType),
     field("write", primType("bool")),
     field("revoked", primType("bool"), { default: boolLit(false) }),
@@ -131,7 +131,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
       binaryExpr(
         binaryExpr(nameRef("granteeKind"), "==", memberAccess(nameRef(SHARE_GRANTEE_KIND), "User")),
         "||",
-        binaryExpr(nameRef("org"), "!=", nullLit()),
+        binaryExpr(nameRef("tenant"), "!=", nullLit()),
       ),
     ),
     invariant(
@@ -163,7 +163,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
             binaryExpr(
               kindIs("s", "Org"),
               "&&",
-              binaryExpr(memberAccess(nameRef("s"), "org"), "==", nameRef("currentTenant")),
+              binaryExpr(memberAccess(nameRef("s"), "tenant"), "==", nameRef("currentTenant")),
             ),
           ),
           "||",
