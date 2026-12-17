@@ -42,6 +42,7 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.tenancy-folded-projection-mixed":
     "10-repositories-and-queries.md#folded--keyed-by--one-event",
+  "loom.tenancy-orgless-gate": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
   "loom.tenancy-orgless-ref": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
   "loom.tenancy-projection-over-scoped-fold":
     "10-repositories-and-queries.md#folded--keyed-by--one-event",
