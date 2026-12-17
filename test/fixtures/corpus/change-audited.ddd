@@ -17,13 +17,15 @@
 //     oldest first, each folded into the fields that moved;
 //   - a criterion `of AuditEntry` filters the store: `bump` also appends a
 //     `disclosure` entry, and `GET /audit/disclosures` reads the entries that
-//     are not changes through `AuditEntries.all(DisclosuresOf(…))`.
+//     are not changes through `AuditEntries.all(DisclosuresOf(…))`; the
+//     scaffold `scaffoldDisclosures(of: Order)` writes the same read as a
+//     handler and `scaffoldDisclosuresApi(of: Order)` its route.
 system ChangeAuditedSys {
   user { id: string  permissions: string[] }
   subdomain Ops {
     permissions { manage }
 
-    context Orders with handlers {
+    context Orders with handlers, scaffoldDisclosures(of: Order) {
       // The trail holds recorded values in clear, so only a caller holding `manage` reads it.
       policy { read AuditEntry requires currentUser.permissions.contains(permissions.manage) }
 
@@ -75,7 +77,7 @@ system ChangeAuditedSys {
       }
     }
   }
-  api ShopApi with routes(of: Ops) {
+  api ShopApi with routes(of: Ops), scaffoldDisclosuresApi(of: Order) {
     route POST "/pairs" -> Orders.OpenPair
     route GET "/audit/trail" -> Orders.Trail
     route GET "/audit/disclosures" -> Orders.Disclosures
@@ -131,6 +133,11 @@ system ChangeAuditedSys {
     expect(disclosed.count).toBe(1)
     expect(disclosed.first().kind).toBe("disclosure")
     expect(disclosed.first().targetId).toBe(o.id)
+
+    // `scaffoldDisclosures` writes the same read for one aggregate: a handler and a route.
+    let scaffolded = api.orders.listOrderDisclosures({ row: o.id }).items
+    expect(scaffolded.count).toBe(1)
+    expect(scaffolded.first().action).toBe("disclosed")
 
     // A read writes nothing, so it records nothing.
     expect(api.orders.all().total).toBe(5)

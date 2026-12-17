@@ -119,7 +119,7 @@ const DELIBERATELY_UNPARSEABLE: readonly { file: string; contains?: string; why:
     why: 'the one negative in a file of valid fixtures — its test is named "a bodied (non-extern) ui-level function does not parse" and asserts the refusal',
   },
   {
-    file: "test/macro/crudish.test.ts",
+    file: "test/macro/crud.test.ts",
     contains: "count = 0",
     why: "asserts the macro reports the field's syntax error instead of throwing on it; a parseable fixture would test nothing",
   },

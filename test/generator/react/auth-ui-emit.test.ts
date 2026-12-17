@@ -54,11 +54,11 @@ describe("react auth: ui guard — emission", () => {
     expect(main).toContain("<AuthGate>");
     expect(main).toContain("</AuthGate>");
 
+    // The kit client carries the session cookie + silent renewal; the model
+    // switches it on through the params file.
+    expect(find(files, "web/src/api/client.params.ts")).toContain("HAS_AUTH_UI: boolean = true");
     const client = find(files, "web/src/api/client.ts");
-    expect(client).toContain('credentials: "include"');
-    // Silent renewal: a 401 triggers one POST /auth/refresh + retry.
     expect(client).toContain('rawFetch("/auth/refresh", { method: "POST" })');
-    expect(client).toContain("async function request(");
     expect(client).toContain("err.status === 401");
   });
 
@@ -83,10 +83,7 @@ describe("react auth: ui guard — emission", () => {
     expect(has(files, "web/src/auth/AuthGate.tsx")).toBe(false);
     const main = find(files, "web/src/main.tsx");
     expect(main).not.toContain("AuthGate");
-    const client = find(files, "web/src/api/client.ts");
-    expect(client).not.toContain('credentials: "include"');
-    // No silent-renewal machinery without auth: ui — api.* calls rawFetch directly.
-    expect(client).not.toContain("/auth/refresh");
-    expect(client).toContain("const request = rawFetch;");
+    // Without auth: ui the switch is off, so api.* calls rawFetch directly.
+    expect(find(files, "web/src/api/client.params.ts")).toContain("HAS_AUTH_UI: boolean = false");
   });
 });

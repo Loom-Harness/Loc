@@ -13,6 +13,8 @@ import routes from "./scaffold/routes.macro.js";
 import scaffold from "./scaffold/scaffold.macro.js";
 import scaffoldAggregate from "./scaffold/scaffoldAggregate.macro.js";
 import scaffoldContext from "./scaffold/scaffoldContext.macro.js";
+import scaffoldDisclosures from "./scaffold/scaffoldDisclosures.macro.js";
+import scaffoldDisclosuresApi from "./scaffold/scaffoldDisclosuresApi.macro.js";
 import scaffoldSubdomain from "./scaffold/scaffoldSubdomain.macro.js";
 import scaffoldWorkflow from "./scaffold/scaffoldWorkflow.macro.js";
 import shareable from "./shareable/shareable.js";
@@ -52,6 +54,8 @@ export function loadStdlibMacros(): void {
   // scaffoldContext → scaffoldAggregate / Workflow.
   registerMacro(scaffoldAggregate);
   registerMacro(scaffoldWorkflow);
+  registerMacro(scaffoldDisclosures);
+  registerMacro(scaffoldDisclosuresApi);
   registerMacro(scaffoldContext);
   registerMacro(scaffoldSubdomain);
   registerMacro(scaffold);

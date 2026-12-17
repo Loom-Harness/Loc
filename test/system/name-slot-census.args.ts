@@ -44,6 +44,20 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
+  scaffoldDisclosures: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { subdomain D { context C with handlers, scaffoldDisclosures(of: T, zzzNotAParam: 1) { aggregate T with crud { name: string } } }  }`,
+      "zzzNotAParam",
+    ),
+  },
+  scaffoldDisclosuresApi: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { subdomain D { context C with handlers { aggregate T with crud { name: string } } } api A with scaffoldDisclosuresApi(of: T, zzzNotAParam: 1) }`,
+      "zzzNotAParam",
+    ),
+  },
   getHandler: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(

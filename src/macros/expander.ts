@@ -116,11 +116,6 @@ interface ExpansionDiagnostic {
   property?: string;
 }
 
-const _diagnosticsByDoc = new WeakMap<LangiumDocument, ExpansionDiagnostic[]>();
-
-/** Validator-side hook: drain accumulated macro expansion
- * diagnostics for the given document and emit them via
- * ValidationAcceptor.  See `ddd-validator.ts:checkMacros`. */
 /** Macro names the language dropped, each mapped to the name that replaces it. */
 const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
   crudish: "crud",
@@ -133,6 +128,11 @@ const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
   scaffoldDashboard: "dashboard",
 };
 
+const _diagnosticsByDoc = new WeakMap<LangiumDocument, ExpansionDiagnostic[]>();
+
+/** Validator-side hook: drain accumulated macro expansion
+ * diagnostics for the given document and emit them via
+ * ValidationAcceptor.  See `ddd-validator.ts:checkMacros`. */
 export function drainMacroDiagnostics(doc: LangiumDocument): ExpansionDiagnostic[] {
   const out = _diagnosticsByDoc.get(doc) ?? [];
   _diagnosticsByDoc.delete(doc);
