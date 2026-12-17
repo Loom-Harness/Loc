@@ -140,7 +140,7 @@ system TenantShop {
       aggregate Plan crossTenant with crudish { title: string }
       repository Plans for Plan { }
       event OrderPlaced { order: Order id, at: datetime }
-      event PlanPublished { plan: Plan id, at: datetime }
+      event PlanPublished crossTenant { plan: Plan id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, PlanPublished]  delivery: broadcast  retention: ephemeral }
     }
     context Accounts with scaffoldHandlers {
