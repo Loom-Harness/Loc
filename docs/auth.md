@@ -378,6 +378,42 @@ policy { read Order requires currentUser.role == clerk || currentUser.role == ad
 
 A bare name is checked against the catalogues: `currentUser.role == clerk` and `currentUser.roles.contains(clerk)` against `roles { }`, `currentUser.permissions.contains(ordersRead)` against the enclosing subdomain's `permissions { }` (`Sales.permissions.ordersRead` from another subdomain). A role lowers to the string of its name and a permission to `<lowercase-subdomain>.<name>`, so the server runs a plain string comparison. An unknown name is `loom.role-unknown` / `loom.permission-unknown`; a string role or permission (`currentUser.role == "clerk"`) is `loom.removed-string-role` / `loom.removed-string-permission`; a duplicate role, a second `roles { }` block, and a `grants` entry that names no permission (or a name more than one subdomain declares) are `loom.role-duplicate`, `loom.roles-duplicate-block`, `loom.role-grant-unknown`, `loom.role-grant-ambiguous`. The reference is [`language-reference/17-auth.md`](language-reference/17-auth.md#roles--the-role-catalogue).
 
+### Effective permissions — which grants apply in a frame
+
+A role's `grants` are permissions. Which permissions `currentUser.permissions` holds depends on the frame the code runs in; the rule is one plan fact (`src/ir/plan/effective-permissions.ts`), rendered by each backend where it builds the principal:
+
+| Frame | `currentUser.role` | `currentUser.permissions` |
+| --- | --- | --- |
+| Request, the caller is a member of the operating org | the membership row's role | that role's grants |
+| Request admitted without a membership (registry rung, tenant-less route such as the registry create, the own-memberships feed or `/api/auth/me` when the caller holds none) | none | the token's `permissions` |
+| `with currentTenant = x { … }`, member of `x` | the role in `x` | that role's grants |
+| `with currentTenant = x { … }`, not a member of `x` | none | the token's `permissions` |
+| System without a membership aggregate | the token's `role` claim | the token's `permissions` plus that role's grants |
+| System principal (listener, timer) | none; `isSystem` is true | unchanged: only gates that admit `isSystem` pass |
+
+Inside an org, a member's role grants **replace** the token's permissions: an ordinary user's token carries none, and a platform operator's token permissions do not follow them into an org where they hold a membership. A role outside the catalogue grants nothing. The session probe reports the same effective set, so a client gate (`clientGates` in the Frontend Contract) reads what the server checks; a gate that reads `currentUser.isSystem` is never shipped to a client.
+
+```ddd
+roles {
+  admin   grants [membersAdd]
+  manager grants [ordersClose, ordersRead]
+  clerk   grants [ordersRead]
+}
+user { id: string  tenantId: string  permissions: string[] }
+// …
+operation close() { requires currentUser.permissions.contains(ordersClose)  open := false }
+```
+
+```ts
+// node, auth/middleware.ts (membership system)
+const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = {"admin":["shop.membersAdd"],"manager":["shop.ordersClose","shop.ordersRead"],"clerk":["shop.ordersRead"]};
+// after the membership lookup:
+(user as { role?: string | null }).role = role;
+applyRolePermissions(user, role); // role's grants, or the token's when role is null
+```
+
+A clerk whose token carries `shop.ordersClose` is refused `close` (403); a manager whose token carries nothing is admitted (corpus `effective-permissions`, and `role-grants-token` for the system without membership). Rendered on `platform: node`; the frozen backends refuse the fixtures.
+
 ### Permissions surface
 
 `permissions { ... }` lives at subdomain scope; each declared name

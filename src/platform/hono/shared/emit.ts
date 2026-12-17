@@ -54,6 +54,7 @@ import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/de
 import { hasDomainFloorMessages } from "../../../generator/_i18n/domain-floor.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { kitFile } from "../../../generator/_kit/kit.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
 import { renderHonoBaseLogCall } from "../../../generator/_obs/render-hono.js";
@@ -138,6 +139,7 @@ import {
   resourceFile,
   resourceModule,
   routesApiOf,
+  schedulerFile,
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import {
@@ -2275,6 +2277,13 @@ export function generateTypeScriptForContexts(
       NODE_FILES.scheduler,
       renderTimerScheduler(ownedTimers, eventByName, usingMikro, systemTables),
     );
+    // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
+    if (anyTimerUsesCron(ownedTimers)) {
+      out.set(schedulerFile("cron-boss"), kitFile("node", schedulerFile("cron-boss")));
+    }
+    if (ownedTimers.some((t) => t.cadence.kind !== "cron")) {
+      out.set(schedulerFile("interval-tick"), kitFile("node", schedulerFile("interval-tick")));
+    }
   }
 
   // Broker transport (channels.md; M-T4.4).  A deployable that wires
