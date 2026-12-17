@@ -56,7 +56,7 @@ valueObject UnLocode {
 
 system VoRootKernel {
   subdomain Freight {
-    context Routing with scaffoldHandlers {
+    context Routing has scaffoldHandlers {
       // A CONTEXT-LOCAL value object whose own fields are the ROOT-LEVEL one.
       // The emission order that matters: `UnLocode` must come first.
       valueObject Outer {
@@ -64,7 +64,7 @@ system VoRootKernel {
         destination: UnLocode
       }
 
-      aggregate Shipment with crudish {
+      aggregate Shipment has crudish {
         reference: string
         // root VO -> context-local VO -> aggregate (the ordering-sensitive path)
         route: Outer
@@ -73,11 +73,10 @@ system VoRootKernel {
         derived display: string = reference
       }
 
-      repository Shipments for Shipment { }
     }
   }
 
-  api FreightApi with scaffoldApi(of: Freight)
+  api FreightApi has scaffoldApi(of: Freight)
   storage primary { type: postgres }
   resource routingState { for: Routing, kind: state, use: primary }
 

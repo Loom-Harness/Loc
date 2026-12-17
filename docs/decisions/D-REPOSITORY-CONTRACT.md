@@ -13,8 +13,8 @@ their own list of `getById` / `findById` / `find` / `findAll` / `all` / `run`
 the IR carried the surface spelling (`repo-let.method: "getById"`,
 `repo-read.readKind`), so every emitter re-dispatched on source text.
 
-**Decision.** The repository is an explicit, **body-less** declaration
-(`repository Products for Product`) whose surface is **one declared contract**.
+**Decision.** The repository is the aggregate's own read contract, with no
+declaration (`Order.get(id)`), whose surface is **one declared contract**.
 No built-in verb exists outside that contract, there is no active record, and
 the unit of work is unchanged (the body is the unit of work, `transactional` or
 not, saved at exit).
@@ -22,14 +22,14 @@ not, saved at exit).
 The target surface:
 
 ```ddd
-let a = Products.get(id)                     // T, 404 when missing
-let b = Products.find(id)                    // T?
-let c = Products.getBy(sku: s)               // T, 404 — only over a declared unique (…)
-let d = Products.findBy(sku: s)              // T?
-if let e = Products.find(Pricey(f)) { … }    // first match of a criterion
-let xs = Products.all(Priciest(f), page: p)  // retrieval = criterion + sort
-let ys = Products.all(Pricey(f), sort: [price asc], page: p)
-Products.remove(x)                           // the only explicit write verb
+let a = Product.get(id)                     // T, 404 when missing
+let b = Product.find(id)                    // T?
+let c = Product.getBy(sku: s)               // T, 404 — only over a declared unique (…)
+let d = Product.findBy(sku: s)              // T?
+if let e = Product.find(Pricey(f)) { … }    // first match of a criterion
+let xs = Product.all(Priciest(f), page: p)  // retrieval = criterion + sort
+let ys = Product.all(Pricey(f), sort: [price asc], page: p)
+Product.remove(x)                           // the only explicit write verb
 ```
 
 - `getBy` / `findBy` take named args that must equal a declared `unique (…)`

@@ -30,7 +30,6 @@ const SRC = `
           name: string
           shipTo: Address
         }
-        repository Customers for Customer {}
       }
     }
     storage primary { type: postgres }

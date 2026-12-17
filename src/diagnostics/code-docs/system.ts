@@ -9,6 +9,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.api-use-not-a-call": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-unknown-operation": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-argument": "../page-metamodel.md#calling-an-api-operation",
+  "loom.api-call-unrouted-probe": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-unserved": "../page-metamodel.md#calling-an-api-operation",
   "loom.anonymous-route-tenant-data": "17-auth.md#anonymous-routes--requires-true",
   "loom.api-call-principal-unsupported": "../auth.md#calling-an-api-that-requires-auth",
@@ -52,6 +53,14 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/language/validators/datasource.ts (M-T9.56 drain) --------------
   "loom.storage-type-unknown": "14-apis-storage-resources-channels.md#storage",
+  "loom.resource-layout-on-event-sourced":
+    "14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing",
+  "loom.resource-layout-unknown-aggregate":
+    "14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing",
+  "loom.resource-layout-not-state":
+    "14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing",
+  "loom.resource-layout-duplicate":
+    "14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing",
   "loom.resource-kind-storage-mismatch":
     "14-apis-storage-resources-channels.md#the-kind--storage-matrix",
   "loom.resource-knob-kind-mismatch":

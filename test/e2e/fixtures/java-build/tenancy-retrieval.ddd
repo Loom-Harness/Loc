@@ -14,12 +14,11 @@ system JavaTenancyRetrieval {
   user { id: guid  tenantId: string }
 
   subdomain Core {
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       aggregate Account {
         tenantId: string
         balance: int
       }
-      repository Accounts for Account { }
 
       criterion MyTenant of Account = tenantId == currentUser.tenantId
 
@@ -30,7 +29,7 @@ system JavaTenancyRetrieval {
     }
   }
 
-  api LedgerApi with scaffoldApi(of: Core)
+  api LedgerApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
   deployable api1 {

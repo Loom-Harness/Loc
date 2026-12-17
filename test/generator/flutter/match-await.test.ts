@@ -13,14 +13,13 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system Shop {
-  api A with scaffoldApi(of: S)
-  subdomain S { context C with scaffoldHandlers {
+  api A has scaffoldApi(of: S)
+  subdomain S { context C has scaffoldHandlers {
     error Rejected { reason: string }
     aggregate Order {
       code: string  status: string
       operation confirm(): Order or Rejected { status := "confirmed" }
     }
-    repository Orders for Order {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

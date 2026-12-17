@@ -13,10 +13,10 @@
 // java and python).
 system SortOrder {
   subdomain Shop {
-    context Shelves with scaffoldHandlers {
+    context Shelves has scaffoldHandlers {
       enum Status { Open, Closed, Archived }
 
-      aggregate Rack with crudish {
+      aggregate Rack has crudish {
         label: string
         words: string[]
         contains items: Item[]
@@ -38,62 +38,59 @@ system SortOrder {
           items += Item { name: name, rank: rank, status: status }
         }
       }
-      repository Racks for Rack { }
 
-      aggregate Card with crudish {
+      aggregate Card has crudish {
         name: string
         rank: int?
         status: Status
       }
-      repository Cards for Card { }
       criterion Named of Card = this.name != ""
 
       queryHandler CardsByName(): Card[] {
-        let r = Cards.all(Named, sort: [name asc], page: { offset: 0, limit: 100 })
+        let r = Card.all(Named, sort: [name asc], page: { offset: 0, limit: 100 })
         return r
       }
       queryHandler CardsByNameDown(): Card[] {
-        let r = Cards.all(Named, sort: [name desc], page: { offset: 0, limit: 100 })
+        let r = Card.all(Named, sort: [name desc], page: { offset: 0, limit: 100 })
         return r
       }
       queryHandler CardsByRank(): Card[] {
-        let r = Cards.all(Named, sort: [rank asc, name asc], page: { offset: 0, limit: 100 })
+        let r = Card.all(Named, sort: [rank asc, name asc], page: { offset: 0, limit: 100 })
         return r
       }
       queryHandler CardsByRankDown(): Card[] {
-        let r = Cards.all(Named, sort: [rank desc, name asc], page: { offset: 0, limit: 100 })
+        let r = Card.all(Named, sort: [rank desc, name asc], page: { offset: 0, limit: 100 })
         return r
       }
       queryHandler CardsByStatus(): Card[] {
-        let r = Cards.all(Named, sort: [status asc, name asc], page: { offset: 0, limit: 100 })
+        let r = Card.all(Named, sort: [status asc, name asc], page: { offset: 0, limit: 100 })
         return r
       }
 
       // A document carrier sorts in memory: its paged `?sort=` read and its
       // retrievals follow the same rule.
-      aggregate Note shape: document, with crudish {
+      aggregate Note has crudish {
         name: string
         rank: int?
         status: Status
       }
-      repository Notes for Note { }
       criterion Titled of Note = this.name != ""
       queryHandler SortedNotes(): Note paged {
-        let r = Notes.all(Titled, sort: [status asc, rank desc, name asc])
+        let r = Note.all(Titled, sort: [status asc, rank desc, name asc])
         return r
       }
       queryHandler NotesByName(): Note paged {
-        let r = Notes.all(Titled, sort: [name asc])
+        let r = Note.all(Titled, sort: [name asc])
         return r
       }
       queryHandler NotesByNameDown(): Note paged {
-        let r = Notes.all(Titled, sort: [name desc])
+        let r = Note.all(Titled, sort: [name desc])
         return r
       }
     }
   }
 
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi has scaffoldApi(of: Shop) {
     route GET "/cards/by-name" -> Shelves.CardsByName
     route GET "/cards/by-name-down" -> Shelves.CardsByNameDown
     route GET "/cards/by-rank" -> Shelves.CardsByRank
@@ -105,7 +102,7 @@ system SortOrder {
   }
 
   storage primary { type: postgres }
-  resource shelvesState { for: Shelves, kind: state, use: primary }
+  resource shelvesState { for: Shelves, kind: state, use: primary, shape: { Note: document } }
   deployable d {
     platform: __PLATFORM__
     contexts: [Shelves]

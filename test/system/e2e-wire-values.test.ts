@@ -33,12 +33,11 @@ const SYS = `
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         total: money
         placedAt: datetime
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

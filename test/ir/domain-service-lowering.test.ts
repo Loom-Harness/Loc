@@ -18,8 +18,6 @@ const SRC = `
         let total = Pricing.quote(this, this)
       }
     }
-    repository Customers for Customer { }
-    repository Carts for Cart { }
 
     domainService Pricing {
       operation quote(cart: Cart, customer: Cart): money {
@@ -34,11 +32,10 @@ const SRC = `
 const READING_SRC = `
   context Banking {
     aggregate Account { holder: string }
-    repository Accounts for Account { }
     criterion AccountsByHolder(holder: string) of Account = this.holder == holder
     domainService Registration {
       operation isTaken(holder: string): bool {
-        return Accounts.find(AccountsByHolder(holder)) == null
+        return Account.find(AccountsByHolder(holder)) == null
       }
     }
   }
@@ -92,7 +89,7 @@ describe("lowering — domainService", () => {
     const ctx = allContexts(loom).find((c) => c.name === "Banking")!;
     const reg = ctx.domainServices.find((s) => s.name === "Registration")!;
     const op = reg.operations.find((o) => o.name === "isTaken")!;
-    // `return Accounts.find(AccountsByHolder(holder)) == null` — the read is the LHS of the
+    // `return Account.find(AccountsByHolder(holder)) == null` — the read is the LHS of the
     // binary equality on the returned value.
     const ret = op.body.find((s) => s.kind === "return")! as Extract<
       (typeof op.body)[number],

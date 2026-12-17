@@ -31,19 +31,18 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const CLIENT_SRC = `
 system Sales {
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Order shape: document {
+    context C has scaffoldHandlers {
+      aggregate Order {
         code: string
         total: money
         derived display: string = code
       }
-      repository Orders for Order
     }
   }
-  api SalesApi with scaffoldApi(of: M)
-  ui SalesUi with scaffold(subdomains: [M]) { }
+  api SalesApi has scaffoldApi(of: M)
+  ui SalesUi has scaffold(subdomains: [M]) { }
   storage loomDb { type: postgres }
-  resource cState { for: C, kind: state, use: loomDb }
+  resource cState { for: C, kind: state, use: loomDb, shape: { Order: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: SalesApi,
     ui: SalesUi, port: 4000
@@ -60,16 +59,15 @@ system Sales {
 const FILTER_SRC = `
 system Shop {
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Product shape: document {
+    context C has scaffoldHandlers {
+      aggregate Product {
         sku: string
         name: string
         derived display: string = sku
       }
-      repository Products for Product
     }
   }
-  api ShopApi with scaffoldApi(of: M)
+  api ShopApi has scaffoldApi(of: M)
   ui ShopUi {
     // The of: read binds through this handle. Without it the read names
     // nothing, and loom.ui-read-unresolved refuses the model — before that
@@ -91,7 +89,7 @@ system Shop {
     }
   }
   storage loomDb { type: postgres }
-  resource cState { for: C, kind: state, use: loomDb }
+  resource cState { for: C, kind: state, use: loomDb, shape: { Product: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: ShopApi,
     ui: ShopUi { ShopApi: phoenixApp }, port: 4000
@@ -106,16 +104,15 @@ system Shop {
 const SERVER_SRC = `
 system Depot {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Crate {
         code: string
         derived display: string = code
       }
-      repository Crates for Crate
     }
   }
-  api DepotApi with scaffoldApi(of: M)
-  ui DepotUi with scaffold(subdomains: [M]) { }
+  api DepotApi has scaffoldApi(of: M)
+  ui DepotUi has scaffold(subdomains: [M]) { }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {

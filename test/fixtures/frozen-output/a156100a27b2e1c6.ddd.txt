@@ -1,7 +1,7 @@
 
 system S {
   subdomain Sales {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
       aggregate Thing {
         active: bool
         name: string
@@ -19,10 +19,9 @@ system S {
           expect(t.name).toBe("b")
         }
       }
-      repository Things for Thing { }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource st { for: Catalog, kind: state, use: primary }
   deployable api { platform: elixir design: coreComponents contexts: [Catalog] dataSources: [st] serves: A port: 4000 }

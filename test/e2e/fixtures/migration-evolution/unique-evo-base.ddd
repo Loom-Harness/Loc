@@ -22,44 +22,39 @@
 // backend by the harness.
 system UniqueEvo {
   subdomain Ledger {
-    context Ledger with scaffoldHandlers {
-      aggregate Account with crudish {
+    context Ledger has scaffoldHandlers {
+      aggregate Account has crudish {
         number: string
         owner: string
         unique (number)
       }
-      repository Accounts for Account { }
 
-      abstract aggregate Party inheritanceUsing: ownTable {
+      abstract aggregate Party {
         name: string
         email: string
         unique (email)
       }
-      aggregate Customer extends Party inheritanceUsing: ownTable with crudish { creditLimit: int }
-      aggregate Supplier extends Party inheritanceUsing: ownTable with crudish { rating: int }
-      repository Customers for Customer { }
-      repository Suppliers for Supplier { }
+      aggregate Customer extends Party has crudish { creditLimit: int }
+      aggregate Supplier extends Party has crudish { rating: int }
 
-      abstract aggregate Machine inheritanceUsing: sharedTable {
+      abstract aggregate Machine {
         serial: string
         unique (serial)
       }
-      aggregate Lathe extends Machine with crudish {
+      aggregate Lathe extends Machine has crudish {
         spindles: int
         model: string
         unique (model)
       }
-      aggregate Press extends Machine with crudish {
+      aggregate Press extends Machine has crudish {
         tonnage: int
         model: string
       }
-      repository Lathes for Lathe { }
-      repository Presses for Press { }
     }
   }
-  api LedgerApi with scaffoldApi(of: Ledger)
+  api LedgerApi has scaffoldApi(of: Ledger)
   storage primary { type: postgres }
-  resource ledgerState { for: Ledger, kind: state, use: primary }
+  resource ledgerState { for: Ledger, kind: state, use: primary, inheritanceUsing: { Party: ownTable, Customer: ownTable, Supplier: ownTable, Machine: sharedTable } }
   deployable d {
     platform: __PLATFORM__
     contexts: [Ledger]

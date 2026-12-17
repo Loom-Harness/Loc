@@ -26,18 +26,16 @@ function system(opts: { serves?: string; shippingServes?: string; kind?: string 
   return `
 system Acme {
   subdomain Core {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string  status: string }
-      repository Orders for Order { }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { code: string  status: string }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish { orderCode: string  status: string }
-      repository Shipments for Shipment { }
+      aggregate Shipment has crudish { orderCode: string  status: string }
     }
   }
-  api OrdersApi with scaffoldApi(of: Core)
+  api OrdersApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
@@ -64,7 +62,7 @@ async function irDiagnostics(source: string) {
 }
 
 describe("resource { kind: api, use: <Api> } — lowering", () => {
-  it("discriminates an api target with scaffoldApi(of: a) storage target", async () => {
+  it("discriminates an api target has scaffoldApi(of: a) storage target", async () => {
     const loom = await lower(system());
     const sys = loom.systems[0];
     if (!sys) throw new Error("no system lowered");
@@ -152,7 +150,7 @@ describe("apiResourceBindings", () => {
 describe("resource { kind: api } declared at the file root", () => {
   const nestedSystem = (rootMembers: boolean): string => {
     const deployment = `
-  api CatalogApi with scaffoldApi(of: Cat)
+  api CatalogApi has scaffoldApi(of: Cat)
   storage primary { type: postgres }
   resource productsState { for: Products, kind: state, use: primary }
   resource policiesState { for: Policies, kind: state, use: primary }
@@ -160,13 +158,11 @@ describe("resource { kind: api } declared at the file root", () => {
   deployable catSvc { platform: node contexts: [Products] dataSources: [productsState] serves: CatalogApi port: 3000 }
   deployable polSvc { platform: node contexts: [Policies] dataSources: [policiesState, catalog] port: 3001  serves: none }`;
     const domain = `
-  subdomain Cat { context Products with scaffoldHandlers {
-    aggregate Product with crudish { code: string  rate: decimal }
-    repository Products for Product { }
+  subdomain Cat { context Products has scaffoldHandlers {
+    aggregate Product has crudish { code: string  rate: decimal }
   } }
   subdomain Pol { context Policies {
-    aggregate Policy with crudish { code: string  premium: decimal }
-    repository Policies for Policy { }
+    aggregate Policy has crudish { code: string  premium: decimal }
     workflow quote {
       create(pid: Product id): Policy id {
         let pr = catalog.getProductById(pid)

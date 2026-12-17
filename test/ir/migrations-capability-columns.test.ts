@@ -27,9 +27,8 @@ system Bank {
   ${opts.tenancy ? tenancyHead : opts.auth ? "user { id: guid }" : ""}
   subdomain Banking {
     context Accounts {
-      ${opts.tenancy ? "aggregate Org with tenantRegistry, crudish { name: string }\n      repository Orgs for Org { }" : ""}
+      ${opts.tenancy ? "aggregate Org is tenantRegistry has crudish { name: string }\n     " : ""}
       aggregate Account ${accountWith} { number: string }
-      repository Accounts for Account { }
     }
   }
   deployable api { platform: node, contexts: [Accounts], port: 3000${opts.tenancy || opts.auth ? ", auth: required" : ""}, serves: none }
@@ -63,7 +62,7 @@ async function refusal(v1: string, v2: string): Promise<MigrationDestructiveErro
 
 describe("a capability added to a populated table", () => {
   it("softDeletable: `is_deleted` is added WITH DEFAULT false, which is then dropped — no flag needed", async () => {
-    const steps = await evolve(src("with crudish"), src("with softDeletable, crudish"));
+    const steps = await evolve(src("has crudish"), src("is softDeletable, has crudish"));
     const add = steps.find((s) => s.op === "addColumn" && s.column.name === "is_deleted");
     expect(add?.op).toBe("addColumn");
     if (add?.op !== "addColumn") return;
@@ -78,8 +77,8 @@ describe("a capability added to a populated table", () => {
 
   it("softDeletable: a declared backfill block still wins over the capability default", async () => {
     const steps = await evolve(
-      src("with crudish"),
-      `${src("with softDeletable, crudish")}\nmigration "soft" { Account.isDeleted := true }`,
+      src("has crudish"),
+      `${src("is softDeletable, has crudish")}\nmigration "soft" { Account.isDeleted := true }`,
     );
     // A constant block value rides the same add-WITH-DEFAULT pair, carrying the
     // block's value instead of the capability's.
@@ -92,7 +91,7 @@ describe("a capability added to a populated table", () => {
   });
 
   it("the capability stamp never reaches the committed snapshot, and a fresh CREATE has no default", async () => {
-    const snap = await snapshotOf(src("with softDeletable, crudish"));
+    const snap = await snapshotOf(src("is softDeletable, has crudish"));
     const accounts = snap.tables.find((t) => t.name === "accounts")!;
     const col = accounts.columns.find((c) => c.name === "is_deleted")!;
     expect(col.capability).toBe("softDeletable");
@@ -104,24 +103,24 @@ describe("a capability added to a populated table", () => {
 
   it("tenantOwned: still refused — Loom cannot know which tenant owns an existing row", async () => {
     const e = await refusal(
-      src("crossTenant with crudish", { tenancy: true }),
-      src("with tenantOwned, crudish", { tenancy: true }),
+      src("crossTenant has crudish", { tenancy: true }),
+      src("is tenantOwned, has crudish", { tenancy: true }),
     );
     expect(e.code).toBe("loom.migration-destructive");
     expect(e.message).toContain(
-      "accounts.tenant_id NOT NULL (no default) — contributed by `with tenantOwned`",
+      "accounts.tenant_id NOT NULL (no default) — contributed by `is tenantOwned`",
     );
     expect(e.message).toContain("cannot infer which tenant owns a row");
   });
 
   it("auditable: still refused — an existing row's creation time and author are unknown", async () => {
     const e = await refusal(
-      src("with crudish", { auth: true }),
-      src("with auditable, crudish", { auth: true }),
+      src("has crudish", { auth: true }),
+      src("is auditable, has crudish", { auth: true }),
     );
     expect(e.code).toBe("loom.migration-destructive");
     expect(e.message).toContain(
-      "accounts.created_by NOT NULL (no default) — contributed by `with auditable`",
+      "accounts.created_by NOT NULL (no default) — contributed by `is auditable`",
     );
     expect(e.message).toContain("creation time and author");
   });
@@ -130,23 +129,21 @@ describe("a capability added to a populated table", () => {
 const tph = (latheKey: boolean): string => `
 system Shop {
   subdomain Floor {
-    context Floor with scaffoldHandlers {
-      abstract aggregate Machine inheritanceUsing: sharedTable {
+    context Floor has scaffoldHandlers {
+      abstract aggregate Machine {
         serial: string
         unique (serial)
       }
-      aggregate Lathe extends Machine with crudish {
+      aggregate Lathe extends Machine has crudish {
         model: string
         ${latheKey ? "unique (model)" : ""}
       }
-      aggregate Press extends Machine with crudish { model: string }
-      repository Lathes for Lathe { }
-      repository Presses for Press { }
+      aggregate Press extends Machine has crudish { model: string }
     }
   }
-  api FloorApi with scaffoldApi(of: Floor)
+  api FloorApi has scaffoldApi(of: Floor)
   storage pg { type: postgres }
-  resource st { for: Floor, kind: state, use: pg }
+  resource st { for: Floor, kind: state, use: pg, inheritanceUsing: { Machine: sharedTable } }
   deployable api { platform: elixir design: coreComponents, contexts: [Floor], dataSources: [st], serves: FloorApi, port: 4000 }
 }
 `;

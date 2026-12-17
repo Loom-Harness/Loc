@@ -1,7 +1,7 @@
 
 system Probe {
   subdomain O {
-    context O with scaffoldHandlers {
+    context O has scaffoldHandlers {
       aggregate Order {
         name: string
         region: string
@@ -18,7 +18,6 @@ system Probe {
         function mixed(): bool = lines.any(x => x.tags.any(y => lines.any(x => x.tags.count > 0) && y == name && x.tags.count > 1))
         function siblings(): bool = tags.any(t => t == "a") && tags.any(t => t == "b")
       }
-      repository Orders for Order {}
       retrieval ByOff(offset: string) of Order { where region == offset }
       retrieval ByLim(limit: int, offset: string) of Order {
         where qty == limit && region == offset
@@ -29,7 +28,7 @@ system Probe {
       retrieval Reified(offset: string) of Order = InReg(offset)
     }
   }
-  api A with scaffoldApi(of: O)
+  api A has scaffoldApi(of: O)
   storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
   deployable d { platform: java  contexts: [O]  serves: A  dataSources: [oState]  port: 8080 }

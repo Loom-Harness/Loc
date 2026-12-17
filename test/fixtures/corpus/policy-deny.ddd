@@ -21,7 +21,7 @@
 // the always-false fragment into the wrong query site (or into every site) is
 // visible as a diff against it rather than as uniform silence.
 //
-// Both denied aggregates are `with crudish` so the update/destroy command loads
+// Both denied aggregates are `has crudish` so the update/destroy command loads
 // — the `writeScopeFilter` seam — are actually emitted; a deny fixture without
 // them would compile the read half only.
 //
@@ -37,20 +37,21 @@
 //
 // The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
 system PolicyDeny {
+  roles { admin }
   user { id: guid  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Vault with scaffoldHandlers {
+    context Vault has scaffoldHandlers {
       payload Settled { amt: int }
       payload Shortfall { need: int }
       // READ-denied — invisible to every caller, mutations 404.
-      aggregate Secret with tenantOwned, crudish {
+      aggregate Secret is tenantOwned has crudish {
         code: string
       }
       // WRITE-denied — reads stay open, mutations match no row.
-      aggregate Account with tenantOwned, crudish {
+      aggregate Account is tenantOwned has crudish {
         balance: int
         // Returning operations are commands: they load through the write
         // scope, so a write-denied aggregate refuses them like `update`.
@@ -66,7 +67,7 @@ system PolicyDeny {
       // Deny is not restricted to tenant-owned aggregates, and this standalone
       // shape is the one most likely to leave a now-unused principal parameter
       // or import behind under `--warnings-as-errors`.
-      aggregate Note crossTenant with crudish {
+      aggregate Note crossTenant has crudish {
         // DELIBERATELY named `text` — do not "tidy" this to `body`.  The Python
         // schema emitter narrowed its imports with a `\btext\b` scan over the
         // emitted module, and `text` is the one lowercase SQLAlchemy helper in
@@ -76,26 +77,21 @@ system PolicyDeny {
         text: string
       }
       // Control — no deny rule, so both seams stay unfiltered here.
-      aggregate Ledger with tenantOwned, crudish {
+      aggregate Ledger is tenantOwned has crudish {
         label: string
       }
       // The tenant registry (`tenancy by … of Org`), named-and-verified.
-      aggregate Org with crudish {
+      aggregate Org has crudish {
         name: string
       }
 
-      repository Secrets for Secret { }
       // A named find on the read-denied aggregate: the deny term must be
       // AND-ed into the author's own `where`, not just the auto findAll.
       criterion SecretsByCode(c: string) of Secret = this.code == c
       queryHandler ListSecretsByCode(c: string): Secret[] {
-        let r = Secrets.all(SecretsByCode(c))
+        let r = Secret.all(SecretsByCode(c))
         return r
       }
-      repository Accounts for Account { }
-      repository Notes for Note { }
-      repository Ledgers for Ledger { }
-      repository Orgs for Org { }
 
       policy {
         deny on Secret
@@ -103,11 +99,11 @@ system PolicyDeny {
         deny write on Account
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 
-  api VaultApi with scaffoldApi(of: Core) {
+  api VaultApi has scaffoldApi(of: Core) {
     route GET "/secrets/by_code/{c}" -> Vault.ListSecretsByCode
   }
   storage primary { type: postgres }

@@ -157,9 +157,9 @@ snapshot that will drift.** The membership column is a 2026-09-10 reading.
 | Feature axis | Gate set / fn | File | Membership then |
 |---|---|---|---|
 | Event-sourced storage `persistedAs: eventLog` | (universal — fires only when no backend hosts the context) | `storage-inheritance-checks.ts` | — |
-| TPH inheritance `inheritanceUsing: sharedTable` | (universal — fires only when no backend hosts the context) | `storage-inheritance-checks.ts` | — |
-| TPC inheritance `inheritanceUsing: ownTable` | (universal — no gate) | — | — |
-| `shape: document` / `shape: embedded` | `PLATFORM_SAVING_SHAPES` → `validateSavingShapeSupport` | `platform-axes.ts` / `system-checks.ts` | per-platform map |
+| TPH inheritance (`inheritanceUsing: { Base: sharedTable }` on the binding) | (universal — fires only when no backend hosts the context) | `storage-inheritance-checks.ts` | — |
+| TPC inheritance (`inheritanceUsing: { Base: ownTable }` on the binding) | (universal — no gate) | — | — |
+| binding `shape: { Agg: document }` / `{ Agg: embedded }` | `PLATFORM_SAVING_SHAPES` → `validateSavingShapeSupport` | `platform-axes.ts` / `system-checks.ts` | per-platform map |
 | Discriminated unions (`A or B`) | (universal — no gate) | — | — |
 | Generic carriers (`paged<T>`, `envelope<T>`) | (universal — no gate) | — | — |
 | `when` canCommand gate + `can_<op>` query | (universal — no gate) | — | — |

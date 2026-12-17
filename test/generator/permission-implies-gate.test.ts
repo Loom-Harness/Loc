@@ -12,8 +12,8 @@ system P {
   user { id: string  permissions: string[] }
   subdomain M {
     permissions { read, edit implies read, approve implies edit }
-    context C with scaffoldHandlers {
-      aggregate Order with crudish {
+    context C has scaffoldHandlers {
+      aggregate Order has crudish {
         status: string
         operation act() requires currentUser.permissions.contains(permissions.${gatePerm}) { status := "x" }
       }
@@ -21,7 +21,7 @@ system P {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  api MApi with scaffoldApi(of: M)
+  api MApi has scaffoldApi(of: M)
   deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required serves: MApi }
 }`;
 

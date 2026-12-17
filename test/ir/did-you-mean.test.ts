@@ -31,11 +31,11 @@ interface Slots {
 const sys = (s: Slots): string => `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       enum Priority { Low, High }
       valueObject Addr { city: string }
       event Done { order: Order id  total: int }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         title: string
         total: int
         priority: Priority
@@ -43,7 +43,7 @@ system S {
         operation bump() { total := total + 1 }
         ${s.agg ?? ""}
       }
-      repository Orders for Order { ${s.repo ?? ""} }
+      ${s.repo ?? ""}
       workflow Fulfillment {
         orderId: Order id
         status: string
@@ -52,7 +52,7 @@ system S {
       ${s.ctx ?? ""}
     }
   }
-  api A with scaffoldApi(of: M)
+  api A has scaffoldApi(of: M)
   ${s.ui ?? ""}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg ${s.resource ?? ""} }
@@ -179,7 +179,7 @@ describe("IR unknown-name diagnostics suggest the nearest real name", () => {
 
   it("loom.workflow-unknown-operation", async () => {
     const m = await messageOf("loom.workflow-unknown-operation", {
-      ctx: `workflow W { create(orderId: Order id) { let o = Orders.get(orderId)  o.bmp() } }`,
+      ctx: `workflow W { create(orderId: Order id) { let o = Order.get(orderId)  o.bmp() } }`,
     });
     expect(m).toContain("has no operation 'bmp'. Did you mean 'bump'?");
   });

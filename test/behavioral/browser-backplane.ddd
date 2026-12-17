@@ -4,7 +4,7 @@
 // no server-side listener: only browsers listen to `OrderPlaced`.
 system BrowserBackplane {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order {
         customerId: string
         status: string = "Draft"
@@ -15,12 +15,11 @@ system BrowserBackplane {
           emit OrderPlaced { order: id }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id }
       channel Live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   storage bus { type: redis }
   resource ordersState { for: Orders, kind: state, use: pg }

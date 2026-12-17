@@ -21,17 +21,16 @@ import { dartBracketImbalance } from "./_dart-balance.js";
 
 const SRC = `
 system S {
-  api A with scaffoldApi(of: D)
-  subdomain D { context C with scaffoldHandlers {
+  api A has scaffoldApi(of: D)
+  subdomain D { context C has scaffoldHandlers {
     enum Color { red  green }
     valueObject LineItem { sku: string  qty: int  active: bool  shade: Color  due: datetime }
-    aggregate Order with crudish {
+    aggregate Order has crudish {
       ref: string
       lines: LineItem[]
       flags: bool[]
       colors: Color[]
     }
-    repository Orders for Order {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

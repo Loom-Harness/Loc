@@ -33,13 +33,13 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 function system(opts: { auth: boolean; gate?: string }): string {
   const authBits = opts.auth ? `  user { id: string  role: string }\n` : "";
   const deployAuth = opts.auth ? "    auth: required\n" : "";
-  const gateClause = opts.gate ?? 'requires currentUser.role == "agent"';
+  const gateClause = opts.gate ?? "requires currentUser.role == agent";
   return `
 system Acme {
+  roles { agent }
 ${authBits}  subdomain Sales {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket { subject: string  open: bool }
-      repository Tickets for Ticket { }
     }
   }
   ui Web {
@@ -52,7 +52,7 @@ ${authBits}  subdomain Sales {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Tickets, kind: state, use: primary }
   deployable app {

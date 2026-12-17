@@ -33,14 +33,13 @@ import type { Model } from "../../src/language/generated/ast.js";
 
 const FIXTURE = `system Mini {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       event OrderPlaced { name: string }
       aggregate Order {
         name: string
         derived display: string = name
         invariant name.length > 0
       }
-      repository Orders for Order { }
       workflow placeOrder {
       create(customerName: string) {
         precondition customerName.length > 0
@@ -49,7 +48,7 @@ const FIXTURE = `system Mini {
     }
     }
   }
-  api MiniApi with scaffoldApi(of: M)
+  api MiniApi has scaffoldApi(of: M)
   ui Admin {
     page Landing {
       route: "/"
@@ -168,7 +167,6 @@ const wrapAgg = (aggBody: string) => `
       ${aggBody}
       entity OrderLine { qty: int }
     }
-    repository Orders for Order { }
   }`;
 
 describe("validate-expr-integrity — A4 collection-op correctness gates", () => {
@@ -202,7 +200,6 @@ const wrapReduction = (aggBody: string) => `
       ${aggBody}
       entity OrderLine { qty: int  active: bool }
     }
-    repository Orders for Order { }
   }`;
 
 describe("validate-expr-integrity — A4 reduction (min/max) comparable gate", () => {

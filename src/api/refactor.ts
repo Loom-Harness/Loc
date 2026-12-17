@@ -104,14 +104,18 @@ export async function quickfix(source: string, code: string, at?: string): Promi
 /** The macro call applied to `on` whose name is `macro`, or `undefined`. */
 function findMacroCall(host: AstNode, macro: string): MacroCall | undefined {
   for (const node of AstUtils.streamAllContents(host)) {
-    if (isMacroCall(node) && node.name === macro && node.$container.$container === host) {
+    if (
+      isMacroCall(node) &&
+      node.name === macro &&
+      node.$container.$container.$container === host
+    ) {
       return node;
     }
   }
   return undefined;
 }
 
-/** Unfold a `with <macro>(...)` clause on host `on` into its expanded source —
+/** Unfold a `has <macro>(...)` item on host `on` into its expanded source —
  *  returns the edits (the `unfold-macro` refactor), not applied.  Host symbol
  *  unresolved → `not-found`; no such macro on it → `not-found` with the macros
  *  it does carry; un-unfoldable (unknown / kind-mismatch) → `cannot-unfold`. */
@@ -128,13 +132,16 @@ export async function unfoldMacro(
     const call = findMacroCall(resolved.node, macro);
     if (!call) {
       const available = [...AstUtils.streamAllContents(resolved.node)]
-        .filter((n): n is MacroCall => isMacroCall(n) && n.$container.$container === resolved.node)
+        .filter(
+          (n): n is MacroCall =>
+            isMacroCall(n) && n.$container.$container.$container === resolved.node,
+        )
         .map((n) => n.name)
         .sort();
       const err: EditError = {
         error: "not-found",
         candidates: available,
-        message: `no 'with ${macro}' on ${resolved.address}`,
+        message: `no 'has ${macro}' on ${resolved.address}`,
       };
       return err;
     }

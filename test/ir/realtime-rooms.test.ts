@@ -44,21 +44,19 @@ system RelayGate {
   subdomain Sales {
     context Orders {
       aggregate Order { status: string }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
   subdomain Reporting {
-    context Reports with scaffoldHandlers {
+    context Reports has scaffoldHandlers {
       aggregate Report { title: string }
-      repository Reports for Report { }
     }
   }
   storage primary { type: postgres }${opts.bindChannel ? "\n  storage broker { type: kafka }" : ""}
   resource ordersSt { for: Orders, kind: state, use: primary }
   resource reportsSt { for: Reports, kind: state, use: primary }${channelBinding}
-  api ReportsApi with scaffoldApi(of: Reporting)
+  api ReportsApi has scaffoldApi(of: Reporting)
   ui WebApp {
     api Reports: ReportsApi
     channel Live: Orders.Lifecycle
@@ -116,17 +114,16 @@ system TenantRt {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Core {
-    context Fulfillment with scaffoldHandlers {
-      aggregate Order with tenantOwned, crudish { status: string }
-      repository Orders for Order { }
+    context Fulfillment has scaffoldHandlers {
+      aggregate Order is tenantOwned has crudish { status: string }
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
-    context Accounts with scaffoldHandlers {
-      aggregate Organization with crudish { name: string }
+    context Accounts has scaffoldHandlers {
+      aggregate Organization has crudish { name: string }
     }
   }
-  api FulfillmentApi with scaffoldApi(of: Core)
+  api FulfillmentApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource coreSt { for: Fulfillment, kind: state, use: primary }
   resource acctSt { for: Accounts, kind: state, use: primary }
@@ -168,20 +165,18 @@ system Classify {
   user { id: guid  orgId: string }
   tenancy by user.orgId of Organization
   subdomain Core {
-    context Billing with scaffoldHandlers {
-      aggregate Invoice with tenantOwned, crudish {
+    context Billing has scaffoldHandlers {
+      aggregate Invoice is tenantOwned has crudish {
         number: string
         operation issue() { emit InvoiceIssued { invoice: id } }
         // Carries no id reference at all — the fail-open case.
         operation remind() { emit ReminderSent { note: number } }
       }
-      repository Invoices for Invoice { }
-      aggregate Plan crossTenant with crudish {
+      aggregate Plan crossTenant has crudish {
         title: string
         operation publish() { emit PlanPublished { title: title } }
         operation note() { emit PlanNoted { title: title } }
       }
-      repository Plans for Plan { }
       event InvoiceIssued { invoice: Invoice id }
       event ReminderSent { note: string }
       event PlanPublished crossTenant { title: string }
@@ -192,12 +187,12 @@ system Classify {
         retention: ephemeral
       }
     }
-    context Accounts with scaffoldHandlers {
-      aggregate Organization with crudish { name: string }
+    context Accounts has scaffoldHandlers {
+      aggregate Organization has crudish { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }
-  api BillingApi with scaffoldApi(of: Core)
+  api BillingApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource billingSt { for: Billing, kind: state, use: primary }
   resource acctSt { for: Accounts, kind: state, use: primary }
@@ -259,8 +254,8 @@ describe("realtime tenant classification is fail-closed", () => {
   it("a context whose carried events are all org-less keeps the broadcast plan", async () => {
     const untenanted = tenantSys("node")
       .replace(
-        "aggregate Order with tenantOwned, crudish",
-        "aggregate Order crossTenant with crudish",
+        "aggregate Order is tenantOwned has crudish",
+        "aggregate Order crossTenant has crudish",
       )
       .replace("event OrderPlaced {", "event OrderPlaced crossTenant {");
     const plan = await planFor(untenanted, "Fulfillment");

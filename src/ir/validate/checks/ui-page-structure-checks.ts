@@ -323,7 +323,7 @@ export function checkOpFormRouteId(page: PageIR, diags: LoomDiagnostic[]): void 
 //   UNRESOLVED         `DestroyForm { of: p }` over a `QueryView` binding, or
 //                      over a value object / enum / typo.
 //   NO CANONICAL       `DestroyForm { of: Note }` where `Note` declares no
-//                      `destroy { }` and is not `with crudish`.
+//                      `destroy { }` and is not `has crudish`.
 //
 // Five of the six frontends degrade to a give-up COMMENT
 // (`src/generator/_walker/primitives/forms.ts`, three branches) — the page

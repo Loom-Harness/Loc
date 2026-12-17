@@ -10,14 +10,14 @@
 // the rule's identity-key `code` and the same text on every backend.
 system VoParamInvariant {
   subdomain Shop {
-    context Lots with scaffoldHandlers {
+    context Lots has scaffoldHandlers {
       valueObject Span {
         low: int
         high: int
         invariant lowNonNegative: low >= 0
         invariant ordered: high >= low
       }
-      aggregate Lot with crudish {
+      aggregate Lot has crudish {
         label: string
         span: Span
 
@@ -25,7 +25,6 @@ system VoParamInvariant {
           span := s
         }
       }
-      repository Lots for Lot { }
       workflow openLot {
         create(label: string, s: Span): Lot id {
           let l = Lot.create(label: label, span: s)
@@ -34,7 +33,7 @@ system VoParamInvariant {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource lotState { for: Lots, kind: state, use: primary }
   deployable d {

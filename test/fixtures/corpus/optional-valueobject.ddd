@@ -41,7 +41,7 @@
 //     string ones compile.
 system OptionalValueObject {
   subdomain People {
-    context Directory with scaffoldHandlers {
+    context Directory has scaffoldHandlers {
       valueObject Addr {
         line1: string
         line2: string?
@@ -49,18 +49,17 @@ system OptionalValueObject {
         rent: money
       }
 
-      aggregate Person with crudish {
+      aggregate Person has crudish {
         name: string
         home: Addr
         office: Addr?
         derived display: string = name
       }
 
-      repository Persons for Person { }
     }
   }
 
-  api DirectoryApi with scaffoldApi(of: People)
+  api DirectoryApi has scaffoldApi(of: People)
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
 

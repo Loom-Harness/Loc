@@ -25,7 +25,7 @@ system S {
   subdomain D {
     permissions { close }
     context Ord {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         done: bool
         derived display: string = code
@@ -34,18 +34,16 @@ system S {
           done := true
         }
       }
-      repository Orders for Order { }
       event Shipped { order: Order id, at: datetime }
-      aggregate Box with crudish {
+      aggregate Box has crudish {
         label: string
         derived display: string = label
         operation ship(o: Order id) { emit Shipped { order: o, at: now() } }
       }
-      repository Boxes for Box { }
       workflow closeOrder {
         orderRef: Order id
         create(e: Shipped) by e.order {
-          let o = Orders.get(e.order)
+          let o = Order.get(e.order)
           o.finish()
         }
       }
@@ -101,8 +99,7 @@ system S {
   user { id: string  permissions: string[]  customerId: Customer id }
   subdomain D {
     context Shop {
-      aggregate Customer with crudish { name: string }
-      repository Customers for Customer { }
+      aggregate Customer has crudish { name: string }
     }
   }
   storage primary { type: postgres }

@@ -51,12 +51,11 @@ function system(renderer: string): string {
   return `
 system Shop {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish { status: string }
-      repository Orders for Order { }
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish { status: string }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   ui Web {
     ${framework}
     api Sales: SalesApi

@@ -11,21 +11,19 @@
 system ACA {
   user { id: string }
   subdomain Orders {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         code: string
         status: string
       }
-      repository Orders for Order
     }
   }
   subdomain Shipping {
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish {
+    context Shipping has scaffoldHandlers {
+      aggregate Shipment has crudish {
         orderCode: string
         status: string
       }
-      repository Shipments for Shipment { }
       workflow fulfil {
         // `Order id`, not `string`: a foreign aggregate id the caller does NOT
         // host, so the deployable has to declare the brand itself — the shape
@@ -64,8 +62,8 @@ system ACA {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Orders)
-  api ShippingApi with scaffoldApi(of: Shipping)
+  api OrdersApi has scaffoldApi(of: Orders)
+  api ShippingApi has scaffoldApi(of: Shipping)
   storage pg { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }

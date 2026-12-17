@@ -33,17 +33,16 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const sys = (platform: string): string => `
 system S {
   subdomain O {
-    context O with scaffoldHandlers {
+    context O has scaffoldHandlers {
       aggregate Doc audited {
         name: string
         create(name: string) { name := name }
         operation rename(name: string) audited { name := name }
         destroy { }
       }
-      repository Docs for Doc { }
     }
   }
-  api A with scaffoldApi(of: O)
+  api A has scaffoldApi(of: O)
   storage pg { type: postgres }
   resource st { for: O, kind: state, use: pg }
   deployable d {

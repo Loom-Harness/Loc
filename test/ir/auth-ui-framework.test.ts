@@ -32,16 +32,15 @@ system Helpdesk {
   user { id: string role: string }
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish { subject: string }
-      repository Tickets for Ticket { }
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket has crudish { subject: string }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
-  ui WebApp with scaffold(subdomains: [Support]) { }
+  ui WebApp has scaffold(subdomains: [Support]) { }
   deployable web { platform: ${frontendPlatform}${designClauseFor(frontendPlatform)} targets: api ui: WebApp port: 3001 auth: ui }
 }
 `;
@@ -52,16 +51,16 @@ system Helpdesk {
  *  default, so it isolates the Set from the lowering fallback. */
 function sysWithDeclaredFramework(framework: string): string {
   return sys(framework).replace(
-    "ui WebApp with scaffold(subdomains: [Support]) { }",
-    `ui WebApp with scaffold(subdomains: [Support]) { framework: ${framework} }`,
+    "ui WebApp has scaffold(subdomains: [Support]) { }",
+    `ui WebApp has scaffold(subdomains: [Support]) { framework: ${framework} }`,
   );
 }
 
 /** A `platform: web` deployable whose bound ui declares `framework`. */
 function webWithDeclaredFramework(framework: string): string {
   return sys("web").replace(
-    "ui WebApp with scaffold(subdomains: [Support]) { }",
-    `ui WebApp with scaffold(subdomains: [Support]) { framework: ${framework} }`,
+    "ui WebApp has scaffold(subdomains: [Support]) { }",
+    `ui WebApp has scaffold(subdomains: [Support]) { framework: ${framework} }`,
   );
 }
 

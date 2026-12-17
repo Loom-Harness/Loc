@@ -4,25 +4,23 @@
 // a miss.
 system WorkflowMatchAbsence {
   subdomain Bank {
-    context Bank with scaffoldHandlers {
-      aggregate Acct with crudish {
+    context Bank has scaffoldHandlers {
+      aggregate Acct has crudish {
         label: string
         bal: int
         operation deposit(n: int) { bal := bal + n }
       }
-      repository Accts for Acct { }
 
-      aggregate Bonus with crudish {
+      aggregate Bonus has crudish {
         acct: Acct id
         n: int
       }
-      repository Bonuses for Bonus { }
       criterion ForAcct(a: Acct id) of Bonus = acct == a
 
       workflow creditViaMatch {
         create(a: Acct id) {
-          let x = Accts.get(a)
-          let found = Bonuses.find(ForAcct(a))
+          let x = Acct.get(a)
+          let found = Bonus.find(ForAcct(a))
           match found {
             Bonus b => { x.deposit(b.n) }
             else => { x.deposit(100) }
@@ -32,7 +30,7 @@ system WorkflowMatchAbsence {
     }
   }
 
-  api BankApi with scaffoldApi(of: Bank)
+  api BankApi has scaffoldApi(of: Bank)
   storage pg { type: postgres }
   resource bankState { for: Bank, kind: state, use: pg }
   deployable d {

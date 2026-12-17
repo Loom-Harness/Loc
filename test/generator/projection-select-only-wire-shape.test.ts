@@ -45,7 +45,6 @@ system P5 {
         amount: money
         create(st: St, amount: money) { }
       }
-      repository R for Bill { }
       projection ByStatus {
         from Bill as b
         group by b.st

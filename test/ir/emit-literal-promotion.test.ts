@@ -25,7 +25,6 @@ describe("C1 — emit field literal promotion", () => {
           x: int
           operation price() { emit Priced { amount: 5 } }
         }
-        repository As for A { }
       }
     `);
     const a = allAggregates(loom).find((agg) => agg.name === "A")!;

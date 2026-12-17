@@ -6,7 +6,7 @@
 // the `enforcement: opt` escape.  Both README snippets are asserted to MEAN
 // what the README says when pasted into the real crud starter with
 // `auth: required`: the plain block is deny-by-default (the starter's ungated
-// `with crudish` members are reported), the `enforcement: opt` block is not.
+// `has crudish` members are reported), the `enforcement: opt` block is not.
 
 import { describe, expect, it } from "vitest";
 import { renderReadme, renderStarter } from "../../src/cli/new-templates.js";
@@ -82,10 +82,7 @@ describe("ddd new — auth guidance under the denyByDefault language default", (
         "scaffoldPaged(of: TasksInProject)",
         "scaffoldPaged(of: TasksInProject, requires: Members)",
       )
-      .replace(
-        "      repository Tasks for Task { }",
-        '      repository Tasks for Task { }\n      policy Members(): bool = currentUser.role == "member"',
-      );
+      .replace("     ", "     \n      policy Members(): bool = currentUser.role == member");
     expect(gated).toContain("requires: Members");
     expect(await pagedDenials(gated)).toEqual([]);
   });

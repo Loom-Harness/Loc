@@ -2,17 +2,16 @@
 system Sys {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
   subdomain Sales {
-    context Docs with scaffoldHandlers {
-      aggregate Doc with softDeletable {
+    context Docs has scaffoldHandlers {
+      aggregate Doc is softDeletable {
         subject: string
         total: int
         
       }
-      repository Docs for Doc
       
       criterion AllRows of Doc = this.subject != ""
       queryHandler GetAllRows(): Doc {
-        if let d = Docs.find(AllRows) ignoring * {
+        if let d = Doc.find(AllRows) ignoring * {
           return d
         } else {
           notFound
@@ -20,7 +19,7 @@ system Sys {
       }
       criterion Normal of Doc = this.subject != ""
       queryHandler GetNormal(): Doc {
-        if let d = Docs.find(Normal) {
+        if let d = Doc.find(Normal) {
           return d
         } else {
           notFound
@@ -28,7 +27,7 @@ system Sys {
       }
     }
   }
-  api DocsApi with scaffoldApi(of: Sales)
+  api DocsApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource docsState { for: Docs, kind: state, use: primary }
   deployable api {

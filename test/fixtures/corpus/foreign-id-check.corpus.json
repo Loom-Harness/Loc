@@ -8,8 +8,8 @@
   "apiCaller": {
     "//": "The registry's reads are unreachable for the harness principal.",
     "uncalled": {
-      "getOrgById": "tenantRegistryRow",
-      "allOrg": "tenantRegistryRow"
+      "route:GET /api/orgs/{id}": "getById",
+      "route:GET /api/orgs": "autoFindAll"
     }
   },
   "authzGate": {
@@ -34,7 +34,9 @@
     "explicitHandler GET /api/customers": "sharedTenancyIdentity",
     "explicitHandler GET /api/orders": "sharedTenancyIdentity",
     "explicitHandler GET /api/vaults": "sharedTenancyIdentity",
-    "explicitHandler DELETE /api/orders/{id}": "sharedTenancyIdentity"
+    "explicitHandler DELETE /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity"
   },
   "behavioural": {
     "xfail": {

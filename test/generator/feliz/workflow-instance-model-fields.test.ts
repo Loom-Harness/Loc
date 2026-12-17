@@ -24,11 +24,11 @@ const SYSTEM = `
   system P {
     subdomain S {
       context C {
-        aggregate Member with crudish {
+        aggregate Member has crudish {
           handle: string
           derived display: string = handle
         }
-        aggregate Note with crudish {
+        aggregate Note has crudish {
           body: string
           member: Member id
         }
@@ -50,7 +50,7 @@ const SYSTEM = `
         }
       }
     }
-    ui WF with scaffold(subdomains: [S]) { framework: feliz }
+    ui WF has scaffold(subdomains: [S]) { framework: feliz }
     storage primary { type: postgres }
     resource s { for: C, kind: state, use: primary }
     deployable api { platform: node  contexts: [C]  dataSources: [s]  port: 3000   serves: none

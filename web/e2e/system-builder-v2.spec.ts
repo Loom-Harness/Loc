@@ -441,35 +441,6 @@ test("Model edits infra construct properties (deployable platform + port, storag
   ).toHaveValue("redis");
 });
 
-test("Model rebinds a repository's target aggregate", async ({ page }) => {
-  await page.goto("/");
-  await waitForPlaygroundReady(page);
-  await selectExample(page, /Sales System/);
-  await page.getByTestId("doc-tab-model").click();
-  await expect(page.getByTestId("c4system-v2-pane")).toBeVisible({ timeout: 10_000 });
-
-  await page.locator('.react-flow__node[data-id^="system:"]').first().click();
-  await page.locator('.react-flow__node[data-id^="subdomain:"]').first().click();
-  await page.locator('.react-flow__node[data-id^="context:"]').first().click();
-
-  // `repository Customers for Customer` — the reference lives behind the
-  // node's ⇄ toggle (a repository is drillable; an always-open select would
-  // sit where the drill click lands).
-  const repo = page.locator('[data-construct-kind="repository"][data-construct-name="Customers"]');
-  await expect(repo).toBeVisible();
-  await repo.getByTestId("c4system-v2-details-toggle").click();
-  const rebind = repo.getByTestId("c4system-v2-rebind");
-  await expect(rebind).toHaveValue("Customer");
-  await rebind.click();
-  await page.getByRole("option", { name: "Order", exact: true }).click();
-  await expect(page.getByText("Source has syntax errors")).toHaveCount(0);
-  await expect(
-    page
-      .locator('[data-construct-kind="repository"][data-construct-name="Customers"]')
-      .getByTestId("c4system-v2-rebind"),
-  ).toHaveValue("Order");
-});
-
 test("Model retypes an aggregate field and edits its modifier clauses", async ({ page }) => {
   await page.goto("/");
   await waitForPlaygroundReady(page);

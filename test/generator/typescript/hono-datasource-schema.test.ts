@@ -28,7 +28,6 @@ system Sys {
           sku: string
         }
       }
-      repository Orders for Order {}
     }
   }
   storage primary { type: postgres }

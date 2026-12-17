@@ -20,15 +20,14 @@ async function filesFor(src: string, emitKubernetes: boolean): Promise<Map<strin
 const SRC = `
 system Shop {
   subdomain Catalog {
-    context Products with scaffoldHandlers {
+    context Products has scaffoldHandlers {
       aggregate Product { name: string  price: int }
-      repository Products for Product { }
     }
   }
   storage primary { type: postgres }
   resource st { for: Products, kind: state, use: primary }
-  api ShopApi with scaffoldApi(of: Catalog)
-  ui Storefront with scaffold(subdomains: [Catalog]) { }
+  api ShopApi has scaffoldApi(of: Catalog)
+  ui Storefront has scaffold(subdomains: [Catalog]) { }
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
   deployable web { platform: web design: mantine targets: api ui: Storefront port: 3000 }
 }`;
@@ -134,14 +133,13 @@ describe("kubernetes / helm emitter", () => {
 const JAVA_SRC = `
 system Shop {
   subdomain Catalog {
-    context Products with scaffoldHandlers {
+    context Products has scaffoldHandlers {
       aggregate Product { name: string  price: int }
-      repository Products for Product { }
     }
   }
   storage primary { type: postgres }
   resource st { for: Products, kind: state, use: primary }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   deployable api { platform: java contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
 }`;
 
@@ -188,7 +186,7 @@ const BROKER_SRC = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation place() {
@@ -197,7 +195,6 @@ system Acme {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle {
         carries: OrderPlaced
@@ -208,11 +205,10 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish {
+      aggregate Shipment has crudish {
         orderRef: Orders.Order id unchecked
         status: string
       }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
@@ -341,12 +337,12 @@ describe("kubernetes / helm — deploy-tier wiring", () => {
 describe("kubernetes / helm — inMemory by-id cache", () => {
   const cached = (storageType: string) => `
 system Shop {
-  subdomain Catalog { context Products with scaffoldHandlers { aggregate Product with crudish { name: string } } }
+  subdomain Catalog { context Products has scaffoldHandlers { aggregate Product has crudish { name: string } } }
   storage primary { type: postgres }
   storage hot { type: ${storageType} }
   resource st { for: Products, kind: state, use: primary }
   resource pc { for: Products, kind: cache, use: hot }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st, pc] port: 8080 }
 }`;
 

@@ -22,15 +22,15 @@ system Acme {
   user { id: guid  tenantId: string  permissions: string[] }
   tenancy by user.tenantId of Organization
   subdomain Sales {
+    permissions { found }
     context Orders {
-      aggregate Order with tenantOwned, crudish {
+      aggregate Order is tenantOwned has crudish {
         status: string
         operation place() {
           status := "Placed"
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle {
         carries: OrderPlaced
@@ -39,13 +39,13 @@ system Acme {
       }
     }
     context Accounts {
-      aggregate Organization with crudish { name: string }
-      policy { write Organization requires currentUser.permissions.contains("tenants.found") }
+      aggregate Organization has crudish { name: string }
+      policy { write Organization requires currentUser.permissions.contains(found) }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with tenantOwned, crudish {
+      aggregate Shipment is tenantOwned has crudish {
         orderRef: string
         status: string
         operation dispatch() {
@@ -53,7 +53,6 @@ system Acme {
           status := "Dispatched"
         }
       }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
@@ -80,10 +79,10 @@ const authless = (platform: string): string =>
   fixture(platform, false)
     .replace("  user { id: guid  tenantId: string  permissions: string[] }\n", "")
     .replace("  tenancy by user.tenantId of Organization\n", "")
-    .replaceAll("with tenantOwned, crudish", "with crudish")
+    .replaceAll("is tenantOwned has crudish", "has crudish")
     .replace("          requires currentUser.isSystem\n", "")
     .replace(
-      '      policy { write Organization requires currentUser.permissions.contains("tenants.found") }\n',
+      "      policy { write Organization requires currentUser.permissions.contains(found) }\n",
       "",
     );
 

@@ -1,8 +1,8 @@
 // In-process event dispatch / saga (channels.md) with persisted correlation.
 system FulfillmentSaga {
   subdomain Fulfillment {
-    context Fulfillment with scaffoldHandlers, scaffoldGet(of: ByOrder) {
-      aggregate Order with crudish {
+    context Fulfillment has scaffoldHandlers, scaffoldGet(of: ByOrder) {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation place() {
@@ -24,13 +24,11 @@ system FulfillmentSaga {
           expect(bad.place()).toThrow()
         }
       }
-      repository Orders for Order { }
       aggregate Shipment {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }
       }
-      repository Shipments for Shipment { }
       criterion ByOrder(order: Order id) of Shipment = this.orderRef == order
       event OrderPlaced { order: Order id, at: datetime }
       event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
@@ -53,7 +51,7 @@ system FulfillmentSaga {
           emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          let ship = Shipments.get(s.shipment)
+          let ship = Shipment.get(s.shipment)
           ship.markTracked()
           attempts += 1
         }
@@ -68,7 +66,7 @@ system FulfillmentSaga {
       }
     }
   }
-  api FulfillmentApi with scaffoldApi(of: Fulfillment), scaffoldGetApi(of: ByOrder) {
+  api FulfillmentApi has scaffoldApi(of: Fulfillment), scaffoldGetApi(of: ByOrder) {
     route GET "/orders/{orderId}/fulfillment-attempts" -> Fulfillment.FulfillmentAttempts
   }
   storage pg { type: postgres }

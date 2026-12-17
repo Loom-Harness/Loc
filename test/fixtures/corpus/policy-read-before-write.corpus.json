@@ -14,15 +14,19 @@
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
     "create POST /api/items": "sharedTenancyIdentity",
-    "create POST /api/tasks": "sharedTenancyIdentity"
+    "create POST /api/tasks": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity"
   },
   "apiCaller": {
     "uncalled": {
-      "createOrg": "tenantRegistryRow",
-      "getOrgById": "tenantRegistryRow",
-      "destroyOrg": "tenantRegistryRow",
-      "updateOrg": "tenantRegistryRow",
-      "allOrg": "tenantRegistryRow"
+      "route:GET /api/orgs/{id}": "getById",
+      "route:POST /api/orgs": "create",
+      "route:POST /api/orgs/{id}/update": "crudishUpdate",
+      "route:DELETE /api/orgs/{id}": "destroy",
+      "route:GET /api/orgs": "autoFindAll"
     }
   },
   "authzLadder": {

@@ -17,8 +17,6 @@ const SRC = `
         let total = Pricing.quote(this, this)
       }
     }
-    repository Customers for Customer { }
-    repository Carts for Cart { }
 
     domainService Pricing {
       operation quote(cart: Cart, customer: Cart): money {

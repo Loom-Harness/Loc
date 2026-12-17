@@ -48,16 +48,14 @@ describe("scaffold record names census", () => {
       `
       system S {
         subdomain D {
-          context C with scaffoldHandlers {
+          context C has scaffoldHandlers {
             aggregate Order { code: string  create(code: string) { code := code } }
-            repository Orders for Order { }
             event Opened { amount: int }
             aggregate Ledger persistedAs: eventLog {
               total: int
               create open(amount: int) { emit Opened { amount: amount } }
               apply(e: Opened) { total := e.amount }
             }
-            repository Ledgers for Ledger { }
           }
         }
       }

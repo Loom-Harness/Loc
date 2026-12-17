@@ -10,7 +10,7 @@
 // are not fields, and runs the one create action the derived `POST` runs.
 system EventLogNamedCreate {
   subdomain Core {
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       event Opened { account: Account id, owner: string, amount: int }
       event Deposited { account: Account id, amount: int }
       aggregate Account persistedAs: eventLog {
@@ -26,10 +26,9 @@ system EventLogNamedCreate {
         apply(e: Opened) { owner := e.owner  balance := e.amount }
         apply(e: Deposited) { balance := balance + e.amount }
       }
-      repository Accounts for Account
     }
   }
-  api LedgerApi with scaffoldApi(of: Core)
+  api LedgerApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
   deployable d {

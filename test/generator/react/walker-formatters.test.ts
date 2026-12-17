@@ -102,7 +102,6 @@ describe("formatter primitives", () => {
         subdomain M {
           context C {
             aggregate Customer { name: string }
-            repository Customers for Customer { }
           }
         }
         ui WebApp {
@@ -142,17 +141,16 @@ describe("formatter primitives", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Core {
-          context Shop with scaffoldHandlers {
-            aggregate Invoice with crudish {
+          context Shop has scaffoldHandlers {
+            aggregate Invoice has crudish {
               label: string
               total: money
               derived display: string = label
             }
-            repository Invoices for Invoice { }
           }
         }
-        api ShopApi with scaffoldApi(of: Core)
-        ui WebApp with scaffold(aggregates: [Invoice]) {
+        api ShopApi has scaffoldApi(of: Core)
+        ui WebApp has scaffold(aggregates: [Invoice]) {
           api Shop: ShopApi
         }
         storage loomDb { type: postgres }
@@ -181,7 +179,6 @@ describe("formatter primitives", () => {
         subdomain M {
           context C {
             aggregate Customer { name: string }
-            repository Customers for Customer { }
           }
         }
         ui WebApp {

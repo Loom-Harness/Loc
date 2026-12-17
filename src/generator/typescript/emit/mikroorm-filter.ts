@@ -512,7 +512,7 @@ function predicateEntry(
   // column this file emits.
   const membership = containsMembershipFragment(inner, acc, assocs);
   if (membership) return rawEntry(membership, "[]");
-  // A principal term (`currentUser.role == "agent"`) reads no column, so it
+  // A principal term (`currentUser.role == agent`) reads no column, so it
   // has no FilterQuery key: it is decided in JS against the principal and
   // enters the query as a constant raw condition, built inside the object
   // literal like every other raw fragment here.

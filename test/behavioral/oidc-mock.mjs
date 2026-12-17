@@ -16,7 +16,7 @@ export const BEHAVIOURAL_PERSONAS = [
       sub: "00000000-0000-0000-0000-000000000000",
       realm_access: { roles: "agent" },
       email: "agent@example.com",
-      permissions: ["close"],
+      permissions: ["support.close"],
       // The optional claim `take()` is gated on (`auth-oidc.ddd`); `visitor`
       // OMITS it — an absent optional claim must read as null.
       agentId: "agent-1",

@@ -13,14 +13,12 @@ import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js"
 
 const src = (backend: string, frontend: string) => `
 system S {
-  subdomain Sub { context C with scaffoldHandlers {
-    aggregate Squad with crudish(updateOnly: true) { name: string }
-    aggregate Team with crudish { name: string }
-    repository Squads for Squad
-    repository Teams for Team
+  subdomain Sub { context C has scaffoldHandlers {
+    aggregate Squad has crudish(updateOnly: true) { name: string }
+    aggregate Team has crudish { name: string }
   } }
-  api Api with scaffoldApi(of: Sub)
-  ui Web with scaffold(subdomains: [Sub]) { framework: ${frontend} }
+  api Api has scaffoldApi(of: Sub)
+  ui Web has scaffold(subdomains: [Sub]) { framework: ${frontend} }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: ${platformSource(backend)} contexts: [C] dataSources: [st] serves: Api port: 3000 }

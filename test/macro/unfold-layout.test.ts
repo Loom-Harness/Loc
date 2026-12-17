@@ -62,12 +62,11 @@ const SOURCE = `system Demo {
       create(subject: string) { }
     }
     enum OrderStatus { draft, shipped }
-    repository Orders for Order { }
     workflow Fulfil {
       create start(orderId: Order id) { }
     }
   }
-  ui Admin with scaffold(aggregates: [Order], workflows: [Fulfil]) { }
+  ui Admin has scaffold(aggregates: [Order], workflows: [Fulfil]) { }
 }
 `;
 
@@ -135,7 +134,7 @@ describe("unfold output layout", () => {
 // ---------------------------------------------------------------------------
 // Single-line host bodies.
 //
-// `aggregate Order with crudish { subject: string }` opens and closes on ONE
+// `aggregate Order has crudish { subject: string }` opens and closes on ONE
 // line.  Splitting only at the `}` stranded the body's existing member up on
 // the header line while every inserted member landed indented below it:
 //
@@ -149,8 +148,7 @@ describe("unfold output layout", () => {
 
 const ONE_LINE_BODY = `system Demo {
   context Sales {
-    aggregate Order with crudish { subject: string }
-    repository Orders for Order { }
+    aggregate Order has crudish { subject: string }
   }
 }
 `;
@@ -178,8 +176,7 @@ describe("unfold into a single-line body", () => {
     // A capability's mixin fields are one-liners — no blank line wanted.
     const src = `system Demo {
   context Sales {
-    aggregate Order with tenantOwned { subject: string }
-    repository Orders for Order { }
+    aggregate Order is tenantOwned { subject: string }
   }
 }
 `;

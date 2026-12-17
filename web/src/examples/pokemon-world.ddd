@@ -21,14 +21,14 @@ system PokemonWorld {
     // ──────────────────────────────────────────────────────────────
     subdomain Roster {
 
-        context Creatures with scaffoldHandlers {
+        context Creatures has scaffoldHandlers {
 
             enum PokemonType { Normal, Fire, Water, Grass, Electric, Psychic, Dragon }
 
             event PokemonLeveledUp { pokemon: Pokemon id, level: int }
             event PokemonEvolved   { pokemon: Pokemon id, fromSpecies: string, into: string }
 
-            aggregate Pokemon with crudish {
+            aggregate Pokemon has crudish {
                 species: string check speciesIsRequired: species.trim().length > 0
                 nickname: string
                 element: PokemonType
@@ -86,19 +86,18 @@ system PokemonWorld {
                 derived display: string = species
             }
 
-            repository Pokedex for Pokemon { }
             criterion PokemonsBySpecies(species: string) of Pokemon = this.species == species
             criterion PokemonsReadyToEvolve of Pokemon = this.level >= 16
         }
 
-        context Trainers with scaffoldHandlers {
+        context Trainers has scaffoldHandlers {
 
             enum TrainerRank { Novice, Ace, Veteran, Champion }
 
             event PokemonCaught { trainer: Trainer id, pokemon: Creatures.Pokemon id }
             event BadgeEarned   { trainer: Trainer id, badge: string }
 
-            aggregate Trainer with crudish {
+            aggregate Trainer has crudish {
                 name: string check trainerNameIsRequired: name.trim().length > 0
                 hometown: string
                 rank: TrainerRank
@@ -149,7 +148,6 @@ system PokemonWorld {
                 derived display: string = name
             }
 
-            repository Trainers for Trainer { }
             criterion TrainersByName(name: string) of Trainer = this.name == name
             criterion TrainersByRank(rank: TrainerRank) of Trainer = this.rank == rank
             criterion TrainersHoldingInParty(pokemon: Creatures.Pokemon id) of Trainer = this.party.contains(pokemon)
@@ -161,13 +159,13 @@ system PokemonWorld {
     // ──────────────────────────────────────────────────────────────
     subdomain Combat {
 
-        context Battles with scaffoldHandlers {
+        context Battles has scaffoldHandlers {
 
             enum BattleStatus { Ongoing, ChallengerWon, OpponentWon }
 
             event BattleConcluded { battle: Battle id, winner: Trainers.Trainer id }
 
-            aggregate Battle with crudish {
+            aggregate Battle has crudish {
                 challenger: Trainers.Trainer id
                 opponent: Trainers.Trainer id
                 challengerPokemon: Creatures.Pokemon id
@@ -206,16 +204,15 @@ system PokemonWorld {
                 }
             }
 
-            repository Battles for Battle { }
             criterion BattlesOngoing of Battle = this.status == Ongoing
             criterion BattlesForChallenger(challenger: Trainers.Trainer id) of Battle = this.challenger == challenger
         }
 
-        context Arenas with scaffoldHandlers {
+        context Arenas has scaffoldHandlers {
 
             event GymBadgeAwarded { gym: Gym id, trainer: Trainers.Trainer id, badge: string }
 
-            aggregate Gym with crudish {
+            aggregate Gym has crudish {
                 name: string check gymNameIsRequired: name.trim().length > 0
                 city: string
                 leader: string
@@ -232,7 +229,6 @@ system PokemonWorld {
                 derived display: string = name
             }
 
-            repository Gyms for Gym { }
             criterion GymsByCity(city: string) of Gym = this.city == city
         }
     }
@@ -241,8 +237,8 @@ system PokemonWorld {
     // Layered architecture — api contracts, storage, deployables, UI.
     // ──────────────────────────────────────────────────────────────
 
-    api RosterApi with scaffoldApi(of: Roster)
-    api CombatApi with scaffoldApi(of: Combat)
+    api RosterApi has scaffoldApi(of: Roster)
+    api CombatApi has scaffoldApi(of: Combat)
 
     storage primarySql { type: postgres }
     resource creaturesState { for: Creatures, kind: state, use: primarySql }
@@ -258,7 +254,7 @@ system PokemonWorld {
         port: 8080
     }
 
-    ui Trainerdex with scaffold(subdomains: [Roster, Combat]) {
+    ui Trainerdex has scaffold(subdomains: [Roster, Combat]) {
         api Roster: RosterApi
         api Combat: CombatApi
     }

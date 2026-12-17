@@ -25,7 +25,6 @@ system Billder {
   tenancy by user.<|>tenantId of Organization
   subdomain Billing { context Accounts {
     aggregate Organization { name: string }
-    repository Organizations for Organization { }
   }}
 }
 `;

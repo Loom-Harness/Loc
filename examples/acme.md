@@ -42,14 +42,13 @@ single source of truth.  Each backend's full surface is `GET /openapi.json`.
 ```ddd
 context Products {
 
-    aggregate Product with crudish {
+    aggregate Product has crudish {
         sku: string check skuMustBeUpToFortyUppercaseLettersDigitsOrDashes: sku.matches("^[A-Z0-9][A-Z0-9-]*$") && sku.length <= 40
         price: Money
         invariant skuIsRequired: sku.trim().length > 0
         derived display: string = sku
     }
 
-    repository Products for Product { }
     criterion ProductsBySku(sku: string) of Product = this.sku == sku
 }
 ```
@@ -65,7 +64,7 @@ What you get, on the Hono deployable (`catalog_web/`):
 | `products/product.repository.ts` | `findById`, `save`, `findAll`, … |
 | `<api>/product.routes.ts` | OpenAPI-typed `POST /api/products`, `GET /api/products`, `GET /api/products/{id}`, plus the `crudish` update and destroy routes |
 
-`with crudish` is a macro that adds the create / update / destroy
+`has crudish` is a macro that adds the create / update / destroy
 lifecycle.  The .NET deployables produce the same wire shape on EF Core,
 ASP.NET controllers and Mediator command/query handlers.
 
@@ -78,7 +77,7 @@ context Orders {
 
     event OrderConfirmed { order: Order id, at: datetime }
 
-    aggregate Order with crudish {
+    aggregate Order has crudish {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
         status: OrderStatus
         placedAt: datetime
@@ -110,10 +109,9 @@ context Orders {
         }
     }
 
-    repository Orders for Order { }
     criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
     queryHandler ListOrdersByCustomer(customerId: string): Order[] {
-      let r = Orders.all(OrdersByCustomer(customerId))
+      let r = Order.all(OrdersByCustomer(customerId))
       return r
     }
 
@@ -172,11 +170,11 @@ through each rule.
 ### Deployables — one source, three runtimes
 
 ```ddd
-api CatalogApi with scaffoldApi(of: Catalog)
-api SalesApi with scaffoldApi(of: Sales) {
+api CatalogApi has scaffoldApi(of: Catalog)
+api SalesApi has scaffoldApi(of: Sales) {
   route GET "/orders/by_customer/{customerId}" -> Orders.ListOrdersByCustomer
 }
-api CustomerMgmtApi with scaffoldApi(of: CustomerMgmt)
+api CustomerMgmtApi has scaffoldApi(of: CustomerMgmt)
 
 storage primarySql { type: postgres }
 resource productsState  { for: Products, kind: state, use: primarySql }

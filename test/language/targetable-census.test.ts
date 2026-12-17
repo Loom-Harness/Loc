@@ -36,6 +36,7 @@ const NOT_TARGETS: Record<string, string> = {
   MenuLinkProp: "a menu link property key",
   MenuMetaEntry: "a page menu property key",
   TestPrincipalClaim: "a claim of a test's principal",
+  RoleDecl: "a role of the system catalogue, named bare where a gate compares the `role` claim",
   // The traceability artifacts themselves: referenced by their own TraceId.
   Requirement: "a traceability artifact, referenced by its id",
   Solution: "a traceability artifact, referenced by its id",
@@ -44,6 +45,8 @@ const NOT_TARGETS: Record<string, string> = {
   TestBlock: "named by a string literal",
   TestE2E: "named by a string literal",
   Migration: "named by a string literal",
+  // Refused as a later language version, so nothing can address it.
+  StepStmt: "a workflow `step` is refused (`loom.workflow-steps-later-version`)",
   // The namespace root: addresses are spelled from below the system.
   System: "the root every address is spelled from",
 };

@@ -42,7 +42,7 @@ describe("scaffoldHandlers over an operation answering `T or E`", () => {
     expect(settle).toContain(
       "commandHandler SettleOrder(cmd: SettleOrderCommand): int or Unsettled",
     );
-    expect(settle).toContain("let o = OrderRepo.get(cmd.id)");
+    expect(settle).toContain("let o = Orders.get(cmd.id)");
     expect(settle).toContain("let r = o.settle()");
     expect(settle).toContain("match r { int v => { return v } Unsettled v => { return v } }");
 

@@ -8,22 +8,21 @@ import { validate } from "../../../src/api/index.js";
 const SRC = (
   audited: boolean,
   ret = "AuditEntry[]",
-  body = "let h = Orders.history(orderId)\n return h",
+  body = "let h = Order.history(orderId)\n return h",
 ) => `
 system S {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering has scaffoldHandlers {
+      aggregate Order has crudish {
         code: string
         operation rename(c: string) ${audited ? "audited " : ""}{ code := c }
       }
-      repository Orders for Order
       queryHandler OrderTrail(orderId: Order id): ${ret} {
         ${audited ? body : "return []"}
       }
     }
   }
-  api A with scaffoldApi(of: Sales) { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
+  api A has scaffoldApi(of: Sales) { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
   deployable d { platform: node contexts: [Ordering] dataSources: [st] serves: A port: 4000 }
@@ -48,7 +47,7 @@ describe("loom.audit-entry-position", () => {
 
   it("refuses a single AuditEntry return", async () => {
     const found = await messages(
-      SRC(true, "AuditEntry", "let h = Orders.history(orderId)\n return h"),
+      SRC(true, "AuditEntry", "let h = Order.history(orderId)\n return h"),
     );
     expect(found.some((d) => d.message.includes("answers a list"))).toBe(true);
   });

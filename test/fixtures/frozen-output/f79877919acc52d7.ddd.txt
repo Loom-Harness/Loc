@@ -1,21 +1,19 @@
 
 system Docs {
   subdomain Knowledge {
-    context Library with scaffoldHandlers {
+    context Library has scaffoldHandlers {
       aggregate Doc {
         title: string
         vis: string
         derived display: string = title
       }
-      repository Docs for Doc
       aggregate Topic {
         name: string
         derived display: string = name
       }
-      repository Topics for Topic
     }
   }
-  api LibApi with scaffoldApi(of: Knowledge)
+  api LibApi has scaffoldApi(of: Knowledge)
   storage pg { type: postgres }
   resource libState { for: Library, kind: state, use: pg }
   ui WebApp {

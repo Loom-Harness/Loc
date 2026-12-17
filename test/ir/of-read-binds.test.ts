@@ -32,20 +32,19 @@ const CODE = "loom.ui-read-unresolved";
 const wrap = (uiBody: string) => `
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Customer { name: string  derived display: string = name }
-      repository Customers for Customer { }
       projection CustomerTotals {
         rowCount: int
         from Customer as c
         select rowCount = count()
       }
-      workflow onboard { create(name: string) { let c = Customers.all() } }
+      workflow onboard { create(name: string) { let c = Customer.all() } }
       event Seen { who: Customer id }
       workflow track { customerId: Customer id  create(e: Seen) by e.who { let seen = e.who } }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   ui Web {
     framework: react
     api Shop: A

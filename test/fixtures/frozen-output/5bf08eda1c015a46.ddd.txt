@@ -1,7 +1,7 @@
 
 system Collide {
   subdomain O {
-    context O with scaffoldHandlers {
+    context O has scaffoldHandlers {
       aggregate Order {
         status: string
         qty: int
@@ -13,7 +13,6 @@ system Collide {
           qty := qty + n
         }
       }
-      repository Orders for Order { }
       event OrderBumped { order: Order id, state: string }
       event Ping { order: Order id, amount: int }
       event Pong { order: Order id, amount: int }
@@ -45,7 +44,7 @@ system Collide {
         orderId: Order id
         note: string
         create(orderId: Order id, request: string, state: string, ordersRepository: int) {
-          let o = Orders.get(orderId)
+          let o = Order.get(orderId)
           o.bump(ordersRepository)
           note := request + state
         }
@@ -55,7 +54,7 @@ system Collide {
       }
 
       commandHandler Bump(orderId: Order id, ordersRepository: int): Order id {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         o.bump(ordersRepository)
         return o.id
       }
@@ -68,7 +67,7 @@ system Collide {
       }
     }
   }
-  api A with scaffoldApi(of: O) {
+  api A has scaffoldApi(of: O) {
     route POST "/orders/{orderId}/bumps" -> O.Bump
   }
   storage pg { type: postgres }

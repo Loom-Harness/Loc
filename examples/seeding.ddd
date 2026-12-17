@@ -12,10 +12,10 @@
 // a direct INSERT.  VO / money construction is covered by the per-backend unit
 // tests.
 subdomain Catalog {
-context Catalog with scaffoldHandlers {
+context Catalog has scaffoldHandlers {
   enum Tier { Free, Pro }
 
-  aggregate Widget with crudish {
+  aggregate Widget has crudish {
     name: string check nameIsRequired: name.trim().length > 0
     size: int
     tier: Tier
@@ -23,13 +23,11 @@ context Catalog with scaffoldHandlers {
     derived display: string = name
   }
 
-  aggregate Gadget with crudish {
+  aggregate Gadget has crudish {
     widgetId: Widget id
     label: string check labelIsRequired: label.trim().length > 0
   }
 
-  repository Widgets for Widget { }
-  repository Gadgets for Gadget { }
 
   seed default {
     Widget { name: "Alpha", size: 1, tier: Free }
@@ -51,6 +49,6 @@ context Catalog with scaffoldHandlers {
 system Catalog {
   storage db { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: db }
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has scaffoldApi(of: Catalog)
   deployable catalog { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: CatalogApi }
 }

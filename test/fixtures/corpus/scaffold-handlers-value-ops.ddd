@@ -13,8 +13,8 @@
 // permission probe answers `{ allowed }`.
 system ScaffoldHandlersValueOps {
   subdomain Tally {
-    context Counting with scaffoldHandlers {
-      aggregate Counter with crudish {
+    context Counting has scaffoldHandlers {
+      aggregate Counter has crudish {
         label: string
         total: int
         retired: bool immutable
@@ -34,10 +34,9 @@ system ScaffoldHandlersValueOps {
           retired := true
         }
       }
-      repository Counters for Counter { }
     }
   }
-  api TallyApi with scaffoldApi(of: Tally)
+  api TallyApi has scaffoldApi(of: Tally)
   storage primary { type: postgres }
   resource countingState { for: Counting, kind: state, use: primary }
   deployable d {

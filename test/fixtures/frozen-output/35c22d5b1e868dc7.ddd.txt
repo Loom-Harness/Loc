@@ -1,8 +1,8 @@
 
 system Acme {
-  subdomain Sales { context S with scaffoldHandlers { aggregate Order { sku: string } repository Orders for Order { } } }
-  api SalesApi with scaffoldApi(of: Sales)
-  ui Admin with scaffold(subdomains: [Sales]) {
+  subdomain Sales { context S has scaffoldHandlers { aggregate Order { sku: string } } }
+  api SalesApi has scaffoldApi(of: Sales)
+  ui Admin has scaffold(subdomains: [Sales]) {
     page Confirm {
       route: "/confirm"
       title: "Confirm"

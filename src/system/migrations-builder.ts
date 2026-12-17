@@ -28,6 +28,7 @@ import {
   eventLogTable,
   hasStateRow,
   inboxDedupes,
+  keepsSendResults,
 } from "../ir/plan/index.js";
 import {
   chainKey,
@@ -40,8 +41,7 @@ import {
   type SystemTables,
   systemTablesOfHost,
 } from "../ir/plan/system-tables.js";
-import { contextKeepsRuns, RUN_COLUMNS, RUN_LEASE_INDEX } from "../ir/plan/workflow-run.js";
-import { keepsSendResults } from "../ir/plan/workflow-steps.js";
+import { uniqueKeyFields } from "../ir/plan/unique-key.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -212,11 +212,6 @@ export function schemaFromModule(
    *  (outbox, inbox, timer claims — what a deployable chain records), or
    *  both. */
   include: "all" | "context" | "runtime" = "all",
-  /** Whether a workflow of the context keeps a run (`contextKeepsRuns`):
-   *  `buildMigrations` resolves sent records over every context of the
-   *  system; defaults to the module's own contexts. */
-  keepsRuns: (ctx: EnrichedBoundedContextIR) => boolean = (ctx) =>
-    contextKeepsRuns(ctx, module.contexts),
   /** Whether the deployable keeps the idempotency-key store
    *  (`keepsIdempotencyStore`): another deployable calls its api.  Resolved
    *  from the system by `buildMigrations`; false for schema-only callers. */
@@ -476,12 +471,6 @@ export function schemaFromModule(
   if (runtimeContexts.some((c) => inboxDedupes(c, receivesDurable(c)))) {
     tables.push(inboxTableShape(module.name, systemTables));
   }
-  // Workflow runs (`src/ir/plan/workflow-run.ts`): one row per run of a body
-  // that commits more than once.  Machinery, like the outbox: no context
-  // schema.
-  if (runtimeContexts.some((c) => keepsRuns(c))) {
-    tables.push(workflowRunTableShape(module.name, systemTables));
-  }
   // The idempotency-key store (`src/ir/plan/effect-key.ts`): a deployable
   // another deployable calls replays the first answer to a repeated key.
   // Machinery: no context schema.
@@ -631,32 +620,6 @@ function outboxTableShape(ownerModule: string, t: SystemTables): TableShape {
         columns: [...DELIVERY_KEY_INDEX.columns],
         unique: false,
         predicate: DELIVERY_KEY_INDEX.predicate,
-      },
-    ],
-  };
-}
-
-/** The workflow-run table: one row per run (`RUN_COLUMNS`). */
-function workflowRunTableShape(ownerModule: string, t: SystemTables): TableShape {
-  return {
-    name: t.name.workflowRun,
-    ...(t.schema === undefined ? {} : { schema: t.schema }),
-    ownerModule,
-    columns: RUN_COLUMNS.map((c) => ({
-      name: c.name,
-      type: { kind: c.type } as ColumnType,
-      nullable: c.nullable,
-      ...(c.default === undefined ? {} : { default: c.default }),
-    })),
-    primaryKey: ["id"],
-    foreignKeys: [],
-    indexes: [
-      {
-        name: t.index.workflowRunLease,
-        table: t.name.workflowRun,
-        columns: [...RUN_LEASE_INDEX.columns],
-        unique: false,
-        predicate: RUN_LEASE_INDEX.predicate,
       },
     ],
   };
@@ -1674,17 +1637,16 @@ export function uniqueOnExistingTableWarnings(
     for (const r of steps) {
       if (r.op === "renameColumn" && key(r.schema, r.table) === tableKey) renamed.set(r.from, r.to);
     }
-    const cols = [...s.index.columns].sort().join(",");
+    const cols = new Set(s.index.columns);
+    // A baseline unique key over a SUBSET of the new columns already proves
+    // every row unique on the new ones (a per-org key replacing a global one,
+    // or the same key rebuilt).  A baseline FULL unique proves it for a
+    // partial one too.
     const rebuild = before.indexes.some(
       (i) =>
         i.unique &&
-        // A baseline FULL unique already proves every row unique, so a
-        // partial one over the same columns cannot fail either.
         (!i.predicate || i.predicate === s.index.predicate) &&
-        i.columns
-          .map((c) => renamed.get(c) ?? c)
-          .sort()
-          .join(",") === cols,
+        i.columns.every((c) => cols.has(renamed.get(c) ?? c)),
     );
     if (rebuild) continue;
     out.push({
@@ -3033,7 +2995,6 @@ export function buildMigrations(
         receivesDurable,
         ownsIntervalTimer,
         u.kind === "context" ? "context" : "runtime",
-        (ctx) => contextKeepsRuns(ctx, allSystemContexts),
         u.kind === "deployable" && keepsIdempotencyHost(u.host),
         (ctx) => contextHasOutbox(ctx, sys),
         systemTablesOfHost(sys, u.host),
@@ -4229,7 +4190,7 @@ function uniqueIndexesFor(agg: AggregateIR, tableName: string): IndexShape[] {
   if (!agg.uniqueKeys || agg.uniqueKeys.length === 0) return [];
   const softDeletable = isSoftDeletable(agg);
   return agg.uniqueKeys.map((uk) => {
-    const columns = uk.columns.map((c) => snake(c));
+    const columns = uniqueKeyFields(agg, uk).map((c) => snake(c));
     return {
       name: uniqueIndexName(tableName, columns),
       table: tableName,

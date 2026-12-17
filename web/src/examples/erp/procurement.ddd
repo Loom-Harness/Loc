@@ -13,7 +13,7 @@ subdomain Procurement {
     event PurchaseOrderApproved { po: PurchaseOrder id, total: money, at: datetime }
     event GoodsReceiptPosted    { receipt: GoodsReceipt id, po: PurchaseOrder id, at: datetime }
 
-    aggregate Supplier with crudish {
+    aggregate Supplier has crudish {
       name: string
       contact: ContactInfo
       address: Address
@@ -25,7 +25,7 @@ subdomain Procurement {
       derived display: string = name
     }
 
-    aggregate PurchaseOrder with crudish {
+    aggregate PurchaseOrder has crudish {
       reference: string
       supplierId: Supplier id
       status: PurchaseOrderStatus = Draft
@@ -102,7 +102,7 @@ subdomain Procurement {
       }
     }
 
-    aggregate GoodsReceipt with crudish {
+    aggregate GoodsReceipt has crudish {
       poId: PurchaseOrder id
       warehouseRef: string check warehouseIsRequired: warehouseRef.trim().length > 0
       receivedAt: datetime managed
@@ -113,11 +113,8 @@ subdomain Procurement {
 
     criterion PendingApproval of PurchaseOrder = status == Draft
 
-    repository Suppliers for Supplier { }
     criterion SuppliersActive of Supplier = this.active == true
-    repository PurchaseOrders for PurchaseOrder { }
     criterion PurchaseOrdersBySupplier(supplierId: Supplier id) of PurchaseOrder = this.supplierId == supplierId
-    repository GoodsReceipts for GoodsReceipt { }
     criterion GoodsReceiptsByPurchaseOrder(poId: PurchaseOrder id) of GoodsReceipt = this.poId == poId
 
     // Transactional receipt: create the receipt row AND flip the PO to
@@ -125,7 +122,7 @@ subdomain Procurement {
     // back too.
     workflow receiveGoods transactional {
       create(poId: PurchaseOrder id, warehouseRef: string) {
-        let po = PurchaseOrders.get(poId)
+        let po = PurchaseOrder.get(poId)
         let receipt = GoodsReceipt.create(
           poId: poId,
           warehouseRef: warehouseRef

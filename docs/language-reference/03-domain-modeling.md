@@ -2,9 +2,9 @@
 
 The core building blocks of a bounded context: `aggregate` roots (and their header modifiers), `valueObject`s, nested `entity` parts joined via `contains`, `event`s, `enum`s, the field grammar — defaults, inline `check`s, access modifiers, and sensitivity tags — the set-level `unique (…)` invariant, and the application-layer `commandHandler` / `queryHandler` pair. Reach for this chapter when you need to know exactly what a declaration emits: which table, which DTO, which fields cross the wire.
 
-> **Grammar:** `Aggregate`, `ValueObject`, `EntityPart`, `EventDecl`, `EnumDecl`, `Property`, `Containment`, `FieldAccess`, `SensitivityClause`, `Unique`, `CommandHandler`, `QueryHandler` · **Validators:** `loom.bare-aggregate-in-type`, `loom.cross-aggregate-entity-part`, `loom.entity-field-modifier`, `loom.entity-field-optional-collection`, `loom.token-nullable`, `loom.field-default-not-constant`, `loom.version-field-collision`, `loom.unique-unknown-field` / `-duplicate-column` / `-collection-field` / `-valueobject-field` / `-on-event-sourced` / `-missing-tenant-scope`, `loom.shape-on-event-sourced`, `loom.duplicate-field`, `loom.duplicate-enum-value`, `loom.valueobject-shadows-root`, `loom.enum-shadows-root`, `loom.query-handler-saves`, `loom.command-handler-multi-aggregate`, `loom.handler-missing-body` / `loom.extern-handler-has-body`, `loom.route-handler-unresolved` · scope provider in [`src/language/ddd-scope.ts`](../../src/language/ddd-scope.ts) · **Docs:** [`../language.md`](../language.md), [`../capabilities.md`](../capabilities.md)
+> **Grammar:** `Aggregate`, `ValueObject`, `EntityPart`, `EventDecl`, `EnumDecl`, `Property`, `Containment`, `FieldAccess`, `SensitivityClause`, `Unique`, `CommandHandler`, `QueryHandler` · **Validators:** `loom.bare-aggregate-in-type`, `loom.cross-aggregate-entity-part`, `loom.entity-field-modifier`, `loom.entity-field-optional-collection`, `loom.token-nullable`, `loom.field-default-not-constant`, `loom.version-field-collision`, `loom.unique-unknown-field` / `-duplicate-column` / `-collection-field` / `-valueobject-field` / `-on-event-sourced` / `-missing-tenant-scope`, `loom.resource-layout-on-event-sourced`, `loom.duplicate-field`, `loom.duplicate-enum-value`, `loom.valueobject-shadows-root`, `loom.enum-shadows-root`, `loom.query-handler-saves`, `loom.command-handler-multi-aggregate`, `loom.handler-missing-body` / `loom.extern-handler-has-body`, `loom.route-handler-unresolved` · scope provider in [`src/language/ddd-scope.ts`](../../src/language/ddd-scope.ts) · **Docs:** [`../language.md`](../language.md), [`../capabilities.md`](../capabilities.md)
 
-Every backend reads the same fully-resolved IR, so the table layout is structurally identical across platforms — only the host-language member casing and idiom differ. The tabs below are **real generated output**; one system fixture with a `node`, `dotnet`, `java`, `python`, and `elixir` deployable over the same context (the `Order` aggregate carries `with crudish` so the create/update wire exists) produces every tab.
+Every backend reads the same fully-resolved IR, so the table layout is structurally identical across platforms — only the host-language member casing and idiom differ. The tabs below are **real generated output**; one system fixture with a `node`, `dotnet`, `java`, `python`, and `elixir` deployable over the same context (the `Order` aggregate carries `has crudish` so the create/update wire exists) produces every tab.
 
 ## `aggregate`
 
@@ -12,13 +12,13 @@ An `aggregate` is a consistency root. It owns a table, gets a synthetic `Name id
 
 ```
 (abstract)? aggregate Name (extends Base)?
-    ( persistedAs: eventLog|state | shape: relational|embedded|document
-    | inheritanceUsing: sharedTable|ownTable | crossTenant | audited )*   // order-independent
+    ( persistedAs: eventLog|state | crossTenant | audited )*   // order-independent
     (with Cap, macro(...))? { members }
 ```
 
-- **prefix** — `abstract` (what the declaration *is*; see [Inheritance](08-inheritance-and-polymorphism.md), together with `extends` and `inheritanceUsing:`).
-- **header region**, after the name, any order — `persistedAs:` the truth kind (default `state`), `shape:` the physical layout (default `relational`; `embedded` folds contained parts into JSONB columns, `document` stores the whole aggregate as one `(id, data, version)` JSONB row — `shape:` on an event-sourced aggregate is rejected, `loom.shape-on-event-sourced`), `crossTenant` (opts out of the tenant filter under a `tenancy by` system, [Tenancy](02-systems-and-topology.md#tenancy-by-userclaim-of-registry)), and `audited` (every public command records an `audit_records` row, [Observability & provenance](20-observability-provenance.md)).
+- **prefix** — `abstract` (what the declaration *is*; see [Inheritance](08-inheritance-and-polymorphism.md), together with `extends` and the binding's `inheritanceUsing:` map).
+- **header region**, after the name, any order — `persistedAs:` the truth kind (default `state`), `crossTenant` (opts out of the tenant filter under a `tenancy by` system, [Tenancy](02-systems-and-topology.md#tenancy-by-userclaim-of-registry)), and `audited` (every public command records an `audit_records` row, [Observability & provenance](20-observability-provenance.md)).
+- **physical layout** is not on the header: `shape: { Cart: document }` (default `relational`; `embedded` folds contained parts into JSONB columns, `document` stores the whole aggregate as one `(id, data, version)` JSONB row) and `inheritanceUsing:` are per-aggregate maps on the context's `resource` binding ([Per-aggregate layout](14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing)). An entry naming a `persistedAs: eventLog` aggregate is rejected, `loom.resource-layout-on-event-sourced`.
 - **`with`** — capabilities and macros mixed in ([Capabilities](11-capabilities-filters-stamps.md), [Macros](22-macros.md)).
 
 ```ddd
@@ -31,7 +31,7 @@ context Orders {
 
 The implicit `id` is a branded/strongly-typed key (`guid` → UUID), the root gets a private constructor + a public `create(...)` factory + a `_create(state)` rehydrator, and a table is emitted with `id` as the primary key.
 
-**A public `create(...)` factory is not a public `POST` route.** Declaring an aggregate gets you a table and read routes; it does not get you a way to put a row in one. Unless something in the model actually constructs it — a declared `create`, `with crudish`, an `Agg.create(…)` in a workflow or `commandHandler`, a `seed` row, or an `apply` fold — `POST /api/<plural>` answers `405` and the table can only ever be empty. That is legal (a table fed by a migration or an out-of-band importer is a real design), so it is reported as advice rather than a warning: `loom.aggregate-not-constructible`, under the `Suggestions:` heading, never affecting the exit code. Creating a SUBTYPE writes its base's row, so a base with a constructible subtype is not flagged.
+**A public `create(...)` factory is not a public `POST` route.** Declaring an aggregate gets you a table and read routes; it does not get you a way to put a row in one. Unless something in the model actually constructs it — a declared `create`, `has crudish`, an `Agg.create(…)` in a workflow or `commandHandler`, a `seed` row, or an `apply` fold — `POST /api/<plural>` answers `405` and the table can only ever be empty. That is legal (a table fed by a migration or an out-of-band importer is a real design), so it is reported as advice rather than a warning: `loom.aggregate-not-constructible`, under the `Suggestions:` heading, never affecting the exit code. Creating a SUBTYPE writes its base's row, so a base with a constructible subtype is not flagged.
 
 ::: tabs backend
 == node
@@ -424,7 +424,7 @@ A bare value is resolved from the **site's** expected type — a field or parame
 context Billing {
   enum OrderStatus   { Draft, Confirmed }
   enum InvoiceStatus { Draft, Issued, Paid }
-  aggregate Invoice with crudish {
+  aggregate Invoice has crudish {
     status: InvoiceStatus = Draft                       // OK — the field's type picks InvoiceStatus
     derived isDraft: bool = status == Draft             // OK — the comparison's left side picks it
     operation touch() { let x = Draft  label := "x" }   // refused — an untyped `let` supplies nothing
@@ -448,7 +448,7 @@ A field is `name: Type [provenanced | sensitive(...) | access]* [= default] [che
 
 ```ddd
 context Orders {
-  aggregate Order with crudish {
+  aggregate Order has crudish {
     note: string = "pending"   // default
     reference: string          // required, no default
   }
@@ -550,7 +550,7 @@ key, so the row it names may be missing or deleted afterwards. The wire type is
 unchanged.
 
 ```ddd
-aggregate Order with crudish {
+aggregate Order has crudish {
   product: Catalog.Product id            // checked: 422 if missing, blocks the delete (409)
   legacy:  Catalog.Product id unchecked  // stored as given: no probe, no FK
 }
@@ -569,7 +569,7 @@ miss: an author who wants "only `approve()` may move this" will not reach for a
 word that says the field never changes.
 
 ```ddd
-aggregate Claim with crudish {
+aggregate Claim has crudish {
   status: ClaimStatus immutable          // off the generic update's input …
   description: string
   operation approve() {
@@ -604,7 +604,7 @@ keeps the field off `create` as well.
 
 ```ddd
 context Orders {
-  aggregate Order with crudish {
+  aggregate Order has crudish {
     reference: string                  // editable (default)
     slug: string immutable             // set once at creation
     createdAt: datetime managed        // server stamps it; not client-writable
@@ -725,7 +725,7 @@ Everything else is refused as `loom.unconstructible-server-field` — `money`, `
 
 ```ddd
 context Billing {
-  aggregate Invoice with crudish {
+  aggregate Invoice has crudish {
     reference: string
     total: money managed      // refused — no client param, no default, no stamp
   }
@@ -745,7 +745,7 @@ Seeding a value in the emitters instead would make the model compile while leavi
 
 ## `unique (…)` — the set-level invariant
 
-`unique (a, b)` declares a natural key: no two rows may share the listed tuple. It cannot run in the per-instance `_assertInvariants` floor, so the compiler **derives** its enforcement — a DB unique index (partial under `softDeletable`; tenant-scoped under `tenantOwned`, or `loom.unique-missing-tenant-scope`) plus a per-backend `23505 unique_violation → 409 Conflict` mapping. Columns are bare field names resolved against the aggregate (`loom.unique-unknown-field`, with a did-you-mean list; `loom.unique-duplicate-column`; a collection or value-object column is rejected — `loom.unique-collection-field` / `loom.unique-valueobject-field`); an event-sourced aggregate has no single table to constrain (`loom.unique-on-event-sourced`).
+`unique (a, b)` declares a natural key: no two rows may share the listed tuple. It cannot run in the per-instance `_assertInvariants` floor, so the compiler **derives** its enforcement — a DB unique index (partial under `softDeletable`; led by `tenant_id` under `tenantOwned`, so the key is unique inside each org, unless it says `ignoring tenantOwned` — `loom.unique-ignoring-invalid` elsewhere) plus a per-backend `23505 unique_violation → 409 Conflict` mapping. Columns are bare field names resolved against the aggregate (`loom.unique-unknown-field`, with a did-you-mean list; `loom.unique-duplicate-column`; a collection or value-object column is rejected — `loom.unique-collection-field` / `loom.unique-valueobject-field`); an event-sourced aggregate has no single table to constrain (`loom.unique-on-event-sourced`).
 
 ```ddd
 context Orders {
@@ -860,26 +860,25 @@ Application-layer handlers are context members — the named command / query ent
 
 ```ddd
 context Orders {
-  aggregate Order with crudish {
+  aggregate Order has crudish {
     reference: string
     operation close() { reference := reference + "-closed" }
   }
-  repository Orders for Order { }
   command  CloseOrder    { orderId: Order id }
   response OrderResponse { reference: string }
 
   commandHandler CloseOrder(cmd: CloseOrder): OrderResponse {
-    let o = Orders.get(cmd.orderId)
+    let o = Order.get(cmd.orderId)
     o.close()
     return o
   }
   queryHandler GetOrder(orderId: Order id): OrderResponse {
-    let o = Orders.get(orderId)
+    let o = Order.get(orderId)
     return o
   }
 }
 // at system level:
-//   api OrdersApi with scaffoldApi(of: Sales) { route POST "/orders/close" -> Orders.CloseOrder }
+//   api OrdersApi has scaffoldApi(of: Sales) { route POST "/orders/close" -> Orders.CloseOrder }
 ```
 
 ::: tabs backend

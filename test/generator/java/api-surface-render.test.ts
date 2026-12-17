@@ -23,21 +23,21 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 
 const SOURCE = `
 system P {
+  roles { admin }
   subdomain D {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       error Missing { resource: string }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(code: string) of Order = this.code == code
       criterion OrdersByRef(ref: string) of Order = this.code == ref
-      policy { read Order requires currentUser.role == "admin" }
+      policy { read Order requires currentUser.role == admin }
     }
   }
-  api SalesApi with scaffoldApi(of: D) { urlStyle: resource }
+  api SalesApi has scaffoldApi(of: D) { urlStyle: resource }
   user { id: string  role: string }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
@@ -145,19 +145,18 @@ describe("java render fidelity — mappings + @ApiResponse render exactly the de
     const src = `
 system P {
   subdomain D {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order {
         code: string
         status: string
         create(code: string) { }
         destroy archive() { status := "archived" }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  api DApi with scaffoldApi(of: D)
+  api DApi has scaffoldApi(of: D)
   deployable d { platform: java contexts: [Orders] dataSources: [st] port: 3000 serves: DApi }
 }
 `;

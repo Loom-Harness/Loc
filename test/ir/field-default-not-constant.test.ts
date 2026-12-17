@@ -27,12 +27,11 @@ import { parseValid } from "../_helpers/index.js";
 const system = (body: string) => `
 system DefProbe {
   subdomain Ops {
-    context Ops with scaffoldHandlers {
+    context Ops has scaffoldHandlers {
       ${body}
-      repository Metrics for Metric { }
     }
   }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable svc {
@@ -55,7 +54,7 @@ async function errorsFor(body: string): Promise<string[]> {
 describe("loom.field-default-not-constant", () => {
   it("rejects a default that reads another field", async () => {
     const errors = await errorsFor(`
-      aggregate Metric with crudish {
+      aggregate Metric has crudish {
         total: int
         count: int
         avgPrice: decimal = this.total / this.count
@@ -68,7 +67,7 @@ describe("loom.field-default-not-constant", () => {
 
   it("rejects a default that calls an instance function", async () => {
     const errors = await errorsFor(`
-      aggregate Metric with crudish {
+      aggregate Metric has crudish {
         total: int
         count: int
         avgPrice: int = half()
@@ -83,7 +82,7 @@ describe("loom.field-default-not-constant", () => {
     // backend renders them in its native default slot.
     const errors = await errorsFor(`
       enum Tier { free, paid }
-      aggregate Metric with crudish {
+      aggregate Metric has crudish {
         total: int = 0
         label: string = "unset"
         active: bool = true
@@ -97,7 +96,7 @@ describe("loom.field-default-not-constant", () => {
 
   it("catches the same shape on an entity part and a value object", async () => {
     const part = await errorsFor(`
-      aggregate Metric with crudish {
+      aggregate Metric has crudish {
         total: int
         contains lines: Line[]
         entity Line { qty: int  doubled: int = this.qty }
@@ -111,7 +110,7 @@ describe("loom.field-default-not-constant", () => {
         to2: int
         width: int = this.to2
       }
-      aggregate Metric with crudish {
+      aggregate Metric has crudish {
         total: int
       }
     `);

@@ -21,7 +21,7 @@ const cli = path.join(repoRoot, "bin", "cli.js");
 const SOURCE = `
 system SmokeMap {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       event OrderPlaced { order: Order id }
       aggregate Order {
         customerName: string
@@ -30,12 +30,11 @@ system SmokeMap {
           emit OrderPlaced { order: id }
         }
       }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   deployable honoApi { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
 }
 `;
