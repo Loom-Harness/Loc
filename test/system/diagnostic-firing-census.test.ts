@@ -4996,30 +4996,32 @@ system S {
   deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required }
 }`,
 
-  // A folded projection over events of a `crossTenant` aggregate AND a
-  // `tenantOwned` one: the fold row cannot be both shared and tenant-keyed.
+  // A folded projection over a `crossTenant` event AND a tenant event: the
+  // fold row cannot be both shared and tenant-keyed.
   "loom.tenancy-folded-projection-mixed": `
 system S {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain D { context C with scaffoldHandlers {
-    event Paid { acct: Acct id, amount: int }
+    event Paid { ref: string, amount: int }
+    event Booked crossTenant { ref: string, amount: int }
     aggregate Org with crudish { name: string }
     aggregate Acct with tenantOwned, crudish {
       owner: string
-      operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
+      operation pay(amount: int) { emit Paid { ref: owner, amount: amount } }
     }
     aggregate Ledger crossTenant with crudish {
-      acct: Acct id
-      operation book(amount: int) { emit Paid { acct: acct, amount: amount } }
+      code: string
+      operation book(amount: int) { emit Booked { ref: code, amount: amount } }
     }
     repository Accts for Acct { }
     repository Ledgers for Ledger { }
     repository Orgs for Org { }
-    projection Totals keyed by acct {
-      acct: Acct id
+    projection Totals keyed by ref {
+      ref: string
       paid: int
       on(e: Paid) { paid := e.amount }
+      on(e: Booked) { paid := e.amount }
     }
     policy { write Org requires currentUser.isSystem }
   } }
@@ -5028,7 +5030,6 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
 }`,
-
   // A subtype taking the OPPOSITE tenancy stance from the base it inherits.
   // The base's `tenantOwned` reaches the subtype, so it would be both tenant
   // data and shared data.
@@ -5048,6 +5049,27 @@ system S {
   storage pg { type: postgres }
   resource st { for: Vehicles, kind: state, use: pg }
   deployable d { platform: node contexts: [Vehicles] dataSources: [st] serves: Api port: 3000 auth: required }
+}`,
+
+  // Shared (`crossTenant`) data holding an id of tenant data: every org would
+  // see another org's row ids.
+  "loom.tenancy-orgless-ref": `
+system S {
+  user { id: guid  tenantId: string }
+  tenancy by user.tenantId of Org
+  subdomain D { context C with scaffoldHandlers {
+    aggregate Org with crudish { name: string }
+    aggregate Acct with tenantOwned, crudish { owner: string }
+    aggregate Plan crossTenant with crudish { code: string  acct: Acct id }
+    repository Accts for Acct { }
+    repository Plans for Plan { }
+    repository Orgs for Org { }
+    policy { write Org requires currentUser.isSystem }
+  } }
+  api Api with scaffoldApi(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
 }`,
 
   // A query-time projection over a tenant-scoped fold: the raw-table query

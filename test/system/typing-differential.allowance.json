@@ -77,7 +77,6 @@
   "test/generator/_walker/tab-dynamic-caption.test.ts#a3a77969a1 :: ir-differs": {"n": 5, "why": "UI page-body builder calls (Tabs / Tab / Text) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"},
   "test/generator/angular/walked-pages.test.ts#90a6627b66 :: ir-differs": {"n": 3, "why": "re-keyed after the window-1A merge"},
   "test/generator/angular/walked-pages.test.ts#e468a6b31f :: ir-differs": {"n": 18, "why": "re-keyed after the window-1A merge"},
-  "test/generator/channels-foreign-event-value-types.test.ts#9132bb9652 :: ir-differs": {"n": 2, "why": "scaffold-synthesised page member chains (no source text): the pass types them never, lowering keeps the string placeholder; the consumer collapsed to one backend deployable, same counts as before"},
   "test/generator/cross-context-value-object.test.ts#848d3a23a8 :: ir-differs": {"n": 10, "why": "scaffold-synthesised page member chains (no source text): the pass types them never, lowering keeps the string placeholder; the model collapsed to one backend deployable, same counts as before"},
   "test/generator/dotnet/filter-bypass.test.ts#7c747f930c :: unknown{unresolved-name}": {"n": 2, "why": "a page calling a file-level component (`TaskActions`): the pass does not resolve file-level components", "issue": "#6138"},
   "test/generator/elixir/heex-filtered-read.test.ts#0ee77566c2 :: ir-differs": {"n": 4, "why": "re-keyed after the window-1A merge"},
