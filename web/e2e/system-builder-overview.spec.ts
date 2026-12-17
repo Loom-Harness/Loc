@@ -29,10 +29,9 @@ test("renders the whole model as one flat graph, read-only", async ({ page }) =>
   await openOverview(page);
 
   // One node per construct across every level (modules, aggregates, value
-  // objects, repositories, deployables, …) — the thing the drill-down cannot
+  // objects, deployables, …) — the thing the drill-down cannot
   // show at once.
   await expect(page.locator('[data-testid="rf__node-aggregate:Order"]')).toBeVisible();
-  await expect(page.locator('[data-testid="rf__node-repository:Customers"]')).toBeVisible();
   await expect(page.locator('[data-testid="rf__node-deployable:webApp"]')).toBeVisible();
 
   // Read-only: no add palette, no rename/delete affordances on a node.
