@@ -1,0 +1,13 @@
+{
+  "title": "`exists` over another context's aggregate on the same database: an in-app create gate and a criterion, each inside the quantified aggregate's read scope",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}
