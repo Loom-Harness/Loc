@@ -136,15 +136,14 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
         subdomain S {
           context C {
             valueObject V { ${accepted.map((k) => `${k}: int`).join("\n")} }
-            aggregate A with crudish {
+            aggregate A has crudish {
               ${accepted.map((k) => `${k}: int`).join("\n")}
               v: V
               function f(${accepted.map((k) => `${k}: int`).join(", ")}): int = this.${accepted[0]}
             }
-            repository Items for A
             criterion ByKw(${accepted[0]}: int) of A = this.${accepted[0]} == ${accepted[0]}
             queryHandler ListByKw(${accepted[0]}: int): A[] {
-              let r = Items.all(ByKw(${accepted[0]}))
+              let r = A.all(ByKw(${accepted[0]}))
               return r
             }
           }
@@ -159,7 +158,7 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
 });
 
 // A python handler binds a repository it reads to a local named after the
-// repository, through the identifier escaper: `repository As for A` read by a
+// repository, through the identifier escaper: `` read by a
 // `queryHandler` binds `as_`, never the keyword.  The sweep above names its
 // repository `Items` so it keeps testing member roles; this pins the
 // repository-name position.
@@ -169,11 +168,10 @@ describe("python: a keyword-named repository read by a handler", () => {
       system KwRepo {
         subdomain S {
           context C {
-            aggregate A with crudish { n: int }
-            repository As for A
+            aggregate A has crudish { n: int }
             criterion ByN(n: int) of A = this.n == n
             queryHandler ListByN(n: int): A[] {
-              let r = As.all(ByN(n))
+              let r = A.all(ByN(n))
               return r
             }
           }
@@ -299,11 +297,10 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
     system Plain {
       subdomain S {
         context C {
-          aggregate Note with crudish {
+          aggregate Note has crudish {
             title: string
             invariant title != ""
           }
-          repository Notes for Note { }
         }
       }
       storage pg { type: postgres }
@@ -349,7 +346,7 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
 const TS_RESERVED_SRC = `
   system TsReserved {
     subdomain Core {
-      context Things with scaffoldHandlers {
+      context Things has scaffoldHandlers {
         valueObject Span {
           yield: int
           label: string
@@ -360,7 +357,7 @@ const TS_RESERVED_SRC = `
 
         event Touched { class: string, new: int }
 
-        aggregate Thing with crudish {
+        aggregate Thing has crudish {
           class: string
           new: int
           default: bool
@@ -380,14 +377,13 @@ const TS_RESERVED_SRC = `
           invariant new >= 0
         }
 
-        repository Things for Thing
         criterion ThingsByClass(class: string, new: int) of Thing = this.class == class && this.new >= new
         queryHandler ListByClass(class: string, new: int): Thing[] {
-          let r = Things.all(ThingsByClass(class, new))
+          let r = Thing.all(ThingsByClass(class, new))
           return r
         }
         queryHandler ListInClass(class: string): Thing[] {
-          let r = Things.all(InClass(class))
+          let r = Thing.all(InClass(class))
           return r
         }
 
@@ -407,8 +403,8 @@ const TS_RESERVED_SRC = `
       }
     }
 
-    api CoreApi with scaffoldApi(of: Core)
-    ui Web with scaffold(subdomains: [Core]) { }
+    api CoreApi has scaffoldApi(of: Core)
+    ui Web has scaffold(subdomains: [Core]) { }
     storage pg { type: postgres }
     resource thingState { for: Things, kind: state, use: pg }
     deployable api { platform: node contexts: [Things] dataSources: [thingState] serves: CoreApi port: 3000 }
@@ -518,17 +514,16 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
       system Plain {
         subdomain S {
           context C {
-            aggregate Note with crudish {
+            aggregate Note has crudish {
               title: string
               operation retitle(next: string) {
                 let t = next
                 this.title := t
               }
             }
-            repository Notes for Note
             criterion NotesByTitle(title: string) of Note = this.title == title
             queryHandler ListByTitle(title: string): Note[] {
-              let r = Notes.all(NotesByTitle(title))
+              let r = Note.all(NotesByTitle(title))
               return r
             }
           }

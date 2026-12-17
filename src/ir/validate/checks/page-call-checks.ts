@@ -27,6 +27,19 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
   for (const ui of sys.uis) {
     const calls = pageCallsOf(ui, sys);
     for (const c of calls) {
+      if (c.unroutedProbe) {
+        once({
+          severity: "error",
+          code: "loom.api-call-unrouted-probe",
+          message: diagMessage("loom.api-call-unrouted-probe", {
+            site: c.site,
+            api: c.api,
+            operation: c.operation,
+          }),
+          source: `${ui.name}/${c.site}`,
+        });
+        continue;
+      }
       if (!c.resolved) {
         once({
           severity: "error",

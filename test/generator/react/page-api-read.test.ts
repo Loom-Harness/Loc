@@ -8,12 +8,11 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const system = (route: string, of: string, use = "") => `
 system Shop {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish { status: string }
-      repository Orders for Order { }
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish { status: string }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource orderState { for: Sales, kind: state, use: primary }
   deployable svc { platform: node, contexts: [Sales], dataSources: [orderState], serves: [SalesApi], port: 3000 }
@@ -50,16 +49,15 @@ describe("a page read through an api operation", () => {
 const WRITE = (subject: string, route = "/orders/:id", state = "") => `
   error Failed { reason: string }
   system Shop {
-    api SalesApi with scaffoldApi(of: Sales) { httpStatus Failed -> 422 }
+    api SalesApi has scaffoldApi(of: Sales) { httpStatus Failed -> 422 }
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Order {
           code: string
           operation placeOrder(): Order or Failed {
             return Failed { reason: code }
           }
         }
-        repository Orders for Order { }
       }
     }
     storage primarySql { type: postgres }
@@ -108,11 +106,10 @@ describe("a page write through an api operation", () => {
 
 const useSystem = (use: string, text: string) => `
 system Shop {
-  subdomain Sales { context Sales with scaffoldHandlers {
-    aggregate Order with crudish { status: string }
-    repository Orders for Order { }
+  subdomain Sales { context Sales has scaffoldHandlers {
+    aggregate Order has crudish { status: string }
   } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource orderState { for: Sales, kind: state, use: primary }
   deployable svc { platform: node, contexts: [Sales], dataSources: [orderState], serves: [SalesApi], port: 3000 }

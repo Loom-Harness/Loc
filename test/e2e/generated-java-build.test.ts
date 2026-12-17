@@ -172,7 +172,7 @@ const FIXTURES: Array<[string, string]> = [
   // Principal stamps: `createdBy := currentUser` → currentUser.id() (the
   // guid), threaded from the request-scoped accessor under auth.
   ["test/e2e/fixtures/java-build/stamps-principal.ddd", "api1"],
-  // `with auditable` (built-in capability): its `createdBy/updatedBy: User id`
+  // `is auditable` (built-in capability): its `createdBy/updatedBy: User id`
   // names the PRINCIPAL (no `aggregate User`), so it must lower to the
   // principal's id scalar (`user { id: guid }` → UUID), never a dangling
   // `UserId`.  Compiles the full audit-columns + create/update stamp bundle.
@@ -190,7 +190,7 @@ const FIXTURES: Array<[string, string]> = [
   // record (cross-package) and emit the `to<Vo>` mapper; `threshold: 0`
   // promotes to `new BigDecimal("0")` rather than a raw `int 0`.
   ["test/e2e/fixtures/java-build/workflow-vo-param.ddd", "wallet_api"],
-  // M-T5.10 handler-param rewrite: `with scaffoldHandlers` synthesises explicit
+  // M-T5.10 handler-param rewrite: `has scaffoldHandlers` synthesises explicit
   // commandHandler/queryHandlers taking a single `command`/`query` record param.
   // The Java `@Service handle(...)` FLATTENS the record's fields (byte-identical
   // to the flat-param form) and `cmd.<field>` reads the flat param; a read

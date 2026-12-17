@@ -10,6 +10,7 @@ import {
   classifyTenantStance,
   hasTenantOwned,
   hasTenantRegistry,
+  TENANT_OWNED_CAPABILITY,
   type TenantStance,
   tenancyClaimBinding,
 } from "../../util/tenant-stance.js";
@@ -29,7 +30,7 @@ import { validateRefScopes } from "./ref-scope-checks.js";
 // This leaf owns everything that needs the merged, fully-lowered model:
 //
 //   - the explicit-stance lint: under a `tenancy by` system every
-//     row-persisting aggregate must pick a side — `with tenantOwned`
+//     row-persisting aggregate must pick a side — `is tenantOwned`
 //     (tenant data) or `crossTenant` (shared data)
 //     (`loom.tenancy-stance-unmarked`).  The registry is exempt (self-keyed;
 //     neither marker fits — a *marked* registry is
@@ -134,7 +135,7 @@ function whenKey(when: ExprIR | undefined): string {
  *     policy's own context (the read ladder scopes a concrete tenant-owned
  *     aggregate; a bare name must resolve locally).
  *   - `loom.policy-target-not-tenant-owned` — the target exists but isn't
- *     `with tenantOwned`.  A read level only refines the tenant floor, which
+ *     `is tenantOwned`.  A read level only refines the tenant floor, which
  *     only tenant-owned aggregates carry (`crossTenant` / unscoped / the
  *     self-keyed registry have no `tenantId` to scope by).
  *   - `loom.policy-duplicate-target` — two rules select the same aggregate, so
@@ -554,6 +555,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
   validateFoldedProjectionTenancy(sys, diags);
   validateRefScopes(sys, diags);
   validateOrglessTenantRefs(sys, diags);
+  validateUniqueIgnoring(sys, diags);
   const tenancy = sys.tenancy;
 
   // Registry existence is a LINKING concern since 1b.1 — `of <Registry>` is a
@@ -636,8 +638,8 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
             message: diagMessage("loom.tenancy-inherited-stance-conflict", {
               name: agg.name,
               base: baseStance.base,
-              own: baseStance.stance === "tenantOwned" ? "crossTenant" : "with tenantOwned",
-              baseMarker: baseStance.stance === "tenantOwned" ? "with tenantOwned" : "crossTenant",
+              own: baseStance.stance === "tenantOwned" ? "crossTenant" : "is tenantOwned",
+              baseMarker: baseStance.stance === "tenantOwned" ? "is tenantOwned" : "crossTenant",
             }),
             source: `${ctx.name}/${agg.name}`,
             origin: agg.origin,
@@ -697,7 +699,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
               code: "loom.tenancy-registry-marked",
               message: diagMessage("loom.tenancy-registry-marked", {
                 name: agg.name,
-                owned: owned ? "'with tenantOwned'" : "'crossTenant'",
+                owned: owned ? "'is tenantOwned'" : "'crossTenant'",
               }),
               source: `${ctx.name}/${agg.name}`,
               origin: agg.origin,
@@ -718,26 +720,42 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
             origin: agg.origin,
           });
         }
+      }
+    }
+  }
+}
 
-        // Tenant-scope lint (uniqueness-and-indexes.md §5): a `unique (...)`
-        // on a tenant-owned aggregate that omits the tenant discriminator
-        // (`tenantId`) is a global unique — it blocks legitimate cross-tenant
-        // duplicates.  Almost always the author meant `unique (tenantId, …)`.
-        if (stance === "tenantOwned") {
-          for (const uk of agg.uniqueKeys ?? []) {
-            if (!uk.columns.includes("tenantId")) {
-              diags.push({
-                severity: "warning",
-                code: "loom.unique-missing-tenant-scope",
-                message: diagMessage("loom.unique-missing-tenant-scope", {
-                  source: uk.source,
-                  name: agg.name,
-                  columns: uk.columns.join(", "),
-                }),
-                source: `${ctx.name}/${agg.name}`,
-                origin: agg.origin,
-              });
-            }
+/** `unique (…) ignoring tenantOwned` keeps a key global across orgs
+ *  (`uniqueKeyFields`); it means something only on a tenant-owned aggregate,
+ *  and no other capability scopes a key. */
+function validateUniqueIgnoring(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  for (const sd of sys.subdomains) {
+    for (const ctx of sd.contexts) {
+      for (const agg of ctx.aggregates) {
+        for (const uk of agg.uniqueKeys ?? []) {
+          if (uk.ignoring === undefined) continue;
+          const at = { source: `${ctx.name}/${agg.name}`, origin: agg.origin };
+          if (uk.ignoring !== TENANT_OWNED_CAPABILITY) {
+            diags.push({
+              severity: "error",
+              code: "loom.unique-ignoring-invalid",
+              message: diagMessage("loom.unique-ignoring-invalid#capability", {
+                source: uk.source,
+                name: agg.name,
+                capability: uk.ignoring,
+              }),
+              ...at,
+            });
+          } else if (!hasTenantOwned(agg)) {
+            diags.push({
+              severity: "error",
+              code: "loom.unique-ignoring-invalid",
+              message: diagMessage("loom.unique-ignoring-invalid", {
+                source: uk.source,
+                name: agg.name,
+              }),
+              ...at,
+            });
           }
         }
       }
@@ -780,7 +798,7 @@ function inheritedStance(
  *
  *  `docs/tenancy.md` promises exactly this bootstrap — *"`POST /organizations`
  *  works for any authenticated principal … closing the signup loop"* — and its
- *  own inline example omitted the `with crudish` that makes the route exist,
+ *  own inline example omitted the `has crudish` that makes the route exist,
  *  while the fixture the same doc cites as the end-to-end pin declares it
  *  (F-005).
  *

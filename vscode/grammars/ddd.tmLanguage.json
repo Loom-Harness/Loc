@@ -56,7 +56,7 @@
       "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
     },
     "capability": {
-      "match": "\\b(with)\\s+([a-zA-Z_][A-Za-z0-9_]*)",
+      "match": "\\b(is|has)\\s+([a-zA-Z_][A-Za-z0-9_]*)",
       "captures": {
         "1": { "name": "keyword.control.ddd" },
         "2": { "name": "entity.name.function.ddd" }
@@ -77,11 +77,11 @@
     },
     "member-keywords": {
       "name": "keyword.other.member.ddd",
-      "match": "\\b(derived|invariant|find|contains|create|destroy|apply|onCreate|onUpdate|filter|stamp|implements|retrieval|precondition|requires|import)\\b"
+      "match": "\\b(derived|invariant|find|contains|create|destroy|apply|onCreate|onUpdate|filter|stamp|retrieval|precondition|requires|import)\\b"
     },
     "control-keywords": {
       "name": "keyword.control.ddd",
-      "match": "\\b(let|emit|match|when|where|else|if|for|in|new|from|against|return|on|by|with|of|use|test|e2e|expect|expectThrows|covers|verifies|entitles|serves|targets|sort|loads|asc|desc|or|paged|envelope|option|modules|aggregates|contexts|events|workflows|carries|hosts)\\b"
+      "match": "\\b(let|emit|match|when|where|else|if|for|in|new|from|against|return|on|by|of|use|test|e2e|expect|expectThrows|covers|verifies|entitles|serves|targets|sort|loads|asc|desc|or|paged|envelope|option|modules|aggregates|contexts|events|workflows|carries|hosts)\\b"
     },
     "modifiers": {
       "name": "storage.modifier.ddd",

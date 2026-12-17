@@ -17,12 +17,11 @@ const standalone = (deployable: string) => `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id } }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: log }
       workflow Fulfil {
@@ -44,23 +43,21 @@ const broker = (platform: string) => `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id } }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish {
-        orderRef: Orders.Order id
+      aggregate Shipment has crudish {
+        orderRef: Orders.Order id${platform === "node" ? " unchecked" : ""}
         status: string
       }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {

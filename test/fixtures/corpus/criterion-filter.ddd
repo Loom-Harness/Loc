@@ -2,25 +2,24 @@
 // used both as capability filters and as a parameterised find criterion.
 system Crit {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       criterion Active of Order = !this.archived
       criterion InRegion(region: string) of Order = this.region == region
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         region: string
         archived: bool
         filter Active
         filter InRegion("EU")
       }
-      repository Orders for Order { }
       criterion OrdersRecent of Order = this.archived == false
       queryHandler ListOrdersRecent(): Order[] {
-        let r = Orders.all(OrdersRecent())
+        let r = Order.all(OrdersRecent())
         return r
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales) {
+  api OrdersApi has scaffoldApi(of: Sales) {
     route GET "/recent_orders" -> Orders.ListOrdersRecent
   }
   storage primary { type: postgres }

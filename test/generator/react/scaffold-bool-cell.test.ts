@@ -17,16 +17,15 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Acme {
   subdomain People {
-    context P with scaffoldHandlers {
+    context P has scaffoldHandlers {
       aggregate Engineer {
         handle: string
         onCall: bool
       }
-      repository Engineers for Engineer { }
     }
   }
-  api PeopleApi with scaffoldApi(of: People)
-  ui WebApp with scaffold(subdomains: [People]) {
+  api PeopleApi has scaffoldApi(of: People)
+  ui WebApp has scaffold(subdomains: [People]) {
     api People: PeopleApi
   }
   storage primarySql { type: postgres }

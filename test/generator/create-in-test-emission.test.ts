@@ -27,8 +27,8 @@ import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 const FIXTURE = `
 system Demo {
   subdomain Projects {
-    context Catalog with scaffoldHandlers {
-      aggregate Project with crudish {
+    context Catalog has scaffoldHandlers {
+      aggregate Project has crudish {
         name: string
         description: string?
         budget: decimal
@@ -42,10 +42,9 @@ system Demo {
           expect(p.rename("")).toThrow()
         }
       }
-      repository ProjectRepo for Project { }
     }
   }
-  api ProjectsApi with scaffoldApi(of: Projects)
+  api ProjectsApi has scaffoldApi(of: Projects)
   deployable honoApi   { platform: node   contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 3000 }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }

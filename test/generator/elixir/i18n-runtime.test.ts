@@ -27,12 +27,11 @@ import { parseString } from "../../_helpers/parse.js";
 const SYSTEM = (body: string, extra = "", decls = ""): string => `
 system Shop {
   subdomain S {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish { status: string }
-      repository Orders for Order { }
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish { status: string }
     }
   }
-  api SalesApi with scaffoldApi(of: S)
+  api SalesApi has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   ui Web {
@@ -388,8 +387,8 @@ describe("Phoenix HEEx i18n — CLDR number and date formatting", () => {
   it("localizes the ProvenanceInfo labels through the shared chrome keys", async () => {
     const src = SYSTEM(`Heading { "Orders" }`)
       .replace(
-        "aggregate Order with crudish { status: string }",
-        "aggregate Order with crudish { status: string  total: int provenanced }",
+        "aggregate Order has crudish { status: string }",
+        "aggregate Order has crudish { status: string  total: int provenanced }",
       )
       .replace('page Home {\n      route: "/"', 'page Home(id: Order id) {\n      route: "/:id"')
       .replace(

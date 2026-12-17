@@ -1762,7 +1762,7 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
 //       the migration applies and a duplicate is a 409 again.
 // ---------------------------------------------------------------------------
 
-const ACCOUNT_V1 = "aggregate Account with crudish {";
+const ACCOUNT_V1 = "aggregate Account has crudish {";
 
 /** Remove one column from the recorded baseline under `tree` — the head
  *  migration-chain entry whose schema has `table` — the "this database
@@ -1786,7 +1786,7 @@ function dropBaselineColumn(tree: string, table: string, column: string): void {
   }
   throw new Error(`no recorded migration has table ${table}`);
 }
-const ACCOUNT_SOFT = "aggregate Account with softDeletable, crudish {";
+const ACCOUNT_SOFT = "aggregate Account is softDeletable has crudish {";
 
 export async function runUniqueIndexEvolutionGate(driver: BackendDriver): Promise<void> {
   if (!driver.toolchain.check()) {

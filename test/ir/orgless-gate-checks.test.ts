@@ -14,22 +14,21 @@ import { parseString } from "../_helpers/parse.js";
 
 const sys = (planMembers: string, policy: string) => `
 system S {
+  roles { admin, clerk }
   user { id: guid  tenantId: string  role: string  permissions: string[] }
   tenancy by user.tenantId of Org
   subdomain D {
     permissions { manage }
-    context C with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Plan crossTenant with crudish { code: string ${planMembers} }
-      repository Plans for Plan { }
-      repository Orgs for Org { }
+    context C has scaffoldHandlers {
+      aggregate Org has crudish { name: string }
+      aggregate Plan crossTenant has crudish { code: string ${planMembers} }
       policy {
         ${policy}
-        write Org requires currentUser.role == "admin"
+        write Org requires currentUser.role == admin
       }
     }
   }
-  api Api with scaffoldApi(of: D)
+  api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
@@ -55,7 +54,7 @@ describe("loom.tenancy-orgless-gate", () => {
     const msgs = await fired(
       sys(
         "",
-        'write Plan requires currentUser.role == "admin"\n read Plan requires currentUser.role == "clerk"',
+        "write Plan requires currentUser.role == admin\n read Plan requires currentUser.role == clerk",
       ),
     );
     expect(msgs).toHaveLength(2);
@@ -64,7 +63,7 @@ describe("loom.tenancy-orgless-gate", () => {
 
   it("refuses the role in an operation's requires", async () => {
     const msgs = await fired(
-      sys('operation retire() { requires currentUser.role == "admin"  code := "x" }', ""),
+      sys('operation retire() { requires currentUser.role == admin  code := "x" }', ""),
     );
     expect(msgs).toHaveLength(1);
   });
@@ -81,16 +80,15 @@ describe("loom.tenancy-orgless-gate", () => {
 describe("loom.tenancy-orgless-gate — workflow instances", () => {
   const wf = (event: string) =>
     sys("operation reprice() { emit PlanRepriced { plan: id } }", "").replace(
-      "      repository Plans for Plan { }",
-      `      repository Plans for Plan { }
-      event PlanRepriced crossTenant { plan: Plan id }
-      aggregate Bill with tenantOwned, crudish { n: int  operation issue() { emit BillIssued { bill: id } } }
-      repository Bills for Bill { }
+      "      policy {",
+      `      event PlanRepriced crossTenant { plan: Plan id }
+      aggregate Bill is tenantOwned has crudish { n: int  operation issue() { emit BillIssued { bill: id } } }
       event BillIssued { bill: Bill id }
-      workflow watch requires currentUser.role == "admin" {
+      workflow watch requires currentUser.role == admin {
         ${event === "PlanRepriced" ? "ref: Plan id" : "ref: Bill id"}
         create(e: ${event}) by ${event === "PlanRepriced" ? "e.plan" : "e.bill"} { }
-      }`,
+      }
+      policy {`,
     );
 
   it("refuses a role read gate on instances a crossTenant event starts", async () => {
@@ -109,16 +107,15 @@ describe("loom.tenancy-orgless-gate — dead letters", () => {
     .readFileSync(path.resolve(__dirname, "../behavioral/dead-letters.ddd"), "utf8")
     .replace(
       "user { id: string  tenantId: string  permissions: string[] }",
-      "user { id: string  tenantId: string  role: string  permissions: string[] }",
+      "roles { ops }\n  user { id: string  tenantId: string  role: string  permissions: string[] }",
     )
     .replace(
       "read DeadLetter requires currentUser.permissions.contains(permissions.opsRead)",
-      'read DeadLetter requires currentUser.role == "ops"',
+      "read DeadLetter requires currentUser.role == ops",
     );
   const shared = SRC.replace(
     "      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }",
-    `      aggregate Plan crossTenant with crudish { code: string  operation reprice() { emit PlanRepriced { plan: id } } }
-      repository Plans for Plan { }
+    `      aggregate Plan crossTenant has crudish { code: string  operation reprice() { emit PlanRepriced { plan: id } } }
       event PlanRepriced crossTenant { plan: Plan id }
       channel Lifecycle { carries: [OrderPlaced, PlanRepriced]  delivery: queue  retention: work }`,
   );

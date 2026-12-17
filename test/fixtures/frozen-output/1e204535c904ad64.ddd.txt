@@ -1,19 +1,17 @@
 
 system Sales {
-  api A with scaffoldApi(of: S)
-  subdomain S { context C with scaffoldHandlers {
+  api A has scaffoldApi(of: S)
+  subdomain S { context C has scaffoldHandlers {
     aggregate Customer {
       name: string
       derived display: string = name
     }
     valueObject Line { sku: string, supplier: Customer id? }
-    aggregate Order with crudish {
+    aggregate Order has crudish {
       lines: Line[]
       customer: Customer id
       total: int
     }
-    repository Customers for Customer {}
-    repository Orders for Order {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

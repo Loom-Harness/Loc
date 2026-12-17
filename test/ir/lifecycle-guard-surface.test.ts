@@ -65,11 +65,11 @@ const CODE = "loom.lifecycle-guard-unreadable";
 
 const wrap = (agg: string): string => `
 system P {
+  roles { admin }
   user { id: string  role: string }
   subdomain D {
     context Orders {
 ${agg}
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -247,7 +247,7 @@ describe("a lifecycle `requires` may only read what the gate can see", () => {
         quantity: int
         function isEmpty(): bool { return quantity == 0 }
         destroy {
-          requires currentUser.role == "admin" && quantity == 0 && this.quantity == 0 && isEmpty()
+          requires currentUser.role == admin && quantity == 0 && this.quantity == 0 && isEmpty()
         }
       }`),
     ).not.toContain(CODE);
@@ -321,7 +321,7 @@ describe("a lifecycle `requires` may only read what the gate can see", () => {
       aggregate Order persistedAs: eventLog {
         owner: string
         create open(owner: string) {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           emit Opened { order: id, owner: owner }
         }
         apply(e: Opened) { owner := e.owner }
@@ -336,7 +336,7 @@ describe("a lifecycle `requires` may only read what the gate can see", () => {
       await codesFor(`
       aggregate Order {
         code: string
-        create(code: string, qty: int) { requires currentUser.role == "admin" && qty > 0 }
+        create(code: string, qty: int) { requires currentUser.role == admin && qty > 0 }
       }`),
     ).toContain(CODE);
   });
@@ -372,7 +372,7 @@ describe("a lifecycle `requires` may only read what the gate can see", () => {
       await codesFor(`
       aggregate Order {
         code: string
-        create(code: string) { requires currentUser.role == "admin" }
+        create(code: string) { requires currentUser.role == admin }
       }`),
     ).not.toContain(CODE);
   });
@@ -386,7 +386,7 @@ describe("a lifecycle `requires` may only read what the gate can see", () => {
       aggregate Order {
         code: string
         quantity: int
-        destroy { requires currentUser.role == "admin" && quantity == 0 }
+        destroy { requires currentUser.role == admin && quantity == 0 }
       }`),
     ).not.toContain(CODE);
   });

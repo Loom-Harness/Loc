@@ -5,7 +5,7 @@
 
 // Sales bounded context — exercises every grammar construct.
 subdomain Sales {
-context Sales with scaffoldHandlers {
+context Sales has scaffoldHandlers {
 
   enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
@@ -27,7 +27,7 @@ context Sales with scaffoldHandlers {
     quantity: int
   }
 
-  aggregate Customer with crudish {
+  aggregate Customer has crudish {
     name: string
     email: string
     verified: bool
@@ -35,12 +35,12 @@ context Sales with scaffoldHandlers {
     operation verify() { verified := true }
   }
 
-  aggregate Product with crudish {
+  aggregate Product has crudish {
     sku: string
     price: Cost
   }
 
-  aggregate Order with crudish {
+  aggregate Order has crudish {
     customerId: Customer id
     status: OrderStatus
     placedAt: datetime
@@ -97,7 +97,6 @@ context Sales with scaffoldHandlers {
     }
   }
 
-  repository Customers for Customer { }
 
   // Reusable predicate (Specification pattern) over Customer.
   criterion NamedLike(needle: string) of Customer = this.name == needle
@@ -115,14 +114,13 @@ context Sales with scaffoldHandlers {
   // .NET (the build gates compile the emitted runByName + foreach/save).
   workflow verifyByName {
     create(needle: string) {
-      let matched = Customers.all(ByName(needle), page: { offset: 0, limit: 100 })
+      let matched = Customer.all(ByName(needle), page: { offset: 0, limit: 100 })
       for c in matched {
         c.verify()
       }
     }
   }
 
-  repository Orders for Order { }
   // Convention: when no `where` is given, parameters are matched to
   // aggregate properties of the same name (here `customerId`).
   criterion OrdersByCustomer(customerId: Customer id) of Order = this.customerId == customerId
@@ -136,7 +134,7 @@ context Sales with scaffoldHandlers {
   // See docs/workflow.md for the full surface.
   workflow placeOrder {
     create(customerId: Customer id, placedAt: datetime) {
-      let customer = Customers.get(customerId)
+      let customer = Customer.get(customerId)
       let order = Order.create(
         customerId: customerId,
         status: Draft,
@@ -151,6 +149,6 @@ context Sales with scaffoldHandlers {
 system Sales {
   storage db { type: postgres }
   resource salesState { for: Sales, kind: state, use: db, index: [Customer.name, Order.status] }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   deployable sales { platform: dotnet, contexts: [Sales], dataSources: [salesState], serves: SalesApi }
 }

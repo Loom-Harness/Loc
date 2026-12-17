@@ -31,7 +31,6 @@ const wrap = (body: string) => `
 system S {
   subdomain D { context C {
     aggregate Order { total: int  status: string }
-    repository Orders for Order { }
     event OrderPlaced { order: Order id  total: int }
     projection OrderTotals keyed by orderId {
       orderId: Order id

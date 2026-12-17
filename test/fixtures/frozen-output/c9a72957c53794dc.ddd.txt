@@ -21,29 +21,28 @@ system BypassShop {
     filter this.isDeleted == false
   }
   subdomain Sales {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with softDeletable {
+    context Catalog has scaffoldHandlers {
+      aggregate Product is softDeletable {
         name: string
         price: int
         // bare capability-less filter — never bypassable, stays in @SQLRestriction.
         filter this.price > 0
       }
-      repository Products for Product
       criterion ProductsRecent of Product = this.name != ""
       criterion ProductsNormal of Product = this.name != ""
       criterion ProductsAllRows of Product = this.name != ""
       queryHandler Recent(): Product {
-        if let p = Products.find(ProductsRecent) ignoring softDeletable { return p } else { notFound }
+        if let p = Product.find(ProductsRecent) ignoring softDeletable { return p } else { notFound }
       }
       queryHandler AllRows(): Product {
-        if let p = Products.find(ProductsAllRows) ignoring * { return p } else { notFound }
+        if let p = Product.find(ProductsAllRows) ignoring * { return p } else { notFound }
       }
       queryHandler Normal(): Product {
-        if let p = Products.find(ProductsNormal) { return p } else { notFound }
+        if let p = Product.find(ProductsNormal) { return p } else { notFound }
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Sales)
+  api CatalogApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource catState { for: Catalog, kind: state, use: primary }
   deployable api {

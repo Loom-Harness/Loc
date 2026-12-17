@@ -56,8 +56,8 @@ function systemFor(platform: string, port: number): string {
   return `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Order with crudish {
+    context C has scaffoldHandlers {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation place() {
@@ -65,7 +65,6 @@ system S {
           emit OrderPlaced { orderRef: id, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id, at: datetime }
       channel Lifecycle {
         carries: OrderPlaced
@@ -87,7 +86,7 @@ system S {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: M)
+  api OrdersApi has scaffoldApi(of: M)
   storage pg { type: postgres }
   resource state { for: C, kind: state, use: pg }
   deployable api {

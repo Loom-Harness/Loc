@@ -26,6 +26,7 @@ import type {
   ContextMember,
   Create,
   Criterion,
+  DeclHeader,
   DerivedProp,
   Destroy,
   EmitField,
@@ -39,6 +40,7 @@ import type {
   FieldAccess,
   ForStmt,
   HandlerRef,
+  HeaderItem,
   HttpMethod,
   IdRef,
   IdType,
@@ -81,7 +83,6 @@ import type {
   TypeAtom,
   TypeRef,
   UnaryExpr,
-  WithClause,
   Workflow,
   WorkflowCreateDecl,
 } from "../../language/generated/ast.js";
@@ -1164,7 +1165,7 @@ export function apiReadFields(agg: Aggregate): readonly Property[] {
   // contract must too — re-derive it from the same default-on rule (every
   // non-event-sourced aggregate) and splice it into the wire-shape slot (after
   // declared properties, before containments).  Skip it when a `rowVersion` member
-  // already exists (an explicit context-level `with versioned` applied ahead of
+  // already exists (an explicit context-level `is versioned` applied ahead of
   // `scaffoldHandlers`), so it is never doubled.
   const members = agg.members ?? [];
   const isEventSourced = (agg as { persistedAs?: string }).persistedAs === "eventLog";
@@ -1559,7 +1560,7 @@ function writableCreateFieldsOf(target: Aggregate, fields: readonly Property[]):
  * create command record or calls `<Agg>.create({ … })` must use this, or it
  * would name fields the declared factory does not take.
  *
- * Mirrors the IR rule: a macro-synthesized create (`with crudish`, tagged with
+ * Mirrors the IR rule: a macro-synthesized create (`has crudish`, tagged with
  * an origin token) and an event-sourced aggregate are never narrowed.
  */
 export function createInputProperties(
@@ -1788,13 +1789,12 @@ function buildStamp(
   return node as StampDeclAst & AggregateMember;
 }
 
-/** Construct a TYPED `implements <Cap>` member (typed-capabilities.md) — a
- * capability application the expander resolves against the capability inventory
- * and splices in.  Unlike `implementsCapability` (the legacy string-group form),
- * this carries the bare capability name in `cap`, so it triggers the mixin
- * application rather than registering a string group.  Emitted on a context host
- * it applies the capability to every aggregate in the context. */
-export function implementsCapabilityRef(cap: string): ImplementsDeclAst & AggregateMember {
+/** Construct a capability application — `is <Cap>` on the host — which the
+ * expander resolves against the capability inventory and splices in.  It
+ * carries the bare capability name in `cap` and no source text; `unfold` prints
+ * it as an `is` item in the host's header.  Emitted on a context host it
+ * applies the capability to every aggregate in the context. */
+export function applyCapability(cap: string): ImplementsDeclAst & AggregateMember {
   const origin = currentOrigin();
   const node: ImplementsDeclAst = tag(mkImplementsDecl({ $type: "ImplementsDecl", cap }), origin);
   return node as ImplementsDeclAst & AggregateMember;
@@ -1807,20 +1807,20 @@ export function implementsCapabilityRef(cap: string): ImplementsDeclAst & Aggreg
 // `unfold` prints it back as editable `.ddd`.
 // ---------------------------------------------------------------------------
 
-/** One `with` clause entry — `name` with no arguments (a capability or an
+/** One header item — `name` with no arguments (a capability or an
  *  argument-less macro). */
 function macroCall(name: string): MacroCall {
   const origin = currentOrigin();
   return tag(mkAst<MacroCall>({ $type: "MacroCall", name, args: [] }), origin);
 }
 
-/** `aggregate <name> [with <caps…>] { <members> }`.  The `with` entries are
+/** `aggregate <name> [is <caps…>] { <members> }`.  The `is` entries are
  *  applied by the expander like hand-written ones (a context-target macro's
  *  aggregate is expanded after it is spliced). */
 export function aggregate(
   name: string,
   members: AggregateMember[],
-  opts: { with?: readonly string[]; crossTenant?: boolean } = {},
+  opts: { is?: readonly string[]; crossTenant?: boolean } = {},
 ): Aggregate & ContextMember {
   const origin = currentOrigin();
   const node: Aggregate = tag(
@@ -1834,14 +1834,28 @@ export function aggregate(
     }),
     origin,
   );
-  if (opts.with && opts.with.length > 0) {
-    const calls = opts.with.map(macroCall);
-    const wc: WithClause = tag(mkAst<WithClause>({ $type: "WithClause", calls }), origin);
-    calls.forEach((c, i) => {
-      setContainer(c, wc, "calls", i);
+  if (opts.is && opts.is.length > 0) {
+    const origin2 = origin;
+    const items = opts.is.map((name, i) => {
+      const call = macroCall(name);
+      const item: HeaderItem = tag(
+        mkAst<HeaderItem>({
+          $type: "HeaderItem",
+          word: i === 0 ? "is" : undefined,
+          legacyWith: false,
+          call,
+        }),
+        origin2,
+      );
+      setContainer(call, item, "call");
+      return item;
     });
-    (node as { withClause?: WithClause }).withClause = wc;
-    setContainer(wc, node, "withClause");
+    const header: DeclHeader = tag(mkAst<DeclHeader>({ $type: "DeclHeader", items }), origin);
+    items.forEach((it, i) => {
+      setContainer(it, header, "items", i);
+    });
+    (node as { header?: DeclHeader }).header = header;
+    setContainer(header, node, "header");
   }
   members.forEach((m, i) => {
     setContainer(m, node, "members", i);
@@ -2090,12 +2104,14 @@ export function repositoryDecl(name: string, aggregateName: string): Repository 
 export function criterionDecl(
   name: string,
   params: Parameter[],
-  aggregateName: string,
+  aggregateName: string | TypeRef,
   body: Expression,
 ): Criterion & ContextMember {
   const origin = currentOrigin();
-  const target = namedType(aggregateName);
-  (target.base as { target: unknown }).target = linkableRef<NamedDecl>(aggregateName);
+  // A `TypeRef` is the candidate as written (the `AuditEntry` keyword).
+  const target = typeof aggregateName === "string" ? namedType(aggregateName) : aggregateName;
+  if (typeof aggregateName === "string")
+    (target.base as { target: unknown }).target = linkableRef<NamedDecl>(aggregateName);
   const node: Criterion = tag(
     mkAst<Criterion>({ $type: "Criterion", name, params, target, body }),
     origin,

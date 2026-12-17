@@ -66,6 +66,9 @@ import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics
 import { walkerPrimitiveArgValues } from "../../util/walker-primitive-arg-values.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
 import { apiCoveredSubdomain } from "../api-subdomain.js";
+import { declaredInheritanceOf, declaredShapeOf } from "../binding-layout.js";
+import { auditEntryCandidate, isAuditEntryKeyword } from "../builtin-audit-entries.js";
+import { catalogueEntry, isPermissionPosition } from "../catalogue.js";
 import { eventStreamUnionAggregate } from "../event-stream-ast.js";
 import { declaredCreateParams, factoryArgs, namedEventLogCreate } from "../factory-call.js";
 import type {
@@ -627,8 +630,11 @@ export class Elaborator {
     }
     if (isCriterion(node) || isRetrieval(node)) {
       const target = this.resolveType(node.target, scope);
-      const agg =
-        target.kind === "record" && target.shape.of === "aggregate" ? target.shape.ref : undefined;
+      const agg = isAuditEntryKeyword(node.target)
+        ? auditEntryCandidate(node)
+        : target.kind === "record" && target.shape.of === "aggregate"
+          ? target.shape.ref
+          : undefined;
       const s = scope.child({
         owner: agg,
         candidateAlias: isCriterion(node) ? node.alias : undefined,
@@ -993,6 +999,9 @@ export class Elaborator {
     }
     if (name === "currentUser" || name === ORG_CONTEXT_ACCESSOR)
       return Ty.record({ of: "principal", ref: user });
+    // A bare role / permission of the catalogues is its wire string.
+    if (catalogueEntry(name, node) || (!isPermissionPosition(node) && this.index.hasRole(name)))
+      return Ty.prim("string");
     // A declaration named in value position (`OperationForm(of: Order, …)`,
     // a chain head): it denotes the declaration, not a value.
     if (this.namesDeclaration(name, node)) return Ty.unknown("not-a-value");
@@ -1596,7 +1605,7 @@ export class Elaborator {
     return undefined;
   }
 
-  /** The contexts an api serves: `with scaffoldApi(of: S)` names one
+  /** The contexts an api serves: `has scaffoldApi(of: S)` names one
    *  subdomain; an api with only hand-written `route`s serves the
    *  subdomain of each route's target context (the AST twin of `apiSubdomains`). */
   private apiContexts(api: Api): readonly BoundedContext[] {
@@ -3098,12 +3107,12 @@ export type { Model, Statement };
 function implicitAllPaged(agg: Aggregate): boolean {
   return (
     agg.persistedAs !== "eventLog" &&
-    (agg.shape ?? "relational") === "relational" &&
+    (declaredShapeOf(agg) ?? "relational") === "relational" &&
     !(agg.superType && effectiveLayoutAst(agg) === "ownTable")
   );
 }
 
-/** A participant's inheritance layout: its own `inheritanceUsing`, else the
+/** A participant's inheritance layout: its own binding entry, else the
  *  root base's, else `sharedTable` (`effectiveLayout` in
  *  `ir/util/inheritance.ts` resolves the same chain on the IR). */
 function effectiveLayoutAst(agg: Aggregate): "sharedTable" | "ownTable" {
@@ -3115,6 +3124,6 @@ function effectiveLayoutAst(agg: Aggregate): "sharedTable" | "ownTable" {
     root = cur;
     cur = cur.superType?.ref;
   }
-  const own = agg.inheritanceUsing ?? root.inheritanceUsing;
+  const own = declaredInheritanceOf(agg) ?? declaredInheritanceOf(root);
   return own === "ownTable" ? "ownTable" : "sharedTable";
 }

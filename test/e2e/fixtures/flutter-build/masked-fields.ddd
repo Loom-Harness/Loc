@@ -7,24 +7,24 @@
 // is the gate: a plain read of a nullable field is
 // `unchecked_use_of_nullable_value`.
 system Ledgers {
+  roles { auditor }
   user { id: string  role: string }
   subdomain Books {
-    context Accounts with scaffoldHandlers {
-      aggregate Ledger with crudish {
+    context Accounts has scaffoldHandlers {
+      aggregate Ledger has crudish {
         title: string
-        amount: money mask unless currentUser.role == "auditor"
-        flagged: bool mask unless currentUser.role == "auditor"
-        score: int provenanced immutable mask unless currentUser.role == "auditor"
+        amount: money mask unless currentUser.role == auditor
+        flagged: bool mask unless currentUser.role == auditor
+        score: int provenanced immutable mask unless currentUser.role == auditor
         derived total: money = amount + amount
         derived display: string = title
       }
-      repository Ledgers for Ledger { }
     }
   }
-  api LedgerApi with scaffoldApi(of: Books)
+  api LedgerApi has scaffoldApi(of: Books)
   storage db { type: postgres }
   resource ledgerState { for: Accounts, kind: state, use: db }
-  ui App with scaffold(subdomains: [Books]) { api Books: LedgerApi }
+  ui App has scaffold(subdomains: [Books]) { api Books: LedgerApi }
   deployable api { platform: node, contexts: [Accounts], dataSources: [ledgerState], serves: LedgerApi, port: 3000, auth: required }
   deployable app { platform: flutter, targets: api, ui: App { Books: api }, port: 3006 }
 }

@@ -34,16 +34,15 @@ const CTX: PageNameCtx = { aggregateNames: ["Order"], workflowNames: [] };
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string }
-      repository Orders for Order { }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { code: string }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080 }
-  ui WebApp with scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales]) {
     api Sales: SalesApi
     area Ops {
       page Dashboard { route: "/ops/dashboard" body: Heading { "Ops" } }

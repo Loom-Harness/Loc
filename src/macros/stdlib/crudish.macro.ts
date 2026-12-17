@@ -46,13 +46,13 @@ import {
  *
  * Composition with `softDeletable`: both want to own deletion.  Pass
  * `updateOnly: true` to suppress the canonical `create`/`destroy` and
- * emit only `update`, so `with crudish(updateOnly: true), softDeletable`
+ * emit only `update`, so `is softDeletable has crudish(updateOnly: true)`
  * leaves the soft-delete macro's terminator uncontested.
  *
  * AUTHORIZATION (`requires:`).  An aggregate `create` / `destroy` carries
  * its gate as a body STATEMENT — there is no header `requires` clause on
  * either — and the body here is macro-owned.  So under
- * `auth { enforcement: denyByDefault }` a bare `with crudish` was an
+ * `auth { enforcement: denyByDefault }` a bare `has crudish` was an
  * UNSATISFIABLE model: three `loom.default-deny-ungated` errors on members
  * the author has no surface to edit.  `requires:` closes that: name the
  * gate once as a function-form `policy` and hand it to the macro —
@@ -60,7 +60,7 @@ import {
  *   policy CatalogManager(): bool =
  *     currentUser.permissions.contains(permissions.catalogManage)
  *
- *   aggregate Product with crudish(requires: CatalogManager) { sku: string }
+ *   aggregate Product has crudish(requires: CatalogManager) { sku: string }
  *
  * — and every emitted member opens with `requires CatalogManager()`, the
  * exact statement the author would have hand-written.  Nothing is

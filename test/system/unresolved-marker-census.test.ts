@@ -57,7 +57,7 @@ const MARKER = "unresolved:";
  *  condition that used to leave every projection read unbound.  `variant`
  *  picks which documented route to the dashboard row is exercised:
  *
- *    "scaffolded"  — `context C with scaffoldDashboard`, the macro's own
+ *    "scaffolded"  — `context C has scaffoldDashboard`, the macro's own
  *                    `<Agg>Totals` projection;
  *    "handwritten" — the author's own `JobTotals`, which `docs/scaffold-
  *                    macros.md` says WINS over the macro's.
@@ -69,7 +69,7 @@ function dashboardSystem(
   variant: "scaffolded" | "handwritten",
   design: string | null,
 ): string {
-  const withClause = variant === "scaffolded" ? " with scaffoldDashboard" : "";
+  const withClause = variant === "scaffolded" ? " has scaffoldDashboard" : "";
   // The static-bundle frameworks render on `web`; every other host keeps its
   // own platform and needs no `framework:` clause.
   const own = !["react", "vue", "svelte", "angular"].includes(frontend);
@@ -91,10 +91,10 @@ system DashGap {
         cost: money
         derived display: string = \`job {cost}\`
       }
-      repository Jobs for Job { }${projection}
+     ${projection}
     }
   }
-  ui Web with scaffold(subdomains: [S]) { ${own ? "" : `framework: ${frontend}`} }
+  ui Web has scaffold(subdomains: [S]) { ${own ? "" : `framework: ${frontend}`} }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }

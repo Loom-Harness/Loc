@@ -23,7 +23,6 @@ describe("sensitivity flow is not tracked through types", () => {
             emit PatientRenamed { patientId: id, newName: email }
           }
         }
-        repository Patients for Patient { }
       }
     `);
     expect(errors).toEqual([]);

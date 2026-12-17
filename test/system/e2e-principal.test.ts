@@ -10,21 +10,21 @@ import { generateSystemFiles } from "../_helpers/index.js";
 
 const SRC = `
 system H {
+  roles { agent admin }
   user { id: guid  role: string  roles: string[] }
   subdomain S {
-    context Desk with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Desk has scaffoldHandlers {
+      aggregate Ticket has crudish {
         title: string
-        note: string mask unless currentUser.roles.contains("admin")
+        note: string mask unless currentUser.roles.contains(admin)
         status: string immutable
-        operation close() requires currentUser.role == "agent" {
+        operation close() requires currentUser.role == agent {
           status := "closed"
         }
       }
-      repository Tickets for Ticket { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
   deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required }

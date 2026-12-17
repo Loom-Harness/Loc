@@ -2,11 +2,10 @@
 system S {
   subdomain Work {
     context Work {
-      aggregate Event with crudish {
+      aggregate Event has crudish {
         title: string
         done: bool
       }
-      repository Events for Event { }
       
     }
   }

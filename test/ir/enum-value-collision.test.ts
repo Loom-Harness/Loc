@@ -21,17 +21,17 @@ import { buildLoomModel } from "../_helpers/index.js";
 const SOURCE = (members: string): string => `
 system Shop {
   subdomain BillingDomain {
-    context Billing with scaffoldHandlers {
+    context Billing has scaffoldHandlers {
       enum OrderStatus   { Draft, Confirmed }
       enum InvoiceStatus { Draft, Issued, Paid }
-      aggregate Invoice with crudish {
+      aggregate Invoice has crudish {
         status: InvoiceStatus = Draft
         label: string
 ${members}
       }
     }
   }
-  api BillingApi with scaffoldApi(of: BillingDomain)
+  api BillingApi has scaffoldApi(of: BillingDomain)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
   deployable d { platform: node contexts: [Billing] dataSources: [st] serves: BillingApi port: 3000 }

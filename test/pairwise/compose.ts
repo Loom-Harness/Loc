@@ -30,11 +30,11 @@
 // matrix spent a third of its crossings bouncing off two diagnostics instead
 // of reaching an emitter:
 //
-//   - a `shape: document` / `shape: embedded` / `persistedAs: eventLog` concrete
-//     of a `sharedTable` base is FORCED to `ownTable`, and
-//     `loom.es-tph-forced-own-table` says so
-//     in as many words ("declare 'inheritanceUsing: ownTable' on 'Thing'").  So
-//     the concrete declares it.  700 of 4200 crossings — one sixth of the whole
+//   - a `shape: document` / `shape: embedded` concrete of a `sharedTable` base
+//     is FORCED to `ownTable`, and `loom.es-tph-forced-own-table` says so in as
+//     many words (add `Thing: ownTable` to the binding's `inheritanceUsing:`).
+//     So the binding declares it; an event-sourced concrete is `ownTable` by
+//     derivation and needs no entry.  700 of 4200 crossings — one sixth of the whole
 //     matrix — were re-proving that one validator, which is the same waste the
 //     `auth: required` note below already calls out.  The BASE keeps saying
 //     `sharedTable`, so `tph` and `tpc` stay genuinely different systems.
@@ -99,12 +99,7 @@ function needsUser(cap: Capability, authz: Authz): boolean {
  *  second aggregate the composer invented. */
 function baseAggregate(inh: Inheritance): string[] {
   if (inh === "none") return [];
-  const layout = inh === "tph" ? "sharedTable" : "ownTable";
-  return [
-    `      abstract aggregate ThingBase inheritanceUsing: ${layout} {`,
-    "        note: string",
-    "      }",
-  ];
+  return ["      abstract aggregate ThingBase {", "        note: string", "      }"];
 }
 
 /** ` extends ThingBase`, in the grammar's slot between the name and the header
@@ -114,32 +109,42 @@ function extendsClause(inh: Inheritance): string {
 }
 
 /** Aggregate header modifiers (order-independent per the grammar, but emitted
- *  in a fixed order so the generated source is stable across runs). */
-function header(cap: Capability, shape: Shape, authz: Authz, inh: Inheritance): string {
+ *  in a fixed order so the generated source is stable across runs).  The storage
+ *  layout is not here: it is the binding's (`layoutClauses`). */
+function header(cap: Capability, shape: Shape, authz: Authz): string {
   const parts: string[] = [];
-  if (shape === "document") parts.push("shape: document,");
-  if (shape === "embedded") parts.push("shape: embedded,");
   if (shape === "eventLog") parts.push("persistedAs: eventLog,");
-  // The FORCED layout, spelled out — see the header note.  A document /
-  // event-sourced concrete cannot live in a TPH base's shared table, and the
-  // language requires the author to write the override rather than inferring
-  // it.  `tpc` needs nothing: its base already says `ownTable`.
-  if (inh === "tph" && forcedOwnTable(shape)) parts.push("inheritanceUsing: ownTable,");
   if (needsTenancy(cap, authz) && !subjectIsTenantOwned(cap, authz)) parts.push("crossTenant,");
   if (cap === "audited") parts.push("audited,");
   return parts.length > 0 ? ` ${parts.join(" ").replace(/,$/, "")}` : "";
 }
 
-/** Shapes that cannot share a TPH base's table (`loom.es-tph-forced-own-table`).
+/** Shapes whose concrete cannot share a TPH base's table
+ *  (`loom.es-tph-forced-own-table`).
  *
- *  `embedded` joined `document` / `eventLog` in wave C2 (D-EMBEDDED-TPH): it was
- *  the crossing behind compile waiver F11 (node) and F13 (python), and the rule
- *  that already forced the other two non-relational shapes out of a shared table
- *  is what the language says about it now.  So the composer writes the override
- *  for it too, exactly as a user must — and the crossing this matrix reaches is
- *  `embedded × ownTable`, which every backend emits. */
+ *  `embedded` joined `document` in wave C2 (D-EMBEDDED-TPH): it was the crossing
+ *  behind compile waiver F11 (node) and F13 (python), and the rule that already
+ *  forced `document` out of a shared table is what the language says about it
+ *  now.  So the composer writes the override for it too, exactly as a user must
+ *  — and the crossing this matrix reaches is `embedded × ownTable`, which every
+ *  backend emits.  An event-sourced concrete needs none: its `ownTable` is
+ *  derived. */
 function forcedOwnTable(shape: Shape): boolean {
-  return shape === "document" || shape === "eventLog" || shape === "embedded";
+  return shape === "document" || shape === "embedded";
+}
+
+/** The storage-layout clauses of the context's `kind: state` binding: the
+ *  subject's `shape:` entry and the `inheritanceUsing:` entries of its hierarchy.
+ *  An event-sourced subject has no `shape:` entry (the language refuses one), and
+ *  its layout under a TPH base is derived. */
+function layoutClauses(shape: Shape, inh: Inheritance): string {
+  const clauses: string[] = [];
+  if (shape === "document" || shape === "embedded") clauses.push(`shape: { Thing: ${shape} }`);
+  const layouts: string[] = [];
+  if (inh !== "none") layouts.push(`ThingBase: ${inh === "tph" ? "sharedTable" : "ownTable"}`);
+  if (inh === "tph" && forcedOwnTable(shape)) layouts.push("Thing: ownTable");
+  if (layouts.length > 0) clauses.push(`inheritanceUsing: { ${layouts.join(", ")} }`);
+  return clauses.length > 0 ? `, ${clauses.join(", ")}` : "";
 }
 
 /** An abstract base is `persistedAs: state` regardless of what its concrete is,
@@ -149,19 +154,26 @@ function needsBaseStateResource(shape: Shape, inh: Inheritance): boolean {
   return inh !== "none" && shape === "eventLog";
 }
 
-/** The `with …` mixin list on the subject aggregate. */
+/** The `is` / `has` header on the subject aggregate. */
 function withClause(cap: Capability, shape: Shape, authz: Authz): string {
-  const mixins: string[] = [];
+  const caps: string[] = [];
+  const macros: string[] = [];
   // An event-sourced aggregate writes its truth by emitting events, so the
   // crudish field-writing update/destroy pair does not belong on it — the
   // fixture spells its own create/operation/apply trio instead.
   if (shape !== "eventLog") {
-    mixins.push(cap === "softDeletable" ? "crudish(updateOnly: true)" : "crudish");
+    macros.push(cap === "softDeletable" ? "crudish(updateOnly: true)" : "crudish");
   }
-  if (subjectIsTenantOwned(cap, authz)) mixins.push("tenantOwned");
-  if (cap === "versioned") mixins.push("versioned");
-  if (cap === "softDeletable") mixins.push("softDeletable", "softDelete");
-  return mixins.length > 0 ? ` with ${mixins.join(", ")}` : "";
+  if (subjectIsTenantOwned(cap, authz)) caps.push("tenantOwned");
+  if (cap === "versioned") caps.push("versioned");
+  if (cap === "softDeletable") {
+    caps.push("softDeletable");
+    macros.push("softDelete");
+  }
+  return [
+    caps.length > 0 ? ` is ${caps.join(", ")}` : "",
+    macros.length > 0 ? ` has ${macros.join(", ")}` : "",
+  ].join("");
 }
 
 /** Subject-aggregate members. */
@@ -175,7 +187,7 @@ function members(shape: Shape, authz: Authz): string[] {
       "    create open(label: string) { emit Opened { thing: id, label: label } }",
       "    operation bump(by: int) {",
       "      precondition by > 0",
-      ...(authz === "requires" ? ['      requires currentUser.role == "agent"'] : []),
+      ...(authz === "requires" ? ["      requires currentUser.role == agent"] : []),
       "      emit Bumped { thing: id, by: by }",
       "    }",
       "    apply(e: Opened) { label := e.label  amount := 0 }",
@@ -195,7 +207,7 @@ function members(shape: Shape, authz: Authz): string[] {
     "    }",
     "    operation bump(by: int) {",
     "      precondition by > 0",
-    ...(authz === "requires" ? ['      requires currentUser.role == "agent"'] : []),
+    ...(authz === "requires" ? ["      requires currentUser.role == agent"] : []),
     "      amount := amount + by",
     "    }",
   );
@@ -213,10 +225,10 @@ function members(shape: Shape, authz: Authz): string[] {
 function repositoryBlock(read: Read): string[] {
   const ret = read === "paged" ? "Thing paged" : "Thing[]";
   return [
-    "      repository Things for Thing { }",
+    "     ",
     "      criterion ThingsByLabel(l: string) of Thing = this.label == l",
     `      queryHandler ListThingsByLabel(l: string): ${ret} {`,
-    "        let r = Things.all(ThingsByLabel(l))",
+    "        let r = Thing.all(ThingsByLabel(l))",
     "        return r",
     "      }",
   ];
@@ -252,11 +264,13 @@ export function composeSource(c: SourceCase): string {
   );
   if (needsUser(cap, authz)) {
     L.push("  user { id: guid  role: string  tenantId: string  permissions: string[] }");
+    const roles = [...(authz === "requires" ? ["agent"] : []), ...(tenancy ? ["admin"] : [])];
+    if (roles.length > 0) L.push(`  roles { ${roles.join(" ")} }`);
   }
   if (tenancy) L.push("  tenancy by user.tenantId of Org");
   L.push("  subdomain Core {");
   if (authz === "mask") L.push("    permissions { unmask }");
-  L.push("    context Main with scaffoldHandlers {");
+  L.push("    context Main has scaffoldHandlers {");
   if (shape === "eventLog") {
     L.push(
       "      event Opened { thing: Thing id, label: string }",
@@ -265,7 +279,7 @@ export function composeSource(c: SourceCase): string {
   }
   L.push(...baseAggregate(inh));
   L.push(
-    `      aggregate Thing${extendsClause(inh)}${header(cap, shape, authz, inh)}${withClause(cap, shape, authz)} {`,
+    `      aggregate Thing${extendsClause(inh)}${header(cap, shape, authz)}${withClause(cap, shape, authz)} {`,
   );
   L.push(...members(shape, authz).map((m) => `  ${m}`));
   L.push("      }");
@@ -277,22 +291,27 @@ export function composeSource(c: SourceCase): string {
     // from the subject's — an event-sourced subject's context owns an
     // `eventLog` resource, and a registry is never event-sourced.
     L.push(
-      "    context Registry with scaffoldHandlers {",
-      `      aggregate Org with crudish {`,
+      "    context Registry has scaffoldHandlers {",
+      `      aggregate Org has crudish {`,
       "        name: string",
       "      }",
-      "      repository Orgs for Org { }",
+      "     ",
       // Founding a tenant is a gated act: a registry create nothing gates is refused.
-      '      policy { write Org requires currentUser.role == "admin" }',
+      "      policy { write Org requires currentUser.role == admin }",
       "    }",
     );
   }
   L.push("  }");
-  L.push("  api MainApi with scaffoldApi(of: Core)");
+  L.push("  api MainApi has scaffoldApi(of: Core)");
   L.push("  storage primary { type: postgres }");
-  L.push(`  resource mainState { for: Main, kind: ${truthKind}, use: primary }`);
+  // The layout rides the `state` binding: `mainState`, or — for an event-sourced
+  // subject, whose `mainState` is its `eventLog` — the base's `mainBase`.
+  const layout = layoutClauses(shape, inh);
+  L.push(
+    `  resource mainState { for: Main, kind: ${truthKind}, use: primary${truthKind === "state" ? layout : ""} }`,
+  );
   const baseState = needsBaseStateResource(shape, inh);
-  if (baseState) L.push("  resource mainBase { for: Main, kind: state, use: primary }");
+  if (baseState) L.push(`  resource mainBase { for: Main, kind: state, use: primary${layout} }`);
   if (tenancy) L.push("  resource registryState { for: Registry, kind: state, use: primary }");
   L.push(
     "  deployable d {",

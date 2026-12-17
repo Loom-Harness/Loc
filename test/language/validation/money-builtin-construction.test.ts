@@ -9,11 +9,10 @@ import { validate } from "../../../src/api/index.js";
 
 const model = (op: string): string => `
 system S { subdomain A { context One {
-  aggregate X with crudish {
+  aggregate X has crudish {
     p: Money
     ${op}
   }
-  repository Xs for X { }
 } } }`;
 
 const errors = async (src: string): Promise<string[]> =>

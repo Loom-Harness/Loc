@@ -26,9 +26,9 @@ function source(persistence?: string): string {
   const platform = persistence ? `node { persistence: ${persistence} }` : "node";
   return `system Depot {
   subdomain Ops {
-    context Yard with scaffoldHandlers {
+    context Yard has scaffoldHandlers {
       error NotFound { resource: string }
-      aggregate Parcel audited with crudish {
+      aggregate Parcel audited has crudish {
         code: string
         weight: int = 0
         operation settle(fee: int): int or NotFound {
@@ -37,11 +37,10 @@ function source(persistence?: string): string {
           return weight
         }
       }
-      repository Parcels for Parcel { }
     }
   }
 
-  api YardApi with scaffoldApi(of: Ops)
+  api YardApi has scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource yardState { for: Yard, kind: state, use: primary }
 
@@ -151,9 +150,9 @@ describe("an audited operation that returns a value gets the returning route", (
       undefined,
       `system Depot {
   subdomain Ops {
-    context Yard with scaffoldHandlers {
+    context Yard has scaffoldHandlers {
       error NotFound { resource: string }
-      aggregate Parcel with crudish {
+      aggregate Parcel has crudish {
         weight: int
         total: int provenanced
         operation retotal(n: int): int or NotFound {
@@ -161,11 +160,10 @@ describe("an audited operation that returns a value gets the returning route", (
           return total
         }
       }
-      repository Parcels for Parcel { }
     }
   }
 
-  api YardApi with scaffoldApi(of: Ops)
+  api YardApi has scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource yardState { for: Yard, kind: state, use: primary }
 

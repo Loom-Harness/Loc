@@ -1,8 +1,8 @@
 // Single (non-collection) containment — hidden _parent one-to-one.
 system SC {
   subdomain D {
-    context Shop with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Shop has scaffoldHandlers {
+      aggregate Order has crudish {
         code: string
         contains shipment: Shipment
         entity Shipment { carrier: string  trackingCode: string }
@@ -22,10 +22,9 @@ system SC {
           expect(o.shipment.trackingCode).toBe("1Z999")
         }
       }
-      repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d {

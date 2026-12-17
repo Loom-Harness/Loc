@@ -32,17 +32,16 @@ const system = (target: string, body: string): string => `
   system S {
     subdomain D {
       context C {
-        aggregate Technician with crudish {
+        aggregate Technician has crudish {
           name: string
           skill: string
           invariant name.length > 0
           derived display: string = name
         }
-        repository Technicians for Technician { }
       }
     }
 
-    ui WebApp with scaffold(subdomains: [D]) { }
+    ui WebApp has scaffold(subdomains: [D]) { }
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
 
@@ -63,17 +62,16 @@ const fullstack = (body: string): string => `
   system S {
     subdomain D {
       context C {
-        aggregate Technician with crudish {
+        aggregate Technician has crudish {
           name: string
           skill: string
           invariant name.length > 0
           derived display: string = name
         }
-        repository Technicians for Technician { }
       }
     }
 
-    ui WebApp with scaffold(subdomains: [D]) { }
+    ui WebApp has scaffold(subdomains: [D]) { }
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
 
@@ -172,7 +170,6 @@ describe("toThrow in a ui e2e body — rejected, never silently weakened", () =>
                 expect(Technician.create(name: "")).toThrow()
               }
             }
-            repository Technicians for Technician { }
           }
         }
       }

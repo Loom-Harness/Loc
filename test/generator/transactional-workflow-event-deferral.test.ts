@@ -25,7 +25,7 @@ import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string, transactional: boolean): string => `system R {
-  subdomain S { context C with scaffoldHandlers {
+  subdomain S { context C has scaffoldHandlers {
     event Debited { acct: Acct id, amount: money }
     aggregate Acct {
       name: string
@@ -37,23 +37,20 @@ const source = (platform: string, transactional: boolean): string => `system R {
       }
     }
     aggregate Transfer { reference: string  source: Acct id  unique (reference) }
-    repository Accts for Acct { }
-    repository Transfers for Transfer { }
     aggregate Audit { note: string }
-    repository Audits for Audit { }
     workflow onDebit {
       a: Acct id
       create(e: Debited) by e.acct { let x = Audit.create(note: "debited") }
     }
     workflow pay ${transactional ? "transactional " : ""}{
       create(src: Acct id, reference: string) {
-        let s = Accts.get(src)
+        let s = Acct.get(src)
         s.debit(money("10"))
         let t = Transfer.create(reference: reference, source: src)
       }
     }
   } }
-  api SApi with scaffoldApi(of: S)
+  api SApi has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000 serves: SApi }

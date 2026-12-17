@@ -44,7 +44,7 @@ const sys = (body: string, opts: { extra?: string; agg?: string } = {}) => `
       context Sales {
         enum Status { Draft, Placed }
         valueObject Money2 { amount: decimal currency: string }
-        aggregate ${opts.agg ?? "Widget with crudish"} {
+        aggregate ${opts.agg ?? "Widget has crudish"} {
           code: string
           qty: int
           price: money
@@ -58,7 +58,6 @@ const sys = (body: string, opts: { extra?: string; agg?: string } = {}) => `
           operation touch() { qty := qty + 1 }
           ${opts.extra ?? ""}
         }
-        repository Widgets for Widget { }
       }
     }
     storage pg { type: postgres }
@@ -378,11 +377,11 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
     const src = `
       system S {
         subdomain D { context C {
-          abstract aggregate Party inheritanceUsing: sharedTable { name: string }
-          aggregate Customer extends Party with crudish { creditLimit: int }
+          abstract aggregate Party { name: string }
+          aggregate Customer extends Party has crudish { creditLimit: int }
         } }
         storage pg { type: postgres }
-        resource st { for: C, kind: state, use: pg }
+        resource st { for: C, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
         deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000, serves: none
 }
         test e2e "t" against d {
@@ -463,9 +462,9 @@ const readSys = (body: string) => `
   system S {
     subdomain D { context C {
       event Placed { orderId: Widget id  qty: int }
-      abstract aggregate Party inheritanceUsing: sharedTable { name: string }
-      aggregate Customer extends Party with crudish { creditLimit: int }
-      aggregate Widget with crudish { code: string }
+      abstract aggregate Party { name: string }
+      aggregate Customer extends Party has crudish { creditLimit: int }
+      aggregate Widget has crudish { code: string }
       projection Board keyed by orderId {
         orderId: Widget id
         total: int
@@ -473,7 +472,7 @@ const readSys = (body: string) => `
       }
     } }
     storage pg { type: postgres }
-    resource st { for: C, kind: state, use: pg }
+    resource st { for: C, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
     deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000, serves: none
 }
     test e2e "t" against d {

@@ -9,5 +9,42 @@
       "n": 1,
       "why": "a bare `null` literal: the pass types it never?, the IR's untyped null literal carries the string placeholder"
     }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "getById",
+      "route:GET /api/orgs": "autoFindAll"
+    },
+    "unattributed": [
+      "api.relabel.run (no such aggregate)"
+    ]
+  },
+  "authzGate": {
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/items": "sharedTenancyIdentity",
+    "getById GET /api/items/{id}": "sharedTenancyIdentity",
+    "operation POST /api/items/{id}/rename": "sharedTenancyIdentity",
+    "operation POST /api/items/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/items/{id}/soft_delete": "sharedTenancyIdentity",
+    "operation POST /api/items/{id}/restore": "sharedTenancyIdentity",
+    "find GET /api/items": "sharedTenancyIdentity",
+    "create POST /api/notes": "sharedTenancyIdentity",
+    "getById GET /api/notes/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "operation POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/notes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/items/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/rename": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/soft_delete": "sharedTenancyIdentity",
+    "explicitHandler POST /api/items/{id}/restore": "sharedTenancyIdentity",
+    "explicitHandler GET /api/items": "sharedTenancyIdentity"
   }
 }

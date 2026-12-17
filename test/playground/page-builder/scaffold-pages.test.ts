@@ -25,7 +25,7 @@ const SCAFFOLDED = `system Shop {
       }
     }
   }
-  ui WebApp with scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales]) {
   }
   deployable api {
     platform: node
@@ -82,7 +82,7 @@ describe("scaffold awareness", () => {
     expect(next).not.toBeNull();
     expect(next).toMatch(/area Orders \{[\s\S]*page List \{/);
     // The macro call stays — its siblings remain generated.
-    expect(next).toContain("with scaffold(subdomains: [Sales])");
+    expect(next).toContain("has scaffold(subdomains: [Sales])");
     const bodies = collectBodies(parseDdd(next!).ast);
     expect(bodies.map((b) => b.name)).toEqual(["List"]);
     // Still scaffolded afterwards: the OTHER pages are still offered.

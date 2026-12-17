@@ -27,48 +27,46 @@ describe("aggregate-header colon modifiers (M-T5.17 Phase 2)", () => {
 
   it("colon form sets the fields", async () => {
     const { errs, agg } = await parseAgg(`context C {
-      aggregate Ledger persistedAs: eventLog shape: document {
+      aggregate Ledger persistedAs: eventLog {
         name: string
       }
     }`);
     expect(errs, `must parse:\n${errs}`).toBe("");
     expect(agg?.persistedAs).toBe("eventLog");
-    expect(agg?.shape).toBe("document");
   });
 
-  it("is order-independent (shape before persistedAs)", async () => {
+  it("is order-independent (persistedAs after the participation flags)", async () => {
     const { errs, agg } = await parseAgg(`context C {
-      aggregate Doc shape: document persistedAs: eventLog {
+      aggregate Doc crossTenant audited persistedAs: eventLog {
         name: string
       }
     }`);
     expect(errs, `must parse:\n${errs}`).toBe("");
     expect(agg?.persistedAs).toBe("eventLog");
-    expect(agg?.shape).toBe("document");
+    expect(agg?.audited).toBe(true);
   });
 
   // M-T5.17 amendment — header modifiers sort by MEANING, not value type:
   // `abstract` (what it IS) stays prefix; `crossTenant` (how it PARTICIPATES)
-  // joins the enum axes in the order-independent header region.
+  // joins `persistedAs:` in the order-independent header region.
   it("crossTenant sits in the header region, with abstract still leading", async () => {
     const { errs, agg } = await parseAgg(`context C {
-      abstract aggregate Base crossTenant inheritanceUsing: ownTable {
+      abstract aggregate Base crossTenant {
         name: string
       }
     }`);
     expect(errs, `must parse:\n${errs}`).toBe("");
     expect(agg?.isAbstract).toBe(true);
     expect(agg?.crossTenant).toBe(true);
-    expect(agg?.inheritanceUsing).toBe("ownTable");
   });
 
   // The whole point of folding it into the `(…)*` group: no silent
-  // reorder-is-a-parse-error papercut, the same guarantee the enum axes got.
-  it("crossTenant is order-independent against the enum axes", async () => {
+  // reorder-is-a-parse-error papercut, the same guarantee the enum axis got.
+  it("crossTenant is order-independent against persistedAs", async () => {
     for (const header of [
-      "aggregate Base crossTenant persistedAs: eventLog shape: document",
-      "aggregate Base persistedAs: eventLog crossTenant shape: document",
-      "aggregate Base persistedAs: eventLog shape: document crossTenant",
+      "aggregate Base crossTenant persistedAs: eventLog audited",
+      "aggregate Base persistedAs: eventLog crossTenant audited",
+      "aggregate Base audited persistedAs: eventLog crossTenant",
     ]) {
       const { errs, agg } = await parseAgg(`context C {
         ${header} {
@@ -78,8 +76,32 @@ describe("aggregate-header colon modifiers (M-T5.17 Phase 2)", () => {
       expect(errs, `must parse (${header}):\n${errs}`).toBe("");
       expect(agg?.crossTenant, header).toBe(true);
       expect(agg?.persistedAs, header).toBe("eventLog");
-      expect(agg?.shape, header).toBe("document");
+      expect(agg?.audited, header).toBe(true);
     }
+  });
+
+  // The storage layout is not a header clause: it is a per-aggregate map on the
+  // context's `resource` binding.
+  it("shape and inheritanceUsing parse as per-aggregate maps on the binding", async () => {
+    const doc = await parse(`system S {
+      storage pg { type: postgres }
+      resource cState { for: C, kind: state, use: pg,
+        shape: { Doc: document, Note: embedded }, inheritanceUsing: { Base: ownTable } }
+    }`);
+    const errs = doc.parseResult.parserErrors.map((e) => e.message).join("; ");
+    expect(errs, `must parse:\n${errs}`).toBe("");
+    const system = (doc.parseResult.value as Model).members.find((m) => m.$type === "System");
+    // biome-ignore lint/suspicious/noExplicitAny: test navigation
+    const resource = (system as any).members.find((m: { $type: string }) => m.$type === "Resource");
+    expect(
+      resource.shapes.map((e: { aggregate: string; shape: string }) => [e.aggregate, e.shape]),
+    ).toEqual([
+      ["Doc", "document"],
+      ["Note", "embedded"],
+    ]);
+    expect(
+      resource.layouts.map((e: { aggregate: string; layout: string }) => [e.aggregate, e.layout]),
+    ).toEqual([["Base", "ownTable"]]);
   });
 
   it("crossTenant no longer parses in the prefix slot", async () => {

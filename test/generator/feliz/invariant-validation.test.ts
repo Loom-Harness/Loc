@@ -21,12 +21,10 @@ const SYS = (aggBody: string, pageBody: string, route = "/") => `
 system InvApp {
   subdomain S {
     context C {
-      aggregate Product with crudish {
+      aggregate Product has crudish {
 ${aggBody}
       }
-      repository Products for Product { }
       aggregate Other { label: string }
-      repository Others for Other { }
     }
   }
   storage db { type: postgres }

@@ -1,14 +1,13 @@
 system HostilePage {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Catalog has scaffoldHandlers {
+      aggregate Product has crudish {
         name: string
         stock: int
       }
-      repository Products for Product { }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has scaffoldApi(of: Catalog)
   ui Admin {
     api Catalog: CatalogApi
     page Home {

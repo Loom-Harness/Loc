@@ -11,19 +11,18 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Accounts with scaffoldHandlers {
-      aggregate Customer with crudish {
+    context Accounts has scaffoldHandlers {
+      aggregate Customer has crudish {
         email: string
       }
-      repository Customers for Customer
       criterion ByEmail(email: string) of Customer = this.email == email
       queryHandler CountByEmail(email: string): int {
-        let r = Customers.all(ByEmail(email))
+        let r = Customer.all(ByEmail(email))
         return r.count()
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has scaffoldApi(of: Sales) {
     route GET "/customers/count_by_email" -> Accounts.CountByEmail
   }
   storage pg { type: postgres }

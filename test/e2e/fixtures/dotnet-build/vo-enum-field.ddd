@@ -56,5 +56,4 @@ context Catalog {
     }
   }
 
-  repository Parcels for Parcel { }
 }

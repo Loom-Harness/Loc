@@ -29,6 +29,8 @@ export interface PageApiCall {
   /** The operation is named as the operand of an `OperationForm` (`OperationForm { Api.op }`),
    *  not called: it takes no arguments of its own. */
   readonly formOperand?: boolean;
+  /** `can <Api>.<operation>(…)` where the api routes no probe `can<Operation>`. */
+  readonly unroutedProbe?: true;
 }
 
 /** Every call `ui`'s pages and components make on an api of `sys`. */
@@ -54,6 +56,11 @@ export function pageCallsOf(ui: UiIR, sys: Pick<SystemIR, "apis">): readonly Pag
           resolved: e,
           ...(e.pageApiOp.bare ? { formOperand: formOperands.has(e) } : {}),
         });
+      } else if (e.kind === "ref" && e.refKind === "unknown" && e.name.startsWith("can ")) {
+        const [api, operation] = e.name.slice(4).split(".");
+        if (api && operation && apiNames.has(api)) {
+          out.push({ site, api, operation, unroutedProbe: true });
+        }
       } else if (
         e.kind === "method-call" &&
         e.receiver.kind === "ref" &&

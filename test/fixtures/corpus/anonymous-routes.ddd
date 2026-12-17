@@ -8,6 +8,7 @@
 // sign-in (401) and a visitor at the gate (403).  The anonymous half is the
 // fixture's authz ladder: a `test e2e` block has one principal and it signs in.
 system AnonymousRoutes {
+  roles { agent }
   user {
     id: string
     role: string
@@ -21,20 +22,19 @@ system AnonymousRoutes {
     claims: { role: "realm_access.roles" }
   }
   subdomain Board {
-    context Board with scaffoldHandlers {
-      aggregate Notice with crudish {
+    context Board has scaffoldHandlers {
+      aggregate Notice has crudish {
         text: string
       }
-      repository Notices for Notice { }
       policy {
         read Notice requires true
-        write Notice requires currentUser.role == "agent"
+        write Notice requires currentUser.role == agent
       }
     }
   }
   storage primary { type: postgres }
   resource boardState { for: Board, kind: state, use: primary }
-  api BoardApi with scaffoldApi(of: Board)
+  api BoardApi has scaffoldApi(of: Board)
   deployable d {
     platform: __PLATFORM__
     contexts: [Board]

@@ -17,6 +17,7 @@
 //  * "email the customer when resolved"           → mailer
 
 system Helpdesk {
+  roles { agent }
 
   user {
     id: string
@@ -29,9 +30,9 @@ system Helpdesk {
   // ^ disabled for local dev: with an oidc block there is no dev-stub verifier.
 
   subdomain Support {
-    context Ticketing with scaffoldHandlers {
+    context Ticketing has scaffoldHandlers {
 
-      policy AgentOnly(): bool = currentUser.role == "agent"
+      policy AgentOnly(): bool = currentUser.role == agent
 
       enum TicketStatus { Open, InProgress, Waiting, Resolved, Closed }
       enum Priority { Low, Normal, High, Urgent }
@@ -51,7 +52,7 @@ system Helpdesk {
       // each event runs the body once, with no saga row and no instance reads.
       workflow slaWatch {
         on(t: SlaTick) {
-          let due = Tickets.all(OverdueTickets(t.at))
+          let due = Ticket.all(OverdueTickets(t.at))
           for ticket in due {
             ticket.flagBreached()
           }
@@ -60,7 +61,7 @@ system Helpdesk {
 
       // Customers open tickets for themselves through this workflow: the
       // customer id comes from the verified principal, not the request.
-      workflow openTicket requires currentUser.role == "agent" {
+      workflow openTicket requires currentUser.role == agent {
         ticket: Ticket id
         create(number: string, subject: string, description: string, priority: Priority, customer: Customer id) {
           requires currentUser.customerId == customer
@@ -71,12 +72,12 @@ system Helpdesk {
 
       workflow escalation {
         on(e: SlaBreached) {
-          let tk = Tickets.get(e.ticket)
+          let tk = Ticket.get(e.ticket)
           tk.escalate()
         }
       }
 
-      projection OpenByPriority requires currentUser.role == "agent" {
+      projection OpenByPriority requires currentUser.role == agent {
         priority: Priority  open: int
         from Ticket as t
         where t.status != Closed && t.status != Resolved
@@ -86,13 +87,13 @@ system Helpdesk {
 
       workflow notifyResolved {
         on(e: TicketResolved) {
-          let tk = Tickets.get(e.ticket)
-          let c = Customers.get(tk.customer)
+          let tk = Ticket.get(e.ticket)
+          let c = Customer.get(tk.customer)
           mail.send(c.email, "Ticket resolved", "Your ticket " + tk.number + " was resolved.")
         }
       }
 
-      aggregate Customer with crudish(requires: AgentOnly) {
+      aggregate Customer has crudish(requires: AgentOnly) {
         name: string
         email: string
         company: string?
@@ -101,7 +102,7 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Agent with crudish(requires: AgentOnly) {
+      aggregate Agent has crudish(requires: AgentOnly) {
         name: string
         email: string
         active: bool = true
@@ -109,7 +110,7 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Category with crudish(requires: AgentOnly) {
+      aggregate Category has crudish(requires: AgentOnly) {
         name: string
         derived display: string = name
         unique (name)
@@ -121,13 +122,13 @@ system Helpdesk {
         body: string
         author: string managed
         stamp onCreate { author := currentUser.id }
-        filter currentUser.role == "agent"
+        filter currentUser.role == agent
         create(ticket: Ticket id, body: string) {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
         }
       }
 
-      aggregate Ticket {
+      aggregate Ticket is auditable {
         number: string
         subject: string
         description: string
@@ -139,11 +140,10 @@ system Helpdesk {
         breached: bool = false
         category: Category id?
         tags: string[]
-        implements auditable
 
         // Agents see every ticket; a customer sees only their own — on every
         // read, the synthesised GET /tickets/{id} included.
-        filter currentUser.role == "agent" || this.customer == currentUser.customerId
+        filter currentUser.role == agent || this.customer == currentUser.customerId
         contains comments: Comment[]
 
         derived display: string = number + " " + subject
@@ -166,32 +166,32 @@ system Helpdesk {
         invariant resolvedAt != null when status == Resolved
 
         create(number: string, subject: string, description: string, priority: Priority, customer: Customer id) {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
         }
 
-        operation assign(agent: Agent id) when isOpen {
-          requires currentUser.role == "agent"
-          assignee := agent
+        operation assign(to: Agent id) when isOpen {
+          requires currentUser.role == agent
+          assignee := to
           if status == Open {
             status := InProgress
           }
-          emit TicketAssigned { ticket: id, agent: agent }
+          emit TicketAssigned { ticket: id, agent: to }
         }
 
         operation comment(body: string) when status != Closed {
-          requires currentUser.role == "agent" || currentUser.customerId == customer
+          requires currentUser.role == agent || currentUser.customerId == customer
           precondition commentBodyRequired: body.length > 0
           comments += Comment { author: currentUser.id, body: body, at: now() }
         }
 
         operation tag(label: string) {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           precondition alreadyTagged: !tags.contains(label)
           tags += label
         }
 
         operation categorize(category: Category id) {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           this.category := category
         }
 
@@ -206,12 +206,12 @@ system Helpdesk {
         }
 
         operation waitForCustomer() when status == InProgress {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           status := Waiting
         }
 
         operation resolve() when isOpen {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           precondition assignTicketBeforeResolving: assignee != null
           status := Resolved
           resolvedAt := now()
@@ -219,18 +219,18 @@ system Helpdesk {
         }
 
         operation reopen() when status == Resolved {
-          requires currentUser.role == "agent" || currentUser.customerId == customer
+          requires currentUser.role == agent || currentUser.customerId == customer
           status := InProgress
           resolvedAt := null
         }
 
         operation close() when status == Resolved {
-          requires currentUser.role == "agent" || currentUser.customerId == customer
+          requires currentUser.role == agent || currentUser.customerId == customer
           status := Closed
         }
 
         operation changePriority(priority: Priority) when isOpen {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           this.priority := priority
           dueAt := createdAt + hours(slaHours())
         }
@@ -263,27 +263,22 @@ system Helpdesk {
         sort: [createdAt asc]
       }
 
-      repository Customers for Customer { }
-      policy { read Customer requires currentUser.role == "agent" }
-      repository Agents for Agent { }
-      policy { read Agent requires currentUser.role == "agent" }
-      repository Categories for Category { }
-      policy { read Category requires currentUser.role == "agent" }
-      repository InternalNotes for InternalNote { }
+      policy { read Customer requires currentUser.role == agent }
+      policy { read Agent requires currentUser.role == agent }
+      policy { read Category requires currentUser.role == agent }
       criterion InternalNotesForTicket(ticket: Ticket id) of InternalNote = this.ticket == ticket
-      policy { read InternalNote requires currentUser.role == "agent" }
-      repository Tickets for Ticket { }
+      policy { read InternalNote requires currentUser.role == agent }
       criterion TicketsMyQueue of Ticket = assignee == currentUser.agentId && status != Resolved && status != Closed
       criterion TicketsUnassigned of Ticket = assignee == null && status == Open
       criterion TicketsMine of Ticket = customer == currentUser.customerId
       // One read gate per aggregate: `mine` is agent-gated like every other Ticket
       // read. A customer's own-ticket view needs its own exposure (a queryHandler
       // with `requires currentUser.customerId != null` over a criterion).
-      policy { read Ticket requires currentUser.role == "agent" }
+      policy { read Ticket requires currentUser.role == agent }
     }
   }
 
-  ui Desk with scaffold(subdomains: [Support]) {
+  ui Desk has scaffold(subdomains: [Support]) {
   }
 
   storage primary { type: postgres }
@@ -292,7 +287,7 @@ system Helpdesk {
   resource mail { for: Ticketing, kind: mailer, use: mailServer }
   timerSource sla { for: SlaTick, every: 30s }
 
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable api {
     platform: node,
     contexts: [Ticketing],

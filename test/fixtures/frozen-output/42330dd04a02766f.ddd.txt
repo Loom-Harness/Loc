@@ -1,15 +1,14 @@
 
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Provider with crudish { name: string }
-      repository Rows for Provider { }
+    context Orders has scaffoldHandlers {
+      aggregate Provider has crudish { name: string }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  ui App with scaffold(aggregates: [Provider]) { api Shop: ShopApi }
+  ui App has scaffold(aggregates: [Provider]) { api Shop: ShopApi }
   deployable api { platform: node contexts: [Orders] dataSources: [st] serves: ShopApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App { Shop: api } port: 3006 }
 }

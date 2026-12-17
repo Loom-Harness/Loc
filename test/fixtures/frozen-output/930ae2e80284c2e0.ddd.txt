@@ -1,8 +1,8 @@
 
 system EmbOpt {
   subdomain Core {
-    context Shop with scaffoldHandlers {
-      aggregate Order shape: embedded, with crudish {
+    context Shop has scaffoldHandlers {
+      aggregate Order has crudish {
         customer: string
         contains lines: LineItem[]
         contains note: Memo?
@@ -10,11 +10,10 @@ system EmbOpt {
         entity Memo { text: string }
         operation addLine(sku: string, qty: int) { lines += LineItem { sku: sku, qty: qty } }
       }
-      repository Orders for Order { }
     }
   }
-  api ShopApi with scaffoldApi(of: Core)
+  api ShopApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
-  resource orderState { for: Shop, kind: state, use: pg }
+  resource orderState { for: Shop, kind: state, use: pg, shape: { Order: embedded } }
   deployable d { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [orderState], serves: ShopApi, port: 4000 }
 }

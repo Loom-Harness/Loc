@@ -18,19 +18,17 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 const system = (call: string, frontend = "react") => `
 system S {
   subdomain Notes {
-    context NotesCtx with scaffoldHandlers {
-      aggregate Note with crudish { title: string }
-      repository Notes for Note { }
+    context NotesCtx has scaffoldHandlers {
+      aggregate Note has crudish { title: string }
     }
   }
   subdomain Tasks {
-    context TasksCtx with scaffoldHandlers {
-      aggregate Task with crudish { name: string }
-      repository Tasks for Task { }
+    context TasksCtx has scaffoldHandlers {
+      aggregate Task has crudish { name: string }
     }
   }
-  api NotesApi with scaffoldApi(of: Notes)
-  api TasksApi with scaffoldApi(of: Tasks)
+  api NotesApi has scaffoldApi(of: Notes)
+  api TasksApi has scaffoldApi(of: Tasks)
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   resource tasksState { for: TasksCtx, kind: state, use: db }
@@ -127,15 +125,14 @@ describe("an api operation named as an OperationForm operand", () => {
   const form = (body: string) => `
 system S {
   subdomain Sales {
-    context SalesCtx with scaffoldHandlers {
-      aggregate Order with crudish {
+    context SalesCtx has scaffoldHandlers {
+      aggregate Order has crudish {
         status: string
         operation ship(carrier: string) { status := carrier }
       }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
@@ -166,6 +163,53 @@ system S {
   it("refuses a name that is not a write on an aggregate", async () => {
     expect(await problems("Stack { OperationForm { SalesApi.getOrderById } }")).toContain(
       "loom.api-call-argument",
+    );
+  });
+});
+
+describe("an explicit permission probe on an api write", () => {
+  const page = (cond: string, frontend = "react") => `
+system S {
+  subdomain Sales {
+    context SalesCtx has scaffoldHandlers {
+      aggregate Order has crudish {
+        status: string
+        operation ship(carrier: string) when status == "new" { status := carrier }
+        operation note(text: string) { status := text }
+      }
+    }
+  }
+  api SalesApi has scaffoldApi(of: Sales)
+  storage db { type: postgres }
+  resource st { for: SalesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  ui Web {
+    framework: ${frontend}
+    page Board {
+      route: "/board/:id"
+      body: Button { "Ship", disabled: ${cond} }
+    }
+  }
+  deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
+}`;
+  const problems = async (cond: string, frontend?: string) =>
+    validateLoomModel(await lowered(page(cond, frontend)))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.code);
+
+  it("reads the api's routed probe", async () => {
+    expect(await problems('!(can SalesApi.shipOrder("o-1"))')).toEqual([]);
+  });
+
+  it("refuses a write the api routes no probe for", async () => {
+    expect(await problems('!(can SalesApi.noteOrder("o-1"))')).toEqual([
+      "loom.api-call-unrouted-probe",
+    ]);
+  });
+
+  it("refuses the probe on a frozen frontend", async () => {
+    expect(await problems('!(can SalesApi.shipOrder("o-1"))', "vue")).toContain(
+      "loom.target-frozen-unsupported",
     );
   });
 });

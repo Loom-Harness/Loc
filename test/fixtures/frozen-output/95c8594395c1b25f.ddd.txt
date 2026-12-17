@@ -1,13 +1,12 @@
 
 system S {
-  api A with scaffoldApi(of: D)
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Post with crudish {
+  api A has scaffoldApi(of: D)
+  subdomain D { context C has scaffoldHandlers {
+    aggregate Post has crudish {
       title: string
       tags: string[]
       scores: int[]
     }
-    repository Posts for Post {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

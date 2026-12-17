@@ -162,8 +162,8 @@ export const messages = {
     `${p.what}: a \`requires\` in an event-sourced \`create\` cannot be enforced on deployable '${p.dName}' (backend '${p.target}'). The create body renders into the domain \`_init\`, which has no principal in scope — \`currentUser\` is a free identifier there, so the guard does not compile rather than deny. Gate the caller instead: put the \`requires\` on the named \`operation\` (or \`workflow\`) that issues the create, where the request principal is bound. (Phoenix/\`elixir\` hoists the gate to its context function and binds a principal, so it enforces this one.)`,
   // A tenant-scoped event stream on a backend whose event store does not yet
   // carry the stream tenant: it would serve every tenant every stream.
-  // A workflow `send` / `step` on a backend whose workflow emitter does not
-  // render steps or the command bus dispatch yet.
+  // A workflow `send` on a backend whose workflow emitter does not render the
+  // command bus dispatch yet.
   "loom.target-unsupported#save-precondition-unrendered": (p: {
     what: unknown;
     dName: unknown;
@@ -205,7 +205,7 @@ export const messages = {
     dName: unknown;
     target: unknown;
   }) =>
-    `${p.what} — a resource knob that deployable '${p.dName}' (backend '${p.target}') can't realize: no emitter reads \`every\`, \`retain\` or \`readonly\` (each gates an adapter that does not exist: a snapshot policy, a replica-aware connection), so the value would be accepted and change nothing. Drop the knob.`,
+    `${p.what} — a resource knob that deployable '${p.dName}' (backend '${p.target}') can't realize: no emitter reads \`readonly\` (it gates an adapter that does not exist: a replica-aware connection), so the value would be accepted and change nothing. Drop the knob.`,
   "loom.target-unsupported#feature-composition-broken": (p: {
     what: unknown;
     dName: unknown;

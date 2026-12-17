@@ -21,22 +21,21 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/i
 const SRC = (deployable: string) => `
 system Acme {
   subdomain Sales {
-    context S with scaffoldHandlers {
-      aggregate Order with crudish {
+    context S has scaffoldHandlers {
+      aggregate Order has crudish {
         sku: string
         operation ship() { active := true }
         active: bool
       }
-      repository Orders for Order { }
       workflow shipOrder {
         create(orderId: Order id) {
-          let o = Orders.get(orderId)
+          let o = Order.get(orderId)
           o.ship()
         }
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primarySql { type: postgres }
   resource sState { for: S, kind: state, use: primarySql }
   deployable api {

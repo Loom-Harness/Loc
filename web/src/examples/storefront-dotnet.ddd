@@ -21,7 +21,7 @@ system StorefrontDotnet {
   }
 
   subdomain Storefront {
-    context Storefront with scaffoldHandlers {
+    context Storefront has scaffoldHandlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
       enum WalletStatus { Open, Frozen, Closed }
@@ -30,7 +30,7 @@ system StorefrontDotnet {
       event WalletToppedUp { wallet: Wallet id, amount: Money, at: datetime }
       event WalletDebited { wallet: Wallet id, amount: Money, at: datetime }
 
-      aggregate Customer with crudish {
+      aggregate Customer has crudish {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
@@ -38,14 +38,14 @@ system StorefrontDotnet {
         derived display: string = name
       }
 
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         sku: string
         price: Money
         invariant skuMustUseUppercaseLettersDigitsAndDashes: sku.matches("^[A-Z0-9][A-Z0-9-]{0,31}$")
         derived display: string = sku
       }
 
-      aggregate Wallet with crudish {
+      aggregate Wallet has crudish {
         ownerId: Customer id
         status: WalletStatus
         balance: Money
@@ -81,7 +81,7 @@ system StorefrontDotnet {
         }
       }
 
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -118,13 +118,9 @@ system StorefrontDotnet {
         }
       }
 
-      repository Customers for Customer { }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
-      repository Products for Product { }
-      repository Wallets for Wallet { }
       criterion WalletsByOwner(owner: Customer id) of Wallet = this.ownerId == owner
       criterion WalletsOpenByOwner(owner: Customer id) of Wallet = this.ownerId == owner && this.status == Open
-      repository Orders for Order { }
 
       // EF Core's pipeline keeps the order creation + wallet debit in
       // one DB transaction; a failing precondition throws
@@ -133,7 +129,7 @@ system StorefrontDotnet {
       workflow checkout transactional {
         create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
           precondition quantityMustBePositive: qty > 0
-          let wallet = Wallets.get(walletId)
+          let wallet = Wallet.get(walletId)
           let order = Order.create(
             customerId: customerId,
             status: Draft,
@@ -147,7 +143,7 @@ system StorefrontDotnet {
     }
   }
 
-  ui WebApp with scaffold(subdomains: [Storefront]) {
+  ui WebApp has scaffold(subdomains: [Storefront]) {
   }
 
   storage primary { type: postgres }
@@ -155,7 +151,7 @@ system StorefrontDotnet {
 
   // Single fullstack .NET deployable — backend on /api/*, SPA
   // (shadcn pack for variety) served from wwwroot/ at /.
-  api StorefrontApi with scaffoldApi(of: Storefront)
+  api StorefrontApi has scaffoldApi(of: Storefront)
   deployable app {
     platform: dotnet
     contexts: [Storefront]

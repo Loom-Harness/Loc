@@ -8,9 +8,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
   system S {
-    subdomain D { context C with scaffoldHandlers {
+    subdomain D { context C has scaffoldHandlers {
       aggregate Order { total: int  operation place() { emit OrderPlaced { order: id } } }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id }
       event Paid { order: Order id }
       workflow Fulfil {
@@ -25,7 +24,7 @@ const SRC = `
         select orderId = f.orderId, attempts = f.attempts
       }
     }}
-  api DApi with scaffoldApi(of: D)
+  api DApi has scaffoldApi(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
     deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000 serves: DApi }

@@ -194,7 +194,7 @@ The application-layer twin: a `commandHandler … extern` / `queryHandler … ex
 context Orders {
   queryHandler GetQuote(sku: string): string extern;
 }
-api OrdersApi with scaffoldApi(of: Sales) {
+api OrdersApi has scaffoldApi(of: Sales) {
   route GET "/quotes/{sku}" -> Orders.GetQuote
 }
 ```

@@ -12,8 +12,8 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const model = (body: string, extra = "") => `
 system S {
   subdomain Sd { context C {
-    aggregate Pokemon with crudish { name: string }
-    aggregate Trainer with crudish { name: string  party: Pokemon id[] }
+    aggregate Pokemon has crudish { name: string }
+    aggregate Trainer has crudish { name: string  party: Pokemon id[] }
     ${extra}
     criterion HasPoke(p: Pokemon id) of Trainer = this.party.contains(p)
     ${body}
@@ -28,50 +28,30 @@ async function errors(src: string): Promise<{ code: string; message: string }[]>
 }
 
 describe("loom.repository-unknown", () => {
-  it("names an undeclared repository and the declaration that fixes it", async () => {
+  it("names an undeclared aggregate and the aggregates the context reads", async () => {
     const errs = await errors(
       model(
-        `queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainers.all(HasPoke(p))  return x }`,
+        `queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainerz.all(HasPoke(p))  return x }`,
       ),
     );
     expect(errs.map((e) => e.code)).toEqual(["loom.repository-unknown"]);
-    expect(errs[0]!.message).toContain("no repository named 'Trainers' is declared in context 'C'");
-    expect(errs[0]!.message).toContain("`repository Trainers for Trainer { }`");
+    expect(errs[0]!.message).toContain("no aggregate named 'Trainerz' is declared in context 'C'");
+    expect(errs[0]!.message).toContain("'Pokemon', 'Trainer'");
     // Not the misleading quantifier typing.
     expect(errs[0]!.message).not.toContain("bool");
   });
 
-  it("reports `get` on an undeclared repository too", async () => {
+  it("reports `get` on an undeclared name too", async () => {
     const errs = await errors(
-      model(`queryHandler One(t: Trainer id): Trainer { let x = Trainers.get(t)  return x }`),
+      model(`queryHandler One(t: Trainer id): Trainer { let x = Trainerz.get(t)  return x }`),
     );
     expect(errs.map((e) => e.code)).toEqual(["loom.repository-unknown"]);
   });
 
-  it("names the declared repository when a body reads by aggregate name", async () => {
+  it("stays silent on a read through the aggregate's own name", async () => {
     const errs = await errors(
       model(
         `queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainer.all(HasPoke(p))  return x }`,
-        "repository Roster for Trainer { }",
-      ),
-    );
-    expect(errs.map((e) => e.code)).toEqual(["loom.repository-unknown"]);
-    expect(errs[0]!.message).toContain("`Roster.all(…)`");
-  });
-
-  it("asks for a repository when the aggregate has none", async () => {
-    const errs = await errors(
-      model(`queryHandler One(t: Trainer id): Trainer { let x = Trainer.get(t)  return x }`),
-    );
-    expect(errs.map((e) => e.code)).toEqual(["loom.repository-unknown"]);
-    expect(errs[0]!.message).toContain("`repository Trainers for Trainer { }`");
-  });
-
-  it("stays silent on a declared repository", async () => {
-    const errs = await errors(
-      model(
-        `queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainers.all(HasPoke(p))  return x }`,
-        "repository Trainers for Trainer { }",
       ),
     );
     expect(errs).toEqual([]);
@@ -80,8 +60,7 @@ describe("loom.repository-unknown", () => {
   it("leaves a collection quantifier on a value alone", async () => {
     const errs = await errors(
       model(
-        `queryHandler Any(t: Trainer id, p: Pokemon id): bool { let x = Trainers.get(t)  return x.party.all(q => q == p) }`,
-        "repository Trainers for Trainer { }",
+        `queryHandler Any(t: Trainer id, p: Pokemon id): bool { let x = Trainer.get(t)  return x.party.all(q => q == p) }`,
       ),
     );
     expect(errs).toEqual([]);
@@ -91,16 +70,15 @@ describe("loom.repository-unknown", () => {
 const testModel = (body: string) => `
 system P {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Note with crudish { text: string }
-      repository Notes for Note { }
+    context C has scaffoldHandlers {
+      aggregate Note has crudish { text: string }
       criterion Long of Note = this.text == "long"
       test "notes" {
         ${body}
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: PLATFORM  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }

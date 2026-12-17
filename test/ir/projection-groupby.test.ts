@@ -50,8 +50,6 @@ const context = (body: string) => `system S {
       customerId: Customer id
       derived display: string = code
     }
-    repository Orders for Order { }
-    repository Customers for Customer { }
     event OrderPlaced { orderId: Order id  status: OrderStatus }
     ${body}
   } }

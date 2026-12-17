@@ -15,7 +15,7 @@
 //
 // So this suite declares one, on every remappable rung at once:
 //
-//     api A with scaffoldApi(of: S) {
+//     api A has scaffoldApi(of: S) {
 //       httpStatus ConcurrencyConflict -> 429   httpStatus Disallowed     -> 423
 //       httpStatus UniquenessConflict  -> 422   httpStatus ReferencedInUse -> 428
 //       httpStatus Forbidden           -> 451   httpStatus NotFound        -> 410
@@ -108,7 +108,7 @@ const API_BODY = `{ ${Object.entries(OVERRIDE)
  *  can disagree:
  *
  *    `unique (name)`            → UniquenessConflict (23505 / unique_constraint)
- *    `with versioned`           → ConcurrencyConflict (optimistic lock lost)
+ *    `is versioned`           → ConcurrencyConflict (optimistic lock lost)
  *    `operation … when …`       → Disallowed (state gate)
  *    `destroy` + a referencing  → ReferencedInUse (23503, FK RESTRICT) — `Line`
  *      aggregate                  exists ONLY to make the FK real
@@ -126,8 +126,8 @@ const SOURCE = (platform: string, apiBody: string) => `
 system Census {
   user { id: string  level: int }
   subdomain S {
-    context S with scaffoldHandlers, scaffoldGet(of: Named) {
-      aggregate Item audited with versioned {
+    context S has scaffoldHandlers, scaffoldGet(of: Named) {
+      aggregate Item audited is versioned {
         name: string
         qty: int
         status: string
@@ -138,7 +138,6 @@ system Census {
         }
         destroy { }
       }
-      repository Items for Item
       criterion Named(n: string) of Item = this.name == n
       policy { read Item requires currentUser.level > 2 }
       aggregate Line {
@@ -146,10 +145,9 @@ system Census {
         amount: int
         create(item: Item id, amount: int) { }
       }
-      repository Lines for Line
     }
   }
-  api A with scaffoldApi(of: S), scaffoldGetApi(of: Named) ${apiBody}
+  api A has scaffoldApi(of: S), scaffoldGetApi(of: Named) ${apiBody}
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }
   deployable api {

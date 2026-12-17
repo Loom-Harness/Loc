@@ -1,10 +1,8 @@
 
 system Shop {
-  subdomain Sales { context Ordering with scaffoldHandlers {
+  subdomain Sales { context Ordering has scaffoldHandlers {
     aggregate Order { code: string  qty: int }
-    repository Orders for Order { }
     aggregate Customer { name: string }
-    repository Customers for Customer { }
     valueObject Address { street: string  city: string }
     test "an address holds its city" {
       let a = Address { street: "Main", city: "Oslo" }
@@ -20,7 +18,7 @@ system Shop {
       expect(found.qty).toBe(2)
     }
   } }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: python contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }

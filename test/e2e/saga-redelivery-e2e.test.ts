@@ -33,14 +33,13 @@ const ENABLED = process.env.LOOM_SAGA_REDELIVERY_E2E === "1";
 const fixture = (platform: string, crossContext: boolean): string => `
 system SagaRedelivery {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Catalog has scaffoldHandlers {
+      aggregate Product has crudish {
         sku: string
         operation record() {
           emit ProductLogged { product: id, at: now() }
         }
       }
-      repository Products for Product { }
       published event ProductLogged { product: Product id, at: datetime }
       channel History { carries: ProductLogged delivery: queue retention: work }
 ${crossContext ? "" : feedContext("      ")}    }
@@ -48,13 +47,13 @@ ${crossContext ? "" : feedContext("      ")}    }
 ${
   crossContext
     ? `  subdomain Admin {
-    context AdminFeed with scaffoldHandlers {
+    context AdminFeed has scaffoldHandlers {
 ${feedContext("      ")}    }
   }
 `
     : ""
-}  api CatalogApi with scaffoldApi(of: Catalog)
-${crossContext ? "  api AdminApi with scaffoldApi(of: Admin)\n" : ""}  storage pg { type: postgres }
+}  api CatalogApi has scaffoldApi(of: Catalog)
+${crossContext ? "  api AdminApi has scaffoldApi(of: Admin)\n" : ""}  storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
 ${crossContext ? "  resource adminState { for: AdminFeed, kind: state, use: pg }\n" : ""}  deployable d {
     platform: ${platformSource(platform)}
@@ -70,8 +69,8 @@ ${crossContext ? "  resource adminState { for: AdminFeed, kind: state, use: pg }
  *  application — are both countable from outside. */
 function feedContext(indent: string): string {
   return [
-    "aggregate Note with crudish { text: string }",
-    "repository Notes for Note { }",
+    "aggregate Note has crudish { text: string }",
+    "",
     "workflow Feed {",
     "  productId: Catalog.Product id",
     "  seen: int",
