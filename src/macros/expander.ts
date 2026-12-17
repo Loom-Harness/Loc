@@ -50,6 +50,7 @@ import {
   isRetrieval,
   isSubdomain,
   isSystem,
+  isTenancyBlock,
   isTenancyDecl,
   isUi,
   isUserBlock,
@@ -59,6 +60,7 @@ import {
   type Model,
   type PrimitiveType,
   type Property,
+  type TenancyEntry,
   type TypeRef,
   type Ui,
 } from "../language/generated/ast.js";
@@ -192,6 +194,8 @@ interface Inventory {
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type, when the workspace declares one. */
   userIdType?: TypeRef;
+  /** The `tenancy using <Registry> { … }` entries, by the aggregate each binds. */
+  tenancyEntries: Map<string, TenancyEntry[]>;
   /** The contexts a deployable's `contexts: [...]` serves directly — each
    *  such context gets the scaffold's contract records spliced (see
    *  `spliceImplicitApiContracts`). */
@@ -216,6 +220,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Capability: new Map(),
     servedContexts: new Set(),
     expanded: new WeakSet(),
+    tenancyEntries: new Map(),
   };
   const scan = (root: Model): void => {
     for (const node of AstUtils.streamAllContents(root)) {
@@ -242,6 +247,15 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       if (claim) inv.tenancyClaim = claim;
       const registry = isTenancyDecl(node) ? node.registry?.$refText : undefined;
       if (registry) inv.tenancyRegistry = registry;
+      if (isTenancyBlock(node)) {
+        for (const entry of node.entries) {
+          const bound = entry.binding?.name;
+          if (!bound) continue;
+          const list = inv.tenancyEntries.get(bound) ?? [];
+          list.push(entry);
+          inv.tenancyEntries.set(bound, list);
+        }
+      }
       if (isUserBlock(node)) {
         const id = node.fields.find((f) => f.name === "id");
         if (id?.type) inv.userIdType = id.type;
@@ -359,6 +373,23 @@ function hasSyntaxErrors(doc: LangiumDocument): boolean {
   return doc.parseResult.lexerErrors.length > 0 || doc.parseResult.parserErrors.length > 0;
 }
 
+/** The macro each `tenancy using` entry kind applies to the aggregate it binds. */
+export const TENANCY_ENTRY_MACROS: Readonly<Record<string, string>> = {
+  membership: "tenantMembership",
+  partnership: "partnership",
+};
+
+/** The entry's binding as a call of its kind's macro: the written call
+ *  (`Partner(manage: orgsLink)`) under the macro's name, so its arguments bind
+ *  and its diagnostics land on the entry as they would on a `with` call. */
+function tenancyEntryCall(entry: TenancyEntry): MacroCall | undefined {
+  const macro = TENANCY_ENTRY_MACROS[entry.kind];
+  if (!macro || !entry.binding) return undefined;
+  return Object.assign(Object.create(Object.getPrototypeOf(entry.binding)), entry.binding, {
+    name: macro,
+  }) as MacroCall;
+}
+
 /** True iff the call names a registered `late` macro (see
  * `MacroDefinition.late`) — deferred to the expander's second sweep. */
 function isLateCall(call: MacroCall): boolean {
@@ -379,6 +410,16 @@ function expandHost(
     for (const call of wc.calls ?? []) {
       if (isLateCall(call)) continue;
       expandOneCall(call, host, kind, doc, inv, buildRef);
+    }
+  }
+  // A `tenancy using` entry binding this aggregate applies its binding's macro
+  // to it, with the entry's arguments.
+  if (kind === "aggregate") {
+    for (const entry of inv.tenancyEntries.get((host as Aggregate).name) ?? []) {
+      const call = tenancyEntryCall(entry);
+      if (call && AstUtils.getDocument(entry) === doc) {
+        expandOneCall(call, host, kind, doc, inv, buildRef);
+      }
     }
   }
   // Typed `implements <Cap>` — a capability application, synonym of `with <Cap>`
@@ -1352,7 +1393,12 @@ function forEachMacroRef(model: Model, visit: MacroRefVisitor): void {
       | Ui
       | import("../language/generated/ast.js").BoundedContext
       | Api;
-    for (const call of host.withClause?.calls ?? []) {
+    const entries = isAggregate(host)
+      ? host.$container
+        ? tenancyEntriesOf(model, host.name)
+        : []
+      : [];
+    for (const call of [...(host.withClause?.calls ?? []), ...entries]) {
       const macro = call.name ? lookupMacro(call.name) : undefined;
       if (!macro?.params) continue;
       for (const arg of call.args ?? []) {
@@ -1370,6 +1416,21 @@ function forEachMacroRef(model: Model, visit: MacroRefVisitor): void {
       }
     }
   }
+}
+
+/** The `tenancy using` entries of `model` binding aggregate `name`, each as a
+ *  call of its kind's macro. */
+function tenancyEntriesOf(model: Model, name: string): MacroCall[] {
+  const out: MacroCall[] = [];
+  for (const node of AstUtils.streamAllContents(model)) {
+    if (!isTenancyBlock(node)) continue;
+    for (const entry of node.entries) {
+      if (entry.binding?.name !== name) continue;
+      const call = tenancyEntryCall(entry);
+      if (call) out.push(call);
+    }
+  }
+  return out;
 }
 
 /** What a document's macro ref-arguments currently depend on — the macro-side

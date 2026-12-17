@@ -194,6 +194,22 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/tenancy.ts
   // ----------------------------------------------------------------------
+  "loom.tenancy-block-duplicate": (p: { name: unknown }) =>
+    `subdomain '${p.name}' declares more than one \`tenancy using\` block.  A subdomain owns at most one ` +
+    `tenancy: keep one block and move every entry into it.`,
+  "loom.tenancy-block-registry-elsewhere": (p: { registry: unknown; subdomain: unknown }) =>
+    `\`tenancy using ${p.registry}\` sits in subdomain '${p.subdomain}', but '${p.registry}' is declared in ` +
+    `another subdomain.  The block lives in the subdomain that owns the registry: move it there.`,
+  "loom.tenancy-block-registry-mismatch": (p: { registry: unknown; by: unknown }) =>
+    `\`tenancy using ${p.registry}\` names another registry than the system's \`tenancy by … of ${p.by}\`.  ` +
+    `A system has one registry: name '${p.by}' in the block.`,
+  "loom.tenancy-entry-kind": (p: { kind: unknown; kinds: unknown }) =>
+    `\`${p.kind} using …\` is not a tenancy binding.  A \`tenancy using\` block takes ${p.kinds}.`,
+  "loom.tenancy-entry-duplicate": (p: { kind: unknown }) =>
+    `\`${p.kind} using …\` appears twice in one \`tenancy using\` block.  A tenancy has one ${p.kind}: keep one entry.`,
+  "loom.tenancy-entry-unknown-aggregate": (p: { kind: unknown; name: unknown }) =>
+    `\`${p.kind} using ${p.name}\` names no aggregate of this system.  The entry binds an aggregate ` +
+    `the author declares: declare '${p.name}', or name an existing one.`,
   "loom.tenancy-duplicate": (p: { name: unknown }) =>
     `system '${p.name}' declares more than one 'tenancy by' line; keep just the first.`,
   "loom.org-context-surface#member": (p: { shape: unknown }) =>
