@@ -155,6 +155,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
 
       - uses: actions/setup-node@v6
         with:
@@ -311,6 +312,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
 
       - uses: actions/setup-node@v6
         with:

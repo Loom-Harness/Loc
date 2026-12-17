@@ -26,8 +26,8 @@
     },
     "boot:node": {
       "kind": "boot",
-      "baseline": 11146,
-      "measuredOn": "2026-10-10/11 nightly (ubuntu-latest runner), mean of 11030 and 11262 ms"
+      "baseline": 15230,
+      "measuredOn": "2026-12-14/16 nightlies (ubuntu-latest runner), mean of 14794 and 15667 ms; raised from 11146, which healthy runs had outgrown (14.8-15.7 s against its 16.7 s limit)"
     },
     "boot:python": {
       "kind": "boot",

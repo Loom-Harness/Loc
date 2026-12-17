@@ -55,6 +55,8 @@ operation's `when` keeps its `exists`: the handler evaluates it as a single-row
 read on the quantified aggregate's repository. See
 [the queryable subset](language-reference/10-repositories-and-queries.md#exists--quantifying-over-another-aggregate).
 
+A criterion or retrieval may take the built-in audit store as its candidate: in `of` position the keyword `AuditEntry` names the aggregate, not the history record (`criterion DisclosuresOf(row: string) of AuditEntry = targetId == row && kind != change`, read with `AuditEntries.all(DisclosuresOf(id))`).
+
 ## Declaration
 
 ```ddd

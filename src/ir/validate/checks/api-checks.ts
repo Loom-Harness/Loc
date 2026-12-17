@@ -101,6 +101,7 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
       case "send":
       case "step":
       case "as-tenant":
+      case "with-org":
         break;
       default: {
         const _exhaustive: never = s;
