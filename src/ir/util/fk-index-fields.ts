@@ -1,3 +1,4 @@
+import { uniqueKeyFields } from "../plan/unique-key.js";
 import type { AggregateIR, FieldIR } from "../types/loom-ir.js";
 
 /** The aggregate-root fields whose column carries a plain covering index in the
@@ -21,7 +22,10 @@ export function fkIndexedFields(agg: AggregateIR, uniqueIndexed: boolean): Field
   const uniqueCovered = new Set(
     softDeletable || !uniqueIndexed
       ? []
-      : (agg.uniqueKeys ?? []).filter((uk) => uk.columns.length === 1).map((uk) => uk.columns[0]),
+      : (agg.uniqueKeys ?? [])
+          .map((uk) => uniqueKeyFields(agg, uk))
+          .filter((fields) => fields.length === 1)
+          .map((fields) => fields[0]),
   );
   return agg.fields.filter((f) => {
     const base = f.type.kind === "optional" ? f.type.inner : f.type;
