@@ -62,6 +62,7 @@ import type {
   UserIR,
 } from "../types/loom-ir.js";
 import type { ApiOperationIR } from "../util/api-surface.js";
+import type { RouteOperation } from "../util/route-operations.js";
 
 /** Synthetic entity name used to type the `currentUser` magic
  *  identifier.  Member access on the user shape resolves through
@@ -411,6 +412,9 @@ export interface AmbientDeclIndex {
    *  needs it.  Only contexts behind a bound api are pre-lowered; a system
    *  with no api-bound resource never enters the pre-pass. */
   apiOperations: ReadonlyMap<string, readonly ApiOperationIR[]>;
+  /** The operations a bound api's explicit `route` entries expose, keyed by api name: what a
+   *  page's `<Api>.<handler>(…)` resolves against beside `apiOperations`. */
+  apiRouteOperations: ReadonlyMap<string, readonly RouteOperation[]>;
 }
 let ambientDeclIndex: AmbientDeclIndex = {
   valueObjects: new Map(),
@@ -419,12 +423,21 @@ let ambientDeclIndex: AmbientDeclIndex = {
   domainServices: new Map(),
   projections: new Map(),
   apiOperations: new Map(),
+  apiRouteOperations: new Map(),
 };
 
 /** The operation set of a bound `api`, or undefined when the name isn't one
  *  the pre-pass indexed (not bound by any resource, or unresolvable). */
 export function findApiOperations(apiName: string): readonly ApiOperationIR[] | undefined {
   return ambientDeclIndex.apiOperations.get(apiName);
+}
+
+/** The explicit-route operation `operationId` of a bound `api`, or undefined. */
+export function findApiRouteOperation(
+  apiName: string,
+  operationId: string,
+): RouteOperation | undefined {
+  return ambientDeclIndex.apiRouteOperations.get(apiName)?.find((o) => o.id === operationId);
 }
 
 export function setAmbientDeclIndex(index: AmbientDeclIndex): void {
