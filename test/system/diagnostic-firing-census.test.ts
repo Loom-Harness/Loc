@@ -783,6 +783,23 @@ system S {
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
 `,
+  "loom.api-call-unrouted-probe": `
+system S {
+  subdomain Notes { context NotesCtx with scaffoldHandlers {
+    aggregate Note with crudish { title: string }
+    repository Notes for Note { }
+  } }
+  api NotesApi with scaffoldApi(of: Notes)
+  storage db { type: postgres }
+  resource notesState { for: NotesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [NotesCtx], dataSources: [notesState], serves: NotesApi, port: 3000 }
+  ui Web { page Board { route: "/board"
+    state { blocked: bool = true }
+    action go() { blocked := !(can NotesApi.createNote("x")) }
+    body: Stack { Button { "Go", onClick: go } } } }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}
+`,
   "loom.api-call-unserved": `
 system S {
   subdomain Notes { context NotesCtx has scaffoldHandlers {
@@ -5890,6 +5907,17 @@ system Unconstructible {
       }
     }
    `),
+  // `ignoring tenantOwned` keeps a key global across orgs; on an aggregate
+  // that is not tenant-owned there is no org scope to ignore.
+  "loom.unique-ignoring-invalid": `
+system UniqueIgnoring {
+  subdomain S { context Catalog {
+    aggregate Product {
+      sku: string
+      unique (sku) ignoring tenantOwned
+    }
+  } }
+}`,
   // A `unique (…)` on an abstract TPC base lands on each concrete TABLE, so it
   // cannot stop the same value existing once per sibling subtype.
   "loom.unique-tpc-not-hierarchy-wide": `

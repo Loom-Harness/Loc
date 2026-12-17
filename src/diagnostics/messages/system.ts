@@ -73,6 +73,9 @@ export const messages = {
   }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\` without '${p.arg}', a required parameter of that ` +
     `operation.`,
+  "loom.api-call-unrouted-probe": (p: { site: unknown; api: unknown; operation: unknown }) =>
+    `${p.site} asks \`can ${p.api}.${p.operation}(…)\`, but ${p.api} routes no probe for that ` +
+    `operation.  A probe exists for a write that carries a \`when\`; name that write by its operation id.`,
   "loom.api-call-argument#bare": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} names \`${p.api}.${p.operation}\` without calling it.  Only an \`OperationForm\` takes ` +
     `an api operation by name, and only a write on an aggregate (\`OperationForm { ${p.api}.<operation> }\`).`,
