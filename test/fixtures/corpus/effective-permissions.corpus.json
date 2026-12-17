@@ -61,5 +61,16 @@
       "route:POST /api/orders/{id}/update": "crudishUpdate",
       "route:DELETE /api/orders/{id}": "destroy"
     }
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the bare `null` literal of the membership's erase operation (`email := null`): the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    },
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the `page: { offset, limit }` object literal of the fan-out's paged repository read, and the one row of the seed dataset: the pass has no rule for either",
+      "issue": "#5931"
+    }
   }
 }

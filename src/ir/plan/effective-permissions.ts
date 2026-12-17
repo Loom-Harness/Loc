@@ -21,7 +21,7 @@
 // principal and where it re-reads the role for a `with currentTenant` frame.
 
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
-import type { SystemIR } from "../types/loom-ir.js";
+import type { ExprIR, SystemIR } from "../types/loom-ir.js";
 import { membershipRole } from "./membership-role.js";
 
 /** The principal field the token's permissions arrive in. */
@@ -67,6 +67,16 @@ export function effectivePermissions(sys: SystemIR): EffectivePermissionsPlan | 
     grants: roles.map((r) => ({ role: r.name, grants: [...r.grants] })),
     source: membership ? "membership" : "token-role",
   };
+}
+
+/** True for a read of `currentUser.permissions`. */
+export function isPrincipalPermissionsRead(e: ExprIR): boolean {
+  return (
+    e.kind === "member" &&
+    e.member === PRINCIPAL_PERMISSIONS &&
+    e.receiver.kind === "ref" &&
+    e.receiver.refKind === "current-user"
+  );
 }
 
 /** The grants table as a plain object, `{ role: [permission, …] }`, for a
