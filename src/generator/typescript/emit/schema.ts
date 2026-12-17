@@ -9,6 +9,7 @@ import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery
 import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/index.js";
 import { type EventPayloadMask, eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -1198,9 +1199,10 @@ function pascalize(s: string): string {
 function uniqueIndexEntries(agg: AggregateIR, tableName: string): string[] {
   const softDeletable = agg.capabilities?.includes("softDeletable") ?? false;
   return (agg.uniqueKeys ?? []).map((uk) => {
-    const cols = uk.columns.map((c) => snake(c));
-    const key = `${lowerFirst(agg.name)}${uk.columns.map(pascalize).join("")}Uq`;
-    const on = uk.columns.map((c) => `table.${c}`).join(", ");
+    const fields = uniqueKeyFields(agg, uk);
+    const cols = fields.map((c) => snake(c));
+    const key = `${lowerFirst(agg.name)}${fields.map(pascalize).join("")}Uq`;
+    const on = fields.map((c) => `table.${c}`).join(", ");
     const where = softDeletable ? ".where(sql`is_deleted = false`)" : "";
     return `    ${key}: uniqueIndex("${tableName}_${cols.join("_")}_uq").on(${on})${where},`;
   });

@@ -366,17 +366,16 @@ export function generateReactFromContract(
   out.set("e2e/package.json", e2ePackageJson(e2ePackageName(host.system, host.deployable)));
   out.set("e2e/tsconfig.json", E2E_TSCONFIG_JSON);
 
-  // `api.delete` helper only when some served aggregate has a canonical
-  // destroy (declared or via `crudish`) — keeps the shared client
-  // byte-identical for projects without any hard-delete.
-  const hasDelete = aggregates.some((agg) =>
-    contract.wire.operations.some((o) => o.aggregate === agg.name && o.kind === "destroy"),
-  );
   // `authUi` computed above (before page emission, which consumes it for the
   // `page { requires … }` gate).  Drives the session client + route guard emits.
+  out.set("src/api/client.ts", kitFile("react", "src/api/client.ts"));
   out.set(
-    "src/api/client.ts",
-    renderShellFile("api-client", { hasDelete, hasAuthUi: authUi, i18nEnabled }, pack),
+    "src/api/client.params.ts",
+    [
+      i18nEnabled ? `import { getLocale } from "../i18n";\n\n` : "",
+      `export const HAS_AUTH_UI: boolean = ${authUi};\n`,
+      `export const localeHeader: (() => string) | undefined = ${i18nEnabled ? "getLocale" : "undefined"};\n`,
+    ].join(""),
   );
   out.set("src/api/config.ts", kitFile("react", "src/api/config.ts"));
   out.set(

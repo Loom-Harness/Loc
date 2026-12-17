@@ -5907,6 +5907,17 @@ system Unconstructible {
       }
     }
    `),
+  // `ignoring tenantOwned` keeps a key global across orgs; on an aggregate
+  // that is not tenant-owned there is no org scope to ignore.
+  "loom.unique-ignoring-invalid": `
+system UniqueIgnoring {
+  subdomain S { context Catalog {
+    aggregate Product {
+      sku: string
+      unique (sku) ignoring tenantOwned
+    }
+  } }
+}`,
   // A `unique (…)` on an abstract TPC base lands on each concrete TABLE, so it
   // cannot stop the same value existing once per sibling subtype.
   "loom.unique-tpc-not-hierarchy-wide": `
