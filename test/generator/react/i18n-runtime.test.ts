@@ -51,7 +51,8 @@ describe("React i18n runtime", () => {
     const i18n = [...files].find(([p]) => p.endsWith("src/i18n.ts"))?.[1];
     const locale = [...files].find(([p]) => p.endsWith("src/locales/en.json"))?.[1];
     expect(i18n).toContain("export function t(");
-    expect(i18n).toContain('import en from "./locales/en.json"');
+    const params = [...files].find(([p]) => p.endsWith("src/i18n.params.ts"))?.[1];
+    expect(params).toContain('import en from "./locales/en.json"');
     expect(locale).toBeDefined();
     const catalog = JSON.parse(locale!) as Record<string, string>;
     expect(Object.values(catalog)).toContain("Storefront");

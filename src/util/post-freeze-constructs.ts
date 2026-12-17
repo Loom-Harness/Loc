@@ -106,6 +106,11 @@ export type PostFreezeConstruct =
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
   | "read:membershipRole@principal"
+  /** `currentUser.permissions` in a system whose `roles { }` catalogue grants
+   *  permissions: a member's permissions are their role's grants, and without
+   *  membership the token role's grants join the token's
+   *  (`src/ir/plan/effective-permissions.ts`). */
+  | "read:roleGrants@principal"
   /** An `accessRecord` aggregate: a switch of the operating org to an org
    *  other than the caller's home org needs a reason and writes the record
    *  (`src/ir/plan/access-record.ts`). */
@@ -190,6 +195,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "expr:existsCrossContext@query",
   "policy:crossTenantRung@context",
   "read:membershipRole@principal",
+  "read:roleGrants@principal",
   "aggregate:accessRecord@context",
   "read:historyActors@context",
   "markup:frame@ui",
