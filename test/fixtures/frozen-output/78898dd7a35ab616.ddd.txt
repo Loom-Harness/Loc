@@ -1,11 +1,11 @@
 
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
-        aggregate Order with crudish { status: string }
+      context Sales has scaffoldHandlers {
+        aggregate Order has crudish { status: string }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     ui Web {
       framework: vue
       api Sales: SalesApi

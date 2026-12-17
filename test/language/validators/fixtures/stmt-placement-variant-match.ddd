@@ -12,7 +12,7 @@
 // to take.  Refusal fixtures live beside their validator test.
 system VariantMatchPlacement {
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Order {
         code: string
         note: string?
@@ -26,7 +26,7 @@ system VariantMatchPlacement {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 4000 }

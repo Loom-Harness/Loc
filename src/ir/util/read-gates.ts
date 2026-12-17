@@ -6,7 +6,7 @@ import { PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
 // (`ensureFindAll`), but an author may declare their own — and theirs wins.
 // Who may read the aggregate is declared once, in the context's policy block:
 //
-//     policy { read Order requires currentUser.role == "admin" }
+//     policy { read Order requires currentUser.role == admin }
 //
 // and enrichment (`applyPolicyReadGates`) puts that gate on `all` (and on every
 // declared find), so every route reads it from the one carrier, `requires`.

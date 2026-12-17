@@ -1,4 +1,4 @@
-// `with versioned` capability → the aggregate's enriched `wireShape` carries a
+// `is versioned` capability → the aggregate's enriched `wireShape` carries a
 // synthetic `version` field with `token` access.  Token access is what routes
 // it (via the existing wire-projection matrix, wire-projection.test.ts): present
 // on API reads, dropped from create/update input bodies, carried into
@@ -45,7 +45,7 @@ function customerOf(loom: LoomModel): AggregateIR {
 
 describe("versioned capability — wireShape version token", () => {
   it("contributes a `version` field with token access to the wire shape", async () => {
-    const loom = await buildHostedModel(source("with versioned"));
+    const loom = await buildHostedModel(source("is versioned"));
     const agg = customerOf(loom);
     const version = responseRows(loom, agg).find((f) => f.name === "rowVersion");
     expect(version, "version wire field").toBeDefined();
@@ -55,7 +55,7 @@ describe("versioned capability — wireShape version token", () => {
   });
 
   it("routes version onto API reads, off create/update bodies, into preconditions", async () => {
-    const loom = await buildHostedModel(source("with versioned"));
+    const loom = await buildHostedModel(source("is versioned"));
     const agg = customerOf(loom);
     // The declared response rows; the create/update/precondition filters read the
     // field's access class, so they apply to these rows as to any wire list.
@@ -68,7 +68,7 @@ describe("versioned capability — wireShape version token", () => {
     expect(has(updatePreconditions(wire)), "precondition carries version").toBe(true);
   });
 
-  it("versions a plain aggregate by DEFAULT — version present without `with versioned` (M-T3.4)", async () => {
+  it("versions a plain aggregate by DEFAULT — version present without `is versioned` (M-T3.4)", async () => {
     const loom = await buildHostedModel(source(""));
     const agg = customerOf(loom);
     expect(responseRows(loom, agg).some((f) => f.name === "rowVersion")).toBe(true);
@@ -76,7 +76,7 @@ describe("versioned capability — wireShape version token", () => {
   });
 
   it("marks the aggregate as carrying the `versioned` capability", async () => {
-    const agg = customerOf(await buildLoomModel(source("with versioned")));
+    const agg = customerOf(await buildLoomModel(source("is versioned")));
     expect(agg.capabilities ?? []).toContain("versioned");
   });
 });

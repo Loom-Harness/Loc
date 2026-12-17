@@ -9,17 +9,18 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const SYS = (platform: "flutter" | "feliz", auth: string) => `
 system Helpdesk {
+  roles { admin }
   user { id: string  role: string }
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket { subject: string }
       policy { read Ticket requires true }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     api Support: SupportApi
@@ -30,7 +31,7 @@ system Helpdesk {
     }
     page Admin {
       route: "/admin"
-      ${auth ? 'requires currentUser.role == "admin"' : ""}
+      ${auth ? "requires currentUser.role == admin" : ""}
       body: Stack { Heading { "Admin", level: 1 } }
     }
   }

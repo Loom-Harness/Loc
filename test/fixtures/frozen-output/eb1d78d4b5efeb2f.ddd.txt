@@ -1,9 +1,10 @@
 
 system Storefront {
+  roles { admin }
   user { id: string  role: string  permissions: string[] }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       aggregate Product { name: string  price: money }
     }
   }
@@ -15,7 +16,7 @@ system Storefront {
     page About { route: "/about"  body: Heading { "About", level: 1 } }
     page Admin {
       route: "/admin"
-      requires currentUser.role == "admin"
+      requires currentUser.role == admin
       body: Heading { "Admin only", level: 1 }
     }
   }

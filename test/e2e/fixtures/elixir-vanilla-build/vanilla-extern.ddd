@@ -6,7 +6,7 @@
 // delegation are well-formed Elixir.
 system ExternSys {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       enum OrderStatus { Draft, Confirmed, Cancelled }
       aggregate Order {
         customerId: string
@@ -23,7 +23,7 @@ system ExternSys {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
   deployable d {

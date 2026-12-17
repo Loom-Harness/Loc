@@ -8,11 +8,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 function sys(platform: string, body: string): string {
   return `system R {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
 ${body}
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -31,7 +31,7 @@ function pick(files: Map<string, string>, re: RegExp): string {
 
 describe("money seed literals (#3535)", () => {
   const SEED = `
-      aggregate Band with crudish { code: string  minRent: money  maxRent: money? }
+      aggregate Band has crudish { code: string  minRent: money  maxRent: money? }
       seed default {
         Band { code: "A", minRent: 500.00, maxRent: -7 }
       }`;
@@ -48,7 +48,7 @@ describe("money seed literals (#3535)", () => {
 const UNION = `
       payload Repaired { notes: string  unitCost: money  extra: money? }
       payload Deferred { reason: string }
-      aggregate Ticket with crudish {
+      aggregate Ticket has crudish {
         title: string
         operation resolve(notes: string, cost: money): Repaired or Deferred {
           return Repaired { notes: notes, unitCost: cost }
@@ -73,10 +73,10 @@ describe("ui e2e money literals (#3434)", () => {
     const files = await gen(`system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Rate with crudish { label: string  hourly: money }
+      aggregate Rate has crudish { label: string  hourly: money }
     }
   }
-  ui WebApp with scaffold(subdomains: [Sales]) { }
+  ui WebApp has scaffold(subdomains: [Sales]) { }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000, serves: none

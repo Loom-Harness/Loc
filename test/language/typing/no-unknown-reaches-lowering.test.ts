@@ -32,8 +32,8 @@ const system = (ui: string, extra = "") => `system S {
   auth { enforcement: opt, oidc { issuer: env("I") clientId: env("C") } }
   subdomain D {
     permissions { read }
-    context C with scaffoldHandlers {
-      aggregate Order with crudish {
+    context C has scaffoldHandlers {
+      aggregate Order has crudish {
         code: string
         total: int
         operation close() { code := "closed" }
@@ -42,7 +42,7 @@ const system = (ui: string, extra = "") => `system S {
       ${extra}
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   ui Web {
     api Api: A
     ${ui}
@@ -159,7 +159,7 @@ describe("a principal claim with no `user { }` block", () => {
   it("a declared claim still reads clean", async () => {
     const src = `system S {
       user { id: string }
-      subdomain D { context C with scaffoldHandlers {
+      subdomain D { context C has scaffoldHandlers {
         aggregate Post { author: string }
         criterion Mine of Post = author == currentUser.id
       } }
@@ -188,7 +188,7 @@ describe("domain expressions lowering reads are typed", () => {
     const src = system(
       "",
       `valueObject Price { amount: decimal  currency: string }
-      aggregate Item with crudish { price: Price }
+      aggregate Item has crudish { price: Price }
       test "made" { let i = Item.create(price: { amount: 1.0, currency: "EUR" })  expect(i.price.currency).toBe("EUR") }`,
     );
     expect(await typeOfText(src, `{ amount: 1.0, currency: "EUR" }`)).toBe("vo:Price");

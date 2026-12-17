@@ -52,14 +52,14 @@ These cover a single language feature each.  Each one is self-contained.
 | [`actions.md`](actions.md) | Page/component `action`s — named handlers, `match await` on a remote command, single- and multi-error-variant handling. |
 | [`auth.md`](auth.md) | `user` block, `auth: required`, `currentUser`, `requires`, row-level permissions. |
 | [`payloads.md`](payloads.md) | `payload` / `command` / `query` / `response` / `error` records, the generic carrier `paged`, and discriminated unions (`A or B`, `payload Foo = A \| B`) with their tagged `type` wire. Also the numeric wire split — `money` is a fixed-scale string, `decimal` a JSON number. |
-| [`inheritance.md`](inheritance.md) | `abstract aggregate`, `extends`, `inheritanceUsing: sharedTable\|ownTable` — TPC vs TPH (both on every backend), and the polymorphic `find all <Base>` reader. |
+| [`inheritance.md`](inheritance.md) | `abstract aggregate`, `extends`, the binding's `inheritanceUsing: { Agg: sharedTable\|ownTable }` — TPC vs TPH (both on every backend), and the polymorphic `find all <Base>` reader. |
 | [`language-reference/06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md#choosing-a-callable-kind) | **Choosing a callable kind** — decision table: `operation` vs `create`/`destroy` vs `apply` vs `function` vs `domainService` vs `workflow` vs `commandHandler`/`queryHandler` vs page `action`. |
 | [`workflow.md`](workflow.md) | `workflow` blocks, transactional vs non-transactional, isolation levels, event drain semantics. |
 | [`channels.md`](channels.md) | `channel` / `channelSource` / the deployable `channels:` clause — cross-deployable eventing over redis/rabbitmq/kafka brokers, the CloudEvents envelope, outbox-relayed publishing, per-broker topology and auth. |
 | [`resources.md`](resources.md) | `storage` / `resource`, source types, the `objectStore` / `queue` / `api` kinds, the `config` map, and workflow-level resource consumption (`files.put`, `jobs.enqueue`, `rates.get`). |
 | [`extern.md`](extern.md) | `extern` operations and their per-backend handler registries. |
 | [`criterion.md`](criterion.md) | `criterion` — reusable named predicate specifications, shared across queries, validation, and permissions. |
-| [`capabilities.md`](capabilities.md) | `filter`, `stamp`, `implements` — cross-aggregate behaviours like soft-delete, audit, tenant-ownership, and optimistic concurrency (`versioned`). |
+| [`capabilities.md`](capabilities.md) | `filter`, `stamp`, the `is` header — cross-aggregate behaviours like soft-delete, audit, tenant-ownership, and optimistic concurrency (`versioned`). |
 | [`tenancy.md`](tenancy.md) | Multi-tenancy — `tenancy by user.<claim> of <Registry>`, the `tenantOwned` capability, `crossTenant`, and the explicit-stance rule. |
 | [`domain-services.md`](domain-services.md) | `domainService` — stateless cross-aggregate pure calculators, the no-infra contract, and per-backend emission. |
 | [`scaffold-macros.md`](scaffold-macros.md) | The `scaffold`, `crudish`, and `softDelete` macros — what they expand to (auditing is the `auditable` capability). |

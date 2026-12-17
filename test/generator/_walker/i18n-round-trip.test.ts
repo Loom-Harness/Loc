@@ -191,7 +191,7 @@ type MenuShape = "explicit" | "derived";
  *  for. */
 function uiBlock(t: FrontendTarget, menu: MenuShape): string {
   return `
-  ui WebApp with scaffold(aggregates: [Product, Review]) {
+  ui WebApp has scaffold(aggregates: [Product, Review]) {
     ${t.framework ? `framework: ${t.framework}` : ""}
     api Shop: ShopApi
     ${
@@ -234,7 +234,7 @@ function uiBlock(t: FrontendTarget, menu: MenuShape): string {
       SIGN_OUT_FRAMEWORKS.has(t.framework ?? "")
         ? `page Gated {
       route: "/gated"
-      requires currentUser.role == "agent"
+      requires currentUser.role == agent
       body: Text { "SlotGatedBody" }
     }`
         : ""
@@ -256,18 +256,18 @@ function uiBlock(t: FrontendTarget, menu: MenuShape): string {
 }
 
 const DOMAIN = `
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       enum Status { Active, Retired }
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         name: string
         status: Status
         price: money
         derived display: string = name
         operation retire() { status := Retired }
       }
-      aggregate Review with crudish {
+      aggregate Review has crudish {
         product: Product id
         body: string
       }
@@ -304,7 +304,7 @@ function frontendSystem(t: FrontendTarget, menu: MenuShape): string {
   const user = SIGN_OUT_FRAMEWORKS.has(t.framework ?? "")
     ? "\n  user { id: string  role: string }"
     : "";
-  return `system Shop {${user}${DOMAIN}${uiBlock(t, menu)}
+  return `system Shop { roles { agent }${user}${DOMAIN}${uiBlock(t, menu)}
     ${deployables}
   }`;
 }
@@ -877,22 +877,23 @@ const FORBIDDEN_CELLS: readonly FrontendTarget[] = [
  *  the authored text that turns the UI's i18n runtime on (empty ⇒ off). */
 const gatedSystem = (t: FrontendTarget, heading: string): string => `
 system Helpdesk {
+  roles { agent }
   user { id: string  role: string }
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket { subject: string }
       policy { read Ticket requires true }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: ${t.framework}
     api Support: SupportApi
-    page Secret { route: "/secret" requires currentUser.role == "agent" body: Stack { ${heading} Divider() } }
+    page Secret { route: "/secret" requires currentUser.role == agent body: Stack { ${heading} Divider() } }
   }
   deployable web { platform: ${t.platform} design: "${t.pack}" targets: api ui: WebApp { Support: api } port: 3001 auth: ui }
 }`;
@@ -937,7 +938,7 @@ const JS_FRONTENDS = FRONTENDS.filter((t) =>
 
 const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string => `
   system Clinic {
-    subdomain S { context C with scaffoldHandlers {
+    subdomain S { context C has scaffoldHandlers {
       aggregate Appt {
         status: string
         qty: int
@@ -946,7 +947,7 @@ const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string => `
         invariant qtyNonNegative: qty >= 0
       }
     } }
-    api A with scaffoldApi(of: S)
+    api A has scaffoldApi(of: S)
     storage db { type: postgres }
     resource st { for: C, kind: state, use: db }
     ui W {
@@ -1035,7 +1036,7 @@ const RULES = {
 const backendSystem = (platform: string): string => `
   system S {
     subdomain Sales {
-      context Cat with scaffoldHandlers {
+      context Cat has scaffoldHandlers {
         aggregate Product {
           sku: string check ${RULES.check}: sku.length > 0
           name: string
@@ -1052,7 +1053,7 @@ const backendSystem = (platform: string): string => `
         }
       }
     }
-    api CatApi with scaffoldApi(of: Sales)
+    api CatApi has scaffoldApi(of: Sales)
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
     deployable api { platform: ${platformSource(platform)} contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
@@ -1113,14 +1114,14 @@ const provSystem = (framework: string): string => `
   system ProvDemo {
     subdomain Ordering {
       context Ordering {
-        aggregate Order with crudish {
+        aggregate Order has crudish {
           reference: string
           total: int provenanced
           derived display: string = reference
         }
       }
     }
-    ui Web with scaffold(subdomains: [Ordering]) {
+    ui Web has scaffold(subdomains: [Ordering]) {
       ${SELF_HOSTED.has(framework) ? "" : `framework: ${framework}`}
       page Notes { route: "/notes" body: Text { "Some notes" } }
     }

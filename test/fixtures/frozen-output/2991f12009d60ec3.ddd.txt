@@ -1,5 +1,6 @@
 
 system Helpdesk {
+  roles { agent }
   user { id: string role: string }
   auth {
     enforcement: opt
@@ -9,16 +10,16 @@ system Helpdesk {
     claims: { role: "realm_access.roles" }
   }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish { subject: string open: bool }
-      projection TicketTotals requires currentUser.role == "agent" {
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket has crudish { subject: string open: bool }
+      projection TicketTotals requires currentUser.role == agent {
         tickets: int
         from Ticket as t
         select tickets = count
       }
     }
   }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
   ui WebApp {

@@ -27,7 +27,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
  *  the save path.  `__PLATFORM__` is swapped per backend. */
 const DURABLE = (platform: string) => `system OS {
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Order {
         code: string
         placed: bool
@@ -54,7 +54,7 @@ const DURABLE = (platform: string) => `system OS {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage db { type: postgres }
   resource st { for: Shop, kind: state, use: db }
   deployable d {
@@ -71,7 +71,7 @@ const DURABLE = (platform: string) => `system OS {
  *  dropped `recordDurable` would silently demote the durable path. */
 const BROKER = (platform: string) => `system BS {
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Order {
         code: string
         placed: bool
@@ -88,7 +88,7 @@ const BROKER = (platform: string) => `system BS {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage db { type: postgres }
   storage bus { type: rabbitmq }
   resource st { for: Shop, kind: state, use: db }
@@ -216,7 +216,7 @@ describe("outbox write atomicity — node/Hono (drizzle)", () => {
  *  append and the outbox rows must commit together. */
 const ES_DURABLE = (platform: string) => `system ES {
   subdomain D {
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       event Opened { account: Account id, owner: string }
       aggregate Account persistedAs: eventLog {
         owner: string
@@ -230,7 +230,7 @@ const ES_DURABLE = (platform: string) => `system ES {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage db { type: postgres }
   resource log { for: Accounts, kind: eventLog, use: db }
   deployable d {

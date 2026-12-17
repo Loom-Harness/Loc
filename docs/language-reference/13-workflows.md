@@ -28,7 +28,7 @@ A workflow with no id-shaped state field keeps no instance row, so a command `cr
 `workflow Name … requires <expr> { … }` guards **those two reads only**, not the commands. It runs before any instance is loaded, so it may reference `currentUser` and constants and nothing else — an instance field or repository call is `loom.workflow-gate-not-current-user`. To gate a *command*, put a `requires` in the `create` body (or on the entry header), where the instance is bound.
 
 ```ddd
-workflow fulfillment requires currentUser.role == "supervisor" {
+workflow fulfillment requires currentUser.role == supervisor {
   orderId: Order id
   attempts: int
   …
@@ -322,7 +322,7 @@ workflow Pay transactional {
     }
   }
 }
-api BankApi with scaffoldApi(of: Banking) { httpStatus PaymentDeclined -> 409 }
+api BankApi has scaffoldApi(of: Banking) { httpStatus PaymentDeclined -> 409 }
 ```
 
 The answer is the operation's `or E` translation: a success variant answers **200** with its tagged body (`{"type": "Receipt", "left": 70}`), an error variant answers its `httpStatus` (else the stdlib default) as `application/problem+json` with its fields beside the RFC 7807 members.  The OpenAPI document splits the union exactly as an operation's: 200 → `ReceiptOrPaymentDeclinedSuccess`, 409 → ProblemDetails or `PaymentDeclinedProblem`.

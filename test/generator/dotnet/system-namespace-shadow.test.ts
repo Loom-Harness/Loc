@@ -168,7 +168,7 @@ system S {
   // in RowToEvent/ToData, CS1061 in an applier's `string(...)` conversion).
   it("an event-sourced workflow with a `System` state field pins its codec + appliers", async () => {
     const files = await generateSystemFiles(`
-system S { subdomain O { context O with scaffoldHandlers {
+system S { subdomain O { context O has scaffoldHandlers {
   aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
@@ -181,7 +181,7 @@ system S { subdomain O { context O with scaffoldHandlers {
     on(pr: PaymentRegistered) by pr.order { emit PaymentRegistered { order: pr.order, amount: total } }
     apply(pr: PaymentRegistered) { total := total + pr.amount  System := System + string(pr.amount) }
   }
-} } api A with scaffoldApi(of: O) storage pg { type: postgres }
+} } api A has scaffoldApi(of: O) storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
   deployable api { platform: dotnet contexts: [O] serves: A dataSources: [oState] port: 8080 } }
 `);

@@ -4,6 +4,7 @@
 // currentUser-scoped criterion read (`scaffoldGet(of: Mine)`) reads the
 // actor into the repository predicate, and a guarded workflow binds the actor before its guard.
 system AuthSys {
+  roles { admin }
   user {
     id: string
     role: string
@@ -14,12 +15,12 @@ system AuthSys {
   subdomain Sales {
     permissions { ordersCancel }
 
-    context Orders with scaffoldHandlers, scaffoldGet(of: Mine) {
+    context Orders has scaffoldHandlers, scaffoldGet(of: Mine) {
       aggregate Order {
         customerId: string
         status: string
         operation cancel() {
-          requires currentUser.role == "admin" || currentUser.permissions.contains(permissions.ordersCancel)
+          requires currentUser.role == admin || currentUser.permissions.contains(permissions.ordersCancel)
           precondition status != "cancelled"
           status := "cancelled"
         }
@@ -34,7 +35,7 @@ system AuthSys {
 
       workflow CancelOrderRequest {
         create(order: Order id) {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           let o = Order.get(order)
           o.cancel()
         }
@@ -42,7 +43,7 @@ system AuthSys {
     }
   }
 
-  api OrdersApi with scaffoldApi(of: Sales), scaffoldGetApi(of: Mine)
+  api OrdersApi has scaffoldApi(of: Sales), scaffoldGetApi(of: Mine)
 
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

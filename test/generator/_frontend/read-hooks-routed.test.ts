@@ -97,14 +97,14 @@ describe("frontend read hooks target a served route", () => {
   const FIXTURE = (apiMacro: string): string => `
 system P {
   subdomain S {
-    context C with scaffoldHandlers, scaffoldPaged(of: MyThings) {
-      aggregate Thing with crudish { name: string  owner: string  rank: int }
+    context C has scaffoldHandlers, scaffoldPaged(of: MyThings) {
+      aggregate Thing has crudish { name: string  owner: string  rank: int }
       criterion OwnedBy(o: string) of Thing = owner == o
       retrieval MyThings(o: string) of Thing { where OwnedBy(o)  sort: [rank desc] }
     }
   }
-  api PApi with scaffoldApi(of: S)${apiMacro}
-  ui WebApp with scaffold(subdomains: [S]) { }
+  api PApi has scaffoldApi(of: S)${apiMacro}
+  ui WebApp has scaffold(subdomains: [S]) { }
   storage primary { type: postgres }
   resource s { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [s]  serves: PApi  port: 3000 }
@@ -127,7 +127,7 @@ system P {
   const READING = (apiMacro: string, webPlatform = "web"): string =>
     FIXTURE(apiMacro)
       .replace(
-        "ui WebApp with scaffold(subdomains: [S]) { }",
+        "ui WebApp has scaffold(subdomains: [S]) { }",
         `ui WebApp {
     page Mine {
       route: "/mine"

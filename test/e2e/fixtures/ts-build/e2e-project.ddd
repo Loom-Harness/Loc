@@ -15,11 +15,11 @@
 // The subject under test is the emitted PROJECT MANIFEST, not the domain.
 
 system E2EProject {
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
 
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         code:  string
         total: int
       }

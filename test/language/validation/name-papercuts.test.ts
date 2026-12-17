@@ -24,7 +24,7 @@ describe("`matches` on a non-string receiver is the user's member", () => {
   const model = (call: string) =>
     ctx(`
   enum Kind { Tow, Glass }
-  aggregate Rule with crudish {
+  aggregate Rule has crudish {
     kind: Kind
     city: string
     function matches(k: Kind, c: string): bool = kind == k && city == c
@@ -52,7 +52,7 @@ describe("a channel `key:` takes any event-field name", () => {
   it("accepts a field named like a soft keyword (`provider`)", async () => {
     const c = await codes(
       ctx(`
-  aggregate Claim with crudish { city: string }
+  aggregate Claim has crudish { city: string }
   event ProviderActivated { provider: Claim id  at: datetime }
   channel X { carries: ProviderActivated  key: provider }`),
     );
@@ -63,7 +63,7 @@ describe("a channel `key:` takes any event-field name", () => {
 describe("`transactional-no-effect` and a refused statement", () => {
   const model = (body: string) =>
     ctx(`
-  aggregate Claim with crudish { city: string  n: int  operation bump() { n := n + 1 } }
+  aggregate Claim has crudish { city: string  n: int  operation bump() { n := n + 1 } }
   criterion InCity(c: string) of Claim = this.city == c
   workflow sweep transactional {
     create(c: string) {

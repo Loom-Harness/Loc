@@ -15,7 +15,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // aggregate whose save precondition on that write is the constant `false`.
 //
 // The plan reads the constant as a fact (`refusesAlways`), with no capability
-// name check: `with appendOnly` is one spelling, a hand-written
+// name check: `is appendOnly` is one spelling, a hand-written
 // `precondition onUpdate false` is another.  The paths refused:
 //
 //   - an operation that assigns, adds to or removes from the aggregate's state

@@ -26,7 +26,7 @@ system FormSpecUi {
   user { id: string  region: string }
 
   subdomain Cover {
-    context Cover with scaffoldHandlers {
+    context Cover has scaffoldHandlers {
       enum Usage { Private, Commercial }
       enum Peril { Fire, Flood, Theft }
 
@@ -50,12 +50,12 @@ system FormSpecUi {
         waived: bool
       }
 
-      aggregate Provider with crudish {
+      aggregate Provider has crudish {
         name: string
         derived display: string = name
       }
 
-      aggregate Policy with crudish {
+      aggregate Policy has crudish {
         holder: string
         region: string?
         priority: int
@@ -119,7 +119,7 @@ system FormSpecUi {
       // `{ label: "", count: 0, amount: "0" }` and the server decides.  The
       // form opens with `countedAt` and `countedIn` pre-filled and editable,
       // and sends both as shown.
-      aggregate Tally with auditable, crudish {
+      aggregate Tally is auditable has crudish {
         label: string
         count: int
         amount: money
@@ -129,7 +129,7 @@ system FormSpecUi {
 
       // A required reference with nothing picked holds the submit: an
       // untouched create form never reaches the server.
-      aggregate Claim with crudish {
+      aggregate Claim has crudish {
         note: string
         provider: Provider id
       }
@@ -138,7 +138,7 @@ system FormSpecUi {
       // reading of `12abc` and a fee of `abc` hold the create, `42` and
       // `120.50` are what the server receives.  An optional number or amount
       // cleared in the update dialog is sent absent (P-UI-6).
-      aggregate Meter with crudish {
+      aggregate Meter has crudish {
         reading: int
         fee: money
         rate: decimal?
@@ -147,7 +147,7 @@ system FormSpecUi {
       }
 
       // A rule judges a required field's blank: `""` is a value, and too short.
-      aggregate Badge with crudish {
+      aggregate Badge has crudish {
         code: string
         invariant code.length >= 2
       }
@@ -187,9 +187,9 @@ system FormSpecUi {
       }
     }
   }
-  api CoverApi with scaffoldApi(of: Cover)
+  api CoverApi has scaffoldApi(of: Cover)
 
-  ui WebApp with scaffold(subdomains: [Cover]) {
+  ui WebApp has scaffold(subdomains: [Cover]) {
     __FRAMEWORK__
     api C: CoverApi
 

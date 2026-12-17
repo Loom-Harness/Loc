@@ -88,7 +88,7 @@ const src = (clause: string) =>
   wrap(`
     subdomain Sales {
       context Orders {
-        aggregate Order with ${clause} {
+        aggregate Order has ${clause} {
           subject: string
         }
         aggregate Customer {
@@ -107,7 +107,7 @@ function aggregate(model: Model, name: string): Aggregate {
 
 /** The first `with` call on `Order` — the node `resolveMacroArgs` takes. */
 function callOn(model: Model, host = "Order"): MacroCall {
-  const call = aggregate(model, host).withClause?.calls?.[0];
+  const call = aggregate(model, host).header?.items[0]?.call;
   if (!call) throw new Error(`no macro call on ${host}`);
   return call;
 }

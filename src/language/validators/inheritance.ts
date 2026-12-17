@@ -9,8 +9,9 @@
 // semantics yet (that is I2/I3).  These rules keep the surface honest in
 // the meantime.
 
-import type { ValidationAcceptor } from "langium";
+import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { declaredLayoutOf, declaredShapeOf } from "../binding-layout.js";
 import type { Aggregate, IdType, Model, Repository } from "../generated/ast.js";
 import {
   isAggregate,
@@ -23,11 +24,22 @@ import {
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
-/** Default inheritance layout for a participant that omits the
- *  `inheritanceUsing: …` modifier: TPH (`sharedTable`) — the simplest DSL
- *  surface and most performant default (aggregate-inheritance.md §"Decision
+/** Default inheritance layout for a participant its binding gives no
+ *  `inheritanceUsing:` entry: TPH (`sharedTable`) — the simplest DSL surface
+ *  and most performant default (aggregate-inheritance.md §"Decision
  *  guidance"). */
 const DEFAULT_LAYOUT = "sharedTable" as const;
+
+/** Where a layout diagnostic about `agg` lands: the binding's
+ *  `inheritanceUsing:` entry for it when that is written in this document, else
+ *  the aggregate's name (the entry is missing, or sits in another file). */
+function layoutSite(agg: Aggregate): { node: AstNode; property: "aggregate" | "name" } {
+  const entry = declaredLayoutOf(agg).layoutEntry;
+  if (entry && AstUtils.getDocument(entry) === AstUtils.getDocument(agg)) {
+    return { node: entry, property: "aggregate" };
+  }
+  return { node: agg, property: "name" };
+}
 
 export function checkInheritance(model: Model, accept: ValidationAcceptor): void {
   const aggregates: Aggregate[] = [];
@@ -59,20 +71,6 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
           { node: agg, property: "superType", code: "loom.extends-non-abstract" },
         );
       }
-    }
-
-    // Rule 2 — `inheritanceUsing: …` is only meaningful on a participant in
-    // an inheritance relationship (an `abstract` base or an `extends`
-    // subtype).  Flag it on a plain aggregate.
-    if (agg.inheritanceUsing && !agg.isAbstract && !agg.superType) {
-      accept(
-        "error",
-        diagMessage("loom.inheritance-modifier-misplaced", {
-          inheritanceUsing: agg.inheritanceUsing,
-          name: agg.name,
-        }),
-        { node: agg, property: "inheritanceUsing", code: "loom.inheritance-modifier-misplaced" },
-      );
     }
 
     // Rule 3 — abstract aggregates declare no lifecycle actions in v1.
@@ -140,10 +138,11 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
     // NON-relationally cannot share its base's table, so it cannot live under a
     // `sharedTable` (TPH) base.  The validator raises an error rather than
     // silently coercing, so the author writes the forced
-    // `inheritanceUsing: ownTable` explicitly.
+    // `inheritanceUsing: { <Agg>: ownTable }` entry on the binding explicitly.
     //
-    // Three shapes force it, for the same reason in three strengths:
-    //   `persistedAs: eventLog` — there is no table at all, only a stream.
+    // Two shapes force it, for the same reason in two strengths (a third, an
+    // event-sourced concrete, is stored as a stream with no row to share, so
+    // its `ownTable` is derived and never written — `layoutOfAggregate`):
     //   `shape: document`       — the whole aggregate is one opaque jsonb blob
     //                             `(id, data, version)`; a shared table's
     //                             per-concrete columns have nowhere to live.
@@ -152,20 +151,20 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
     //                             backend that implements `embedded` puts them
     //                             on the TPH owner's table (D-EMBEDDED-TPH).
     if (base?.isAbstract) {
-      const baseLayout = base.inheritanceUsing ?? DEFAULT_LAYOUT;
-      const forcesOwn =
-        agg.persistedAs === "eventLog" || agg.shape === "document" || agg.shape === "embedded";
-      if (baseLayout === "sharedTable" && forcesOwn && agg.inheritanceUsing !== "ownTable") {
-        const why =
-          agg.persistedAs === "eventLog" ? "persistedAs: eventLog" : `shape: ${agg.shape}`;
+      const baseLayout = declaredLayoutOf(base).inheritanceUsing ?? DEFAULT_LAYOUT;
+      const shape = declaredShapeOf(agg);
+      const forcesOwn = shape === "document" || shape === "embedded";
+      if (
+        baseLayout === "sharedTable" &&
+        forcesOwn &&
+        declaredLayoutOf(agg).inheritanceUsing !== "ownTable"
+      ) {
+        const why = `shape: ${shape}`;
+        const site = layoutSite(agg);
         accept(
           "error",
           diagMessage("loom.es-tph-forced-own-table", { name: agg.name, why, baseName: base.name }),
-          {
-            node: agg,
-            property: agg.inheritanceUsing ? "inheritanceUsing" : "name",
-            code: "loom.es-tph-forced-own-table",
-          },
+          { node: site.node, property: site.property, code: "loom.es-tph-forced-own-table" },
         );
       }
     }
@@ -184,14 +183,20 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
     // opt-out, not a free choice, and an ES/document/embedded concrete is never
     // a polymorphic read target — so it stays allowed.
     if (base?.isAbstract) {
-      const baseLayout = base.inheritanceUsing ?? DEFAULT_LAYOUT;
+      const baseLayout = declaredLayoutOf(base).inheritanceUsing ?? DEFAULT_LAYOUT;
+      const shape = declaredShapeOf(agg);
       const forcesOwn =
-        agg.persistedAs === "eventLog" || agg.shape === "document" || agg.shape === "embedded";
-      if (baseLayout === "sharedTable" && agg.inheritanceUsing === "ownTable" && !forcesOwn) {
+        agg.persistedAs === "eventLog" || shape === "document" || shape === "embedded";
+      if (
+        baseLayout === "sharedTable" &&
+        declaredLayoutOf(agg).inheritanceUsing === "ownTable" &&
+        !forcesOwn
+      ) {
+        const site = layoutSite(agg);
         accept(
           "error",
           diagMessage("loom.tph-own-override-unsupported", { name: agg.name, baseName: base.name }),
-          { node: agg, property: "inheritanceUsing", code: "loom.tph-own-override-unsupported" },
+          { node: site.node, property: site.property, code: "loom.tph-own-override-unsupported" },
         );
       }
     }
@@ -262,7 +267,7 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
 
   // Rule 6 — a polymorphic `Base id` reference to an abstract base.  Whether
   // the FK target is unambiguous depends on the *effective* layout of every
-  // concrete in the hierarchy (a concrete's own `inheritanceUsing` overrides
+  // concrete in the hierarchy (a concrete's own `inheritanceUsing` entry overrides
   // the base's — the per-concrete-override pattern, aggregate-inheritance.md):
   //
   //   - `ownTable` (TPC) base → no single table to key against; the FK target
@@ -281,7 +286,7 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
   for (const idType of idTypes) {
     const base = idType.target?.ref;
     if (!isAggregate(base) || !base.isAbstract) continue;
-    const baseLayout = base.inheritanceUsing ?? DEFAULT_LAYOUT;
+    const baseLayout = declaredLayoutOf(base).inheritanceUsing ?? DEFAULT_LAYOUT;
     if (baseLayout === "ownTable") {
       accept("error", diagMessage("loom.polymorphic-id-ref-unsupported", { name: base.name }), {
         node: idType,
@@ -295,7 +300,9 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
     const ownSiblings = aggregates.filter(
       (a) =>
         a.superType?.ref === base &&
-        (a.inheritanceUsing ?? base.inheritanceUsing ?? DEFAULT_LAYOUT) === "ownTable",
+        (declaredLayoutOf(a).inheritanceUsing ??
+          declaredLayoutOf(base).inheritanceUsing ??
+          DEFAULT_LAYOUT) === "ownTable",
     );
     if (ownSiblings.length > 0) {
       const names = ownSiblings.map((a) => `'${a.name}'`).join(", ");

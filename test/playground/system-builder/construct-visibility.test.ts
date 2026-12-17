@@ -56,7 +56,7 @@ const SRC = `system Shop {
       edit implies read
       admin implies [read, edit]
     }
-    context Sales {
+    context Sales is trackable {
       enum Status {
         Draft
         Sent
@@ -70,7 +70,7 @@ const SRC = `system Shop {
       aggregate Tenant {
         title: string
       }
-      aggregate Order with trackable {
+      aggregate Order is trackable {
         sku: string
         status: string
         secretNote: string mask unless currentUser.id == "root"
@@ -91,7 +91,6 @@ const SRC = `system Shop {
         stamp onCreate {
           status := "draft"
         }
-        implements trackable
         test "confirming an order" {
         }
       }
@@ -146,7 +145,6 @@ const SRC = `system Shop {
       stamp onUpdate {
         status := "touched"
       }
-      implements trackable
       test "context-level check" for Order {
       }
       workflow Fulfil {
@@ -209,7 +207,6 @@ describe("Model v2 — context-level constructs render as nodes", () => {
         "domainservice",
         "enum",
         "filter",
-        "implements",
         "payload",
         "policy",
         "projection",
@@ -299,11 +296,10 @@ describe("Model v2 — context-level constructs render as nodes", () => {
     ]);
   });
 
-  it("context-scope filter / stamp / implements / test render read-only", () => {
+  it("context-scope filter / stamp / test render read-only", () => {
     const g = ctxGraph();
     expect(byId(g, "filter:0").name).toBe("this.status");
     expect(byId(g, "stamp:0")).toMatchObject({ name: "onUpdate", summary: ["1 assignment"] });
-    expect(byId(g, "implements:trackable").name).toBe("trackable");
     expect(byId(g, "test:0")).toMatchObject({
       name: "context-level check",
       summary: ["for Order", "0 steps"],
@@ -496,13 +492,12 @@ describe("Model v2 — aggregate-level completeness", () => {
     });
   });
 
-  it("renders unique, the with-clause capabilities, filter / stamp / implements / test", () => {
+  it("renders unique, the header capabilities, filter / stamp / test", () => {
     const g = aggGraph();
     expect(byId(g, "unique:0").name).toBe("(sku)");
-    expect(byId(g, "with:0").summary).toEqual(["trackable"]);
+    expect(byId(g, "with:0").summary).toEqual(["is trackable"]);
     expect(byId(g, "filter:0").name).toBe('this.status != "void"');
     expect(byId(g, "stamp:0").name).toBe("onCreate");
-    expect(byId(g, "implements:trackable").name).toBe("trackable");
     expect(byId(g, "test:0").name).toBe("confirming an order");
   });
 
@@ -672,7 +667,7 @@ describe("Model v2 — edits on the plainly-named read-only constructs", () => {
     expect(parseRawOk(next)).toBe(true);
     // The whole declaration — and nothing but it — left the source. (Matching
     // on its own CST text rather than on the name: `capability trackable`'s
-    // name also appears in `aggregate Order with trackable {`, which must
+    // name also appears in `aggregate Order is trackable {`, which must
     // survive the splice.)
     const declText = (target as AstNode).$cstNode?.text as string;
     expect(next).not.toContain(declText);

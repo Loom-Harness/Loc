@@ -22,13 +22,13 @@
 // that leaves `title` out.
 system MergePatchUpdate {
   subdomain Work {
-    context Desk with scaffoldHandlers {
+    context Desk has scaffoldHandlers {
       enum Priority { Low, High }
       valueObject Span {
         start: int
         end: int
       }
-      aggregate Memo with crudish {
+      aggregate Memo has crudish {
         title: string
         note: string?
         pages: int
@@ -43,7 +43,7 @@ system MergePatchUpdate {
       }
     }
   }
-  api DeskApi with scaffoldApi(of: Work)
+  api DeskApi has scaffoldApi(of: Work)
   storage primary { type: postgres }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {

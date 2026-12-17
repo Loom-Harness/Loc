@@ -26,13 +26,13 @@ function system(paramType: string): string {
   return `
 system Acme {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string  status: string }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { code: string  status: string }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish { orderCode: string  status: string }
+      aggregate Shipment has crudish { orderCode: string  status: string }
       workflow fulfil {
         create(orderId: ${paramType}) {
           let o = orders.getOrderById(orderId)
@@ -41,7 +41,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
@@ -72,13 +72,13 @@ function fileSystem(): string {
   return `
 system Acme {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string  status: string  spec: File? }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { code: string  status: string  spec: File? }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish { orderCode: string  status: string }
+      aggregate Shipment has crudish { orderCode: string  status: string }
       workflow fulfil {
         create(orderId: string) {
           let o = orders.getOrderById(orderId)
@@ -87,7 +87,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   storage blobs   { type: localDisk }
   resource ordersState   { for: Orders,   kind: state, use: primary }
@@ -180,7 +180,7 @@ describe("Python typed in-system api client", () => {
   });
 
   it("exposes ONLY the operations the SERVING deployable mounts", async () => {
-    // `api OrdersApi with scaffoldApi(of: Sales)` names a SUBDOMAIN, and `ordersSvc` hosts its
+    // `api OrdersApi has scaffoldApi(of: Sales)` names a SUBDOMAIN, and `ordersSvc` hosts its
     // only context, Orders, so it mounts only the Order routes.  Emitting client functions for the Shipping operations
     // would compile clean and 404 at runtime, which is the precise failure this
     // feature exists to prevent.  Scoping is `servedContextsFor`, shared by all

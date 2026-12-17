@@ -184,7 +184,7 @@ function BuilderPaneView({ ctx }: { ctx: LayoutCtx }): JSX.Element {
   const current = pages.find((p) => p.name === pageName) ?? pages[0];
 
   // Scaffold awareness (M-T8.21, audit H6).  The raw parse above never sees a
-  // page a `ui … with scaffold(...)` synthesises, so the list is derived from
+  // page a `ui … has scaffold(...)` synthesises, so the list is derived from
   // a BUILT document — async, off the render path, and only when some `ui`
   // actually carries a macro call (the cheap pre-check), so a hand-written
   // system never pays for a build.  Keyed on the parse revision; a stale
@@ -841,10 +841,10 @@ function ScaffoldedPagesList({ pages, onUnfold }: {
         const id = p.key.replace(/\//g, "-");
         return (
           <Group key={p.key} gap={6} wrap="nowrap" data-testid={`c4builder-scaffold-row-${id}`}>
-            <Text size="xs" style={{ flex: 1, minWidth: 0, fontFamily: "monospace" }} truncate title={`${p.uiName} · with ${p.macroName}`}>
+            <Text size="xs" style={{ flex: 1, minWidth: 0, fontFamily: "monospace" }} truncate title={`${p.uiName} · has ${p.macroName}`}>
               {p.label}
             </Text>
-            <Badge size="xs" variant="light" color="gray" style={{ flexShrink: 0 }} title={`Synthesised by with ${p.macroName} on ui ${p.uiName}`}>
+            <Badge size="xs" variant="light" color="gray" style={{ flexShrink: 0 }} title={`Synthesised by has ${p.macroName} on ui ${p.uiName}`}>
               {SCAFFOLD.badge}
             </Badge>
             <Button

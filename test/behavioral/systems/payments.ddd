@@ -15,13 +15,13 @@
 system Payments {
 
   subdomain Wallet {
-    context Wallet with scaffoldHandlers {
+    context Wallet has scaffoldHandlers {
 
       enum CardNetwork { Visa, Mastercard, Amex }
 
       // Abstract base: shared fields, no table / repository / routes of its
       // own — TPH folds every subtype into one `payment_methods` table.
-      abstract aggregate PaymentMethod inheritanceUsing: sharedTable {
+      abstract aggregate PaymentMethod {
         holderName: string
         last4: string
         invariant holderName.length > 0
@@ -29,14 +29,14 @@ system Payments {
         derived display: string = holderName
       }
 
-      aggregate CreditCard extends PaymentMethod with crudish {
+      aggregate CreditCard extends PaymentMethod has crudish {
         network: CardNetwork
         expiryMonth: int
         expiryYear: int
         invariant expiryMonth >= 1 && expiryMonth <= 12
       }
 
-      aggregate BankAccount extends PaymentMethod with crudish {
+      aggregate BankAccount extends PaymentMethod has crudish {
         routingNumber: string
         invariant routingNumber.length > 0
       }
@@ -49,12 +49,12 @@ system Payments {
     }
   }
 
-  api WalletApi with scaffoldApi(of: Wallet) {
+  api WalletApi has scaffoldApi(of: Wallet) {
     route GET "/credit_cards/by_network/{network}" -> Wallet.ListCreditCardsByNetwork
   }
 
   storage primary { type: postgres }
-  resource walletState { for: Wallet, kind: state, use: primary }
+  resource walletState { for: Wallet, kind: state, use: primary, inheritanceUsing: { PaymentMethod: sharedTable } }
 
   deployable api {
     platform: __PLATFORM__

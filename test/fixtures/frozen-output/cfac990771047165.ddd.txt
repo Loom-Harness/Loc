@@ -1,7 +1,7 @@
 system Fixture {
   subdomain Fixture {
 
-  context Billing with scaffoldHandlers {
+  context Billing has scaffoldHandlers {
     aggregate Invoice {
       amount: money
       budget: money
@@ -27,7 +27,7 @@ system Fixture {
   }
 
   }
-  api FixtureApi with scaffoldApi(of: Fixture)
+  api FixtureApi has scaffoldApi(of: Fixture)
   storage pg { type: postgres }
   resource BillingState { for: Billing, kind: state, use: pg }
   deployable app {

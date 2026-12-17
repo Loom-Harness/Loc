@@ -13,7 +13,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = (extra = "") => `
   system Bank {
     subdomain Ops {
-      context Ledger with scaffoldHandlers {
+      context Ledger has scaffoldHandlers {
         event Opened { account: Account id, owner: string }
         aggregate Account persistedAs: eventLog {
           owner: string
@@ -23,7 +23,7 @@ const SRC = (extra = "") => `
         ${extra}
       }
     }
-    api BankApi with scaffoldApi(of: Ops)
+    api BankApi has scaffoldApi(of: Ops)
     storage pg { type: postgres }
     resource log { for: Ledger, kind: eventLog, use: pg }
     deployable d { platform: node, contexts: [Ledger], dataSources: [log], serves: BankApi, port: 5001 }

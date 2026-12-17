@@ -1,13 +1,13 @@
 
   system Shop {
     subdomain S {
-      context Shop with scaffoldHandlers {
-        aggregate Order shape: document, with crudish { code: string  total: int }
+      context Shop has scaffoldHandlers {
+        aggregate Order has crudish { code: string  total: int }
       }
     }
-    api ShopApi with scaffoldApi(of: S)
-    ui Web with scaffold(aggregates: [Order]) { api S: ShopApi }
+    api ShopApi has scaffoldApi(of: S)
+    ui Web has scaffold(aggregates: [Order]) { api S: ShopApi }
     storage pg { type: postgres }
-    resource st { for: Shop, kind: state, use: pg }
+    resource st { for: Shop, kind: state, use: pg, shape: { Order: document } }
     deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: ShopApi, port: 4000, ui: Web { S: api } }
   }

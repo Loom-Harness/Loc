@@ -1217,23 +1217,24 @@ describe("typescript generator", () => {
 
     const SRC_AUTH_REQUIRED = `
       system Acme {
+        roles { manager }
         user {
           id: string
           role: string
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               customerId: string
               status: string
               operation cancel() {
-                precondition currentUser.role == "manager"
+                precondition currentUser.role == manager
                 status := "cancelled"
               }
             }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi has scaffoldApi(of: Sales)
         deployable api {
           platform: node
           contexts: [Orders]
@@ -1246,13 +1247,14 @@ describe("typescript generator", () => {
 
     const SRC_NO_AUTH = `
       system Acme {
+        roles { manager admin }
         user { id: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order { customerId: string }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi has scaffoldApi(of: Sales)
         deployable api {
           platform: node
           contexts: [Orders]
@@ -1347,19 +1349,20 @@ describe("typescript generator", () => {
 
     const SRC_WORKFLOW_GUARD = `
       system Acme {
+        roles { admin }
         user {
           id: string
           role: string
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               customerId: string
               status: string
             }
             workflow archiveAll {
       create(tag: string) {
-              requires currentUser.role == "admin"
+              requires currentUser.role == admin
               let o = Order.create(customerId: "c", status: "archived")
             }
     }
@@ -1370,7 +1373,7 @@ describe("typescript generator", () => {
     }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi has scaffoldApi(of: Sales)
         storage pg { type: postgres }
         resource st { for: Orders, kind: state, use: pg }
         deployable api {
@@ -1418,14 +1421,15 @@ describe("typescript generator", () => {
       // `block` is guarded, `nudge` is not — exactly one 403 in the file.
       const src = `
         system Acme {
+          roles { admin }
           user { id: string  role: string }
           subdomain Sales {
-            context Orders with scaffoldHandlers {
+            context Orders has scaffoldHandlers {
               aggregate Order {
                 customerId: string
                 status: string
                 operation block() {
-                  requires currentUser.role == "admin"
+                  requires currentUser.role == admin
                   status := "blocked"
                 }
                 operation nudge() {
@@ -1434,7 +1438,7 @@ describe("typescript generator", () => {
               }
             }
           }
-          api SalesApi with scaffoldApi(of: Sales)
+          api SalesApi has scaffoldApi(of: Sales)
           deployable api { platform: node, contexts: [Orders], port: 3000, auth: required, serves: SalesApi }
         }
       `;
@@ -1454,22 +1458,23 @@ describe("typescript generator", () => {
 
     const SRC_REQUIRES = `
       system Acme {
+        roles { manager }
         user {
           id: string
           role: string
         }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               status: string
               operation cancel() {
-                requires currentUser.role == "manager"
+                requires currentUser.role == manager
                 status := "cancelled"
               }
             }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi has scaffoldApi(of: Sales)
         deployable api {
           platform: node
           contexts: [Orders]
@@ -1519,21 +1524,22 @@ describe("typescript generator", () => {
     // accident of which layer each happened to live in.
     const SRC_GATE_ORDER = `
       system S {
+        roles { manager }
         user { id: guid  role: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               status: string
               amount: int
               operation cancel(reason: string)
-                requires currentUser.role == "manager" && reason != "" && amount > 0
+                requires currentUser.role == manager && reason != "" && amount > 0
                 when status == "open" {
                   status := "cancelled"
                 }
             }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi has scaffoldApi(of: Sales)
         deployable api {
           platform: node
           contexts: [Orders]
@@ -1575,12 +1581,13 @@ describe("typescript generator", () => {
     // would silently lose the check if the hoist only taught the HTTP route.
     const SRC_WF_CALLS_GATED_OP = `
       system S {
+        roles { manager }
         user { id: guid  role: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               status: string
-              operation abandon(reason: string) requires currentUser.role == "manager" {
+              operation abandon(reason: string) requires currentUser.role == manager {
                 status := "cancelled"
               }
             }
@@ -1592,7 +1599,7 @@ describe("typescript generator", () => {
             }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi has scaffoldApi(of: Sales)
         storage pg { type: postgres }
         resource st { for: Orders, kind: state, use: pg }
         deployable api {

@@ -12,8 +12,8 @@
 // the handlers and routes the e2e block drives.
 system ScaffoldHandlersMergePatch {
   subdomain Work {
-    context Tracking with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tracking has scaffoldHandlers {
+      aggregate Ticket has crudish {
         title: string
         estimate: int?
         note: string?
@@ -21,7 +21,7 @@ system ScaffoldHandlersMergePatch {
       }
     }
   }
-  api TrackingApi with scaffoldApi(of: Work)
+  api TrackingApi has scaffoldApi(of: Work)
   storage primary { type: postgres }
   resource trackingState { for: Tracking, kind: state, use: primary }
   deployable d {

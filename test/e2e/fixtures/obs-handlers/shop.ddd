@@ -3,8 +3,8 @@
 // counters a derived route of the same aggregate raises.
 system Shop {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish {
         customer: string
         status: string
 
@@ -14,7 +14,7 @@ system Shop {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource salesState { for: Sales, kind: state, use: db }
   deployable shop {

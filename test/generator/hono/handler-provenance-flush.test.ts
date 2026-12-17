@@ -13,9 +13,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system Depot {
   subdomain Ops {
-    context Yard with scaffoldHandlers {
+    context Yard has scaffoldHandlers {
       error NotFound { resource: string }
-      aggregate Parcel with crudish {
+      aggregate Parcel has crudish {
         weight: int
         total: int provenanced
         operation retotal(n: int): int or NotFound {
@@ -26,7 +26,7 @@ system Depot {
       }
     }
   }
-  api YardApi with scaffoldApi(of: Ops)
+  api YardApi has scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource yardState { for: Yard, kind: state, use: primary }
   deployable d { platform: node contexts: [Yard] dataSources: [yardState] serves: YardApi port: 4000 }

@@ -151,7 +151,7 @@ export function proofModel(
   if (variant === "valueobject") {
     for (const n of names) decls.push(`      valueObject ${n} { v: string }`);
     decls.push(
-      `      aggregate Holder with crudish {\n${rich}\n${names.map((n, i) => `        f${i}: ${n}?`).join("\n")}\n      }`,
+      `      aggregate Holder has crudish {\n${rich}\n${names.map((n, i) => `        f${i}: ${n}?`).join("\n")}\n      }`,
       "     ",
     );
   } else if (variant === "event") {
@@ -163,13 +163,13 @@ export function proofModel(
       (n, i) => `        operation e${i}() { emit ${n} { holder: id, v: label } }`,
     );
     decls.push(
-      `      aggregate Holder with crudish {\n${rich}\n${ops.join("\n")}\n      }`,
+      `      aggregate Holder has crudish {\n${rich}\n${ops.join("\n")}\n      }`,
       "     ",
     );
   } else if (variant === "enum") {
     for (const n of names) decls.push(`      enum ${n} { Open, Done }`);
     decls.push(
-      `      aggregate Holder with crudish {\n${rich}\n${names.map((n, i) => `        f${i}: ${n}`).join("\n")}\n      }`,
+      `      aggregate Holder has crudish {\n${rich}\n${names.map((n, i) => `        f${i}: ${n}`).join("\n")}\n      }`,
       "     ",
     );
   } else if (variant === "part") {
@@ -179,12 +179,12 @@ export function proofModel(
       (n, i) => `        contains p${i}: ${n}[]\n        entity ${n} { v: string }`,
     );
     decls.push(
-      `      aggregate Holder with crudish {\n${rich}\n${parts.join("\n")}\n      }`,
+      `      aggregate Holder has crudish {\n${rich}\n${parts.join("\n")}\n      }`,
       "     ",
     );
   } else {
     for (const n of names) {
-      decls.push(`      aggregate ${n} with crudish {\n${rich}\n      }`);
+      decls.push(`      aggregate ${n} has crudish {\n${rich}\n      }`);
       decls.push(``);
     }
   }
@@ -195,7 +195,7 @@ export function proofModel(
   // them only to prove its context-module entries, since the admitted names
   // are proven against the plain model.
   const node = legTarget(leg) === "node" && contextModules;
-  const handlers = leg === "elixir" || node ? " with scaffoldHandlers" : "";
+  const handlers = leg === "elixir" || node ? " has scaffoldHandlers" : "";
   if (node) {
     decls.push("      domainService ZqCalc {\n        operation zero(): int { return 0 }\n      }");
   }
@@ -205,7 +205,7 @@ export function proofModel(
 ${decls.join("\n")}
     }
   }
-  api ProofApi with scaffoldApi(of: S)
+  api ProofApi has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

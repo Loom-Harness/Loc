@@ -245,7 +245,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.seed-id-needs-raw",
   "loom.seed-raw-column-invalid",
   "loom.seed-raw-non-literal-column",
-  "loom.shape-on-event-sourced",
   "loom.slot-member-access",
   "loom.slot-out-of-position",
   "loom.slot-outside-component",

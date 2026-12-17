@@ -51,15 +51,15 @@ const PLATFORMS = [
 function sys(platform: string, body: string): string {
   return `
 system Shop {
-  subdomain S { context Sales with scaffoldHandlers {
+  subdomain S { context Sales has scaffoldHandlers {
     aggregate Tag { label: string }
-    aggregate Order with crudish {
+    aggregate Order has crudish {
       code: string
       tags: Tag id[]
     }
     ${body}
   } }
-  api SalesApi with scaffoldApi(of: S)
+  api SalesApi has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d {

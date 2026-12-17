@@ -3,6 +3,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { declaredShapeOf } from "../binding-layout.js";
 import { isInferredContainment } from "../containment.js";
 import type {
   Aggregate,
@@ -652,24 +653,8 @@ function checkEventSourcedDiscipline(agg: Aggregate, accept: ValidationAcceptor)
   const isEventSourced = agg.persistedAs === "eventLog";
   const appliers = agg.members.filter(isApply);
 
-  // Rule 0 — `shape:` is INERT on an event-sourced aggregate, so it may not be
-  // spelled.  Every backend's schema emitter short-circuits on `persistedAs ===
-  // "eventLog"` BEFORE it reads `effectiveSavingShape(...)` (the Hono one at
-  // `generator/typescript/emit/schema.ts`), so the knob is read nowhere: the
-  // same source with and without `shape: document` generates byte-identical
-  // output and `ddd parse --json` reports `errors: 0, warnings: 0`.  Snapshot
-  // rehydration in a document/embedded shape is a deferred feature
-  // (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/T2-data-evolution.md) — but a deferral that ACCEPTS the
-  // syntax and silently emits the OTHER shape is a silent gap, not a deferral,
-  // which is exactly the case the sibling `loom.unique-on-event-sourced` gate
-  // below already refuses.
-  if (isEventSourced && (agg.shape === "document" || agg.shape === "embedded")) {
-    accept(
-      "error",
-      diagMessage("loom.shape-on-event-sourced", { name: agg.name, shape: agg.shape }),
-      { node: agg, property: "shape", code: "loom.shape-on-event-sourced" },
-    );
-  }
+  // (A binding layout entry naming an event-sourced aggregate is refused where
+  // the entry is written — `validators/binding-layout.ts`.)
 
   // Rule 1 — appliers require an event-sourced aggregate.
   if (!isEventSourced) {
@@ -1015,8 +1000,9 @@ function checkUnique(u: Unique, agg: Aggregate, accept: ValidationAcceptor): voi
   const props = agg.members.filter(isProperty);
   const fieldNames = new Set(props.map((p) => p.name));
 
-  if (agg.persistedAs === "eventLog" || agg.shape === "document" || agg.shape === "embedded") {
-    const how = agg.persistedAs === "eventLog" ? "event-sourced" : `${agg.shape}-shaped`;
+  const shape = declaredShapeOf(agg);
+  if (agg.persistedAs === "eventLog" || shape === "document" || shape === "embedded") {
+    const how = agg.persistedAs === "eventLog" ? "event-sourced" : `${shape}-shaped`;
     accept("error", diagMessage("loom.unique-on-event-sourced", { how, name: agg.name }), {
       node: u,
       code: "loom.unique-on-event-sourced",

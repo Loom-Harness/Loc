@@ -321,7 +321,7 @@ describe("react generator", () => {
               aggregate Thing { name: string  derived display: string = name }
             }
           }
-          ui WebApp with scaffold(subdomains: [M]) { }
+          ui WebApp has scaffold(subdomains: [M]) { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
           deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
@@ -360,12 +360,12 @@ describe("react generator", () => {
     const buildSrc = (page: string): string => `
         system Acme {
           subdomain Sales {
-            context S with scaffoldHandlers {
+            context S has scaffoldHandlers {
               aggregate Order { name: string }
             }
           }
-          api SalesApi with scaffoldApi(of: Sales)
-          ui WebApp with scaffold(subdomains: [Sales]) {
+          api SalesApi has scaffoldApi(of: Sales)
+          ui WebApp has scaffold(subdomains: [Sales]) {
             api Sales: SalesApi
             ${page}
           }
@@ -463,7 +463,7 @@ describe("react generator", () => {
               aggregate A { name: string  derived display: string = name }
             }
           }
-          ui WebApp with scaffold(subdomains: [M]) { }
+          ui WebApp has scaffold(subdomains: [M]) { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
           deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: none
@@ -701,7 +701,7 @@ describe("react generator", () => {
               aggregate A { name: string  derived display: string = name }
             }
           }
-          ui WebApp with scaffold(subdomains: [M]) { }
+          ui WebApp has scaffold(subdomains: [M]) { }
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
           deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: none
@@ -809,14 +809,14 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Auth {
-                aggregate User with crudish {
+                aggregate User has crudish {
                   email: string
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
                 }
               }
             }
-            ui WebApp with scaffold(subdomains: [M]) { }
+            ui WebApp has scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
             deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: none
@@ -837,14 +837,14 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Auth {
-                aggregate User with crudish {
+                aggregate User has crudish {
                   email: string
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
                 }
               }
             }
-            ui WebApp with scaffold(subdomains: [M]) { }
+            ui WebApp has scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
             deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: none
@@ -870,14 +870,14 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Catalog {
-                aggregate Product with crudish {
+                aggregate Product has crudish {
                   sku:  string check sku.length >= 1 && sku.length <= 32
                   derived display: string = sku
                   name: string check name.length <= 120
                 }
               }
             }
-            ui WebApp with scaffold(subdomains: [M]) { }
+            ui WebApp has scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource catalogState { for: Catalog, kind: state, use: loomDb }
             deployable api { platform: dotnet, contexts: [Catalog], dataSources: [catalogState], port: 8080, serves: none
@@ -905,14 +905,14 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Acct {
-                aggregate User with crudish {
+                aggregate User has crudish {
                   username: string
                   derived display: string = username
                   private invariant username.length >= 3
                 }
               }
             }
-            ui WebApp with scaffold(subdomains: [M]) { }
+            ui WebApp has scaffold(subdomains: [M]) { }
             storage loomDb { type: postgres }
             resource acctState { for: Acct, kind: state, use: loomDb }
             deployable api { platform: dotnet, contexts: [Acct], dataSources: [acctState], port: 8080, serves: none

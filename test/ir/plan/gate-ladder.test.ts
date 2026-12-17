@@ -14,10 +14,11 @@ import { buildLoomModel, enrichedAggregates } from "../../_helpers/ir.js";
 
 const SRC = `
 system G {
+  roles { agent }
   user { id: guid  role: string }
   subdomain S {
     context C {
-      aggregate Ticket with crudish {
+      aggregate Ticket has crudish {
         open: bool
         limit: int
         function isOpenNow(): bool = open
@@ -26,7 +27,7 @@ system G {
           open := false
         }
         operation reopen(by: int) when !open {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           requires by <= limit
           open := true
         }
@@ -35,7 +36,7 @@ system G {
         quantity: int
         create(quantity: int) { quantity := quantity }
         destroy {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           requires quantity == 0
         }
       }
@@ -43,7 +44,7 @@ system G {
         amount: int
         create(amount: int) { amount := amount }
         operation update(amount: int) {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           requires amount < 100
           amount := amount
         }

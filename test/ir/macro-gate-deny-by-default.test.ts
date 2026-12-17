@@ -5,12 +5,12 @@
 // The defect: `ddd new --template crud`'s own starter, plus the `auth {}` block
 // its own comment tells you to enable, was an UNSATISFIABLE model.  An
 // aggregate `create` / `destroy` has NO header `requires` clause — the gate is
-// a body STATEMENT — and under `with crudish` that body belongs to the macro.
+// a body STATEMENT — and under `has crudish` that body belongs to the macro.
 // So the six emitted commands could never be gated, and the only escape was
-// deleting `with crudish` and hand-writing all three members.
+// deleting `has crudish` and hand-writing all three members.
 //
 // The fix: the gate is NAMED ONCE as a function-form `policy` and handed to the
-// macro that emits the members (`with crudish(requires: CatalogManager)`).
+// macro that emits the members (`has crudish(requires: CatalogManager)`).
 // Nothing is inherited — an invisible aggregate- / context-level default gate
 // was rejected — so the rule stays visible at the call site.
 //
@@ -31,10 +31,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 /** `ddd new --template crud`'s shape with the starter's own recommended
  *  posture turned on: the `auth {}` block its comment tells you to uncomment,
  *  the `user {}` block the next error asks for, and `auth: required` on the
- *  deployable.  `gate` is the `with crudish(...)` argument list under test. */
+ *  deployable.  `gate` is the `has crudish(...)` argument list under test. */
 function starter(opts: { policy?: string; crudish: string; platform?: string }): string {
   return `
 system Demo {
+  roles { manager }
   auth {
     enforcement: denyByDefault
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
@@ -42,7 +43,7 @@ system Demo {
   user { id: string role: string permissions: string[] }
 
   subdomain Core {
-    context Projects with scaffoldHandlers {
+    context Projects has scaffoldHandlers {
       ${opts.policy ?? ""}
       aggregate Project ${opts.crudish} {
         name: string
@@ -54,7 +55,7 @@ system Demo {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
 
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   deployable api {
     platform: ${platformSource(opts.platform ?? "node")},
     contexts: [Projects],
@@ -67,7 +68,7 @@ system Demo {
 `;
 }
 
-const MANAGER = 'policy Manager(): bool = currentUser.role == "manager"';
+const MANAGER = "policy Manager(): bool = currentUser.role == manager";
 
 /** Every `loom.default-deny-ungated` message the IR validator raises. */
 async function denyErrors(source: string): Promise<string[]> {
@@ -78,8 +79,8 @@ async function denyErrors(source: string): Promise<string[]> {
 }
 
 describe("crudish(requires: <Policy>) under denyByDefault", () => {
-  it("a bare `with crudish` is still an unsatisfiable model — one error per emitted command", async () => {
-    const errs = await denyErrors(starter({ crudish: "with crudish" }));
+  it("a bare `has crudish` is still an unsatisfiable model — one error per emitted command", async () => {
+    const errs = await denyErrors(starter({ crudish: "has crudish" }));
     // update + create + destroy: the three members the macro owns.
     expect(errs.length).toBe(3);
     expect(errs.join("\n")).toContain("Project.create");
@@ -88,10 +89,10 @@ describe("crudish(requires: <Policy>) under denyByDefault", () => {
   });
 
   it("that diagnostic names the MACRO and its `requires:` parameter, not a member the author cannot edit", async () => {
-    const errs = await denyErrors(starter({ crudish: "with crudish" }));
+    const errs = await denyErrors(starter({ crudish: "has crudish" }));
     for (const msg of errs) {
-      expect(msg).toContain("with crudish(...)");
-      expect(msg).toContain("with crudish(requires: <Policy>)");
+      expect(msg).toContain("has crudish(...)");
+      expect(msg).toContain("has crudish(requires: <Policy>)");
       // The pre-fix wording sent the author to a declaration header that does
       // not exist for a macro-emitted create/destroy.
       expect(msg).not.toContain("Add a `requires <expr>`");
@@ -101,18 +102,18 @@ describe("crudish(requires: <Policy>) under denyByDefault", () => {
   it("a hand-written member keeps the plain wording — the macro branch is not blanket", async () => {
     const errs = await denyErrors(
       starter({
-        crudish: "with crudish(requires: Manager)",
+        crudish: "has crudish(requires: Manager)",
         policy: MANAGER,
       }).replace("name: string\n      }", "name: string\n        operation touch() { }\n      }"),
     );
     expect(errs.length).toBe(1);
     expect(errs[0]).toContain("Project.touch");
     expect(errs[0]).toContain("Add a `requires <expr>`");
-    expect(errs[0]).not.toContain("with crudish");
+    expect(errs[0]).not.toContain("has crudish");
   });
 
   it("the starter validates CLEAN once the gate is named and handed to the macro", async () => {
-    const source = starter({ crudish: "with crudish(requires: Manager)", policy: MANAGER });
+    const source = starter({ crudish: "has crudish(requires: Manager)", policy: MANAGER });
     const { model, errors } = await parseString(source);
     expect(errors).toEqual([]);
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
@@ -148,7 +149,7 @@ describe("the spliced gate reaches the generated routes", () => {
     it(`${c.platform}: create, update AND destroy each open with the policy check`, async () => {
       const files = await generateSystemFiles(
         starter({
-          crudish: "with crudish(requires: Manager)",
+          crudish: "has crudish(requires: Manager)",
           policy: MANAGER,
           platform: c.platform,
         }),
@@ -166,7 +167,7 @@ describe("the spliced gate reaches the generated routes", () => {
 
   it("the 403 detail names the policy — a macro-emitted gate has no CST to read the label from", async () => {
     const files = await generateSystemFiles(
-      starter({ crudish: "with crudish(requires: Manager)", policy: MANAGER }),
+      starter({ crudish: "has crudish(requires: Manager)", policy: MANAGER }),
     );
     const src = files.get("api/projects/dispatch.ts")!;
     // `<expr>` is `cstText`'s placeholder for a node that was never parsed.
@@ -179,7 +180,7 @@ describe("what `requires:` refuses", () => {
   it("a parameterised policy — the macro has no arguments to pass it", async () => {
     const { doc } = await parseString(
       starter({
-        crudish: "with crudish(requires: CanEdit)",
+        crudish: "has crudish(requires: CanEdit)",
         policy: "policy CanEdit(cap: string): bool = currentUser.permissions.contains(cap)",
       }),
       { validate: true },
@@ -191,7 +192,7 @@ describe("what `requires:` refuses", () => {
   it("a read-ladder `policy { … }` block — it has no name to call and is not a bool gate", async () => {
     const { doc } = await parseString(
       starter({
-        crudish: "with crudish(requires: Reach)",
+        crudish: "has crudish(requires: Reach)",
         policy: "policy Reach { allow local on Project }",
       }),
       { validate: true },
@@ -204,6 +205,7 @@ describe("what `requires:` refuses", () => {
 describe("softDelete(requires: <Policy>) — the same shape, the same fix", () => {
   const softDeleteStarter = (withClause: string) => `
 system Demo {
+  roles { manager }
   auth {
     enforcement: denyByDefault
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
@@ -211,7 +213,7 @@ system Demo {
   user { id: string role: string }
 
   subdomain Core {
-    context Projects with scaffoldHandlers {
+    context Projects has scaffoldHandlers {
       ${MANAGER}
       aggregate Project ${withClause} {
         name: string
@@ -223,7 +225,7 @@ system Demo {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
 
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   deployable api {
     platform: node, contexts: [Projects], dataSources: [appState],
     auth: required, port: 3000
@@ -233,13 +235,13 @@ system Demo {
 `;
 
   it("ungated, its two operations are the same unsatisfiable model", async () => {
-    const errs = await denyErrors(softDeleteStarter("with softDeletable, softDelete"));
+    const errs = await denyErrors(softDeleteStarter("is softDeletable, has softDelete"));
     expect(errs.length).toBe(2);
-    expect(errs.join("\n")).toContain("with softDelete(requires: <Policy>)");
+    expect(errs.join("\n")).toContain("has softDelete(requires: <Policy>)");
   });
 
   it("gated, both `softDelete()` and `restore()` carry the policy check", async () => {
-    const source = softDeleteStarter("with softDeletable, softDelete(requires: Manager)");
+    const source = softDeleteStarter("is softDeletable, has softDelete(requires: Manager)");
     expect(await denyErrors(source)).toEqual([]);
     const files = await generateSystemFiles(source);
     const src = files.get("api/projects/dispatch.ts")!;
@@ -251,6 +253,7 @@ system Demo {
   it("softDeleteByDefault forwards the gate to every aggregate in the context", async () => {
     const errs = await denyErrors(`
 system Demo {
+  roles { manager }
   auth {
     enforcement: denyByDefault
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") }
@@ -258,7 +261,7 @@ system Demo {
   user { id: string role: string }
 
   subdomain Core {
-    context Projects with scaffoldHandlers, softDeleteByDefault(requires: Manager) {
+    context Projects has scaffoldHandlers, softDeleteByDefault(requires: Manager) {
       ${MANAGER}
       aggregate Project { name: string }
       aggregate Note { text: string }
@@ -270,7 +273,7 @@ system Demo {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
 
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   deployable api {
     platform: node, contexts: [Projects], dataSources: [appState],
     auth: required, port: 3000

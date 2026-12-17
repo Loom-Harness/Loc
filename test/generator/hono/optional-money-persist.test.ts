@@ -9,15 +9,15 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/generated-code-ddd-review-2026-07.md).
 const FIXTURE = `system Shop {
   subdomain Sales {
-    context Billing with scaffoldHandlers {
-      aggregate Invoice with crudish {
+    context Billing has scaffoldHandlers {
+      aggregate Invoice has crudish {
         number: string
         cost: money?
         discount: decimal?
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource billingState { for: Billing, kind: state, use: pg }
   deployable api {

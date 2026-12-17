@@ -17,8 +17,8 @@ function src(platform: string, type: "smtp" | "ses" | "sendgrid"): string {
   return `
 system Sys {
   subdomain D {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish { customerEmail: string }
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish { customerEmail: string }
       workflow notify {
         create(customerEmail: string) {
           mail.send(customerEmail, "Order received", "Thanks for your order.")
@@ -26,7 +26,7 @@ system Sys {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   storage mailServer { type: ${type}, config: { from: "no-reply@acme.test" } }
   resource salesState { for: Sales, kind: state, use: pg }

@@ -21,8 +21,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Acme {
   subdomain Sales {
-    context S with scaffoldHandlers, scaffoldPaged(of: OrdersByQty) {
-      aggregate Order with crudish {
+    context S has scaffoldHandlers, scaffoldPaged(of: OrdersByQty) {
+      aggregate Order has crudish {
         placedAt: datetime
         qty: int
         note: string
@@ -40,7 +40,7 @@ system Acme {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales), scaffoldPagedApi(of: OrdersByQty)
+  api SalesApi has scaffoldApi(of: Sales), scaffoldPagedApi(of: OrdersByQty)
   storage primarySql { type: postgres }
   resource sState { for: S, kind: state, use: primarySql }
   deployable api {

@@ -22,6 +22,7 @@ import {
   schemaFromModule,
 } from "../../src/system/migrations-builder.js";
 import { canonicalSnapshot, memorySnapshotStore } from "../../src/system/snapshot.js";
+import { snake } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -62,6 +63,12 @@ async function loadShop() {
   const module = sys.subdomains[0]!;
   return { loom, sys, module };
 }
+
+/** `schemaFromModule` with the schema a state binding without `schema:` gives its
+ *  context (`snake(<context>)`) — what `buildMigrations` stamps on a bound
+ *  context's tables, so a baseline built here matches the next generation. */
+const schemaOfBound = (module: Parameters<typeof schemaFromModule>[0]): SchemaSnapshot =>
+  schemaFromModule(module, undefined, (_agg, ctx) => snake(ctx.name));
 
 describe("schemaFromModule", () => {
   it("emits one table per aggregate plus one per part, sorted by name", async () => {
@@ -952,7 +959,7 @@ migration "rename-qty" { Order.qty -> quantity }
 system Reg {
   subdomain Registry {
     context Parties {
-      abstract aggregate Party inheritanceUsing: sharedTable {
+      abstract aggregate Party {
         name: string
       }
       aggregate Customer extends Party {
@@ -962,6 +969,8 @@ system Reg {
   }
   deployable api { platform: node, contexts: [Parties], port: 3000, serves: none
 }
+  storage pg { type: postgres }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 }
 migration "rename-credit" { Customer.creditLimit -> creditCap }
 `;
@@ -1063,7 +1072,7 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
 
   // A context body with an event-sourced (`_events`) and a correlation-state
   // (`tallies`) saga workflow; `BIND` sets the state resource (or nothing).
-  const src = (bind: string) => `system S { subdomain M { context Ord with scaffoldHandlers {
+  const src = (bind: string) => `system S { subdomain M { context Ord has scaffoldHandlers {
   aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
@@ -1078,7 +1087,7 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
     seen: int
     create(p: OrderPlaced) by p.order { }
   }
-} } api A with scaffoldApi(of: M) storage pg { type: postgres }
+} } api A has scaffoldApi(of: M) storage pg { type: postgres }
   ${bind}
   deployable api { platform: node contexts: [Ord] serves: A ${bind ? "dataSources: [ordState] " : ""}port: 3000 } }`;
 
@@ -1122,7 +1131,7 @@ describe("migrationsOwner enrichment", () => {
   it("D-STORAGE-SPLIT: migrationsOwner picks the first needsDb deployable hosting the subdomain's contexts", async () => {
     const loom = await buildLoomModel(`
 system S {
-  subdomain M { context C with scaffoldHandlers { aggregate X { n: int } } }
+  subdomain M { context C has scaffoldHandlers { aggregate X { n: int } } }
   storage pg { type: postgres }
   deployable first { platform: node, contexts: [C], port: 3000, serves: none
 }
@@ -1161,7 +1170,7 @@ const DOC_SOURCE = `
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Cart shape: document {
+      aggregate Cart {
         customer: Customer id
         total: int
         contains lines: CartLine[]
@@ -1172,6 +1181,8 @@ system Shop {
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { Cart: document } }
 }
 `;
 
@@ -1209,7 +1220,7 @@ describe("schemaFromModule — embedded shape", () => {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Cart shape: embedded {
+      aggregate Cart {
         customer: Customer id
         total: int
         contains lines: CartLine[]
@@ -1220,6 +1231,8 @@ system Shop {
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { Cart: embedded } }
 }
 `;
 
@@ -1244,17 +1257,17 @@ system Shop {
   });
 });
 
-describe("buildMigrations — per-projection binding override", () => {
-  it("honours a `resource shape: document` even when the aggregate header is shape: relational", async () => {
+describe("buildMigrations — binding layout", () => {
+  it("honours a `resource shape: { Cart: document }` entry for an aggregate with no other layout", async () => {
     const loom = await buildLoomModel(`
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Cart shape: relational { total: int }
+      aggregate Cart { total: int }
     }
   }
   storage pg { type: postgres }
-  resource cartsState { for: Orders, kind: state, use: pg, shape: document }
+  resource cartsState { for: Orders, kind: state, use: pg,  shape: { Cart: document } }
   deployable api { platform: dotnet, contexts: [Orders], dataSources: [cartsState], port: 5000, serves: none
 }
 }
@@ -1263,7 +1276,7 @@ system Shop {
     const migs = contextDeltas(sys, chainStore(sys));
     const sales = migs.find((mi) => mi.module === "Orders")!;
     const carts = sales.next.tables.find((t) => t.name === "carts")!;
-    // Binding override wins → document shape despite shape: relational header.
+    // The binding's entry makes it a document; no other declaration carries a layout.
     expect(carts.columns.map((c) => c.name)).toEqual(["id", "data", "row_version"]);
   });
 });
@@ -2099,13 +2112,15 @@ describe("buildMigrations — TPH discriminator fix-up (M-T2.1 c / M-T2.3)", () 
 system Fleet {
   subdomain Registry {
     context Reg {
-      abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+      abstract aggregate Party { name: string }
       aggregate Customer extends Party { creditLimit: decimal }
       aggregate Sponsor extends Party { rating: int }
     }
   }
   deployable api { platform: node, contexts: [Reg], port: 3000, serves: none
 }
+  storage pg { type: postgres }
+  resource regState { for: Reg, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 }
 migration "vendor-to-sponsor" { Vendor -> Sponsor }
 `;
@@ -2114,13 +2129,16 @@ migration "vendor-to-sponsor" { Vendor -> Sponsor }
     const loom = await buildLoomModel(TPH_SRC);
     const sys = loom.systems[0]!;
     const baseline: SchemaSnapshot = {
-      ...schemaFromModule(sys.subdomains[0]!),
+      ...schemaOfBound(sys.subdomains[0]!),
     };
     const gen1 = contextDeltas(sys, chainStore(sys, { Registry: baseline }), {
       tableRenameIntents: loom.tableRenameIntents,
     })[0]!;
     expect(gen1.steps).toEqual([
-      { op: "sqlExec", sql: `UPDATE "parties" SET "kind" = 'Sponsor' WHERE "kind" = 'Vendor'` },
+      {
+        op: "sqlExec",
+        sql: `UPDATE "reg"."parties" SET "kind" = 'Sponsor' WHERE "kind" = 'Vendor'`,
+      },
     ]);
     expect(gen1.next.appliedDataMigrations).toEqual(["vendor-to-sponsor#tph:Vendor->Sponsor"]);
     // Exactly once: the next generation is a no-op.
@@ -2138,7 +2156,7 @@ describe("buildMigrations — shape-coverage rename cascade (M-T2.1 c)", () => {
   const buildRename = async (src: (name: string) => string, from: string, to: string) => {
     const oldLoom = await buildLoomModel(src(from));
     const baseline: SchemaSnapshot = {
-      ...schemaFromModule(oldLoom.systems[0]!.subdomains[0]!),
+      ...schemaOfBound(oldLoom.systems[0]!.subdomains[0]!),
     };
     const newLoom = await buildLoomModel(`${src(to)}\nmigration "reshape" { ${from} -> ${to} }`);
     const module = newLoom.systems[0]!.subdomains[0]!.name;
@@ -2164,13 +2182,15 @@ describe("buildMigrations — shape-coverage rename cascade (M-T2.1 c)", () => {
 system Fleet {
   subdomain Reg {
     context Reg {
-      abstract aggregate Vehicle inheritanceUsing: ownTable { name: string }
+      abstract aggregate Vehicle { name: string }
       aggregate ${name} extends Vehicle { doors: int }
       aggregate Truck extends Vehicle { axles: int }
     }
   }
   deployable api { platform: node, contexts: [Reg], port: 3000, serves: none
 }
+  storage pg { type: postgres }
+  resource regState { for: Reg, kind: state, use: pg, inheritanceUsing: { Vehicle: ownTable } }
 }`;
     const mig = await buildRename(TPC, "Car", "Sedan");
     expect(
@@ -2187,10 +2207,12 @@ system Fleet {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate ${name} shape: document { customer: Customer id  total: int }
+      aggregate ${name} { customer: Customer id  total: int }
       aggregate Customer { name: string }
     }
   }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { ${name}: document } }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }`;
@@ -2207,7 +2229,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate ${name} shape: embedded {
+      aggregate ${name} {
         customer: Customer id
         total: int
         contains lines: Line[]
@@ -2216,6 +2238,8 @@ system Shop {
       aggregate Customer { name: string }
     }
   }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { ${name}: embedded } }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }`;
@@ -2256,7 +2280,7 @@ system Tally {
 }`;
     const oldLoom = await buildLoomModel(ES("Counter"));
     const baseline: SchemaSnapshot = {
-      ...schemaFromModule(oldLoom.systems[0]!.subdomains[0]!),
+      ...schemaOfBound(oldLoom.systems[0]!.subdomains[0]!),
     };
     const newLoom = await buildLoomModel(
       `${ES("Tally")}\nmigration "rename-tally" { Counter -> Tally }`,
@@ -2295,19 +2319,21 @@ describe("buildMigrations — reshape detection (M-T2.4)", () => {
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Cart shape: ${shape} {
+      aggregate Cart {
         customer: Customer id
         total: int
       }
       aggregate Customer { name: string }
     }
   }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { Cart: ${shape} } }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
 }`;
 
   const baselineFor = async (shape: string): Promise<SchemaSnapshot> => {
     const loom = await buildLoomModel(SHAPED(shape));
-    return schemaFromModule(loom.systems[0]!.subdomains[0]!);
+    return schemaOfBound(loom.systems[0]!.subdomains[0]!);
   };
   const docSys = async () => (await buildLoomModel(SHAPED("document"))).systems[0]!;
 
@@ -2388,16 +2414,18 @@ system Shop {
 system Fleet {
   subdomain Registry {
     context Reg {
-      abstract aggregate Party inheritanceUsing: ${layout} { name: string }
+      abstract aggregate Party { name: string }
       aggregate Customer extends Party { creditLimit: decimal }
       aggregate Sponsor extends Party { rating: int }
     }
   }
+  storage pg { type: postgres }
+  resource regState { for: Reg, kind: state, use: pg, inheritanceUsing: { Party: ${layout} } }
   deployable api { platform: node, contexts: [Reg], port: 3000, serves: none }
 }`;
     const tph = await buildLoomModel(HIER("sharedTable"));
     const baseline: SchemaSnapshot = {
-      ...schemaFromModule(tph.systems[0]!.subdomains[0]!),
+      ...schemaOfBound(tph.systems[0]!.subdomains[0]!),
     };
     const tpc = (await buildLoomModel(HIER("ownTable"))).systems[0]!;
     expect(() => contextDeltas(tpc, chainStore(tpc, { Registry: baseline }))).toThrow(
@@ -2429,7 +2457,7 @@ system Shop {
   subdomain Sales {
     context Orders {
       valueObject Line { sku: string  qty: int }
-      aggregate Cart shape: ${shape} {
+      aggregate Cart {
         owner: string
         lines: Line[]
         contains items: Item[]
@@ -2438,12 +2466,14 @@ system Shop {
       ${extra}
     }
   }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { Cart: ${shape} } }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
 }`;
   const ORDER = "aggregate Order { cart: Cart id }\n     ";
 
   it("backs up the owned child tables too (parts + value collections) — none is dropped", async () => {
-    const baseline = schemaFromModule(
+    const baseline = schemaOfBound(
       (await buildLoomModel(WITH_CHILDREN("relational"))).systems[0]!.subdomains[0]!,
     );
     const sys = (await buildLoomModel(WITH_CHILDREN("document"))).systems[0]!;
@@ -2464,7 +2494,8 @@ system Shop {
     for (const t of ["carts", "cart_lines", "items"]) {
       expect(
         out.steps.some(
-          (s) => s.op === "sqlComment" && s.comment.includes(`copy data from ${t}__pre_reshape`),
+          (s) =>
+            s.op === "sqlComment" && s.comment.includes(`copy data from orders.${t}__pre_reshape`),
         ),
       ).toBe(true);
     }
@@ -2475,7 +2506,7 @@ system Shop {
   });
 
   it("the gate's listing names every owned child table it moves aside", async () => {
-    const baseline = schemaFromModule(
+    const baseline = schemaOfBound(
       (await buildLoomModel(WITH_CHILDREN("relational"))).systems[0]!.subdomains[0]!,
     );
     const sys = (await buildLoomModel(WITH_CHILDREN("document"))).systems[0]!;
@@ -2487,13 +2518,13 @@ system Shop {
     }
     expect(err).toBeInstanceOf(MigrationShapeChangeError);
     expect(err!.reshapes).toEqual([
-      "carts: saving shape relational → document (owned child table(s) cart_lines, items backed up too)",
+      "orders.carts: saving shape relational → document (owned child table(s) orders.cart_lines, orders.items backed up too)",
     ]);
     expect(err!.message).toContain("every owned child table the new shape drops");
   });
 
   it("the next generation's cleanup drops the child backups before the root backup", async () => {
-    const baseline = schemaFromModule(
+    const baseline = schemaOfBound(
       (await buildLoomModel(WITH_CHILDREN("relational"))).systems[0]!.subdomains[0]!,
     );
     const sys = (await buildLoomModel(WITH_CHILDREN("document"))).systems[0]!;
@@ -2518,7 +2549,7 @@ system Shop {
   it("another aggregate dropped in the same generation is not swept into the backup", async () => {
     // `Order.cart: Cart id` is a `restrict` FK — a reference, not ownership —
     // so removing Order while Cart reshapes stays an ordinary dropTable.
-    const baseline = schemaFromModule(
+    const baseline = schemaOfBound(
       (await buildLoomModel(WITH_CHILDREN("relational", ORDER))).systems[0]!.subdomains[0]!,
     );
     const sys = (await buildLoomModel(WITH_CHILDREN("document"))).systems[0]!;

@@ -5,7 +5,7 @@
 // aggregation argument to be a member access rooted at `this`.  A PARSED
 // `sum(o.total)` lowers to exactly that — but a MACRO-BUILT one does not, so
 // the gate rejected `scaffoldDashboard`'s own emitted projection and EVERY
-// `with scaffoldDashboard` context stopped generating (`ddd generate system`
+// `has scaffoldDashboard` context stopped generating (`ddd generate system`
 // exited non-zero).  The macro's output was fine all along; the emitters
 // render it correctly — verified against the pre-gate commit, which emitted
 // `sum(schema.orders.total)`.
@@ -28,11 +28,11 @@ import { parseString } from "../_helpers/parse.js";
 
 const SRC = `system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldDashboard {
+    context Orders has scaffoldHandlers, scaffoldDashboard {
       aggregate Order { code: string  total: money  lineCount: int }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
   deployable api { platform: node contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }

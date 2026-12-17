@@ -2,8 +2,7 @@
 // backend — the sales-shaped cell of the LOOM_PYTHON_BUILD corpus.
 system PySales {
   subdomain Sales {
-    context Sales with scaffoldHandlers, scaffoldGet(of: ByStatus), scaffoldGet(of: CheaperThan),
-                       scaffoldGet(of: WatchedBy), scaffoldGet(of: ByName) {
+    context Sales has scaffoldHandlers, scaffoldGet(of: ByStatus), scaffoldGet(of: CheaperThan), scaffoldGet(of: WatchedBy), scaffoldGet(of: ByName) {
       enum OrderStatus { Draft, Confirmed, Shipped }
 
       error NotFound { resource: string }
@@ -111,8 +110,7 @@ system PySales {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales), scaffoldGetApi(of: ByStatus), scaffoldGetApi(of: CheaperThan),
-                    scaffoldGetApi(of: WatchedBy), scaffoldGetApi(of: ByName)
+  api SalesApi has scaffoldApi(of: Sales), scaffoldGetApi(of: ByStatus), scaffoldGetApi(of: CheaperThan), scaffoldGetApi(of: WatchedBy), scaffoldGetApi(of: ByName)
 
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }

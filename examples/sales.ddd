@@ -1,6 +1,6 @@
 // Sales bounded context — exercises every grammar construct.
 subdomain Sales {
-context Sales with scaffoldHandlers {
+context Sales has scaffoldHandlers {
 
   enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
@@ -15,7 +15,7 @@ context Sales with scaffoldHandlers {
     quantity: int
   }
 
-  aggregate Customer with crudish {
+  aggregate Customer has crudish {
     name: string check nameIsRequired: name.trim().length > 0
     email: string
     verified: bool
@@ -23,7 +23,7 @@ context Sales with scaffoldHandlers {
     operation verify() { verified := true }
   }
 
-  aggregate Product with crudish {
+  aggregate Product has crudish {
     sku: string check skuIsRequired: sku.trim().length > 0
     price: Money
     invariant priceCannotBeNegative: price.amount >= money("0")
@@ -33,7 +33,7 @@ context Sales with scaffoldHandlers {
     }
   }
 
-  aggregate Order with crudish {
+  aggregate Order has crudish {
     customerId: Customer id
     status: OrderStatus
     placedAt: datetime
@@ -143,6 +143,6 @@ context Sales with scaffoldHandlers {
 system Sales {
   storage db { type: postgres }
   resource salesState { for: Sales, kind: state, use: db, index: [Customer.name, Order.status] }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   deployable sales { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi }
 }

@@ -13,14 +13,14 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = (policyDecl: string) => `
   system R {
     subdomain S {
-      context C with scaffoldHandlers {
+      context C has scaffoldHandlers {
         ${policyDecl}
-        aggregate AutoPolicy extends Policy with crudish { plate: string }
-        aggregate Claim with crudish { policy: Policy id  amount: int }
+        aggregate AutoPolicy extends Policy has crudish { plate: string }
+        aggregate Claim has crudish { policy: Policy id  amount: int }
       }
     }
-    api A with scaffoldApi(of: S)
-    ui W with scaffold(subdomains: [S]) { api S: A }
+    api A has scaffoldApi(of: S)
+    ui W has scaffold(subdomains: [S]) { api S: A }
   }
 `;
 
@@ -33,9 +33,7 @@ async function expanded(src: string): Promise<string> {
 describe("scaffold cell for a `<Base> id`", () => {
   it("renders an abstract base's id as text, not a dead link", async () => {
     const out = await expanded(
-      SRC(
-        "abstract aggregate Policy inheritanceUsing: sharedTable { policyNo: string  derived display: string = policyNo }",
-      ),
+      SRC("abstract aggregate Policy { policyNo: string  derived display: string = policyNo }"),
     );
     expect(out).not.toMatch(/IdLink\([^)]*of: Policy\)/);
   });
@@ -43,7 +41,7 @@ describe("scaffold cell for a `<Base> id`", () => {
   it("keeps the link for a concrete aggregate's id", async () => {
     const out = await expanded(
       SRC("aggregate Policy { policyNo: string  derived display: string = policyNo }")
-        .replace("aggregate AutoPolicy extends Policy with crudish { plate: string }", "")
+        .replace("aggregate AutoPolicy extends Policy has crudish { plate: string }", "")
         .replace("", ""),
     );
     expect(out).toMatch(/IdLink\([^)]*of: Policy\)/);

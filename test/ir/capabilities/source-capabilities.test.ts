@@ -102,7 +102,7 @@ describe("source-level capabilities (hand-written, no macro)", () => {
     const capIR = await buildHostedModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Order with softDeletable {
+          aggregate Order is softDeletable {
             subject: string
           }
         }}
@@ -191,10 +191,10 @@ describe("context-level filter propagation", () => {
 });
 
 describe("macro-call composition: `*ByDefault` context macros", () => {
-  it("`with softDeleteByDefault` fans state + filter + ops across every aggregate", async () => {
+  it("`has softDeleteByDefault` fans state + filter + ops across every aggregate", async () => {
     const ir = await buildHostedModel(`
       system Demo {
-        subdomain M { context C with softDeleteByDefault {
+        subdomain M { context C has softDeleteByDefault {
           aggregate Order { subject: string }
           aggregate Customer { name: string }
         }}
@@ -214,10 +214,10 @@ describe("macro-call composition: `*ByDefault` context macros", () => {
     }
   });
 
-  it("`softDeleteByDefault` matches explicit `with softDeletable, softDelete` per aggregate", async () => {
+  it("`softDeleteByDefault` matches explicit `is softDeletable, has softDelete` per aggregate", async () => {
     const byDefault = await buildHostedModel(`
       system Demo {
-        subdomain M { context C with softDeleteByDefault {
+        subdomain M { context C has softDeleteByDefault {
           aggregate Order { subject: string }
         }}
       }
@@ -225,7 +225,7 @@ describe("macro-call composition: `*ByDefault` context macros", () => {
     const explicit = await buildHostedModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Order with softDeletable, softDelete { subject: string }
+          aggregate Order is softDeletable has softDelete { subject: string }
         }}
       }
     `);
@@ -240,13 +240,13 @@ describe("macro-call composition: `*ByDefault` context macros", () => {
     );
   });
 
-  it("context-level `with auditable` fans the capability (fields + stamps) to every aggregate", async () => {
+  it("context-level `is auditable` fans the capability (fields + stamps) to every aggregate", async () => {
     // Typed-capabilities Phase 3: the built-in `auditable` capability applied at
     // context scope replaces the former `auditedByDefault` macro.
     const ir = await buildHostedModel(`
       system Demo {
         user { id: string  role: string }
-        subdomain M { context C with auditable {
+        subdomain M { context C is auditable {
           aggregate Order { subject: string }
           aggregate Customer { name: string }
         }}

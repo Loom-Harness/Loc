@@ -270,9 +270,9 @@ system Sys {
 });
 
 // ---------------------------------------------------------------------------
-// isDocumentShaped — per-projection saving-shape resolution
-// (D-DOCUMENT-AXIS §8 Q4).  Binding `shape:` wins; aggregate header
-// `shape: …` is the default; absent everywhere ⇒ relational (false).
+// isDocumentShaped — per-aggregate saving-shape resolution
+// (D-DOCUMENT-AXIS, D-BINDING-LAYOUT).  The state binding's `shape: { Agg: … }`
+// entry decides; an aggregate it does not name is relational (false).
 // ---------------------------------------------------------------------------
 
 describe("isDocumentShaped", () => {
@@ -298,12 +298,12 @@ system Sys {
     expect(isDocumentShaped(a, resolveDataSourceConfig(a, ctx, sys))).toBe(false);
   });
 
-  it("honours the aggregate header `shape: document` with no binding override", async () => {
+  it("is a document when the state binding names the aggregate `document`", async () => {
     const { sys, ctx } = await build(`
 system Sys {
-  subdomain M { context C { aggregate A shape: document { x: int } } }
+  subdomain M { context C { aggregate A { x: int } } }
   storage pg { type: postgres }
-  resource cState { for: C, kind: state, use: pg }
+  resource cState { for: C, kind: state, use: pg, shape: { A: document } }
   deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
 }
 }`);
@@ -311,42 +311,42 @@ system Sys {
     expect(isDocumentShaped(a, resolveDataSourceConfig(a, ctx, sys))).toBe(true);
   });
 
-  it("honours the aggregate header even with no resource binding at all", async () => {
+  it("is a document through a binding no deployable lists", async () => {
     const { sys, ctx } = await build(`
 system Sys {
-  subdomain M { context C { aggregate A shape: document { x: int } } }
+  subdomain M { context C { aggregate A { x: int } } }
   storage pg { type: postgres }
   deployable api { platform: dotnet, contexts: [C], port: 5000, serves: none
 }
-}`);
-    const a = agg(ctx, "A");
-    // resolveDataSourceConfig returns undefined (no binding) — header decides.
-    expect(isDocumentShaped(a, resolveDataSourceConfig(a, ctx, sys))).toBe(true);
-  });
-
-  it("lets the per-projection binding `shape: document` override a shape: relational header", async () => {
-    const { sys, ctx } = await build(`
-system Sys {
-  subdomain M { context C { aggregate A shape: relational { x: int } } }
-  storage pg { type: postgres }
-  resource cState { for: C, kind: state, use: pg, shape: document }
-  deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
-}
+  resource cState { for: C, kind: state, use: pg, shape: { A: document } }
 }`);
     const a = agg(ctx, "A");
     expect(isDocumentShaped(a, resolveDataSourceConfig(a, ctx, sys))).toBe(true);
   });
 
-  it("lets the binding `shape: relational` override a shape: document header", async () => {
+  it("is relational when the binding's entry says `relational`", async () => {
     const { sys, ctx } = await build(`
 system Sys {
-  subdomain M { context C { aggregate A shape: document { x: int } } }
+  subdomain M { context C { aggregate A { x: int } } }
   storage pg { type: postgres }
-  resource cState { for: C, kind: state, use: pg, shape: relational }
+  resource cState { for: C, kind: state, use: pg, shape: { A: relational } }
   deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
 }
 }`);
     const a = agg(ctx, "A");
     expect(isDocumentShaped(a, resolveDataSourceConfig(a, ctx, sys))).toBe(false);
+  });
+
+  it("leaves an aggregate the map does not name relational", async () => {
+    const { sys, ctx } = await build(`
+system Sys {
+  subdomain M { context C { aggregate A { x: int }  aggregate B { y: int } } }
+  storage pg { type: postgres }
+  resource cState { for: C, kind: state, use: pg, shape: { A: document } }
+  deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+}
+}`);
+    const b = agg(ctx, "B");
+    expect(isDocumentShaped(b, resolveDataSourceConfig(b, ctx, sys))).toBe(false);
   });
 });

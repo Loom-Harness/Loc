@@ -19,7 +19,7 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SYSTEM = `
 system PS {
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       valueObject Coordinates {
         lat: decimal
         lon: decimal
@@ -32,13 +32,13 @@ system PS {
         note: string?
         invariant title.length > 0
       }
-      aggregate Ad with crudish {
+      aggregate Ad has crudish {
         code: string
         listing: Listing
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }

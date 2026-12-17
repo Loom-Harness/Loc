@@ -20,9 +20,10 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 const SRC = `system Shop {
+  roles { admin }
   user { id: string role: string }
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order {
         code: string
@@ -41,7 +42,7 @@ const SRC = `system Shop {
         group by o.status
         select status = o.status, orders = count(), revenue = sum(o.total)
       }
-      projection GatedByStatus requires currentUser.role == "admin" {
+      projection GatedByStatus requires currentUser.role == admin {
         status: OrderStatus
         orders: int
         from Order as o
@@ -50,7 +51,7 @@ const SRC = `system Shop {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable api { platform: java contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }

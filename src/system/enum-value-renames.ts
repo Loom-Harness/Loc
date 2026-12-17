@@ -33,7 +33,7 @@ import { snake } from "../util/naming.js";
 //   * JSON storage — a document-shaped aggregate's `data`, an embedded
 //     containment, a value object collapsed to one column, and the payloads of
 //     an event-sourced stream.  Their shape is a backend's serialisation, and
-//     an event log is immutable history the stream is folded from; a rename
+//     an event log is immutable history the stream, folded from; a rename
 //     whose enum reaches one is announced (`loom.migration-enum-value-unmigrated`)
 //     naming each place, so the author remaps or upcasts it deliberately.
 // ---------------------------------------------------------------------------

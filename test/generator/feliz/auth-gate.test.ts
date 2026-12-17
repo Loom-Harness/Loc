@@ -11,10 +11,12 @@ import { parseString } from "../../_helpers/parse.js";
 
 const BASE = (uiPages: string) => `
 system Storefront {
+  roles { admin guest }
   user { id: string  role: string  permissions: string[] }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    permissions { ops }
+    context Cat has scaffoldHandlers {
       aggregate Product { name: string  price: money }
     }
   }
@@ -32,7 +34,7 @@ ${uiPages}
 const GATED = BASE(`    page Home { route: "/"  body: Heading { "Home", level: 1 } }
     page Admin {
       route: "/admin"
-      requires currentUser.role == "admin"
+      requires currentUser.role == admin
       body: Heading { "Admin only", level: 1 }
     }`);
 
@@ -93,12 +95,12 @@ describe("feliz UI auth gate", () => {
       BASE(`    page Home { route: "/"  body: Heading { "Home", level: 1 } }
     page Ops {
       route: "/ops"
-      requires currentUser.permissions.contains("ops") && currentUser.role != "guest"
+      requires currentUser.permissions.contains(ops) && currentUser.role != guest
       body: Heading { "Ops", level: 1 }
     }`),
     );
     // `.contains` → F# membership (item-first); `!=` → `<>`.
-    expect(app).toContain('(List.contains "ops" currentUser.Permissions)');
+    expect(app).toContain('(List.contains "catalog.ops" currentUser.Permissions)');
     expect(app).toContain('currentUser.Role <> "guest"');
   });
 
@@ -108,10 +110,12 @@ describe("feliz UI auth gate", () => {
   it("suffixes a long comparand with L so the int64 claim gate typechecks", async () => {
     const app = await appFs(`
 system Storefront {
+  roles { admin guest }
   user { id: string  role: string  seats: long }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    permissions { ops }
+    context Cat has scaffoldHandlers {
       aggregate Product { name: string  price: money }
     }
   }
@@ -159,7 +163,7 @@ system Storefront {
     page About { route: "/about"  body: Heading { "About", level: 1 } }
     page Admin {
       route: "/admin"
-      requires currentUser.role == "admin"
+      requires currentUser.role == admin
       body: Heading { "Admin only", level: 1 }
     }`),
     );

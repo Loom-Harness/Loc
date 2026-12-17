@@ -34,11 +34,11 @@
 system WireContract {
 
   subdomain Catalog {
-    context Catalog with scaffoldHandlers, scaffoldGet(of: BySku) {
+    context Catalog has scaffoldHandlers, scaffoldGet(of: BySku) {
 
       enum Availability { InStock, BackOrdered, Discontinued }
 
-      aggregate Listing with crudish {
+      aggregate Listing has crudish {
         sku: string
         // (1) money, STORED.  Submitted at a different scale than the canonical
         // wire scale, so a backend that echoes the submitted scale (rather than
@@ -73,7 +73,7 @@ system WireContract {
     }
   }
 
-  api CatalogApi with scaffoldApi(of: Catalog), scaffoldGetApi(of: BySku)
+  api CatalogApi has scaffoldApi(of: Catalog), scaffoldGetApi(of: BySku)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
 

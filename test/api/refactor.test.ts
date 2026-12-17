@@ -98,7 +98,7 @@ describe("quickfix", () => {
 
 describe("unfoldMacro", () => {
   const SRC = `context Sales {
-  aggregate Order with crudish { total: int }
+  aggregate Order has crudish { total: int }
 }`;
 
   it("returns the unfold edits for a macro on a host", async () => {
@@ -109,7 +109,7 @@ describe("unfoldMacro", () => {
     // applying the unfold must keep the source parseable — the macro name is
     // gone from the `with` clause.
     const out = apply(SRC, r.edits);
-    expect(out).not.toMatch(/with crudish/);
+    expect(out).not.toMatch(/has crudish/);
   });
 
   it("reports not-found with the macros the host does carry", async () => {

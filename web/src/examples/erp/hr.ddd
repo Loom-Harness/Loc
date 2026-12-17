@@ -9,7 +9,7 @@
 //  filter show the whole authorization surface.
 // ════════════════════════════════════════════════════════════════════
 // `tenantScoped` — a user-declared capability: the multi-tenant read filter,
-// applied per aggregate via `with tenantScoped` (the typed replacement for the
+// applied per aggregate via `is tenantScoped` (the typed replacement for the
 // old `filter for "tenantScoped"` + `implements "tenantScoped"` string group).
 capability tenantScoped {
   filter this.tenantId == currentUser.tenantId
@@ -35,7 +35,7 @@ subdomain People {
 
     enum EmployeeStatus { Active, OnLeave, Terminated }
 
-    aggregate Department with auditable, softDeletable, softDelete, tenantScoped {
+    aggregate Department is auditable, softDeletable, tenantScoped has softDelete {
       tenantId: string
       code: string
       name: string check departmentNameIsRequired: name.trim().length > 0
@@ -43,14 +43,14 @@ subdomain People {
       derived display: string = name
     }
 
-    aggregate Employee with auditable, softDeletable, softDelete, tenantScoped {
+    aggregate Employee is auditable, softDeletable, tenantScoped has softDelete {
       tenantId: string
       name: PersonName
-      email: string sensitive(pii) check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == "hr"
-      phone: string? sensitive(pii) mask unless currentUser.role == "hr"
+      email: string sensitive(pii) check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == hr
+      phone: string? sensitive(pii) mask unless currentUser.role == hr
       departmentRef: Department id
       status: EmployeeStatus = Active
-      salary: money sensitive(pii) check salaryCannotBeNegative: salary >= 0 mask unless currentUser.role == "hr"
+      salary: money sensitive(pii) check salaryCannotBeNegative: salary >= 0 mask unless currentUser.role == hr
 
       invariant tenantIsRequired: tenantId.length > 0
       derived display: string = name.display
@@ -58,14 +58,14 @@ subdomain People {
       // `requires` (403, gates the caller) vs `precondition` (400, gates
       // the state).  currentUser + permissions.<name> resolve here.
       operation promote(newSalary: money) {
-        requires currentUser.role == "hr"
+        requires currentUser.role == hr
               || currentUser.permissions.contains(permissions.employeesManage)
         precondition onlyActiveEmployeesCanBePromoted: status == Active
         precondition newSalaryMustExceedCurrentSalary: newSalary > salary
         salary := newSalary
       }
       operation terminate() {
-        requires currentUser.role == "hr"
+        requires currentUser.role == hr
         precondition employeeCannotAlreadyBeTerminated: status != Terminated
         status := Terminated
       }

@@ -2,7 +2,7 @@
 //
 // Every scaffold page — list / detail / form AND the Home / WorkflowsIndex /
 // ViewsIndex dashboards — carries its full body tree directly from the
-// `with scaffold(...)` macro (`_body-builders.ts`); there is no IR-phase
+// `has scaffold(...)` macro (`_body-builders.ts`); there is no IR-phase
 // expander or sentinel left.  This file pins that macro-scaffolded pages lower
 // to full Stack / QueryView / Form trees with NO leftover `scaffold*`/`Home()`
 // call.
@@ -88,7 +88,7 @@ function topCallee(expr: ExprIR | undefined): string | undefined {
 const SCAFFOLD_AGGREGATE_DDD = `
   system Demo {
     subdomain Sales {
-      context Orders with scaffoldHandlers {
+      context Orders has scaffoldHandlers {
         aggregate Order {
           subject: string
           derived display: string = subject
@@ -97,8 +97,8 @@ const SCAFFOLD_AGGREGATE_DDD = `
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
-    ui App with scaffold(aggregates: [Order]) {
+    api SalesApi has scaffoldApi(of: Sales)
+    ui App has scaffold(aggregates: [Order]) {
       api Sales: SalesApi
     }
     deployable api {
@@ -120,15 +120,15 @@ const SCAFFOLD_AGGREGATE_DDD = `
 const SCAFFOLD_WORKFLOW_DDD = `
   system Demo {
     subdomain Sales {
-      context Orders with scaffoldHandlers {
+      context Orders has scaffoldHandlers {
         aggregate Order { name: string derived display: string = name }
         workflow placeOrder {
       create(name: string) {}
     }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
-    ui App with scaffold(workflows: [placeOrder]) {
+    api SalesApi has scaffoldApi(of: Sales)
+    ui App has scaffold(workflows: [placeOrder]) {
       api Sales: SalesApi
     }
     deployable api {

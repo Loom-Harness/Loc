@@ -12,7 +12,7 @@ system InventorySystem {
   }
 
   subdomain Inventory {
-    context Inventory with scaffoldHandlers {
+    context Inventory has scaffoldHandlers {
 
       enum ReservationStatus { Held, Released, Consumed }
 
@@ -44,7 +44,7 @@ system InventorySystem {
         retention: ephemeral
       }
 
-      aggregate Warehouse with crudish {
+      aggregate Warehouse has crudish {
         code: string check warehouseCodeIsRequired: code.trim().length > 0
         contains stocks: Stock[]
 
@@ -106,13 +106,13 @@ system InventorySystem {
     }
   }
 
-  ui WebApp with scaffold(subdomains: [Inventory]) {
+  ui WebApp has scaffold(subdomains: [Inventory]) {
   }
 
   storage primary { type: postgres }
   resource inventoryState { for: Inventory, kind: state, use: primary }
 
-  api InventoryApi with scaffoldApi(of: Inventory)
+  api InventoryApi has scaffoldApi(of: Inventory)
   deployable api {
     platform: node contexts: [Inventory]
     dataSources: [inventoryState] port: 3000

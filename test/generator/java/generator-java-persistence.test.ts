@@ -15,7 +15,7 @@ import { javaFile } from "../../_helpers/java-layout.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum Status { pending, confirmed }
       valueObject Address {
         city: string
@@ -53,7 +53,7 @@ system Shop {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable shopApi {
@@ -98,7 +98,7 @@ describe("java validator — single-containment gate (S4)", () => {
     const loom = await buildLoomModel(`
       system S {
         subdomain Core {
-          context People with scaffoldHandlers {
+          context People has scaffoldHandlers {
             aggregate Person {
               name: string
               contains profile: Profile
@@ -106,7 +106,7 @@ describe("java validator — single-containment gate (S4)", () => {
             }
           }
         }
-        api PeopleApi with scaffoldApi(of: Core)
+        api PeopleApi has scaffoldApi(of: Core)
         storage primary { type: postgres }
         resource peopleState { for: People, kind: state, use: primary }
         deployable api {

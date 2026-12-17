@@ -174,7 +174,7 @@ describe("applyPatches", () => {
   it("adds a clause into a deployable (its body is order-independent)", async () => {
     const sys = `system Shop {
   context Sales { aggregate Order { total: int } }
-  ui WebApp with scaffold(subdomains: [Sales]) {}
+  ui WebApp has scaffold(subdomains: [Sales]) {}
   deployable web {
     platform: web
     design: mantine

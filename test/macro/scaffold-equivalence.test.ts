@@ -21,7 +21,7 @@ const wrapWith = (uiArgs: string) => `
     }
       }
     }
-    ui App with scaffold(${uiArgs}) { }
+    ui App has scaffold(${uiArgs}) { }
   }
 `;
 
@@ -164,7 +164,7 @@ const ES_OBS = `
         }
       }
     }
-    ui App with scaffold(workflows: [Fulfillment]) { }
+    ui App has scaffold(workflows: [Fulfillment]) { }
   }
 `;
 
@@ -183,7 +183,7 @@ const ES_STATELESS = `
         }
       }
     }
-    ui App with scaffold(workflows: [Counter]) { }
+    ui App has scaffold(workflows: [Counter]) { }
   }
 `;
 
@@ -233,7 +233,7 @@ describe("scaffold macro: composition rules", () => {
             aggregate Order { subject: string }
           }
         }
-        ui App with scaffold(aggregates: [Order]) {
+        ui App has scaffold(aggregates: [Order]) {
           area Orders {
             page List { route: "/custom"  body: Stack { Heading { "Orders" } } }
           }
@@ -267,7 +267,7 @@ describe("scaffold macro: composition rules", () => {
             aggregate Order { subject: string }
           }
         }
-        ui App with scaffold(aggregates: [Order]) { }
+        ui App has scaffold(aggregates: [Order]) { }
       }
     `);
     const ui = findUi(model);

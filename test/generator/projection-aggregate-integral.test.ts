@@ -33,7 +33,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYSTEM = (platform: string) => `system IntAgg {
-  subdomain Sales { context Orders with scaffoldHandlers {
+  subdomain Sales { context Orders has scaffoldHandlers {
     aggregate Order { code: string  qty: int  sold: long  weight: decimal }
 
     // Every integral shape in one projection: a row count, a sum over an
@@ -48,7 +48,7 @@ const SYSTEM = (platform: string) => `system IntAgg {
       select rows = count(), qtySum = sum(o.qty), soldSum = sum(o.sold), avgQty = avg(o.qty)
     }
   } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }

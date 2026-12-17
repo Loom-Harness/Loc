@@ -18,7 +18,7 @@
 //     and decodes it on the channel path.
 system JavaShadowedTypeNames {
   subdomain Core {
-    context Books with scaffoldHandlers {
+    context Books has scaffoldHandlers {
       valueObject Map { label: string, weight: int }
 
       aggregate Embedded {
@@ -67,7 +67,7 @@ system JavaShadowedTypeNames {
       }
     }
   }
-  api BooksApi with scaffoldApi(of: Core)
+  api BooksApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   storage bus { type: kafka }
   resource booksState { for: Books, kind: state, use: pg }

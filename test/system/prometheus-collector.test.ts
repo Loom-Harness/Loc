@@ -16,11 +16,11 @@ async function filesFor(src: string): Promise<Map<string, string>> {
 const SYSTEM = `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { total: int }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { total: int }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: node contexts: [Orders] serves: OrdersApi dataSources: [st] port: 8080 }

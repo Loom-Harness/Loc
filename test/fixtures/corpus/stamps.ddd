@@ -9,18 +9,17 @@ system Stamped {
     stamp onUpdate { updatedAt := now() }
   }
   subdomain D {
-    context Shop with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Shop has scaffoldHandlers {
+      aggregate Order is auditable has crudish {
         code: string
         // Written by an `onUpdate`-only stamp: the factory seeds it, an insert
         // never runs the stamp, each update bumps it by one.
         edits: int = 0
         stamp onUpdate { edits := edits + 1 }
-        implements auditable
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d {
