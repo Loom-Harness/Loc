@@ -141,6 +141,7 @@ import {
   type Env,
   findAmbientEnumForValue,
   findApiOperations,
+  findApiRouteOperation,
   findDomainServiceByName,
   findEntityByName,
   findFunctionInEnv,
@@ -1176,6 +1177,39 @@ function applySuffixToRecv(
         return {
           recv: call,
           recvType: op?.responseType ?? { kind: "primitive", name: "string" },
+        };
+      }
+    }
+    // `<Api>.<handler>(args)`: an explicit `route` of the api, named by the handler it reaches.
+    // Only its path and query slots are arguments; a page reaches it as a link.
+    if (env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
+      const route = findApiRouteOperation(recv.name, ms.member);
+      if (route) {
+        const callIR: ExprIR = {
+          kind: "call",
+          callKind: "page-api-op",
+          name: ms.member,
+          args,
+          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+          pageApiOp: {
+            apiName: recv.name,
+            operationId: route.id,
+            method: route.method,
+            path: route.path,
+            params: route.params.flatMap((p) =>
+              p.location === "path" || p.location === "query"
+                ? [{ name: p.name, location: p.location, type: p.type }]
+                : [],
+            ),
+            errorStatuses: [],
+            kind: "route",
+            aggregate: "",
+            verb: route.id,
+          },
+        };
+        return {
+          recv: callIR,
+          recvType: route.responseType ?? { kind: "primitive", name: "string" },
         };
       }
     }

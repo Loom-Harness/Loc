@@ -848,6 +848,20 @@ page OrderDetail {
 It renders the same form as `OperationForm { of: Order, op: ship }`. Naming an operation without
 calling it anywhere else, or naming a read, is `loom.api-call-argument`.
 
+An explicit `route` of the api is named by the handler it reaches (`route GET "/orders/by_customer/{customerId}"
+-> SalesCtx.ListOrdersByCustomer` is `SalesApi.listOrdersByCustomer`), and a page reaches it as a link: only a GET
+route, only as the `href:` of an `Anchor`, with its path and query parameters as arguments.
+
+```ddd
+Anchor { "Orders", href: SalesApi.listOrdersByCustomer(customerId: c.id) }
+```
+
+```tsx
+<a href={`${API_BASE_URL}/orders/by_customer/${encodeURIComponent(String(c.id))}`}>…</a>
+```
+
+`href:` takes nothing else; a destination inside the app is `to:`.
+
 - `loom.api-call-unknown-operation`: the api routes no operation of that name.
 - `loom.api-call-argument`: an argument is positional, names no parameter, or a required parameter is
   missing.
