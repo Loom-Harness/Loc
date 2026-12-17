@@ -19,8 +19,8 @@
 // dropped the body param or never deleted is a wrong VALUE, not a 200.
 system HandlerAggregateOps {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering has scaffoldHandlers {
+      aggregate Order has crudish {
         code: string
         status: string
         discount: money
@@ -31,23 +31,22 @@ system HandlerAggregateOps {
           discountReason := reason
         }
       }
-      repository Orders for Order { }
 
       commandHandler Cancel(orderId: Order id): Order id {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         o.cancel()
         return o.id
       }
       queryHandler Status(orderId: Order id): string {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o.status
       }
       queryHandler Fetch(orderId: Order id): Order {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o
       }
       commandHandler Discount(orderId: Order id, amount: Money, reason: string): Order id {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         o.applyDiscount(amount, reason)
         return o.id
       }
@@ -56,12 +55,12 @@ system HandlerAggregateOps {
       // `/warnaserror` build failure (the same family as `dotnet-bcl-type-
       // collision`) — not this fixture's subject.
       commandHandler Purge(orderId: Order id) {
-        let o = Orders.get(orderId)
-        Orders.remove(o)
+        let o = Order.get(orderId)
+        Order.remove(o)
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has scaffoldApi(of: Sales) {
     route POST   "/orders/{orderId}/cancellations" -> Ordering.Cancel
     route GET    "/orders/{orderId}/status"        -> Ordering.Status
     route GET    "/orders/{orderId}/view"          -> Ordering.Fetch

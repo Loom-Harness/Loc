@@ -8,15 +8,14 @@
 // claims it and writes its bill on Billing's own connection.
 system SeveralDatabases {
   subdomain Shop {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish {
         ref: string
         amt: int
         operation place() {
           emit OrderPlaced { order: id, ref: ref, amt: amt }
         }
       }
-      repository Orders for Order { }
       published event OrderPlaced { order: Order id, ref: string, amt: int }
       channel Placements {
         carries: OrderPlaced
@@ -24,12 +23,11 @@ system SeveralDatabases {
         retention: work
       }
     }
-    context Billing with scaffoldHandlers {
-      aggregate Bill with crudish {
+    context Billing has scaffoldHandlers {
+      aggregate Bill has crudish {
         ref: string
         amt: int
       }
-      repository Bills for Bill { }
       workflow Charge {
         order: Sales.Order id
         create(e: Sales.OrderPlaced) by e.order {
@@ -38,7 +36,7 @@ system SeveralDatabases {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage main { type: postgres }
   storage ledger { type: postgres }
   resource salesState { for: Sales, kind: state, use: main }

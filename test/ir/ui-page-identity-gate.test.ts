@@ -36,15 +36,14 @@ async function astErrors(source: string, code: string): Promise<string[]> {
 
 const PRELUDE = `
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order { code: string  derived display: string = code }
-      repository Orders for Order { }
       workflow ship {
         create(code: string) { precondition code.length > 0 }
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
 `;
@@ -123,7 +122,7 @@ describe("loom.ui-page-path-collision", () => {
       `
       system Clash {
         ${PRELUDE}
-        ui WebApp with scaffold(workflows: [ship]) {
+        ui WebApp has scaffold(workflows: [ship]) {
           api Sales: SalesApi
           area Workflows {
             page Ship {
@@ -180,7 +179,7 @@ describe("loom.ui-page-slot-collision", () => {
       `
       system Slot {
         ${PRELUDE}
-        ui WebApp with scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order]) {
           api Sales: SalesApi
           area Sales {
             area Orders {
@@ -209,7 +208,7 @@ describe("loom.ui-page-slot-collision", () => {
       `
       system Ok {
         ${PRELUDE}
-        ui WebApp with scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order]) {
           api Sales: SalesApi
           area Orders {
             page List {
@@ -231,17 +230,15 @@ describe("loom.ui-page-slot-collision", () => {
       `
       system Multi {
         subdomain Sales {
-          context Orders with scaffoldHandlers {
-            aggregate Product with crudish { name: string  price: money }
-            aggregate Customer with crudish { name: string  email: string }
-            repository Products for Product { }
-            repository Customers for Customer { }
+          context Orders has scaffoldHandlers {
+            aggregate Product has crudish { name: string  price: money }
+            aggregate Customer has crudish { name: string  email: string }
           }
         }
-        api ShopApi with scaffoldApi(of: Sales)
+        api ShopApi has scaffoldApi(of: Sales)
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
-        ui App with scaffold(aggregates: [Product, Customer]) { api Shop: ShopApi }
+        ui App has scaffold(aggregates: [Product, Customer]) { api Shop: ShopApi }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: ShopApi, port: 3000 }
         deployable web { platform: web design: mantine, targets: api, ui: App { Shop: api }, port: 3001 }
       }

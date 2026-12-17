@@ -21,9 +21,9 @@ const gc = runInNewContext("gc") as () => void;
 const SOURCE = `
 system S {
   subdomain Sub { context C {
-    aggregate Thing with crudish { name: string }
+    aggregate Thing has crudish { name: string }
   } }
-  ui WebApp with scaffold(modules: [C]) { }
+  ui WebApp has scaffold(modules: [C]) { }
 }`;
 
 describe("toolkit validate() releases its services", () => {

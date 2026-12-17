@@ -55,7 +55,7 @@ system StorefrontSystem {
   }
 
   subdomain Storefront {
-    context Storefront with scaffoldHandlers, scaffoldGet(of: ByEmail) {
+    context Storefront has scaffoldHandlers, scaffoldGet(of: ByEmail) {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
       enum WalletStatus { Open, Frozen, Closed }
@@ -64,7 +64,7 @@ system StorefrontSystem {
       event WalletToppedUp { wallet: Wallet id, amount: Money, at: datetime }
       event WalletDebited { wallet: Wallet id, amount: Money, at: datetime }
 
-      aggregate Customer with crudish {
+      aggregate Customer has crudish {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
@@ -72,7 +72,7 @@ system StorefrontSystem {
         derived display: string = name
       }
 
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         sku: string
         price: Money
         invariant skuMustUseUppercaseLettersDigitsAndDashes: sku.matches("^[A-Z0-9][A-Z0-9-]{0,31}$")
@@ -81,7 +81,7 @@ system StorefrontSystem {
 
       // Banking-style aggregate: a balance with a non-negative
       // invariant and deposit/withdraw-shaped operations.
-      aggregate Wallet with crudish {
+      aggregate Wallet has crudish {
         ownerId: Customer id
         status: WalletStatus
         balance: Money
@@ -118,7 +118,7 @@ system StorefrontSystem {
       }
 
       // Sales-style aggregate tree: an Order contains OrderLine parts.
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -178,21 +178,17 @@ system StorefrontSystem {
         }
       }
 
-      repository Customers for Customer { }
       criterion ByEmail(email: string) of Customer = this.email == email
-      repository Products for Product { }
-      repository Wallets for Wallet { }
       criterion WalletsByOwner(owner: Customer id) of Wallet = this.ownerId == owner
       criterion WalletsOpenByOwner(owner: Customer id) of Wallet = this.ownerId == owner && this.status == Open
       queryHandler ListWalletsByOwner(owner: Customer id): Wallet[] {
-        let r = Wallets.all(WalletsByOwner(owner))
+        let r = Wallet.all(WalletsByOwner(owner))
         return r
       }
       queryHandler ListWalletsOpenByOwner(owner: Customer id): Wallet[] {
-        let r = Wallets.all(WalletsOpenByOwner(owner))
+        let r = Wallet.all(WalletsOpenByOwner(owner))
         return r
       }
-      repository Orders for Order { }
 
       // The saga: create + confirm the order AND debit the wallet in
       // one transaction.  If the wallet lacks the funds, `debit`'s
@@ -202,7 +198,7 @@ system StorefrontSystem {
       workflow checkout transactional {
         create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
           precondition quantityMustBePositive: qty > 0
-          let wallet = Wallets.get(walletId)
+          let wallet = Wallet.get(walletId)
           let order = Order.create(
             customerId: customerId,
             status: Draft,
@@ -216,12 +212,12 @@ system StorefrontSystem {
     }
   }
 
-  ui WebApp with scaffold(subdomains: [Storefront]) {
+  ui WebApp has scaffold(subdomains: [Storefront]) {
   }
 
   // A criterion has no route of its own: the two owner-scoped reads the e2e
   // drives are routed queryHandlers over them.
-  api StorefrontApi with scaffoldApi(of: Storefront), scaffoldGetApi(of: ByEmail) {
+  api StorefrontApi has scaffoldApi(of: Storefront), scaffoldGetApi(of: ByEmail) {
     route GET "/wallets/by_owner/{owner}" -> Storefront.ListWalletsByOwner
     route GET "/wallets/open_by_owner/{owner}" -> Storefront.ListWalletsOpenByOwner
   }

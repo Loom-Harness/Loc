@@ -29,11 +29,10 @@ import { buildLoomModelUnchecked, generateSystemFiles } from "../_helpers/index.
 const SRC = (deployable: string) => `
 system Acme {
   subdomain Ops {
-    context Fulfil with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Fulfil has scaffoldHandlers {
+      aggregate Order has crudish {
         sku: string
       }
-      repository Orders for Order { }
       workflow Fulfillment {
         orderId: Order id
         status: string
@@ -43,7 +42,7 @@ system Acme {
       }
     }
   }
-  api FulfilApi with scaffoldApi(of: Ops)
+  api FulfilApi has scaffoldApi(of: Ops)
   storage primarySql { type: postgres }
   resource fState { for: Fulfil, kind: state, use: primarySql }
   deployable api {
@@ -85,11 +84,10 @@ describe("command-triggered create on a state-bearing workflow (F58)", () => {
 const UNCORRELATED = `
 system Acme {
   subdomain Ops {
-    context Fulfil with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Fulfil has scaffoldHandlers {
+      aggregate Order has crudish {
         sku: string
       }
-      repository Orders for Order { }
       workflow Fulfillment {
         note: string
         status: string
@@ -99,7 +97,7 @@ system Acme {
       }
     }
   }
-  api FulfilApi with scaffoldApi(of: Ops)
+  api FulfilApi has scaffoldApi(of: Ops)
   storage primarySql { type: postgres }
   resource fState { for: Fulfil, kind: state, use: primarySql }
   deployable api {
@@ -122,7 +120,7 @@ describe("an uncorrelated command workflow that writes state", () => {
   it("is refused when the write sits only inside a match arm", async () => {
     const inArm = UNCORRELATED.replace(
       'status := "Pending"',
-      'let found = Orders.find(OrderById(sku))\n          match found {\n            Order o => { status := "Pending" }\n            else => { }\n          }',
+      'let found = Order.find(OrderById(sku))\n          match found {\n            Order o => { status := "Pending" }\n            else => { }\n          }',
     );
     expect(inArm).not.toBe(UNCORRELATED);
     const loom = await buildLoomModelUnchecked(inArm, "the subject is the refusal itself");
@@ -158,9 +156,8 @@ describe("an uncorrelated command workflow that writes state", () => {
 const ASSIGNED = (deployable: string) => `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string }
-      repository Orders for Order { }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { code: string }
       workflow Fulfilment {
         orderId: Order id
         stage: string
@@ -171,7 +168,7 @@ system Shop {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {

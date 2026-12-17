@@ -35,8 +35,8 @@
 // not change at all.
 system ReservedWords {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Ticket has crudish {
         // Every one of these is a Postgres reserved word.
         order: int
         group: string
@@ -46,7 +46,6 @@ system ReservedWords {
         total: money
       }
 
-      repository Tickets for Ticket { }
       // A `find` whose predicate NAMES a reserved column.  This is the arm
       // the DDL fix alone would not have covered: a schema that loads and a
       // SELECT that does not parse is strictly worse than neither working,
@@ -54,7 +53,7 @@ system ReservedWords {
       // CREATE TABLE.
       criterion TicketsByGroup(g: string) of Ticket = group == g
       queryHandler ListTicketsByGroup(g: string): Ticket[] {
-        let r = Tickets.all(TicketsByGroup(g))
+        let r = Ticket.all(TicketsByGroup(g))
         return r
       }
 
@@ -70,7 +69,7 @@ system ReservedWords {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has scaffoldApi(of: Sales) {
     route GET "/tickets/by_group/{g}" -> Orders.ListTicketsByGroup
   }
   storage pg { type: postgres }

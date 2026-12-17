@@ -41,8 +41,8 @@ export function externUserPathSource(framework: ExternUserPathFramework): string
   return `
     system Shop {
       subdomain Sales {
-        context Orders with scaffoldHandlers {
-          aggregate Customer with crudish {
+        context Orders has scaffoldHandlers {
+          aggregate Customer has crudish {
             name: string
           }
         }
@@ -62,7 +62,7 @@ export function externUserPathSource(framework: ExternUserPathFramework): string
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi has scaffoldApi(of: Sales)
       deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web { platform: web design: ${DESIGN_FOR[framework]}, targets: api, ui: WebApp, port: 3003 }
     }

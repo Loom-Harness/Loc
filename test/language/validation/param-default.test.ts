@@ -14,7 +14,6 @@ system S {
         status: string
         ${agg}
       }
-      repository Shipments for Shipment { }
     }
   }
 }

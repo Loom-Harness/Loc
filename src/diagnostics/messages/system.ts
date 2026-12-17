@@ -29,6 +29,9 @@ export const segments = [
   "gateway",
 ] as const;
 
+/** The parameters of a diagnostic about one entry of a binding's layout map. */
+type LayoutEntryParams = { name: unknown; clause: unknown; aggregate: unknown };
+
 export const messages = {
   "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} calls the write \`${p.api}.${p.operation}(…)\` and drops its result.  A write's ` +
@@ -158,10 +161,6 @@ export const messages = {
     `kind '${p.kind}' requires a storage of type ${p.requires}.`,
   "loom.resource-knob-kind-mismatch#ttl": (p: { name: unknown; kind: unknown }) =>
     `resource '${p.name}': 'ttl' is only meaningful on kind: cache. Got kind: ${p.kind}.`,
-  "loom.resource-knob-kind-mismatch#every": (p: { name: unknown; kind: unknown }) =>
-    `resource '${p.name}': 'every' is a snapshot-policy knob; valid on kind: eventLog or kind: snapshot. Got kind: ${p.kind}.`,
-  "loom.resource-knob-kind-mismatch#retain": (p: { name: unknown; kind: unknown }) =>
-    `resource '${p.name}': 'retain' is a snapshot-policy knob; valid on kind: eventLog or kind: snapshot. Got kind: ${p.kind}.`,
   "loom.resource-knob-kind-mismatch#isolation-on-cache": (p: { name: unknown }) =>
     `resource '${p.name}': 'isolationLevel' is not meaningful on kind: cache (no transactional semantics).`,
   "loom.resource-knob-storage-mismatch#schema": (p: { name: unknown; storageType: unknown }) =>
@@ -175,6 +174,24 @@ export const messages = {
     `resource '${p.name}': 'keyPrefix' is only meaningful on a key-value storage (redis / inMemory). Got '${p.storageType}'.`,
   "loom.resource-knob-storage-mismatch#isolation": (p: { name: unknown; storageType: unknown }) =>
     `resource '${p.name}': 'isolationLevel' is only meaningful on a relational storage (postgres / mysql / sqlite / inMemory). Got '${p.storageType}'.`,
+  // A binding's `shape:` / `inheritanceUsing:` per-aggregate maps.
+  "loom.resource-layout-on-event-sourced": (p: LayoutEntryParams) =>
+    `resource '${p.name}': \`${p.clause}: { ${p.aggregate}: … }\` names '${p.aggregate}', which is ` +
+    `event-sourced (\`persistedAs: eventLog\`).  An event log is stored as a stream with no ` +
+    `table layout to choose, so \`shape:\` and \`inheritanceUsing:\` apply to state-stored ` +
+    `aggregates only.  Drop the entry, or drop \`persistedAs: eventLog\` if you meant state storage.`,
+  "loom.resource-layout-unknown-aggregate": (
+    p: LayoutEntryParams & { context: unknown; suggestion?: unknown },
+  ) =>
+    `resource '${p.name}': \`${p.clause}: { ${p.aggregate}: … }\` names '${p.aggregate}', which is ` +
+    `not an aggregate of context '${p.context}'.` +
+    didYouMean(p.suggestion),
+  "loom.resource-layout-not-state": (p: { name: unknown; clause: unknown; kind: unknown }) =>
+    `resource '${p.name}': \`${p.clause}:\` is the layout of a state-stored aggregate, so it is ` +
+    `written on the context's \`kind: state\` binding.  This binding is \`kind: ${p.kind}\`.`,
+  "loom.resource-layout-duplicate": (p: LayoutEntryParams) =>
+    `resource '${p.name}': \`${p.clause}:\` names '${p.aggregate}' more than once.  An aggregate ` +
+    `has one ${p.clause}.`,
   "loom.resource-api-target-kind": (p: { name: unknown; apiName: unknown; kind: unknown }) =>
     `resource '${p.name}' binds api '${p.apiName}', which is only valid on kind: api.  ` +
     `Got kind: ${p.kind}.  Bind a storage for kind '${p.kind}', or change the kind to 'api'.`,
@@ -288,11 +305,11 @@ export const messages = {
   "loom.serves-none-with-apis": (p: { name: unknown }) =>
     `Deployable '${p.name}' writes 'serves: none' and also lists apis. Keep one: 'serves: none' or the list.`,
   "loom.serves-unknown-api": (p: { name: unknown; apiName: unknown }) =>
-    `Deployable '${p.name}' serves undeclared api '${p.apiName}'. Declare 'api ${p.apiName} with scaffoldApi(of: <Subdomain>)' at system scope.`,
+    `Deployable '${p.name}' serves undeclared api '${p.apiName}'. Declare 'api ${p.apiName} has scaffoldApi(of: <Subdomain>)' at system scope.`,
   "loom.serves-duplicate-api": (p: { name: unknown; apiName: unknown }) =>
     `Deployable '${p.name}' lists api '${p.apiName}' more than once in its 'serves:' list.`,
   "loom.api-no-surface": (p: { name: unknown }) =>
-    `api '${p.name}' declares no surface: it has no 'with' macro and no 'route', so serving it serves nothing. Add 'with scaffoldApi(of: <Subdomain>)', declare routes, or remove the api.`,
+    `api '${p.name}' declares no surface: it has no 'has' macro and no 'route', so serving it serves nothing. Add 'has scaffoldApi(of: <Subdomain>)', declare routes, or remove the api.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/duplicates.ts
@@ -560,7 +577,7 @@ export const messages = {
 
   // --- the M-T9.56 drain of `ddd-validator.ts` ----------------------------
   "loom.api-from-removed": (p: { name: unknown; sub: unknown }) =>
-    `api '${p.name}' names its subdomain with 'from ${p.sub}', which is not part of the language. Write 'api ${p.name} with scaffoldApi(of: ${p.sub})', and give each context of '${p.sub}' 'with scaffoldHandlers'.`,
+    `api '${p.name}' names its subdomain with 'from ${p.sub}', which is not part of the language. Write 'api ${p.name} has scaffoldApi(of: ${p.sub})', and give each context of '${p.sub}' 'has scaffoldHandlers'.`,
   "loom.subdomain-conflicting-urlstyle": (p: {
     name: unknown;
     style: unknown;
@@ -573,7 +590,7 @@ export const messages = {
   // src/macros/expander.ts
   // ----------------------------------------------------------------------
   "loom.capability-shadowed-by-macro": (p: { name: unknown }) =>
-    `capability '${p.name}' has the name of a built-in macro, and 'with ${p.name}' always runs the macro, ` +
+    `capability '${p.name}' has the name of a built-in macro, and 'has ${p.name}' always runs the macro, ` +
     `so this capability is never applied.  Rename it.`,
   "loom.capability-host-invalid": (p: { name: unknown; hostKind: unknown }) =>
     `Capability '${p.name}' can only be applied to an aggregate or context (got '${p.hostKind}').  ` +

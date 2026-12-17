@@ -34,15 +34,14 @@ function sys(frontendPlatform: string, framework: string, bodyPrimitive: string)
   return `
 system FlutterGate {
   subdomain S {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Product {
         name: string
         active: bool
       }
-      repository Products for Product { }
     }
   }
-  api ShopApi with scaffoldApi(of: S)
+  api ShopApi has scaffoldApi(of: S)
   ui MobileApp {
     framework: ${framework}
     api Shop: ShopApi

@@ -92,17 +92,17 @@ const TARGETS = [
 const source = (body: string, t: (typeof TARGETS)[number]): string =>
   t.selfHosted
     ? `system P {
-  subdomain S { context Ops with scaffoldHandlers { aggregate Job { name: string } repository Jobs for Job { } } }
+  subdomain S { context Ops has scaffoldHandlers { aggregate Job { name: string } } }
   ui App { page Home { route: "/" title: "H" body: Stack { ${body} } } }
-  api OpsApi with scaffoldApi(of: S)
+  api OpsApi has scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable app { platform: elixir design: coreComponents contexts: [Ops] dataSources: [st] serves: OpsApi ui: App port: 4400 }
 }`
     : `system P {
-  subdomain S { context Ops with scaffoldHandlers { aggregate Job { name: string } repository Jobs for Job { } } }
+  subdomain S { context Ops has scaffoldHandlers { aggregate Job { name: string } } }
   ui App { ${"framework" in t ? `framework: ${t.framework} ` : ""}page Home { route: "/" title: "H" body: Stack { ${body} } } }
-  api OpsApi with scaffoldApi(of: S)
+  api OpsApi has scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }

@@ -7,7 +7,7 @@ import { macroNameOf } from "../../types/origin.js";
 // writable update field.  When the author then grows a guarded state-machine
 // operation on the same aggregate —
 //
-//     aggregate Claim with crudish {
+//     aggregate Claim has crudish {
 //       status: ClaimStatus
 //       operation approve() {
 //         requires currentUser.permissions.contains(permissions.claimsApprove)
@@ -19,7 +19,7 @@ import { macroNameOf } from "../../types/origin.js";
 // — `POST /claims/{id}/update {"status":"Approved"}` writes `status` at
 // whatever gate the *update* carries, skipping both the `requires` on
 // `approve()` and its `precondition`.  It is a state-machine bypass, not only
-// an authorization one, and `with crudish(requires: <Policy>)` does not close
+// an authorization one, and `has crudish(requires: <Policy>)` does not close
 // it: that gate is per-member and identical across create/update/destroy,
 // while the update still writes every field.
 //

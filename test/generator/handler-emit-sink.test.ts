@@ -18,13 +18,12 @@ import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends }
 
 const SRC = `
 system S {
-  subdomain D { context Shop with scaffoldHandlers {
-    aggregate Item with crudish { sku: string  qty: int }
-    repository Items for Item { }
+  subdomain D { context Shop has scaffoldHandlers {
+    aggregate Item has crudish { sku: string  qty: int }
     event Touched { qty: int }
-    commandHandler Touch(itemId: Item id) { let i = Items.get(itemId)  emit Touched { qty: i.qty } }
+    commandHandler Touch(itemId: Item id) { let i = Item.get(itemId)  emit Touched { qty: i.qty } }
   }}
-  api A with scaffoldApi(of: D) {
+  api A has scaffoldApi(of: D) {
     route POST "/touch/{itemId}" -> Shop.Touch
   }
   storage primary { type: postgres }

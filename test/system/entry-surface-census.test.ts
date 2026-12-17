@@ -83,8 +83,6 @@ const DOC_PAGES: Record<MountedBackend, readonly string[]> = {
  *  `<.ddd> [<backend>] <unlisted|unmounted> <slot>`, exactly as the census
  *  reports it, so a waiver covers one route and nothing else. */
 const DISAGREEMENTS: Readonly<Record<string, string>> = {
-  "test/fixtures/corpus/target-reserved-words.ddd [elixir] unmounted post /api/verbses/{}/get":
-    "#6423",
   "test/fixtures/corpus/target-reserved-words.ddd [elixir] unmounted post /api/verbses/{}/list":
     "#6423",
   "test/fixtures/corpus/target-reserved-words.ddd [elixir] unmounted post /api/verbses/{}/delete":
@@ -409,13 +407,15 @@ describe("entry-surface census", () => {
     );
     // `info` is served by a live backend only; a frozen one has no such entry.
     // A live host serves a workflow's instance reads and a materialised
-    // projection's reads as explicit `route:` operations (scaffolded query
-    // handlers), so those four derived entries exist only on a frozen host.
+    // projection's reads, and an audited aggregate's history, as explicit
+    // `route:` operations (scaffolded query handlers), so those five derived
+    // entries exist only on a frozen host.
     const DERIVED_ON_FROZEN: readonly EntryKind[] = [
       "workflowInstances",
       "workflowInstance",
       "projectionList",
       "projectionGet",
+      "history",
     ];
     const servedOn = (b: MountedBackend, k: EntryKind) =>
       k === "info"

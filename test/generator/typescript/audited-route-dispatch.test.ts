@@ -21,7 +21,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SOURCE = `system Depot {
   subdomain Ops {
-    context Yard with scaffoldHandlers {
+    context Yard has scaffoldHandlers {
       event ParcelSent { parcel: Parcel id }
       aggregate Parcel audited {
         code: string
@@ -29,11 +29,10 @@ const SOURCE = `system Depot {
           emit ParcelSent { parcel: id }
         }
       }
-      repository Parcels for Parcel { }
     }
   }
 
-  api YardApi with scaffoldApi(of: Ops)
+  api YardApi has scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource yardState { for: Yard, kind: state, use: primary }
 

@@ -18,11 +18,10 @@ const SRC = `
     subdomain Sales {
       context Sales {
         enum OrderStatus { Draft, Confirmed, Cancelled }
-        aggregate Order with crudish {
+        aggregate Order has crudish {
           reference: string
           status: OrderStatus = Draft
         }
-        repository Orders for Order {}
       }
     }
     storage primary { type: postgres }

@@ -282,7 +282,7 @@ async def confirm_appointment(id: …, body: Annotated[ConfirmAppointmentRequest
 
 ### `when` also auto-exposes `GET /{id}/can_<op>`
 
-A `when`-gated operation gets a free, side-effect-free companion route returning `{ allowed }` so a UI can enable/disable the action without invoking it (the canCommand pattern), on all five backends (`can_confirmOrder` / `CanConfirmQuery` / `canConfirm` / `can_confirm_order` / `can_confirm_order/1`). This permission query exists only when none of the operation's gates reads a parameter: a `requires` over a parameter has no answer before the arguments exist, so such an operation has no companion, its button stays enabled, and its submit answers 403 or 409 itself. Under `with scaffoldHandlers` the companion is the scaffolded `can<Op><Agg>` handler, which `scaffoldApi` routes at the same path ([Macros](22-macros.md#scaffold-family--application--transport)). That companion route takes **no arguments**, so a `when` predicate may only read the aggregate's own state — referencing an operation parameter is `loom.when-references-op-param`. Move an argument-aware check into a `precondition` in the body, or express it as `from <Criterion>(args)`.
+A `when`-gated operation gets a free, side-effect-free companion route returning `{ allowed }` so a UI can enable/disable the action without invoking it (the canCommand pattern), on all five backends (`can_confirmOrder` / `CanConfirmQuery` / `canConfirm` / `can_confirm_order` / `can_confirm_order/1`). This permission query exists only when none of the operation's gates reads a parameter: a `requires` over a parameter has no answer before the arguments exist, so such an operation has no companion, its button stays enabled, and its submit answers 403 or 409 itself. Under `has scaffoldHandlers` the companion is the scaffolded `can<Op><Agg>` handler, which `scaffoldApi` routes at the same path ([Macros](22-macros.md#scaffold-family--application--transport)). That companion route takes **no arguments**, so a `when` predicate may only read the aggregate's own state — referencing an operation parameter is `loom.when-references-op-param`. Move an argument-aware check into a `precondition` in the body, or express it as `from <Criterion>(args)`.
 
 For `operation confirm() when status == Status.Draft`:
 
@@ -595,7 +595,7 @@ static create(input: { doctor: Ids.DoctorId; minutes: number }): Appointment {
 ```
 ::: end
 
-So a `when`-gated state field cannot be set at creation, and the create form shows only the listed fields. Two shapes are refused, because neither has an honest emission: a parameter that is not the wire slot of a client-suppliable field — no such field, a `managed` / `internal` / `token` one, or a different type (`loom.create-param-not-a-field`) — and a field outside the list the factory cannot initialise on its own: required with no default, or defaulted to something that is not a compile-time constant (`now()`, `currentUser.*`, a value-object constructor) (`loom.create-param-required-omitted`). The empty list `create() { … }` keeps the full field-derived input, as does the create `with crudish` synthesizes, and an event-sourced create's parameters are its command payload. **The parens stay: `create() { … }`, not `create { … }`.** Unlike `destroy`, whose parens are optional, `Create` requires them (`Expecting token of type '(' but found \`{\`` otherwise) — a deliberate asymmetry recorded in the grammar, and the reason this sentence spells the form.
+So a `when`-gated state field cannot be set at creation, and the create form shows only the listed fields. Two shapes are refused, because neither has an honest emission: a parameter that is not the wire slot of a client-suppliable field — no such field, a `managed` / `internal` / `token` one, or a different type (`loom.create-param-not-a-field`) — and a field outside the list the factory cannot initialise on its own: required with no default, or defaulted to something that is not a compile-time constant (`now()`, `currentUser.*`, a value-object constructor) (`loom.create-param-required-omitted`). The empty list `create() { … }` keeps the full field-derived input, as does the create `has crudish` synthesizes, and an event-sourced create's parameters are its command payload. **The parens stay: `create() { … }`, not `create { … }`.** Unlike `destroy`, whose parens are optional, `Create` requires them (`Expecting token of type '(' but found \`{\`` otherwise) — a deliberate asymmetry recorded in the grammar, and the reason this sentence spells the form.
 
 **Calling `create`.** The factory is a lifecycle method, called like any other method: by name, or by position against a declared `create(…)` signature like this one ([D-CREATE-CALL-STYLE](../decisions/D-CREATE-CALL-STYLE.md)). With no declared signature, positional arguments are `loom.create-args` and the call names each argument. Against the `Appointment` above, `Appointment.create(d, 30)` and `Appointment.create(minutes: 30, doctor: d)` are the same call; both build the factory's one input record:
 
@@ -911,9 +911,8 @@ context Sales {
     }
     operation touch() { code := "t" }
   }
-  repository Orders for Order
   commandHandler Close(orderId: Order id) {
-    let o = Orders.find(orderId)
+    let o = Order.find(orderId)
     match o {
       Order x => { x.touch() }
       else    => { notFound }
@@ -1105,14 +1104,13 @@ context Accounts {
     name: string
     operation rename(label: string) { name := label }
   }
-  repository Wallets for Wallet { }
   commandHandler RenameWallet(walletId: Wallet id, name: string): Wallet {
-    let w = Wallets.get(walletId)
+    let w = Wallet.get(walletId)
     w.rename(name)
     return w
   }
 }
-api LedgerApi with scaffoldApi(of: Core) {
+api LedgerApi has scaffoldApi(of: Core) {
   route POST "/wallets/{walletId}/rename" -> Accounts.RenameWallet
 }
 ```
@@ -1327,7 +1325,7 @@ Rules of thumb: a rule about one aggregate's own state belongs in its `operation
 ```ddd
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum Status { Draft, Placed }
       event OrderPlaced { order: Order id }
 
@@ -1343,7 +1341,6 @@ system Shop {
         }
         destroy() { }
       }
-      repository Orders for Order { }
 
       domainService Pricing {
         operation withTax(base: int): int { return base + base.divTrunc(5) }
@@ -1352,23 +1349,23 @@ system Shop {
       workflow checkout transactional {
         orderId: Order id
         create(target: Order id) by target {
-          let o = Orders.get(target)
+          let o = Order.get(target)
           o.place()
         }
       }
 
       commandHandler PlaceExistingOrder(orderId: Order id): Order {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         o.place()
         return o
       }
       queryHandler GetOrder(orderId: Order id): Order {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales) {
+  api ShopApi has scaffoldApi(of: Sales) {
     route POST "/orders/{orderId}/place" -> Orders.PlaceExistingOrder
   }
   storage pg { type: postgres }

@@ -1,3 +1,4 @@
+import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { isProperty, isRepository, type Statement } from "../../../language/generated/ast.js";
 import { FIND_ABSENT_DETAIL, repoOpVerb } from "../../../util/repository-contract.js";
 import type { Aggregate, BoundedContext, Expression, TypeRef } from "../../api/index.js";
@@ -26,9 +27,9 @@ import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
  *  row.  The read is a `criterion` (its first match) or a declared `unique (…)`
  *  key of an aggregate:
  *
- *   context Shop with scaffoldGet(of: ByCode) { … }                 // a criterion
- *   context Shop with scaffoldGet(of: Order, key: "code") { … }     // a unique key
- *   context Shop with scaffoldGet(of: ByCode, requires: Clerks) { … }
+ *   context Shop has scaffoldGet(of: ByCode) { … }                 // a criterion
+ *   context Shop has scaffoldGet(of: Order, key: "code") { … }     // a unique key
+ *   context Shop has scaffoldGet(of: ByCode, requires: Clerks) { … }
  *
  *   ↓ Shop gains
  *
@@ -85,7 +86,7 @@ export default defineMacro({
     const agg = (ctx.members ?? []).find(
       (m): m is Aggregate => m.$type === "Aggregate" && m.name === src.aggName,
     );
-    if (agg && (agg.persistedAs === "eventLog" || agg.shape === "document")) {
+    if (agg && (agg.persistedAs === "eventLog" || declaredShapeOf(agg) === "document")) {
       throw new Error(
         `scaffoldGet: '${src.aggName}' is ${agg.persistedAs === "eventLog" ? "persistedAs: eventLog" : "shape: document"}, ` +
           "and a handler's single-row read over it is not generated on every backend yet — keep its declared find",

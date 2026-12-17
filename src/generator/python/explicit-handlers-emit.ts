@@ -145,7 +145,7 @@ import {
   OPEN_SAVEPOINT,
   type SentRecordResolver,
   workflowBodies,
-} from "./workflow-steps-emit.js";
+} from "./workflow-send-emit.js";
 import { pyReadPortResolver, pyWorkflowStmtTarget } from "./workflows-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;

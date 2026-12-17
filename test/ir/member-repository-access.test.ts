@@ -28,7 +28,6 @@ async function diags(jobMembers: string, extra = "", astAlsoRefuses = false) {
         name: string
         skills: string[]
       }
-      repository Technicians for Technician { }
 
       aggregate Job {
         technicianId: Technician id
@@ -36,7 +35,6 @@ async function diags(jobMembers: string, extra = "", astAlsoRefuses = false) {
         assignedName: string
         ${jobMembers}
       }
-      repository Jobs for Job { }
       ${extra}
     }
   `);
@@ -62,7 +60,7 @@ describe("IR validator — a repository named from a domain member body", () => 
   it("rejects a repository read in an aggregate `operation` (the reported shape)", async () => {
     const d = await diags(`
       operation assign(assignTo: Technician id) {
-        precondition Technicians.get(assignTo).skills.contains(requiredSkill)
+        precondition Technician.get(assignTo).skills.contains(requiredSkill)
         technicianId := assignTo
       }
     `);
@@ -79,7 +77,7 @@ describe("IR validator — a repository named from a domain member body", () => 
     // method call; the expression form is pure by construction and had no gate
     // at all, so it emitted the same dangling receiver in silence.
     const d = await diags(`
-      function skilled(who: Technician id): bool = Technicians.get(who).skills.count > 0
+      function skilled(who: Technician id): bool = Technician.get(who).skills.count > 0
     `);
     expect(hits(d)).toHaveLength(1);
     expect(hits(d)[0]?.source).toBe("Ops/Job.function[skilled]");
@@ -89,8 +87,8 @@ describe("IR validator — a repository named from a domain member body", () => 
   it("rejects it in an `invariant` and in a `derived`", async () => {
     const d = await diags(
       `
-      derived skillCount: int = Technicians.get(technicianId).skills.count
-      invariant Technicians.get(technicianId).skills.contains(requiredSkill)
+      derived skillCount: int = Technician.get(technicianId).skills.count
+      invariant Technician.get(technicianId).skills.contains(requiredSkill)
     `,
       "",
       true,
@@ -105,8 +103,8 @@ describe("IR validator — a repository named from a domain member body", () => 
   it("reports a member ONCE per repository, however many times it is read", async () => {
     const d = await diags(`
       operation assign(assignTo: Technician id) {
-        precondition Technicians.get(assignTo).skills.count > 0
-        assignedName := Technicians.get(assignTo).name
+        precondition Technician.get(assignTo).skills.count > 0
+        assignedName := Technician.get(assignTo).name
         technicianId := assignTo
       }
     `);
@@ -117,15 +115,13 @@ describe("IR validator — a repository named from a domain member body", () => 
     const { model, errors } = await parseString(`
       context Billing {
         aggregate Customer { name: string }
-        repository Customers for Customer { }
       }
       context Ops {
         aggregate Job {
           customerId: Billing.Customer id
           label: string
-          operation relabel() { label := Customers.get(customerId).name }
+          operation relabel() { label := Customer.get(customerId).name }
         }
-        repository Jobs for Job { }
       }
     `);
     expect(errors).toEqual([]);
@@ -147,8 +143,8 @@ describe("IR validator — a repository named from a domain member body", () => 
       `
       workflow assignJob {
         create(jobId: Job id, techId: Technician id) {
-          let tech = Technicians.get(techId)
-          let job = Jobs.get(jobId)
+          let tech = Technician.get(techId)
+          let job = Job.get(jobId)
           job.assign(techId, tech.skills.contains(job.requiredSkill))
         }
       }
@@ -167,7 +163,7 @@ describe("IR validator — a repository named from a domain member body", () => 
       "",
       `
       domainService Staffing {
-        operation anyTechnician(): bool { return Technicians.all().count > 0 }
+        operation anyTechnician(): bool { return Technician.all().count > 0 }
       }
     `,
     );

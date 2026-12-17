@@ -1,4 +1,4 @@
-// `with auditable` (built-in capability) on .NET — the audit-columns +
+// `is auditable` (built-in capability) on .NET — the audit-columns +
 // create/update stamp bundle.  The capability types `createdBy`/`updatedBy` as
 // `User id`, the authentication PRINCIPAL's id — which is NOT a domain
 // aggregate, so it must lower to the principal's declared id scalar
@@ -10,14 +10,13 @@
 system PS {
   user { id: guid  name: string }
   subdomain D {
-    context Shop with scaffoldHandlers {
-      aggregate Order with auditable {
+    context Shop has scaffoldHandlers {
+      aggregate Order is auditable {
         code: string
       }
-      repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }

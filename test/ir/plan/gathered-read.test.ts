@@ -18,20 +18,19 @@ import { parseValid } from "../../_helpers/parse.js";
 
 const SRC = `
 system S {
+  roles { ops manager admin }
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Organization
   subdomain Sales {
-    context Customers with scaffoldHandlers {
-      aggregate Customer with tenantOwned, crudish {
+    context Customers has scaffoldHandlers {
+      aggregate Customer is tenantOwned has crudish {
         name: string
-        email: string mask unless currentUser.role == "ops"
+        email: string mask unless currentUser.role == ops
       }
-      repository Customers for Customer
-      policy { read Customer requires currentUser.role == "manager" }
+      policy { read Customer requires currentUser.role == manager }
     }
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { customer: Customers.Customer id  total: int }
-      repository Orders for Order
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { customer: Customers.Customer id  total: int }
       projection OrdersWithName {
         total: int
         name: string
@@ -40,8 +39,8 @@ system S {
         select total = o.total, name = c.name
       }
     }
-    context Archive with scaffoldHandlers {
-      aggregate Box with crudish { label: string }
+    context Archive has scaffoldHandlers {
+      aggregate Box has crudish { label: string }
     }
   }
   subdomain Ops {
@@ -53,11 +52,11 @@ system S {
       }
     }
     context Accounts {
-      aggregate Organization with crudish { name: string }
-      policy { write Organization requires currentUser.role == "admin" }
+      aggregate Organization has crudish { name: string }
+      policy { write Organization requires currentUser.role == admin }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   storage other { type: postgres }
   resource customersState { for: Customers, kind: state, use: pg }

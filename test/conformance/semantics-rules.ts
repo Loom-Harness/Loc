@@ -1860,7 +1860,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     title:
       "The generated `update` body is a JSON Merge Patch: an absent key keeps the stored value, `null` clears a `T?` field",
     trigger:
-      "`merge-patch-update.ddd`: a `with crudish` aggregate with required and optional fields of every shape plus a one-member and a two-member rule, updated by patches that omit fields, null an optional one, null a required one, and carry one member of the two-member rule",
+      "`merge-patch-update.ddd`: a `has crudish` aggregate with required and optional fields of every shape plus a one-member and a two-member rule, updated by patches that omit fields, null an optional one, null a required one, and carry one member of the two-member rule",
     observable:
       'an omitted key reads back unchanged; `null` clears an optional field; `null` on a required field is 422 `{ pointer, message: "<field> is required" }` before the row loads; `{}` is a 204 no-op; a rule is a wire 422 only when the patch carries every member it reads, otherwise the domain floor judges the merged state',
     // The update operation is recognised from its SHAPE — `update(...)` whose

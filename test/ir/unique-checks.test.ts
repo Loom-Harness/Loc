@@ -31,7 +31,6 @@ describe("loom.unique-valueobject-field", () => {
               price: Cost
               unique (price)
             }
-            repository Products for Product { }
           }
         }
       }
@@ -50,7 +49,6 @@ describe("loom.unique-valueobject-field", () => {
               sku: string
               unique (sku)
             }
-            repository Products for Product { }
           }
         }
       }
@@ -68,7 +66,6 @@ describe("loom.unique-ignoring-invalid", () => {
         context Accounts {
           aggregate Organization { name: string }
           ${agg}
-          repository Invoices for Invoice { }
         }
       }
     }
@@ -80,7 +77,7 @@ describe("loom.unique-ignoring-invalid", () => {
     expect(
       await codes(
         sys(
-          `aggregate Invoice with tenantOwned { number: string  serial: string  unique (number)  unique (serial) ignoring tenantOwned }`,
+          `aggregate Invoice is tenantOwned { number: string  serial: string  unique (number)  unique (serial) ignoring tenantOwned }`,
         ),
       ),
     ).toEqual([]);
@@ -100,7 +97,7 @@ describe("loom.unique-ignoring-invalid", () => {
     expect(
       await codes(
         sys(
-          `aggregate Invoice with tenantOwned, softDeletable { number: string  unique (number) ignoring softDeletable }`,
+          `aggregate Invoice is tenantOwned, softDeletable { number: string  unique (number) ignoring softDeletable }`,
         ),
       ),
     ).toEqual(["loom.unique-ignoring-invalid"]);
@@ -113,13 +110,13 @@ describe("`unique (…) ignoring tenantOwned` on a frozen target", () => {
       user { id: guid  tenantId: string }
       tenancy by user.tenantId of Org
       subdomain S {
-        context C with scaffoldHandlers {
-          aggregate Org with crudish { name: string }
-          aggregate Item with tenantOwned, crudish { serial: string  unique (serial) ignoring tenantOwned }
+        context C has scaffoldHandlers {
+          aggregate Org has crudish { name: string }
+          aggregate Item is tenantOwned has crudish { serial: string  unique (serial) ignoring tenantOwned }
           policy { write Org requires currentUser.isSystem }
         }
       }
-      api Api with scaffoldApi(of: S)
+      api Api has scaffoldApi(of: S)
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
       deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: Api, port: 3000, auth: required }

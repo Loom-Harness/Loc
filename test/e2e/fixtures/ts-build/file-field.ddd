@@ -9,19 +9,18 @@
 // Hono-only in this slice).
 system FileUpload {
   subdomain Media {
-    context Docs with scaffoldHandlers {
-      aggregate Attachment with crudish {
+    context Docs has scaffoldHandlers {
+      aggregate Attachment has crudish {
         title: string
         // The passive File leaf — its bytes live in the bound object store;
         // the row carries only the FileRef reference.
         blob: File
         thumbnail: File?
       }
-      repository Attachments for Attachment { }
     }
   }
 
-  api DocsApi with scaffoldApi(of: Media)
+  api DocsApi has scaffoldApi(of: Media)
   storage pg { type: postgres }
   storage uploads { type: localDisk }
   resource docsState { for: Docs, kind: state, use: pg }

@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // crudish hard-delete advisory (#3229 follow-up, banking eval #3137).
 //
-// THE SHAPE.  `aggregate Account with softDeletable, crudish { … }` — the
+// THE SHAPE.  `aggregate Account is softDeletable has crudish { … }` — the
 // author adds the soft-delete capability and expects `DELETE /accounts/{id}`
 // to soft-delete.  It does not: `crudish` synthesises the canonical `destroy`,
 // which every backend emits as a physical row DELETE.  `softDeletable` is a
@@ -11,7 +11,7 @@
 //
 // WHY AN ADVISORY, AND NOT A BEHAVIOUR CHANGE.  The hard delete is documented
 // and deliberate.  `docs/scaffold-macros.md` gives the composition rule —
-// `with crudish(updateOnly: true), softDeletable` "leaves the soft-delete
+// `is softDeletable has crudish(updateOnly: true)` "leaves the soft-delete
 // terminator uncontested" — and the showcase/corpus models are written that
 // way on purpose.  A capability that silently rewrote another macro's
 // operation would also break the "capabilities are pure mixins" contract

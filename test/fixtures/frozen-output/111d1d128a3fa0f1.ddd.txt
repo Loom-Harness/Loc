@@ -27,13 +27,12 @@
 // coercion is pinned by the same fixture as the record.
 system ClaimIntake {
   subdomain Claims {
-    context Claims with scaffoldHandlers {
-      aggregate Cargo with crudish {
+    context Claims has scaffoldHandlers {
+      aggregate Cargo has crudish {
         code: string
       }
-      repository Cargos for Cargo { }
 
-      aggregate Claim with crudish {
+      aggregate Claim has crudish {
         cargo: Cargo id
         description: string
         amount: money
@@ -41,7 +40,6 @@ system ClaimIntake {
         note: string?
         operation annotate(text: string) { note := text }
       }
-      repository Claims for Claim { }
 
       // A request record names the row it acts on by a field called `id`.
       command InspectClaim {
@@ -51,7 +49,7 @@ system ClaimIntake {
 
       workflow ClaimInspection {
         create(c: InspectClaim) {
-          let claim = Claims.get(c.id)
+          let claim = Claim.get(c.id)
           claim.annotate(c.text)
         }
       }
@@ -77,7 +75,7 @@ system ClaimIntake {
       }
     }
   }
-  api ClaimsApi with scaffoldApi(of: Claims)
+  api ClaimsApi has scaffoldApi(of: Claims)
   storage pg { type: postgres }
   resource claimsState { for: Claims, kind: state, use: pg }
   deployable d {

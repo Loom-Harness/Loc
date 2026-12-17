@@ -1,8 +1,8 @@
-# Capabilities — `capability`, `filter`, `stamp`, `precondition`, `implements`
+# Capabilities — `capability`, `filter`, `stamp`, `precondition`, `is`
 
 A **`capability`** is a first-class, pure-mixin declaration — a named
 bundle of **fields + `filter` + `stamp` + save-time `precondition`** that an aggregate opts into
-with `with <Cap>` / `implements <Cap>`.  It is the typed successor to the
+with `is <Cap>` in its declaration header.  It is the typed successor to the
 stringly-typed surface (`implements "X"` / `filter for "X"` /
 `stamp for "X"`), which was **removed** — see
 [`proposals/typed-capabilities.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/typed-capabilities.md) and
@@ -15,16 +15,15 @@ capability softDeletable {
   filter !this.isDeleted            // behaviour the capability provides
 }
 
-aggregate Order with softDeletable { subject: string }   // gains the field + filter
+aggregate Order is softDeletable { subject: string }   // gains the field + filter
 ```
 
 `softDeletable`, `auditable`, `tenantOwned`, `tenantRegistry`, and `versioned`
 ship **built in** (the toolchain prelude, `src/macros/prelude.ts`) — available by
 name with nothing declared.  `shareable` is not a capability: it is a macro that
 tags its host like one (see [Relationship to macros](#relationship-to-macros)). The `softDelete()`/`restore()` operations stay in the `softDelete`
-macro (operations aren't part of a pure-mixin capability): `with softDeletable,
-softDelete`. Because the capability adds no operation, it does not change
-`crudish`'s `destroy` either: on `with softDeletable, crudish`, `DELETE /{id}`
+macro (operations aren't part of a pure-mixin capability): `is softDeletable has softDelete`. Because the capability adds no operation, it does not change
+`crudish`'s `destroy` either: on `is softDeletable has crudish`, `DELETE /{id}`
 stays a hard delete (the advisory `loom.crudish-hard-delete` says so; see
 [`scaffold-macros.md`](scaffold-macros.md#crudish-delete-under-softdeletable--loomcrudish-hard-delete)).
 `tenantOwned` (tenant column + claim stamp + tenant read filter)
@@ -41,8 +40,7 @@ nothing to stamp from and the model is rejected
 system Shop {
   user { id: string  email: string }                       // the principal …
   subdomain S { context S {
-    aggregate Widget with crudish, auditable { code: string }
-    repository Widgets for Widget { }
+    aggregate Widget is auditable has crudish { code: string }
   } }
   deployable api { platform: node  contexts: [S]  …  auth: required  serves: none }   // … and auth
 }
@@ -66,7 +64,7 @@ the column plainly and drives the bump itself rather than delegating to JPA
 `@Version`:
 
 ```ddd
-aggregate Order with versioned { subject: string }
+aggregate Order is versioned { subject: string }
 ```
 
 The predicate `aggregateIsVersioned()` (`src/ir/util/versioned-capability.ts`) is
@@ -83,7 +81,7 @@ it is what the structural printer and the "unfold macro" action eject for an
 expanded aggregate, so it re-parses as the counter itself:
 
 ```ddd
-aggregate RuleSet with crudish {
+aggregate RuleSet has crudish {
   version: int immutable = 1   // plain data — fine
   rowVersion: string           // loom.version-field-collision (`rowVersion: int` is the counter)
 }
@@ -132,16 +130,16 @@ accept the same grammar by `test/generator/if-match-grammar-parity.test.ts`.
 
 `filter` / `stamp` / `precondition onUpdate|onDelete` are also usable
 directly (the building blocks a capability body is made of);
-`implements <Cap>` / `with <Cap>` apply a capability:
+`is <Cap>` in the declaration header applies a capability:
 
 | Where | What you write | Effect |
 |---|---|---|
 | Inside a `capability` | `<field>`, `filter <expr>`, `stamp <event> { … }`, `precondition <event> <expr> [else <Error>]` | Provided to every implementor. |
-| Inside an `aggregate` | `filter <expr>`, `stamp <event> { … }`, `precondition <event> <expr> [else <Error>]`, `with <Cap>`, `implements <Cap>` | Applies to that aggregate. |
-| Inside a `context` | `filter <expr>`, `stamp <event> { … }`, `precondition <event> <expr> [else <Error>]`, `with <Cap>`, `implements <Cap>` | `filter`/`stamp`/`precondition` propagate to **every** aggregate in the context; `with`/`implements <Cap>` apply the capability to every aggregate. |
+| Inside an `aggregate` | `filter <expr>`, `stamp <event> { … }`, `precondition <event> <expr> [else <Error>]`, header `is <Cap>` | Applies to that aggregate. |
+| Inside a `context` | `filter <expr>`, `stamp <event> { … }`, `precondition <event> <expr> [else <Error>]`, header `is <Cap>` | `filter`/`stamp`/`precondition` propagate to **every** aggregate in the context; `is <Cap>` applies the capability to every aggregate. |
 
 The grammar rules are `Capability`, `FilterDecl`, `StampDecl`,
-`SavePrecondition`, and `ImplementsDecl` in `src/language/ddd.langium`.
+`SavePrecondition`, and `DeclHeader` in `src/language/ddd.langium`.
 
 ## `filter <expr>`
 
@@ -169,7 +167,7 @@ capability softDeletable {
 }
 
 context Sales {
-  aggregate Order  with softDeletable { subject: string }  // gains the filter
+  aggregate Order  is softDeletable { subject: string }  // gains the filter
   aggregate Public { name: string }                        // no filter
 }
 ```
@@ -184,7 +182,7 @@ every ticket, customers see their own":
 ```ddd
 aggregate Ticket {
   customer: Customer id
-  filter currentUser.role == "agent" || this.customer == currentUser.customerId
+  filter currentUser.role == agent || this.customer == currentUser.customerId
 }
 ```
 
@@ -376,7 +374,7 @@ aggregate Order {
 
 To apply stamps to some aggregates and not others, bundle them in a
 `capability` (the built-in `auditable` is exactly this) and opt in per
-aggregate with `with auditable`, which contributes the four audit fields
+aggregate with `is auditable`, which contributes the four audit fields
 (`createdAt`, `updatedAt`, `createdBy`, `updatedBy`) and both stamps — nothing
 is declared by hand. The principal-typed `createdBy` / `updatedBy` come only
 from `auditable`: a hand-written `createdBy: User id` does not resolve.
@@ -473,7 +471,7 @@ capability optimisticallyConcurrent {
   precondition onDelete persisted.rowVersion == rowVersion else ConcurrencyConflict
 }
 
-aggregate Order with optimisticallyConcurrent {
+aggregate Order is optimisticallyConcurrent {
   status: Status = Draft
   precondition onUpdate persisted.status == Draft else AlreadySubmitted
 }
@@ -518,28 +516,40 @@ DELETE FROM orders WHERE id = $1 AND row_version = $2       -- 0 rows → Concur
   refuses the aggregate with
   `loom.target-unsupported#save-precondition-unrendered`.
 
-## `implements <Cap>` / `with <Cap>`
+## The declaration header — `is <Cap>`, `has <Macro>`
 
-Apply a capability to the host: the expander deep-clones the
-capability's members (fields + `filter` + `stamp` + `precondition`) into the aggregate
-(or, at context scope, into every aggregate in the context).  `with` and
-`implements` are synonyms for this; `with` additionally drives macros.
+One header after the declaration name lists what the declaration is made of.
+`is` names capabilities and `has` names macros (with their arguments).  Items
+come in any order, either word may repeat, and a bare name after a comma
+continues the previous word:
 
 ```ddd
-aggregate Order with softDeletable, auditable { subject: string }
-// or, equivalently for capabilities:
-aggregate Order { subject: string  implements softDeletable  implements auditable }
+aggregate Order is tenantOwned, softDeletable has crudish, softDelete { subject: string }
+aggregate Order is tenantOwned, softDeletable has crudish, softDelete { subject: string }
 ```
 
-A `with`/`implements` naming neither a macro nor a declared capability
-is an **error** — the existence check the old free-string form lacked.
-References resolve against the expander's document-wide capability
-inventory (built-ins + user `capability` declarations), not a Langium
-cross-reference.
+The formatter prints one canonical form: the `is` items first, then the
+`has` items, each word once, items in source order.  An `is` item applies a
+capability: the expander deep-clones its members (fields + `filter` + `stamp` +
+`precondition`) into the aggregate or, at context scope, into every aggregate
+in the context.  An `event` header takes `is` items only.
+
+A `has` item never changes a declaration outside its host (a context's
+aggregates are inside it).  A macro that needs a capability on its host adds
+the `is` item itself, and `unfold` prints it in the header.
+
+Naming a macro after `is` or a capability after `has` is
+**`loom.macro-word-mismatch`**; an `is` item naming no declared capability is
+`loom.unknown-capability`, a `has` item naming no macro is
+`loom.unknown-macro`.  References resolve against the expander's
+document-wide capability inventory (built-ins + user `capability`
+declarations), not a Langium cross-reference.  The older `with` header and
+`implements <Cap>` are refused with **`loom.removed-with-header`** and
+**`loom.removed-implements`**.
 
 ## Propagation rules
 
-At expansion time the typed `with`/`implements <Cap>` is spliced into
+At expansion time the header's `is <Cap>` is spliced into
 the host (`src/macros/expander.ts`); at lowering time
 (`src/ir/lower/lower-capabilities.ts`) context-level `filter`/`stamp`/
 `precondition` members propagate to every aggregate in the context:
@@ -549,8 +559,8 @@ the host (`src/macros/expander.ts`); at lowering time
 | `filter <expr>` at context scope | every aggregate in the context |
 | `stamp <event> { … }` at context scope | every aggregate in the context |
 | `precondition <event> <expr>` at context scope | every aggregate in the context |
-| `with <Cap>` / `implements <Cap>` at context scope | the capability is applied to every aggregate in the context |
-| `with <Cap>` / `implements <Cap>` at aggregate scope | the capability is applied to that aggregate |
+| `is <Cap>` at context scope | the capability is applied to every aggregate in the context |
+| `is <Cap>` at aggregate scope | the capability is applied to that aggregate |
 | any of the above on an `abstract` base | every concrete that `extends` it, transitively (enrich pass, `src/ir/enrich/inherited-capabilities.ts`) |
 
 A base's capabilities apply to every subtype (D-INHERITED-CAPABILITIES): the
@@ -582,7 +592,7 @@ The two mechanisms split by what they add:
 | | Capability | Macro |
 |---|---|---|
 | Adds | fields, plus `filter` (read path) and `stamp` (save path) contributions | declarations and behaviour: operations, aggregates, events, policies, workflows, pages |
-| Applied with | `with Cap` / `implements Cap` on an aggregate (or context) | `with Macro(...)` on its target (aggregate, context, ui, api) |
+| Applied with | `is Cap` on an aggregate (or context) | `has Macro(...)` on its target (aggregate, context, ui, api) |
 | Defined in | `capability Name { … }` (`.ddd`), or the prelude | TypeScript via `defineMacro` ([`macro-api.md`](macro-api.md)), or the stdlib |
 | `unfold` shows | the mixed-in fields, filter and stamps | the generated source |
 
@@ -592,7 +602,7 @@ capabilities, not macros.  Macros remain for **operations and structure** —
 `softDelete` (operations), `crudish`, `scaffold*`.  See
 [`scaffold-macros.md`](scaffold-macros.md).
 
-A feature that needs both halves pairs them: `with softDeletable, softDelete`
+A feature that needs both halves pairs them: `is softDeletable has softDelete`
 is the capability (field + filter) next to the macro (the `softDelete()` /
 `restore()` operations).
 
@@ -602,15 +612,15 @@ share gates key on), and like a macro it emits declarations — as *siblings* of
 the host, into its context: the `<X>Share` aggregate, the `<X>Shared` /
 `<X>Unshared` events, the `<X>GranteeIsMe` / `<X>SharedWithMe` policy functions and
 the sharing rules ([`auth.md`](auth.md#sharing--shareable)).  It applies only as
-`aggregate X with shareable`; `implements shareable` and a context-level
-`with shareable` are refused.  `unfold` ejects the siblings as editable source
-and keeps the `with shareable`, and an authored declaration of the same name
+`aggregate X has shareable`; `is shareable` and a context-level
+`has shareable` are refused.  `unfold` ejects the siblings as editable source
+and keeps the `has shareable`, and an authored declaration of the same name
 wins.
 
 ## Validation rules
 
-- A `with`/`implements` naming no macro and no declared capability is an
-  error.
+- An `is` item naming no declared capability, or a `has` item naming no
+  macro, is an error.
 - A capability with no implementors is allowed (declared but unused).
 - Field references inside a capability's `filter` / `stamp` body
   type-check against each implementing aggregate, so a capability whose
@@ -650,7 +660,7 @@ Pairs whose features meet at a deployable, a resource or a field, rather than on
 
 ```ddd
 event Opened { account: Account id, owner: string }
-aggregate Account persistedAs: eventLog, with versioned {
+aggregate Account persistedAs: eventLog, is versioned {
   owner: string
   create open(owner: string) { emit Opened { account: id, owner: owner } }
   apply(e: Opened) { owner := e.owner }

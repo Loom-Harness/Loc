@@ -100,7 +100,7 @@ Non-FITS guards:
 | `product/release/Release.java`: `assertArgumentEquals(productId(), aBacklogItem.productId(), "Must have same products.");` | WORKAROUND | cross-aggregate rule as a workflow precondition; the raw operation route bypasses it |
 | `product/sprint/Sprint.java`: `assertArgumentEquals(productId(), aBacklogItem.productId(), "Must have same products.");` | WORKAROUND | cross-aggregate rule as a workflow precondition; the raw operation route bypasses it |
 
-"Raw operation route bypasses it" is checked, not assumed. `api AgilePMApi with scaffoldApi(of: AgilePM)` serves `POST /api/backlog_items/{id}/commit_to` (`agile-pm-api/backlogItem.routes.ts`, route `commitToBacklogItem`). That route loads, calls `commitTo`, and saves. It never loads the Sprint and never checks the product. Reference admission only proves the sprint is in the caller's tenant. Making the operation `private` is refused (`loom.workflow-private-operation`: "'BacklogItem.commitTo' is private.  Workflows can only call public operations."), so a workflow-only operation cannot be written.
+"Raw operation route bypasses it" is checked, not assumed. `api AgilePMApi has scaffoldApi(of: AgilePM)` serves `POST /api/backlog_items/{id}/commit_to` (`agile-pm-api/backlogItem.routes.ts`, route `commitToBacklogItem`). That route loads, calls `commitTo`, and saves. It never loads the Sprint and never checks the product. Reference admission only proves the sprint is in the caller's tenant. Making the operation `private` is refused (`loom.workflow-private-operation`: "'BacklogItem.commitTo' is private.  Workflows can only call public operations."), so a workflow-only operation cannot be written.
 
 ### Structural and behavioural elements (41)
 
@@ -113,7 +113,7 @@ Non-FITS guards:
 | Unique tenant name, unique username / group / role per tenant (`iam.sql`) | `unique (name)`, `unique (tenantId, x)` | FITS | `loom.unique-missing-tenant-scope` warns on a bare `unique (username)` |
 | `TenantProvisioningService` (tenant + admin user + role in the NEW tenant) | `workflow provisionTenant` | MISSING | A create stamps the caller's tenant; "can't set 'tenantId' — it's a server-owned (internal) field"; `with organizationContext.org = t.id { }` does not parse |
 | Self-registration by invitation (`IdentityApplicationService.registerUser`) | `workflow registerUser` | MISSING | Only into the caller's own tenant. Anonymous registration is refused: `loom.anonymous-route-tenant-data` ("An anonymous caller has no tenant…") |
-| `User` + `Person` + `ContactInformation` + `Enablement` (`identity/*.java`) | `User with tenantOwned` + kernel VOs | FITS | Person merged into User |
+| `User` + `Person` + `ContactInformation` + `Enablement` (`identity/*.java`) | `User is tenantOwned` + kernel VOs | FITS | Person merged into User |
 | Passwords, `AuthenticationService`, `PasswordService`, encryption | none: OIDC | Wire | Not functionality Loom should own (target-language: "The identity provider's job", not planned) |
 | Group add/remove user/group + events, internal-group event suppression (`Group.java`) | operations + `if !isInternalGroup { emit }` | FITS | |
 | Nested-group recursion check (`GroupMemberService`) | `commandHandler AddGroupToGroup extern`, `AssignGroupToRole extern` | EXTERN | Recursive traversal over repository reads isn't expressible |
@@ -164,7 +164,7 @@ Excluded from the counts:
 ## Tenancy
 
 What fits very well:
-- `tenancy by user.tenantId of Tenant` + `with tenantOwned` replaces three things upstream does by hand:
+- `tenancy by user.tenantId of Tenant` + `is tenantOwned` replaces three things upstream does by hand:
   - The `TenantId` argument threaded through every repository method (`backlogItemOfId(tenantId, id)`).
   - The `tenantId` field and stamp on every aggregate.
   - The 14 distinct "must be of the same tenant" asserts. Reference admission probes every `X id` written by a save under the caller's read scope (`backlogItem.repository.ts` `save()`: `admit0..admitForeign0`). A foreign-tenant id is answered as a non-existent reference (23503 → 404/422). In the generated code every read carries `eq(tenantId, currentUser.operatingOrg)` (`read-scopes.ts`).

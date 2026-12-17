@@ -14,20 +14,19 @@ const SYS = (field: string, design: string, extra = "") => `
   system S {
     ${extra}
     subdomain Sales {
-      context Sales with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Sales has scaffoldHandlers {
+        aggregate Order has crudish {
           customerId: string
           ${field}
         }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage db { type: postgres }
     resource st { for: Sales, kind: state, use: db }
     deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000${extra ? " auth: required" : ""} }
     deployable web { platform: web targets: api ui: WebApp { Sales: api } design: "${design}" port: 3001 }
-    ui WebApp with scaffold(aggregates: [Order]) { api Sales: SalesApi }
+    ui WebApp has scaffold(aggregates: [Order]) { api Sales: SalesApi }
   }
 `;
 

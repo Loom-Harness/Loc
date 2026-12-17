@@ -1,18 +1,17 @@
 
 system VoUtc {
   subdomain Ops {
-    context Ops with scaffoldHandlers {
+    context Ops has scaffoldHandlers {
       valueObject Entry {
         at: datetime
         n: int
       }
-      aggregate Ledger with crudish {
+      aggregate Ledger has crudish {
         entry: Entry
       }
-      repository Ledgers for Ledger { }
     }
   }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable svc {

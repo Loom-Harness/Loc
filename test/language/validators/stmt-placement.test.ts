@@ -94,7 +94,6 @@ system S {
         }
       }
     }
-    repository Orders for Order { }
   } }
 }`);
     const codes = diagnostics.map((d) => String(d.code));
@@ -118,7 +117,6 @@ system S {
         }
       }
     }
-    repository Orders for Order { }
   } }
 }`);
     const codes = diagnostics.map((d) => String(d.code));
@@ -131,8 +129,7 @@ system S {
     const { diagnostics } = await parseString(`
 system S {
   subdomain D { context C {
-    aggregate Order with crudish { code: string }
-    repository Orders for Order { }
+    aggregate Order has crudish { code: string }
     queryHandler Code(note: string?): string {
       match note {
         string s => { return s }
@@ -152,8 +149,7 @@ system S {
     const { diagnostics } = await parseString(`
 system S {
   subdomain D { context C {
-    aggregate Order with crudish { code: string }
-    repository Orders for Order { }
+    aggregate Order has crudish { code: string }
     workflow W {
       create(note: string?): string {
         match note {

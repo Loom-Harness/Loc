@@ -13,13 +13,13 @@
 // A reordered and a shorter list answer false on every backend.
 system ListEquality {
   subdomain Bags {
-    context Bags with scaffoldHandlers {
+    context Bags has scaffoldHandlers {
       valueObject Amount {
         label: string
         count: int
       }
 
-      aggregate Bag with crudish {
+      aggregate Bag has crudish {
         tags: string[]
         prices: money[]
         amounts: Amount[]
@@ -35,11 +35,10 @@ system ListEquality {
           tagsDiffer := tags != t
         }
       }
-      repository Bags for Bag { }
     }
   }
 
-  api BagsApi with scaffoldApi(of: Bags)
+  api BagsApi has scaffoldApi(of: Bags)
   storage primary { type: postgres }
   resource bagsState { for: Bags, kind: state, use: primary }
   deployable d {

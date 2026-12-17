@@ -44,6 +44,7 @@ requirement AC-002 parent US-002 {
 }
 
 system DevPlatform {
+  roles { admin }
 
     // System-wide visual identity.
     theme {
@@ -107,7 +108,7 @@ system DevPlatform {
         // filtered list read (read-path-architecture.md).  Exercises a scalar
         // `ref` macro arg (MacroArgRef) and is the surviving replacement for the
         // shorthand `view` a paged list read used to spell.
-        context Catalog with scaffoldHandlers, scaffoldPaged(of: ActiveNamed), scaffoldGet(of: Project, key: "name") {
+        context Catalog has scaffoldHandlers, scaffoldPaged(of: ActiveNamed), scaffoldGet(of: Project, key: "name") {
 
             enum Visibility { Private, Internal, Public }
 
@@ -156,11 +157,11 @@ system DevPlatform {
             // without mutation/commit (DomainService + DomainServiceOperation).
             domainService ProjectQueries {
                 operation nameTaken(name: string): bool {
-                    return Projects.findBy(name: name) != null
+                    return Project.findBy(name: name) != null
                 }
             }
 
-            aggregate Project with crudish {
+            aggregate Project has crudish {
                 // `immutable` (FieldAccess) — settable at creation, then only by
                 // the gated operations that assign them (`rename` / `archive`),
                 // so crudish's generic update cannot bypass their `requires`.
@@ -217,13 +218,13 @@ system DevPlatform {
                 function badge(): string = !active ? "off" : "on"
 
                 operation rename(newName: string) {
-                    requires currentUser.role == "admin"
+                    requires currentUser.role == admin
                     precondition newNameIsRequired: newName.length > 0
                     name := newName
                 }
 
                 operation archive() {
-                    requires currentUser.role == "admin"
+                    requires currentUser.role == admin
                     precondition onlyActiveProjectsCanBeArchived: active == true
                     active := false
                     emit ProjectArchived { project: id, at: now() }
@@ -275,7 +276,6 @@ system DevPlatform {
                 derived display: string = name
             }
 
-            repository Projects for Project
 
             // Non-transactional workflow.  The guard references the module
             // permission catalogue (permissions.manageProjects → the runtime
@@ -303,7 +303,7 @@ system DevPlatform {
             // and the `else` answers the miss as a 404.
             workflow resolveProject {
               create(name: string) {
-                  if let p = Projects.findBy(name: name) {
+                  if let p = Project.findBy(name: name) {
                       p.addPipeline("resolved")
                   } else {
                       notFound
@@ -314,11 +314,11 @@ system DevPlatform {
             // ForStmt + Repo.run (named retrieval) + RetrievalLiteral (inline).
             workflow scanProjects {
               create(needle: string) {
-                  let matched = Projects.all(ByActiveName(needle), page: { offset: 0, limit: 100 })
+                  let matched = Project.all(ByActiveName(needle), page: { offset: 0, limit: 100 })
                   for p in matched {
                       p.addPipeline("scan")
                   }
-                  let adhoc = Projects.all(ActiveNamed(needle), sort: [sequence desc], page: { offset: 0, limit: 100 })
+                  let adhoc = Project.all(ActiveNamed(needle), sort: [sequence desc], page: { offset: 0, limit: 100 })
               }
             }
 
@@ -353,7 +353,7 @@ system DevPlatform {
             // NotFoundStmt — the `else` answers the standard 404.
             workflow touchActive {
               create(needle: string) {
-                  if let p = Projects.find(ActiveNamed(needle)) {
+                  if let p = Project.find(ActiveNamed(needle)) {
                       p.addPipeline("found")
                   } else {
                       notFound "no active project"
@@ -373,7 +373,7 @@ system DevPlatform {
     // Delivery module — builds + deployments.
     // -----------------------------------------------------------------
     subdomain Delivery {
-        context Builds with scaffoldHandlers, scaffoldGet(of: BySha) {
+        context Builds has scaffoldHandlers, scaffoldGet(of: BySha) {
 
             enum BuildState { Queued, Running, Passed, Failed }
 
@@ -384,7 +384,7 @@ system DevPlatform {
 
             event BuildPromoted { build: Build id, env: string, at: datetime }
 
-            aggregate Build with crudish, versioned {
+            aggregate Build is versioned has crudish {
                 commitSha: string
                 buildState: BuildState
                 // `total` is a plain field here to keep the showcase's wire shape
@@ -403,7 +403,7 @@ system DevPlatform {
                 function passed(): bool = buildState == Passed
 
                 operation promote(env: string) {
-                    requires currentUser.role == "admin"
+                    requires currentUser.role == admin
                     precondition onlyPassedBuildsCanBePromoted: passed()
                     total := total + 1
                     emit BuildPromoted { build: id, env: env, at: now() }
@@ -411,7 +411,6 @@ system DevPlatform {
                 derived display: string = commitSha
             }
 
-            repository Builds for Build { }
             criterion BySha(commitSha: string) of Build = this.commitSha == commitSha
 
             // TestPrincipal — a context integration test runs as the dev-stub
@@ -427,8 +426,8 @@ system DevPlatform {
             // Transactional workflow with explicit isolation level.
             workflow promoteToProduction transactional(serializable) {
               create(buildId: Build id) {
-                requires currentUser.role == "admin"
-                  let b = Builds.get(buildId)
+                requires currentUser.role == admin
+                  let b = Build.get(buildId)
                   b.promote("production")
               }
             }
@@ -442,21 +441,20 @@ system DevPlatform {
         // SensitivityCatalogue — the data categories this subdomain's fields
         // may be tagged with.
         sensitivity { pii }
-        context People with scaffoldHandlers, scaffoldGet(of: ByHandle) {
+        context People has scaffoldHandlers, scaffoldGet(of: ByHandle) {
 
-            aggregate Engineer with crudish {
+            aggregate Engineer has crudish is ownerStamped {
                 handle: string
                   check handleMustBeThreeToThirtyTwoCharacters: handle.length >= 3 && handle.length <= 32
                 // SensitivityClause — PII tagging on a field, redacted on the
                 // wire for every caller but an admin (`mask unless`).
                 email: string sensitive(pii)
                   check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") && email.length <= 120
-                  mask unless currentUser.role == "admin"
+                  mask unless currentUser.role == admin
                 level: int check levelMustBeBetweenOneAndTen: level >= 1 && level <= 10
                 onCall: bool
 
                 // ImplementsDecl — explicit capability application.
-                implements ownerStamped
 
                 invariant handleMustDifferFromEmail: handle != email
                 private invariant handleMustBeLowercaseStartingWithLetter: handle.matches("^[a-z][a-z0-9_]*$")
@@ -465,13 +463,12 @@ system DevPlatform {
 
             // MacroArgBool — `crudish(updateOnly: true)` composes with
             // softDeletable (which owns the create/destroy lifecycle).
-            aggregate Squad with crudish(updateOnly: true), softDeletable {
+            aggregate Squad is softDeletable has crudish(updateOnly: true) {
                 name: string
                 invariant squadNameIsRequired: name.length > 0
                 derived display: string = name
             }
 
-            repository Engineers for Engineer { }
             criterion ByHandle(handle: string) of Engineer = this.handle == handle
             // ExistsExpr — an engineer on call whose handle names a live squad:
             // a correlated EXISTS that carries Squad's own softDeletable scope.
@@ -483,11 +480,11 @@ system DevPlatform {
     // Layered architecture: api / storage / ui / deployable.
     // -----------------------------------------------------------------
     // ApiStatus — per-error HTTP status mapping in an api contract block.
-    api ProjectsApi with scaffoldApi(of: Projects), scaffoldGetApi(of: Project, key: "name") {
+    api ProjectsApi has scaffoldApi(of: Projects), scaffoldGetApi(of: Project, key: "name") {
         httpStatus ProjectNotFound -> 404
     }
-    api DeliveryApi with scaffoldApi(of: Delivery), scaffoldGetApi(of: BySha)
-    api AccountsApi with scaffoldApi(of: Accounts), scaffoldGetApi(of: ByHandle)
+    api DeliveryApi has scaffoldApi(of: Delivery), scaffoldGetApi(of: BySha)
+    api AccountsApi has scaffoldApi(of: Accounts), scaffoldGetApi(of: ByHandle)
 
     storage primarySql { type: postgres }
     // The by-id read cache's store: valkey in the dev compose.
@@ -547,7 +544,7 @@ system DevPlatform {
         page ProjectList {
             route: "/projects"
             title: "Projects"
-            requires currentUser.role == "admin"
+            requires currentUser.role == admin
             body: Stack {
                 Breadcrumbs {
                     Anchor { "Home", to: "/" },
@@ -785,7 +782,7 @@ system DevPlatform {
     }
 
     // ----- UI 3: scaffold-only (sugar binding target, no api params) -----
-    ui Admin with scaffold(subdomains: [Accounts]) {
+    ui Admin has scaffold(subdomains: [Accounts]) {
     }
 
     // ----- DataSources: per-(context, kind) bindings to physical storages -----
@@ -794,7 +791,7 @@ system DevPlatform {
     resource peopleState   { for: People,  kind: state, use: primarySql }
     // A by-id read cache over the Catalog context (resources.md → "The by-id
     // read cache"), wired on every backend deployable.
-    resource catalogCache  { for: Catalog, kind: cache, use: hotCache, keyPrefix: "showcase", ttl: 120 }
+    resource catalogCache  { for: Catalog, kind: cache, use: hotCache, keyPrefix: "showcase", ttl: 2m }
 
     // ----- TimerSource: time as an event source (scheduling.md, M-T4.1) -----
     // Fires CatalogSweepTick on a nightly cadence.  On the node backend this

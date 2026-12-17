@@ -675,11 +675,10 @@ const MUT_HEAD = `
 system Mut {
   subdomain Core {
     context Ops {
-      aggregate Widget with crudish {
+      aggregate Widget has crudish {
         name: string
         operation rename(to: string) { name := to }
       }
-      repository Widgets for Widget { }
     }
   }
   storage primary { type: postgres }

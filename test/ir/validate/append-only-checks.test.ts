@@ -13,13 +13,12 @@ const model = (
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order ${opts.header ?? "with appendOnly"} {
+      aggregate Order ${opts.header ?? "is appendOnly"} {
         name: string
         qty: int
         create(name: string, qty: int) { }
         ${opts.members ?? ""}
       }
-      repository Orders for Order
       ${opts.context ?? ""}
     }
   }
@@ -54,7 +53,7 @@ describe("append-only write checks", () => {
   });
 
   it("refuses crudish, which synthesises an update and a destroy", async () => {
-    const msgs = await appendOnlyDiags({ header: "with appendOnly, crudish" });
+    const msgs = await appendOnlyDiags({ header: "is appendOnly, has crudish" });
     expect(msgs.some((m) => m.includes("operation '"))).toBe(true);
     expect(msgs.some((m) => m.includes("destroy '"))).toBe(true);
   });
@@ -68,8 +67,8 @@ describe("append-only write checks", () => {
   it("refuses a handler that removes the row", async () => {
     const msgs = await appendOnlyDiags({
       context: `commandHandler Purge(orderId: Order id) {
-        let o = Orders.get(orderId)
-        Orders.remove(o)
+        let o = Order.get(orderId)
+        Order.remove(o)
       }`,
     });
     expect(msgs).toHaveLength(1);
@@ -80,8 +79,8 @@ describe("append-only write checks", () => {
     const msgs = await appendOnlyDiags({
       context: `workflow Sweep {
         create(orderId: Order id) {
-          let o = Orders.get(orderId)
-          Orders.remove(o)
+          let o = Order.get(orderId)
+          Order.remove(o)
         }
       }`,
     });

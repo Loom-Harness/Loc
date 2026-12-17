@@ -34,8 +34,8 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const jsSrc = (frontend: string) => `
 system ToastWiring {
-  subdomain S { context C with scaffoldHandlers { aggregate T with crudish { label: string } repository Ts for T { } } }
-  api CApi with scaffoldApi(of: S)
+  subdomain S { context C has scaffoldHandlers { aggregate T has crudish { label: string } } }
+  api CApi has scaffoldApi(of: S)
   ui W {
     framework: ${frontend}
     api C: CApi
@@ -68,8 +68,8 @@ function callerOf(files: Map<string, string>, re: RegExp): [string, string] {
  *  stops matching — which the first draft of the Vue fix did. */
 const nestedSrc = (frontend: string) => `
 system ToastNested {
-  subdomain S { context C with scaffoldHandlers { aggregate T with crudish { label: string } repository Ts for T { } } }
-  api CApi with scaffoldApi(of: S)
+  subdomain S { context C has scaffoldHandlers { aggregate T has crudish { label: string } } }
+  api CApi has scaffoldApi(of: S)
   ui W {
     framework: ${frontend}
     api C: CApi

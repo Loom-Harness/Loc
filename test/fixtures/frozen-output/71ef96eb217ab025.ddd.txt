@@ -1,16 +1,15 @@
 
 system Shop {
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Product shape: document {
+    context C has scaffoldHandlers {
+      aggregate Product {
         sku: string
         name: string
         derived display: string = sku
       }
-      repository Products for Product
     }
   }
-  api ShopApi with scaffoldApi(of: M)
+  api ShopApi has scaffoldApi(of: M)
   ui ShopUi {
     // The of: read binds through this handle. Without it the read names
     // nothing, and loom.ui-read-unresolved refuses the model — before that
@@ -32,7 +31,7 @@ system Shop {
     }
   }
   storage loomDb { type: postgres }
-  resource cState { for: C, kind: state, use: loomDb }
+  resource cState { for: C, kind: state, use: loomDb, shape: { Product: document } }
   deployable phoenixApp {
     platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: ShopApi,
     ui: ShopUi { ShopApi: phoenixApp }, port: 4000

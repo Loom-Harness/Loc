@@ -53,18 +53,18 @@ function system(opts: {
     : "";
   return `
 system Shop {
+  roles { staff admin }
   user { id: string role: string permissions: string[] }
   subdomain Warehouse {
     permissions { manage }
-    context Stock with scaffoldHandlers {
+    context Stock has scaffoldHandlers {
       ${opts.policies ?? ""}
       event ItemActivated { item: Item id }
-      aggregate Item with crudish {
+      aggregate Item has crudish {
         sku: string
         active: bool
         operation activate() { active := true  emit ItemActivated { item: id } }
       }
-      repository Items for Item { }
       ${readGate}
       workflow Restock ${wfGate}{
         itemId: Item id
@@ -72,7 +72,7 @@ system Shop {
       }
     }
   }
-  api StockApi with scaffoldApi(of: Warehouse)
+  api StockApi has scaffoldApi(of: Warehouse)
   storage primarySql { type: postgres }
   resource stockState { for: Stock, kind: state, use: primarySql }
   deployable api {
@@ -83,7 +83,7 @@ system Shop {
     auth: required
     port: 8080
   }
-  ui WebApp with scaffold(subdomains: [Warehouse]) {
+  ui WebApp has scaffold(subdomains: [Warehouse]) {
     api Warehouse: StockApi${page}
   }
   deployable webApp {
@@ -121,13 +121,11 @@ async function pageGateIR(opts: SystemOpts): Promise<Record<string, ExprIR>> {
 
 describe("page requires gate — client-evaluable subset", () => {
   it("accepts a claim comparison", async () => {
-    expect(await gateDiags({ pageGate: `currentUser.role == "staff"` })).toEqual([]);
+    expect(await gateDiags({ pageGate: `currentUser.role == staff` })).toEqual([]);
   });
 
   it("accepts membership against a runtime permission string", async () => {
-    expect(
-      await gateDiags({ pageGate: `currentUser.permissions.contains("warehouse.manage")` }),
-    ).toEqual([]);
+    expect(await gateDiags({ pageGate: `currentUser.permissions.contains(manage)` })).toEqual([]);
   });
 
   // `permissions.<name>` USED to be this check's motivating case: it lowered to
@@ -172,7 +170,7 @@ describe("page requires gate — client-evaluable subset", () => {
   });
 
   it("a legal workflow header gate propagates to the instance pages without a diagnostic", async () => {
-    expect(await gateDiags({ workflowGate: `currentUser.role == "staff"` })).toEqual([]);
+    expect(await gateDiags({ workflowGate: `currentUser.role == staff` })).toEqual([]);
   });
 });
 
@@ -185,9 +183,9 @@ describe("the accepted subset is exactly what the frontend gate renderers can re
 
   it("every gate the check ACCEPTS renders on all three renderers", async () => {
     for (const gate of [
-      `currentUser.role == "staff"`,
-      `currentUser.permissions.contains("warehouse.manage")`,
-      `!(currentUser.role == "staff") || currentUser.role == "admin"`,
+      `currentUser.role == staff`,
+      `currentUser.permissions.contains(manage)`,
+      `!(currentUser.role == staff) || currentUser.role == admin`,
       `true`,
     ]) {
       const ir = (await pageGateIR({ pageGate: gate })).Secret!;

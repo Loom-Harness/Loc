@@ -51,17 +51,15 @@ const PLATFORMS = [
 function sys(platform: string, body: string): string {
   return `
 system Shop {
-  subdomain S { context Sales with scaffoldHandlers {
+  subdomain S { context Sales has scaffoldHandlers {
     aggregate Tag { label: string }
-    repository Tags for Tag { }
-    aggregate Order with crudish {
+    aggregate Order has crudish {
       code: string
       tags: Tag id[]
     }
-    repository Orders for Order
     ${body}
   } }
-  api SalesApi with scaffoldApi(of: S)
+  api SalesApi has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d {
@@ -89,14 +87,14 @@ const PROJECTION_COLUMN_ARG = `projection MyTotals {
  *  parameters and would otherwise never produce it. */
 const CRITERION_COLUMN_ARG = `criterion Weird of Order = this.tags.contains(this.id)
     queryHandler ListWeird(): Order[] {
-      let r = Orders.all(Weird)
+      let r = Order.all(Weird)
       return r
     }`;
 
 /** The CONTROL — a bindable argument.  Must stay accepted on every target. */
 const CRITERION_BOUND_ARG = `criterion ByTag(t: Tag id) of Order = this.tags.contains(t)
     queryHandler ListByTag(t: Tag id): Order[] {
-      let r = Orders.all(ByTag(t))
+      let r = Order.all(ByTag(t))
       return r
     }`;
 

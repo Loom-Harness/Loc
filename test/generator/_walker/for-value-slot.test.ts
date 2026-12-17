@@ -30,12 +30,11 @@ function sys(platform: "feliz" | "flutter", body: string): string {
   return `
     system Shop {
       subdomain Sales {
-        context Orders with scaffoldHandlers {
+        context Orders has scaffoldHandlers {
           aggregate Order { code: string }
-          repository Orders for Order { }
         }
       }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi has scaffoldApi(of: Sales)
       storage pg { type: postgres }
       resource ordersState { for: Orders, kind: state, use: pg }
       ui WebApp {

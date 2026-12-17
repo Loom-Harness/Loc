@@ -6,14 +6,13 @@
 // inline lambdas — `loom.effect-in-lambda`.)
 system PageStmtCoverage {
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Counter with crudish {
+    context C has scaffoldHandlers {
+      aggregate Counter has crudish {
         label: string
       }
-      repository Counters for Counter { }
     }
   }
-  api CoverageApi with scaffoldApi(of: M)
+  api CoverageApi has scaffoldApi(of: M)
   ui CoverageUi {
     page Landing {
       route: "/"

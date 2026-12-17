@@ -22,24 +22,25 @@
 //     the unused-binding class (a principal-only destroy guard leaves the loaded
 //     `record` unread — hence `Crate`).
 system LifecycleGuardUi {
+  roles { manager }
   user {
     id: string
     role: string
   }
 
   subdomain Ops {
-    context Warehouse with scaffoldHandlers {
+    context Warehouse has scaffoldHandlers {
       aggregate Shipment {
         reference: string
         quantity: int = 0
 
         create(reference: string) {
-          requires currentUser.role == "manager"
+          requires currentUser.role == manager
         }
 
         // Principal AND row — the loaded record is the receiver.
         destroy {
-          requires currentUser.role == "manager" && quantity == 0
+          requires currentUser.role == manager && quantity == 0
         }
       }
 
@@ -49,27 +50,27 @@ system LifecycleGuardUi {
         label: string
 
         create(label: string) {
-          requires currentUser.role == "manager"
+          requires currentUser.role == manager
         }
 
         destroy {
-          requires currentUser.role == "manager"
+          requires currentUser.role == manager
         }
       }
     }
   }
 
-  api WarehouseApi with scaffoldApi(of: Ops)
+  api WarehouseApi has scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource warehouseState { for: Warehouse, kind: state, use: primary }
 
-  // `with scaffold` synthesises the list / detail / new pages — so the
+  // `has scaffold` synthesises the list / detail / new pages — so the
   // CreateForm and DestroyForm callers of the gated context seams are the
   // DEFAULT-generated ones, not hand-written stand-ins.
   // …and the two hand-written pages carry a `DestroyForm`, the OTHER LiveView
   // caller (the scaffolded detail page has no delete button, so scaffold alone
   // does not reach `destroy_<agg>!`).
-  ui Console with scaffold(subdomains: [Ops]) {
+  ui Console has scaffold(subdomains: [Ops]) {
     page ShipmentAdmin(id: Shipment id) {
       route: "/shipment-admin/:id"
       body: Stack {

@@ -34,6 +34,7 @@
 // THIS gate green-when-correct instead of permanently red.
 
 system HeexUiSystem {
+  roles { adjuster viewer admin }
 
   // A named web font: the asset pipeline bundles it, and
   // `heex-ui-roundtrip.pw.ts` asserts the rendered page loads it.
@@ -48,9 +49,9 @@ system HeexUiSystem {
   user { id: guid  role: string }
 
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
 
-      aggregate Widget with crudish {
+      aggregate Widget has crudish {
         name: string
         rank: int
         invariant name.length > 0
@@ -60,7 +61,6 @@ system HeexUiSystem {
         }
       }
 
-      repository Widgets for Widget { }
 
       // Typed text through the form text rule (heex-ui-roundtrip.pw.ts): a
       // number or amount the rule refuses is refused in its field and nothing
@@ -70,14 +70,13 @@ system HeexUiSystem {
       // role — and stores what it showed (D-FORM-PREFILL).  `auditable`
       // stamps `createdBy` from the principal, so the LiveView create has to
       // hand the context its session principal even though no gate reads it.
-      aggregate Meter with crudish, auditable {
+      aggregate Meter is auditable has crudish {
         reading: int
         fee: money
         spare: int?
         readAt: datetime = now()
         readBy: string = currentUser.role
       }
-      repository Meters for Meter { }
 
       // ── The authorization legs (heex-ui-auth.pw.ts) ────────────────────
       // A LiveView detail page must dispatch each operation form to the NAMED
@@ -91,22 +90,22 @@ system HeexUiSystem {
       enum ClaimStatus { Open, Settled }
       valueObject Reserve { amount: decimal  note: string }
 
-      aggregate Claim with crudish {
+      aggregate Claim has crudish {
         title: string
         severity: int immutable
         status: ClaimStatus immutable
         reserve: Reserve immutable
 
-        operation triage(severity: int) requires currentUser.role == "adjuster" when status == Open {
+        operation triage(severity: int) requires currentUser.role == adjuster when status == Open {
           this.severity := severity
           emit Triaged { claim: id, severity: severity }
         }
         // A value-object param: its form renders the VO's leaves as plain
         // inputs (no `inputs_for`, which phoenix_ecto refuses on a VO).
-        operation setReserve(reserve: Reserve) requires currentUser.role == "adjuster" {
+        operation setReserve(reserve: Reserve) requires currentUser.role == adjuster {
           this.reserve := reserve
         }
-        operation settle() requires currentUser.role == "adjuster" when status == Open {
+        operation settle() requires currentUser.role == adjuster when status == Open {
           status := Settled
         }
         // A gate that reads a parameter has no permission query, so the
@@ -117,16 +116,14 @@ system HeexUiSystem {
           tag := t
         }
       }
-      repository Claims for Claim { }
 
       // An OPTIONAL value object left blank in the create form is absent (nil),
       // and the detail page renders its leaves as empty — a dot read on the
       // nil value crashed the detail LiveView.
-      aggregate Memo with crudish {
+      aggregate Memo has crudish {
         subject: string
         reserve: Reserve?
       }
-      repository Memos for Memo { }
 
       // An event-sourced aggregate: its create form is its `create` action's
       // params (`owner`), bound to a plain form (there is no state changeset
@@ -143,16 +140,14 @@ system HeexUiSystem {
           balance := 0
         }
       }
-      repository Accounts for Account { }
 
       // A write-denied aggregate whose operation a LiveView `Action` button
       // invokes: the button's handler must load the row through the write
       // scope, as the REST op route does, so the click changes nothing.
-      aggregate Ledger with crudish {
+      aggregate Ledger has crudish {
         tally: int
         operation bump() { tally := tally + 1 }
       }
-      repository Ledgers for Ledger { }
       policy { deny write on Ledger }
 
       // A refused button submit is a toast, not a crash: `bump` breaks the
@@ -172,22 +167,20 @@ system HeexUiSystem {
           requires !held
         }
       }
-      repository Locks for Lock { }
 
       // A field named like a collection op: on a record, `.count` reads the
       // field.  Rendered as `Enum.count(@record)`, every read page of the
       // aggregate raised `Protocol.UndefinedError` (500).
-      aggregate Counter with crudish {
+      aggregate Counter has crudish {
         label: string
         count: int
       }
-      repository Counters for Counter { }
 
       // Covers every read of Claim: the list LiveView, the detail LiveView,
       // and the REST list / by-id routes.  `admin` is the dev stub's built-in
       // principal, which the emitted smoke spec navigates as; the read-gate
       // leg reads as `clerk`.
-      policy { read Claim requires currentUser.role == "adjuster" || currentUser.role == "viewer" || currentUser.role == "admin" }
+      policy { read Claim requires currentUser.role == adjuster || currentUser.role == viewer || currentUser.role == admin }
 
       event Triaged { claim: Claim id  severity: int }
       channel ClaimEvents {
@@ -202,13 +195,12 @@ system HeexUiSystem {
       // cast by its type (`age + 1` is integer arithmetic, `vip` a flag).
       valueObject Postal { city: string  zip: string?  floor: int }
       payload ContactInput { email: string  age: int  vip: bool  postal: Postal }
-      aggregate Dossier with crudish {
+      aggregate Dossier has crudish {
         label: string
         score: int
         vip: bool
         level: int
       }
-      repository Dossiers for Dossier { }
       workflow Enrol {
         create(name: string, contact: ContactInput) {
           let d = Dossier.create(label: name + "|" + contact.email + "|" + contact.postal.city, score: contact.age + 1, vip: contact.vip, level: contact.postal.floor + 1)
@@ -220,20 +212,20 @@ system HeexUiSystem {
       // form text rule before the workflow runs.
       workflow Escalate {
         create(title: string, severity: int) {
-          requires currentUser.role == "adjuster"
+          requires currentUser.role == adjuster
           let c = Claim.create(title: title, severity: severity, status: Open, reserve: Reserve { amount: 0, note: "none" })
         }
       }
     }
   }
 
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has scaffoldApi(of: Catalog)
 
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   resource catalogLog { for: Catalog, kind: eventLog, use: primary }
 
-  ui Web with scaffold(subdomains: [Catalog]) {
+  ui Web has scaffold(subdomains: [Catalog]) {
     api C: CatalogApi
     // The `emit` is observable in the browser: the event reaches every
     // subscribed LiveView as this toast.

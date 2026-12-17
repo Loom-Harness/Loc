@@ -1,0 +1,34 @@
+system ApkSmoke {
+  api ShopApi has scaffoldApi(of: Cat)
+  subdomain Cat { context C has scaffoldHandlers {
+    aggregate Product has crudish {
+      name: string
+      price: int
+      operation rename(newName: string) { name := newName }
+    }
+  } }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  ui MobileApp {
+    framework: flutter
+    api Shop: ShopApi
+    page Home {
+      route: "/"
+      state { note: string = "" }
+      body: Stack {
+        Heading { "Products", level: 1 },
+        QueryView {
+          of: Shop.Product.all,
+          loading: Text { "Loading" }, error: Text { "Failed" }, empty: Text { "None" },
+          data: rows => Stack { For { each: rows, p => Card { p.name, Text { p.price } } } }
+        },
+        Field { "Note", bind: note },
+        CreateForm { of: Product },
+        Button { "New", to: "/new" }
+      }
+    }
+    page New { route: "/new"  body: Stack { Heading { "New", level: 1 }, CreateForm { of: Product } } }
+  }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: ShopApi port: 3000 }
+  deployable app { platform: flutter targets: api ui: MobileApp { Shop: api } port: 3006 }
+}

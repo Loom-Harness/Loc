@@ -21,7 +21,7 @@ requirement AC-001 parent US-001 {
 
 system Shop {
   subdomain Identity {
-    context Auth with scaffoldHandlers {
+    context Auth has scaffoldHandlers {
       aggregate LoginSession {
         reference: string
         attempts: int
@@ -34,7 +34,7 @@ system Shop {
       }
     }
   }
-  api AuthApi with scaffoldApi(of: Identity)
+  api AuthApi has scaffoldApi(of: Identity)
   storage primarySql { type: postgres }
   resource authState { for: Auth  kind: state  use: primarySql }
   deployable apiNode {
@@ -235,7 +235,7 @@ type Targetable = Subdomain | BoundedContext | Aggregate | EntityPart | ValueObj
                 | LayoutNamedSlot | Capability | UserField;
 ```
 
-Both `entitles` and `covers` take **qualified cross-references** to any named declaration of the model — a subdomain, a context, an aggregate, a field, a named invariant or precondition, a policy, a handler, a projection, a workflow step, a deployable, a page. They resolve through Loom's qualified-name index, so they are real symbols (go-to-definition, find-references, rename, edit-time validation) — not magic strings. A rename rewrites the one segment of each qualified reference that spells the renamed declaration. The qualified name is the path of named ancestors and **omits the enclosing `system`** (a reference reads the same regardless of which system ships the symbol); what sits directly in `system` — deployables, apis, uis, storage — resolves by its bare name (`apiNode`), a page by its ui and area (`Admin.Home`). `LooseName` segments mean a symbol whose name is a reserved word — e.g. a `deployable api { … }` — is still addressable.
+Both `entitles` and `covers` take **qualified cross-references** to any named declaration of the model — a subdomain, a context, an aggregate, a field, a named invariant or precondition, a policy, a handler, a projection, a workflow, a deployable, a page. They resolve through Loom's qualified-name index, so they are real symbols (go-to-definition, find-references, rename, edit-time validation) — not magic strings. A rename rewrites the one segment of each qualified reference that spells the renamed declaration. The qualified name is the path of named ancestors and **omits the enclosing `system`** (a reference reads the same regardless of which system ships the symbol); what sits directly in `system` — deployables, apis, uis, storage — resolves by its bare name (`apiNode`), a page by its ui and area (`Admin.Home`). `LooseName` segments mean a symbol whose name is a reserved word — e.g. a `deployable api { … }` — is still addressable.
 
 ```
 testCase TC-007 verifies AC-007 {

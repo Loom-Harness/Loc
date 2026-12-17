@@ -884,7 +884,6 @@ function verifyWorkflowStmt(
     case "not-found":
     case "variant-match":
     case "send":
-    case "step":
     case "as-tenant":
     case "with-org":
       return;
@@ -923,7 +922,6 @@ function workflowBinding(s: WorkflowStmtIR): string | undefined {
     case "variant-match":
     case "if":
     case "assign":
-    case "step":
     case "as-tenant":
     case "with-org":
       return undefined;
@@ -1021,10 +1019,7 @@ function workflowChildBlocks(s: WorkflowStmtIR): (readonly WorkflowStmtIR[])[] {
     case "event-stream-let":
     case "instance-let":
     case "projection-let":
-    // A step's sends bind into the body around it: a name it binds is read
-    // after it and by its `undo`.
     case "send":
-    case "step":
       return [];
     default: {
       const _exhaustive: never = s;

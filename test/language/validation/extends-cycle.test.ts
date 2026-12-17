@@ -60,7 +60,6 @@ describe("validator: extends cycles", () => {
         abstract aggregate Base { x: int }
         abstract aggregate Mid extends Base { y: int }
         aggregate Leaf extends Mid { z: int }
-        repository Leaves for Leaf { }
       } } }
     `);
     expect(

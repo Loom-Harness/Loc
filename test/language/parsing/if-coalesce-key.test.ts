@@ -239,10 +239,9 @@ ${body}
     const { errors } = await parsed(
       SYS(`    aggregate Task { count: int }
     criterion Busy of Task = this.count > 0
-    repository Tasks for Task {}
     workflow W {
       create go() {
-        if let t = Tasks.find(Busy) {
+        if let t = Task.find(Busy) {
           count := 1
         } else {
           count := 2

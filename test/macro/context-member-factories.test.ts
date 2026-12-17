@@ -36,7 +36,7 @@ function members(): AstNode[] {
     binaryExpr(memberAccess(s, "kind"), "==", memberAccess(nameRef("Kind"), v));
   return [
     enumDecl("Kind", ["Org", "User"]),
-    aggregate("Doc", [field("title", primType("string"))], { with: ["tenantOwned"] }),
+    aggregate("Doc", [field("title", primType("string"))], { is: ["tenantOwned"] }),
     aggregate(
       "DocShare",
       [
@@ -52,7 +52,7 @@ function members(): AstNode[] {
           ),
         ),
       ],
-      { with: ["tenantOwned"] },
+      { is: ["tenantOwned"] },
     ),
     policyFn(
       "GranteeIsMe",
@@ -97,7 +97,7 @@ describe("context-member factories print as re-parseable source", () => {
   it("prints source that re-parses and re-prints every factory-built line", async () => {
     const printed = members().map(printStructural).join("\n");
     expect(printed).toContain("enum Kind");
-    expect(printed).toContain("aggregate DocShare with tenantOwned");
+    expect(printed).toContain("aggregate DocShare is tenantOwned");
     expect(printed).toContain("invariant userGrantee:");
     expect(printed).toContain("policy GranteeIsMe(s: DocShare): bool =");
     expect(printed).toContain("exists DocShare as s where");

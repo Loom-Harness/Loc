@@ -200,7 +200,7 @@ export function renderStdlibMarkdown(): string {
     `- Built-in types: ${code(BUILTIN_TYPE_NAMES)}.`,
     `- Built-in declarations: ${code(PARSE_DECLARATION_NAMES)} (the text parse service, seen by a`,
     `  context that parses text) and ${code(SHARING_DECLARATION_NAMES)} (\`enum { ${SHARE_GRANTEE_KINDS.join(", ")} }\`,`,
-    "  a share's grantee kind, seen by a context holding an aggregate `with shareable`).",
+    "  a share's grantee kind, seen by a context holding an aggregate `has shareable`).",
     `- Built-in aggregates: ${code(BUILTIN_AGGREGATE_DECLARATION_NAMES)} (each aggregate, its`,
     "  repository and its response record; see below).",
     `- Money: ${code(MONEY_DECLARATION_NAMES)} (see below).`,
@@ -281,7 +281,7 @@ export function renderStdlibMarkdown(): string {
     out.push(`### \`${b.name}\``);
     out.push("");
     out.push(
-      `Seen by ${b.seenBy}; read through \`${b.repository}\`, answered as \`${b.response}\`.`,
+      `Seen by ${b.seenBy}; read through \`${b.name === "DeadLetter" ? b.name : b.repository}\`, answered as \`${b.response}\`.`,
       "",
       "| Field | Type | |",
       "|---|---|---|",

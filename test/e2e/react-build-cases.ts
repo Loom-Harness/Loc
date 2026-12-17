@@ -28,7 +28,7 @@ export const reactBuildExamples: readonly ReactBuildExample[] = [
   // full primitive surface compiling under each pack.
   //
   // `extraReactDirs` type-checks the SECOND web deployable too: `admin_web`
-  // is a `with scaffold(...)` UI over the `Accounts` subdomain, whose `Squad`
+  // is a `has scaffold(...)` UI over the `Accounts` subdomain, whose `Squad`
   // is `softDeletable` (an `internal` field).  A scaffold that rendered that
   // off-wire field emits TSX the client DTO can't satisfy — a bug that shipped
   // undetected precisely because the gate only ever compiled the FIRST
@@ -89,7 +89,7 @@ export const reactBuildExamples: readonly ReactBuildExample[] = [
   // compiling under every React pack.
   { ddd: "web/src/examples/file-upload-system.ddd", reactDir: "web_app" },
   // File display in SCAFFOLDED pages (slice 4a.1): a `File`-typed field on a
-  // `with scaffold` aggregate → the list/detail cell renders the FileRef's
+  // `has scaffold` aggregate → the list/detail cell renders the FileRef's
   // `.url` (a string) rather than the raw object, which is not a ReactNode and
   // would tsc-error.  Guards the scaffold display path compiling.
   { ddd: "web/src/examples/file-scaffold-system.ddd", reactDir: "web_app" },

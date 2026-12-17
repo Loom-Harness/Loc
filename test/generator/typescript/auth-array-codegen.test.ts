@@ -18,15 +18,16 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const FIXTURE = `
 system AuthArray {
+  roles { admin }
   user { id: string role: string permissions: string[] }
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Item with crudish {
+    context C has scaffoldHandlers {
+      aggregate Item has crudish {
         name: string
         tags: string[]?
         active: bool
         operation deactivate() {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           active := false
         }
         // A DOMAIN-tier test can no longer assert the authorization gate: the
@@ -39,7 +40,6 @@ system AuthArray {
           expect(i.active).toBe(false)
         }
       }
-      repository Items for Item { }
       workflow turnOff {
         create(name: string) {
           let item = Item.create(name: name, active: true)
@@ -48,7 +48,7 @@ system AuthArray {
       }
     }
   }
-  api SApi with scaffoldApi(of: S)
+  api SApi has scaffoldApi(of: S)
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 auth: required }

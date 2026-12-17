@@ -50,8 +50,7 @@ const IR_BROKEN = `
 system Shop {
   subdomain D {
     context Orders {
-      aggregate Order with crudish { code: string }
-      repository Orders for Order { }
+      aggregate Order has crudish { code: string }
     }
   }
   storage pg { type: postgres }
@@ -124,8 +123,7 @@ const IR_WARNED = `
 system WarnSystem {
   subdomain D {
     context Orders {
-      aggregate Order with crudish { code: string }
-      repository Orders for Order { }
+      aggregate Order has crudish { code: string }
     }
   }
   storage pg { type: postgres }
@@ -213,8 +211,8 @@ describe("IR warnings are visible, not discarded", () => {
           'requirement AC-001 parent US-001 { type: AcceptanceCriteria  title: "code sticks" }\n' +
           "system WarnSystem {",
       ).replace(
-        "aggregate Order with crudish { code: string }",
-        "aggregate Order with crudish { code: string  operation touch() {}  " +
+        "aggregate Order has crudish { code: string }",
+        "aggregate Order has crudish { code: string  operation touch() {}  " +
           'test "code round-trips" verifies TC-001 { expect(1 + 1).toBe(2) } }',
       ) + "testCase TC-001 verifies AC-001 { covers [ D.Orders.Order.touch ] }\n";
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-verify-"));

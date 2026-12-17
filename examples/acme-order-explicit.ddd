@@ -24,21 +24,20 @@ system AcmeOrderExplicit {
         fontFamily: "Inter, system-ui, sans-serif"
     }
 
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
 
     subdomain Sales {
-        context Orders with scaffoldHandlers {
+        context Orders has scaffoldHandlers {
 
             enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-            aggregate Order with crudish {
+            aggregate Order has crudish {
                 customerId: string check customerIdIsRequired: customerId.trim().length > 0
                 status:     OrderStatus
                 placedAt:   datetime
                 derived display: string = customerId
             }
 
-            repository Orders for Order { }
         }
     }
 

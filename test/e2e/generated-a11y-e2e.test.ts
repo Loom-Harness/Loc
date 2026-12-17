@@ -94,20 +94,20 @@ function scaffoldSystem(profile: FrameworkProfile): string {
   return `
     system A11yShowcase {
       subdomain Sales {
-        context Orders with scaffoldHandlers {
-          aggregate Customer with crudish {
+        context Orders has scaffoldHandlers {
+          aggregate Customer has crudish {
             name: string
             email: string
           }
-          aggregate Order with crudish {
+          aggregate Order has crudish {
             total: int
           }
         }
       }
-      ui WebApp with scaffold(subdomains: [Sales]) { ${frameworkClause} }
+      ui WebApp has scaffold(subdomains: [Sales]) { ${frameworkClause} }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi has scaffoldApi(of: Sales)
       deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
       deployable web { platform: ${profile.platform}${designClauseFor(profile.framework)}, targets: api, ui: WebApp, port: 3009 }
     }

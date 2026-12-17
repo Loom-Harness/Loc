@@ -9,14 +9,13 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helper
 
 const SRC = `
 system Shop {
-  api A with scaffoldApi(of: S)
-  subdomain S { context C with scaffoldHandlers {
+  api A has scaffoldApi(of: S)
+  subdomain S { context C has scaffoldHandlers {
     aggregate Product {
       name: string  active: bool
       operation activate() { active := true }
       operation discount(percent: int) { requires percent > 0 }
     }
-    repository Products for Product {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

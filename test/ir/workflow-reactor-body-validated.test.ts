@@ -8,7 +8,7 @@
 //
 // The construct that exposed it is a `for` over something that is not an
 // aggregate array — at the time, a notification fan-out iterating an inline
-// read, `for f in Follows.all(FollowersOf(e.author)) { … }` (an inline read is
+// read, `for f in Follow.all(FollowersOf(e.author)) { … }` (an inline read is
 // now hoisted into a `let`, `src/ir/lower/hoist-reads.ts`, so that spelling
 // is supported; the cases below iterate a non-array instead).  In a `create`
 // body that is rejected by `loom.workflow-foreach-source` ("must iterate a
@@ -46,10 +46,6 @@ function model(body: string): string {
   aggregate Post { author: Member id  title: string  derived display: string = title }
   aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
   aggregate Note { member: Member id  post: Post id  derived display: string = "n" }
-  repository Members for Member { }
-  repository Posts for Post { }
-  repository Follows for Follow { }
-  repository Notes for Note { }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   channel Feed { carries: PostPublished }
@@ -62,12 +58,12 @@ function model(body: string): string {
     create(postId: Post id) { }
 ${body}
   }
-} } api A with scaffoldApi(of: C) storage pg { type: postgres }
+} } api A has scaffoldApi(of: C) storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] serves: A dataSources: [st] port: 8080 } }`;
 }
 
-const INLINE_FOR = `      for f in Follows.all(FollowersOf(e.author)) {
+const INLINE_FOR = `      for f in Follow.all(FollowersOf(e.author)) {
         let n = Note.create(member: f.follower, post: e.post)
       }`;
 
@@ -76,7 +72,7 @@ const BAD_FOR = `      for f in e.author {
         let n = Note.create(member: e.author, post: e.post)
       }`;
 
-const LET_FOR = `      let fs = Follows.all(FollowersOf(e.author), page: { offset: 0, limit: 50 })
+const LET_FOR = `      let fs = Follow.all(FollowersOf(e.author), page: { offset: 0, limit: 50 })
       for f in fs {
         let n = Note.create(member: f.follower, post: e.post)
       }`;

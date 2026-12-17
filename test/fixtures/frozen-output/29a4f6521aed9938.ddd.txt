@@ -1,10 +1,9 @@
 
   system S {
-    subdomain Shop { context Cart with scaffoldHandlers {
+    subdomain Shop { context Cart has scaffoldHandlers {
       aggregate Item { name: string  derived display: string = name }
-      repository Items for Item { }
     } }
-    api ShopApi with scaffoldApi(of: Shop)
+    api ShopApi has scaffoldApi(of: Shop)
     layout Marketing {
       header { Heading { "Acme", level: 3 } }
       main

@@ -49,7 +49,7 @@ function responseSchema(source: string, name: string): string {
 const SCAFFOLD = `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         valueObject Cost { amount: decimal  currency: string }
         aggregate Order {
           code: string
@@ -67,10 +67,9 @@ const SCAFFOLD = `
           create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -82,7 +81,7 @@ const SCAFFOLD = `
 const BASELINE = `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         valueObject Cost { amount: decimal  currency: string }
         aggregate Order {
           code: string
@@ -100,10 +99,9 @@ const BASELINE = `
           create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -119,7 +117,7 @@ const DIVERGENT = `
         valueObject Cost { amount: decimal  currency: string }
         response LineResponse { sku: string  qty: int }
         response OrderResponse { code: string }
-        queryHandler GetOrder(id: Order id): Order { let o = Orders.get(id)  return o }
+        queryHandler GetOrder(id: Order id): Order { let o = Order.get(id)  return o }
         aggregate Order {
           code: string
           total: Cost
@@ -136,7 +134,6 @@ const DIVERGENT = `
           create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi { route GET "/orders/{id}" -> Ordering.GetOrder }

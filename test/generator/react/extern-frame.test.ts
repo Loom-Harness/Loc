@@ -23,8 +23,8 @@ const cli = path.join(here, "..", "..", "..", "bin", "cli.js");
 
 const source = (opts: { uiFrame?: string } = {}): string => `
 system Shop {
-  subdomain Catalog { context Items with scaffoldHandlers { aggregate Item with crudish { name: string } repository Rows for Item } }
-  api ShopApi with scaffoldApi(of: Catalog)
+  subdomain Catalog { context Items has scaffoldHandlers { aggregate Item has crudish { name: string } } }
+  api ShopApi has scaffoldApi(of: Catalog)
   ui Web {
     ${opts.uiFrame ?? 'frame: Frame { banner: { start: Text { "Shop" } } }'}
     page Home { route: "/"  title: "Home"  body: Text { "Home" } }
@@ -83,8 +83,8 @@ describe("frame: extern from — React", () => {
       .replace("serves: ShopApi, port: 3000", "serves: ShopApi, port: 3000, auth: required")
       .replace("deployable web {", "deployable web { auth: ui,")
       .replace(
-        "api ShopApi with scaffoldApi(of: Catalog)",
-        "user { id: string }\n  api ShopApi with scaffoldApi(of: Catalog)",
+        "api ShopApi has scaffoldApi(of: Catalog)",
+        "user { id: string }\n  api ShopApi has scaffoldApi(of: Catalog)",
       );
     const { files } = await generateSystemResult(src);
     const wrapper = files.get("web/src/frames/_extern/FieldExternFrame.tsx");

@@ -16,13 +16,12 @@ const SRC = `
       name: string
       operation deactivate() { active := false }
     }
-    repository Customers for Customer { }
     criterion InRegion(rgn: string) of Customer = region == rgn
     retrieval ByRegion(rgn: string) of Customer { where InRegion(rgn) sort: [name asc] }
 
     workflow deactivateRegion {
       create(rgn: string) {
-      let matched = Customers.all(ByRegion(rgn), page: { offset: 0, limit: 100 })
+      let matched = Customer.all(ByRegion(rgn), page: { offset: 0, limit: 100 })
       for c in matched {
         c.deactivate()
       }
@@ -89,10 +88,9 @@ describe("workflow for-loop — validation negatives", () => {
         aggregate Customer { active: bool
           operation deactivate() { active := false }
         }
-        repository Customers for Customer { }
         workflow bad {
       create(id: Customer id) {
-          let one = Customers.get(id)
+          let one = Customer.get(id)
           for c in one { c.deactivate() }
         }
     }
@@ -107,13 +105,11 @@ describe("workflow for-loop — validation negatives", () => {
       context Sales {
         aggregate Customer { active: bool }
         aggregate Order { total: decimal }
-        repository Customers for Customer { }
-        repository Orders for Order { }
         criterion Big of Order = total > 100
         retrieval BigOrders of Order = Big
         workflow bad {
       create() {
-          let xs = Customers.all(BigOrders)
+          let xs = Customer.all(BigOrders)
           for x in xs { }
         }
     }

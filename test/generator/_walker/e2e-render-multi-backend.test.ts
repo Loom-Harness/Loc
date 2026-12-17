@@ -29,21 +29,19 @@ const BANK = `
   system Bank {
     subdomain Accounts {
       context Banking {
-        aggregate Account with crudish {
+        aggregate Account has crudish {
           balance: int
           derived display: string = "acct"
           operation deposit(amount: int) { balance := balance + amount }
         }
-        repository Accounts for Account { }
       }
     }
     subdomain Marketing {
       context Promo {
-        aggregate Campaign with crudish {
+        aggregate Campaign has crudish {
           name: string
           derived display: string = name
         }
-        repository Campaigns for Campaign { }
       }
     }
     deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000, serves: none
@@ -53,7 +51,7 @@ const BANK = `
     resource promoState { for: Promo, kind: state, use: loomDb }
     deployable marketingApi { platform: node, contexts: [Promo], dataSources: [promoState], port: 3010, serves: none
 }
-    ui WebUi with scaffold(subdomains: [Accounts]) { }
+    ui WebUi has scaffold(subdomains: [Accounts]) { }
     deployable webApp { platform: web design: mantine, targets: honoApi, ui: WebUi, port: 8080 }
 
     test e2e "create an account" against honoApi {
@@ -141,12 +139,11 @@ const TO_THROW = `
   system Pay {
     subdomain Accounts {
       context Banking {
-        aggregate Account with crudish {
+        aggregate Account has crudish {
           balance: int
           invariant balance >= 0
           derived display: string = "acct"
         }
-        repository Accounts for Account { }
       }
     }
     storage loomDb { type: postgres }
@@ -232,10 +229,9 @@ const SAME_INSTANT = `
   system Log {
     subdomain S {
       context C {
-        aggregate Entry with crudish {
+        aggregate Entry has crudish {
           at: datetime
         }
-        repository Entries for Entry { }
       }
     }
     storage loomDb { type: postgres }
