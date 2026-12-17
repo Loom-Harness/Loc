@@ -2961,6 +2961,11 @@ interface ProjectEntryConfig {
     /** The caller's active membership in an org (`activeMembershipSql`), when
      *  a membership admits the switch on this deployable. */
     readonly memberSql?: string;
+    /** The tenancy has no claim (every deployable names the org by header or
+     *  path): the registry's self-scope keys on the operating org, the very
+     *  value the gate decides, so the gate reads the row without it and a
+     *  membership admits the switch. */
+    readonly claimless?: boolean;
   };
   /** The quoted, schema-qualified access-record table, when the switch gate
    *  records a switch away from the home org: boot binds the write. */
@@ -2990,6 +2995,7 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
     name: plan.registry.name,
     tableSql,
     ...(member ? { memberSql: activeMembershipSql(sys, member) } : {}),
+    ...(sys.tenancy?.claimField === "" ? { claimless: true } : {}),
   };
 }
 
@@ -3142,7 +3148,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         const table = lowerFirst(plural(reg.name));
         const canRead = usingMikro
           ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org })) !== null`
-          : `(await db.select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}())).limit(1)).length > 0`;
+          : `(await db.select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
         return [
           "",
           "// The operating-scope switch gate reads the tenancy registry: `canRead`",

@@ -1321,6 +1321,19 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
   return { ...site, aggregate: agg.name, kind: "unclassified", bypass: NO_BYPASS };
 }
 
+/** The switch gate's admission read (`canRead`) of a tenancy with no claim
+ *  names the conjunct it drops: the registry's self-scope keys on the
+ *  operating org, the value the gate is deciding, so the read passes
+ *  `{ ignoring: ["tenancy"] }` and a membership admits the switch.  Read off
+ *  the site's raw source line (the window has the scope call expanded). */
+function gateBypass(site: ClassifiedSite, files: ReadonlyMap<string, string>): BypassFact {
+  if (norm(site.scope) !== "canread") return site.bypass;
+  const line = files.get(site.file)?.split("\n")[site.line - 1] ?? "";
+  const m = /\{\s*ignoring:\s*\[([^\]]*)\]\s*\}/.exec(line);
+  if (!m) return site.bypass;
+  return { bypassAll: false, bypassCaps: [...m[1]!.matchAll(/"([^"]+)"/g)].map((x) => x[1]!) };
+}
+
 export interface Finding {
   readonly variant: VariantId;
   readonly file: string;
@@ -1399,7 +1412,8 @@ export function scopeFilterSweep(
       owners.find((a) => a.name === a.table) ??
       owners[0];
     if (!agg) continue; // an unfiltered aggregate's read — not this census's subject
-    const c = classifySite(variant, site, agg);
+    const classified = classifySite(variant, site, agg);
+    const c = { ...classified, bypass: gateBypass(classified, files) };
     sites.push(c);
     const base = {
       variant,
