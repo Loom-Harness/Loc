@@ -75,18 +75,16 @@ interface ShareableOptions {
   registry: string;
   /** The `user { id: … }` type — the grantee user's type. */
   userIdType: TypeRef | undefined;
-  /** `tenants: linked`: an org grantee is linked to the sharer's org. */
-  linked: boolean;
+  /** `partners: P`: the partnership aggregate whose rows let a share leave
+   *  the org; an org grantee is a partner of the sharer's org. */
+  partners: string | undefined;
 }
 
-/** The row the registry's `links` writes in each org (`links.macro.ts`). */
-const TENANT_LINK = "TenantLink";
-
-/** `exists TenantLink as l where l.other == <org>`: the operating org holds a
- *  link row naming `org`.  Read through the tenant floor, so it is the
+/** `exists P as l where l.other == <org>`: the operating org holds a
+ *  partnership row naming `org`.  Read through the tenant floor, so it is the
  *  caller's own org's row. */
-const linkedTo = (org: Expression): Expression =>
-  existsExpr(TENANT_LINK, "l", binaryExpr(memberAccess(nameRef("l"), "other"), "==", org));
+const partnerOf = (partners: string, org: Expression): Expression =>
+  existsExpr(partners, "l", binaryExpr(memberAccess(nameRef("l"), "other"), "==", org));
 
 const kindIs = (row: string, kind: string): Expression =>
   binaryExpr(
@@ -159,8 +157,8 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
     ),
     create(createParams, [
       canWriteTarget(),
-      // `tenants: linked`: an org grantee is linked to the sharer's org (403).
-      ...(opts.linked
+      // `partners: P`: an org grantee is a partner of the sharer's org (403).
+      ...(opts.partners
         ? [
             requiresStmt(
               binaryExpr(
@@ -170,7 +168,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
                   memberAccess(nameRef(SHARE_GRANTEE_KIND), "Org"),
                 ),
                 "||",
-                linkedTo(nameRef("org")),
+                partnerOf(opts.partners, nameRef("org")),
               ),
             ),
           ]
@@ -184,9 +182,9 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
     ) as AggregateMember,
   ];
 
-  // An org share addressed to the caller's org; with `tenants: linked`, only
-  // while the caller's org holds a link row naming the sharer's org, so an
-  // unlink closes it and a re-link opens it again.
+  // An org share addressed to the caller's org; with `partners: P`, only
+  // while the caller's org holds a partnership row naming the sharer's org, so
+  // an unlink closes it and a re-link opens it again.
   const orgArm = (): Expression => {
     const addressed = binaryExpr(
       kindIs("s", "Org"),
@@ -197,8 +195,12 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
         memberAccess(nameRef("organizationContext"), "org"),
       ),
     );
-    return opts.linked
-      ? binaryExpr(addressed, "&&", linkedTo(memberAccess(nameRef("s"), "tenantId")))
+    return opts.partners
+      ? binaryExpr(
+          addressed,
+          "&&",
+          partnerOf(opts.partners, memberAccess(nameRef("s"), "tenantId")),
+        )
       : addressed;
   };
 
@@ -293,9 +295,10 @@ export default defineMacro({
   target: "aggregate",
   marker: true,
   params: {
-    /** `linked`: an org grantee must be linked to the sharer's org, and an org
-     *  share counts only while the two orgs are linked. */
-    tenants: { kind: "word", of: ["linked"], optional: true },
+    /** The partnership aggregate (`partnership using P` in the tenancy
+     *  block): an org grantee must be a partner of the sharer's org, and an org
+     *  share counts only while the two orgs are partners. */
+    partners: { kind: "ref", of: "Aggregate", optional: true },
   },
   description: "Row sharing (D-SHARING): emits the share aggregate, its events and policies.",
   expand: (ctx) => {
@@ -308,18 +311,18 @@ export default defineMacro({
       );
       return [];
     }
-    const linked = ctx.args.tenants === "linked";
-    if (linked && !ctx.facts?.tenantLinks) {
+    const partners = (ctx.args.partners as { name?: string } | undefined)?.name;
+    if (partners !== undefined && partners !== ctx.facts?.partnership) {
       ctx.error?.(
-        "loom.share-linked-no-links",
-        diagMessage("loom.share-linked-no-links", { name: agg.name, registry }),
+        "loom.share-partners-not-partnership",
+        diagMessage("loom.share-partners-not-partnership", { name: agg.name, partners, registry }),
       );
       return [];
     }
     return shareableMembers(agg.name, {
       registry,
       userIdType: ctx.facts?.userIdType,
-      linked,
+      partners,
     }).map((m) => ctx.sibling!(m));
   },
 });

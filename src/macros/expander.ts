@@ -1255,7 +1255,7 @@ function bindArgs(
       out[name] = ps.default;
     } else if (ps.kind === "refList") {
       out[name] = [];
-    } else if ((ps.kind === "ref" || ps.kind === "word") && ps.optional) {
+    } else if (ps.kind === "ref" && ps.optional) {
       out[name] = undefined;
     } else {
       record({
@@ -1323,11 +1323,6 @@ function coerceArg(
         return { ok: true, value: resolved };
       }
       break;
-    case "word": {
-      const word = v.$type === "MacroArgRef" ? readArgRef(v) : undefined;
-      if (word !== undefined && spec.of.includes(word)) return { ok: true, value: word };
-      break;
-    }
     case "refList":
       if (v.$type === "MacroArgRefList") {
         const refs = readArgRefs(v);

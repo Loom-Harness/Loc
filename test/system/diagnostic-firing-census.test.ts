@@ -4802,15 +4802,16 @@ system S {
   deployable db { platform: node, contexts: [B], port: 3001, auth: required, serves: none
 }
 }`,
-  // `shareable(tenants: linked)` while the registry carries no `links`.
-  "loom.share-linked-no-links": `
+  // `shareable(partners: P)` naming an aggregate no `partnership using` binds.
+  "loom.share-partners-not-partnership": `
 system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
     context C with scaffoldHandlers {
       aggregate Org with crudish { name: string }
-      aggregate Doc with tenantOwned, shareable(tenants: linked), crudish { title: string }
+      aggregate Partner with tenantOwned { }
+      aggregate Doc with tenantOwned, shareable(partners: Partner), crudish { title: string }
       policy { write Org requires currentUser.role == "admin" }
     }
   }

@@ -115,10 +115,11 @@ export const messages = {
     `aggregate '${p.name}' is \`shareable\`, but the system declares no \`tenancy by user.<claim> of <Registry>\`: ` +
     `a share names its grantee by registry org, and visibility beyond one's org needs an org to start from.  ` +
     `Declare the tenancy, or drop \`shareable\`.`,
-  "loom.share-linked-no-links": (p: { name: unknown; registry: unknown }) =>
-    `aggregate '${p.name}' is shared with \`tenants: linked\`, but the registry '${p.registry}' has no \`links\`: ` +
-    `two orgs are linked by the \`TenantLink\` rows it writes.  Add \`links(manage: <permission>)\` to '${p.registry}', ` +
-    `or drop \`tenants: linked\` to share inside the org.`,
+  "loom.share-partners-not-partnership": (p: { name: unknown; partners: unknown; registry: unknown }) =>
+    `aggregate '${p.name}' is shared with \`partners: ${p.partners}\`, but '${p.partners}' is not the tenancy's ` +
+    `partnership: two orgs are partners by the rows of the aggregate \`partnership using\` binds.  Write ` +
+    `\`partnership using ${p.partners}(manage: <permission>)\` in the \`tenancy using ${p.registry} { … }\` block, or ` +
+    `drop \`partners:\` to share inside the org.`,
   "loom.shareable-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is \`shareable\` but not \`tenantOwned\`: its rows are already visible to every ` +
     `caller, so a share opens nothing.  Add \`with tenantOwned\`, or drop \`shareable\`.`,

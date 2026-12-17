@@ -68,9 +68,7 @@ export type ParamType =
   | { kind: "bool"; default?: boolean }
   | { kind: "int"; default?: number }
   | { kind: "ref"; of: RefKinds; optional?: true }
-  | { kind: "refList"; of: RefKinds; default?: [] }
-  /** A bare word from a closed set (`sharing(tenants: linked)`). */
-  | { kind: "word"; of: readonly string[]; optional?: true };
+  | { kind: "refList"; of: RefKinds; default?: [] };
 
 /** The declaration kind(s) a ref argument resolves against — one kind, or a
  *  list for a POLYMORPHIC argument (`scaffoldPaged(of: <Criterion |
@@ -119,11 +117,7 @@ type ParamValue<T extends ParamType> = T extends { kind: "string" }
           ? unknown
           : T extends { kind: "refList" }
             ? readonly unknown[]
-            : T extends { kind: "word"; optional: true }
-              ? string | undefined
-              : T extends { kind: "word" }
-                ? string
-                : never;
+            : never;
 
 /** Context passed to a macro's `expand` function.  `target` is the
  * host AST node (an `Aggregate` for trait macros, `Ui` for
