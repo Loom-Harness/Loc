@@ -62,7 +62,6 @@ export function nestedSaveScopes(st: WorkflowStmtIR): SaveScope[] {
     case "domain-service-call":
     case "not-found":
     case "send":
-    case "step":
       return [];
     default: {
       const _exhaustive: never = st;

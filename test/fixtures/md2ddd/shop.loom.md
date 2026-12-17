@@ -32,7 +32,7 @@ Orders owns the order lifecycle, from draft to confirmed.
 - `order: Order id`
 - `at: datetime`
 
-#### `aggregate Order with crudish`
+#### `aggregate Order has crudish`
 
 An order collects lines and moves through its lifecycle.
 
@@ -61,6 +61,6 @@ operation confirm() {
 - `quantity: int`
 - `invariant positive: quantity > 0`
 
-#### `repository Orders for Order`
+#### ``
 
 The default repository; `findAll` is derived.

@@ -27,9 +27,9 @@ import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
  *  row.  The read is a `criterion` (its first match) or a declared `unique (…)`
  *  key of an aggregate:
  *
- *   context Shop with scaffoldGet(of: ByCode) { … }                 // a criterion
- *   context Shop with scaffoldGet(of: Order, key: "code") { … }     // a unique key
- *   context Shop with scaffoldGet(of: ByCode, requires: Clerks) { … }
+ *   context Shop has scaffoldGet(of: ByCode) { … }                 // a criterion
+ *   context Shop has scaffoldGet(of: Order, key: "code") { … }     // a unique key
+ *   context Shop has scaffoldGet(of: ByCode, requires: Clerks) { … }
  *
  *   ↓ Shop gains
  *

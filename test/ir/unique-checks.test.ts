@@ -31,7 +31,6 @@ describe("loom.unique-valueobject-field", () => {
               price: Cost
               unique (price)
             }
-            repository Products for Product { }
           }
         }
       }
@@ -50,7 +49,6 @@ describe("loom.unique-valueobject-field", () => {
               sku: string
               unique (sku)
             }
-            repository Products for Product { }
           }
         }
       }
@@ -68,7 +66,6 @@ describe("loom.unique-missing-tenant-scope", () => {
         context Accounts {
           aggregate Organization { name: string }
           ${agg}
-          repository Invoices for Invoice { }
         }
       }
     }
@@ -76,7 +73,7 @@ describe("loom.unique-missing-tenant-scope", () => {
 
   it("warns when a tenant-owned key omits the tenant discriminator", async () => {
     const diags = await uniqueDiags(
-      sys(`aggregate Invoice with tenantOwned { number: string  unique (number) }`),
+      sys(`aggregate Invoice is tenantOwned { number: string  unique (number) }`),
     );
     const warn = diags.find((d) => d.code === "loom.unique-missing-tenant-scope");
     expect(warn).toBeDefined();
@@ -86,7 +83,7 @@ describe("loom.unique-missing-tenant-scope", () => {
 
   it("does not warn when the tenant discriminator is in the key", async () => {
     const diags = await uniqueDiags(
-      sys(`aggregate Invoice with tenantOwned { number: string  unique (tenantId, number) }`),
+      sys(`aggregate Invoice is tenantOwned { number: string  unique (tenantId, number) }`),
     );
     expect(diags.find((d) => d.code === "loom.unique-missing-tenant-scope")).toBeUndefined();
   });

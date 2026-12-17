@@ -55,13 +55,12 @@
 // disagreeing is how a wrong belief survives a re-read, so this one is gone.
 system ProjectionDocumentAggregation {
   subdomain Cms {
-    context Cms with scaffoldHandlers {
-      aggregate Article with crudish {
+    context Cms has scaffoldHandlers {
+      aggregate Article has crudish {
         title: string
         viewCount: int
       }
 
-      repository Articles for Article { }
 
       // The whole-table row count — the ONLY aggregation a document source can
       // express.  A backend that reached for a declared field here would name a
@@ -87,7 +86,7 @@ system ProjectionDocumentAggregation {
       }
     }
   }
-  api CmsApi with scaffoldApi(of: Cms)
+  api CmsApi has scaffoldApi(of: Cms)
   storage primary { type: postgres }
   resource cmsState { for: Cms, kind: state, use: primary, shape: { Article: document } }
   deployable d {

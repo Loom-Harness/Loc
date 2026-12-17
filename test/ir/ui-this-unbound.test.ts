@@ -16,11 +16,10 @@ import { parseString } from "../_helpers/parse.js";
 
 const src = (action: string, web: string): string => `
 system Shop {
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
-      aggregate Product with crudish { name: string }
-      repository Products for Product { }
+    context Cat has scaffoldHandlers {
+      aggregate Product has crudish { name: string }
     }
   }
   storage db { type: postgres }

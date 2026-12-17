@@ -47,12 +47,11 @@ system Shop {
   subdomain D {
     context Orders {
       enum OrderStatus { Open Closed }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         status: OrderStatus
         private operation quiet() audited { code := code }
       }
-      repository Orders for Order { }
       criterion OrdersOpen of Order = this.status == OrderStatus.Open
     }
   }

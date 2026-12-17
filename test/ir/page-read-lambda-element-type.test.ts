@@ -36,15 +36,14 @@ function system(pageBody: string, unpaged = false): string {
   return `
     system Demo {
       subdomain Sales {
-        context Sales with scaffoldHandlers {
+        context Sales has scaffoldHandlers {
           aggregate Order {
             qty: int
             label: string
           }
-          repository Orders for Order
         }
       }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi has scaffoldApi(of: Sales)
       ui Web {
         api Sales: SalesApi
         page Detail {

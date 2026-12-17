@@ -1,21 +1,20 @@
 
 system Shop {
   subdomain Accounts {
-    context People with scaffoldHandlers {
+    context People has scaffoldHandlers {
       valueObject Handle {
         value: string
         invariant value.matches("^[a-z][a-z0-9_]*$")
       }
-      aggregate Engineer with crudish {
+      aggregate Engineer has crudish {
         handle: string
         email: string
           check emailInvalid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
         private invariant handle.matches("^[a-z][a-z0-9_]*$")
       }
-      repository Engineers for Engineer { }
     }
   }
-  api PeopleApi with scaffoldApi(of: Accounts)
+  api PeopleApi has scaffoldApi(of: Accounts)
   storage primary { type: postgres }
   resource peopleState { for: People, kind: state, use: primary }
   deployable api {

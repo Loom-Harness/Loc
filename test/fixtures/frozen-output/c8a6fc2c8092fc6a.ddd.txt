@@ -7,9 +7,8 @@
 // to_doc / from_doc helpers the document repository uses.
 system EmbSys {
   subdomain Shop {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Tag { label: string }
-      repository Tags for Tag {}
 
       aggregate Order {
         customer: string
@@ -24,10 +23,9 @@ system EmbSys {
         }
         operation retotal(amount: money) { total := amount }
       }
-      repository Orders for Order { }
       criterion OrdersByCustomer(name: string) of Order = this.customer == name
       queryHandler GetByCustomer(name: string): Order {
-        if let o = Orders.find(OrdersByCustomer(name)) {
+        if let o = Order.find(OrdersByCustomer(name)) {
           return o
         } else {
           notFound
@@ -35,7 +33,7 @@ system EmbSys {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary, shape: { Order: embedded } }
   deployable api {

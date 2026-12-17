@@ -25,7 +25,7 @@ system InheritanceSystem {
   }
 
   subdomain Wallet {
-    context Wallet with scaffoldHandlers {
+    context Wallet has scaffoldHandlers {
 
       enum CardNetwork { Visa, Mastercard, Amex }
 
@@ -45,14 +45,14 @@ system InheritanceSystem {
       // Concrete subtypes inherit holderName / last4 and add their own.
       // Their wire shape is id → base fields → own fields, identical
       // across every backend's DTO.
-      aggregate CreditCard extends PaymentMethod with crudish {
+      aggregate CreditCard extends PaymentMethod has crudish {
         network: CardNetwork
         expiryMonth: int
         expiryYear: int check expiryYearMustHaveFourDigits: expiryYear >= 1000 && expiryYear <= 9999
         invariant expiryMonthMustBeFromOneToTwelve: expiryMonth >= 1 && expiryMonth <= 12
       }
 
-      aggregate BankAccount extends PaymentMethod with crudish {
+      aggregate BankAccount extends PaymentMethod has crudish {
         routingNumber: string check routingNumberMustContainOnlyDigits: routingNumber.matches("^[0-9]*$")
         invariant routingNumberIsRequired: routingNumber.length > 0
       }
@@ -60,9 +60,7 @@ system InheritanceSystem {
       // Concrete subtypes get ordinary repositories; the abstract base
       // does not (it owns no table).  The polymorphic union reader is
       // emitted automatically as infrastructure.
-      repository CreditCards for CreditCard { }
       criterion CreditCardsByNetwork(network: CardNetwork) of CreditCard = this.network == network
-      repository BankAccounts for BankAccount { }
 
       // --- Event sourcing (persistedAs: eventLog) ------------------------
       // The aggregate is reconstructed by folding its event stream.  Each
@@ -93,18 +91,17 @@ system InheritanceSystem {
         }
       }
 
-      repository LoyaltyAccounts for LoyaltyAccount { }
     }
   }
 
-  ui WebApp with scaffold(subdomains: [Wallet]) {
+  ui WebApp has scaffold(subdomains: [Wallet]) {
   }
 
   storage primary { type: postgres }
   resource walletState  { for: Wallet, kind: state,    use: primary, inheritanceUsing: { PaymentMethod: sharedTable } }
   resource walletEvents { for: Wallet, kind: eventLog, use: primary }
 
-  api WalletApi with scaffoldApi(of: Wallet)
+  api WalletApi has scaffoldApi(of: Wallet)
   deployable api {
     platform: node contexts: [Wallet]
     dataSources: [walletState, walletEvents] port: 3000

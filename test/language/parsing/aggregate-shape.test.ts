@@ -97,7 +97,7 @@ system Sys {
   deployable api {
     platform: dotnet
     contexts: [Shopping]
-    dataSources: [cartState, cartEvents]
+    dataSources: [cartEvents, cartState]
     port: 5000
     serves: none
 }
@@ -114,7 +114,7 @@ system Sys {
     expect(ledger.savingShape).toBeUndefined();
   });
 
-  it("DataSourceIR.shapes carries the binding's map", async () => {
+  it("DataSourceIR.shape === embedded for a `shape: embedded` state binding", async () => {
     const loom = lowerModel(await parseValid(SRC));
     const ds = loom.systems[0]!.dataSources.find((d) => d.name === "cartState")!;
     expect(ds.shapes).toEqual({ Cart: "document" });

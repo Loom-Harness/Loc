@@ -1,6 +1,6 @@
 # 15. UI: pages & structure
 
-The frontend surface: a `ui` block bound to a frontend deployable, holding `page`s (route + body), `component`s (reusable region trees), `store`s (shared client state with a lifetime), reactive `state` / `derived` / `action` members, live-event handlers, an optional explicit `menu`, page-grouping `area`s, and the `with scaffold(...)` macro that synthesises CRUD pages from the domain. Reach for this chapter to learn exactly what a page or component emits — and where the frontends diverge.
+The frontend surface: a `ui` block bound to a frontend deployable, holding `page`s (route + body), `component`s (reusable region trees), `store`s (shared client state with a lifetime), reactive `state` / `derived` / `action` members, live-event handlers, an optional explicit `menu`, page-grouping `area`s, and the `has scaffold(...)` macro that synthesises CRUD pages from the domain. Reach for this chapter to learn exactly what a page or component emits — and where the frontends diverge.
 
 > **Grammar:** `Ui`, `UiMember`, `UiApiParam`, `UiChannelParam`, `UiNotification`, `UiFunction`, `Page`, `PageProp`, `PageMenuMeta`, `Component`, `ComponentDecl`, `Store`, `StoreDecl`, `StateBlock`, `StateField`, `DerivedProp`, `ActionDecl`, `Area`, `MenuBlock`, `MenuSection`, `MenuLink`, `Layout`, `LayoutSlot` · **Validators:** `loom.web-deployable-missing-ui` (+ `feliz`/`flutter` siblings) · `loom.ui-framework-unhostable` · `loom.ui-binding-unmountable-platform` · `loom.ui-page-path-collision` · `loom.ui-page-slot-collision` · `loom.unresolved-page-ref` · `loom.component-missing-body` · `loom.slot-out-of-position` · `loom.slot-outside-component` · `loom.component-prop-type` · `loom.user-component-deferred-target` · `loom.ui-duplicate-area` · `loom.store-lifetime-invalid` · `loom.store-url-field-invalid` · `loom.store-state-inline-write` · `loom.missing-effect-marker` · `loom.effect-in-lambda` · `loom.instance-effect-needs-route-id` · `loom.op-form-needs-route-id` · **Docs:** [`../page-metamodel.md`](../page-metamodel.md), [`../actions.md`](../actions.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
@@ -14,25 +14,24 @@ A `ui` is a `SystemMember` (peer to `subdomain`, `deployable`, `theme`, `layout`
 
 Every frontend deployable **must** name a ui — its absence is a hard error (`loom.web-deployable-missing-ui` and the `feliz`/`flutter` siblings); a frontend deployable without a ui is a host with no mount point. The deployable side of the binding (`platform:`, `targets:`, `auth:`, `design:`) belongs to [2. Systems & topology](02-systems-and-topology.md), which also owns the system-level `theme { … }` block.
 
-A frontend is generated against the ONE backend its `targets:` names, so every aggregate the ui's pages read must belong to a context that backend serves. A page reading any other — typically a `with scaffold(subdomains: [A, B])` whose target serves only `A` — is `loom.ui-aggregate-unserved` (the error names the ui, the subdomain and the `targets:` deployable); binding the ui's api handles to several different backends is `loom.ui-multi-backend-unsupported`.
+A frontend is generated against the ONE backend its `targets:` names, so every aggregate the ui's pages read must belong to a context that backend serves. A page reading any other — typically a `has scaffold(subdomains: [A, B])` whose target serves only `A` — is `loom.ui-aggregate-unserved` (the error names the ui, the subdomain and the `targets:` deployable); binding the ui's api handles to several different backends is `loom.ui-multi-backend-unsupported`.
 
 ```ddd
 system Frontends {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation confirm() { }
         operation cancel() { }
       }
-      repository Orders for Order { }
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
 
-  ui WebApp with scaffold(aggregates: [Order]) {
+  ui WebApp has scaffold(aggregates: [Order]) {
     api Sales: SalesApi
     page Home { route: "/" title: "Action showcase" body: Heading { "Action showcase", level: 1 } }
   }
@@ -643,7 +642,7 @@ export default function BottomTabs({ children, path }: FrameProps) { … }
 A `NavLink` to a page that declares `requires` renders only while the signed-in user passes that gate, so a menu does not advertise a page the user is refused. It applies under `auth: ui`, where the page's own guard runs, and the link reads the same `currentUser`; until the session is known nothing of the frame renders, so a gated link never flashes.
 
 ```ddd
-page Console { route: "/console" title: "Console" requires currentUser.role == "admin" body: Text { "…" } }
+page Console { route: "/console" title: "Console" requires currentUser.role == admin body: Text { "…" } }
 component MainNav() { body: Nav { NavLink { Home() }, NavLink { Console() } } }
 ```
 
@@ -752,9 +751,9 @@ src/routes/(app)/orders/[id]/+page.svelte
 ```
 ::: end
 
-## `with scaffold(...)`
+## `has scaffold(...)`
 
-`ui WebApp with scaffold(aggregates: [Order]) { … }` is compile-time sugar that synthesises full pages from the domain. Its four parameters are reference lists — `subdomains:`, `contexts:`, `aggregates:`, `workflows:` — and the top-level macro just fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow` (so `unfold` drills in one level at a time). An unknown or mistyped argument is a `loom.macro-arg-*` error. Per aggregate it emits three pages with **walker-stdlib bodies identical to hand-written ones** (`unfold` on a scaffolded page ejects real `.ddd`):
+`ui WebApp has scaffold(aggregates: [Order]) { … }` is compile-time sugar that synthesises full pages from the domain. Its four parameters are reference lists — `subdomains:`, `contexts:`, `aggregates:`, `workflows:` — and the top-level macro just fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow` (so `unfold` drills in one level at a time). An unknown or mistyped argument is a `loom.macro-arg-*` error. Per aggregate it emits three pages with **walker-stdlib bodies identical to hand-written ones** (`unfold` on a scaffolded page ejects real `.ddd`):
 
 | Page | Body |
 |---|---|

@@ -90,7 +90,7 @@ describe("a binding's layout map is checked against its context", () => {
   it("rejects an entry on a binding that is not `kind: state`", async () => {
     expect(
       await codes(
-        "resource accountsSnap { for: Accounts, kind: snapshot, use: pg, shape: { Cart: embedded } }",
+        "resource accountsSnap { for: Accounts, kind: eventLog, use: pg, shape: { Cart: embedded } }",
       ),
     ).toContain("loom.resource-layout-not-state");
   });

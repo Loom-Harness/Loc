@@ -11,8 +11,8 @@ const RANGE = JSON.stringify("Integer out of range");
 const src = `
 system S {
   subdomain D {
-    context C with scaffoldHandlers {
-      aggregate Product with crudish {
+    context C has scaffoldHandlers {
+      aggregate Product has crudish {
         stock: int
         capped: int
         invariant stock >= 0
@@ -27,10 +27,9 @@ system S {
           capped := m
         }
       }
-      repository Products for Product
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }

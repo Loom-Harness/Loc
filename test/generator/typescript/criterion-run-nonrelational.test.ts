@@ -20,55 +20,52 @@ const src = (platform: string) => `
 system Shelf {
   capability hideable { hidden: bool  filter this.hidden == false }
   subdomain S {
-    context Store with scaffoldHandlers {
-      aggregate Doc with crudish, hideable {
+    context Store has scaffoldHandlers {
+      aggregate Doc is hideable has crudish {
         label: string
         rank: int
       }
-      aggregate Emb with crudish {
+      aggregate Emb has crudish {
         label: string
         contains lines: Line[]
         entity Line { sku: string }
       }
-      repository Docs for Doc { }
-      repository Embs for Emb { }
       criterion DocsByLabel(l: string) of Doc = this.label == l
       criterion DocsAny(l: string) of Doc = this.label != l
       retrieval Ranked(l: string) of Doc { where DocsByLabel(l) sort: [rank desc] }
       criterion EmbsByLabel(l: string) of Emb = this.label == l
       queryHandler ListDocs(l: string): Doc[] {
-        let r = Docs.all(DocsByLabel(l))
+        let r = Doc.all(DocsByLabel(l))
         return r
       }
       queryHandler RankedDocs(l: string): Doc[] {
-        let r = Docs.all(Ranked(l))
+        let r = Doc.all(Ranked(l))
         return r
       }
       queryHandler AllDocs(l: string): Doc[] {
-        let r = Docs.all(DocsAny(l)) ignoring hideable
+        let r = Doc.all(DocsAny(l)) ignoring hideable
         return r
       }
       queryHandler ListEmbs(l: string): Emb[] {
-        let r = Embs.all(EmbsByLabel(l))
+        let r = Emb.all(EmbsByLabel(l))
         return r
       }
     }
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       event Opened { entry: Entry id, label: string }
       aggregate Entry persistedAs: eventLog {
         label: string
         create open(label: string) { emit Opened { entry: id, label: label } }
         apply(e: Opened) { label := e.label }
       }
-      repository Entries for Entry { }
       criterion EntriesByLabel(l: string) of Entry = this.label == l
       queryHandler ListEntries(l: string): Entry[] {
-        let r = Entries.all(EntriesByLabel(l))
+        let r = Entry.all(EntriesByLabel(l))
         return r
       }
     }
   }
-  api ShelfApi with scaffoldApi(of: S) {
+  api ShelfApi has scaffoldApi(of: S) {
     route GET "/docs/by-label" -> Store.ListDocs
     route GET "/docs/ranked" -> Store.RankedDocs
     route GET "/docs/all" -> Store.AllDocs

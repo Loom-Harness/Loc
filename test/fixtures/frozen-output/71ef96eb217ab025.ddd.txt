@@ -1,16 +1,15 @@
 
 system Shop {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Product {
         sku: string
         name: string
         derived display: string = sku
       }
-      repository Products for Product
     }
   }
-  api ShopApi with scaffoldApi(of: M)
+  api ShopApi has scaffoldApi(of: M)
   ui ShopUi {
     // The of: read binds through this handle. Without it the read names
     // nothing, and loom.ui-read-unresolved refuses the model — before that

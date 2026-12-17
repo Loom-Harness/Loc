@@ -154,19 +154,26 @@ function needsBaseStateResource(shape: Shape, inh: Inheritance): boolean {
   return inh !== "none" && shape === "eventLog";
 }
 
-/** The `with …` mixin list on the subject aggregate. */
+/** The `is` / `has` header on the subject aggregate. */
 function withClause(cap: Capability, shape: Shape, authz: Authz): string {
-  const mixins: string[] = [];
+  const caps: string[] = [];
+  const macros: string[] = [];
   // An event-sourced aggregate writes its truth by emitting events, so the
   // crudish field-writing update/destroy pair does not belong on it — the
   // fixture spells its own create/operation/apply trio instead.
   if (shape !== "eventLog") {
-    mixins.push(cap === "softDeletable" ? "crudish(updateOnly: true)" : "crudish");
+    macros.push(cap === "softDeletable" ? "crudish(updateOnly: true)" : "crudish");
   }
-  if (subjectIsTenantOwned(cap, authz)) mixins.push("tenantOwned");
-  if (cap === "versioned") mixins.push("versioned");
-  if (cap === "softDeletable") mixins.push("softDeletable", "softDelete");
-  return mixins.length > 0 ? ` with ${mixins.join(", ")}` : "";
+  if (subjectIsTenantOwned(cap, authz)) caps.push("tenantOwned");
+  if (cap === "versioned") caps.push("versioned");
+  if (cap === "softDeletable") {
+    caps.push("softDeletable");
+    macros.push("softDelete");
+  }
+  return [
+    caps.length > 0 ? ` is ${caps.join(", ")}` : "",
+    macros.length > 0 ? ` has ${macros.join(", ")}` : "",
+  ].join("");
 }
 
 /** Subject-aggregate members. */
@@ -180,7 +187,7 @@ function members(shape: Shape, authz: Authz): string[] {
       "    create open(label: string) { emit Opened { thing: id, label: label } }",
       "    operation bump(by: int) {",
       "      precondition by > 0",
-      ...(authz === "requires" ? ['      requires currentUser.role == "agent"'] : []),
+      ...(authz === "requires" ? ["      requires currentUser.role == agent"] : []),
       "      emit Bumped { thing: id, by: by }",
       "    }",
       "    apply(e: Opened) { label := e.label  amount := 0 }",
@@ -200,7 +207,7 @@ function members(shape: Shape, authz: Authz): string[] {
     "    }",
     "    operation bump(by: int) {",
     "      precondition by > 0",
-    ...(authz === "requires" ? ['      requires currentUser.role == "agent"'] : []),
+    ...(authz === "requires" ? ["      requires currentUser.role == agent"] : []),
     "      amount := amount + by",
     "    }",
   );
@@ -218,10 +225,10 @@ function members(shape: Shape, authz: Authz): string[] {
 function repositoryBlock(read: Read): string[] {
   const ret = read === "paged" ? "Thing paged" : "Thing[]";
   return [
-    "      repository Things for Thing { }",
+    "     ",
     "      criterion ThingsByLabel(l: string) of Thing = this.label == l",
     `      queryHandler ListThingsByLabel(l: string): ${ret} {`,
-    "        let r = Things.all(ThingsByLabel(l))",
+    "        let r = Thing.all(ThingsByLabel(l))",
     "        return r",
     "      }",
   ];
@@ -261,7 +268,7 @@ export function composeSource(c: SourceCase): string {
   if (tenancy) L.push("  tenancy by user.tenantId of Org");
   L.push("  subdomain Core {");
   if (authz === "mask") L.push("    permissions { unmask }");
-  L.push("    context Main with scaffoldHandlers {");
+  L.push("    context Main has scaffoldHandlers {");
   if (shape === "eventLog") {
     L.push(
       "      event Opened { thing: Thing id, label: string }",
@@ -282,18 +289,18 @@ export function composeSource(c: SourceCase): string {
     // from the subject's — an event-sourced subject's context owns an
     // `eventLog` resource, and a registry is never event-sourced.
     L.push(
-      "    context Registry with scaffoldHandlers {",
-      `      aggregate Org with crudish {`,
+      "    context Registry has scaffoldHandlers {",
+      `      aggregate Org has crudish {`,
       "        name: string",
       "      }",
-      "      repository Orgs for Org { }",
+      "     ",
       // Founding a tenant is a gated act: a registry create nothing gates is refused.
-      '      policy { write Org requires currentUser.role == "admin" }',
+      "      policy { write Org requires currentUser.role == admin }",
       "    }",
     );
   }
   L.push("  }");
-  L.push("  api MainApi with scaffoldApi(of: Core)");
+  L.push("  api MainApi has scaffoldApi(of: Core)");
   L.push("  storage primary { type: postgres }");
   // The layout rides the `state` binding: `mainState`, or — for an event-sourced
   // subject, whose `mainState` is its `eventLog` — the base's `mainBase`.

@@ -1,11 +1,10 @@
 
 system Ship {
-  subdomain F { context Fulfillment with scaffoldHandlers {
+  subdomain F { context Fulfillment has scaffoldHandlers {
     aggregate Order {
       customerId: string  status: string
       operation place() { precondition status == "Draft"  status := "Placed" }
     }
-    repository Orders for Order { }
     test "placing transitions to Placed" {
       let o = Order.create(customerId: "c1", status: "Draft")
       o.place()
@@ -13,7 +12,7 @@ system Ship {
       expect(found.status).toBe("Placed")
     }
   } }
-  api FApi with scaffoldApi(of: F)
+  api FApi has scaffoldApi(of: F)
   storage pg { type: postgres }
   resource st { for: Fulfillment, kind: state, use: pg }
   deployable d { platform: dotnet contexts: [Fulfillment] serves: FApi dataSources: [st] port: 4000 }

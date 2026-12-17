@@ -4,8 +4,8 @@
 // changes and its version moves by one.
 system WorkflowOpTwiceEmitting {
   subdomain Stock {
-    context Stock with scaffoldHandlers {
-      aggregate Bin with crudish {
+    context Stock has scaffoldHandlers {
+      aggregate Bin has crudish {
         name: string
         stock: int
 
@@ -15,13 +15,12 @@ system WorkflowOpTwiceEmitting {
           return stock
         }
       }
-      repository Bins for Bin { }
 
       event Taken { bin: Bin id, n: int }
 
       workflow drain {
         create(b: Bin id) {
-          let x = Bins.get(b)
+          let x = Bin.get(b)
           let a = x.take(1)
           x.take(2)
           precondition a >= 0
@@ -30,7 +29,7 @@ system WorkflowOpTwiceEmitting {
     }
   }
 
-  api StockApi with scaffoldApi(of: Stock)
+  api StockApi has scaffoldApi(of: Stock)
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg }
   deployable d {

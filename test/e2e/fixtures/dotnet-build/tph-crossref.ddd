@@ -26,7 +26,7 @@
 // and `dotnet build /warnaserror` is the decisive gate.
 system TphRef {
   subdomain Registry {
-    context Parties with scaffoldHandlers {
+    context Parties has scaffoldHandlers {
       abstract aggregate Party {
         name: string
         email: string
@@ -36,14 +36,11 @@ system TphRef {
 
       // The referring aggregate: `customer: Customer id` is the cross-aggregate
       // reference to a TPH concrete.
-      aggregate Invoice with crudish {
+      aggregate Invoice has crudish {
         customer: Customer id
         amount: int
       }
 
-      repository Customers for Customer { }
-      repository Vendors for Vendor { }
-      repository Invoices for Invoice { }
 
       event InvoiceRaised { invoice: Invoice id, customer: Customer id }
       channel Bus { carries: InvoiceRaised }
@@ -59,14 +56,14 @@ system TphRef {
         // names the correlation field, so the saga is addressable.
         create(invoiceRef: Invoice id) { }
         on(e: InvoiceRaised) by e.invoice {
-          let cust = Customers.get(e.customer)
-          let inv = Invoices.get(e.invoice)
+          let cust = Customer.get(e.customer)
+          let inv = Invoice.get(e.invoice)
         }
       }
     }
   }
 
-  api PartiesApi with scaffoldApi(of: Registry)
+  api PartiesApi has scaffoldApi(of: Registry)
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 

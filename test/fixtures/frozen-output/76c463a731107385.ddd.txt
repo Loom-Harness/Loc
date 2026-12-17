@@ -1,9 +1,9 @@
 system Fixture {
   subdomain Fixture {
 
-  context Carts with scaffoldHandlers {
+  context Carts has scaffoldHandlers {
     valueObject Cost { amount: int currency: string }
-    aggregate Cart with crudish {
+    aggregate Cart has crudish {
       customer: string
       contains boxes: Box[]
       entity Box {
@@ -14,12 +14,11 @@ system Fixture {
       entity Slip { note: string }
       entity Item { sku: string price: Cost }
     }
-    repository Carts for Cart { }
     criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
   }
 
   }
-  api FixtureApi with scaffoldApi(of: Fixture)
+  api FixtureApi has scaffoldApi(of: Fixture)
   storage pg { type: postgres }
   resource CartsState { for: Carts, kind: state, use: pg, shape: { Cart: document } }
   deployable app {

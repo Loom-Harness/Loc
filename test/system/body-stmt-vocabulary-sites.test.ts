@@ -30,16 +30,15 @@ const allElixir = (files: Map<string, string>): string =>
 
 const ledger = (createBody: string, applyBody: string): string => `
 system Ledger {
-  subdomain Core { context Accounts with scaffoldHandlers {
+  subdomain Core { context Accounts has scaffoldHandlers {
     event Opened { account: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
       owner: string
       create open(owner: string) { ${createBody} }
       apply(e: Opened) { ${applyBody} }
     }
-    repository Accounts for Account { }
   } }
-  api LedgerApi with scaffoldApi(of: Core)
+  api LedgerApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
   deployable api { platform: elixir design: coreComponents contexts: [Accounts] dataSources: [accountsLog] serves: LedgerApi port: 4000 }
@@ -47,8 +46,8 @@ system Ledger {
 
 const sweep = (platform: string, applyBody: string): string => `
 system Reaping {
-  subdomain Ops { context Orders with scaffoldHandlers {
-    aggregate Sweep with crudish { runId: string }
+  subdomain Ops { context Orders has scaffoldHandlers {
+    aggregate Sweep has crudish { runId: string }
     event SweepTick { sweep: Sweep id, at: datetime, n: int }
     event SweepRan  { sweep: Sweep id, at: datetime, n: int }
     workflow SweepRun persistedAs: eventLog {
@@ -58,11 +57,10 @@ system Reaping {
       create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at, n: t.n } }
       apply(r: SweepRan) { ${applyBody} }
     }
-    repository Sweeps for Sweep {}
   } }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api OrdersApi with scaffoldApi(of: Ops)
+  api OrdersApi has scaffoldApi(of: Ops)
   deployable d { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [opsState] serves: OrdersApi port: 4000 }
 }`;
 
@@ -99,14 +97,13 @@ describe("event-sourced / workflow body vocabulary — the seven census sites", 
   it("fold-stmt-emit#renderFoldNewMap: a workflow fold constructing an entity part is refused", async () => {
     const src = `
 system WFN {
-  subdomain F { context F with scaffoldHandlers {
+  subdomain F { context F has scaffoldHandlers {
     aggregate Order {
       create(status: string) { }
       status: string
       entity Line { sku: string }
       lines: Line[]
     }
-    repository Orders for Order { }
     event Started { order: Order id }
     event Added { order: Order id, sku: string }
     workflow Track persistedAs: eventLog {
@@ -119,7 +116,7 @@ system WFN {
       }
     }
   } }
-  api FApi with scaffoldApi(of: F)
+  api FApi has scaffoldApi(of: F)
   storage pg { type: postgres }
   resource st { for: F, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents contexts: [F] serves: FApi dataSources: [st] port: 4000 }
@@ -130,9 +127,8 @@ system WFN {
   it("function-emit#renderFunctionBodyLines: a workflow `function` with an early return is refused on elixir", async () => {
     const src = `
 system WF {
-  subdomain S { context C with scaffoldHandlers {
-    aggregate Thing with crudish { name: string }
-    repository Things for Thing {}
+  subdomain S { context C has scaffoldHandlers {
+    aggregate Thing has crudish { name: string }
     workflow make {
       function caption(n: int): string {
         if n > 0 { return "pos" }
@@ -141,7 +137,7 @@ system WF {
       create(n: int) { let t = Thing.create(name: caption(n)) }
     }
   } }
-  api XApi with scaffoldApi(of: S)
+  api XApi has scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: XApi port: 4000 }
@@ -193,12 +189,11 @@ system WF {
   it("dispatch-emit#renderStmt: `Orders.delete` / a resource verb / `if let` in an elixir reactor render", async () => {
     const src = `
 system R {
-  subdomain S { context C with scaffoldHandlers {
-    aggregate Order with crudish {
+  subdomain S { context C has scaffoldHandlers {
+    aggregate Order has crudish {
       status: string
       operation place() { status := "Placed"  emit OrderPlaced { order: id } }
     }
-    repository Orders for Order { }
     criterion Placed of Order = this.status == "Placed"
     event OrderPlaced { order: Order id }
     event Noted { order: Order id }
@@ -207,14 +202,14 @@ system R {
       note: string
       create(p: OrderPlaced) by p.order { note := "x" }
       on(s: Noted) by s.order {
-        if let o6 = Orders.find(Placed) { o6.place() }
+        if let o6 = Order.find(Placed) { o6.place() }
         mail.send("a@b.c", "s", "b")
-        let o3 = Orders.get(s.order)
-        Orders.remove(o3)
+        let o3 = Order.get(s.order)
+        Order.remove(o3)
       }
     }
   } }
-  api RApi with scaffoldApi(of: S)
+  api RApi has scaffoldApi(of: S)
   storage primary { type: postgres }
   storage mailServer { type: smtp, config: { from: "no-reply@s.test" } }
   resource st { for: C, kind: state, use: primary }

@@ -156,7 +156,7 @@ const RUNTIME_GRANTS_MANIFEST = "runtime-grants.json";
  *  precondition is the constant `false`, whichever capability spells it): the
  *  runtime role keeps SELECT and INSERT on them, and loses the refused verb.
  *  Read from the plan fact, so a `precondition onUpdate false` and
- *  `with appendOnly` revoke alike. */
+ *  `is appendOnly` revoke alike. */
 function renderRuntimeGrants(
   chains: ReturnType<typeof chainHistories>,
   sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,

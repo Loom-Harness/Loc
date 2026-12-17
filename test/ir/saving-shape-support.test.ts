@@ -54,8 +54,7 @@ describe("saving-shape capability validation", () => {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart with crudish { total: int }
-      repository Carts for Cart
+      aggregate Cart has crudish { total: int }
     }
   }
   storage pg { type: postgres }
@@ -90,10 +89,9 @@ describe("vanilla shape: document scalar find/op scope (DEBT-07)", () => {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart with crudish {
+      aggregate Cart has crudish {
         reference: string
       }
-      repository Carts for Cart
       criterion CartsByReference(reference: string) of Cart = this.reference == reference
     }
   }
@@ -111,11 +109,10 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart with crudish {
+      aggregate Cart has crudish {
         total: int
         operation bump() { total := total + 1 }
       }
-      repository Carts for Cart
     }
   }
   storage pg { type: postgres }
@@ -133,14 +130,13 @@ system Shop {
   subdomain Sales {
     context Shop {
       error TooMany { message: string }
-      aggregate Cart with crudish {
+      aggregate Cart has crudish {
         total: int
         operation bump(): Cart or TooMany {
           precondition total < 10
           total := total + 1
         }
       }
-      repository Carts for Cart
     }
   }
   storage pg { type: postgres }
@@ -158,7 +154,7 @@ system Shop {
   subdomain Sales {
     context Shop {
       valueObject Cost { amount: int  currency: string }
-      aggregate Cart with crudish {
+      aggregate Cart has crudish {
         price: Cost
         total: int
         function affordable(): bool = price.amount < 100
@@ -167,7 +163,6 @@ system Shop {
           total := total - price.amount
         }
       }
-      repository Carts for Cart
       criterion CartsPricey of Cart = this.price.amount > 100
     }
   }
@@ -185,7 +180,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         reference: string
         contains lines: OrderLine[]
         entity OrderLine { sku: string  qty: int }
@@ -193,7 +188,6 @@ system Shop {
           lines += OrderLine { sku: sku, qty: qty }
         }
       }
-      repository Orders for Order
     }
   }
   storage pg { type: postgres }
@@ -210,11 +204,10 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart with crudish {
+      aggregate Cart has crudish {
         total: int
         operation bump() audited { total := total + 1 }
       }
-      repository Carts for Cart
     }
   }
   storage pg { type: postgres }
@@ -234,14 +227,13 @@ system Shop {
   subdomain Sales {
     context Shop {
       error TooMany { }
-      aggregate Cart with crudish {
+      aggregate Cart has crudish {
         total: int
         operation bump(): Cart or TooMany audited {
           precondition total < 10
           total := total + 1
         }
       }
-      repository Carts for Cart
     }
   }
   storage pg { type: postgres }
@@ -264,7 +256,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         total: int
         tags: string[]
         contains lines: OrderLine[]
@@ -277,7 +269,6 @@ system Shop {
           total := total + 1
         }
       }
-      repository Orders for Order
     }
   }
   storage pg { type: postgres }
@@ -298,15 +289,13 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Tag with crudish { label: string }
-      aggregate Order with crudish {
+      aggregate Tag has crudish { label: string }
+      aggregate Order has crudish {
         total: int
         tagIds: Tag id[]
         operation count() { total := tagIds.count }
         operation weigh() { total := tagIds.filter(t => t != null).count }
       }
-      repository Orders for Order
-      repository Tags for Tag
     }
   }
   storage pg { type: postgres }
@@ -331,12 +320,11 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart with crudish {
+      aggregate Cart has crudish {
         total: int
         derived doubled: int = total * 2
         operation sync() { total := doubled }
       }
-      repository Carts for Cart
     }
   }
   storage pg { type: postgres }
@@ -353,10 +341,9 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart with crudish {
+      aggregate Cart has crudish {
         reference: string
       }
-      repository Carts for Cart
       criterion CartsByRef(reference: string) of Cart = this.reference == reference
     }
   }
@@ -375,10 +362,9 @@ system Shop {
   subdomain Sales {
     context Shop {
       error NotFound { }
-      aggregate Cart with crudish {
+      aggregate Cart has crudish {
         reference: string
       }
-      repository Carts for Cart
       criterion CartsByRef(reference: string) of Cart = this.reference == reference
     }
   }
@@ -396,8 +382,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart with crudish { reference: string }
-      repository Carts for Cart
+      aggregate Cart has crudish { reference: string }
     }
   }
   storage pg { type: postgres }
@@ -420,12 +405,11 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart with crudish {
+      aggregate Cart has crudish {
         qty: int
         unitPrice: int
 ${body}
       }
-      repository Carts for Cart
     }
   }
   storage pg { type: postgres }
@@ -460,7 +444,7 @@ system Shop {
         currency: string
         function caption(): string = currency
       }
-      aggregate Cart with crudish {
+      aggregate Cart has crudish {
         qty: int
         price: Cost
         derived tag: string = price.caption()
@@ -470,7 +454,6 @@ system Shop {
           qty := qty + 1
         }
       }
-      repository Carts for Cart
     }
   }
   storage pg { type: postgres }

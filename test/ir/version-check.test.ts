@@ -22,12 +22,12 @@ system V {
     context C {
       event Opened { account: Account id, owner: string }
       event Renamed { account: Account id, owner: string }
-      aggregate Doc with crudish {
+      aggregate Doc has crudish {
         title: string
         operation rename(t: string) { title := t }
         operation retitle(t: string): string { title := t  return title }
       }
-      aggregate Memo with crudish {
+      aggregate Memo has crudish {
         body: string
         operation rewrite(b: string) { body := b }
       }
@@ -38,20 +38,17 @@ system V {
         apply(e: Opened) { owner := e.owner }
         apply(e: Renamed) { owner := e.owner }
       }
-      repository Docs for Doc { }
-      repository Memos for Memo { }
-      repository Accounts for Account { }
 
       workflow touch {
         create(doc: Doc id, t: string) {
-          let d = Docs.get(doc)
+          let d = Doc.get(doc)
           d.rename(t)
           let fresh = Doc.create(title: t)
         }
       }
       workflow relabel {
         create(acct: Account id, owner: string) {
-          let a = Accounts.get(acct)
+          let a = Account.get(acct)
           a.rename(owner)
         }
       }

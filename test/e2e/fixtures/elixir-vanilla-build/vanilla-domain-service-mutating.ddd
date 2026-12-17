@@ -20,8 +20,8 @@
 // reserved).
 system MutatingSvc {
   subdomain Accounts {
-    context Accounts with scaffoldHandlers {
-      aggregate Account with crudish {
+    context Accounts has scaffoldHandlers {
+      aggregate Account has crudish {
         holder: string
         balance: Money
         operation withdraw(amount: Money) {
@@ -31,7 +31,6 @@ system MutatingSvc {
           balance := Money { amount: balance.amount + amount.amount, currency: balance.currency }
         }
       }
-      repository Accounts for Account { }
       domainService Transfer {
         operation run(source: Account, dest: Account, amount: Money) {
           source.withdraw(amount)
@@ -45,14 +44,14 @@ system MutatingSvc {
       }
       workflow MoveMoney transactional {
         create(src: Account id, dst: Account id, amount: Money) {
-          let s = Accounts.get(src)
-          let d = Accounts.get(dst)
+          let s = Account.get(src)
+          let d = Account.get(dst)
           Transfer.run(s, d, amount)
         }
       }
     }
   }
-  api AccountsApi with scaffoldApi(of: Accounts)
+  api AccountsApi has scaffoldApi(of: Accounts)
   storage primary { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: primary }
   deployable api {

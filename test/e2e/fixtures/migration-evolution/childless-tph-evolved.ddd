@@ -5,15 +5,13 @@
 // `kind` discriminator and Lathe's own (nullable) `spindles` column.
 system ChildlessTph {
   subdomain Shop {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       abstract aggregate Asset { label: string }
-      aggregate Lathe extends Asset with crudish { spindles: int }
-      repository Lathes for Lathe { }
-      aggregate Note with crudish { text: string }
-      repository Notes for Note { }
+      aggregate Lathe extends Asset has crudish { spindles: int }
+      aggregate Note has crudish { text: string }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary, inheritanceUsing: { Asset: sharedTable } }
   deployable d {

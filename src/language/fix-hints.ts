@@ -181,12 +181,12 @@ function missingUiFix(
 
 /** True when a `header-end` insert is safe on this declaration.  The applier
  *  splices just before the opening `{`, and both aggregate and workflow put a
- *  TRAILING clause there that must stay last — the aggregate's `with …` macro
- *  clause, the workflow's `transactional` / `requires <expr>`.  With one of
+ *  TRAILING clause there that must stay last — the aggregate's `is` / `has`
+ *  header, the workflow's `transactional` / `requires <expr>`.  With one of
  *  those present the insert would land after it and no longer parse, so no fix
  *  is offered. */
 function headerInsertSafe(decl: Aggregate | Workflow): boolean {
-  if (isAggregate(decl)) return decl.withClause === undefined;
+  if (isAggregate(decl)) return decl.header === undefined;
   return !decl.transactional && decl.gate === undefined;
 }
 

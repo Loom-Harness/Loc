@@ -20,14 +20,13 @@
 // to the record that call saved so its next save carries the moved version.
 system WorkflowTwoHandlesDocumentEventlog {
   subdomain Bank {
-    context Ledger with scaffoldHandlers {
-      aggregate Note with crudish {
+    context Ledger has scaffoldHandlers {
+      aggregate Note has crudish {
         text: string
         hits: int
 
         operation hit() { hits := hits + 1 }
       }
-      repository Notes for Note { }
 
       event Opened { account: Account id, owner: string }
       event Withdrawn { account: Account id, amount: int }
@@ -46,13 +45,12 @@ system WorkflowTwoHandlesDocumentEventlog {
         apply(e: Opened) { owner := e.owner  balance := 100 }
         apply(e: Withdrawn) { balance := balance - e.amount }
       }
-      repository Accounts for Account { }
 
       // Only the SECOND handle is touched: it saves at the version it read.
       workflow hitViaSecond {
         create(n: Note id) {
-          let first = Notes.get(n)
-          let second = Notes.get(n)
+          let first = Note.get(n)
+          let second = Note.get(n)
           second.hit()
         }
       }
@@ -60,7 +58,7 @@ system WorkflowTwoHandlesDocumentEventlog {
       // One handle, two changes: never a conflict with itself.
       workflow hitSameTwice {
         create(n: Note id) {
-          let only = Notes.get(n)
+          let only = Note.get(n)
           only.hit()
           only.hit()
         }
@@ -70,8 +68,8 @@ system WorkflowTwoHandlesDocumentEventlog {
       // transactional workflow persists neither hit.
       workflow hitTwice transactional {
         create(n: Note id) {
-          let first = Notes.get(n)
-          let second = Notes.get(n)
+          let first = Note.get(n)
+          let second = Note.get(n)
           first.hit()
           second.hit()
         }
@@ -79,15 +77,15 @@ system WorkflowTwoHandlesDocumentEventlog {
 
       workflow withdrawViaSecond {
         create(a: Account id, amount: int) {
-          let first = Accounts.get(a)
-          let second = Accounts.get(a)
+          let first = Account.get(a)
+          let second = Account.get(a)
           second.withdraw(amount)
         }
       }
 
       workflow withdrawSameTwice {
         create(a: Account id) {
-          let only = Accounts.get(a)
+          let only = Account.get(a)
           only.withdraw(10)
           only.withdraw(10)
         }
@@ -98,8 +96,8 @@ system WorkflowTwoHandlesDocumentEventlog {
       // check both land and the account overdraws past its precondition.
       workflow withdrawTwice transactional {
         create(a: Account id, amount: int) {
-          let first = Accounts.get(a)
-          let second = Accounts.get(a)
+          let first = Account.get(a)
+          let second = Account.get(a)
           first.withdraw(amount)
           second.withdraw(amount)
         }
@@ -107,7 +105,7 @@ system WorkflowTwoHandlesDocumentEventlog {
     }
   }
 
-  api LedgerApi with scaffoldApi(of: Bank)
+  api LedgerApi has scaffoldApi(of: Bank)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg, shape: { Note: document } }
   resource ledgerLog { for: Ledger, kind: eventLog, use: pg }

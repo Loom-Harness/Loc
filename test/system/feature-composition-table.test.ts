@@ -68,7 +68,7 @@ async function lowered(src: string) {
 
 // --- witnesses ---------------------------------------------------------------
 
-/** The aggregate-level spelling of one feature: the `with` capability it
+/** The aggregate-level spelling of one feature: the `is` capability it
  *  applies, a field it adds, and the header it needs. */
 function capabilityParts(f: Feature | undefined): { cap: string; field: string } {
   if (f === "capability:provenanced") return { cap: "", field: "total: int provenanced" };
@@ -78,9 +78,18 @@ function capabilityParts(f: Feature | undefined): { cap: string; field: string }
   return { cap: "", field: "" };
 }
 
+const MACRO_NAMES = new Set(["shareable", "crudish", "softDelete"]);
 const withs = (...caps: string[]): string => {
-  const l = caps.filter(Boolean);
-  return l.length > 0 ? `with ${l.join(", ")} ` : "";
+  const l = caps.flatMap((c) => c.split(", ")).filter(Boolean);
+  const is = l.filter((c) => !MACRO_NAMES.has(c));
+  const has = l.filter((c) => MACRO_NAMES.has(c));
+  const header = [
+    is.length > 0 ? `is ${is.join(", ")}` : "",
+    has.length > 0 ? `has ${has.join(", ")}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return header ? `${header} ` : "";
 };
 
 /** The aggregates carrying `tuple` on one aggregate, and the storage-layout
@@ -98,14 +107,14 @@ function tupleAggregates(tuple: FeatureTuple): { aggregates: string; layout: str
         create open(label: string) { emit Opened { thing: id, label: label } }
         apply(e: Opened) { label := e.label }
       }
-      repository Things for Thing { }`,
+     `,
       layout: "",
     };
   }
   if (other.startsWith("persistence:")) {
     return {
       aggregates: `aggregate Thing ${withs(cap, "crudish")}{ label: string ${field} }
-      repository Things for Thing { }`,
+     `,
       layout: other === "persistence:document" ? ", shape: { Thing: document }" : "",
     };
   }
@@ -114,7 +123,7 @@ function tupleAggregates(tuple: FeatureTuple): { aggregates: string; layout: str
   return {
     aggregates: `abstract aggregate Base ${withs(onBase ? cap : "")}{ label: string ${onBase ? field : ""} }
       aggregate Sub extends Base ${withs(onBase ? "" : cap, "crudish")}{ n: int ${onBase ? "" : field} }
-      repository Subs for Sub { }`,
+     `,
     layout: `, inheritanceUsing: { Base: ${layout} }`,
   };
 }
@@ -129,12 +138,12 @@ system W {
   user { id: guid  tenantId: string }
   ${tenancy ? "tenancy by user.tenantId of Org" : ""}
   subdomain Core {
-    context Main with scaffoldHandlers {
+    context Main has scaffoldHandlers {
       ${aggregates}
-      ${tenancy ? "aggregate Org with crudish { name: string  implements tenantRegistry }\n      repository Orgs for Org { }" : ""}
+      ${tenancy ? "aggregate Org has crudish { name: string  implements tenantRegistry }\n     " : ""}
     }
   }
-  api MainApi with scaffoldApi(of: Core)
+  api MainApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg${layout} }
   resource es { for: Main, kind: eventLog, use: pg }

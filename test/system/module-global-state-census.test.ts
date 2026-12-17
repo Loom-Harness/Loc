@@ -96,6 +96,11 @@ const PINNED: Record<string, Pin> = {
     reason:
       "`buildFluentRules` sets it to 0 before rendering each rule's predicate, synchronously.",
   },
+  "src/language/catalogue.ts:composedRoles": {
+    discipline: "per-run-reset",
+    reason:
+      "`lowerProject` calls `setComposedRoles` before lowering any body; it is read only while that lowering runs.",
+  },
   "src/ir/lower/lower-expr.ts:ambientEnumIndex": {
     discipline: "per-run-reset",
     reason: "`lowerModel` calls `setAmbientEnumIndex` before lowering any body (lower.ts:271).",

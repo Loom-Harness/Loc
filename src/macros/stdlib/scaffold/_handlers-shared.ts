@@ -119,56 +119,29 @@ export type HandlerTarget =
  * exact source the repository's delete verb is gated on (`agg.canonicalDestroy`
  * → `delete`/`DeleteAsync`/… emission), so scaffolding a destroy handler only
  * when one is present keeps the handler body's `<Repo>.remove(o)` call bound to
- * a delete verb the repo actually emits.  `with crudish` supplies one; an
+ * a delete verb the repo actually emits.  `has crudish` supplies one; an
  * explicit unnamed `destroy { }` does too. */
 function canonicalDestroyOf(agg: Aggregate): Destroy | undefined {
   return (agg.members ?? []).filter(isDestroy).find((d) => d.name == null);
 }
 
-/** Aggregates of `ctx` split by whether `scaffoldHandlers` / `scaffoldApi` can
- * serve them: `served` pairs each aggregate with the repository that loads it by
- * id; `unserved` are repository-less aggregates that DO declare a write surface
- * (a public operation, a `create`, a canonical `destroy` — incl. those
- * `with crudish` supplies), i.e. the ones an author would expect handlers for.
- * A repository-less aggregate has nothing to `getById` through, so neither macro
- * emits for it — and a repository-less aggregate is legitimate (a tenant
- * registry the API never exposes), so this is reported, not refused.
+/** The aggregates of `ctx` that `scaffoldHandlers` / `scaffoldApi` serve: each
+ * paired with the repository that loads it by id.  Every concrete aggregate is
+ * read through its repository node (`aggregate-repositories.ts`), so each is served.
  *
  * The ONE eligibility predicate both macros (and the contract records) route
  * through, so they can never disagree. */
 function partitionAggregates(ctx: BoundedContext): {
   readonly served: readonly { readonly agg: Aggregate; readonly repo: Repository }[];
-  readonly unserved: readonly Aggregate[];
 } {
   const members = ctx.members ?? [];
   const repos = members.filter(isRepository);
   const served: { agg: Aggregate; repo: Repository }[] = [];
-  const unserved: Aggregate[] = [];
   for (const agg of members.filter(isAggregate)) {
     const repo = repos.find((r) => r.aggregate?.$refText === agg.name);
-    if (repo) {
-      served.push({ agg, repo });
-      continue;
-    }
-    const hasWriteSurface =
-      (agg.members ?? []).some((m) => isCreate(m) || (isOperation(m) && !m.private)) ||
-      canonicalDestroyOf(agg) != null;
-    if (hasWriteSurface) unserved.push(agg);
+    if (repo) served.push({ agg, repo });
   }
-  return { served, unserved };
-}
-
-/** The repository-less aggregates with a write surface that `scaffoldHandlers`
- * reports as skipped (see `partitionAggregates`), each with the message naming
- * it and the `repository` declaration that would make it served. */
-export function unservedAggregateMessages(ctx: BoundedContext): string[] {
-  return partitionAggregates(ctx).unserved.map((agg) =>
-    diagMessage("loom.scaffold-aggregate-unserved", {
-      agg: agg.name,
-      context: ctx.name,
-      repo: plural(agg.name),
-    }),
-  );
+  return { served };
 }
 
 /** Every eligible source in `ctx`, one per `served` entry of `partitionAggregates`.

@@ -1,8 +1,8 @@
 
 system Repro {
   subdomain Sales {
-    context Shop with scaffoldHandlers {
-      aggregate Item with crudish {
+    context Shop has scaffoldHandlers {
+      aggregate Item has crudish {
         name: string
         tags: string[]
         derived tagCount: int = tags.count()
@@ -15,31 +15,29 @@ system Repro {
           tags := ts
         }
       }
-      aggregate Property with crudish {
+      aggregate Property has crudish {
         title: string
       }
       criterion FewTags of Item = this.tags.count() < 10
       criterion NameIs(n: string) of Item = name == n
       criterion Tok(cancellationToken: string, bypass: string) of Item = name == cancellationToken || name == bypass
       retrieval ByToken(cancellationToken: string) of Item { where NameIs(cancellationToken) }
-      repository Items for Item
-      repository Properties for Property { }
       domainService Lookup {
         operation anyTok(a: string): bool {
-          return Items.find(Tok(a, a)) != null
+          return Item.find(Tok(a, a)) != null
         }
       }
       event ItemNamed { itemRef: Item id, at: datetime }
       workflow Follow {
         itemId: Item id
         create(p: ItemNamed) by p.itemRef {
-          let xs = Items.all(ByToken("a"))
+          let xs = Item.all(ByToken("a"))
           for x in xs { }
-          let ys = Items.all(Tok("b", "c")) ignoring *
+          let ys = Item.all(Tok("b", "c")) ignoring *
           for y in ys { }
-          if let it = Items.find(Tok("d", "e")) { } else { }
-          if let z = Items.find(Tok("f", "g")) ignoring * { } else { }
-          let ns = Items.all(NameIs("x"))
+          if let it = Item.find(Tok("d", "e")) { } else { }
+          if let z = Item.find(Tok("f", "g")) ignoring * { } else { }
+          let ns = Item.all(NameIs("x"))
           for n in ns { }
         }
       }
@@ -50,7 +48,7 @@ system Repro {
       }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
   deployable api { platform: dotnet { persistence: dapper }  contexts: [Shop]  dataSources: [st]  serves: A  port: 8080 }

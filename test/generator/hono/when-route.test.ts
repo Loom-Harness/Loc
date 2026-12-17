@@ -18,7 +18,6 @@ const SRC = `
         status := Cancelled
       }
     }
-    repository Orders for Order { }
   }
 `;
 
@@ -69,7 +68,6 @@ describe("hono routes — when canCommand gate", () => {
             note: string
             operation touch() { note := "x" }
           }
-          repository Plains for Plain { }
         }
       `,
       "node",

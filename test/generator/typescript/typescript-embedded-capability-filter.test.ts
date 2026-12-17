@@ -15,7 +15,7 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SOURCE = `
 system EmbFilter {
   subdomain Sales {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Wishlist {
         label: string
         archived: bool
@@ -24,14 +24,13 @@ system EmbFilter {
         operation archive() { archived := true }
         entity WishItem { sku: string }
       }
-      repository Wishlists for Wishlist { }
       criterion WishlistsByLabel(l: string) of Wishlist = label == l
       queryHandler GetWishlistByLabel(l: string): Wishlist {
-        if let x = Wishlists.find(WishlistsByLabel(l)) { return x } else { notFound "not_found" }
+        if let x = Wishlist.find(WishlistsByLabel(l)) { return x } else { notFound "not_found" }
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Wishlist: embedded } }
   deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
@@ -97,7 +96,7 @@ const PRINCIPAL_SOURCE = `
 system EmbTenancy {
   user { id: string  tenantId: string }
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Order {
         tenantId: string
         code: string
@@ -106,14 +105,13 @@ system EmbTenancy {
         entity Item { sku: string }
         operation addItem(sku: string) { items += Item { sku: sku } }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(code: string) of Order = this.code == code
       queryHandler GetOrderByCode(code: string): Order {
-        if let x = Orders.find(OrdersByCode(code)) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersByCode(code)) { return x } else { notFound "not_found" }
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg, shape: { Order: embedded } }
   deployable api { platform: node, contexts: [Shop], dataSources: [st], serves: A, auth: required, port: 4100 }

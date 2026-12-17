@@ -24,18 +24,18 @@ subdomain Crm {
       derived display: string = displayName
     }
 
-    aggregate PersonContact extends Contact with crudish {
+    aggregate PersonContact extends Contact has crudish {
       firstName: string check firstNameIsRequired: firstName.trim().length > 0
       lastName: string check lastNameIsRequired: lastName.trim().length > 0
       jobTitle: string?
     }
 
-    aggregate CompanyContact extends Contact with crudish {
+    aggregate CompanyContact extends Contact has crudish {
       legalName: string check legalNameIsRequired: legalName.trim().length > 0
       taxId: string?
     }
 
-    aggregate Lead with crudish {
+    aggregate Lead has crudish {
       name: string
       company: string check companyIsRequired: company.trim().length > 0
       status: LeadStatus = New
@@ -75,7 +75,7 @@ subdomain Crm {
       }
     }
 
-    aggregate Opportunity with crudish {
+    aggregate Opportunity has crudish {
       name: string
       customerRef: string check customerIsRequired: customerRef.trim().length > 0
       stage: OpportunityStage = Prospecting
@@ -110,12 +110,8 @@ subdomain Crm {
 
     // Concrete subtypes get ordinary repositories; the abstract base
     // does not (the polymorphic union reader is emitted as infrastructure).
-    repository PersonContacts for PersonContact { }
     criterion PersonContactsByEmail(email: string) of PersonContact = this.email == email
-    repository CompanyContacts for CompanyContact { }
-    repository Leads for Lead { }
     criterion LeadsByStatus(status: LeadStatus) of Lead = this.status == status
-    repository Opportunities for Opportunity { }
     criterion OpportunitiesByStage(stage: OpportunityStage) of Opportunity = this.stage == stage
 
     seed default {

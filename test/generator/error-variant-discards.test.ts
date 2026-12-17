@@ -17,19 +17,18 @@ import { platformSource } from "../fixtures/corpus/backends.js";
  *  has no early exit, so its op fails at the tail instead. */
 const SOURCE = (platform: string, body: string) => `
 system Demo {
-  subdomain S { context C with scaffoldHandlers {
+  subdomain S { context C has scaffoldHandlers {
     error InsufficientCredit { available: money }
     event Withdrawn { amt: money }
-    aggregate Account with crudish {
+    aggregate Account has crudish {
       balance: money
       attempts: int
       operation withdraw(amt: money): Account or InsufficientCredit {
 ${body}
       }
     }
-    repository Accounts for Account { }
   } }
-  api A with scaffoldApi(of: S) { httpStatus InsufficientCredit -> 409 }
+  api A has scaffoldApi(of: S) { httpStatus InsufficientCredit -> 409 }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: A }

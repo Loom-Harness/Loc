@@ -26,13 +26,13 @@ async function typeOfText(src: string, text: string): Promise<string> {
 
 const sys = (body: string) => `system S {
   subdomain D {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       enum Status { Open, Closed }
       valueObject Address { city: string  zip: string }
       error Unsettled { code: string }
-      aggregate Customer with crudish { name: string }
-      aggregate WorkOrder with crudish { ref: string }
-      aggregate Order with crudish {
+      aggregate Customer has crudish { name: string }
+      aggregate WorkOrder has crudish { ref: string }
+      aggregate Order has crudish {
         code: string
         total: money
         shipTo: Address?
@@ -43,18 +43,15 @@ const sys = (body: string) => `system S {
         operation settle(): int or Unsettled { return 1 }
         operation close() { status := Closed }
       }
-      repository Orders for Order
-      repository Customers for Customer
-      repository WorkOrders for WorkOrder
       projection Totals { orders: int  revenue: money  from Order as o  select orders = count, revenue = sum(o.total) }
       workflow Checkout {
         order: Order id
-        create(o: Order id): Order or Unsettled { order := o  return Orders.get(o) }
+        create(o: Order id): Order or Unsettled { order := o  return Order.get(o) }
       }
-      queryHandler ByCode(code: string): Order { let o = Orders.get(code)  return o }
+      queryHandler ByCode(code: string): Order { let o = Order.get(code)  return o }
     }
   }
-  api A with scaffoldApi(of: D) { route GET "/by-code/{code}" -> Sales.ByCode }
+  api A has scaffoldApi(of: D) { route GET "/by-code/{code}" -> Sales.ByCode }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: node contexts: [Sales] dataSources: [st] serves: A port: 3000 }
@@ -189,23 +186,23 @@ describe("the e2e ui client, typed from the page objects it drives", () => {
 describe("the rest of the e2e api client's surface", () => {
   const audited = (body: string) =>
     sys(body)
-      .replace("aggregate Customer with crudish {", "aggregate Customer with crudish, audited {")
+      .replace("aggregate Customer has crudish {", "aggregate Customer has crudish, audited {")
       .replace(
-        "aggregate Order with crudish {",
-        "aggregate Order with crudish {\n        tally: int provenanced = 0",
+        "aggregate Order has crudish {",
+        "aggregate Order has crudish {\n        tally: int provenanced = 0",
       );
 
   it("a routed handler answers even when its context slugs like an aggregate", async () => {
     const src = sys(`let r = api.sales.byCode("A")  let c = r.code`).replace(
       "context Sales {",
-      "context Sales {\n      aggregate Sale with crudish { n: int }\n      repository SalesRepo for Sale",
+      "context Sales {\n      aggregate Sale has crudish { n: int }\n     ",
     );
     expect(await typeOfText(src, "r.code")).toBe("p:string");
   });
 
   it("a workflow run with no declared result answers nothing", async () => {
     const src = sys(`let r = api.checkout.run({ o: "x" })`).replace(
-      "create(o: Order id): Order or Unsettled { order := o  return Orders.get(o) }",
+      "create(o: Order id): Order or Unsettled { order := o  return Order.get(o) }",
       "create(o: Order id) { order := o }",
     );
     expect(await typeOfText(src, `api.checkout.run({ o: "x" })`)).toBe("never");
@@ -252,15 +249,15 @@ describe("the rest of the e2e api client's surface", () => {
 describe("e2e request bodies the client sends positionally or through a named create", () => {
   it("an event-sourced aggregate's create body is its first (named) create's record", async () => {
     const src = sys(`let a = api.ledgers.create({ owner: "alice" })`).replace(
-      "context Sales with scaffoldHandlers {",
-      `context Sales with scaffoldHandlers {
+      "context Sales has scaffoldHandlers {",
+      `context Sales has scaffoldHandlers {
       event Opened { ledger: Ledger id  owner: string }
       aggregate Ledger persistedAs: eventLog {
         owner: string
         create open(owner: string) { emit Opened { ledger: id, owner: owner } }
         apply(e: Opened) { owner := e.owner }
       }
-      repository Ledgers for Ledger`,
+     `,
     );
     expect(await typeOfText(src, `{ owner: "alice" }`)).toBe("rec:__Request__");
   });

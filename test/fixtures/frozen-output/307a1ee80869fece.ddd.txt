@@ -1,20 +1,19 @@
 
 system PG {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       enum Grade { A, B }
-      aggregate Widget with crudish {
+      aggregate Widget has crudish {
         grade: Grade
       }
-      repository Widgets for Widget { }
       criterion ByGrade(grade: Grade) of Widget = this.grade == grade
       queryHandler FirstByGrade(grade: Grade): Widget? {
-        let w = Widgets.find(ByGrade(grade))
+        let w = Widget.find(ByGrade(grade))
         return w
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable dj { platform: java, contexts: [C], dataSources: [st], serves: A, port: 4000 }

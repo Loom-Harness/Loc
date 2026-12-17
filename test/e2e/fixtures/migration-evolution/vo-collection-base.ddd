@@ -12,7 +12,7 @@
 // matches the other e2e fixtures.
 system OrderEvo {
   subdomain Ordering {
-    context Ord with scaffoldHandlers {
+    context Ord has scaffoldHandlers {
       valueObject LineVO {
         sku: string
         qty: int
@@ -20,10 +20,9 @@ system OrderEvo {
       aggregate Order {
         note: string
       }
-      repository Orders for Order { }
     }
   }
-  api OrdApi with scaffoldApi(of: Ordering)
+  api OrdApi has scaffoldApi(of: Ordering)
   storage primary { type: postgres }
   resource ordState { for: Ord, kind: state, use: primary }
   deployable d {

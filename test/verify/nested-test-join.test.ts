@@ -17,7 +17,7 @@ const SRC = `
 
   system P {
     subdomain S {
-      context C with scaffoldHandlers {
+      context C has scaffoldHandlers {
         valueObject Price {
           amount: decimal
           invariant amount >= 0
@@ -25,11 +25,10 @@ const SRC = `
             expect(Price { amount: -1 }).toThrow(invariant)
           }
         }
-        aggregate Order with crudish {
+        aggregate Order has crudish {
           code: string
           test "agg test" verifies TC-4 { expect(1).toBe(1) }
         }
-        repository Orders for Order { }
         domainService Calc {
           operation twice(n: int): int { return n * 2 }
           test "twice doubles" verifies TC-3 { expect(Calc.twice(2)).toBe(4) }
@@ -41,7 +40,7 @@ const SRC = `
         }
       }
     }
-    api A with scaffoldApi(of: S)
+    api A has scaffoldApi(of: S)
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
     deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }

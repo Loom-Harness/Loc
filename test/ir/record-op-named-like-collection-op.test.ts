@@ -14,11 +14,11 @@ import { allAggregates } from "../../src/ir/types/loom-ir.js";
 import { walkExprDeep } from "../../src/ir/util/walk.js";
 import { buildLoomModel } from "../_helpers/index.js";
 
-// `where`, `contains` and `join` are keywords, so no operation can carry them.
+// `where`, `contains` and `join` are keywords, and `all` is a reserved
+// aggregate verb (`loom.reserved-aggregate-verb`), so no operation can carry them.
 const NAMES = [
   "count",
   "sum",
-  "all",
   "any",
   "first",
   "firstOrNull",
@@ -44,7 +44,6 @@ ${NAMES.map((n) => `        expect(o.${n}(0)).toThrow()`).join("\n")}
         expect(o.tags.take(1).count).toBe(1)
       }
     }
-    repository Orders for Order { }
   }
 `;
 

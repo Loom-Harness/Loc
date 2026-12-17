@@ -58,19 +58,19 @@ const SOURCE = `system Help {
     enforcement: denyByDefault
   }
   subdomain D {
-    context Desk with scaffoldHandlers {
+    context Desk has scaffoldHandlers {
 ${aggs
   .map(
     (a) => `      aggregate ${a} {
         label: string
         create(label: string) { requires currentUser.sub != "" }
       }
-      repository ${a}s for ${a} { }`,
+`,
   )
   .join("\n")}
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
   deployable d { platform: node contexts: [Desk] dataSources: [deskState] serves: A port: 4000 auth: required }

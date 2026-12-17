@@ -9,7 +9,7 @@
 // whose `<expr> as unknown` body cast a typed schema would reject).
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       aggregate Order {
         code: string
         total: Money
@@ -20,11 +20,10 @@ system Shop {
         }
         operation cancel() { code := "x" }
       }
-      repository Orders for Order { }
 
       // Single-entity return → `schema: OrderResponse` + `import { OrderResponse }`.
       queryHandler GetOrder(orderId: Order id): Order {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o
       }
       // Scalar return → keeps `z.unknown()` (body is `0 as unknown`).
@@ -33,13 +32,13 @@ system Shop {
       }
       // Id return → keeps `z.unknown()` (body is `o.id as unknown`).
       commandHandler CancelOrderById(orderId: Order id): Order id {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         o.cancel()
         return o.id
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has scaffoldApi(of: Sales) {
     route GET  "/orders/{orderId}"        -> Ordering.GetOrder
     route GET  "/orders/count"            -> Ordering.CountOrders
     route POST "/orders/{orderId}/cancel" -> Ordering.CancelOrderById

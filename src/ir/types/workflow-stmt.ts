@@ -39,13 +39,6 @@ export interface ResultBound {
   result?: CallResultBindingIR;
 }
 
-/** What undoes a committed `step`: its `undo { … }` body, `final` (the step
- *  is never undone), or nothing written. */
-export type StepCompensationIR =
-  | { kind: "undo"; body: WorkflowStmtIR[] }
-  | { kind: "final" }
-  | { kind: "none" };
-
 export type WorkflowStmtIR = (
   | ({ kind: "precondition"; expr: ExprIR; source: string } & Messaged)
   | {
@@ -360,16 +353,6 @@ export type WorkflowStmtIR = (
        *  the tenant's frame — like a branch's saves, never hoisted to the
        *  body's exit. */
       savesInScope: { name: string; aggName: string; repoName: string }[];
-    }
-  | {
-      // `step <name> { … }` — a named group of sends that commits as one
-      // transaction (`workflowSteps`, `src/ir/plan/workflow-steps.ts`).
-      // `compensation` is the step's `undo { … }` body, `final` (never
-      // undone), or `none`.
-      kind: "step";
-      name: string;
-      body: WorkflowStmtIR[];
-      compensation: StepCompensationIR;
     }
   | ({
       // `match <subject> { V b => { … } … else => { … } }` used for its

@@ -15,7 +15,7 @@ import { boolLit, nowExpr } from "../../api/ui-factories.js";
  * macro, while the STATE + query FILTER come from the built-in `softDeletable`
  * capability.  Compose them:
  *
- *   aggregate Order with softDeletable, softDelete { subject: string }
+ *   aggregate Order is softDeletable has softDelete { subject: string }
  *
  *   ↓  softDeletable (capability) → isDeleted, deletedAt, filter !this.isDeleted
  *      softDelete    (macro)      → operation softDelete() / restore()
@@ -26,12 +26,12 @@ import { boolLit, nowExpr } from "../../api/ui-factories.js";
  *
  * AUTHORIZATION (`requires:`).  Both emitted operations are public commands
  * with macro-owned bodies, so — exactly like `crudish` — under
- * `auth { enforcement: denyByDefault }` a bare `with softDelete` could not
+ * `auth { enforcement: denyByDefault }` a bare `has softDelete` could not
  * validate: two `loom.default-deny-ungated` errors on members the author has
  * no surface to gate.  Hand the macro a function-form `policy` and both
  * operations open with `requires <Policy>()`:
  *
- *   with softDeletable, softDelete(requires: RecordsManager) */
+ *   is softDeletable, has softDelete(requires: RecordsManager) */
 export default defineMacro({
   name: "softDelete",
   target: "aggregate",

@@ -8,7 +8,10 @@
 // error answer rolls the command back) and a body that re-checks a held row's
 // write scope (a row outside the scope fails the command after it may already
 // have changed others) — and a workflow with either shape that does not say
-// `transactional` is refused (`loom.workflow-implicit-transaction`).
+// `transactional` is refused (`loom.workflow-implicit-transaction`).  A third
+// shape needs it too: a command `create` that sends a command.  Every block is
+// one transaction, so the sends join the body's transaction and roll back with
+// it; a query send commits nothing and needs none.
 //
 // The isolation level is the workflow's own `transactional(<level>)`, else
 // its context's state dataSource `isolationLevel:`.  It is the level of EVERY
@@ -51,7 +54,9 @@ import { resolveWorkflowIsolation } from "../util/resolve-datasource.js";
 import { workflowEmits } from "../util/walk.js";
 import { commandCreateEntryResult } from "../util/workflow-command-route.js";
 import { bodyWriteScopeGuards, writeScopeContext } from "../util/write-scope-guards.js";
+import { sentRecord } from "./command-bus.js";
 import { workflowClaims } from "./consumer-inbox.js";
+import { type SendIR, sendDelivery, sendsIn } from "./workflow-sends.js";
 
 /** True when the workflow's command body runs in one transaction.  This is
  *  the transaction boundary every backend keeps: any other workflow commits
@@ -71,14 +76,51 @@ export function workflowRunsInTransaction(
 export function workflowRequiresTransaction(
   wf: WorkflowIR,
   ctx: BoundedContextIR | undefined,
-): "entry-result" | "write-scope-recheck" | undefined {
+  contexts: readonly BoundedContextIR[] = ctx ? [ctx] : [],
+  /** The system: a send to another database of a deployable commits on its
+   *  own, so it does not make the body transactional. */
+  sys?: SystemIR,
+): "entry-result" | "write-scope-recheck" | "command-send" | undefined {
   if (commandCreateEntryResult(wf) !== undefined) return "entry-result";
+  if (commandCreateSendsCommand(wf, contexts, ctx, sys)) return "command-send";
   if (
     ctx !== undefined &&
     bodyWriteScopeGuards(wf.statements, writeScopeContext(wf.statements, ctx)).length > 0
   )
     return "write-scope-recheck";
   return undefined;
+}
+
+/** True when a command `create` of `wf` sends a command (a query send commits
+ *  nothing).  A record no context in `contexts` declares is refused on its own
+ *  (`loom.workflow-send-record`) and counts as neither. */
+function commandCreateSendsCommand(
+  wf: WorkflowIR,
+  contexts: readonly BoundedContextIR[],
+  sender: BoundedContextIR | undefined,
+  sys: SystemIR | undefined,
+): boolean {
+  // A send that reaches another database of a deployable hosting the sender
+  // runs and commits there on its own: the body's transaction cannot cover it.
+  const ownCommit = (send: SendIR): boolean =>
+    !!sender &&
+    !!sys?.deployables.some(
+      (d) =>
+        d.contextNames.includes(sender.name) &&
+        sendDelivery(send, sender, d, sys).kind === "own-database",
+    );
+  return wf.creates
+    .filter((c) => c.triggerKind === "command")
+    .some((c) =>
+      sendsIn(c.statements).some((send) => {
+        const target = contexts.find((x) => x.name === send.context);
+        return (
+          target !== undefined &&
+          sentRecord(target, send.record)?.kind === "command" &&
+          !ownCommit(send)
+        );
+      }),
+    );
 }
 
 /** A body that may hold a database transaction: a workflow's command

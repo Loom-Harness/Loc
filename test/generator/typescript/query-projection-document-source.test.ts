@@ -26,12 +26,11 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const SRC = (platform: string) => `
   system S {
     subdomain D {
-      context C with scaffoldHandlers {
-        aggregate Article with crudish, softDeletable {
+      context C has scaffoldHandlers {
+        aggregate Article has crudish, is softDeletable {
           title: string
           viewCount: int
         }
-        repository Articles for Article { }
 
         // PER-ROW arm: names declared fields, so it must read through the
         // repository (which hydrates the jsonb blob), never the table.
@@ -44,7 +43,7 @@ const SRC = (platform: string) => `
         }
       }
     }
-    api Api with scaffoldApi(of: D)
+    api Api has scaffoldApi(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary, shape: { Article: document } }
     deployable d {

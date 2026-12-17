@@ -8,8 +8,7 @@ const SRC = (kind: string) => `
 system S {
   subdomain Sales {
     context Ordering {
-      aggregate Order with crudish { code: string }
-      repository Orders for Order
+      aggregate Order has crudish { code: string }
       ${kind} Target { id: Order id  note: string }
     }
   }

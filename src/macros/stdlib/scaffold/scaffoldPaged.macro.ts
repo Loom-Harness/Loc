@@ -25,9 +25,9 @@ import { criterionAggName, type PagedReadSource, pagedHandlerName } from "./_pag
  * exposure is this macro: one line instead of a hand-written `query` +
  * `response` + `queryHandler` + `route` quartet.  It reads its argument's kind:
  *
- *   context Sales with scaffoldPaged(of: InRegion) { … }          // a criterion
- *   context Sales with scaffoldPaged(of: TopInRegion) { … }       // a retrieval
- *   context Sales with scaffoldPaged(of: TopInRegion, requires: SalesTeam) { … }
+ *   context Sales has scaffoldPaged(of: InRegion) { … }          // a criterion
+ *   context Sales has scaffoldPaged(of: TopInRegion) { … }       // a retrieval
+ *   context Sales has scaffoldPaged(of: TopInRegion, requires: SalesTeam) { … }
  *
  *   ↓ Sales gains
  *

@@ -158,10 +158,6 @@ export const messages = {
     `kind '${p.kind}' requires a storage of type ${p.requires}.`,
   "loom.resource-knob-kind-mismatch#ttl": (p: { name: unknown; kind: unknown }) =>
     `resource '${p.name}': 'ttl' is only meaningful on kind: cache. Got kind: ${p.kind}.`,
-  "loom.resource-knob-kind-mismatch#every": (p: { name: unknown; kind: unknown }) =>
-    `resource '${p.name}': 'every' is a snapshot-policy knob; valid on kind: eventLog or kind: snapshot. Got kind: ${p.kind}.`,
-  "loom.resource-knob-kind-mismatch#retain": (p: { name: unknown; kind: unknown }) =>
-    `resource '${p.name}': 'retain' is a snapshot-policy knob; valid on kind: eventLog or kind: snapshot. Got kind: ${p.kind}.`,
   "loom.resource-knob-kind-mismatch#isolation-on-cache": (p: { name: unknown }) =>
     `resource '${p.name}': 'isolationLevel' is not meaningful on kind: cache (no transactional semantics).`,
   "loom.resource-knob-storage-mismatch#schema": (p: { name: unknown; storageType: unknown }) =>
@@ -304,11 +300,11 @@ export const messages = {
   "loom.serves-none-with-apis": (p: { name: unknown }) =>
     `Deployable '${p.name}' writes 'serves: none' and also lists apis. Keep one: 'serves: none' or the list.`,
   "loom.serves-unknown-api": (p: { name: unknown; apiName: unknown }) =>
-    `Deployable '${p.name}' serves undeclared api '${p.apiName}'. Declare 'api ${p.apiName} with scaffoldApi(of: <Subdomain>)' at system scope.`,
+    `Deployable '${p.name}' serves undeclared api '${p.apiName}'. Declare 'api ${p.apiName} has scaffoldApi(of: <Subdomain>)' at system scope.`,
   "loom.serves-duplicate-api": (p: { name: unknown; apiName: unknown }) =>
     `Deployable '${p.name}' lists api '${p.apiName}' more than once in its 'serves:' list.`,
   "loom.api-no-surface": (p: { name: unknown }) =>
-    `api '${p.name}' declares no surface: it has no 'with' macro and no 'route', so serving it serves nothing. Add 'with scaffoldApi(of: <Subdomain>)', declare routes, or remove the api.`,
+    `api '${p.name}' declares no surface: it has no 'has' macro and no 'route', so serving it serves nothing. Add 'has scaffoldApi(of: <Subdomain>)', declare routes, or remove the api.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/duplicates.ts
@@ -576,7 +572,7 @@ export const messages = {
 
   // --- the M-T9.56 drain of `ddd-validator.ts` ----------------------------
   "loom.api-from-removed": (p: { name: unknown; sub: unknown }) =>
-    `api '${p.name}' names its subdomain with 'from ${p.sub}', which is not part of the language. Write 'api ${p.name} with scaffoldApi(of: ${p.sub})', and give each context of '${p.sub}' 'with scaffoldHandlers'.`,
+    `api '${p.name}' names its subdomain with 'from ${p.sub}', which is not part of the language. Write 'api ${p.name} has scaffoldApi(of: ${p.sub})', and give each context of '${p.sub}' 'has scaffoldHandlers'.`,
   "loom.subdomain-conflicting-urlstyle": (p: {
     name: unknown;
     style: unknown;
@@ -589,7 +585,7 @@ export const messages = {
   // src/macros/expander.ts
   // ----------------------------------------------------------------------
   "loom.capability-shadowed-by-macro": (p: { name: unknown }) =>
-    `capability '${p.name}' has the name of a built-in macro, and 'with ${p.name}' always runs the macro, ` +
+    `capability '${p.name}' has the name of a built-in macro, and 'has ${p.name}' always runs the macro, ` +
     `so this capability is never applied.  Rename it.`,
   "loom.capability-host-invalid": (p: { name: unknown; hostKind: unknown }) =>
     `Capability '${p.name}' can only be applied to an aggregate or context (got '${p.hostKind}').  ` +

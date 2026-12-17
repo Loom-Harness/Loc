@@ -19,7 +19,7 @@ system EmbFilter {
   user { id: guid  tenantId: string }
 
   subdomain Shop {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Cart {
         tenantId: string
         total: money
@@ -34,12 +34,11 @@ system EmbFilter {
           lines += LineItem { sku: sku, qty: qty }
         }
       }
-      repository Carts for Cart { }
       criterion CartsByMinTotal(min: money) of Cart = this.total >= min
     }
   }
 
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary, shape: { Cart: embedded } }
   deployable api {

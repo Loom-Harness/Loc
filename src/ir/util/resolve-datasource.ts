@@ -2,10 +2,10 @@
 // Per-aggregate DataSource resolution.
 //
 // Each system declares `dataSource X { for: <ctx>, kind: <state |
-// eventLog | snapshot | cache | replica>, use: <storage>, … }`.  The
+// eventLog | cache>, use: <storage>, … }`.  The
 // emit-time question is: given an aggregate, WHICH dataSource binding
 // carries its per-(context, kind) config (schema, tablePrefix, ttl,
-// every, retain, isolationLevel, readonly)?
+// isolationLevel, readonly)?
 //
 // Rule:
 //   - `stateBased`  aggregate → matching dataSource with `kind: state`

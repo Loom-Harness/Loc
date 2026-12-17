@@ -169,7 +169,7 @@ describe("fix-hints", () => {
   it("web-deployable-missing-ui: appends `ui: <Name>` (single ui, round-trip clean)", async () => {
     const SYS = `system S {
   context Sales { aggregate Order { total: int } }
-  ui Web with scaffold(subdomains: [Sales]) {}
+  ui Web has scaffold(subdomains: [Sales]) {}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [st] port: 3000   serves: none
@@ -208,8 +208,8 @@ describe("fix-hints", () => {
   it("deployable-missing-ui: offers a `choose` when several ui blocks exist", async () => {
     const SYS = `system S {
   context Sales { aggregate Order { total: int } }
-  ui Web with scaffold(subdomains: [Sales]) {}
-  ui Admin with scaffold(subdomains: [Sales]) {}
+  ui Web has scaffold(subdomains: [Sales]) {}
+  ui Admin has scaffold(subdomains: [Sales]) {}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node contexts: [Sales] dataSources: [st] port: 3000   serves: none
@@ -306,14 +306,13 @@ describe("fix-hints", () => {
     const fixed = await closesTheLoop(
       `system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { name: string }
-      repository Orders for Order { }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { name: string }
     }
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   ui Admin {
     area Back {
       page Board {
@@ -486,7 +485,7 @@ describe("fix-hints", () => {
     // trailing `with …` clause and no longer parse.
     const report = await reportFor(`context Core {
   event Bumped { counter: Counter id, by: int }
-  aggregate Counter with auditable {
+  aggregate Counter is auditable {
     total: int
     operation bump(by: int) { emit Bumped { counter: id, by: by } }
     apply(e: Bumped) { total += e.by }

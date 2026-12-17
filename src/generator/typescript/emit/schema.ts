@@ -9,7 +9,6 @@ import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery
 import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/index.js";
 import { type EventPayloadMask, eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
-import { RUN_COLUMNS } from "../../../ir/plan/workflow-run.js";
 import type {
   AggregateIR,
   AssociationIR,
@@ -110,8 +109,6 @@ export function renderSchema(
     /** The deployable maps the outbox table (`ChannelPlan.hostedDurable` is
      *  non-empty).  Absent → the context's own durable channels decide. */
     outbox?: boolean;
-    /** Some workflow of the deployable keeps a run (`contextKeepsRuns`). */
-    workflowRuns?: boolean;
     /** Per-aggregate dataSource lookup — when present, the schema
      *  emitter routes each table through `pgSchema(...)` (when
      *  `schema` is set) and prepends `tablePrefix` to the table
@@ -362,12 +359,6 @@ export function renderSchema(
   // insert order (serial id) through the in-process dispatcher.
   if (!opts.context && (opts.outbox ?? hasDurableEvents(ctx)))
     tables.push(outboxTable(opts.systemTables, systemFactory(opts.systemTables, registerSchema)));
-  // Workflow runs (`src/ir/plan/workflow-run.ts`): on PGlite the drizzle
-  // table is the DDL, so it carries exactly the shared columns.
-  if (!opts.context && opts.workflowRuns)
-    tables.push(
-      workflowRunTable(opts.systemTables, systemFactory(opts.systemTables, registerSchema)),
-    );
   // Persisted workflow-correlation state (workflow-and-applier.md A2-S2):
   // one row per running workflow instance, keyed by the correlation field, with
   // the saga state fields as columns.  Emitted for any workflow that declares a
@@ -494,14 +485,12 @@ export function renderSchema(
 }
 
 /** The deployable's own tables and shared values tuples, beside the
- *  per-context schemas: the transactional outbox (any durable channel), the
- *  workflow-run table, and the values of each enum `enums` lists that no
+ *  per-context schemas: the transactional outbox (any durable channel), and the values of each enum `enums` lists that no
  *  hosted context declares (a root-level or sibling-context enum). */
 export function renderRuntimeSchema(opts: {
   readonly systemTables: SystemTables;
   readonly enums: readonly { name: string; values: readonly string[] }[];
   readonly outbox: boolean;
-  readonly workflowRuns: boolean;
   /** The audit / provenance history: one table per context schema and the
    *  lookup every writer and reader goes through (`renderSchema`'s). */
   readonly audit?: readonly HistoryTarget[];
@@ -529,7 +518,6 @@ export function renderRuntimeSchema(opts: {
   // declares no schema handle of its own.
   const systemTableFactory = (): string => systemFactory(opts.systemTables, registerSystemSchema);
   if (opts.outbox) tables.push(outboxTable(opts.systemTables, systemTableFactory()));
-  if (opts.workflowRuns) tables.push(workflowRunTable(opts.systemTables, systemTableFactory()));
   // The context schemas the history tables live in, as local handles: the
   // contexts' own schema modules re-export this one.
   const schemaDecls = schemaNames.map(
@@ -690,25 +678,6 @@ function outboxTable(tables: SystemTables, factory: string): string {
   deadAt: timestamp("dead_at", { withTimezone: true }),
 ${DELIVERY_COLUMNS.map((c) => `  ${camelizeSnake(c.name)}: ${drizzleDeliveryColumn(c)},`).join("\n")}
 });`;
-}
-
-/** The drizzle table of `_workflow_run`, from `RUN_COLUMNS`. */
-function workflowRunTable(tables: SystemTables, factory: string): string {
-  return [
-    `export const ${TS_RUNTIME.workflowRunTable} = ${factory}("${tables.name.workflowRun}", {`,
-    ...RUN_COLUMNS.map((c) => {
-      const base = drizzleRuntimeColumn({ kind: c.type } as ColumnType, c.name);
-      const pk = c.name === "id" ? ".primaryKey()" : "";
-      const def =
-        c.default === undefined
-          ? ""
-          : c.default === "now()"
-            ? ".defaultNow()"
-            : `.default(${c.default})`;
-      return `  ${camelizeSnake(c.name)}: ${base}${pk}${c.nullable ? "" : ".notNull()"}${def},`;
-    }),
-    `});`,
-  ].join("\n");
 }
 
 /** The drizzle constant of a built-in aggregate: its fields (and, under

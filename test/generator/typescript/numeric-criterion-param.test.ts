@@ -15,25 +15,23 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system Market {
-  subdomain Commerce { context Store with scaffoldHandlers {
-    aggregate Order with crudish { ref: string  total: money  amt: decimal  cap: decimal? }
-    repository Orders for Order { }
+  subdomain Commerce { context Store has scaffoldHandlers {
+    aggregate Order has crudish { ref: string  total: money  amt: decimal  cap: decimal? }
     criterion BigOrder(min: money) of Order = this.total >= min
     criterion BigAmt(min: decimal) of Order = this.amt >= min
     criterion CapAbove(min: decimal?) of Order = this.cap > min
     criterion AmtOverLiteral of Order = this.amt > 2.5
-    queryHandler ListBig(min: money): Order paged { let r = Orders.all(BigOrder(min))  return r }
-    queryHandler ListBigAmt(min: decimal): Order[] { let r = Orders.all(BigAmt(min))  return r }
-    queryHandler ListCap(min: decimal?): Order[] { let r = Orders.all(CapAbove(min))  return r }
-    queryHandler ListLit(): Order[] { let r = Orders.all(AmtOverLiteral)  return r }
+    queryHandler ListBig(min: money): Order paged { let r = Order.all(BigOrder(min))  return r }
+    queryHandler ListBigAmt(min: decimal): Order[] { let r = Order.all(BigAmt(min))  return r }
+    queryHandler ListCap(min: decimal?): Order[] { let r = Order.all(CapAbove(min))  return r }
+    queryHandler ListLit(): Order[] { let r = Order.all(AmtOverLiteral)  return r }
 
     abstract aggregate Account { owner: string }
     aggregate Savings extends Account { balance: money  rate: decimal }
-    repository SavingsAccounts for Savings { }
     criterion RichSavings(floor: money, minRate: decimal) of Savings = this.balance >= floor && this.rate >= minRate
-    queryHandler ListRich(floor: money, minRate: decimal): Savings paged { let r = SavingsAccounts.all(RichSavings(floor, minRate))  return r }
+    queryHandler ListRich(floor: money, minRate: decimal): Savings paged { let r = Savings.all(RichSavings(floor, minRate))  return r }
   }}
-  api StoreApi with scaffoldApi(of: Commerce) {
+  api StoreApi has scaffoldApi(of: Commerce) {
     route GET "/big" -> Store.ListBig
     route GET "/big-amt" -> Store.ListBigAmt
     route GET "/cap" -> Store.ListCap

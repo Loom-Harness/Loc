@@ -316,6 +316,21 @@ export function transformSource(src, opts = {}) {
     }
   }
 
+  // An entry the binding already carries is not written twice.
+  for (const [ctxName, e] of plan) {
+    const b = bindings.get(ctxName);
+    if (!b) continue;
+    for (const [clause, map] of [
+      ["shape", e.shapes],
+      ["inheritanceUsing", e.layouts],
+    ]) {
+      for (const agg of [...map.keys()]) {
+        const present = new RegExp(`\\b${clause}\\s*:\\s*\\{[^}]*\\b${agg}\\s*:`).test(b.body);
+        if (present) map.delete(agg);
+      }
+    }
+  }
+
   // Insert the maps into each existing binding.
   for (const [ctxName, e] of plan) {
     const b = bindings.get(ctxName);

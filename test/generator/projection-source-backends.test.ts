@@ -14,9 +14,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string, select = "orderId = t.orderId, total = t.total") => `
   system S {
-    subdomain D { context C with scaffoldHandlers {
+    subdomain D { context C has scaffoldHandlers {
       aggregate Order { total: int  status: string }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id  total: int }
       projection OrderTotals keyed by orderId {
         orderId: Order id
@@ -30,7 +29,7 @@ const src = (platform: string, select = "orderId = t.orderId, total = t.total") 
         select ${select}
       }
     }}
-  api DApi with scaffoldApi(of: D)
+  api DApi has scaffoldApi(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
     deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [cState] serves: DApi }

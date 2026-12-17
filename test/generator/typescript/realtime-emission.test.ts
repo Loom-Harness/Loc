@@ -80,15 +80,14 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
 
 const TENANT_REALTIME_SYSTEM = `
 system TenantRealtime {
+  roles { doctor }
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Core {
-  context Fulfillment with scaffoldHandlers {
-    aggregate Order with tenantOwned, crudish { status: string }
-    repository Orders for Order { }
-    aggregate Plan crossTenant with crudish { code: string }
-    repository Plans for Plan { }
-    aggregate Organization with crudish { name: string }
+  context Fulfillment has scaffoldHandlers {
+    aggregate Order is tenantOwned has crudish { status: string }
+    aggregate Plan crossTenant has crudish { code: string }
+    aggregate Organization has crudish { name: string }
 
     event OrderPlaced { order: Order id, at: datetime }
     event PlanPublished { plan: Plan id, at: datetime }
@@ -101,7 +100,7 @@ system TenantRealtime {
     policy { write Organization requires currentUser.isSystem }
   }
   }
-  api FulfillmentApi with scaffoldApi(of: Core)
+  api FulfillmentApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource coreState { for: Fulfillment, kind: state, use: primary }
   deployable backend {
@@ -168,18 +167,16 @@ describe("realtime rooms — Hono (tenant-scoped delivery)", () => {
 const REALTIME_SYSTEM = `
 system RealtimeShop {
   subdomain Shipping {
-  context Fulfillment with scaffoldHandlers {
+  context Fulfillment has scaffoldHandlers {
     aggregate Order {
       customerId: string  status: string  total: int
       derived display: string = customerId
     }
-    repository Orders for Order { }
     aggregate Shipment {
       orderRef: Order id
       status: string
       operation markTracked() { status := "Tracked" }
     }
-    repository Shipments for Shipment { }
 
     event OrderPlaced { order: Order id, at: datetime }
     event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
@@ -197,13 +194,13 @@ system RealtimeShop {
         emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
       }
       on(s: ShipmentRequested) by s.order {
-        let ship = Shipments.get(s.shipment)
+        let ship = Shipment.get(s.shipment)
         ship.markTracked()
       }
     }
   }
   }
-  api FulfillmentApi with scaffoldApi(of: Shipping)
+  api FulfillmentApi has scaffoldApi(of: Shipping)
   ui WebApp {
     api Fulfillment: FulfillmentApi
     page Home { route: "/" body: Heading { "hi" } }
@@ -332,6 +329,7 @@ describe("realtime live-event handlers — React (`on <channel>.<Event>`)", () =
 describe("realtime SSE wire — redacted event fields", () => {
   const source = `
 system Clin {
+  roles { doctor }
   user { id: string  role: string }
   subdomain Care {
   sensitivity { phi }
@@ -340,8 +338,7 @@ system Clin {
     notes: string
     operation note(text: string) { notes := text  emit VisitNoted { visit: id, notes: text, ref: text } }
   }
-  repository Visits for Visit { }
-  event VisitNoted { visit: Visit id  notes: string sensitive(phi)  ref: string mask unless currentUser.role == "doctor" }
+  event VisitNoted { visit: Visit id  notes: string sensitive(phi)  ref: string mask unless currentUser.role == doctor }
   channel Live { carries: VisitNoted  delivery: broadcast  retention: ephemeral }
   }
   }

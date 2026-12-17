@@ -19,7 +19,6 @@ describe("seed — parsing", () => {
     const { errors } = await parseString(
       wrap(`
         aggregate Product { sku: string = "x" }
-        repository Products for Product { }
         seed demo {
           Product { sku: "DEMO-1" }
           Product { sku: "DEMO-2" }
@@ -33,7 +32,6 @@ describe("seed — parsing", () => {
     const { errors } = await parseString(
       wrap(`
         aggregate Product { sku: string = "x" }
-        repository Products for Product { }
         seed raw {
           Product { sku: "A" }
         }
@@ -48,7 +46,6 @@ describe("seed — validation (negative)", () => {
     const { errors } = await parseString(
       wrap(`
         aggregate Product { sku: string = "x" }
-        repository Products for Product { }
         seed demo {
           Product { sku: "A", sku: "B" }
         }
@@ -62,11 +59,9 @@ describe("seed — validation (negative)", () => {
       `system S { subdomain M {
         context Other {
           aggregate Widget { name: string = "x" }
-          repository Widgets for Widget { }
         }
         context Home {
           aggregate Thing { name: string = "x" }
-          repository Things for Thing { }
           seed demo {
             Widget { name: "nope" }
           }
@@ -82,10 +77,8 @@ describe("seed — validation (negative)", () => {
 describe("seed — raw explicit-id path", () => {
   const base = `
     enum St { Draft, Done }
-    aggregate Customer with crudish { name: string }
-    aggregate Order with crudish { customerId: Customer id status: St }
-    repository Customers for Customer { }
-    repository Orders for Order { }
+    aggregate Customer has crudish { name: string }
+    aggregate Order has crudish { customerId: Customer id status: St }
   `;
 
   it("parses a `raw` dataset with explicit id + literal FK columns", async () => {
@@ -115,8 +108,7 @@ describe("seed — raw explicit-id path", () => {
     const { errors } = await parseString(
       wrap(`
         valueObject Cost { amount: decimal  currency: string }
-        aggregate Product with crudish { price: Cost }
-        repository Products for Product { }
+        aggregate Product has crudish { price: Cost }
         seed reference raw {
           Product { id: "p1", price: Cost { amount: 1.0, currency: "USD" } }
         }
@@ -135,8 +127,7 @@ describe("seed — raw explicit-id path", () => {
 
 describe("seed — dataset-name collision (F2-SEED-DATASET-NAME-COLLISION)", () => {
   const widget = `
-    aggregate Widget with crudish { name: string }
-    repository Widgets for Widget { }
+    aggregate Widget has crudish { name: string }
   `;
 
   it("flags two datasets colliding under the PascalCase seeder name (default / Default)", async () => {
@@ -176,8 +167,7 @@ describe("seed — dataset-name collision (F2-SEED-DATASET-NAME-COLLISION)", () 
 
 describe("seed — raw × shape: document (F2-SEED-RAW-DOCUMENT)", () => {
   const article = `
-    aggregate Article with crudish { title: string  viewCount: int }
-    repository Articles for Article { }
+    aggregate Article has crudish { title: string  viewCount: int }
   `;
   const document = "shape: { Article: document }";
 
@@ -221,7 +211,6 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
           create open(owner: string) { emit Opened { account: id, owner: owner } }
           apply(e: Opened) { owner := e.owner  balance := 0 }
         }
-        repository Accounts for Account { }
         seed default { Account { owner: "seeded-alice" } }
       `),
     );
@@ -237,7 +226,6 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
           create open(owner: string) { emit Opened { account: id, owner: owner } }
           apply(e: Opened) { owner := e.owner }
         }
-        repository Accounts for Account { }
         seed wired raw {
           Account { id: "11111111-1111-1111-1111-111111111111", owner: "seeded-alice" }
         }
@@ -256,7 +244,6 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
           owner: string
           apply(e: Opened) { owner := e.owner }
         }
-        repository Accounts for Account { }
         seed default { Account { owner: "seeded-alice" } }
       `),
     );
@@ -271,8 +258,7 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
     const { errors } = await parseString(
       wrap(`
         abstract aggregate Base { name: string }
-        aggregate Child extends Base with crudish { extra: int }
-        repository Children for Child { }
+        aggregate Child extends Base has crudish { extra: int }
         seed default { Base { name: "x" } }
       `),
     );
@@ -285,9 +271,8 @@ describe("seed — tenantOwned domain path (F2-SEED-TENANT-NULL)", () => {
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain M { context C {
-      aggregate Invoice with tenantOwned, crudish { label: string  amount: int }
-      aggregate Org with crudish { name: string }
-      repository Invoices for Invoice { }
+      aggregate Invoice is tenantOwned has crudish { label: string  amount: int }
+      aggregate Org has crudish { name: string }
       ${seedBlock}
     }}
   }`;

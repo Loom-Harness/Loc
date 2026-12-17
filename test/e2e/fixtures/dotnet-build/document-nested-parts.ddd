@@ -7,41 +7,27 @@
 // `State.ParentId` and the field copies fail to compile under /warnaserror.
 // Regresses the snapshot-seam nested-ParentId mistyping.
 //
-// A one-deployable dotnet system; the build gate retargets its platform.
-system CartsSystem {
-  subdomain CartsDomain {
-    context Carts with scaffoldHandlers {
+// Bare `context {…}`: the build gate wraps it in a one-deployable dotnet
+// system (`withBackendSystem`), matching the other fixtures in this suite.
+context Carts {
 
-      aggregate Cart with crudish {
-        customer: string
-        contains boxes: Box[]
+  aggregate Cart has crudish {
+    customer: string
+    contains boxes: Box[]
 
-        entity Box {
-          label: string
-          // single part-in-part
-          contains slip: Slip
-          // collection part-in-part
-          contains items: Item[]
-        }
-        entity Slip { note: string }
-        entity Item {
-          sku:   string
-          price: Money
-        }
-      }
-
-      repository Carts for Cart { }
-      criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
+    entity Box {
+      label: string
+      // single part-in-part
+      contains slip: Slip
+      // collection part-in-part
+      contains items: Item[]
+    }
+    entity Slip { note: string }
+    entity Item {
+      sku:   string
+      price: Money
     }
   }
 
-  storage db { type: postgres }
-  resource cartsState { for: Carts, kind: state, use: db, shape: { Cart: document } }
-  api CartsApi with scaffoldApi(of: CartsDomain)
-  deployable carts {
-    platform: dotnet
-    contexts: [Carts]
-    dataSources: [cartsState]
-    serves: [CartsApi]
-  }
+  criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
 }

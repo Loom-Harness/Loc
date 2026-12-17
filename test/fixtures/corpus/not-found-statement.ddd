@@ -13,8 +13,8 @@
 // `create` body.
 system NotFoundStatement {
   subdomain Help {
-    context Desk with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Desk has scaffoldHandlers {
+      aggregate Ticket has crudish {
         customer: string
         open: bool
         escalated: bool
@@ -23,12 +23,11 @@ system NotFoundStatement {
           escalated := true
         }
       }
-      repository Tickets for Ticket { }
 
       criterion OpenFor(c: string) of Ticket = this.customer == c && this.open
 
       commandHandler EscalateOpen(customer: string) {
-        if let t = Tickets.find(OpenFor(customer)) {
+        if let t = Ticket.find(OpenFor(customer)) {
           t.escalate()
         } else {
           notFound "no open ticket"
@@ -36,7 +35,7 @@ system NotFoundStatement {
       }
 
       commandHandler CloseOpen(customer: string) {
-        if let t = Tickets.find(OpenFor(customer)) {
+        if let t = Ticket.find(OpenFor(customer)) {
           t.escalate()
         } else {
           notFound
@@ -45,7 +44,7 @@ system NotFoundStatement {
 
       workflow escalateFirst {
         create(customer: string) {
-          if let t = Tickets.find(OpenFor(customer)) {
+          if let t = Ticket.find(OpenFor(customer)) {
             t.escalate()
           } else {
             notFound
@@ -55,7 +54,7 @@ system NotFoundStatement {
     }
   }
 
-  api DeskApi with scaffoldApi(of: Help) {
+  api DeskApi has scaffoldApi(of: Help) {
     route POST "/customers/{customer}/escalations" -> Desk.EscalateOpen
     route POST "/customers/{customer}/closures" -> Desk.CloseOpen
   }

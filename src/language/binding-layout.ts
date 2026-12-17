@@ -47,7 +47,7 @@ export function stateBindingsOf(root: Model, contextName: string): Resource[] {
 }
 
 /** The layout `bindings` declare for the aggregate named `aggName`. */
-export function layoutFromBindings(bindings: readonly Resource[], aggName: string): DeclaredLayout {
+function layoutFromBindings(bindings: readonly Resource[], aggName: string): DeclaredLayout {
   let shapeEntry: ShapeEntry | undefined;
   let layoutEntry: LayoutEntry | undefined;
   for (const b of bindings) {

@@ -12,7 +12,7 @@ const sys = (members: string) => `
 system Demo {
   subdomain S {
     context C {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         qty: int
         price: decimal
         ${members}

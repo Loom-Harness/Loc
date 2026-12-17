@@ -4,23 +4,21 @@
 // pivot table — the embedded analogue of the relational pivot).  tsc-checked.
 system Roster {
   subdomain Core {
-    context Teams with scaffoldHandlers {
-      aggregate Player with crudish { name: string }
+    context Teams has scaffoldHandlers {
+      aggregate Player has crudish { name: string }
       valueObject Rank { tier: string  points: int }
-      aggregate Team with crudish {
+      aggregate Team has crudish {
         name: string
         roster: Player id[]
         contains badges: Badge[]
         entity Badge { label: string  rank: Rank }
       }
-      repository Players for Player { }
-      repository Teams for Team { }
       criterion TeamsByName(name: string) of Team = this.name == name
     }
   }
   storage pg { type: postgres }
   resource s { for: Teams, kind: state, use: pg, shape: { Team: embedded } }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   deployable api { platform: node { persistence: mikroorm }, contexts: [Teams], dataSources: [s], port: 4000 
     serves: CoreApi
 }

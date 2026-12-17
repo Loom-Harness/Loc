@@ -2,7 +2,7 @@
 
 The infrastructure surface that sits *between* the pure domain and the deployment topology: the `api` contract a subdomain exposes, the physical `storage` instances a system declares, the `resource` bindings that wire a context's data needs to that storage, and the `channel` / `channelSource` pair that realises event pub/sub. Reach for this chapter when you're deciding *what store backs which context*, *how a backend connects to it*, and *how carried events leave the process*.
 
-> **Grammar:** `Api`, `ApiStatus`, `Route`, `HttpMethod`, `HandlerRef`, `CommandHandler` / `QueryHandler`, `Storage`, `StorageType`, `ConnectionSource`, `Resource`, `DataSourceKind`, `IndexSpec`, `Channel`, `ChannelSource` · **Validators:** `checkDataSource` / `checkChannels` (`src/language/validators/{datasource,channel}.ts`), `api-checks.ts` / `system-checks.ts` · **Codes:** `loom.route-handler-unresolved`, `loom.duplicate-handler`, `loom.command-handler-multi-aggregate`, `loom.query-handler-saves`, `loom.handler-*`, `loom.resource-index-*`, `loom.resource-api-*`, `loom.file-field-needs-object-storage`, `loom.channelsource-*`, `loom.channel-key-missing-field`, `loom.deployable-channel-unrelated`, `loom.channel-consumer-unwired`, `loom.relay-target-not-subscribed` · **Docs:** [`../resources.md`](../resources.md), [`../channels.md`](../channels.md), [`../architecture.md`](../architecture.md)
+> **Grammar:** `Api`, `ApiStatus`, `Route`, `HttpMethod`, `HandlerRef`, `CommandHandler` / `QueryHandler`, `Storage`, `StorageType`, `ConnectionSource`, `Resource`, `DataSourceKind`, `IndexSpec`, `Channel`, `ChannelSource` · **Validators:** `checkDataSource` / `checkChannels` (`src/language/validators/{datasource,channel}.ts`), `api-checks.ts` / `system-checks.ts` · **Codes:** `loom.removed-resource-kind`, `loom.removed-resource-knob`, `loom.route-handler-unresolved`, `loom.duplicate-handler`, `loom.command-handler-multi-aggregate`, `loom.query-handler-saves`, `loom.handler-*`, `loom.resource-index-*`, `loom.resource-api-*`, `loom.file-field-needs-object-storage`, `loom.channelsource-*`, `loom.channel-key-missing-field`, `loom.deployable-channel-unrelated`, `loom.channel-consumer-unwired`, `loom.relay-target-not-subscribed` · **Docs:** [`../resources.md`](../resources.md), [`../channels.md`](../channels.md), [`../architecture.md`](../architecture.md)
 
 The model is a three-link chain — *storage* is the physical instance, *resource* is the configured binding, and the context's data *need* is derived from its aggregates, never authored:
 
@@ -19,7 +19,7 @@ Everything below is verbatim from two `generate system` runs over scratch models
 ## `api`
 
 ```
-Api:        'api' name=ID withClause=WithClause? ('from' source=[Subdomain:ID])?
+Api:        'api' name=ID header=DeclHeader? ('from' source=[Subdomain:ID])?
                 ('{' ('urlStyle' ':' ('literal'|'resource'))? ApiStatus* Route* '}')?
 ApiStatus:  'httpStatus' error=ID '->' code=INT
 Route:      'route' method=HttpMethod path=STRING '->' target=HandlerRef
@@ -27,10 +27,10 @@ HttpMethod: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 HandlerRef: context=[BoundedContext:ID] '.' handler=ID
 ```
 
-An `api` is a contract over a *subdomain*: `with scaffoldApi(of: Sales)` prints the routes for the operation/query/create/destroy declarations inside that subdomain's aggregates, and `with scaffoldHandlers` on each context prints the handlers and contract records they dispatch to. The block is optional; the bare `api OrdersApi with scaffoldApi(of: Sales)` form is a whole-subdomain api. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: a `with` macro (`with scaffoldApi(of: Sales)`) or explicit `route` lines. An api with neither is refused with **`loom.api-no-surface`**. The older `api X from <Subdomain>` form is refused with **`loom.api-from-removed`**.
+An `api` is a contract over a *subdomain*: `has scaffoldApi(of: Sales)` prints the routes for the operation/query/create/destroy declarations inside that subdomain's aggregates, and `has scaffoldHandlers` on each context prints the handlers and contract records they dispatch to. The block is optional; the bare `api OrdersApi has scaffoldApi(of: Sales)` form is a whole-subdomain api. A backend deployable exposes a contract with `serves: OrdersApi`. An api needs a surface: a `with` macro (`has scaffoldApi(of: Sales)`) or explicit `route` lines. An api with neither is refused with **`loom.api-no-surface`**. The older `api X from <Subdomain>` form is refused with **`loom.api-from-removed`**.
 
 ```ddd
-api OrdersApi with scaffoldApi(of: Sales) {
+api OrdersApi has scaffoldApi(of: Sales) {
   urlStyle: resource     // route segments use the plural noun (default: literal → the op name)
   httpStatus NotFound -> 404 // map an `error NotFound` variant to 404 (default for unmapped: 500)
 }
@@ -67,7 +67,7 @@ context Orders {
   queryHandler GetQuote(sku: string): string extern;
 }
 
-api OrdersApi with scaffoldApi(of: Sales) {
+api OrdersApi has scaffoldApi(of: Sales) {
   route POST "/orders/place"          -> Orders.PlaceOrder
   route GET  "/orders/{orderId}/view" -> Orders.GetOrder
   route GET  "/quotes/{sku}"          -> Orders.GetQuote     // extern → scaffolded impl file
@@ -157,7 +157,7 @@ commandHandler ShipOrderHandler(cmd: ShipOrder) { let o = Orders.get(cmd.id)  o.
 query GetOrderCarrier { id: Order id  prefix: string }
 queryHandler GetOrderCarrierHandler(q: GetOrderCarrier): string { let o = Orders.get(q.id)  return q.prefix + o.carrier }
 
-api SalesApi with scaffoldApi(of: Sales) {
+api SalesApi has scaffoldApi(of: Sales) {
   route POST "/orders/{id}/dispatch" send Ordering.ShipOrder        // id from the path, carrier from the body
   route GET  "/orders/{id}/carrier"  send Ordering.GetOrderCarrier  // id from the path, prefix from the query string
 }
@@ -190,7 +190,7 @@ A route at any other path to a record a workflow `create` catches starts that wo
 command OpenTab { acct: Account id, n: int }
 workflow Tab { create(cmd: OpenTab): int { send Credit { acct: cmd.acct, n: cmd.n }  return cmd.n * 10 } }
 
-api BankApi with scaffoldApi(of: Bank) { route POST "/tabs" send Ledger.OpenTab }
+api BankApi has scaffoldApi(of: Bank) { route POST "/tabs" send Ledger.OpenTab }
 ```
 
 ```ts
@@ -213,7 +213,7 @@ An optional **binding block** after the record takes named fields from elsewhere
 command StripeEvent { payload: bytes(max: 64)  signature: string }
 commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature extern { requires true }
 
-api BillingApi with scaffoldApi(of: Billing) {
+api BillingApi has scaffoldApi(of: Billing) {
   httpStatus InvalidSignature -> 401
   route POST "/hooks/stripe" send Billing.StripeEvent { payload: raw body, signature: header "Stripe-Signature" }
 }
@@ -261,7 +261,7 @@ A deployable mounts an api's routes only if it `serves:` that api — hosting a 
 A deployable must host what it serves. Serving an api whose `scaffoldApi(of: …)` subdomain has **none** of its contexts in the deployable's `contexts:`, or one of whose explicit routes targets a context the deployable does not host, is refused with **`loom.serves-context-unhosted`**: that surface would not be mounted. Hosting **some** of the subdomain's contexts is fine — one api can be split across deployables, each serving the hosted part:
 
 ```ddd
-api OrdersApi with scaffoldApi(of: Sales)      // Sales = { Ordering, Shipping }
+api OrdersApi has scaffoldApi(of: Sales)      // Sales = { Ordering, Shipping }
 deployable ordersSvc { platform: node  contexts: [Ordering]  serves: OrdersApi  … }  // ok
 deployable shipSvc   { platform: node  contexts: [Shipping]  serves: OrdersApi  … }  // ok
 deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi  … }  // loom.serves-context-unhosted
@@ -270,8 +270,8 @@ deployable billing   { platform: node  contexts: [Invoicing] serves: OrdersApi  
 A deployable mounts each method and path once. Two routes it serves with the same method and path (path parameters compare by position) are refused with **`loom.serves-route-duplicate`**, one diagnostic per pair of apis naming every shared route; serving two apis that scaffold the same subdomain is the usual way to get there:
 
 ```ddd
-api A with scaffoldApi(of: Sales)
-api B with scaffoldApi(of: Sales)
+api A has scaffoldApi(of: Sales)
+api B has scaffoldApi(of: Sales)
 deployable ordersSvc { platform: node  contexts: [Ordering]  serves: [A, B]  … }  // loom.serves-route-duplicate
 ```
 
@@ -344,7 +344,7 @@ The four forms lower to a `ConnectionSourceIR` (`kind: service | env | secret | 
 ```
 Resource:       'resource' name=LooseName '{' ('for' ':' [BoundedContext])? ('kind' ':' DataSourceKind)?
                     ('use' ':' [ResourceTarget])? … ('index' ':' '[' IndexSpec+ ']')? ('config' ':' '{' … '}')? '}'
-DataSourceKind: state | eventLog | snapshot | cache | replica | objectStore | queue | api | mailer
+DataSourceKind: state | eventLog | cache | objectStore | queue | api | mailer
 IndexSpec:      entity=ID '.' ( columns+=LooseName | '(' columns+=LooseName (',' columns+=LooseName)* ')' )
 ```
 
@@ -370,9 +370,7 @@ resource ordersState {
 |---|---|---|
 | `state` | primary state store | postgres, mysql, sqlite, inMemory |
 | `eventLog` | event stream | postgres, mysql, sqlite, inMemory, kafka |
-| `snapshot` | event-sourced snapshot | postgres, mysql, sqlite, inMemory |
 | `cache` | derived cache | redis, inMemory |
-| `replica` | read replica | postgres, mysql, sqlite |
 | `objectStore` | blob storage | s3, localDisk |
 | `queue` | message queue | rabbitmq |
 | `api` | external HTTP API | restApi |
@@ -385,7 +383,7 @@ resource bad { for: Orders, kind: state, use: blobs }
 //        inMemory, mysql, postgres, or sqlite.
 ```
 
-A deployable keeps state in one database per Postgres storage its `state`, `snapshot` and `eventLog` resources bind, and each context lives in exactly one of them: the database of its `kind: state` resource, else the deployable's first. A context's own database resources bind one storage, and a second storage of any other type is refused (`loom.datasource-multiple-storages`). A transaction never spans two databases: each context's code runs on its own database's connection, and an event reaches a context of another database through that database's outbox relay. On node, each database runs the seed data of its own contexts and keeps its own seed marker; a deployable with several databases does not take `persistence: mikroorm` or a projection reading a context of another database (`loom.datasource-several-databases-unsupported`); a frozen target refuses a second database (`loom.target-frozen-unsupported`).
+A deployable keeps state in one database per Postgres storage its `state` and `eventLog` resources bind, and each context lives in exactly one of them: the database of its `kind: state` resource, else the deployable's first. A context's own database resources bind one storage, and a second storage of any other type is refused (`loom.datasource-multiple-storages`). A transaction never spans two databases: each context's code runs on its own database's connection, and an event reaches a context of another database through that database's outbox relay. On node, each database runs the seed data of its own contexts and keeps its own seed marker; a deployable with several databases does not take `persistence: mikroorm` or a projection reading a context of another database (`loom.datasource-several-databases-unsupported`); a frozen target refuses a second database (`loom.target-frozen-unsupported`).
 
 ### The knobs and their guards
 
@@ -395,8 +393,7 @@ Each optional knob is gated to the kinds / storage types where it's meaningful (
 |---|---|---|
 | `schema` / `tablePrefix` | relational namespace / table-name prefix | relational storage only |
 | `keyPrefix` | key-value namespace | redis / inMemory only |
-| `ttl` | cache expiry (seconds) | `kind: cache` only |
-| `every` / `retain` | snapshot cadence / retention | `kind: eventLog` or `snapshot` |
+| `ttl` | cache expiry, a duration literal (`60s`, `5m`, `1h`, `1d`) | `kind: cache` only |
 | `isolationLevel` | `readUncommitted` … `serializable` | relational, non-`cache` |
 | `readonly` | read-only binding | — |
 | `shape` | per-aggregate saving shape, `{ Cart: document }` — [below](#per-aggregate-layout-shape-and-inheritanceusing) | `kind: state` only |
@@ -404,7 +401,9 @@ Each optional knob is gated to the kinds / storage types where it's meaningful (
 | `index` | manual performance indexes, `[Entity.col, Entity.(a, b)]` | `kind: state` only (`loom.resource-index-non-state`); unknown entity / column is `loom.resource-index-unknown-entity` / `-unknown-column` |
 | `config` | vendor parameters, validated against the sourceType's config schema | per sourceType (`loom.config-key-unknown`, …) |
 
-> **Not realized on any backend.** `kind: snapshot` and `kind: replica`, and the `every` / `retain` / `readonly` knobs, parse and type-check but no emitter reads them. They are refused as `loom.target-unsupported#resource-kind-unrealized` / `#resource-knob-unrealized` rather than accepted as a no-op.
+> **Removed.** There is no `snapshot` or `replica` resource kind and no `every` / `retain` knob: each is a compile error (`loom.removed-resource-kind` / `loom.removed-resource-knob`). A unitless `ttl: 60` is the same error; write `ttl: 60s`.
+>
+> **Not realized on any backend.** The `readonly` knob parses and type-checks but no emitter reads it. It is refused as `loom.target-unsupported#resource-knob-unrealized` rather than accepted as a no-op.
 >
 > `kind: cache` (with `ttl` / `keyPrefix`) is the by-id read cache — [resources.md → The by-id read cache](../resources.md#the-by-id-read-cache--kind-cache).
 
@@ -441,7 +440,7 @@ Table names starting with `_` belong to the generated runtime — its outbox, in
 
 ```ddd
 context Billing {
-  aggregate _Ledger with crudish { label: string }   // table `_ledgers`
+  aggregate _Ledger has crudish { label: string }   // table `_ledgers`
 }
 resource billingState { for: Billing, kind: state, use: primary, tablePrefix: "_b" }
 ```

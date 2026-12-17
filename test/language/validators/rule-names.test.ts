@@ -22,7 +22,6 @@ system S {
       aggregate Product {
         ${body}
       }
-      repository Products for Product { }
     }
   }
 }
@@ -114,7 +113,6 @@ system S {
     context Cat {
       valueObject Sku { code: string  invariant ok: code.length > 0 }
       aggregate Product { qty: int  invariant ok: qty >= 0 }
-      repository Products for Product { }
     }
   }
 }`;

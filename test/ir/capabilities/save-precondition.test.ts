@@ -44,7 +44,7 @@ const model = (
 system S {
   ${CAPABILITY}
   subdomain Shop {
-    context Sales${opts.with ? ` with ${opts.with}` : ""} {
+    context Sales${opts.with ? ` is ${opts.with}` : ""} {
       enum Status { Draft, Submitted }
       error AlreadySubmitted { }
       ${opts.ctxExtra ?? ""}
@@ -58,7 +58,6 @@ system S {
         create() { }
         operation submit() { status := Submitted }
       }
-      repository Orders for Order
     }
   }
   storage pg { type: postgres }
@@ -288,14 +287,13 @@ system S {
     lockVersion: int token = 0
     precondition onUpdate persisted.lockVersion == lockVersion
   }
-  subdomain D { context Ledger with guarded {
+  subdomain D { context Ledger is guarded {
     event Opened { account: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
       owner: string
       create open(owner: string) { emit Opened { account: id, owner: owner } }
       apply(e: Opened) { owner := e.owner }
     }
-    repository Accounts for Account
   } }
 }`);
     const ir = validateLoomModel(enrichLoomModel(lowerModel(parsed.model)));
@@ -326,7 +324,6 @@ system S {
       create open(owner: string) { emit Opened { account: id, owner: owner } }
       apply(e: Opened) { owner := e.owner }
     }
-    repository Accounts for Account
   } }
 }`);
     const ir = validateLoomModel(enrichLoomModel(lowerModel(parsed.model)));

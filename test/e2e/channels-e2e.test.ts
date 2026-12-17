@@ -56,8 +56,8 @@ const NAME_SUFFIX = PERSISTENCE ? `-${PERSISTENCE}` : "";
 const FIXTURE = `
 system Acme {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation place() {
@@ -66,7 +66,6 @@ system Acme {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id, at: datetime }
       // A timer tick, fired on salesApi and consumed only on shipApi: it must
       // ride the broker like any carried event, not the in-process dispatcher.
@@ -75,19 +74,17 @@ system Acme {
     }
   }
   subdomain Fulfilment {
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish {
+    context Shipping has scaffoldHandlers {
+      aggregate Shipment has crudish {
         orderRef: Orders.Order id
         status: string
       }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
           let s = Shipment.create(orderRef: p.order, status: "Pending")
         }
-      }      aggregate Pulse with crudish { at: datetime }
-      repository Pulses for Pulse {}
+      }      aggregate Pulse has crudish { at: datetime }
       workflow OnBeat {
         orderId: Orders.Order id
         create(b: Orders.Beat) by b.order {
@@ -104,9 +101,9 @@ system Acme {
   resource shippingState { for: Shipping, kind: state, use: shipping }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   timerSource beat { for: Beat, every: 2s }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   deployable salesApi { platform: ${platformSource(PLATFORM)} contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
-  api FulfilmentApi with scaffoldApi(of: Fulfilment)
+  api FulfilmentApi has scaffoldApi(of: Fulfilment)
   deployable shipApi  { platform: ${platformSource(PLATFORM)} contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
 }
 `;

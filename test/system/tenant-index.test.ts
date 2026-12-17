@@ -13,12 +13,12 @@ const tenancySystem = (aggregates: string) => `
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Organization
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         ${aggregates}
         aggregate Organization { name: string }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {
@@ -41,7 +41,7 @@ const sqlOf = (files: Map<string, string>): string =>
 describe("tenantOwned → derived tenant_id index DDL", () => {
   it("derives a non-unique `(tenant_id, id)` index on a tenantOwned aggregate", async () => {
     const files = await generateSystemFiles(
-      tenancySystem(`aggregate Invoice with tenantOwned { number: string }`),
+      tenancySystem(`aggregate Invoice is tenantOwned { number: string }`),
     );
     const sql = sqlOf(files);
     // Ordered on the primary key behind the tenant: a tenant's page
@@ -55,7 +55,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
   it("derives none for the registry or a crossTenant aggregate (no tenant_id column)", async () => {
     const files = await generateSystemFiles(
       tenancySystem(
-        `aggregate Invoice with tenantOwned { number: string }
+        `aggregate Invoice is tenantOwned { number: string }
          aggregate Plan crossTenant { code: string }`,
       ),
     );
@@ -66,7 +66,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
 
   it("rides MigrationsIR into the Ecto migration on the elixir backend", async () => {
     const files = await generateSystemFiles(
-      tenancySystem(`aggregate Invoice with tenantOwned { number: string }`).replace(
+      tenancySystem(`aggregate Invoice is tenantOwned { number: string }`).replace(
         "platform: node",
         "platform: elixir design: coreComponents",
       ),
@@ -82,7 +82,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
   it("derives no `data_key` index on any table", async () => {
     const files = await generateSystemFiles(
       tenancySystem(
-        `aggregate Invoice with tenantOwned { number: string }
+        `aggregate Invoice is tenantOwned { number: string }
          aggregate Plan crossTenant { code: string }`,
       ),
     );
@@ -91,7 +91,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
 
   it("does not duplicate a hand-declared single-column unique (tenantId) index", async () => {
     const files = await generateSystemFiles(
-      tenancySystem(`aggregate Invoice with tenantOwned { number: string  unique (tenantId) }`),
+      tenancySystem(`aggregate Invoice is tenantOwned { number: string  unique (tenantId) }`),
     );
     const sql = sqlOf(files);
     // The unique index covers the prefix; no extra plain index derived.
@@ -103,7 +103,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     const files = await generateSystemFiles(
       tenancySystem(
         `abstract aggregate Asset { label: string }
-         aggregate Car extends Asset with tenantOwned { wheels: int }`,
+         aggregate Car extends Asset is tenantOwned { wheels: int }`,
       ),
     );
     expect(sqlOf(files)).toMatch(

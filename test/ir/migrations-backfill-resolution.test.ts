@@ -22,8 +22,6 @@ system Shop {
   subdomain Sales {
     context Hr {
 ${aggregates}
-      repository Laptops for Laptop { }
-      repository Phones for Phone { }
     }
   }
   storage pg { type: postgres }
@@ -102,7 +100,6 @@ system Shop {
   subdomain Sales {
     context Legal {
       aggregate Contract { ${fields} }
-      repository Contracts for Contract { }
     }
   }
   storage pg { type: postgres }

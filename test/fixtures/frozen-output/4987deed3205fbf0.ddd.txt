@@ -3,26 +3,22 @@ system Fleet {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain D {
-    context Fleet with scaffoldHandlers {
+    context Fleet has scaffoldHandlers {
       
       abstract aggregate Vehicle { name: string }
-      aggregate Car extends Vehicle with crudish, tenantOwned { seats: int }
-      aggregate Truck extends Vehicle with crudish, tenantOwned { payloadKg: int }
-      repository Cars for Car
-      repository Trucks for Truck
+      aggregate Car extends Vehicle is tenantOwned has crudish { seats: int }
+      aggregate Truck extends Vehicle is tenantOwned has crudish { payloadKg: int }
       retrieval BigCars(min: int) of Car { where seats >= min }
 
     }
-    context Registry with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Registry has scaffoldHandlers {
+      aggregate Org is tenantRegistry has crudish {
         name: string
-        implements tenantRegistry
       }
-      repository Orgs for Org
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable } }
   resource rt { for: Registry, kind: state, use: primary }

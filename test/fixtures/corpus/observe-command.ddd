@@ -14,8 +14,8 @@
 system ObserveCommandSys {
   user { id: string  role: string }
   subdomain Shop {
-    context Orders with scaffoldHandlers {
-      aggregate Trail with appendOnly {
+    context Orders has scaffoldHandlers {
+      aggregate Trail is appendOnly {
         title: string
         action: string
         cmd: string
@@ -23,11 +23,10 @@ system ObserveCommandSys {
         actor: json?
         create(title: string, action: string, cmd: string, isPublic: bool, actor: json?) { }
       }
-      repository Trails for Trail { }
 
       event Bumped { order: Order id }
 
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         title: string
         qty: int
         operation bump() {
@@ -39,7 +38,6 @@ system ObserveCommandSys {
             isPublic: command.isPublic, actor: currentUser.copy)
         }
       }
-      repository Orders for Order { }
 
       workflow Restock {
         create(title: string) {
@@ -60,7 +58,7 @@ system ObserveCommandSys {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi has scaffoldApi(of: Shop) {
     route POST "/pairs" -> Orders.OpenPair
   }
   storage pg { type: postgres }

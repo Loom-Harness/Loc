@@ -13,7 +13,7 @@
 // compiles both paths rather than only the new one.
 system MessagedRules {
   subdomain Sales {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
       valueObject Sku {
         code: string
         // Value-object invariants reach the wire through the `<Vo>Request`
@@ -82,15 +82,14 @@ system MessagedRules {
           expect(p.quantity).toBe(5)
         }
       }
-      repository Products for Product { }
       criterion ProductsByName(n: string) of Product = this.name == n
       queryHandler ListProductsByName(n: string): Product[] {
-        let r = Products.all(ProductsByName(n))
+        let r = Product.all(ProductsByName(n))
         return r
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Sales) {
+  api CatalogApi has scaffoldApi(of: Sales) {
     route GET "/products/by_name/{n}" -> Catalog.ListProductsByName
   }
   storage primary { type: postgres }

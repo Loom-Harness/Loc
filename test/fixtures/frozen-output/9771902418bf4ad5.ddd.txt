@@ -1,7 +1,7 @@
 system Fixture {
   subdomain Fixture {
 
-  context Sales with scaffoldHandlers {
+  context Sales has scaffoldHandlers {
     error CouponExpired { code: string }
     aggregate Customer { tier: string }
     aggregate Cart {
@@ -10,8 +10,6 @@ system Fixture {
         let total = Pricing.quote(this, this)
       }
     }
-    repository Customers for Customer { }
-    repository Carts for Cart { }
 
     domainService Pricing {
       operation quote(cart: Cart, customer: Cart): money {
@@ -24,7 +22,7 @@ system Fixture {
   }
 
   }
-  api FixtureApi with scaffoldApi(of: Fixture)
+  api FixtureApi has scaffoldApi(of: Fixture)
   storage pg { type: postgres }
   resource SalesState { for: Sales, kind: state, use: pg }
   deployable app {

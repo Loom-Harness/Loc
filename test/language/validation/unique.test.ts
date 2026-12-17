@@ -17,7 +17,6 @@ const wrap = (agg: string, layout?: string) => `
     subdomain Sales {
       context Ordering {
         ${agg}
-        repository Customers for Customer { }
       }
     }${
       layout

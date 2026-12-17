@@ -18,10 +18,6 @@ system R {
       create open(who: string) { emit Touched { who: who } }
       apply(e: Touched) { who := e.who }
     }
-    repository Accts for Acct { }
-    repository Transfers for Transfer { }
-    repository Notes for Note { }
-    repository Ledgers for Ledger { }
     workflow onDebit {
       a: Acct id
       seen: int
@@ -29,7 +25,7 @@ system R {
     }
     workflow pay transactional {
       create(src: Acct id, reference: string) {
-        let s = Accts.get(src)
+        let s = Acct.get(src)
         s.debit(money("10"))
         let t = Transfer.create(reference: reference, source: src)
       }

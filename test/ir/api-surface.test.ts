@@ -45,8 +45,8 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const SOURCE = `
 system Acme {
   subdomain Core {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         code: string
         status: string
         operation place() {
@@ -66,13 +66,12 @@ system Acme {
           status := status
         }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(c: string) of Order = code == c
     }
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] port: 3000 serves: CoreApi }
 }
 `;
@@ -86,7 +85,7 @@ function ordersContext(model: LoomModel): BoundedContextIR | undefined {
 }
 
 /** The scaffolded routes file a node host serves the `Orders` context from:
- *  `api CoreApi with scaffoldApi(of: Core)` desugars to explicit routes, mounted under `/api`. */
+ *  `api CoreApi has scaffoldApi(of: Core)` desugars to explicit routes, mounted under `/api`. */
 function scaffoldedRoutes(files: Map<string, string>): string {
   const hit = [...files.entries()].find(([p]) => p.endsWith("core-api/routes.ts"));
   expect(hit, "the node host emitted its api routes file").toBeDefined();
@@ -316,19 +315,18 @@ describe("api-surface lift", () => {
 const HIERARCHY_SOURCE = `
 system Fleet {
   subdomain Core {
-    context Yard with scaffoldHandlers {
+    context Yard has scaffoldHandlers {
       abstract aggregate Vehicle {
         name: string
       }
-      aggregate Car extends Vehicle with crudish {
+      aggregate Car extends Vehicle has crudish {
         doors: int
       }
-      repository Cars for Car { }
     }
   }
   storage primary { type: postgres }
   resource yardState { for: Yard, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable } }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   deployable yardSvc { platform: node contexts: [Yard] dataSources: [yardState] port: 3000 serves: CoreApi }
 }
 `;
@@ -336,19 +334,18 @@ system Fleet {
 const PRIVATE_OP_SOURCE = `
 system Books {
   subdomain Core {
-    context Shelf with scaffoldHandlers {
-      aggregate Book with crudish {
+    context Shelf has scaffoldHandlers {
+      aggregate Book has crudish {
         title: string
         pages: int
         operation retitle(t: string) { title := t }
         private operation recount() { pages := pages + 1 }
       }
-      repository Books for Book { }
     }
   }
   storage primary { type: postgres }
   resource shelfState { for: Shelf, kind: state, use: primary }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   deployable shelfSvc { platform: node contexts: [Shelf] dataSources: [shelfState] port: 3000 serves: CoreApi }
 }
 `;

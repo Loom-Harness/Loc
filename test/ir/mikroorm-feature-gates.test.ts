@@ -39,20 +39,19 @@ const SYS = (
 ): string => `
 system Shop {
   subdomain Orders {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         status: string
         operation place() {
           status := "Placed"
           emit OrderPlaced { orderRef: id }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id }
 ${body}
     }
   }
-  api A with scaffoldApi(of: Orders)
+  api A has scaffoldApi(of: Orders)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg${layout} }
 ${systemTail}
@@ -254,11 +253,11 @@ describe("persistence: mikroorm — root scalar-collection fields (the gap that 
    *  context so the rest of the model is the suite's usual one. */
   const withField = (decl: string) => `
       enum Kind { A, B }
-      aggregate Bag with crudish {
+      aggregate Bag has crudish {
         label: string
         ${decl}
       }
-      repository Bags for Bag { }`;
+     `;
 
   // M-T6.23 drained this gap: `columnsForType` (typescript/emit/mikroorm.ts)
   // grew an `"array"` arm emitting a native Postgres array column, mirroring
@@ -307,12 +306,12 @@ describe("persistence: mikroorm — root scalar-collection fields (the gap that 
   it("does NOT fire for a collection field on a contained PART (already one jsonb column)", async () => {
     expect(
       await mikroDiags(`
-      aggregate Bag with crudish {
+      aggregate Bag has crudish {
         label: string
         contains lines: Line[]
       }
       entity Line { sku: string  tags: string[] }
-      repository Bags for Bag { }`),
+     `),
     ).toEqual([]);
   });
 

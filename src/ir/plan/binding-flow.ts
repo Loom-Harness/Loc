@@ -153,7 +153,6 @@ function constructLocals(st: WorkflowStmtIR): string[] {
     case "domain-service-call":
     case "not-found":
     case "send":
-    case "step":
     case "as-tenant":
       return [];
     default: {

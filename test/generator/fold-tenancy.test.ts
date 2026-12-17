@@ -114,7 +114,7 @@ function withoutLedger(src: string): string {
     .replace(/ {6}aggregate Ledger persistedAs[\s\S]*?\n {6}}\n/, "")
     .replace(/ {6}workflow topUp \{[\s\S]*?\n {6}}\n/, "")
     .replace("        on(e: Deposited) { deposited := e.amount }\n", "")
-    .replace("      repository Ledgers for Ledger { }\n", "")
+    .replace("     \n", "")
     .replace("      event Opened { ledger: Ledger id, owner: string }\n", "")
     .replace("      event Deposited { ledger: Ledger id, acct: Acct id, amount: int }\n", "")
     .replace("  resource mainLog { for: Main, kind: eventLog, use: pg }\n", "")

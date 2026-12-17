@@ -42,7 +42,7 @@ async function parseModel(
 const SYSTEM = (body: string) => `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Cart {
         label: string
         derived display: string = label
@@ -53,13 +53,12 @@ ${body}
           total := base * qty - discount
         }
       }
-      repository Carts for Cart { }
       criterion CartsByLabel(label: string) of Cart = this.label == label
     }
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi with scaffoldApi(of: M)
+  api MApi has scaffoldApi(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
@@ -104,12 +103,11 @@ describe("provenanced — grammar", () => {
   // risks the expression greedily swallowing it).
   describe("provenanced — flag-modifier order", () => {
     const aggWith = (fieldLine: string) => `
-system S { subdomain M { context C with scaffoldHandlers {
+system S { subdomain M { context C has scaffoldHandlers {
   aggregate Cart { ${fieldLine}
     operation noop() { }
   }
-  repository Carts for Cart { }
-} } api MApi with scaffoldApi(of: M) deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
+} } api MApi has scaffoldApi(of: M) deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
 `;
 
     it("parses when `provenanced` precedes sensitivity, access, and a default", async () => {
@@ -160,16 +158,15 @@ describe("provenanced — validation", () => {
   it("warns when a provenanced field is never written", async () => {
     // `total` is provenanced but no operation assigns it here.
     const src = `
-system S { subdomain M { context C with scaffoldHandlers {
+system S { subdomain M { context C has scaffoldHandlers {
   aggregate Cart {
     label: string
     derived display: string = label
     total: int provenanced
     operation noop(x: int) { precondition x > 0 }
   }
-  repository Carts for Cart { }
   criterion CartsByLabel(label: string) of Cart = this.label == label
-} } api MApi with scaffoldApi(of: M) deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
+} } api MApi has scaffoldApi(of: M) deployable api { platform: node, contexts: [C], port: 3000, serves: MApi } }
 `;
     const { warnings } = await parseModel(src);
     expect(warnings.some((w) => /Provenanced field 'total'.*never written/.test(w))).toBe(true);
@@ -466,7 +463,7 @@ describe("provenanced — snapshot capture", () => {
 const SYSTEM_WF = `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Cart {
         label: string
         total: int provenanced
@@ -475,7 +472,6 @@ system S {
           total := base * qty - discount
         }
       }
-      repository Carts for Cart { }
       workflow buildCart {
         create(base: int, qty: int) {
           let cart = Cart.create(label: "seed", discount: 0, total: 0)
@@ -486,7 +482,7 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi with scaffoldApi(of: M)
+  api MApi has scaffoldApi(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;
@@ -530,15 +526,13 @@ describe("provenanced — workflow capture", () => {
 const SYSTEM_REACTOR = `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Order { customerId: string  status: string }
-      repository Orders for Order { }
       aggregate Shipment {
         orderRef: Order id
         fee: int provenanced
         operation rate(base: int) { fee := base * 2 }
       }
-      repository Shipments for Shipment { }
       event OrderPlaced { order: Order id, at: datetime }
       event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, ShipmentRequested]  delivery: broadcast  retention: ephemeral }
@@ -549,7 +543,7 @@ system S {
           emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          let ship = Shipments.get(s.shipment)
+          let ship = Shipment.get(s.shipment)
           ship.rate(10)
         }
       }
@@ -557,7 +551,7 @@ system S {
   }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  api MApi with scaffoldApi(of: M)
+  api MApi has scaffoldApi(of: M)
   deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
 }
 `;

@@ -205,7 +205,7 @@ export const messages = {
   "loom.ui-api-param-duplicate": (p: { name: unknown; param: unknown }) =>
     `ui '${p.name}' declares api parameter '${p.param}' more than once.`,
   "loom.ui-api-unknown": (p: { name: unknown; apiName: unknown }) =>
-    `ui '${p.name}' references undeclared api '${p.apiName}'. Declare it at system scope as 'api ${p.apiName} with scaffoldApi(of: <Subdomain>)'.`,
+    `ui '${p.name}' references undeclared api '${p.apiName}'. Declare it at system scope as 'api ${p.apiName} has scaffoldApi(of: <Subdomain>)'.`,
   // The ui's api and channel parameters share ONE namespace, so this fires for
   // a channel param colliding with either kind — hence "parameter", not
   // "channel parameter".
@@ -360,7 +360,7 @@ export const messages = {
     `src/generator/feliz/auth-gate.ts (Feliz), src/generator/flutter/auth-gate.ts (Flutter). ` +
     `So on '${p.fw}' this \`.ddd\` validates and then CRASHES \`ddd generate system\` with a ` +
     `raw stack trace. Rewrite the gate over the claims themselves ` +
-    `(\`requires currentUser.role == "admin"\`), put the computation on the backend gate ` +
+    `(\`requires currentUser.role == admin\`), put the computation on the backend gate ` +
     `(\`operation … requires\`, which is the enforcing half anyway), or host this ui on ` +
     `Phoenix LiveView, whose page gate goes through the general HEEx expression renderer.`,
 

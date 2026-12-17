@@ -8,15 +8,14 @@
 // The workflow persists the service's answers on a `Match` row the e2e reads.
 system RefCollectionService {
   subdomain Matching {
-    context Matching with scaffoldHandlers {
-      aggregate Speciality with crudish {
+    context Matching has scaffoldHandlers {
+      aggregate Speciality has crudish {
         name: string
       }
-      aggregate Provider with crudish {
+      aggregate Provider has crudish {
         name: string
         specialities: Speciality id[]
       }
-      repository Providers for Provider { }
 
       domainService Coverage {
         operation matched(wanted: Speciality id[], has: Speciality id[]): int {
@@ -35,7 +34,7 @@ system RefCollectionService {
 
       workflow matchProvider {
         create(provider: Provider id, first: Speciality id, second: Speciality id): Match id {
-          let p = Providers.get(provider)
+          let p = Provider.get(provider)
           let m = Match.create(provider: provider, matched: Coverage.matched([first, second], p.specialities), offersFirst: Coverage.offers(p, first))
           return m.id
         }
@@ -43,7 +42,7 @@ system RefCollectionService {
     }
   }
 
-  api MatchingApi with scaffoldApi(of: Matching)
+  api MatchingApi has scaffoldApi(of: Matching)
   storage primary { type: postgres }
   resource matchingState { for: Matching, kind: state, use: primary }
   deployable d {

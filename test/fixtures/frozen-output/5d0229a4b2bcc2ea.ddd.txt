@@ -25,14 +25,14 @@
 // declaration emits exactly what it emits without this fixture.
 system SymbolCollisions {
   subdomain Providers {
-    context Providers with scaffoldHandlers {
+    context Providers has scaffoldHandlers {
       enum TaskStatus { Open, Done }
 
       valueObject Risk {
         score: decimal
       }
 
-      aggregate ServiceProvider with crudish {
+      aggregate ServiceProvider has crudish {
         name: string
         status: TaskStatus
         property: Risk?
@@ -44,7 +44,6 @@ system SymbolCollisions {
         operation shared(x: int) { tally := x }
         operation then(x: int) { tally := x }
       }
-      repository ServiceProviders for ServiceProvider { }
 
       domainService Calc {
         operation base(x: int): int { return x + 1 }
@@ -53,19 +52,19 @@ system SymbolCollisions {
 
       workflow RaiseIfPresent {
         create(provider: ServiceProvider id, amount: int) {
-          if let p = ServiceProviders.find(provider) { p.raise(amount) }
+          if let p = ServiceProvider.find(provider) { p.raise(amount) }
         }
       }
 
       workflow ThenIfPresent {
         create(provider: ServiceProvider id, amount: int) {
-          if let p = ServiceProviders.find(provider) { p.then(amount) }
+          if let p = ServiceProvider.find(provider) { p.then(amount) }
         }
       }
     }
   }
 
-  api ProvidersApi with scaffoldApi(of: Providers)
+  api ProvidersApi has scaffoldApi(of: Providers)
   storage pg { type: postgres }
   resource providerState { for: Providers, kind: state, use: pg }
   deployable d {

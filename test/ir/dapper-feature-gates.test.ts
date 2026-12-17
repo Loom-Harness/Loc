@@ -42,21 +42,20 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (
   platformClause: string,
   body: string,
-  aggHeader = "aggregate Order with crudish",
+  aggHeader = "aggregate Order has crudish",
   layout = "",
 ): string => `
 system Shop {
   subdomain Orders {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       ${aggHeader} {
         code: string
         total: money
       }
-      repository Orders for Order { }
 ${body}
     }
   }
-  api A with scaffoldApi(of: Orders)
+  api A has scaffoldApi(of: Orders)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg${layout} }
   deployable d {
@@ -137,7 +136,7 @@ describe("`persistence: dapper` — query-time projections emit; the column-less
         await diagsFor(
           clause,
           AGGREGATION_PROJECTION,
-          "aggregate Order with crudish",
+          "aggregate Order has crudish",
           DOCUMENT_ORDER,
         )
       )
@@ -160,7 +159,7 @@ describe("`persistence: dapper` — query-time projections emit; the column-less
       await diagsFor(
         "dotnet { persistence: dapper }",
         PER_ROW_PROJECTION,
-        "aggregate Order with crudish",
+        "aggregate Order has crudish",
         DOCUMENT_ORDER,
       )
     ).filter((d) => d.severity === "error");
