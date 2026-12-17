@@ -1296,8 +1296,24 @@ export class Elaborator {
       }
       if (queryResult && entry.name === "data" && isLambda(entry.value))
         this.synthLambda(entry.value, body, queryResult);
+      else if (name === "OperationForm" && entry.name === "onResult" && isLambda(entry.value))
+        this.synthLambda(entry.value, body, this.operationFormResultType(entries, scope));
       else this.synth(entry.value, body);
     }
+  }
+
+  /** What `OperationForm { <Api>.<operation>, onResult: r => … }` binds `r` to: the operation's
+   *  declared result, an `or`-union a `match` discriminates by variant. */
+  private operationFormResultType(
+    entries: readonly { name?: string; value: Expression }[],
+    scope: Scope,
+  ): Ty | undefined {
+    const operand = entries.find((x) => !x.name && !isLambda(x.value))?.value;
+    if (!operand || !isPostfixChain(operand) || !isNameRef(operand.head)) return undefined;
+    const api = this.uiApiNamed(operand.head.name, operand);
+    const member = operand.suffixes[0];
+    if (!api || !member || !isMemberSuffix(member)) return undefined;
+    return this.apiOperationType(api, String(member.member), scope);
   }
 
   /** The record / list a `QueryView { of: <handle>.<Agg>.<verb>(…) }` reads. */
