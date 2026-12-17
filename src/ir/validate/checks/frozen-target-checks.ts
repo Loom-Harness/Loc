@@ -29,6 +29,10 @@ import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { accessRecord } from "../../plan/access-record.js";
 import {
+  effectivePermissions,
+  isPrincipalPermissionsRead,
+} from "../../plan/effective-permissions.js";
+import {
   readsEventStream,
   withoutScaffoldedHandlers,
   withScaffoldedApiDerived,
@@ -634,6 +638,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         });
       forEachContextExpr(ctx, ({ expr, source }) => {
         if (isPrincipalRoleRead(expr)) uses.push({ what: source, source });
+      });
+      return uses;
+    },
+  },
+  "read:roleGrants@principal": {
+    label:
+      "a role's catalogue grants (`currentUser.permissions` read through `roles { r grants [ … ] }`)",
+    backend: (ctx, sys) => {
+      const plan = effectivePermissions(sys);
+      if (plan === undefined || !plan.grants.some((r) => r.grants.length > 0)) return [];
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (isPrincipalPermissionsRead(expr)) uses.push({ what: source, source });
       });
       return uses;
     },
