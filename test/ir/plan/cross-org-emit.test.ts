@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  contextCrossOrgEmits,
+  crossOrgEmits,
   partnerLink,
   systemHasCrossOrgEmits,
 } from "../../../src/ir/plan/cross-org-emit.js";
@@ -30,8 +30,12 @@ system S {
 
 async function emitsOf(extra: string): Promise<string[]> {
   const loom = await buildLoomModel(model(extra));
-  const ctx = loom.systems[0]!.subdomains[0]!.contexts[0]!;
-  return [...contextCrossOrgEmits(ctx)].map((e) => e.eventName).sort();
+  const sys = loom.systems[0]!;
+  const ctx = sys.subdomains[0]!.contexts[0]!;
+  return (ctx.commandHandlers ?? [])
+    .flatMap((h) => [...crossOrgEmits(sys, h.statements)])
+    .map((e) => e.eventName)
+    .sort();
 }
 
 describe("crossOrgEmits", () => {

@@ -12,8 +12,7 @@
 // its reactors and its channel envelope run in `x` although the frame has
 // closed by the time the body's events are recorded and dispatched.
 //
-// The link's own events (`<P>Linked`, `<P>Unlinked`, raised in P's context)
-// are exempt: they record
+// The link's own events (`<P>Linked`, `<P>Unlinked`) are exempt: they record
 // the partnership itself, raised by an admin who holds the link permission,
 // and an unlink raises its notice after the rows that relate the orgs are
 // gone.
@@ -22,43 +21,30 @@
 // each backend renders the check and the origin tag.
 
 import { partnershipNames } from "../../util/partnership-names.js";
-import type {
-  AggregateIR,
-  BoundedContextIR,
-  SystemIR,
-  WorkflowIR,
-  WorkflowStmtIR,
-} from "../types/loom-ir.js";
+import type { AggregateIR, BoundedContextIR, SystemIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
 import { walkWorkflowStmtChildren } from "../util/walk.js";
 
 type EmitStmt = Extract<WorkflowStmtIR, { kind: "emit" }>;
 
-/** The capability the `partnership using P` entry marks its host with. */
-export const PARTNERSHIP_CAPABILITY = "partnership";
-
-/** The events a partnership host of `ctx` raises about its own rows. */
-function linkEvents(ctx: Pick<BoundedContextIR, "aggregates">): ReadonlySet<string> {
-  const out = new Set<string>();
-  for (const a of ctx.aggregates) {
-    if (!a.capabilities?.includes(PARTNERSHIP_CAPABILITY)) continue;
-    const n = partnershipNames(a.name);
-    out.add(n.linked);
-    out.add(n.unlinked);
-  }
-  return out;
+/** The events the `partnership using P` binding raises about its own rows. */
+function linkEvents(sys: Pick<SystemIR, "tenancy">): ReadonlySet<string> {
+  const host = sys.tenancy?.bindings?.partnership;
+  if (!host) return new Set();
+  const n = partnershipNames(host);
+  return new Set([n.linked, n.unlinked]);
 }
 
-/** The `emit` statements of `stmts` (a body of `ctx`) that raise their event
- *  inside a `with organizationContext.org = …` block (at any depth), except a
- *  partnership host's own events.  A `with` block needs tenancy
+/** The `emit` statements of `stmts` that raise their event inside a
+ *  `with organizationContext.org = …` block (at any depth), except the
+ *  partnership binding's own events.  A `with` block needs tenancy
  *  (`loom.with-org-without-tenancy`), so a body without tenancy has none. */
 export function crossOrgEmits(
-  ctx: Pick<BoundedContextIR, "aggregates">,
+  sys: Pick<SystemIR, "tenancy">,
   stmts: readonly WorkflowStmtIR[],
 ): ReadonlySet<EmitStmt> {
   const out = new Set<EmitStmt>();
-  const exempt = linkEvents(ctx);
+  const exempt = linkEvents(sys);
   const visit = (s: WorkflowStmtIR, inside: boolean): void => {
     if (s.kind === "emit" && inside && !exempt.has(s.eventName)) out.add(s);
     const nested = inside || s.kind === "with-org";
@@ -124,24 +110,19 @@ function bodiesOf(ctx: BoundedContextIR): (readonly WorkflowStmtIR[])[] {
 }
 
 /** Every emit of `ctx`'s workflow and handler bodies that crosses orgs. */
-export function contextCrossOrgEmits(ctx: BoundedContextIR): ReadonlySet<EmitStmt> {
+function contextCrossOrgEmits(
+  sys: Pick<SystemIR, "tenancy">,
+  ctx: BoundedContextIR,
+): ReadonlySet<EmitStmt> {
   const out = new Set<EmitStmt>();
-  for (const b of bodiesOf(ctx)) for (const e of crossOrgEmits(ctx, b)) out.add(e);
+  for (const b of bodiesOf(ctx)) for (const e of crossOrgEmits(sys, b)) out.add(e);
   return out;
-}
-
-/** True when a body of workflow `wf` (of `ctx`) raises an event across orgs. */
-export function workflowCrossesOrgs(
-  ctx: Pick<BoundedContextIR, "aggregates">,
-  wf: Pick<WorkflowIR, "creates" | "subscriptions">,
-): boolean {
-  return [...wf.creates, ...(wf.subscriptions ?? [])].some(
-    (b) => crossOrgEmits(ctx, b.statements).size > 0,
-  );
 }
 
 /** True when some body of `sys` raises an event across orgs: the deployables
  *  then carry the frame's sending org and the partner check. */
 export function systemHasCrossOrgEmits(sys: SystemIR): boolean {
-  return sys.subdomains.some((sd) => sd.contexts.some((ctx) => contextCrossOrgEmits(ctx).size > 0));
+  return sys.subdomains.some((sd) =>
+    sd.contexts.some((ctx) => contextCrossOrgEmits(sys, ctx).size > 0),
+  );
 }

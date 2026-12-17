@@ -225,6 +225,7 @@ import {
   entryResultLines,
   honoWorkflowStmtTarget,
   mergeHandlerReadPortRepos,
+  NO_CROSS_ORG,
   readPortResolver,
   renderExprWithParams,
 } from "./workflow-builder.js";
@@ -604,6 +605,9 @@ function emitRouteHandler(
   // no principal module, so a body there is handed no principal.
   const hostPrincipal =
     hatchHost === undefined || requiresSignIn(hatchHost.deployable, hatchHost.sys);
+  // The emits of the body that raise their event across orgs.
+  const tenancyHost = cacheHost?.sys ?? hatchHost?.sys;
+  const routeCrossOrg = tenancyHost ? crossOrgEmits(tenancyHost, h.statements) : NO_CROSS_ORG;
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
   // Repo.run(<Criterion>(args)); return r }`.  Handled before the generic path
   // (whose `returnEntity` → `wireTypeInfo` can't render a `paged` generic
@@ -1077,6 +1081,7 @@ function emitRouteHandler(
         "dispatch",
         cc,
         hostPrincipal,
+        tenancyHost,
       );
       dispatchSink.push(
         dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro, ENTRY_RESULT_TS),
@@ -1092,7 +1097,18 @@ function emitRouteHandler(
       );
     } else {
       out.push(
-        ...entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro, "route", cc, hostPrincipal),
+        ...entryHandlerBody(
+          h,
+          er,
+          ctx,
+          paramExprs,
+          repos,
+          usingMikro,
+          "route",
+          cc,
+          hostPrincipal,
+          tenancyHost,
+        ),
       );
     }
     out.push(`  },`);
@@ -1118,9 +1134,7 @@ function emitRouteHandler(
   // in a transaction, its commit) has succeeded — the workflow route's sink.
   const hasEmit = workflowEmits(h.statements).length > 0;
   if (hasEmit) head.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
-  const dispatchEmits = hasEmit
-    ? [dispatchWorkflowEvents("    ", crossOrgEmits(ctx, h.statements).size > 0)]
-    : [];
+  const dispatchEmits = hasEmit ? [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)] : [];
   for (const r of repos) {
     out.push(
       `    const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(${handle}, ${dispatcher});`,
@@ -1166,6 +1180,7 @@ function emitRouteHandler(
           undefined,
           handle,
           hostPrincipal,
+          routeCrossOrg,
         ),
       ),
     ),
@@ -1489,7 +1504,10 @@ function entryHandlerBody(
   cc?: RouteConcurrency,
   /** False in a deployable that resolves no caller (`requiresSignIn`). */
   principal = true,
+  /** The system's tenancy, which decides the body's cross-org emits. */
+  sys?: Pick<SystemIR, "tenancy">,
 ): string[] {
+  const crossOrg = sys ? crossOrgEmits(sys, h.statements) : NO_CROSS_ORG;
   const out: string[] = [];
   const all = [...repos];
   for (const arm of er.arms) {
@@ -1536,6 +1554,7 @@ function entryHandlerBody(
           undefined,
           undefined,
           principal,
+          crossOrg,
         ),
       ),
     ),
@@ -1589,15 +1608,14 @@ function entryHandlerBody(
     // An error answer rolled the command back: nothing is announced.
     out.push(`    if (!(${errorTest})) {`);
     out.push(`      await __deferred.flush();`);
-    if (hasEmit)
-      out.push(dispatchWorkflowEvents("      ", crossOrgEmits(ctx, h.statements).size > 0));
+    if (hasEmit) out.push(dispatchWorkflowEvents("      ", crossOrg.size > 0));
     out.push(`    }`);
     out.push(`    return handlerResult;`);
     return out;
   }
   out.push(...entryErrorAnswer(er, ctx, "    ", "handlerResult"));
   out.push(`    await __deferred.flush();`);
-  if (hasEmit) out.push(dispatchWorkflowEvents("    ", crossOrgEmits(ctx, h.statements).size > 0));
+  if (hasEmit) out.push(dispatchWorkflowEvents("    ", crossOrg.size > 0));
   out.push(...entrySuccessAnswer(h, ctx));
   return out;
 }

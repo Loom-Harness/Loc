@@ -197,9 +197,6 @@ function partnershipMembers(
 export default defineMacro({
   name: "partnership",
   target: "aggregate",
-  // A marker: P keeps the `partnership` tag, which the cross-org emit plan
-  // reads to exempt P's own link events.
-  marker: true,
   params: {
     /** The permission whose holders make and end partnerships. */
     manage: { kind: "ref", of: "Permission" },

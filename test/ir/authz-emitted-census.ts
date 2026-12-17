@@ -432,6 +432,9 @@ function tsClassify(label: string): ReadKind | undefined {
       // (`membershipRoleMiddleware`): the membership table read through its
       // own read scope, like a by-id read.
       "roleof",
+      // The partner read behind a cross-org emit (`bindPartnerLookup`): the
+      // partnership table read through its own read scope, like a by-id read.
+      "bindpartnerlookup",
     ].includes(l)
   )
     return "root";

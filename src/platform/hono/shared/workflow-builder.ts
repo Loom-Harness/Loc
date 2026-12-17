@@ -80,11 +80,7 @@ import {
   tsNotFoundThrow,
   tsRuleParams,
 } from "../../../generator/typescript/wire-policy-ts.js";
-import {
-  contextCrossOrgEmits,
-  crossOrgEmits,
-  workflowCrossesOrgs,
-} from "../../../ir/plan/cross-org-emit.js";
+import { crossOrgEmits, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import {
@@ -724,6 +720,7 @@ export function buildWorkflowsFile(
           answer: startAnswer(start),
         },
         databaseOf(start.body),
+        sys,
       ),
       "",
     );
@@ -751,6 +748,7 @@ export function buildWorkflowsFile(
       durable,
       undefined,
       databaseOf(wf),
+      sys,
     ).map((l) => `  ${l}`);
     const database = databaseOf(wf);
     // On a deployable with several databases the route runs on its workflow's
@@ -1366,7 +1364,11 @@ function emitWorkflowRoute(
   /** The workflow's database, on a deployable with several: a dispatch takes
    *  its handle through `onDatabase` at entry. */
   database?: string,
+  /** The system's tenancy, which decides the body's cross-org emits. */
+  tenancy?: Pick<SystemIR, "tenancy">,
 ): string[] {
+  // The body's emits that raise their event across orgs (`crossOrgEmits`).
+  const routeCrossOrg = tenancy ? crossOrgEmits(tenancy, wf.statements) : NO_CROSS_ORG;
   const out: string[] = [];
   if (dispatch) {
     out.push(
@@ -1709,7 +1711,7 @@ function emitWorkflowRoute(
     ],
     // A dispatch hands an error variant back to its caller, which answers it.
     entryErrorAnswer: () => (er && !dispatch ? entryErrorAnswer(er, ctx, "    ") : []),
-    emitDispatch: () => [dispatchWorkflowEvents("    ", workflowCrossesOrgs(ctx, wf))],
+    emitDispatch: () => [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)],
   };
   if (endTx) {
     // The write point's repositories buffer the operations' events, flushed
@@ -1765,6 +1767,9 @@ function emitWorkflowRoute(
       endTx,
       historyContextOf,
       ownCopyRepos,
+      undefined,
+      true,
+      routeCrossOrg,
     ),
     bodyInd,
     wf.savesAtExit,
@@ -2266,6 +2271,7 @@ function emitSubscriptionHandlers(
             isolation,
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
             databaseOf(wf),
+            sys,
           )
         : emitHandlerFn(
             fn,
@@ -2287,6 +2293,7 @@ function emitSubscriptionHandlers(
             isolation,
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
             databaseOf(wf),
+            sys,
           )),
     );
     out.push("");
@@ -2443,7 +2450,7 @@ function emitOutboxMachinery(
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).  An event raised across
   // orgs keeps the origin it was raised with (`crossOrgEmits`).
-  const crossOrg = carriesOrigin && contexts.some((c) => contextCrossOrgEmits(c).size > 0);
+  const crossOrg = carriesOrigin && sys !== undefined && systemHasCrossOrgEmits(sys);
   const originOf = crossOrg
     ? `${ref(tsNamed(authModule("middleware"), "raisedOrigin"))}(event)`
     : "currentEventOrigin()";
@@ -3214,7 +3221,11 @@ function emitHandlerFn(
   historyContextOf: HistoryContextOf = () => ctx.name,
   /** The workflow's database, on a deployable with several. */
   database?: string,
+  /** The system's tenancy, which decides the body's cross-org emits. */
+  tenancy?: Pick<SystemIR, "tenancy">,
 ): string[] {
+  // The body's emits that raise their event across orgs (`crossOrgEmits`).
+  const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
   const out: string[] = [];
   // A durably delivered event is claimed in the consumer inbox in the same
   // transaction as the body's effects (`src/ir/plan/consumer-inbox.ts`): the
@@ -3322,6 +3333,10 @@ function emitHandlerFn(
       sendsOfBody,
       false,
       historyContextOf,
+      new Map(),
+      undefined,
+      true,
+      bodyCrossOrg,
     ),
     bi,
   );
@@ -3351,7 +3366,7 @@ function emitHandlerFn(
     out.push(
       `  workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, db)) ?? workflowEvents));`,
     );
-  if (hasEmit) out.push(dispatchWorkflowEvents("  ", crossOrgEmits(ctx, statements).size > 0));
+  if (hasEmit) out.push(dispatchWorkflowEvents("  ", bodyCrossOrg.size > 0));
   out.push(`}`);
   return out;
 }
@@ -3402,7 +3417,11 @@ function emitEventSourcedHandlerFn(
   historyContextOf: HistoryContextOf = () => ctx.name,
   /** The workflow's database, on a deployable with several. */
   database?: string,
+  /** The system's tenancy, which decides the body's cross-org emits. */
+  tenancy?: Pick<SystemIR, "tenancy">,
 ): string[] {
+  // The body's emits that raise their event across orgs (`crossOrgEmits`).
+  const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
   const out: string[] = [];
   const helpers = esHelperNames(wf);
   // A body's sends join the reaction's transaction: its own `db` / `events`.
@@ -3506,6 +3525,10 @@ function emitEventSourcedHandlerFn(
       sendsOfBody,
       false,
       historyContextOf,
+      new Map(),
+      undefined,
+      true,
+      bodyCrossOrg,
     ),
     bi,
   );
@@ -3536,7 +3559,7 @@ function emitEventSourcedHandlerFn(
   out.push(
     `  workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, db)) ?? workflowEvents));`,
   );
-  out.push(dispatchWorkflowEvents("  ", crossOrgEmits(ctx, statements).size > 0));
+  out.push(dispatchWorkflowEvents("  ", bodyCrossOrg.size > 0));
   out.push(`}`);
   return out;
 }
@@ -3796,6 +3819,9 @@ function auditAfterSaveLines(
 /** The loop that dispatches a body's collected events once it has succeeded.
  *  A body that raises an event across orgs (`crossOrgEmits`) dispatches each
  *  event in the frame it was raised in: the `with` block has closed by now. */
+/** No emit crosses orgs. */
+export const NO_CROSS_ORG: ReadonlySet<WorkflowStmtIR> = new Set();
+
 export function dispatchWorkflowEvents(indent: string, crossOrg: boolean): string {
   return crossOrg
     ? `${indent}for (const ev of workflowEvents) await ${ref(tsNamed(authModule("middleware"), "runAsRaised"))}(ev, () => events.dispatch(ev));`
@@ -3847,6 +3873,8 @@ export function honoWorkflowStmtTarget(
    *  principal module is not emitted there, so a query-time projection reader
    *  is handed no principal. */
   principal = true,
+  /** The body's emits that raise their event across orgs (`crossOrgEmits`). */
+  crossOrg: ReadonlySet<WorkflowStmtIR> = NO_CROSS_ORG,
 ): LiveWorkflowStmtTarget {
   // Read-port wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
@@ -3857,8 +3885,6 @@ export function honoWorkflowStmtTarget(
   const readPortArgs = readPortResolver(ctx);
   const renderArg = (e: ExprIR): string =>
     renderExprWithParams(e, paramExprs, thisName, readPortArgs);
-  // The emits that raise their event across orgs (`crossOrgEmits`).
-  const crossOrg = contextCrossOrgEmits(ctx);
   // A gate refuses with 403: `this` is the aggregate the call changes, and a
   // parameter is the argument the call passes for it.  On a merge patch, a
   // mask write gate runs only when the request carries the masked key:
