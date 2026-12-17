@@ -1093,6 +1093,15 @@ tenant-scope.ddd d/core-api/routes.ts repository billing/invoice.repository
 tenant-scope.ddd d/core-api/routes.ts repository billing/org.repository
 tenant-scope.ddd d/core-api/routes.ts repository billing/plan.repository
 tenant-scope.ddd d/core-api/routes.ts repository billing/reminder.repository
+tenant-with.ddd d/core-api/invoice.routes.ts repository billing/invoice.repository
+tenant-with.ddd d/core-api/org.routes.ts repository billing/org.repository
+tenant-with.ddd d/core-api/plan.routes.ts repository billing/plan.repository
+tenant-with.ddd d/core-api/reminder.routes.ts repository billing/reminder.repository
+tenant-with.ddd d/core-api/routes.ts host-schema host/schema
+tenant-with.ddd d/core-api/routes.ts repository billing/invoice.repository
+tenant-with.ddd d/core-api/routes.ts repository billing/org.repository
+tenant-with.ddd d/core-api/routes.ts repository billing/plan.repository
+tenant-with.ddd d/core-api/routes.ts repository billing/reminder.repository
 test-assertions.ddd d/selling-api/customer.routes.ts repository selling/customer.repository
 test-assertions.ddd d/selling-api/order.routes.ts repository selling/order.repository
 test-assertions.ddd d/selling-api/routes.ts host-schema host/schema
