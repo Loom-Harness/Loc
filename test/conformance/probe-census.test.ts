@@ -82,13 +82,12 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  are audit-entry-store's by-id read, and two change-audited's (the by-id read and its `read AuditEntry` gate): the built-in
  *  `AuditEntry` store has no create route, so the planner has no row to seed;
  *  audit-entry-store's ladder carries the gate on a missing id instead, and
- *  change-audited's `test e2e` reads the rows its observers append.  Thirty-four
+ *  change-audited's `test e2e` reads the rows its observers append.  One hundred and fifty-six
  *  are the two `tenant: header` / `tenant: path` fixtures' (tenant-source,
- *  tenant-source-path): their probe principals carry a tenant claim, but the
- *  deployable names its org by header or path and has no home org, so the planner
- *  has no way to enter the org a probe needs until the probes read each
- *  deployable's source from the contract. */
-const NOT_PROBED_CEILING = 169;
+ *  tenant-source-path): the deployable names its org per request and the caller
+ *  has no home org, so every family but sign-in needs an org the gate cannot yet
+ *  enter by membership; each is reported with that reason. */
+const NOT_PROBED_CEILING = 291;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
