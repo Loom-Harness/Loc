@@ -1,8 +1,8 @@
 
 system PS {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain D {
+    tenancy using Org
     context Orgs {
       aggregate Org has crudish { name: string  derived display: string = name }
       policy { write Org requires currentUser.isSystem }

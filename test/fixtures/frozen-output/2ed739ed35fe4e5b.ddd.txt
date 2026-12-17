@@ -22,9 +22,8 @@ system TenantHierarchy {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Books has scaffoldHandlers {
       // The own-org floor (no rule) — a parent org never sees a child's rows.
       aggregate Account is tenantOwned has crudish {
@@ -95,6 +94,7 @@ system TenantHierarchy {
     serves: BooksApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }
 // loom-test-source: test/fixtures/corpus/tenancy-hierarchy.ddd

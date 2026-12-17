@@ -10,7 +10,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
-import { callParameters, pageCallsOf } from "../../plan/page-calls.js";
+import { callParameters, pageCallsOf, pageLinksOf } from "../../plan/page-calls.js";
 import type { SystemIR } from "../../types/loom-ir.js";
 import { apisServedBy } from "../../util/routed-handler.js";
 import { walkStmtsDeep } from "../../util/walk.js";
@@ -68,6 +68,19 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
             source: `${ui.name}/${c.site}`,
           });
         }
+        continue;
+      }
+      if (op.kind === "route" && (!c.linkOperand || op.method !== "GET")) {
+        once({
+          severity: "error",
+          code: "loom.api-call-argument",
+          message: diagMessage("loom.api-call-argument#route", {
+            site: c.site,
+            api: c.api,
+            operation: c.operation,
+          }),
+          source: `${ui.name}/${c.site}`,
+        });
         continue;
       }
       const spec = callParameters(op, sys);
@@ -144,6 +157,21 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
           });
         }
       }
+    }
+    for (const l of pageLinksOf(ui, sys)) {
+      if (
+        l.href.kind === "call" &&
+        l.href.callKind === "page-api-op" &&
+        l.href.pageApiOp.kind === "route"
+      ) {
+        continue;
+      }
+      once({
+        severity: "error",
+        code: "loom.api-call-argument",
+        message: diagMessage("loom.api-call-argument#href", { site: l.site }),
+        source: `${ui.name}/${l.site}`,
+      });
     }
     // Reach: the apis the ui's backend serves.
     const reachable = calls.filter((c) => c.resolved);

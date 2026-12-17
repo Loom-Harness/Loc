@@ -55,9 +55,8 @@ system PolicyDocument {
   roles { admin }
   user { id: guid  role: string  tenantId: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Main has scaffoldHandlers {
       // The tenant floor on a document-shaped aggregate.
       aggregate Thing is tenantOwned has crudish {
@@ -109,6 +108,7 @@ system PolicyDocument {
     serves: MainApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   // The compile tier proves the in-app predicate RENDERS and BUILDS on the four

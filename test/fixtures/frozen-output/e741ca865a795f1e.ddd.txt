@@ -38,9 +38,8 @@
 system InheritanceReadRestrictions {
   user { id: guid  tenantId: string }
 
-  tenancy by user.tenantId of Organization
-
   subdomain Fleet {
+    tenancy using Organization
     context Fleet has scaffoldHandlers, scaffoldGet(of: ByPlate), scaffoldGet(of: ByName) {
       // ── TPH: one shared `vehicles` table, discriminated by `kind` ────────
       abstract aggregate Vehicle is tenantOwned {
@@ -135,6 +134,7 @@ system InheritanceReadRestrictions {
     serves: FleetApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "TPH: a subtype's restrictions narrow only its own kind" against d {

@@ -2,9 +2,8 @@ system PD {
   roles { admin }
   user { id: guid  role: string  tenantId: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Main has scaffoldHandlers {
       aggregate Thing is tenantOwned has crudish {
         label: string
@@ -43,5 +42,6 @@ system PD {
     serves: MainApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }

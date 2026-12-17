@@ -4189,8 +4189,8 @@ system S {
   "loom.removed-tenancy-by": `
 system S {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain M { context C { aggregate Org { name: string } } }
+    tenancy using Org
 }`,
   "loom.removed-union-bar":
     "system S { subdomain M { context C {\n" +
@@ -5154,6 +5154,26 @@ system S {
   storage pg { type: postgres }
   resource st { for: Vehicles, kind: state, use: pg }
   deployable d { platform: node contexts: [Vehicles] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
+}`,
+
+  // A gate on shared (`crossTenant`) data reading the caller's role in an org.
+  "loom.tenancy-orgless-gate": `
+system S {
+  roles { admin }
+  user { id: guid  tenantId: string  role: string }
+  subdomain D { context C has scaffoldHandlers {
+    tenancy using Org
+    aggregate Org has crudish { name: string }
+    aggregate Plan crossTenant has crudish { code: string }
+    policy {
+      write Plan requires currentUser.role == admin
+      write Org requires currentUser.isSystem
+    }
+  } }
+  api Api has scaffoldApi(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
   // Shared (`crossTenant`) data holding an id of tenant data: every org would

@@ -1,0 +1,60 @@
+// Gates on org-less data (docs/tenancy.md → "An event's org and shared data").
+//
+// `Plan` is shared (`crossTenant`) data: no org frames a request on it, so its
+// write gate reads the token's permissions, never the caller's role in an org
+// (`loom.tenancy-orgless-gate`).  A holder of `manage` in any org changes it; a
+// caller without the permission is refused whatever their role.  The
+// deployable platform is substituted per leg.
+system OrglessGate {
+  roles { admin }
+  user { id: string  tenantId: string  role: string  permissions: string[] }
+
+  subdomain Ops {
+    tenancy using Org
+    permissions { manage }
+    context Catalog has scaffoldHandlers {
+      aggregate Org has crudish {
+        name: string
+      }
+      aggregate Plan crossTenant has crudish {
+        code: string
+      }
+      policy {
+        write Plan requires currentUser.permissions.contains(permissions.manage)
+        // Who may found a tenant: the registry's create is the root-org create.
+        write Org requires currentUser.role == admin
+      }
+    }
+  }
+  api CoreApi has scaffoldApi(of: Ops)
+  storage primary { type: postgres }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Catalog]
+    dataSources: [catalogState]
+    serves: CoreApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a gate on shared data reads permissions, not the role in an org" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk", permissions: ["ops.manage"] }
+    let basic = api.plans.create({ code: "basic" })
+
+    // An admin in their own org, without the permission: refused.
+    as { id: "bob", tenantId: "globex", role: "admin", permissions: [] }
+    expect(api.plans.create({ code: "pro" })).toThrow(403)
+    expect(api.plans.update(basic, { code: "hijack" })).toThrow(403)
+    expect(api.plans.destroy(basic)).toThrow(403)
+    expect(api.plans.getById(basic).code).toBe("basic")
+
+    // A holder of `manage` in another org: admitted.
+    as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["ops.manage"] }
+    api.plans.update(basic, { code: "basic-2" })
+    expect(api.plans.all().total).toBe(1)
+    api.plans.destroy(basic)
+    expect(api.plans.getById(basic)).toThrow(404)
+  }
+}

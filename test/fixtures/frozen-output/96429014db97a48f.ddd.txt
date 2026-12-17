@@ -1,8 +1,8 @@
 
 system Fleet {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain D {
+    tenancy using Org
     context Fleet has scaffoldHandlers {
       
       abstract aggregate Asset { label: string }
@@ -25,6 +25,7 @@ system Fleet {
     platform: elixir
     design: coreComponents
     auth: required
+    tenant: user.tenantId
     contexts: [Fleet, Registry]
     dataSources: [st, rt]
     serves: A

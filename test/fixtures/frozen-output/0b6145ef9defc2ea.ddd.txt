@@ -21,9 +21,8 @@ system PrincipalCopy {
   roles { admin clerk }
   user { id: string  tenantId: string  role: string  permissions: string[]  email: string?  nickname: string? }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     permissions { file }
     sensitivity { pii }
     context Notes has scaffoldHandlers {
@@ -71,6 +70,7 @@ system PrincipalCopy {
     serves: NotesApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "the audit actor is the fixed copy of the caller" against d {

@@ -2,8 +2,8 @@
 system Cached {
   roles { manager admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Catalog has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Item is tenantOwned has crudish {
@@ -25,5 +25,6 @@ system Cached {
     serves: CatalogApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }
