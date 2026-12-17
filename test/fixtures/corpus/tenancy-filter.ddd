@@ -4,8 +4,8 @@
 system Tenancy {
   user { id: guid  tenantId: string }
   subdomain Core {
-    context Ledger with scaffoldHandlers {
-      aggregate Account with crudish {
+    context Ledger has scaffoldHandlers {
+      aggregate Account has crudish {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
@@ -17,7 +17,7 @@ system Tenancy {
       }
     }
   }
-  api LedgerApi with scaffoldApi(of: Core) {
+  api LedgerApi has scaffoldApi(of: Core) {
     route GET "/accounts/by_min_balance/{min}" -> Ledger.ListAccountsByMinBalance
   }
   storage primary { type: postgres }

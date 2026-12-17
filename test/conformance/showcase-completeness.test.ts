@@ -79,6 +79,15 @@ const ALLOWLIST = new Set<string>([
   // and `frontend-showcase-render.test.ts` renders this fixture through all of
   // them.  Covered by `test/language/validation/frame.test.ts` and the
   // `frame-ui` behavioral fixture.
+  // `implements <Cap>` is a removed spelling of `is <Cap>`, refused by
+  // `loom.removed-implements`; a macro-applied capability carries no source text.
+  "ImplementsDecl",
+  // A binding's per-aggregate `shape: { … }` / `inheritanceUsing: { … }` map
+  // entries move a table layout, which no conformance probe observes.  Covered by
+  // `test/language/validation/resource-layout.test.ts` and the persistence
+  // corpus fixtures.
+  "ShapeEntry",
+  "LayoutEntry",
   "FrameClause",
   "SubframeClause",
   // A workflow `send` (D-WORKFLOW-STEPS) is exercised on every backend by the

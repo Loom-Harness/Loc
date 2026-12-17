@@ -10,8 +10,8 @@
 //                            command route, and answers 204
 system WorkflowSendStart {
   subdomain Bank {
-    context Ledger with scaffoldHandlers {
-      aggregate Account with crudish {
+    context Ledger has scaffoldHandlers {
+      aggregate Account has crudish {
         name: string
         bal: int
         operation credit(n: int) {
@@ -69,7 +69,7 @@ system WorkflowSendStart {
     }
   }
 
-  api BankApi with scaffoldApi(of: Bank) {
+  api BankApi has scaffoldApi(of: Bank) {
     route POST "/tabs" send Ledger.OpenTab
     route POST "/holds/{acct}" send Ledger.StartHold
   }

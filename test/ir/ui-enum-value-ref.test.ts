@@ -22,15 +22,15 @@ import { buildLoomModel } from "../_helpers/index.js";
 const SOURCE = (pageDecls: string): string => `
 system EnumRef {
   subdomain Ops {
-    context Ops with scaffoldHandlers {
+    context Ops has scaffoldHandlers {
       enum Visibility { Public, Private }
-      aggregate Doc with crudish {
+      aggregate Doc has crudish {
         title: string
         vis: Visibility
       }
     }
   }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has scaffoldApi(of: Ops)
   ui Web {
     api ops: OpsApi
     page Board {

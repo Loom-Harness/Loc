@@ -13,7 +13,7 @@ import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS = ["node", "dotnet", "python", "java", "elixir"] as const;
-const GATE = 'currentUser.role == "agent"';
+const GATE = "currentUser.role == agent";
 
 const SRC = (
   platform: string,
@@ -26,11 +26,12 @@ const SRC = (
   } = {},
 ) => `
   system Shop {
+    roles { agent clerk }
     user { id: guid  role: string }
     subdomain Sales {
-      context Shop with scaffoldHandlers {
-        aggregate Order ${opts.audited ? "audited " : ""}with ${opts.orderWith ?? "crudish"} { code: string }
-        aggregate Note with crudish { text: string }
+      context Shop has scaffoldHandlers {
+        aggregate Order ${opts.audited ? "audited " : ""}${opts.orderWith ?? "has crudish"} { code: string }
+        aggregate Note has crudish { text: string }
         criterion ByCode(code: string) of Order = this.code == code
         ${opts.policy === false ? "" : `policy { read Order requires ${GATE} }`}
         queryHandler GetOrderByCode(code: string): Order {
@@ -43,7 +44,7 @@ const SRC = (
         ${opts.extra ?? ""}
       }
     }
-    api A with scaffoldApi(of: Sales) {
+    api A has scaffoldApi(of: Sales) {
       route GET "/orders/by_code" -> Shop.GetOrderByCode
       route GET "/notes/one" -> Shop.GetNote
     }
@@ -95,7 +96,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
           return xs.count
         }`;
     const { ctx } = await ctxIR(
-      SRC("node", { policy: false, extra: wf(' requires currentUser.role == "clerk"') }),
+      SRC("node", { policy: false, extra: wf(" requires currentUser.role == clerk") }),
     );
     const stmts = ctx.queryHandlers?.find((q) => q.name === "TrackCount")?.statements ?? [];
     expect(stmts[0]?.kind === "requires" && stmts[0].readGateOf).toBe("Track");
@@ -119,7 +120,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
           return xs.count
         }`;
     const { ctx } = await ctxIR(
-      SRC("node", { policy: false, extra: proj(' requires currentUser.role == "clerk"') }),
+      SRC("node", { policy: false, extra: proj(" requires currentUser.role == clerk") }),
     );
     const stmts = ctx.queryHandlers?.find((q) => q.name === "BoardCount")?.statements ?? [];
     expect(stmts[0]?.kind === "requires" && stmts[0].readGateOf).toBe("Board");
@@ -133,7 +134,9 @@ describe("handler read gates — IR (phase ⑥)", () => {
     const { ctx } = await ctxIR(SRC("node"));
     const first = ctx.queryHandlers?.find((q) => q.name === "GetOrderByCode")?.statements[0];
     expect(first?.kind).toBe("requires");
-    expect(first?.kind === "requires" && first.source).toBe(`read Order requires ${GATE}`);
+    expect(first?.kind === "requires" && first.source).toBe(
+      'read Order requires currentUser.role == "agent"',
+    );
   });
 
   it("leaves a handler over an ungated aggregate alone (negative)", async () => {
@@ -167,7 +170,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
     // leading `requires` is what enforces `policy read` for it.
     const { ctx } = await ctxIR(
       SRC("node", {
-        orderWith: "crudish, softDeletable",
+        orderWith: "is softDeletable has crudish",
         body: "if let x = Order.find(ByCode(code)) ignoring softDeletable { return x } else { notFound }",
       }),
     );
@@ -179,7 +182,9 @@ describe("handler read gates — IR (phase ⑥)", () => {
     ).toBeTruthy();
     const first = h?.statements[0];
     expect(first?.kind).toBe("requires");
-    expect(first?.kind === "requires" && first.source).toBe(`read Order requires ${GATE}`);
+    expect(first?.kind === "requires" && first.source).toBe(
+      'read Order requires currentUser.role == "agent"',
+    );
   });
 
   it("gates a commandHandler that reads", async () => {

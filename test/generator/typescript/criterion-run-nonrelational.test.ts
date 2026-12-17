@@ -20,12 +20,12 @@ const src = (platform: string) => `
 system Shelf {
   capability hideable { hidden: bool  filter this.hidden == false }
   subdomain S {
-    context Store with scaffoldHandlers {
-      aggregate Doc shape: document with crudish, hideable {
+    context Store has scaffoldHandlers {
+      aggregate Doc is hideable has crudish {
         label: string
         rank: int
       }
-      aggregate Emb shape: embedded with crudish {
+      aggregate Emb has crudish {
         label: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -51,7 +51,7 @@ system Shelf {
         return r
       }
     }
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       event Opened { entry: Entry id, label: string }
       aggregate Entry persistedAs: eventLog {
         label: string
@@ -65,7 +65,7 @@ system Shelf {
       }
     }
   }
-  api ShelfApi with scaffoldApi(of: S) {
+  api ShelfApi has scaffoldApi(of: S) {
     route GET "/docs/by-label" -> Store.ListDocs
     route GET "/docs/ranked" -> Store.RankedDocs
     route GET "/docs/all" -> Store.AllDocs
@@ -73,7 +73,7 @@ system Shelf {
     route GET "/entries/by-label" -> Ledger.ListEntries
   }
   storage pg { type: postgres }
-  resource st { for: Store, kind: state, use: pg }
+  resource st { for: Store, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }
   resource ev { for: Ledger, kind: eventLog, use: pg }
   deployable d { platform: ${platformSource(platform)} contexts: [Store, Ledger] dataSources: [st, ev] serves: ShelfApi port: 4000 }
 }

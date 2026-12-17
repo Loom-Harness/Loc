@@ -24,10 +24,10 @@
 // fix.
 system TransactionalWorkflowEventRollback {
   subdomain Bank {
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       event Debited { acct: Acct id, amount: int }
 
-      aggregate Acct with crudish {
+      aggregate Acct has crudish {
         name: string
         balance: int
 
@@ -67,7 +67,7 @@ system TransactionalWorkflowEventRollback {
     }
   }
 
-  api LedgerApi with scaffoldApi(of: Bank)
+  api LedgerApi has scaffoldApi(of: Bank)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
 

@@ -29,12 +29,12 @@ async function pageSource(framework: string): Promise<string> {
   const files = await generateSystemFiles(`
     system Demo {
       subdomain S {
-        context C with scaffoldHandlers {
+        context C has scaffoldHandlers {
           enum Status { draft, live }
           aggregate Item { name: string  status: Status }
         }
       }
-      api Api with scaffoldApi(of: S)
+      api Api has scaffoldApi(of: S)
       ui Web {
         framework: ${framework}
         api C: Api

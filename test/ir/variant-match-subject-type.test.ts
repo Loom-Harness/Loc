@@ -28,9 +28,9 @@ const source = (arms: string) => `
   error Failed { reason: string }
   error Unrelated { why: string }
   system Shop {
-    api SalesApi with scaffoldApi(of: Sales) { httpStatus Failed -> 422 }
+    api SalesApi has scaffoldApi(of: Sales) { httpStatus Failed -> 422 }
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Order {
           code: string
           operation placeOrder(): Order or Failed { return Failed { reason: code } }

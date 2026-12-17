@@ -11,8 +11,8 @@
 // that both touch the children still conflict (409) and persist neither change.
 system WorkflowTwoHandlesContainment {
   subdomain Shop {
-    context Carts with scaffoldHandlers {
-      aggregate Cart with crudish {
+    context Carts has scaffoldHandlers {
+      aggregate Cart has crudish {
         name: string
         contains lines: Line[]
         entity Line { sku: string  qty: int }
@@ -53,7 +53,7 @@ system WorkflowTwoHandlesContainment {
     }
   }
 
-  api CartsApi with scaffoldApi(of: Shop)
+  api CartsApi has scaffoldApi(of: Shop)
   storage pg { type: postgres }
   resource cartsState { for: Carts, kind: state, use: pg }
 

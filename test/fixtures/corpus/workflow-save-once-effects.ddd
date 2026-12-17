@@ -10,10 +10,10 @@
 // provenanced field holds the last value written.
 system WorkflowSaveOnceEffects {
   subdomain Shop {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       event Bumped { counter: Counter id, n: int }
 
-      aggregate Counter audited with crudish {
+      aggregate Counter audited has crudish {
         label: string
         n: int
         total: int provenanced
@@ -31,7 +31,7 @@ system WorkflowSaveOnceEffects {
         }
       }
 
-      aggregate Tally with crudish {
+      aggregate Tally has crudish {
         counter: Counter id
         n: int
       }
@@ -64,7 +64,7 @@ system WorkflowSaveOnceEffects {
     }
   }
 
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable d {

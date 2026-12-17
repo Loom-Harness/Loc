@@ -13,7 +13,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const WITH_TIMERS = `
 system Reaping {
   subdomain Ops {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Sweep { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
@@ -29,7 +29,7 @@ system Reaping {
   }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api A with scaffoldApi(of: Ops)
+  api A has scaffoldApi(of: Ops)
   deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
   timerSource sweep   { for: SweepTick, cron: "*/5 * * * *" }
   timerSource healthz { for: HealthTick, every: 15s }
@@ -38,10 +38,10 @@ system Reaping {
 
 const NO_TIMERS = `
 system Plain {
-  subdomain Ops { context Orders with scaffoldHandlers { aggregate Order { status: string } } }
+  subdomain Ops { context Orders has scaffoldHandlers { aggregate Order { status: string } } }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api A with scaffoldApi(of: Ops)
+  api A has scaffoldApi(of: Ops)
   deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
 }
 `;
@@ -140,11 +140,11 @@ describe("timerSource → Hono durable scheduler", () => {
     const src = `
 system T {
   subdomain Up { context Clock {
-    aggregate Run with crudish { label: string }
+    aggregate Run has crudish { label: string }
     published event Tick { run: Run id, at: datetime }
     channel Ticks { carries: Tick } } }
   subdomain Down { context Billing {
-    aggregate Cut with crudish { at: datetime }
+    aggregate Cut has crudish { at: datetime }
     workflow OnTick { run: Clock.Run id  create(t: Clock.Tick) by t.run { let c = Cut.create(at: t.at) } } } }
   storage pg { type: postgres }
   storage bus { type: redis }

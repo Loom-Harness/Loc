@@ -19,12 +19,12 @@ const sys = (body: string) => `
 system S {
   subdomain D { context Shop {
     error NotFound { resource: string }
-    aggregate Order with crudish {
+    aggregate Order has crudish {
       code: string
       operation touch() { code := code }
       operation locate(): Order or NotFound { return NotFound { resource: "Order" } }
     }
-    aggregate Note with crudish { text: string }
+    aggregate Note has crudish { text: string }
 ${body}
   } }
 }`;

@@ -19,14 +19,14 @@
 system VueStoreShowcase {
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
       }
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
 
   ui WebApp {
     framework: vue

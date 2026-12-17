@@ -1,7 +1,7 @@
 system Storefront {
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       enum Status { active inactive archived }
       valueObject Cost { amount: int  currency: string }
       valueObject LineItem { sku: string  qty: int }
@@ -13,11 +13,11 @@ system Storefront {
         create(label: string) { let c = Category.create(name: label) }
       }
       error OutOfStock { detail: string }
-      // `with crudish` gives Product the create NewProduct's
+      // `has crudish` gives Product the create NewProduct's
       // CreateForm submits (a CreateForm over an aggregate with no
       // create is refused, `loom.create-form-no-create`) and the
       // canonical destroy ProductAdmin's DestroyForm submits.
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         name: string  price: int  inStock: bool  status: Status  note: string?  cost: Cost
         // The `money` PRIMITIVE (M-T1.21).  Until this landed, the
         // whole class was unwitnessed here: `price` is an `int` and

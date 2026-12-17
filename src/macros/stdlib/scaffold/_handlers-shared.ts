@@ -18,6 +18,7 @@
 
 import { AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { isEventSourcedAst } from "../../../language/event-stream-ast.js";
 import type {
   Aggregate,
@@ -118,7 +119,7 @@ export type HandlerTarget =
  * exact source the repository's delete verb is gated on (`agg.canonicalDestroy`
  * → `delete`/`DeleteAsync`/… emission), so scaffolding a destroy handler only
  * when one is present keeps the handler body's `<Repo>.remove(o)` call bound to
- * a delete verb the repo actually emits.  `with crudish` supplies one; an
+ * a delete verb the repo actually emits.  `has crudish` supplies one; an
  * explicit unnamed `destroy { }` does too. */
 function canonicalDestroyOf(agg: Aggregate): Destroy | undefined {
   return (agg.members ?? []).filter(isDestroy).find((d) => d.name == null);
@@ -323,7 +324,7 @@ export function listReadTargets(
   return partitionAggregates(ctx).served.filter(
     ({ agg }) =>
       agg.persistedAs !== "eventLog" &&
-      (agg.shape ?? "relational") === "relational" &&
+      (declaredShapeOf(agg) ?? "relational") === "relational" &&
       !agg.superType &&
       !agg.isAbstract,
   );

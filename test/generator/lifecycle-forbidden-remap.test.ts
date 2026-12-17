@@ -39,7 +39,7 @@ system Gated {
   user { id: string  permissions: string[] }
   subdomain Sales {
     permissions { manage }
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Order {
         quantity: int
 
@@ -53,7 +53,7 @@ system Gated {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) ${apiBody}
+  api SalesApi has scaffoldApi(of: Sales) ${apiBody}
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {

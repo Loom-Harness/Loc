@@ -17,12 +17,12 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helper
 const SOURCE = `
   error Failed { reason: string }
   system Demo {
-    subdomain S { context C with scaffoldHandlers {
+    subdomain S { context C has scaffoldHandlers {
       aggregate Order { code: string
         operation confirm(): Order or Failed { return Failed { reason: code } }
       }
     } }
-    api CApi with scaffoldApi(of: S)
+    api CApi has scaffoldApi(of: S)
     ui Web {
       api C: CApi
       page Detail {
@@ -85,12 +85,12 @@ describe("HEEx `match await` (Stage 2) — server-side variant-match", () => {
       error Failed { reason: string }
       error Declined { code: int }
       system Demo {
-        subdomain S { context C with scaffoldHandlers {
+        subdomain S { context C has scaffoldHandlers {
           aggregate Order { code: string
             operation confirm(): Order or Failed or Declined { return Failed { reason: code } }
           }
         } }
-        api CApi with scaffoldApi(of: S)
+        api CApi has scaffoldApi(of: S)
         ui Web {
           api C: CApi
           page Detail {
@@ -139,12 +139,12 @@ describe("HEEx `match await` — subject shapes", () => {
       `
       error Failed { reason: string }
       system Demo {
-        subdomain S { context C with scaffoldHandlers {
+        subdomain S { context C has scaffoldHandlers {
           aggregate Order { code: string
             operation confirm(): Order or Failed { return Failed { reason: code } }
           }
         } }
-        api CApi with scaffoldApi(of: S)
+        api CApi has scaffoldApi(of: S)
         ui Web {
           api C: CApi
           page Detail {
@@ -220,14 +220,14 @@ describe("HEEx `match await` — subject shapes", () => {
   it("a PAYLOAD success arm matches the tagged `{:ok, …}` result, not an error tuple", async () => {
     const files = await generateSystemFiles(`
       system Demo {
-        subdomain S { context C with scaffoldHandlers {
+        subdomain S { context C has scaffoldHandlers {
           error Failed { reason: string }
           payload Ok { code: string }
           aggregate Order { code: string
             operation go(): Ok or Failed { return Ok { code: code } }
           }
         } }
-        api CApi with scaffoldApi(of: S)
+        api CApi has scaffoldApi(of: S)
         ui Web {
           api C: CApi
           page Detail {

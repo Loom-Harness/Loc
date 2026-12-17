@@ -11,12 +11,13 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 const system = (policy: string) => `
 system S {
+  roles { manager }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
     context C {
-      aggregate Org with crudish { name: string  implements tenantRegistry }
-      aggregate Doc with tenantOwned, shareable, crudish { title: string }
+      aggregate Org is tenantRegistry has crudish { name: string }
+      aggregate Doc is tenantOwned has shareable, crudish { title: string }
       ${policy}
     }
   }
@@ -53,7 +54,7 @@ describe("allow share on X", () => {
   });
 
   it("gates create and revoke on the rule's caller condition", async () => {
-    const s = await share(`policy { allow share on Doc when currentUser.role == "manager" }`);
+    const s = await share(`policy { allow share on Doc when currentUser.role == manager }`);
     for (const op of ["create", "revoke"] as const) {
       const g = gate(s, op);
       expect(g?.kind === "binary" && g.op).toBe("==");
@@ -68,8 +69,8 @@ describe("allow share on X", () => {
   it("requires write access to the row in the sharer's org, as one synthesized read per gate", async () => {
     const m = await buildLoomModel(
       system(`policy {
-        allow share on Doc when currentUser.role == "manager"
-        allow write own on Doc when currentUser.role == "manager"
+        allow share on Doc when currentUser.role == manager
+        allow write own on Doc when currentUser.role == manager
       }`).replace("tenantOwned, shareable", "tenantOwned, auditable, shareable"),
     );
     const ctx = m.systems[0]!.subdomains[0]!.contexts[0]!;

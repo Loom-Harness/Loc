@@ -8,13 +8,13 @@
 // equality or under a non-absence-safe comparison.
 system ValueObjectEquality {
   subdomain People {
-    context People with scaffoldHandlers {
+    context People has scaffoldHandlers {
       valueObject Address {
         street: string
         zip: int
       }
 
-      aggregate Person with crudish {
+      aggregate Person has crudish {
         home: Address?
         work: Address
         sameAsGiven: bool
@@ -29,7 +29,7 @@ system ValueObjectEquality {
     }
   }
 
-  api PeopleApi with scaffoldApi(of: People)
+  api PeopleApi has scaffoldApi(of: People)
   storage primary { type: postgres }
   resource peopleState { for: People, kind: state, use: primary }
   deployable d {

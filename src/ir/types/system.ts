@@ -17,6 +17,9 @@ export interface SystemIR {
    *  JWT tokens into; `currentUser` references in expression bodies
    *  resolve members against this shape. */
   user?: UserIR;
+  /** The system's role catalogue (`roles { … }`): the roles a principal's
+   *  `role` claim may hold.  Absent when the system declares none. */
+  roles?: RoleDeclIR[];
   /** Optional system-wide OIDC auth config.  Populated when the source
    *  declares an `auth { ... }` block at system scope.  Requires a
    *  `user { ... }` block (validator enforces).  Drives the generated
@@ -229,6 +232,14 @@ export interface ThemeIR {
  *  ordinary TypeIR — primitives, `X id`, enums, value-objects,
  *  optional `T?` — and contributes to the emitted User type plus
  *  the `currentUser` magic identifier's member-access surface. */
+/** One role of the system's `roles { }` catalogue. */
+export interface RoleDeclIR {
+  /** The bare name (`clerk`) — also the runtime string of the `role` claim. */
+  name: string;
+  /** Runtime strings of the permissions the role carries (`grants [ … ]`). */
+  grants: string[];
+}
+
 export interface UserIR {
   fields: FieldIR[];
   /** The tenancy registry (`tenancy by … of <Registry>`), when the system

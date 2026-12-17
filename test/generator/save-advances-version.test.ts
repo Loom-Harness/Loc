@@ -16,15 +16,15 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string, shape = "") => `
 system O {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       error Nope { why: string }
-      aggregate Req ${shape}with versioned, crudish { note: string  operation touch(n: string) { note := n } }
+      aggregate Req is versioned, has crudish { note: string  operation touch(n: string) { note := n } }
       commandHandler Touch(rid: Req id, n: string): Req or Nope { let a = Req.get(rid)  a.touch(n)  return a }
     }
   }
-  api A with scaffoldApi(of: S) { route POST "/touch/{rid}" -> C.Touch }
+  api A has scaffoldApi(of: S) { route POST "/touch/{rid}" -> C.Touch }
   storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
+  resource st { for: C, kind: state, use: pg${shape ? `, shape: { Req: ${shape} }` : ""} }
   deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 }
 }
 `;
@@ -64,11 +64,11 @@ describe("node: save() advances the instance's version", () => {
 
   for (const [label, platform, shape] of [
     ["drizzle relational", "node", ""],
-    ["drizzle embedded", "node", "shape: embedded "],
-    ["drizzle document", "node", "shape: document "],
+    ["drizzle embedded", "node", "embedded"],
+    ["drizzle document", "node", "document"],
     ["mikroorm relational", "node { persistence: mikroorm }", ""],
-    ["mikroorm embedded", "node { persistence: mikroorm }", "shape: embedded "],
-    ["mikroorm document", "node { persistence: mikroorm }", "shape: document "],
+    ["mikroorm embedded", "node { persistence: mikroorm }", "embedded"],
+    ["mikroorm document", "node { persistence: mikroorm }", "document"],
   ] as const) {
     it(label, async () => {
       expectTsAdvances(tsSave(await fileOf(platform, shape, "/req.repository.ts")));
@@ -79,8 +79,8 @@ describe("node: save() advances the instance's version", () => {
 describe("python: save() advances the instance's version", () => {
   for (const [label, shape] of [
     ["relational", ""],
-    ["embedded", "shape: embedded "],
-    ["document", "shape: document "],
+    ["embedded", "embedded"],
+    ["document", "document"],
   ] as const) {
     it(label, async () => {
       const repo = await fileOf("python", shape, "app/db/repositories/req_repository.py");

@@ -22,17 +22,17 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 // now()-only stamps (no principal) — no auth needed.
 const SRC = `system AcmeStamp {
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       stamp onCreate { createdAt := now() }
       stamp onUpdate { updatedAt := now() }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         createdAt: datetime
         updatedAt: datetime
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 {
@@ -49,15 +49,15 @@ const SRC = `system AcmeStamp {
 const PRINCIPAL_SRC = `system PrincipalStamp {
   user { id: guid  name: string }
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       stamp onCreate { createdBy := currentUser }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         createdBy: guid
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 {
@@ -78,7 +78,7 @@ const PRINCIPAL_SRC = `system PrincipalStamp {
 const CLAIM_SRC = `system TenantStamp {
   user { id: guid  tenantId: string }
   subdomain D {
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       stamp onCreate { tenantId := currentUser.tenantId }
       aggregate Account {
         tenantId: string internal
@@ -87,7 +87,7 @@ const CLAIM_SRC = `system TenantStamp {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Ledger, kind: state, use: primary }
   deployable api1 {
@@ -106,20 +106,20 @@ const CLAIM_SRC = `system TenantStamp {
 const MIXED_SRC = `system MixedStamp {
   user { id: string  role: string }
   subdomain D {
-    context Desk with scaffoldHandlers {
+    context Desk has scaffoldHandlers {
       stamp onCreate { ownerRole := currentUser.role }
-      aggregate Ticket with crudish {
+      aggregate Ticket has crudish {
         title: string
         ownerRole: string managed
       }
     }
-    context Journal with scaffoldHandlers {
-      aggregate Note with crudish, auditable {
+    context Journal has scaffoldHandlers {
+      aggregate Note is auditable has crudish {
         body: string
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource deskState { for: Desk, kind: state, use: primary }
   resource journalState { for: Journal, kind: state, use: primary }
@@ -259,7 +259,7 @@ describe("Hono (node) generator — lifecycle stamps", () => {
   it("gates a lifecycle stamp on an event-sourced aggregate fail-fast", async () => {
     const es = `system EsStamp {
       subdomain D {
-        context Shop with scaffoldHandlers {
+        context Shop has scaffoldHandlers {
           stamp onCreate { createdAt := now() }
           event OrderPlaced { code: string }
           aggregate Order persistedAs: eventLog {
@@ -274,7 +274,7 @@ describe("Hono (node) generator — lifecycle stamps", () => {
           }
         }
       }
-      api A with scaffoldApi(of: D)
+      api A has scaffoldApi(of: D)
       storage primary { type: postgres }
       resource el { for: Shop, kind: eventLog, use: primary }
       deployable api1 {

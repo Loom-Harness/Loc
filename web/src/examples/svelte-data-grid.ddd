@@ -16,7 +16,7 @@
 // `onSelectionChange` prop) that a bare grid leaves unemitted.
 system SGrid {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum Tier { Bronze, Silver, Gold }
 
       aggregate Customer {
@@ -32,7 +32,7 @@ system SGrid {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
 
   ui WebApp {
     framework: svelte

@@ -10,13 +10,14 @@ import { validate } from "../../src/api/index.js";
 
 // 0-based lines (the wire shape) — see the comments on each declaration.
 const SOURCE = `system Help {
+  roles { agent }
   user { sub: string, role: string }
   auth {
     oidc { issuer: env("OIDC_ISSUER"), clientId: env("OIDC_CLIENT_ID") }
     enforcement: denyByDefault
   }
   subdomain D {
-    context Desk with scaffoldHandlers {
+    context Desk has scaffoldHandlers {
       aggregate Ticket {
         title: string
         create(title: string) { requires currentUser.sub != "" }
@@ -31,7 +32,7 @@ const SOURCE = `system Help {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
   deployable d {
@@ -43,7 +44,7 @@ const SOURCE = `system Help {
     auth: required
   }
   ui Web {
-    page Secret { route: "/secret" requires currentUser.role == "agent" body: Heading { "secret" } }
+    page Secret { route: "/secret" requires currentUser.role == agent body: Heading { "secret" } }
   }
   deployable web { platform: web design: mantine targets: d ui: Web port: 3001 }
 }

@@ -9,12 +9,12 @@
 // never lands, and a stored child the body removes is deleted.
 system WorkflowSaveOnceRelations {
   subdomain Blog {
-    context Blog with scaffoldHandlers {
-      aggregate Tag with crudish {
+    context Blog has scaffoldHandlers {
+      aggregate Tag has crudish {
         name: string
       }
 
-      aggregate Post with crudish {
+      aggregate Post has crudish {
         title: string
         tags: Tag id[]
         contains notes: Note[]
@@ -49,7 +49,7 @@ system WorkflowSaveOnceRelations {
     }
   }
 
-  api BlogApi with scaffoldApi(of: Blog)
+  api BlogApi has scaffoldApi(of: Blog)
   storage pg { type: postgres }
   resource blogState { for: Blog, kind: state, use: pg }
   deployable d {

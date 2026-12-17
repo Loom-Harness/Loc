@@ -1,7 +1,7 @@
 system ApkSmoke {
-  api ShopApi with scaffoldApi(of: Cat)
-  subdomain Cat { context C with scaffoldHandlers {
-    aggregate Product with crudish {
+  api ShopApi has scaffoldApi(of: Cat)
+  subdomain Cat { context C has scaffoldHandlers {
+    aggregate Product has crudish {
       name: string
       price: int
       operation rename(newName: string) { name := newName }

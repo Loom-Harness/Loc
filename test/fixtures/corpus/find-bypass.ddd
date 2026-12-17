@@ -52,12 +52,12 @@ system FindBypass {
   tenancy by user.tenantId of Organization
 
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldGet(of: Scoped) {
+    context Orders has scaffoldHandlers, scaffoldGet(of: Scoped) {
       // RELATIONAL: the predicates are columns, so each backend pushes them
       // into the query it emits for the read.
       // `softDelete` owns the destroy, so `crudish` drops to `updateOnly`
       // and the create is author-declared.
-      aggregate Order with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Order is tenantOwned, softDeletable has crudish(updateOnly: true), softDelete {
         code: string
         total: money
         create(code: string, total: money) {
@@ -68,7 +68,7 @@ system FindBypass {
 
       // DOCUMENT: one jsonb blob, no queryable columns — every predicate is
       // evaluated in-app over the rehydrated aggregate.
-      aggregate Note shape: document with tenantOwned, crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Note is tenantOwned, softDeletable has crudish(updateOnly: true), softDelete {
         body: string
         create(body: string) {
           body := body
@@ -141,7 +141,7 @@ system FindBypass {
         }
       }
     }
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       // The tenant registry only has to exist for `tenancy … of Organization`;
       // it serves only its collection read.
       aggregate Organization {
@@ -150,7 +150,7 @@ system FindBypass {
     }
   }
 
-  api OrdersApi with scaffoldApi(of: Sales), scaffoldGetApi(of: Scoped) {
+  api OrdersApi has scaffoldApi(of: Sales), scaffoldGetApi(of: Scoped) {
     route GET "/orders/any_tenant" -> Orders.GetOrderByAnyTenant
     route GET "/orders/unfiltered" -> Orders.GetOrderByUnfiltered
     route GET "/orders/including_deleted" -> Orders.GetOrderIncludingDeleted
@@ -160,7 +160,7 @@ system FindBypass {
   }
 
   storage pg { type: postgres }
-  resource ordersState { for: Orders, kind: state, use: pg }
+  resource ordersState { for: Orders, kind: state, use: pg, shape: { Note: document } }
   resource accountsState { for: Accounts, kind: state, use: pg }
   deployable d {
     platform: __PLATFORM__

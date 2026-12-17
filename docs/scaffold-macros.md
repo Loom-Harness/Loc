@@ -1,6 +1,6 @@
 # Macros — `scaffold`, `crudish`, `softDelete`, `shareable`
 
-Macros are compile-time `with <name>(...)` clauses that splice
+Macros are compile-time `has <name>(...)` header items that splice
 declarations into the host AST before lowering.  They expand to
 ordinary DSL constructs you could have written by hand — every macro
 documents its **source-equivalent**.
@@ -17,20 +17,19 @@ The stdlib ships three families:
   the [capability surface](capabilities.md).  (Audit is no longer a
   macro — it ships as the builtin `capability auditable`; see below.)
 
-Macros are applied with `with <macro>(<args>)` on the host
+Macros are applied with `has <macro>(<args>)` on the host
 declaration:
 
 ```ddd
-aggregate Order with crudish {
+aggregate Order is auditable has crudish {   // `is`: builtin capability; `has`: macro
   subject: string
-  implements auditable               // builtin capability, not a macro
 }
 
-context Sales with softDeleteByDefault {
+context Sales has softDeleteByDefault {
   aggregate Order { subject: string }
 }
 
-ui WebApp with scaffold(subdomains: [Sales]) { }
+ui WebApp has scaffold(subdomains: [Sales]) { }
 ```
 
 The full grammar of `with` is in [`language.md`](language.md).
@@ -64,18 +63,17 @@ Every choice below is derived from the aggregate and its repository — nothing
 is configured, and `unfold` shows the result as ordinary page source.
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is auditable {
   number: string
   subject: string
   status: TicketStatus = Open
   customer: Customer id
-  implements auditable
   derived display: string = number + " " + subject
   derived isOpen: bool = status != Resolved && status != Closed
-  operation assign(agent: Agent id) when isOpen { requires currentUser.role == "agent" … }
-  operation close() when isOpen { requires currentUser.role == "agent" || currentUser.customerId == customer … }
+  operation assign(agent: Agent id) when isOpen { requires currentUser.role == agent … }
+  operation close() when isOpen { requires currentUser.role == agent || currentUser.customerId == customer … }
 }
-policy { read Ticket requires currentUser.role == "agent" }
+policy { read Ticket requires currentUser.role == agent }
 ```
 
 - **List columns.** The row's label — `derived display: string`, the name
@@ -120,7 +118,7 @@ policy { read Ticket requires currentUser.role == "agent" }
 ### `scaffoldDashboard` — KPIs computed by the database
 
 ```ddd
-context Orders with scaffoldDashboard {
+context Orders has scaffoldDashboard {
   aggregate Order { code: string  total: money  lineCount: int  … }
 }
 ```
@@ -189,9 +187,8 @@ Notes:
   is still writable **by hand**, on every backend. Both halves
   read the same predicate in `_dashboard-shared.ts` (`hasDashboardTable`, which
   folds in `fieldsAreColumns`), so a tile can't survive a projection the macro
-  skipped. (Header-visible only — a dataSource binding can override `shape:` at
-  the system level, which the macro can't see; that case is caught by the IR
-  gate.)
+  skipped. (The macro reads the binding's `shape:` map across the project's import
+  closure, the same way the IR does.)
 - Additive: a system that doesn't opt in keeps its welcome page unchanged.
 
 ### `scaffoldPaged` / `scaffoldPagedApi` — a named read on the wire
@@ -208,8 +205,8 @@ shadow (`loom.paged-param-reserved`). `requires: <Policy>` (a parameterless
 function-form policy) gates the handler, the same rule as `crudish(requires:)`:
 
 ```ddd
-context Projects with scaffoldPaged(of: TasksInProject, requires: Members) { … }
-api TasksApi with scaffoldApi(of: Core), scaffoldPagedApi(of: TasksInProject) { }
+context Projects has scaffoldPaged(of: TasksInProject, requires: Members) { … }
+api TasksApi has scaffoldApi(of: Core), scaffoldPagedApi(of: TasksInProject) { }
 ```
 
 expands to (unfold ejects exactly this):
@@ -244,12 +241,12 @@ ahead of the body), and `requires: <Policy>` adds a gate after it, as it does on
 `scaffoldPaged`:
 
 ```ddd
-context Shop with scaffoldGet(of: ByCode, requires: Clerks),
+context Shop has scaffoldGet(of: ByCode, requires: Clerks),
                   scaffoldGet(of: Item, key: "sku") {
   criterion ByCode(code: string) of Order = this.code == code
   …
 }
-api ShopApi with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku") { }
+api ShopApi has scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku") { }
 ```
 
 expands to (unfold ejects exactly this):
@@ -316,17 +313,17 @@ async (httpCtx) => {
 
 A context that ships an API carries the declared contract of that API as
 `response` / `command` / `query` records. This applies whether the context is
-exposed by a deployable's `contexts: [...]` or by `with scaffoldHandlers`. The records are the same ones
+exposed by a deployable's `contexts: [...]` or by `has scaffoldHandlers`. The records are the same ones
 `scaffoldHandlers` splices, and they are real source you can read with `unfold`
 or print:
 
 ```ddd
 subdomain Sales {
-  context Ordering with scaffoldHandlers {
+  context Ordering has scaffoldHandlers {
     aggregate Order { code: string  status: string  create(code: string, status: string) { … } }
   }
 }
-api SalesApi with scaffoldApi(of: Sales)
+api SalesApi has scaffoldApi(of: Sales)
 ```
 
 The `Ordering` context gains:
@@ -461,8 +458,8 @@ owns the slot.
 
 ### Composability
 
-Unfolding one level on `with scaffold(subdomains: [Sales])` reveals one
-`with scaffoldSubdomain(of: Sales)` per supplied subdomain.  Unfolding *that*
+Unfolding one level on `has scaffold(subdomains: [Sales])` reveals one
+`has scaffoldSubdomain(of: Sales)` per supplied subdomain.  Unfolding *that*
 reveals per-context composers, then per-aggregate / workflow
 leaves.  Users can drill into a single aggregate's scaffold without
 flattening the whole UI.
@@ -480,11 +477,11 @@ grows a hole exactly where you want custom UI.
 
 Scaffolded pages live under a per-aggregate `area <Plural>` at the
 role-scoped names `List` / `New` / `Detail`.  To override one, open the
-matching `area` next to the `with scaffold(...)` clause and write the
+matching `area` next to the `has scaffold(...)` clause and write the
 page there:
 
 ```ddd
-ui WebApp with scaffold(subdomains: [Core]) {
+ui WebApp has scaffold(subdomains: [Core]) {
   area Tasks {
     page Detail(id: Task id) {
       route: "/tasks/:id"
@@ -531,13 +528,13 @@ to all-custom, are walked in
 
 ## `crudish`
 
-`with crudish` on an aggregate adds a generated `create(...)` factory,
+`has crudish` on an aggregate adds a generated `create(...)` factory,
 an `update(...)` operation, and a `destroy {}` destructor — each with
 one parameter per writable user field, and a body that assigns each
 parameter to the matching field.
 
 ```ddd
-aggregate Order with crudish {
+aggregate Order has crudish {
   subject: string
   total: decimal
 }
@@ -606,7 +603,7 @@ not a full replacement: a key the body leaves out keeps the stored value,
 value sets the field.
 
 ```ddd
-aggregate Memo with crudish {
+aggregate Memo has crudish {
   title: string
   note: string?
 }
@@ -645,24 +642,24 @@ parameters are required. A rule the request validates (an `invariant` over the
 update's fields) is checked there only when the patch carries every field it
 reads; otherwise the operation judges the merged state.
 
-A route that reaches a handler (`api X with scaffoldApi(of: S)` with
-`context … with scaffoldHandlers`) answers the same way, decided by the
+A route that reaches a handler (`api X has scaffoldApi(of: S)` with
+`context … has scaffoldHandlers`) answers the same way, decided by the
 request record the handler takes: the body is the derived route's own request
 (`Create<Agg>Request`, `<Op><Agg>Request`) with its field rules and its NUL-byte
 refusal, and a handler that passes the update record's fields to the merge-patch
 `update` takes the patch too. A handler that reads the record any other way
 keeps every field required.
 
-Pass `with crudish(updateOnly: true)` to emit only `update` — no
+Pass `has crudish(updateOnly: true)` to emit only `update` — no
 canonical `create`/`destroy`.  Use it when another macro owns the
-create/delete lifecycle, e.g. `with crudish(updateOnly: true),
+create/delete lifecycle, e.g. `has crudish(updateOnly: true),
 softDeletable` leaves the soft-delete terminator uncontested.
 
 ### `crudish` delete under `softDeletable` — `loom.crudish-hard-delete`
 
 `softDeletable` is a pure mixin: it adds `isDeleted`/`deletedAt` and the
 `!this.isDeleted` read filter, and **no operation**. It does not change what
-`crudish`'s `destroy` does, so on a `with softDeletable, crudish` aggregate
+`crudish`'s `destroy` does, so on a `is softDeletable has crudish` aggregate
 `DELETE /{id}` is still a **hard delete** on every backend: the row is gone,
 not flagged. This is deliberate. A capability never rewrites another macro's
 operation, and a physical delete (an admin purge, an erasure request) is a
@@ -670,7 +667,7 @@ legitimate thing to keep. Loom raises the advisory `loom.crudish-hard-delete`
 (a `Suggestions:` hint, never an error) so the shape is not a surprise:
 
 ```ddd
-aggregate Account with softDeletable, crudish { number: string }
+aggregate Account is softDeletable has crudish { number: string }
 // DELETE /accounts/{id}  →  DELETE FROM accounts WHERE id = $1   (row removed)
 ```
 
@@ -678,7 +675,7 @@ To make soft delete the only way out, drop the canonical destroy and add the
 operations:
 
 ```ddd
-aggregate Account with crudish(updateOnly: true), softDeletable, softDelete {
+aggregate Account is softDeletable has crudish(updateOnly: true), softDelete {
   number: string
   create(number: string) { number := number }
 }
@@ -689,9 +686,9 @@ aggregate Account with crudish(updateOnly: true), softDeletable, softDelete {
 ### `requires:` — gating the emitted members
 
 An aggregate `create` / `destroy` has **no header `requires` clause**:
-its gate is a body STATEMENT, and under `with crudish` the body belongs
+its gate is a body STATEMENT, and under `has crudish` the body belongs
 to the macro.  So under `auth { enforcement: denyByDefault }` a bare
-`with crudish` cannot validate — three `loom.default-deny-ungated`
+`has crudish` cannot validate — three `loom.default-deny-ungated`
 errors on members you have no surface to edit.
 
 Name the gate once as a function-form [`policy`](auth.md) and hand it to
@@ -701,7 +698,7 @@ the macro:
 policy CatalogManager(): bool =
   currentUser.permissions.contains(permissions.catalogManage)
 
-aggregate Product with crudish(requires: CatalogManager) {
+aggregate Product has crudish(requires: CatalogManager) {
   sku: string
 
   // A hand-written member still carries its own gate, as always.
@@ -749,17 +746,16 @@ and this parameter rather than a member you cannot edit:
 ```
 denyByDefault: 'Product.create' is reachable on an 'auth: required'
 deployable but declares no `requires` gate.  Its body comes from
-`with crudish(...)`, so there is no member here to add one to — name the
+`has crudish(...)`, so there is no member here to add one to — name the
 gate as a `policy` and hand it to the macro
-(`with crudish(requires: <Policy>)`), or drop `with crudish` and
+(`has crudish(requires: <Policy>)`), or drop `has crudish` and
 hand-write the member with its own `requires`.
 ```
 
 ## Audit — now the builtin `capability auditable`
 
 > **Not a macro.** Audit ships as the **builtin `capability auditable`**
-> declared in `src/macros/prelude.ts`; apply it with `with auditable` (or
-> `implements auditable`). See [`capabilities.md`](capabilities.md).
+> declared in `src/macros/prelude.ts`; apply it with `is auditable`. See [`capabilities.md`](capabilities.md).
 
 The capability contributes the four canonical audit fields (`createdAt`,
 `updatedAt`, `createdBy`, `updatedBy` — the last two name the principal) and the
@@ -767,7 +763,7 @@ stamping rules that fill them, so there is nothing to declare by hand:
 
 ```ddd
 context Sales {
-  aggregate Order with auditable {
+  aggregate Order is auditable {
     subject: string
   }
 }
@@ -779,7 +775,7 @@ Capability group: `"softDeletable"`.  The **state + filter** ship as
 the builtin `capability softDeletable` (`isDeleted` + `deletedAt?` +
 `filter !this.isDeleted`, co-located in `src/macros/prelude.ts`); the
 `softDelete` **macro** adds only the two **operations**.  A capability
-is a pure mixin, so compose them: `with softDeletable, softDelete`.
+is a pure mixin, so compose them: `is softDeletable has softDelete`.
 
 | Macro / capability | Target | What it adds |
 |---|---|---|
@@ -794,7 +790,7 @@ capability; the operations are *per-aggregate* (added by `softDelete`).
 
 ```ddd
 context Sales {
-  aggregate Order with softDeletable, softDelete { subject: string }
+  aggregate Order is softDeletable has softDelete { subject: string }
   aggregate Public { name: string }            // not soft-deletable
 }
 ```
@@ -805,7 +801,7 @@ context Sales {
 context Sales {
   // filter !this.isDeleted  — carried by the builtin capability
 
-  aggregate Order {
+  aggregate Order is softDeletable {
     subject: string
     isDeleted: bool
     deletedAt: datetime?
@@ -819,14 +815,13 @@ context Sales {
       this.deletedAt := null
     }
 
-    implements softDeletable
   }
 
   aggregate Public { name: string }
 }
 ```
 
-`Public` does not `implements softDeletable` and therefore the
+`Public` is not `softDeletable` and therefore the
 capability-scoped filter doesn't apply — reads of `Public` are
 unfiltered.
 
@@ -836,15 +831,15 @@ parameter `crudish` does — without it, `softDelete` cannot validate
 under `enforcement: denyByDefault`:
 
 ```ddd
-aggregate Order with softDeletable, softDelete(requires: RecordsManager) { … }
+aggregate Order is softDeletable has softDelete(requires: RecordsManager) { … }
 
 // or once for the whole context:
-context Sales with softDeleteByDefault(requires: RecordsManager) { … }
+context Sales has softDeleteByDefault(requires: RecordsManager) { … }
 ```
 
 ## `shareable` — row sharing, emitted beside the aggregate
 
-`with shareable` on a `tenantOwned` aggregate X emits its share surface as
+`has shareable` on a `tenantOwned` aggregate X emits its share surface as
 **siblings** of X, into X's context, and tags X `shareable` (what
 `allow share on X` names). Every emitted name carries X. A plain share names
 one person of the row's org; `shareable(partners: P)` adds an org grantee,
@@ -853,14 +848,14 @@ typed by the stdlib's grantee-kind enum `ShareGranteeKind`
 
 ```ddd
 context Catalog {
-  aggregate Category with tenantOwned, shareable { name: string }
+  aggregate Category is tenantOwned has shareable { name: string }
 }
 ```
 The unfold adds, beside `Category` (abridged — the share aggregate's `create`
 and `revoke()` and the `CategorySharing` rules are elided):
 
 ```ddd
-aggregate CategoryShare with tenantOwned {
+aggregate CategoryShare is tenantOwned {
   category: Category id
   user: string
   write: bool
@@ -874,7 +869,7 @@ policy CategorySharedWithMe(x: Category): bool =
   exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
 ```
 
-`unfold` keeps the `with shareable` (the tag stays) and prints only what the
+`unfold` keeps the `has shareable` (the tag stays) and prints only what the
 context does not already declare. The semantics are in
 [`auth.md`](auth.md#sharing--shareable).
 
@@ -931,11 +926,11 @@ badly is a printer bug — fix it there, not in the macro.
 ## Cross-references
 
 - [`capabilities.md`](capabilities.md) — the `filter` / `stamp` /
-  `implements` surface the builtin `auditable` capability and the
+  `is` surface the builtin `auditable` capability and the
   `softDelete` macro target.
 - [`page-metamodel.md`](page-metamodel.md) — the page DSL the
   scaffold macros emit.
-- [`language.md`](language.md) — the `with <macro>(...)` clause and
+- [`language.md`](language.md) — the `has <macro>(...)` header item and
   access modifiers consulted by `crudish`.
 - [`technical.md`](technical.md) — phase ② macro expansion and how
   it sits relative to scope/link and lowering.

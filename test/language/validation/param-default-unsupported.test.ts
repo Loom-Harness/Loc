@@ -18,7 +18,7 @@ const sys = (body: string) => `
 system Demo {
   subdomain S {
     context C {
-      aggregate Thing with crudish {
+      aggregate Thing has crudish {
         name: string
         operation bump(by: int = 1) { }
       }

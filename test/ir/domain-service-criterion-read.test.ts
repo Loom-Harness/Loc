@@ -21,7 +21,7 @@ import { parseString } from "../_helpers/parse.js";
 const SYS = (op: string, extra = ""): string => `
 system S {
   subdomain Banking {
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       aggregate Account { holder: string  balance: int }
       criterion Rich of Account = balance > 1000
       criterion Above(n: int) of Account = balance > n
@@ -31,7 +31,7 @@ system S {
       }
     }
   }
-  api A with scaffoldApi(of: Banking)
+  api A has scaffoldApi(of: Banking)
   storage pg { type: postgres }
   resource s { for: Accounts, kind: state, use: pg }
   deployable d { platform: node  contexts: [Accounts]  dataSources: [s]  serves: A  port: 3000 }

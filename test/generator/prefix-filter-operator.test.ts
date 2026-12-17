@@ -35,7 +35,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string, extra = ""): string => `
 system Tree {
   subdomain Core {
-    context Docs with scaffoldHandlers {
+    context Docs has scaffoldHandlers {
       criterion UnderRoot of Doc = this.path.startsWith("root")
       aggregate Doc {
         path: string
@@ -48,7 +48,7 @@ system Tree {
       }
     }
   }
-  api DocsApi with scaffoldApi(of: Core)
+  api DocsApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource docsState { for: Docs, kind: state, use: primary }
   deployable d {
@@ -95,7 +95,7 @@ describe("queryable intrinsics on the Dapper adapter (the crash this operator su
   const trimSrc = `
 system Trimmed {
   subdomain Core {
-    context Docs with scaffoldHandlers {
+    context Docs has scaffoldHandlers {
       criterion Trimmed of Doc = this.path.trim() == "root"
       aggregate Doc {
         path: string
@@ -103,7 +103,7 @@ system Trimmed {
       }
     }
   }
-  api DocsApi with scaffoldApi(of: Core)
+  api DocsApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource docsState { for: Docs, kind: state, use: primary }
   deployable d {

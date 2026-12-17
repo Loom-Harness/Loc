@@ -28,7 +28,7 @@ const wrap = (body: string) => `
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C {
       criterion BigOrders() of Order = this.total > 0
-      aggregate Order with softDeletable { total: int }
+      aggregate Order is softDeletable { total: int }
       ${body}
     }}
   }

@@ -36,9 +36,9 @@ async function emit(src: string): Promise<Map<string, string>> {
  *  watermark; `every:` → setInterval poll + period claim). */
 const sys = (persistence: string, cadence: string) => `
 system M {
-  api A with scaffoldApi(of: Ops)
+  api A has scaffoldApi(of: Ops)
   subdomain Ops {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Sweep { runId: string firedAt: datetime }
       event SweepTick { sweep: Sweep id, at: datetime }
       channel Ticks { carries: SweepTick }
@@ -199,9 +199,9 @@ describe("MikroORM event-log stream row (found by slice 3's compile proof)", () 
     // mikro behavioural leg builds with esbuild (no typecheck).
     const src = `
 system M {
-  api A with scaffoldApi(of: Ops)
+  api A has scaffoldApi(of: Ops)
   subdomain Ops {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Sweep { runId: string firedAt: datetime }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }

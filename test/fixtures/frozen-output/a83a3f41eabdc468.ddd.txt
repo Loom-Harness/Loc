@@ -36,15 +36,15 @@
 // is `null`.
 system DatetimeWire {
   subdomain Scheduling {
-    context Booking with scaffoldHandlers {
-      aggregate Venue with softDeletable, softDelete, crudish {
+    context Booking has scaffoldHandlers {
+      aggregate Venue is softDeletable has softDelete, crudish {
         name: string
         openedAt: datetime
         capacity: int
         fee: decimal
       }
 
-      aggregate Slot with crudish {
+      aggregate Slot has crudish {
         label: string
         startsAt: datetime
         venueId: Venue id
@@ -63,7 +63,7 @@ system DatetimeWire {
         label: string
         until: datetime?
       }
-      aggregate Roster with crudish {
+      aggregate Roster has crudish {
         name: string
         windows: Window[]
         main: Window?
@@ -90,7 +90,7 @@ system DatetimeWire {
     }
   }
 
-  api BookingApi with scaffoldApi(of: Scheduling)
+  api BookingApi has scaffoldApi(of: Scheduling)
 
   storage primary { type: postgres }
   resource bookingState { for: Booking, kind: state, use: primary }

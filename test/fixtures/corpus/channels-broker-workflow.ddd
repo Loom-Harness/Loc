@@ -18,7 +18,7 @@
 // and the golden's `broker` effects record the events it published.
 system ChannelsBrokerWorkflowSys {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order {
         customerId: string
         status: string
@@ -44,7 +44,7 @@ system ChannelsBrokerWorkflowSys {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   storage bus { type: rabbitmq }
   resource ordersState { for: Orders, kind: state, use: pg }

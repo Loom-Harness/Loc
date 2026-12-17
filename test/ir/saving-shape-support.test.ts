@@ -23,16 +23,16 @@ async function shapeErrors(source: string): Promise<string[]> {
 }
 
 function sys(platform: string, shape: string): string {
-  const shapeMod = shape ? ` shape(${shape})` : "";
+  const layout = shape ? `, shape: { Cart: ${shape} }` : "";
   return `
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart${shapeMod} { total: int }
+      aggregate Cart { total: int }
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg${layout} }
   deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none }
 }
 `;
@@ -54,11 +54,11 @@ describe("saving-shape capability validation", () => {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish { total: int }
+      aggregate Cart has crudish { total: int }
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }
@@ -89,14 +89,14 @@ describe("vanilla shape: document scalar find/op scope (DEBT-07)", () => {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish {
+      aggregate Cart has crudish {
         reference: string
       }
       criterion CartsByReference(reference: string) of Cart = this.reference == reference
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }
@@ -109,14 +109,14 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish {
+      aggregate Cart has crudish {
         total: int
         operation bump() { total := total + 1 }
       }
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }
@@ -130,7 +130,7 @@ system Shop {
   subdomain Sales {
     context Shop {
       error TooMany { message: string }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart has crudish {
         total: int
         operation bump(): Cart or TooMany {
           precondition total < 10
@@ -140,7 +140,7 @@ system Shop {
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }
@@ -154,7 +154,7 @@ system Shop {
   subdomain Sales {
     context Shop {
       valueObject Cost { amount: int  currency: string }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart has crudish {
         price: Cost
         total: int
         function affordable(): bool = price.amount < 100
@@ -167,7 +167,7 @@ system Shop {
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }
@@ -180,7 +180,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Order shape: document with crudish {
+      aggregate Order has crudish {
         reference: string
         contains lines: OrderLine[]
         entity OrderLine { sku: string  qty: int }
@@ -191,7 +191,7 @@ system Shop {
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Order: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }
@@ -204,14 +204,14 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish {
+      aggregate Cart has crudish {
         total: int
         operation bump() audited { total := total + 1 }
       }
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }
@@ -227,7 +227,7 @@ system Shop {
   subdomain Sales {
     context Shop {
       error TooMany { }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart has crudish {
         total: int
         operation bump(): Cart or TooMany audited {
           precondition total < 10
@@ -237,7 +237,7 @@ system Shop {
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }
@@ -256,7 +256,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Order shape: document with crudish {
+      aggregate Order has crudish {
         total: int
         tags: string[]
         contains lines: OrderLine[]
@@ -272,7 +272,7 @@ system Shop {
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Order: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }
@@ -289,8 +289,8 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Tag shape: relational with crudish { label: string }
-      aggregate Order shape: document with crudish {
+      aggregate Tag has crudish { label: string }
+      aggregate Order has crudish {
         total: int
         tagIds: Tag id[]
         operation count() { total := tagIds.count }
@@ -299,7 +299,7 @@ system Shop {
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Tag: relational, Order: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }
@@ -320,7 +320,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish {
+      aggregate Cart has crudish {
         total: int
         derived doubled: int = total * 2
         operation sync() { total := doubled }
@@ -328,7 +328,7 @@ system Shop {
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }
@@ -341,14 +341,14 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish {
+      aggregate Cart has crudish {
         reference: string
       }
       criterion CartsByRef(reference: string) of Cart = this.reference == reference
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }
@@ -362,14 +362,14 @@ system Shop {
   subdomain Sales {
     context Shop {
       error NotFound { }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart has crudish {
         reference: string
       }
       criterion CartsByRef(reference: string) of Cart = this.reference == reference
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }
@@ -382,11 +382,11 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish { reference: string }
+      aggregate Cart has crudish { reference: string }
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }
@@ -405,7 +405,7 @@ system Shop {
 system Shop {
   subdomain Sales {
     context Shop {
-      aggregate Cart shape: document with crudish {
+      aggregate Cart has crudish {
         qty: int
         unitPrice: int
 ${body}
@@ -413,7 +413,7 @@ ${body}
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none }
 }
 `;
@@ -444,7 +444,7 @@ system Shop {
         currency: string
         function caption(): string = currency
       }
-      aggregate Cart shape: document with crudish {
+      aggregate Cart has crudish {
         qty: int
         price: Cost
         derived tag: string = price.caption()
@@ -457,7 +457,7 @@ system Shop {
     }
   }
   storage pg { type: postgres }
-  resource shopState { for: Shop, kind: state, use: pg }
+  resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
 }
 }

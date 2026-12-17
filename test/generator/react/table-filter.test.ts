@@ -10,11 +10,11 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SCAFFOLD = `
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Customer { name: string  tier: int }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
 `;
 

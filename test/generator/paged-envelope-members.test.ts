@@ -34,11 +34,11 @@ const hostFor = (framework: string): string =>
 const sys = (framework: string, explicitPaged: boolean): string => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Product { name: string }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   ui WebApp {
     framework: ${framework}

@@ -17,7 +17,7 @@ import { parseString } from "../_helpers/parse.js";
 const SYS = (wf: string, extra = ""): string => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum Status { Draft, Cancelled }
       aggregate Order { code: string  status: Status  region: string }
       aggregate Other { v: int }
@@ -29,7 +29,7 @@ system S {
       workflow W { create(c: C) { ${wf} } }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }

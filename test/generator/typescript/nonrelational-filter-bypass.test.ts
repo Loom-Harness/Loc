@@ -29,7 +29,7 @@ function src(shape: string, persistence = ""): string {
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C {
-      aggregate Order ${shape} with softDeletable { total: int  status: string }
+      aggregate Order is softDeletable { total: int  status: string }
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0
       queryHandler GetRecent(): Order {
@@ -55,7 +55,7 @@ function src(shape: string, persistence = ""): string {
       }
     }}
     storage primary { type: postgres }
-    resource cState { for: C, kind: state, use: primary }
+    resource cState { for: C, kind: state, use: primary, shape: { Order: ${shape} } }
     deployable api { platform: node ${persistence} contexts: [C]  dataSources: [cState]  port: 3000  serves: none }
   }`;
 }
@@ -83,9 +83,9 @@ function mentionsSoftDeleteFilter(body: string): boolean {
 }
 
 describe.each([
-  ["shape: document,", "", "document / drizzle"],
-  ["shape: document,", "{ persistence: mikroorm }", "document / mikroorm"],
-  ["shape: embedded,", "", "embedded / drizzle"],
+  ["document", "", "document / drizzle"],
+  ["document", "{ persistence: mikroorm }", "document / mikroorm"],
+  ["embedded", "", "embedded / drizzle"],
 ])("%s %s — `ignoring` on a non-relational shape (%s)", (shape, persistence) => {
   it("`ignoring <Cap>` drops the bypassed conjunct from THAT read only", async () => {
     const file = await repoFile(shape, persistence);

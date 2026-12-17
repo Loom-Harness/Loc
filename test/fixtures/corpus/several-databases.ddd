@@ -8,8 +8,8 @@
 // claims it and writes its bill on Billing's own connection.
 system SeveralDatabases {
   subdomain Shop {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish {
         ref: string
         amt: int
         operation place() {
@@ -23,8 +23,8 @@ system SeveralDatabases {
         retention: work
       }
     }
-    context Billing with scaffoldHandlers {
-      aggregate Bill with crudish {
+    context Billing has scaffoldHandlers {
+      aggregate Bill has crudish {
         ref: string
         amt: int
       }
@@ -36,7 +36,7 @@ system SeveralDatabases {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage main { type: postgres }
   storage ledger { type: postgres }
   resource salesState { for: Sales, kind: state, use: main }

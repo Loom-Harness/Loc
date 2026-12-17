@@ -1,8 +1,8 @@
-system J { subdomain Core { context Core with scaffoldHandlers {
+system J { subdomain Core { context Core has scaffoldHandlers {
   valueObject Addr { street: string }
-  aggregate Tag with crudish { label: string }
-  aggregate Post with crudish { title: string  tags: Tag id[]  related: Tag id[]  addrs: Addr[] }
+  aggregate Tag has crudish { label: string }
+  aggregate Post has crudish { title: string  tags: Tag id[]  related: Tag id[]  addrs: Addr[] }
    } }
-  api A with scaffoldApi(of: Core)  storage primary { type: postgres }
+  api A has scaffoldApi(of: Core)  storage primary { type: postgres }
   resource s { for: Core, kind: state, use: primary }
   deployable dex { platform: elixir design: coreComponents contexts: [Core] dataSources: [s] serves: A port: 4005 } }

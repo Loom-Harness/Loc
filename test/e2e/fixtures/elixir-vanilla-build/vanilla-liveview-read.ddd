@@ -8,7 +8,7 @@
 // `mix compile --warnings-as-errors`.  Also exercises `design: coreComponents`.
 system VanillaLiveViewRead {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Customer {
         name: string
         email: string
@@ -23,7 +23,7 @@ system VanillaLiveViewRead {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 

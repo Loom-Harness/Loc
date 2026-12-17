@@ -22,14 +22,15 @@ import { generateSystemFilesUnchecked } from "../../_helpers/index.js";
 
 const SYS = (auth: string) => `
 system Helpdesk {
+  roles { admin }
   user { id: string  role: string  permissions: string[] }
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket {
         subject: string
         open: bool
-        operation close() requires currentUser.role == "admin" { open := false }
+        operation close() requires currentUser.role == admin { open := false }
         derived display: string = subject
       }
       policy { read Ticket requires true }
@@ -37,7 +38,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     api Support: SupportApi
@@ -47,7 +48,7 @@ system Helpdesk {
     }
     page Admin {
       route: "/admin"
-      requires currentUser.role == "admin"
+      requires currentUser.role == admin
       body: Stack { Heading { "Admin", level: 1 } }
     }
     page TicketDetail {

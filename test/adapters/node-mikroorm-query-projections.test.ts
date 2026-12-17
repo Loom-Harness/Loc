@@ -48,11 +48,11 @@ async function emit(src: string): Promise<Map<string, string>> {
  *  shapes in one system, so one emit covers the whole surface. */
 const sys = (persistence: string) => `
 system M {
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         total: money
         lineCount: int
@@ -103,10 +103,10 @@ system M {
  *  folded read-model Row instead of the saga-state one). */
 const wfSourced = (persistence: string, filtered = true) => `
 system M {
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -316,11 +316,11 @@ describe("a projection filter outside the adapter's subset is refused, not dropp
   // both adapters, and the adapter code on neither.
   const unlowerableFilter = (persistence: string) => `
 system M {
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Tag with crudish { label: string }
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Tag has crudish { label: string }
+      aggregate Order has crudish {
         owner: string
         total: money
         tags: Tag id[]
@@ -382,11 +382,11 @@ system M {
     // silent 500 instead of an honest error.
     const files = await emit(`
 system M2 {
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Tag with crudish { label: string }
-      aggregate Order with crudish { owner: string  tags: Tag id[] }
+    context Orders has scaffoldHandlers {
+      aggregate Tag has crudish { label: string }
+      aggregate Order has crudish { owner: string  tags: Tag id[] }
       criterion OrdersTagged(t: Tag id) of Order = this.tags.contains(t)
       queryHandler ListOrdersTagged(t: Tag id): Order[] {
         let r = Order.all(OrdersTagged(t))

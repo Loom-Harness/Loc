@@ -24,8 +24,8 @@
 // non-paged read.
 system Sales {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order shape: document {
+    context Sales has scaffoldHandlers {
+      aggregate Order {
         code: string
         total: money
         placedAt: datetime
@@ -38,9 +38,9 @@ system Sales {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
 
-  ui SalesAdmin with scaffold(subdomains: [Sales]) {
+  ui SalesAdmin has scaffold(subdomains: [Sales]) {
     api Sales: SalesApi
 
     // The hand-written half: a `filter:` bound to page state.  The scaffolded
@@ -69,7 +69,7 @@ system Sales {
   }
 
   storage primary { type: postgres }
-  resource salesState { for: Sales, kind: state, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary, shape: { Order: document } }
 
   deployable phoenixApp {
     platform: elixir

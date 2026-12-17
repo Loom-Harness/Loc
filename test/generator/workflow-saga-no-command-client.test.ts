@@ -22,13 +22,13 @@ const SYS = (opts: {
   page?: boolean;
 }) => `
   system R { subdomain S { context A {
-    aggregate P with crudish { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
+    aggregate P has crudish { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
     aggregate R2 { p: P id }
     event Went { p: P id }
     ${opts.withCommand ? "workflow Cmd { create(n: string) { let p = P.create(name: n) } }" : ""}
     workflow replicatePolicies { p: P id  create(e: Went) by e.p { let r = R2.create(p: e.p) } }
   } }
-    ui W with scaffold(subdomains: [S]) {
+    ui W has scaffold(subdomains: [S]) {
       ${WEB_FRAMEWORKS.has(opts.target) ? `framework: ${opts.target}` : ""}
       ${opts.page ? 'page Rp { route: "/rp" body: Card(WorkflowForm(runs: replicatePolicies)) }' : ""}
     }

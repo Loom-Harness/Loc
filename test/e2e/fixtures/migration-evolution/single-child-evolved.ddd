@@ -2,7 +2,7 @@
 // so its parent FK index is rebuilt UNIQUE.
 system SingleChild {
   subdomain Ordering {
-    context Ord with scaffoldHandlers {
+    context Ord has scaffoldHandlers {
       aggregate Order {
         code: string
         contains shipment: Shipment
@@ -10,7 +10,7 @@ system SingleChild {
       }
     }
   }
-  api OrdApi with scaffoldApi(of: Ordering)
+  api OrdApi has scaffoldApi(of: Ordering)
   storage primary { type: postgres }
   resource ordState { for: Ord, kind: state, use: primary }
   deployable d {

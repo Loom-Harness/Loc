@@ -25,14 +25,14 @@ const CODE = "loom.op-form-needs-route-id";
 const wrap = (pages: string) => `
 system Demo {
   subdomain S {
-    context Shop with scaffoldHandlers {
-      aggregate Item with crudish {
+    context Shop has scaffoldHandlers {
+      aggregate Item has crudish {
         name: string
         operation activate() { }
       }
     }
   }
-  api ShopApi with scaffoldApi(of: S)
+  api ShopApi has scaffoldApi(of: S)
   ui Web {
     framework: react
     api Shop: ShopApi

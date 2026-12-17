@@ -34,14 +34,14 @@ async function gen(rawContextSrc: string): Promise<Map<string, string>> {
   // `scaffoldApi(of: D)` routes through the handlers `scaffoldHandlers` writes.
   const contextSrc = rawContextSrc.replace(
     /\bcontext\s+([A-Z]\w*)\s*\{/g,
-    "context $1 with scaffoldHandlers {",
+    "context $1 has scaffoldHandlers {",
   );
   const files = await generateSystemFiles(`
     system Fleets {
       subdomain D {
         ${contextSrc}
       }
-  api DApi with scaffoldApi(of: D)
+  api DApi has scaffoldApi(of: D)
       storage primary { type: postgres }
       resource fleetState { for: Fleet, kind: state, use: primary }
       deployable api { platform: node
@@ -110,22 +110,22 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
         user { id: guid  tenantId: string }
         tenancy by user.tenantId of Org
         subdomain D {
-          context Accounts with scaffoldHandlers {
+          context Accounts has scaffoldHandlers {
             aggregate Org { title: string }
           }
-          context Fleet with scaffoldHandlers {
-            abstract aggregate Vehicle with tenantOwned {
+          context Fleet has scaffoldHandlers {
+            abstract aggregate Vehicle is tenantOwned {
               name: string
             }
-            aggregate Car extends Vehicle with tenantOwned {
+            aggregate Car extends Vehicle is tenantOwned {
               doors: int
             }
-            aggregate Truck extends Vehicle with tenantOwned {
+            aggregate Truck extends Vehicle is tenantOwned {
               payloadKg: int
             }
           }
         }
-        api A with scaffoldApi(of: D)
+        api A has scaffoldApi(of: D)
         storage primary { type: postgres }
         resource fleetState { for: Fleet, kind: state, use: primary }
         resource accountsState { for: Accounts, kind: state, use: primary }

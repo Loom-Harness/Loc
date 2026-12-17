@@ -1,7 +1,7 @@
 // A merge-patch `update` (RS-47) served through a scaffolded handler judges
 // its gates exactly as the derived route does — the twin of the `Budget` and
 // `Vault` cells of `auth-simple.ddd`, spelled with `context … with
-// scaffoldHandlers` + `api … with scaffoldApi(of: …)` instead of the derived
+// scaffoldHandlers` + `api … has scaffoldApi(of: …)` instead of the derived
 // routes of `api … from …`.
 //
 // The scaffolded `POST /<aggs>/{id}/update` handler loads the row and passes
@@ -16,9 +16,10 @@
 //     the others, and is refused only when it sends the masked key.  No
 //     harness principal is an auditor.
 system MergePatchGateScaffolded {
+  roles { auditor }
   user { id: guid  role: string }
   subdomain Books {
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       aggregate Budget {
         label: string
         amount: int
@@ -30,15 +31,15 @@ system MergePatchGateScaffolded {
         create(label: string, amount: int) { label := label  amount := amount }
       }
 
-      aggregate Vault with crudish {
+      aggregate Vault has crudish {
         label: string
-        secret: string mask unless currentUser.role == "auditor"
+        secret: string mask unless currentUser.role == auditor
       }
     }
   }
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
-  api LedgerApi with scaffoldApi(of: Books)
+  api LedgerApi has scaffoldApi(of: Books)
   deployable d {
     platform: __PLATFORM__
     contexts: [Ledger]

@@ -16,7 +16,7 @@ import { parseString } from "../../_helpers/parse.js";
 const source = () => `
 system L {
   subdomain Core {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       error NotFound { resource: string }
       aggregate Order {
         code: string
@@ -24,7 +24,7 @@ system L {
       }
     }
   }
-  api A with scaffoldApi(of: Core)
+  api A has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable api {

@@ -10,7 +10,7 @@ system Fm {
       operation rename(newTitle: string) { precondition isOpen() title := newTitle }
     }
   } }
-  ui App with scaffold(subdomains: [S]) { }
+  ui App has scaffold(subdomains: [S]) { }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }

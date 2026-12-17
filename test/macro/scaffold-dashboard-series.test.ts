@@ -19,7 +19,7 @@ import { parseString } from "../_helpers/parse.js";
 
 async function projections(body: string) {
   const { model } = await parseString(
-    `system S { subdomain D { context Orders with scaffoldDashboard {
+    `system S { subdomain D { context Orders has scaffoldDashboard {
       ${body}
       } } }`,
     { validate: false },

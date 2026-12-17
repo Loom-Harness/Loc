@@ -377,7 +377,7 @@ such flag.
   `softDeletable` fill, and is the remedy for the two refused ones:
 
   ```text
-  - ADD COLUMN l.accounts.tenant_id NOT NULL (no default) — contributed by `with tenantOwned`. Loom cannot infer which tenant owns a row written before tenancy, and a wrong guess hands it to another tenant, so there is no automatic backfill. Declare what the existing rows hold in a migration block (`migration "…" { <Agg>.<field> = <value> }`), or add the capability before the table holds data.
+  - ADD COLUMN l.accounts.tenant_id NOT NULL (no default) — contributed by `is tenantOwned`. Loom cannot infer which tenant owns a row written before tenancy, and a wrong guess hands it to another tenant, so there is no automatic backfill. Declare what the existing rows hold in a migration block (`migration "…" { <Agg>.<field> = <value> }`), or add the capability before the table holds data.
   ```
 
 - **NULL → NOT NULL flips** (M-T2.3). Making an existing column required
@@ -606,7 +606,7 @@ UPDATE "legal"."contracts" SET "title" = (CASE WHEN ("label" IS NULL) THEN 'unti
 **Inherited fields are backfilled on the base.** Write the step on the
 aggregate that declares the field, and it reaches every table that stores the
 field. For a TPH base that is the one shared table. A TPC (`inheritanceUsing:
-ownTable`) base has no table, so the step fans out to every concrete's own
+{ Asset: ownTable }`) base has no table, so the step fans out to every concrete's own
 table, and each UPDATE reads that table's sibling columns. Moving `owner` up
 from `Laptop` to the TPC base `Asset`:
 
@@ -883,7 +883,7 @@ projection and workflow-state tables.
 - JSON storage — a `shape: document` aggregate's `data`, an embedded
   containment, a value object collapsed to one column — and the payloads of an
   event-sourced stream's log. Their layout is each backend's serialisation, and
-  an event log is the immutable history its state is folded from (it is read by
+  an event log is the immutable history its state, folded from (it is read by
   stream, never queried by value). A rename whose enum reaches one is announced
   as `loom.migration-enum-value-unmigrated`, naming each place, so the author
   remaps it with a `sql` step or upcasts the value where the event is read.
@@ -922,8 +922,8 @@ renders it as `drop index(…)` + `create index(…, where: …)`; the SQL adapt
 render the shared Postgres SQL.
 
 ```ddd
-// generation 1: aggregate Account with crudish { number: string  unique (number) }
-aggregate Account with softDeletable, crudish { number: string  owner: string  unique (number) }
+// generation 1: aggregate Account has crudish { number: string  unique (number) }
+aggregate Account is softDeletable has crudish { number: string  owner: string  unique (number) }
 ```
 ```sql
 DROP INDEX "ledger"."accounts_number_uq";
@@ -1067,8 +1067,8 @@ and no Flyway checksum or Drizzle watermark moves.
 
 ## Reshape detection — the `loom.migration-shape-change` gate (M-T2.4)
 
-Flipping an aggregate's `shape: relational|embedded|document` or its TPH/TPC
-inheritance strategy **reshapes the physical table** — a full-table data move the
+Flipping an aggregate's binding `shape:` entry (`relational|embedded|document`) or its TPH/TPC
+`inheritanceUsing:` entry **reshapes the physical table** — a full-table data move the
 column diff can't express (a relational row becomes `(id, data, version)`; one
 shared TPH table becomes one table per concrete). To detect it, the snapshot
 `TableShape` carries two optional stamps: `savingShape` (aggregate root) and
@@ -1100,16 +1100,17 @@ reference is a `restrict` FK, not ownership, so another aggregate removed in the
 same generation is still an ordinary `DROP TABLE`.
 
 ```ddd
-aggregate Cart shape: document {   // was relational
+aggregate Cart {
   owner: string
   lines: Line[]                    // value collection → cart_lines
   contains items: Item[]           // part → items
   entity Item { name: string }
 }
+// resource … { …, shape: { Cart: document } }   // was relational
 ```
 
 ```sql
--- relational Cart → `shape: document` Cart, under --allow-destructive
+-- relational Cart → `shape: { Cart: document }`, under --allow-destructive
 DROP INDEX "cart_lines_cart_id_idx";
 DROP INDEX "items_cart_id_idx";
 ALTER TABLE "carts" RENAME TO "carts__pre_reshape";
@@ -1518,7 +1519,7 @@ declares the composite primary key, so `cast_assoc` matches rows by it) — the 
 table whether it arrives in the initial generation or in a later delta. Dapper
 has no child table: the list is one `jsonb` column on the parent.
 
-**Inheritance.** TPC (`inheritanceUsing: ownTable`): the abstract base emits **no
+**Inheritance.** TPC (`inheritanceUsing: { <Base>: ownTable }`): the abstract base emits **no
 table**, each concrete is standalone with the merged field set. TPH
 (`sharedTable`): one shared table named for the base, with `id`, a `kind`
 discriminator (`TEXT NOT NULL`), the base's own columns, then every concrete's own
@@ -1541,7 +1542,7 @@ default — the macro layer splices the `versioned` capability into each one tha
 is not event-sourced (`persistedAs: eventLog`, whose `(stream_id, version)`
 stream already is its concurrency control) — so a plain aggregate gains a
 `row_version INTEGER NOT NULL DEFAULT 1` state column (the `rowVersion`
-member; `version` stays free for domain data); writing `with versioned` is
+member; `version` stays free for domain data); writing `is versioned` is
 redundant. Every backend's save path emits
 a guarded `UPDATE … WHERE id = $1 AND row_version = $2` (bumping `row_version`) and returns
 HTTP **409** when zero rows match — a lost-update guard. See

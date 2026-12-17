@@ -16,8 +16,8 @@ import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 
 const SOURCE = (touchBody: string): string => `system S {
   subdomain Notes {
-    context Notes with scaffoldHandlers {
-      aggregate Note with crudish {
+    context Notes has scaffoldHandlers {
+      aggregate Note has crudish {
         text: string
         pokes: int?
         operation rename(t: string) { text := t }
@@ -29,7 +29,7 @@ const SOURCE = (touchBody: string): string => `system S {
       }
     }
   }
-  api NotesApi with scaffoldApi(of: Notes) {
+  api NotesApi has scaffoldApi(of: Notes) {
     route POST "/touch/{id}" send Notes.Touch
   }
   storage pg { type: postgres }

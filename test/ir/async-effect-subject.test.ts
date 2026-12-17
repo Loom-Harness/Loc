@@ -36,14 +36,14 @@ const FELIZ_CODE = "loom.feliz-async-effect-unsupported";
 const SYS = (platform: string, port: number, actionBody: string, host = "page") => `
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       aggregate Order {
         code: string
         operation place() { code := "x" }
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primarySql { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primarySql }
   ui Web {
@@ -159,8 +159,8 @@ describe("the Feliz row keeps only its own, genuinely Feliz-specific case", () =
 
 const CENSUS_SYS = (actionBody: string) => `
 system Subj {
-  api A with scaffoldApi(of: D)
-  subdomain D { context C with scaffoldHandlers {
+  api A has scaffoldApi(of: D)
+  subdomain D { context C has scaffoldHandlers {
     error Rejected { reason: string }
     aggregate Order {
       code: string

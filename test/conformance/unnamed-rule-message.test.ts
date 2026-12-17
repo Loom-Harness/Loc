@@ -20,7 +20,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const fixture = (platform: string) => `system S {
   subdomain Sales {
-    context Billing with scaffoldHandlers {
+    context Billing has scaffoldHandlers {
       aggregate Customer {
         billingEmail: string
         seats: int
@@ -47,7 +47,7 @@ const fixture = (platform: string) => `system S {
       }
     }
   }
-  api BillingApi with scaffoldApi(of: Sales)
+  api BillingApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Billing, kind: state, use: db }
   deployable api { platform: ${platformSource(platform)} contexts: [Billing] dataSources: [st] serves: BillingApi port: 8080 }

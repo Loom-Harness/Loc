@@ -4,7 +4,7 @@
 // actually passes `mix compile --warnings-as-errors`.
 system Wallet {
   subdomain Core {
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       enum Status { active  closed }
 
       event Opened { account: Account id }
@@ -44,7 +44,7 @@ system Wallet {
     }
   }
 
-  api WalletApi with scaffoldApi(of: Core)
+  api WalletApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource acctLog { for: Accounts, kind: eventLog, use: pg }
 

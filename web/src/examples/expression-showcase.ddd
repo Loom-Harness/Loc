@@ -28,7 +28,7 @@
 system ExpressionShowcase {
 
   subdomain Catalog {
-    context Products with scaffoldHandlers {
+    context Products has scaffoldHandlers {
 
       enum Tier { Basic, Plus, Premium }
 
@@ -73,7 +73,7 @@ system ExpressionShowcase {
     }
   }
 
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has scaffoldApi(of: Catalog)
 
   storage db { type: postgres }
   resource productsState { for: Products, kind: state, use: db }

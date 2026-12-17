@@ -6,7 +6,7 @@
 // wire, under the channel's address.
 system ChannelsBrokerRedisSys {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order {
         customerId: string
         status: string = "Draft"
@@ -25,7 +25,7 @@ system ChannelsBrokerRedisSys {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   storage bus { type: redis }
   resource ordersState { for: Orders, kind: state, use: pg }

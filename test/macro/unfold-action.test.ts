@@ -84,14 +84,14 @@ describe("unfold code action", () => {
   it("offers an `Unfold macro 'softDelete'` refactor that materializes the operations", async () => {
     const source = `
 context Sales {
-  aggregate Order with softDelete, softDeletable {
+  aggregate Order is softDeletable has softDelete {
     subject: string
   }
 }
 `;
     const unfolded = await unfold(source, "softDelete");
     // The softDelete macro call is gone; the capability remains:
-    expect(unfolded).toMatch(/with softDeletable/);
+    expect(unfolded).toMatch(/is softDeletable/);
     expect(unfolded).not.toMatch(/softDelete,/);
     // Operations materialized into the aggregate body:
     expect(unfolded).toMatch(/operation softDelete/);
@@ -101,7 +101,7 @@ context Sales {
   it("re-parses to a working program after unfold", async () => {
     const source = `
 context Sales {
-  aggregate Order with softDelete, softDeletable {
+  aggregate Order is softDeletable has softDelete {
     subject: string
   }
 }
@@ -118,7 +118,7 @@ context Sales {
     // After the resolveMacroArgs wiring + the scaffold-family
     // refactor, the top-level macro fans `scaffoldSubdomain(of: Sales)`
     // via `invokeMacro` — which the one-level unfold turns into a
-    // `with scaffoldSubdomain(of: Sales)` clause on the ui.
+    // `has scaffoldSubdomain(of: Sales)` clause on the ui.
     const source = `
 system Demo {
   subdomain Sales {
@@ -128,13 +128,13 @@ system Demo {
       }
     }
   }
-  ui Admin with scaffold(subdomains: [Sales]) { }
+  ui Admin has scaffold(subdomains: [Sales]) { }
 }
 `;
     const unfolded = await unfold(source, "scaffold");
     // The composer call is gone, replaced by the per-module child:
-    expect(unfolded).not.toMatch(/with scaffold\(/);
-    expect(unfolded).toMatch(/with scaffoldSubdomain\(of: Sales\)/);
+    expect(unfolded).not.toMatch(/has scaffold\(/);
+    expect(unfolded).toMatch(/has scaffoldSubdomain\(of: Sales\)/);
     // The shared index pages (direct emissions) get inlined:
     expect(unfolded).toMatch(/page Home/);
     // NOT flattened all the way — per-aggregate pages stay opaque
@@ -159,15 +159,15 @@ system Demo {
       }
     }
   }
-  ui Admin with scaffold(subdomains: [Sales]) { }
+  ui Admin has scaffold(subdomains: [Sales]) { }
 }
 `;
     let result = await unfold(source, "scaffold");
-    expect(result).toMatch(/with scaffoldSubdomain\(of: Sales\)/);
+    expect(result).toMatch(/has scaffoldSubdomain\(of: Sales\)/);
     result = await unfold(result, "scaffoldSubdomain");
-    expect(result).toMatch(/with scaffoldContext\(of: S\)/);
+    expect(result).toMatch(/has scaffoldContext\(of: S\)/);
     result = await unfold(result, "scaffoldContext");
-    expect(result).toMatch(/with scaffoldAggregate\(of: Order\)/);
+    expect(result).toMatch(/has scaffoldAggregate\(of: Order\)/);
     result = await unfold(result, "scaffoldAggregate");
     // Final level: the three pages land as source.
     expect(result).toMatch(/page List/);
@@ -187,13 +187,13 @@ system Demo {
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
 
-  it("unfolds `with softDeleteByDefault` one level into capability + child ops macros", async () => {
-    // The composer emits a typed `implements softDeletable` on the context (which
+  it("unfolds `has softDeleteByDefault` one level into capability + child ops macros", async () => {
+    // The composer emits a typed `is softDeletable` on the context (which
     // fans the capability — state + filter — to every aggregate) and a child
-    // `with softDelete` ops macro on each aggregate.  Unfold is one-level: those
+    // `has softDelete` ops macro on each aggregate.  Unfold is one-level: those
     // calls appear rather than their fully-expanded contributions.
     const source = `
-context Sales with softDeleteByDefault {
+context Sales has softDeleteByDefault {
   aggregate Order {
     subject: string
   }
@@ -203,12 +203,12 @@ context Sales with softDeleteByDefault {
 }
 `;
     const unfolded = await unfold(source, "softDeleteByDefault");
-    expect(unfolded).not.toMatch(/with softDeleteByDefault/);
+    expect(unfolded).not.toMatch(/has softDeleteByDefault/);
     // Typed capability application on the context:
-    expect(unfolded).toMatch(/implements softDeletable/);
+    expect(unfolded).toMatch(/is softDeletable/);
     // Child ops macro on each aggregate:
-    expect(unfolded).toMatch(/aggregate Order with softDelete \{/);
-    expect(unfolded).toMatch(/aggregate Customer with softDelete \{/);
+    expect(unfolded).toMatch(/aggregate Order has softDelete \{/);
+    expect(unfolded).toMatch(/aggregate Customer has softDelete \{/);
     // NOT flattened — child contributions stay opaque at this level:
     expect(unfolded).not.toMatch(/operation softDelete/);
     expect(unfolded).not.toMatch(/isDeleted: bool/);
@@ -218,36 +218,37 @@ context Sales with softDeleteByDefault {
   });
 
   it("unfold one level can be applied recursively to reach raw source", async () => {
-    // softDeleteByDefault → `implements softDeletable` (context) + `with
+    // softDeleteByDefault → `is softDeletable` (context) + `with
     // softDelete` (each aggregate); then unfold the aggregate's `softDelete` →
     // the operations materialize as source.
     const source = `
-context Sales with softDeleteByDefault {
+context Sales has softDeleteByDefault {
   aggregate Order {
     subject: string
   }
 }
 `;
     let result = await unfold(source, "softDeleteByDefault");
-    expect(result).toMatch(/aggregate Order with softDelete/);
+    expect(result).toMatch(/aggregate Order has softDelete/);
     result = await unfold(result, "softDelete");
     // After the second unfold, the operations materialize on the aggregate:
     expect(result).toMatch(/operation softDelete/);
     expect(result).toMatch(/operation restore/);
     // The capability application stays at the context:
-    expect(result).toMatch(/implements softDeletable/);
+    expect(result).toMatch(/is softDeletable/);
   });
 
-  it("unfolds `with tenantOwned` into the tenantId field + stamp + filter source", async () => {
-    // Capability unfold (the anti-magic story): `with tenantOwned`
+  it("unfolds `is tenantOwned` into the tenantId field + stamp + filter source", async () => {
+    // Capability unfold (the anti-magic story): `is tenantOwned`
     // materializes exactly what it attaches.
     const source = `
 system D {
+  roles { manager }
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain M {
     context Sales {
-      aggregate Invoice with tenantOwned {
+      aggregate Invoice is tenantOwned {
         number: string
       }
       aggregate Org { name: string }
@@ -257,7 +258,7 @@ system D {
 `;
     const unfolded = await unfold(source, "tenantOwned", "Unfold capability");
     // The clause is gone; the members materialized as source:
-    expect(unfolded).not.toMatch(/with tenantOwned/);
+    expect(unfolded).not.toMatch(/is tenantOwned/);
     expect(unfolded).toMatch(/tenantId: string internal/);
     expect(unfolded).toMatch(/stamp onCreate \{/);
     expect(unfolded).toMatch(/tenantId := organizationContext\.org/);
@@ -278,7 +279,7 @@ capability optimisticallyConcurrent {
   precondition onDelete persisted.lockVersion == lockVersion
 }
 context Sales {
-  aggregate Order with optimisticallyConcurrent {
+  aggregate Order is optimisticallyConcurrent {
     subject: string
   }
 }
@@ -297,16 +298,16 @@ context Sales {
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
 
-  it("unfolds `with softDeletable` (capability path) and keeps sibling macro calls", async () => {
+  it("unfolds `is softDeletable` (capability path) and keeps sibling macro calls", async () => {
     const source = `
 context Sales {
-  aggregate Order with softDelete, softDeletable {
+  aggregate Order is softDeletable has softDelete {
     subject: string
   }
 }
 `;
     const unfolded = await unfold(source, "softDeletable", "Unfold capability");
-    expect(unfolded).toMatch(/with softDelete \{/);
+    expect(unfolded).toMatch(/has softDelete \{/);
     expect(unfolded).not.toMatch(/softDeletable/);
     expect(unfolded).toMatch(/isDeleted: bool internal/);
     expect(unfolded).toMatch(/filter !this\.isDeleted/);
@@ -317,7 +318,7 @@ context Sales {
   it("refuses to unfold a capability that an `ignoring` clause names (the tag would be lost)", async () => {
     const source = `
 context Sales {
-  aggregate Order with softDeletable {
+  aggregate Order is softDeletable {
     subject: string
   }
   criterion OrdersBySubject(s: string) of Order = this.subject == s
@@ -344,7 +345,7 @@ context Sales {
     // `with` clause's MacroCall (positionOf finds the first occurrence).
     const source = `
 context Sales {
-  aggregate Order with tenantOwned {
+  aggregate Order is tenantOwned {
     subject: string
   }
 }
@@ -357,7 +358,7 @@ capability tenantOwned { archived: bool }
 
   it("unfolds `scaffoldPaged(of: <retrieval>, requires: <Policy>)` into the gated handler", async () => {
     const source = `
-context Sales with scaffoldPaged(of: TopInRegion, requires: Staff) {
+context Sales has scaffoldPaged(of: TopInRegion, requires: Staff) {
   aggregate Order { region: string  rank: int }
   policy Staff(): bool = true
   criterion InRegion(rgn: string) of Order = region == rgn
@@ -375,7 +376,7 @@ context Sales with scaffoldPaged(of: TopInRegion, requires: Staff) {
 
   it("unfolds `scaffoldGet(of: <criterion>, requires: <Policy>)` into the guarded single-row handler", async () => {
     const source = `
-context Shop with scaffoldGet(of: ByCode, requires: Staff) {
+context Shop has scaffoldGet(of: ByCode, requires: Staff) {
   aggregate Order { code: string }
   policy Staff(): bool = true
   criterion ByCode(code: string) of Order = this.code == code
@@ -392,7 +393,7 @@ context Shop with scaffoldGet(of: ByCode, requires: Staff) {
 
   it("unfolds `scaffoldGet(of: <Aggregate>, key: …)` into a `getBy` read", async () => {
     const source = `
-context Shop with scaffoldGet(of: Item, key: "sku") {
+context Shop has scaffoldGet(of: Item, key: "sku") {
   aggregate Item {
     sku: string
     unique (sku)
@@ -408,18 +409,19 @@ context Shop with scaffoldGet(of: Item, key: "sku") {
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
 
-  it("unfolds `with shareable` into the share surface, keeping the marker", async () => {
+  it("unfolds `has shareable` into the share surface, keeping the marker", async () => {
     const source = `
 system S {
+  roles { manager }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
     context C {
-      aggregate Org with crudish { name: string  implements tenantRegistry }
-      aggregate Doc with tenantOwned, shareable, crudish {
+      aggregate Org is tenantRegistry has crudish { name: string }
+      aggregate Doc is tenantOwned has shareable, crudish {
         title: string
       }
-      policy { allow share on Doc when currentUser.role == "manager" }
+      policy { allow share on Doc when currentUser.role == manager }
     }
   }
 }`;
@@ -437,7 +439,7 @@ system S {
     const act = acts.find((a) => a.title.startsWith("Unfold macro"))!;
     const out = applyEdits(source, act.edit?.changes?.[first.document.textDocument.uri] ?? []);
     for (const line of [
-      "aggregate DocShare with tenantOwned {",
+      "aggregate DocShare is tenantOwned {",
       "operation revoke()",
       "event DocShared",
       "event DocUnshared",
@@ -445,7 +447,7 @@ system S {
       "policy DocSharedWithMe(x: Doc): bool = exists DocShare as s where",
       "allow read on DocShare as s where DocGranteeIsMe(s)",
       "allow write on Doc as x where",
-      "aggregate Doc with tenantOwned, shareable, crudish {",
+      "aggregate Doc is tenantOwned has shareable, crudish {",
     ])
       expect(out).toContain(line);
     // A plain share names one person: no grantee kind, no org (D4).

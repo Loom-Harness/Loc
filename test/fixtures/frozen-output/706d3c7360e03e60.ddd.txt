@@ -1,12 +1,12 @@
 
   system Demo {
     subdomain M {
-      context C with scaffoldHandlers {
-        aggregate Doc with crudish { name: string  derived display: string = name }
-        aggregate Note shape: document, with crudish { title: string  derived display: string = title }
+      context C has scaffoldHandlers {
+        aggregate Doc has crudish { name: string  derived display: string = name }
+        aggregate Note has crudish { title: string  derived display: string = title }
       }
     }
-    api DemoApi with scaffoldApi(of: M)
+    api DemoApi has scaffoldApi(of: M)
     ui DemoUi {
       api Api: DemoApi
       page Landing { route: "/:id" body: QueryView {
@@ -16,7 +16,7 @@
       } }
     }
     storage pg { type: postgres }
-    resource st { for: C, kind: state, use: pg }
+    resource st { for: C, kind: state, use: pg, shape: { Note: document } }
     deployable phoenixApp {
       platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: DemoApi, port: 4000
       ui: DemoUi { Api: phoenixApp }

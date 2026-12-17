@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       valueObject Cost { amount: decimal  currencyCode: string }
       aggregate Order {
         code: string
@@ -23,7 +23,7 @@ system Shop {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has scaffoldApi(of: Sales) {
     route GET "/orders/{orderId}/total" -> Ordering.GetTotal
     route GET "/orders/{orderId}/placed" -> Ordering.GetPlacedAt
     route GET "/orders/{orderId}/amount" -> Ordering.GetAmount

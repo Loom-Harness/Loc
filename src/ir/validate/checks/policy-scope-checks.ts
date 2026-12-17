@@ -4,7 +4,7 @@
 //
 //   loom.policy-unknown-aggregate         a row rule's target is not an aggregate
 //                                         of the context (`#read` / `#write`)
-//   loom.policy-target-not-tenant-owned   …or is neither `with tenantOwned` nor
+//   loom.policy-target-not-tenant-owned   …or is neither `is tenantOwned` nor
 //                                         the tenant registry: an unscoped
 //                                         aggregate's default is already every
 //                                         row, so a rule would add nothing
@@ -366,7 +366,7 @@ function checkSharing(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
 }
 
 /** Why `e` is not a caller-only condition, or null when it is one: principal
- *  terms (`currentUser.role == "clerk"`) and boolean literals combined with
+ *  terms (`currentUser.role == clerk`) and boolean literals combined with
  *  `&&` / `||` / `!` / parentheses. */
 function notCallerOnly(e: ExprIR): string | null {
   if (e.kind === "paren") return notCallerOnly(e.inner);
