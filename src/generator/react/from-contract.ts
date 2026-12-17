@@ -31,7 +31,7 @@ import { e2eHarnessFiles, e2eSignsIn } from "../_frontend/e2e-harness.js";
 import { componentImportSpecifier, externComponentNamesOf } from "../_frontend/extern-shim.js";
 import { formTextModuleTs } from "../_frontend/form-text-runtime.js";
 import {
-  renderI18nModule,
+  renderI18nParams,
   renderLocaleCatalog,
   renderTranslatedCatalogs,
   type TranslationCatalogs,
@@ -307,9 +307,10 @@ export function generateReactFromContract(
     for (const [locale, content] of translated) {
       out.set(`src/locales/${locale}.json`, content);
     }
+    out.set("src/i18n.ts", kitFile("react", "src/i18n.ts"));
     out.set(
-      "src/i18n.ts",
-      renderI18nModule(systemNamespace(host.system), [...translated.keys()], host.sourceLocale),
+      "src/i18n.params.ts",
+      renderI18nParams(systemNamespace(host.system), [...translated.keys()], host.sourceLocale),
     );
     // The React binding of that store (`useLocale`, `LocaleSwitcher`).
     out.set("src/lib/locale-switcher.tsx", renderLocaleSwitcherModule());

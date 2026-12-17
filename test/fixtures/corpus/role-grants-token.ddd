@@ -1,0 +1,59 @@
+// Effective permissions without membership: the token's `role` claim is the
+// caller's role, and that role's catalogue grants join the token's own
+// `permissions`.  A role outside the catalogue grants nothing.
+//
+// `close` is gated on `ordersClose`, which `manager` grants: a manager whose
+// token carries no permissions is admitted, a clerk is refused, and a clerk
+// whose token itself carries `shop.ordersClose` is admitted.
+system Grants {
+  roles {
+    manager grants [ordersClose]
+    clerk
+  }
+  user { id: string  role: string  permissions: string[] }
+
+  subdomain Shop {
+    permissions { ordersClose }
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish {
+        title: string
+        open: bool immutable = true
+
+        operation close() {
+          requires currentUser.permissions.contains(ordersClose)
+          open := false
+        }
+      }
+    }
+  }
+  api GrantsApi has scaffoldApi(of: Shop)
+  storage primary { type: postgres }
+  resource state { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [state]
+    serves: GrantsApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "the token role's grants join the token's permissions" against d {
+    as { id: "max", role: "manager", permissions: [] }
+    let a = api.orders.create({ title: "Desk" })
+    api.orders.close(a)
+    expect(api.orders.getById(a).open).toBe(false)
+    let b = api.orders.create({ title: "Lamp" })
+    as { id: "cleo", role: "clerk", permissions: [] }
+    expect(api.orders.close(b)).toThrow(403)
+    as { id: "cleo", role: "clerk", permissions: ["shop.ordersClose"] }
+    api.orders.close(b)
+    expect(api.orders.getById(b).open).toBe(false)
+  }
+
+  test e2e "a role outside the catalogue grants nothing" against d {
+    as { id: "eve", role: "superuser", permissions: [] }
+    let o = api.orders.create({ title: "Chair" })
+    expect(api.orders.close(o)).toThrow(403)
+  }
+}

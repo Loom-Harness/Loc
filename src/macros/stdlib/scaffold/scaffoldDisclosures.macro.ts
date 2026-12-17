@@ -32,7 +32,7 @@ import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
 /** `has disclosures` for an aggregate: the entries of the built-in audit store
  *  that are not changes (`read` and `disclosure`) for one row, as a paged read.
  *
- *   context Shop with scaffoldDisclosures(of: Order) { … }
+ *   context Shop has scaffoldDisclosures(of: Order) { … }
  *
  *   ↓ Shop gains
  *
