@@ -2420,6 +2420,60 @@ function inlineCriterion(c: Criterion, args: ExprIR[], env: Env): ExprIR {
 function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
   const unresolved: ExprIR = { kind: "ref", name: `can ${expr.op}`, refKind: "unknown" };
   const receiver = lowerExpr(expr.receiver, env);
+  // `can <Api>.<write>(args)` in a page or component: the api's routed probe `can<Write>`,
+  // read as `probe.data.allowed`.  An api that routes no probe leaves it unresolved, which the
+  // IR validator names (`loom.api-call-unrouted-probe`).
+  if (env.ui && receiver.kind === "ref" && receiver.refKind === "unknown") {
+    const probeId = `can${upperFirst(expr.op)}`;
+    const probe = findApiOperations(receiver.name)?.find(
+      (o) => o.id === probeId && o.kind === "gateProbe",
+    );
+    if (!probe) {
+      return {
+        kind: "ref",
+        name: `can ${receiver.name}.${expr.op}`,
+        refKind: "unknown",
+        type: { kind: "primitive", name: "bool" },
+      };
+    }
+    const args = expr.args.map((a) => lowerExpr(a, env));
+    const bool: TypeIR = { kind: "primitive", name: "bool" };
+    const call: ExprIR = {
+      kind: "call",
+      callKind: "page-api-op",
+      name: probe.id,
+      args,
+      argNames: args.map(() => "id"),
+      pageApiOp: {
+        apiName: receiver.name,
+        operationId: probe.id,
+        method: probe.method,
+        path: probe.path,
+        params: probe.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+        errorStatuses: [...probe.errorStatuses],
+        kind: probe.kind,
+        aggregate: probe.aggregate,
+        verb: pageApiVerb(probe),
+      },
+    };
+    // The probe is a query with no `data` until it answers, so the read of `allowed` is
+    // null-safe and a trigger gated on it stays disabled meanwhile.
+    const answer: TypeIR = { kind: "optional", inner: bool };
+    const data: ExprIR = {
+      kind: "member",
+      receiver: call,
+      member: "data",
+      receiverType: bool,
+      memberType: answer,
+    };
+    return {
+      kind: "member",
+      receiver: data,
+      member: "allowed",
+      receiverType: answer,
+      memberType: bool,
+    };
+  }
   const receiverType = receiver.kind === "ref" ? receiver.type : undefined;
   if (receiverType?.kind !== "entity") return unresolved;
   const agg = findEntityByName(env, receiverType.name);

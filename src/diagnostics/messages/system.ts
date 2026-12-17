@@ -81,6 +81,9 @@ export const messages = {
   "loom.api-call-argument#href": (p: { site: unknown }) =>
     `${p.site} gives an \`Anchor\` an \`href:\` that is not an api route.  \`href:\` takes ` +
     `\`<Api>.<route>(…)\`; a destination inside the app is \`to:\`.`,
+  "loom.api-call-unrouted-probe": (p: { site: unknown; api: unknown; operation: unknown }) =>
+    `${p.site} asks \`can ${p.api}.${p.operation}(…)\`, but ${p.api} routes no probe for that ` +
+    `operation.  A probe exists for a write that carries a \`when\`; name that write by its operation id.`,
   "loom.api-call-argument#bare": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} names \`${p.api}.${p.operation}\` without calling it.  Only an \`OperationForm\` takes ` +
     `an api operation by name, and only a write on an aggregate (\`OperationForm { ${p.api}.<operation> }\`).`,

@@ -862,6 +862,21 @@ Anchor { "Orders", href: SalesApi.listOrdersByCustomer(customerId: c.id) }
 
 `href:` takes nothing else; a destination inside the app is `to:`.
 
+A write that carries a `when` has a permission probe. `can SalesApi.shipOrder("o-1")` asks it, and a
+trigger gates on it explicitly:
+
+```ddd
+Button { "Ship", onClick: ship, disabled: !(can SalesApi.shipOrder(order.id)) }
+```
+
+```tsx
+const orderCanShip = useCanShipOrder(order.id);
+<Button disabled={(!(orderCanShip.data?.allowed))}>…</Button>
+```
+
+The trigger stays disabled until the probe answers `allowed`.
+
+- `loom.api-call-unrouted-probe`: the api routes no probe for that write (a write with no `when`).
 - `loom.api-call-unknown-operation`: the api routes no operation of that name.
 - `loom.api-call-argument`: an argument is positional, names no parameter, or a required parameter is
   missing.

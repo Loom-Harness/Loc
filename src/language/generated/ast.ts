@@ -4615,11 +4615,13 @@ export interface Unique extends langium.AstNode {
     readonly $container: Aggregate;
     readonly $type: 'Unique';
     columns: Array<LooseName>;
+    ignoring?: string;
 }
 
 export const Unique = {
     $type: 'Unique',
-    columns: 'columns'
+    columns: 'columns',
+    ignoring: 'ignoring'
 } as const;
 
 export function isUnique(item: unknown): item is Unique {
@@ -8780,6 +8782,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 columns: {
                     name: Unique.columns,
                     defaultValue: []
+                },
+                ignoring: {
+                    name: Unique.ignoring,
+                    optional: true
                 }
             },
             superTypes: [AggregateMember.$type]

@@ -31,6 +31,8 @@ export interface PageApiCall {
   readonly formOperand?: boolean;
   /** The call names an explicit route as the `href:` of an `Anchor`. */
   readonly linkOperand?: boolean;
+  /** `can <Api>.<operation>(…)` where the api routes no probe `can<Operation>`. */
+  readonly unroutedProbe?: true;
 }
 
 /** One `Anchor { href: … }` a ui carries, with where it stands. */
@@ -86,6 +88,11 @@ function scanPageCalls(
           ...(e.pageApiOp.bare ? { formOperand: formOperands.has(e) } : {}),
           ...(e.pageApiOp.kind === "route" ? { linkOperand: linkOperands.has(e) } : {}),
         });
+      } else if (e.kind === "ref" && e.refKind === "unknown" && e.name.startsWith("can ")) {
+        const [api, operation] = e.name.slice(4).split(".");
+        if (api && operation && apiNames.has(api)) {
+          out.push({ site, api, operation, unroutedProbe: true });
+        }
       } else if (
         e.kind === "method-call" &&
         e.receiver.kind === "ref" &&

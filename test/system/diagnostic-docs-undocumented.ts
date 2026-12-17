@@ -302,7 +302,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.ui-realtime-unsupported",
   "loom.unique-collection-field",
   "loom.unique-duplicate-column",
-  "loom.unique-missing-tenant-scope",
   "loom.unique-on-event-sourced",
   "loom.unique-unknown-field",
   "loom.unique-valueobject-field",
