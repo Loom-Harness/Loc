@@ -70,7 +70,6 @@ describe("strip-erasable constructors (Node type-stripping compatibility)", () =
             aggregate Item with crudish {
               price: Cost
             }
-            repository Items for Item { }
           }
         }
         api A with scaffoldApi(of: D)

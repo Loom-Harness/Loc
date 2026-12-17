@@ -36,7 +36,6 @@ system PS {
         code: string
         listing: Listing
       }
-      repository Ads for Ad { }
     }
   }
   api A with scaffoldApi(of: D)

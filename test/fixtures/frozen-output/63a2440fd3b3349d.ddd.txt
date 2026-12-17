@@ -9,7 +9,6 @@
           span: Span
           plain: string
         }
-        repository Circles for Circle
       }
     }
     ui W with scaffold(subdomains: [S]) {

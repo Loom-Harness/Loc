@@ -17,7 +17,6 @@ system KwSys {
           quote := quote
         }
       }
-      repository Kws for Kw { }
       criterion EndsAt(end: int) of Kw = this.end == end
       command Shift {
         end: int
@@ -48,7 +47,7 @@ system KwSys {
       workflow Spawn {
         create(end: int, fn: string, receive: string) {
           let do = fn
-          let rows = Kws.all(EndsAt(end), page: { offset: 0, limit: 10 })
+          let rows = Kw.all(EndsAt(end), page: { offset: 0, limit: 10 })
           for catch in rows {
             let k2 = Kw.create(after: catch.after, end: end, fn: do, do: do, quote: receive)
           }
@@ -61,7 +60,6 @@ system KwSys {
       aggregate Note with crudish {
         text: string
       }
-      repository Notes for Note { }
       workflow ping {
         create(quote: string, kw: string) {
           let moved = kws.moveKw(kw, 1, 2, quote, quote, quote)

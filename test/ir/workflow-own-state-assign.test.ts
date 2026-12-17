@@ -28,7 +28,6 @@ function src(workflowBody: string): string {
             status: string
             operation place() { status := "Placed"  emit OrderPlaced { order: id, at: now() } }
           }
-          repository Orders for Order {}
           event OrderPlaced { order: Order id, at: datetime }
           channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
           workflow OrderFulfillment {
@@ -180,7 +179,7 @@ describe("workflow own-state assignment — validation", () => {
       `orderId: Order id
        attempts: int
        create(p: OrderPlaced) by p.order {
-         let o = Orders.get(p.order)
+         let o = Order.get(p.order)
          o.status := "Done"
        }`,
     );
@@ -201,7 +200,6 @@ describe("workflow own-state assignment — validation", () => {
               status: string
               operation place() { status := "Placed"  emit OrderPlaced { order: id, at: now() } }
             }
-            repository Orders for Order {}
             event OrderPlaced { order: Order id, at: datetime }
             channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
             workflow OrderFulfillment persistedAs: eventLog {
@@ -234,11 +232,10 @@ describe("workflow unrecognised statement nested in a loop", () => {
   const nested = (inner: string) => `
     subdomain S { context C {
       aggregate Item with crudish { n: int  operation bump() { n := n + 1 } }
-      repository Items for Item { }
       criterion Any of Item = n >= 0
       workflow W {
         create() {
-          let xs = Items.all(Any, page: { offset: 0, limit: 10 })
+          let xs = Item.all(Any, page: { offset: 0, limit: 10 })
           for i in xs {
             ${inner}
           }

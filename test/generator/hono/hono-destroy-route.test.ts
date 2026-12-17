@@ -23,8 +23,6 @@ const FIXTURE = `system AcmeDel {
       aggregate Gadget {
         name: string
       }
-      repository Widgets for Widget { }
-      repository Gadgets for Gadget { }
     }
   }
   api OpsApi with scaffoldApi(of: Ops)

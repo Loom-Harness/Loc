@@ -16,30 +16,29 @@ system Bank {
       }
       criterion NearCap(q: money) of Account = balance.round(2) >= q
       criterion AtLeastQty(n: int) of Account = qty.min(n) == n
-      repository Accounts for Account { }
       criterion AccountsByRound(q: money) of Account = this.balance.round(2) > q
       queryHandler ListAccountsByRound(q: money): Account paged {
-        let r = Accounts.all(AccountsByRound(q))
+        let r = Account.all(AccountsByRound(q))
         return r
       }
       criterion AccountsByRoundNoPlaces(q: money) of Account = this.balance.round() > q
       queryHandler ListAccountsByRoundNoPlaces(q: money): Account paged {
-        let r = Accounts.all(AccountsByRoundNoPlaces(q))
+        let r = Account.all(AccountsByRoundNoPlaces(q))
         return r
       }
       criterion AccountsByAbsQty(n: int) of Account = this.qty.abs() > n
       queryHandler ListAccountsByAbsQty(n: int): Account paged {
-        let r = Accounts.all(AccountsByAbsQty(n))
+        let r = Account.all(AccountsByAbsQty(n))
         return r
       }
       criterion AccountsByMinBal(q: money) of Account = this.balance.min(this.cap) == q
       queryHandler ListAccountsByMinBal(q: money): Account paged {
-        let r = Accounts.all(AccountsByMinBal(q))
+        let r = Account.all(AccountsByMinBal(q))
         return r
       }
       criterion AccountsByCeil(q: money) of Account = this.balance.ceil() >= q
       queryHandler ListAccountsByCeil(q: money): Account paged {
-        let r = Accounts.all(AccountsByCeil(q))
+        let r = Account.all(AccountsByCeil(q))
         return r
       }
     }

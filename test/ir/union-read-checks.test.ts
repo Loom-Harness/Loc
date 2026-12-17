@@ -25,8 +25,6 @@ system S {
       operation locate(): Order or NotFound { return NotFound { resource: "Order" } }
     }
     aggregate Note with crudish { text: string }
-    repository Orders for Order { }
-    repository Notes for Note { }
 ${body}
   } }
 }`;
@@ -43,7 +41,7 @@ describe("loom.union-read-undiscriminated", () => {
     const msgs = await flagged(`
     workflow label {
       create(code: string, id: Order id) {
-        let o = Orders.get(id)
+        let o = Order.get(id)
         o.touch()
         let n = Note.create(text: o.code)
       }

@@ -35,7 +35,6 @@ system Acme {
           expect(o.rename("")).toThrow()
         }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

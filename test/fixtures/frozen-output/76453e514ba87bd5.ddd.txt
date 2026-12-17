@@ -28,7 +28,6 @@ system T {
           expect(c.viaPrivate(500)).toThrow()
         }
       }
-      repository Counters for Counter { }
     }
   }
   api A with scaffoldApi(of: S)

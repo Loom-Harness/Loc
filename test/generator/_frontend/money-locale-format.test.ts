@@ -25,7 +25,6 @@ system W {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Customer with crudish { name: string  spend: money }
-      repository Customers for Customer { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)
@@ -83,7 +82,6 @@ system W {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Customer with crudish { name: string  spend: money }
-      repository Customers for Customer { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

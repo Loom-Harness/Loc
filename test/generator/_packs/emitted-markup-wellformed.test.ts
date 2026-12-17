@@ -43,7 +43,6 @@ system Wellformed {
       visibility: Visibility
       derived display: string = name
     }
-    repository Products for Product { }
     projection ByVisibility {
       visibility: Visibility
       productCount: int

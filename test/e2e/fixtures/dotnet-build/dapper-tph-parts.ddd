@@ -47,9 +47,6 @@ system DapperTphParts {
         rating: int
       }
 
-      repository Customers for Customer { }
-      repository Vendors for Vendor { }
-      repository Tags for Tag { }
     }
   }
 

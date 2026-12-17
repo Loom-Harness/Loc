@@ -72,7 +72,6 @@ system Acme {
                 derived display: string = sku
             }
 
-            repository Products for Product { }
             criterion ProductsBySku(sku: string) of Product = this.sku == sku
         }
     }
@@ -129,10 +128,9 @@ system Acme {
                 }
             }
 
-            repository Orders for Order { }
             criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
             queryHandler ListOrdersByCustomer(customerId: string): Order[] {
-              let r = Orders.all(OrdersByCustomer(customerId))
+              let r = Order.all(OrdersByCustomer(customerId))
               return r
             }
 
@@ -229,7 +227,6 @@ system Acme {
                 derived display: string = username
             }
 
-            repository Customers for Customer { }
             criterion CustomersByEmail(email: string) of Customer = this.email == email
         }
     }

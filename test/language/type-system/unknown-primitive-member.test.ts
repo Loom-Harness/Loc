@@ -61,7 +61,7 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
         s: string
         derived bad: string = s.totallyMadeUpMember
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/'totallyMadeUpMember' is not a member of 'string'/);
     // The tail enumerates the real surface — the field table first, then the
@@ -77,7 +77,7 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
         n: int
         derived bad: string = n.alsoInvented
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/'alsoInvented' is not a member of 'int'/);
   });
@@ -90,7 +90,7 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
         m: money
         derived bad: string = m.amount
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
     const text = e.join("\n");
     expect(text).toMatch(/'amount' is not a member of 'money'/);
@@ -108,7 +108,7 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
         deductible: money
         invariant limit.amount > deductible.amount
       }
-      repository Covers for Cover { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(2);
   });
 
@@ -121,7 +121,7 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
         derived b2: string = flag.value
         derived b3: string = gid.rawValue
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(3);
     expect(e.join("\n")).toMatch(/'year' is not a member of 'datetime'/);
     expect(e.join("\n")).toMatch(/'value' is not a member of 'bool'/);
@@ -136,7 +136,7 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
         nickname: string?
         derived bad: string = nickname.totallyMadeUp
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/'totallyMadeUp' is not a member of 'string'/);
   });
@@ -146,7 +146,7 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
         blob: json
         derived bad: string = blob.anything
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/'json' is an OPAQUE blob/);
     expect(e.join("\n")).toMatch(/valueobject/);
@@ -157,7 +157,7 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
         attachment: File
         derived bad: string = attachment.url
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/wire-only REFERENCE/);
     expect(e.join("\n")).toMatch(/FileLink/);
@@ -184,7 +184,6 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
 system S {
   subdomain M { context C with scaffoldHandlers {
     aggregate A with crudish { attachment: File }
-    repository As for A { }
   } }
   api Api with scaffoldApi(of: M)
   ui Web {
@@ -223,7 +222,7 @@ system S {
         s: string
         derived bad: string = s.bogus.deeper
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
   });
 
@@ -236,7 +235,7 @@ system S {
         derived n: int = s.length
         invariant s.length > 2
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e, e.join("\n")).toHaveLength(0);
   });
@@ -246,7 +245,7 @@ system S {
         nickname: string?
         derived n: int = nickname.length
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
   });
 
@@ -260,7 +259,7 @@ system S {
         derived a: int = n.abs()
         derived r: money = m.round(2)
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e, e.join("\n")).toHaveLength(0);
   });
@@ -272,7 +271,7 @@ system S {
         s: string
         derived bad: string = s.trim
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e.join("\n")).toMatch(/'trim'/);
     expect(e.length, e.join("\n")).toBe(1);
@@ -286,7 +285,7 @@ system S {
         s: string
         derived bad: string = s.matches
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e.length, e.join("\n")).toBe(1);
     expect(e.join("\n")).toMatch(/'matches'/);
@@ -297,7 +296,7 @@ system S {
         s: string
         derived bad: string = s.totallyMadeUp()
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e.length, e.join("\n")).toBe(1);
     expect(e.join("\n")).toMatch(/no intrinsic '\.totallyMadeUp\(\)'/);
@@ -313,7 +312,7 @@ system S {
         derived anyQty: bool = lines.any(l => l.qty > 0)
         entity Line { qty: int }
       }
-      repository Orders for Order { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e, e.join("\n")).toHaveLength(0);
   });
@@ -326,7 +325,7 @@ system S {
         derived bad: bool = lines.any(l => l.nope > 0)
         entity Line { qty: int }
       }
-      repository Orders for Order { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e.join("\n")).toMatch(/'nope' is not a member of 'Line'/);
   });
@@ -338,7 +337,7 @@ system S {
         derived amt: money = price.amount
         derived cur: string = price.currency
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e, e.join("\n")).toHaveLength(0);
   });
@@ -349,7 +348,7 @@ system S {
         status: Status
         derived isOpen: bool = status == Status.open
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e, e.join("\n")).toHaveLength(0);
   });

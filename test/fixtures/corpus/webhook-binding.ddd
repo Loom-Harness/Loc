@@ -16,7 +16,6 @@ system WebhookBinding {
         signature: string
         size: int
       }
-      repository Deliveries for Delivery { }
       error InvalidSignature { }
       command StripeEvent {
         payload: bytes(max: 64)

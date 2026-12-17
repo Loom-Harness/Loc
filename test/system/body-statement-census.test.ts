@@ -138,16 +138,16 @@ const STMTS: readonly { kind: string; src: (s: Scope) => string }[] = [
   { kind: "precondition", src: () => "precondition 1 > 0" },
   { kind: "requires", src: () => "requires 1 > 0" },
   { kind: "emit", src: (s) => `emit ${s.emit}` },
-  { kind: "repo-let", src: (s) => `let o2 = Orders.get(${s.orderId})` },
-  { kind: "repo-delete", src: (s) => `let o3 = Orders.get(${s.orderId})\n Orders.remove(o3)` },
-  { kind: "op-call", src: (s) => `let o4 = Orders.get(${s.orderId})\n o4.place()` },
+  { kind: "repo-let", src: (s) => `let o2 = Order.get(${s.orderId})` },
+  { kind: "repo-delete", src: (s) => `let o3 = Order.get(${s.orderId})\n Order.remove(o3)` },
+  { kind: "op-call", src: (s) => `let o4 = Order.get(${s.orderId})\n o4.place()` },
   { kind: "factory-let", src: () => `let o5 = Order.create(status: "New")` },
-  { kind: "if-let", src: () => "if let o6 = Orders.find(Placed) { o6.place() }" },
-  { kind: "for", src: () => "for o7 in Orders.all() { o7.place() }" },
+  { kind: "if-let", src: () => "if let o6 = Order.find(Placed) { o6.place() }" },
+  { kind: "for", src: () => "for o7 in Order.all() { o7.place() }" },
   { kind: "domain-service-call", src: () => "let d = Pricing.twice(2)" },
   {
     kind: "mutating-service-call",
-    src: (s) => `let o8 = Orders.get(${s.orderId})\n Mover.bump(o8)`,
+    src: (s) => `let o8 = Order.get(${s.orderId})\n Mover.bump(o8)`,
   },
   { kind: "resource-call", src: () => `mail.send("a@b.c", "s", "b")` },
   // An entity part of ANOTHER aggregate (Basket's `Line`) …
@@ -175,7 +175,7 @@ function accountHost(q: string, pos: Position | undefined, body: string): string
           owner := e.owner${at("aggregate-applier")}
         }
       }
-      repository Accounts${q} for Account${q} { }`;
+`;
 }
 
 /** A state-table workflow copy; `body` lands in its starter, reactor or
@@ -250,14 +250,12 @@ system S {
           emit OrderPlaced { order: id }
         }
       }
-      repository Orders for Order { }
       criterion Placed of Order = this.status == "Placed"
       aggregate Basket {
         entity Line { sku: string }
         lines: Line[]
         create() { }
       }
-      repository Baskets for Basket { }
       domainService Pricing {
         operation twice(n: int): int { return n * 2 }
       }

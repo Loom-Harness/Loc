@@ -72,7 +72,6 @@ const PATCH_DDL = `
           total: int
           operation bump() { total := total + 1 }
         }
-        repository Orders for Order { }
       }
     }
     storage pg { type: postgres }
@@ -147,7 +146,6 @@ const TRACE_DDL = `
             label := note
           }
         }
-        repository Orders for Order { }
       }
     }
     storage pg { type: postgres }
@@ -296,7 +294,6 @@ const I18N_DDL = `
     subdomain Sales {
       context Orders {
         aggregate Order { label: string }
-        repository Orders for Order { }
       }
     }
     ui Web {
@@ -366,7 +363,6 @@ const SHARED_DDL = `
       operation bump() { total := total + 1 }
       test "bump works" verifies TC-001 { expect(1 + 1).toBe(2) }
     }
-    repository Orders for Order { }
   }
 `;
 
@@ -448,7 +444,6 @@ const MONEY_DDL = `
           subtotal: money
           derived fee: money = money("1.50")
         }
-        repository Orders for Order { }
       }
     }
     storage pg { type: postgres }
@@ -561,7 +556,6 @@ const VERIFY_JSON_DDL = `
           operation bump() { total := total + 1 }
           test "bump works" verifies TC-001 { expect(1 + 1).toBe(2) }
         }
-        repository Orders for Order { }
       }
     }
     storage pg { type: postgres }

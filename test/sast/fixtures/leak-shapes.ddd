@@ -33,24 +33,21 @@ system LeakShapes {
         status: OrderStatus
       }
 
-      repository Organizations for Organization { }
 
-      repository Secrets for Secret { }
       criterion SecretsByCode(c: string) of Secret = this.code == c
       // F2-ADP-1: `ignoring *` on a `policy { deny }` aggregate must keep the deny.
       queryHandler GetSecretEverything(c: string): Secret {
-        if let x = Secrets.find(SecretsByCode(c)) ignoring * {
+        if let x = Secret.find(SecretsByCode(c)) ignoring * {
           return x
         } else {
           notFound "not_found"
         }
       }
 
-      repository Orders for Order { }
       criterion OrdersByCode(c: string) of Order = this.code == c
       // No deny on Order: `ignoring *` may lift every filter.
       queryHandler GetOrderAllTenants(c: string): Order {
-        if let x = Orders.find(OrdersByCode(c)) ignoring * {
+        if let x = Order.find(OrdersByCode(c)) ignoring * {
           return x
         } else {
           notFound "not_found"

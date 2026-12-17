@@ -86,7 +86,6 @@ system PokemonWorld {
                 derived display: string = species
             }
 
-            repository Pokedex for Pokemon { }
             criterion PokemonsBySpecies(species: string) of Pokemon = this.species == species
             criterion PokemonsReadyToEvolve of Pokemon = this.level >= 16
         }
@@ -149,7 +148,6 @@ system PokemonWorld {
                 derived display: string = name
             }
 
-            repository Trainers for Trainer { }
             criterion TrainersByName(name: string) of Trainer = this.name == name
             criterion TrainersByRank(rank: TrainerRank) of Trainer = this.rank == rank
             criterion TrainersHoldingInParty(pokemon: Creatures.Pokemon id) of Trainer = this.party.contains(pokemon)
@@ -206,7 +204,6 @@ system PokemonWorld {
                 }
             }
 
-            repository Battles for Battle { }
             criterion BattlesOngoing of Battle = this.status == Ongoing
             criterion BattlesForChallenger(challenger: Trainers.Trainer id) of Battle = this.challenger == challenger
         }
@@ -232,7 +229,6 @@ system PokemonWorld {
                 derived display: string = name
             }
 
-            repository Gyms for Gym { }
             criterion GymsByCity(city: string) of Gym = this.city == city
         }
     }

@@ -25,7 +25,6 @@ system Shop {
         customer: string
         items: LineItem[]
       }
-      repository Orders for Order { }
     }
   }
   storage db { type: postgres }
@@ -96,7 +95,6 @@ system S {
   api A with scaffoldApi(of: Sub)
   subdomain Sub { context C with scaffoldHandlers {
     aggregate Widget with crudish { name: string  size: int }
-    repository Widgets for Widget { }
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
@@ -129,7 +127,6 @@ system Shop {
         items: LineItem[]
         operation addItems(more: LineItem[]) { }
       }
-      repository Orders for Order { }
     }
   }
   storage db { type: postgres }

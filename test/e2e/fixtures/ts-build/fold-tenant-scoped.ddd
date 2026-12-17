@@ -41,13 +41,10 @@ system FoldTenancy {
         operation book(seats: int) { emit Booked { plan: id, seats: seats } }
       }
 
-      repository Accts for Acct { }
-      repository Ledgers for Ledger { }
-      repository Plans for Plan { }
 
       workflow topUp {
         create(l: Ledger id, a: Acct id, amount: int) {
-          let ledger = Ledgers.get(l)
+          let ledger = Ledger.get(l)
           ledger.deposit(a, amount)
         }
       }
@@ -70,7 +67,6 @@ system FoldTenancy {
         name: string
         implements tenantRegistry
       }
-      repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.role == "admin" }
     }

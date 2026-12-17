@@ -22,7 +22,6 @@ system S {
   subdomain M {
     context C with scaffoldHandlers {
       aggregate Order with crudish { n: string }
-      repository Orders for Order { }
       ${opts.ctx ?? "policy { read AuditEntry requires true }"}
     }
   }

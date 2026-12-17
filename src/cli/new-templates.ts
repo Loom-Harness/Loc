@@ -160,8 +160,6 @@ function blankDomain(): DomainBlock {
         body: string
         invariant title.length > 0
       }
-
-      repository Notes for Note { }
     }
   }`,
   };
@@ -187,8 +185,6 @@ function crudDomain(): DomainBlock {
         derived display: string = name
       }
 
-      repository Projects for Project { }
-
       aggregate Task with crudish {
         title: string
         done: bool
@@ -203,8 +199,6 @@ function crudDomain(): DomainBlock {
         where InProject(p)
         sort: [title asc]
       }
-
-      repository Tasks for Task { }
     }
   }`,
   };

@@ -34,9 +34,6 @@ system ForeignIdCheck {
         name: string
         create(name: string) { name := name }
       }
-      repository Customers for Customer { }
-      repository Vaults for Vault { }
-      repository Regions for Region { }
       policy {
         read Vault requires currentUser.role == "manager"
       }
@@ -49,7 +46,6 @@ system ForeignIdCheck {
         vault: Customers.Vault id?
         regions: Customers.Region id[]
       }
-      repository Orders for Order { }
     }
   }
 

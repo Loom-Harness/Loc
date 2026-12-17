@@ -129,9 +129,6 @@ system SalesSystem {
         }
       }
 
-      repository Customers for Customer { }
-      repository Products for Product { }
-      repository Orders for Order { }
 
       // Workflow: orchestrates placement of a single-line order in
       // one transaction.  Loads the customer + product (must exist
@@ -141,8 +138,8 @@ system SalesSystem {
       workflow placeOrder transactional {
         create(customerId: Customer id, productId: Product id, qty: int) {
           precondition quantityMustBePositive: qty > 0
-          let customer = Customers.get(customerId)
-          let product = Products.get(productId)
+          let customer = Customer.get(customerId)
+          let product = Product.get(productId)
           let order = Order.create(
             customerId: customer.id,
             status: Draft,

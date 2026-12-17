@@ -17,7 +17,6 @@ system Shop {
       total: int
       test "a total is kept" verifies TC-2 { expect(Order.create(total: 1).total).toBe(1) }
     }
-    repository Orders for Order {}
   } }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

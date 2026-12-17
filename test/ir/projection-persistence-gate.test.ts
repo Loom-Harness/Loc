@@ -31,7 +31,6 @@ system Shop {
           emit OrderPlaced { orderRef: id }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
       projection OrderBoard keyed by orderRef {

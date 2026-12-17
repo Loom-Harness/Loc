@@ -25,9 +25,6 @@ const shop = (opts: { policy: string; extra?: string }): string => `
           name: string
           implements tenantRegistry
         }
-        repository Invoices for Invoice { }
-        repository Orders for Order { }
-        repository Orgs for Org { }
         policy Reach {
           ${opts.policy}
         }

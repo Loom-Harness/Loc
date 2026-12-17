@@ -54,8 +54,6 @@ system DatetimeWire {
         }
       }
 
-      repository Venues for Venue { }
-      repository Slots for Slot { }
 
       // A datetime INSIDE a value object — collection and single.  Python's
       // value-object wire model is shared by request and response, so it
@@ -70,7 +68,6 @@ system DatetimeWire {
         windows: Window[]
         main: Window?
       }
-      repository Rosters for Roster { }
 
       projection SlotBoard {
         slotId: Slot id

@@ -30,7 +30,6 @@ system Shop {
         status: OrderStatus
         derived display: string = code
       }
-      repository Orders for Order {}
       criterion ConfirmedOrders of Order as o = o.status == OrderStatus.Confirmed
       projection SalesTotals {
         orders: int

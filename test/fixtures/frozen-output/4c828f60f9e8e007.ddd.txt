@@ -19,7 +19,6 @@ system S {
           expect(o.lines.where(t => t.qty > 5).count + t).toBe(2)
         }
       }
-      repository Orders for Order { }
       test "integration shadow" {
         let o = Order.create(name: "a", cap: 1)
         let l = 3

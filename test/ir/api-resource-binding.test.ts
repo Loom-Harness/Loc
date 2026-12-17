@@ -28,13 +28,11 @@ system Acme {
   subdomain Core {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  status: string }
-      repository Orders for Order { }
     }
   }
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string  status: string }
-      repository Shipments for Shipment { }
     }
   }
   api OrdersApi with scaffoldApi(of: Core)
@@ -162,11 +160,9 @@ describe("resource { kind: api } declared at the file root", () => {
     const domain = `
   subdomain Cat { context Products with scaffoldHandlers {
     aggregate Product with crudish { code: string  rate: decimal }
-    repository Products for Product { }
   } }
   subdomain Pol { context Policies {
     aggregate Policy with crudish { code: string  premium: decimal }
-    repository Policies for Policy { }
     workflow quote {
       create(pid: Product id): Policy id {
         let pr = catalog.getProductById(pid)

@@ -23,7 +23,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CHILD = `
       aggregate Lathe extends Asset with crudish { spindles: int }
-      repository Lathes for Lathe { }`;
+     `;
 
 function src(platform: string, withChild: boolean): string {
   return `
@@ -32,7 +32,6 @@ system Plant {
     context Shop with scaffoldHandlers {
       abstract aggregate Asset inheritanceUsing: sharedTable { label: string }${withChild ? CHILD : ""}
       aggregate Note with crudish { text: string }
-      repository Notes for Note { }
     }
   }
   api ShopApi with scaffoldApi(of: Shop)

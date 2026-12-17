@@ -37,7 +37,6 @@ system Sales {
         total: money
         derived display: string = code
       }
-      repository Orders for Order
     }
   }
   api SalesApi with scaffoldApi(of: M)
@@ -66,7 +65,6 @@ system Shop {
         name: string
         derived display: string = sku
       }
-      repository Products for Product
     }
   }
   api ShopApi with scaffoldApi(of: M)
@@ -111,7 +109,6 @@ system Depot {
         code: string
         derived display: string = code
       }
-      repository Crates for Crate
     }
   }
   api DepotApi with scaffoldApi(of: M)

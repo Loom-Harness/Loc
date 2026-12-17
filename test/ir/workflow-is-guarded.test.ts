@@ -14,7 +14,6 @@ const model = (body: string) => `
     subdomain D {
       context C {
         aggregate Job with crudish { title: string  operation touch() { title := title } }
-        repository Jobs for Job { }
         workflow W {
           create(job: Job id) {
             ${body}

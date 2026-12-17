@@ -39,7 +39,6 @@ system Demo {
         price: Money?
         operation archive() { }
       }
-      repository Customers for Customer { }
     }
   }
   api A with scaffoldApi(of: S)

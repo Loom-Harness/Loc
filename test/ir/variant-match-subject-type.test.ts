@@ -35,7 +35,6 @@ const source = (arms: string) => `
           code: string
           operation placeOrder(): Order or Failed { return Failed { reason: code } }
         }
-        repository Orders for Order { }
       }
     }
     storage primarySql { type: postgres }

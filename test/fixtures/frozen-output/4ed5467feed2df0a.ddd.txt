@@ -10,8 +10,6 @@ system Orders {
           let total = Quotes.quote(this, this)
         }
       }
-      repository Customers for Customer { }
-      repository Carts for Cart { }
 
       domainService Quotes {
         operation quote(cart: Cart, customer: Cart): money {

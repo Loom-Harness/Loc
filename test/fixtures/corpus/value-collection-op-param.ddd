@@ -29,11 +29,10 @@ system ValueCollectionOpParam {
           attributes += v
         }
       }
-      repository Providers for Provider { }
 
       workflow grant {
         create(provider: Provider id, v: Attribute) {
-          let p = Providers.get(provider)
+          let p = Provider.get(provider)
           p.putAttribute(v)
         }
       }

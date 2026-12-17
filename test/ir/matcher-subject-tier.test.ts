@@ -58,7 +58,6 @@ ${opts.unitBody}
     : ""
 }
       }
-      repository Tickets for Ticket { }
     }
   }
 

@@ -35,8 +35,6 @@ system ProjectionTphSource {
       aggregate PropertyClaim extends Claim with crudish {
         addressLine: string
       }
-      repository AutoClaims for AutoClaim { }
-      repository PropertyClaims for PropertyClaim { }
 
       // GROUPED arm over the TPH concrete.
       projection AutoClaimsByStatus {
@@ -57,7 +55,6 @@ system ProjectionTphSource {
       aggregate Bill with crudish {
         amount: Money
       }
-      repository Bills for Bill { }
 
       // WHOLE-TABLE arm summing a value-object leaf.
       projection BillTotals {

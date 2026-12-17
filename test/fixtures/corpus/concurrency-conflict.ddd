@@ -23,7 +23,6 @@ system ConcurrencyConflictSystem {
       aggregate Note with versioned, crudish {
         text: string
       }
-      repository NoteRepo for Note { }
     }
   }
   api NotesApi with scaffoldApi(of: Notes)

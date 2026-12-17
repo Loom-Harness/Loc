@@ -25,7 +25,6 @@ describe("python generator — lifecycle stamps", () => {
         user { id: guid  name: string }
         subdomain D { context Shop with scaffoldHandlers {
           aggregate Order with auditable { code: string }
-          repository Orders for Order { }
         }}
         api A with scaffoldApi(of: D)
         storage primary { type: postgres }
@@ -56,7 +55,6 @@ describe("python generator — lifecycle stamps", () => {
               code := e.code
             }
           }
-          repository Orders for Order { }
         }}
         api A with scaffoldApi(of: D)
         storage primary { type: postgres }

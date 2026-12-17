@@ -137,14 +137,8 @@ function collectStmtEffects(st: WorkflowStmtIR, scope: readonly EffectScopeIR[],
     case "projection-let":
       return;
     // A send changes no aggregate in this body: the handler it reaches does,
-    // in its own body (`workflowSteps`, `src/ir/plan/workflow-steps.ts`).
+    // in its own body.
     case "send":
-      return;
-    // A step groups sends; its body and `undo` body run in the same scope.
-    case "step":
-      for (const s of st.body) collectStmtEffects(s, scope, cx);
-      if (st.compensation.kind === "undo")
-        for (const s of st.compensation.body) collectStmtEffects(s, scope, cx);
       return;
     // An `as tenant` block runs its body exactly once, unconditionally, so its
     // effects and its end-of-block saves share the enclosing scope (the row

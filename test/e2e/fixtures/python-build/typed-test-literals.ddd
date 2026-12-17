@@ -19,7 +19,6 @@ system TypedLiterals {
       aggregate Owner {
         name: string
       }
-      repository Owners for Owner { }
 
       aggregate Widget {
         code: string
@@ -63,7 +62,6 @@ system TypedLiterals {
           expect(w.code).toBe("W4")
         }
       }
-      repository Widgets for Widget { }
 
       // A CONTEXT-level test whose body reads no repository emits into
       // `tests/test_fulfilment_integration.py`.  It must declare no

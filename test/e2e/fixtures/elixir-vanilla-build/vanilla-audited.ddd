@@ -39,7 +39,6 @@ system VanillaAudited {
         }
         destroy audited { }
       }
-      repository Orders for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)

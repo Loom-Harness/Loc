@@ -40,7 +40,6 @@ system ReservedSys {
         limit: int
         total: int
       }
-      repository Tickets for Ticket
 ${READS}
     }
   }

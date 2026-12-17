@@ -47,7 +47,6 @@ system Denials {
           total := 0
         }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales) ${apiBody}

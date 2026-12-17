@@ -33,7 +33,6 @@ system Shop {
         total: decimal
         rush: bool
       }
-      repository Orders for Order { }
 
       workflow PlaceOrder transactional {
         create(ref: string, qty: int, unitTotal: decimal, rush: bool) {

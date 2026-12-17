@@ -24,16 +24,14 @@ system Shelf {
         contains lines: Line[]
         entity Line { sku: string }
       }
-      repository Docs for Doc { }
-      repository Embs for Emb { }
       criterion DocsByLabel(l: string) of Doc = this.label == l
       criterion EmbsByLabel(l: string) of Emb = this.label == l
       queryHandler ListDocs(l: string): Doc[] {
-        let r = Docs.all(DocsByLabel(l))
+        let r = Doc.all(DocsByLabel(l))
         return r
       }
       queryHandler ListEmbs(l: string): Emb[] {
-        let r = Embs.all(EmbsByLabel(l))
+        let r = Emb.all(EmbsByLabel(l))
         return r
       }
     }
@@ -44,10 +42,9 @@ system Shelf {
         create open(label: string) { emit Opened { entry: id, label: label } }
         apply(e: Opened) { label := e.label }
       }
-      repository Entries for Entry { }
       criterion EntriesByLabel(l: string) of Entry = this.label == l
       queryHandler ListEntries(l: string): Entry[] {
-        let r = Entries.all(EntriesByLabel(l))
+        let r = Entry.all(EntriesByLabel(l))
         return r
       }
     }

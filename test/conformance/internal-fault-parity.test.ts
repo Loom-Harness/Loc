@@ -44,7 +44,6 @@ system Faults {
         create(label: string) { }
         operation finish() { label := "done" }
       }
-      repository Jobs for Job { }
       workflow RunJob {
         create(label: string) {
           let j = Job.create(label: label)
@@ -154,7 +153,6 @@ system Ext {
       aggregate Invoice {
         state: string
       }
-      repository Invoices for Invoice { }
       commandHandler Settle(invoiceId: string): Invoice id extern;
     }
   }
@@ -228,7 +226,6 @@ system Faults {
         create(label: string) { }
         operation finish() { label := "done" }
       }
-      repository Jobs for Job { }
     }
   }
   api OpsApi with scaffoldApi(of: Ops)

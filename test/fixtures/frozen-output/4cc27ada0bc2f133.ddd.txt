@@ -23,7 +23,6 @@ system GuardedNotNull {
         conditions: Condition[]
         invariant note != null when op == Equals
       }
-      repository RuleSets for RuleSet { }
     }
   }
 

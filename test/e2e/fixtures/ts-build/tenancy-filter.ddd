@@ -18,7 +18,6 @@ system Tenancy {
         // requesting principal's tenant.
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
       criterion AccountsRich(min: int) of Account = balance >= min
     }
   }

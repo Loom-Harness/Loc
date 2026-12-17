@@ -29,7 +29,6 @@ const system = (platform: string) => `
             status := OrderStatus.Approved
           }
         }
-        repository Orders for Order { }
       }
     }
     storage s { type: postgres }
@@ -69,7 +68,6 @@ describe("named policy functions — per-backend requires enforcement", () => {
         subdomain S {
           context C with scaffoldHandlers {
             aggregate Item { name: string }
-            repository Items for Item { }
           }
         }
         storage s { type: postgres }

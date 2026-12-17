@@ -36,7 +36,6 @@ system Framework {
         label: string
         create(label: string) { }
       }
-      repository Items for Item { }
     }
   }
   api OpsApi with scaffoldApi(of: Ops)

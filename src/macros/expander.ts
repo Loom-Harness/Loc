@@ -71,6 +71,7 @@ import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } fro
 import { _withOrigin } from "./api/factories.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
+import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
 import { autoPagePagedTables } from "./stdlib/auto-paged-table.js";
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
 import { queueStatsRecords } from "./stdlib/queue-stats-record.js";
@@ -292,6 +293,15 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
     }
   }
   void shared;
+  // Every aggregate is read through its own name: give each one its repository
+  // node and respell the reads, before any macro looks for a repository.
+  if (!hasSyntaxErrors(doc)) {
+    for (const ctx of [...AstUtils.streamAllContents(model)].filter(isBoundedContext)) {
+      const repos = aggregateRepositories(ctx);
+      if (repos.length > 0) spliceIntoTarget(ctx, repos);
+    }
+    rewriteAggregateReads(model);
+  }
   const buildRef = buildCapabilityRef;
   // streamAllContents walks the AST via `$container`-respecting
   // traversal — safe from cycle-via-parent-pointer recursion.
@@ -324,6 +334,14 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
       const stats = queueStatsRecords(node as BoundedContext);
       if (stats.length > 0) spliceIntoTarget(node, stats);
     }
+  }
+  // Aggregates a macro spliced in (siblings) are read through their own name too.
+  if (!hasSyntaxErrors(doc)) {
+    for (const ctx of [...AstUtils.streamAllContents(model)].filter(isBoundedContext)) {
+      const repos = aggregateRepositories(ctx);
+      if (repos.length > 0) spliceIntoTarget(ctx, repos);
+    }
+    rewriteAggregateReads(model);
   }
   void isSystem; // imported for symmetry with future system-level macros
   // ALWAYS-ON, after `with` expansion so scaffold-generated pages are seen too

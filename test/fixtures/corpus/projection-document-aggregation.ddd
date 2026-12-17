@@ -61,7 +61,6 @@ system ProjectionDocumentAggregation {
         viewCount: int
       }
 
-      repository Articles for Article { }
 
       // The whole-table row count — the ONLY aggregation a document source can
       // express.  A backend that reached for a declared field here would name a

@@ -20,7 +20,6 @@ system S { subdomain D { context C {
       ${ret}
     }
   }
-  repository Orders for Order
 } } }`;
 
 describe("loom.union-return-match-nonexhaustive", () => {

@@ -105,9 +105,6 @@ system Sales {
         }
       }
 
-      repository Customers for Customer { }
-      repository Products for Product { }
-      repository Orders for Order { }
     }
   }
 

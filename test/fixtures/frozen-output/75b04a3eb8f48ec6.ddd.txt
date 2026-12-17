@@ -9,7 +9,6 @@ system PR {
           let total = Pricing.quote(this)
         }
       }
-      repository Carts for Cart { }
 
       domainService Pricing {
         operation quote(cart: Cart): money {

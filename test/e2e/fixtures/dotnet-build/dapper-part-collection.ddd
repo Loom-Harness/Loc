@@ -24,7 +24,6 @@ system DapperPartCollection {
         }
       }
 
-      repository Orders for Order { }
     }
   }
 

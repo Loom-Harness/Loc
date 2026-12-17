@@ -42,7 +42,6 @@ system Shop {
   user { id: string  email: string }                       // the principal …
   subdomain S { context S {
     aggregate Widget with crudish, auditable { code: string }
-    repository Widgets for Widget { }
   } }
   deployable api { platform: node  contexts: [S]  …  auth: required  serves: none }   // … and auth
 }

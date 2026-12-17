@@ -12,7 +12,6 @@ system VoParamEnum {
         premium: int
         label: string
       }
-      repository Quotes for Quote { }
 
       workflow QuoteMotor {
         create(vehicle: Vehicle): Quote id {

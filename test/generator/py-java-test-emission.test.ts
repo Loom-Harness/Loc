@@ -42,7 +42,6 @@ system Demo {
           expect(p.rename("")).toThrow()
         }
       }
-      repository ProjectRepo for Project { }
     }
   }
   api ProjectsApi with scaffoldApi(of: Projects)
@@ -61,7 +60,6 @@ system Demo2 {
     context Orders with scaffoldHandlers {
       valueObject Cost { amount: money currency: string }
       aggregate Customer with crudish { name: string }
-      repository Customers for Customer { }
       aggregate Order with crudish {
         customerId: Customer id
         total: Cost
@@ -78,7 +76,6 @@ system Demo2 {
           expect(o.status).toBe("cancelled")
         }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

@@ -18,7 +18,6 @@ context Webhooks with scaffoldHandlers {
     headers: json
   }
 
-  repository Deliveries for Delivery { }
 }
 }
 

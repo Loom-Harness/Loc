@@ -39,7 +39,6 @@ system AuthArray {
           expect(i.active).toBe(false)
         }
       }
-      repository Items for Item { }
       workflow turnOff {
         create(name: string) {
           let item = Item.create(name: name, active: true)

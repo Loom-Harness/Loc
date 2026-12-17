@@ -20,7 +20,6 @@ system A11y {
   subdomain S {
     context Shop with scaffoldHandlers {
       aggregate Product { name: string  price: int }
-      repository Products for Product { }
     }
   }
   ui MobileApp {

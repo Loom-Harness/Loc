@@ -12,8 +12,6 @@ const SYS = (opts: { withCommand: boolean; framework: string; design: string }) 
   system R { subdomain S { context A {
     aggregate P with crudish { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
     aggregate R2 { p: P id }
-    repository Ps for P { }
-    repository R2s for R2 { }
     event Went { p: P id }
     ${opts.withCommand ? "workflow Cmd { create(n: string) { let p = P.create(name: n) } }" : ""}
     workflow replicatePolicies { p: P id  create(e: Went) by e.p { let r = R2.create(p: e.p) } }

@@ -200,7 +200,6 @@ system Shop {
           stock := stock - q
         }
       }
-      repository Products for Product { }
     }
   }
   storage primary { type: postgres }

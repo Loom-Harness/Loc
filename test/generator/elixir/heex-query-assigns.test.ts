@@ -22,8 +22,6 @@ system TwoReads {
     context Shop with scaffoldHandlers {
       aggregate Customer with crudish { name: string  derived display: string = name }
       aggregate Order with crudish { code: string  derived display: string = code }
-      repository Customers for Customer { }
-      repository Orders for Order { }
     }
   }
   api ShopApi with scaffoldApi(of: Core)

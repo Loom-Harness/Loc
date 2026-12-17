@@ -20,7 +20,6 @@ system S {
   subdomain Sales {
     ${context} {
       aggregate Order { code: string }
-      repository Orders for Order
     }
   }
   ${api}

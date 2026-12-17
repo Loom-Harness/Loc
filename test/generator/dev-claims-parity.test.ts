@@ -82,7 +82,6 @@ const identitySystem = (platform: string) => `
     subdomain Sales {
       context Ordering with scaffoldHandlers {
         aggregate Invoice { number: string }
-        repository Invoices for Invoice { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -138,7 +137,6 @@ const noCarryableClaimSystem = (platform: string) => `
     subdomain Sales {
       context Ordering with scaffoldHandlers {
         aggregate Invoice { number: string }
-        repository Invoices for Invoice { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

@@ -13,7 +13,6 @@ system RU {
           return code
         }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

@@ -23,7 +23,6 @@ system SavePrecondition {
         precondition onDelete persisted.status == Draft else AlreadySubmitted
         operation submit() { status := Submitted }
       }
-      repository Orders for Order { }
     }
   }
   api ShopApi with scaffoldApi(of: Shop) {

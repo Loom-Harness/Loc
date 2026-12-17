@@ -70,7 +70,6 @@ system OptFields {
         }
       }
 
-      repository Projects for Project { }
     }
   }
 

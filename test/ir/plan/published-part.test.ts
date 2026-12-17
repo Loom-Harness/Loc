@@ -20,7 +20,6 @@ system S {
     published event OrderPlaced { order: Order id  priority: Priority  line: Line }
     event OrderDrafted { order: Order id  stage: Stage }
     aggregate Order with crudish { priority: Priority  stage: Stage  note: Note? }
-    repository Orders for Order
   }
 }
 `;

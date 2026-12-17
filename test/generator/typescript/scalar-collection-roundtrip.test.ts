@@ -28,7 +28,6 @@ system M {
         labels: string[]
         one: money
       }
-      repository Carts for Cart { }
     }
   }
   api A with scaffoldApi(of: S)

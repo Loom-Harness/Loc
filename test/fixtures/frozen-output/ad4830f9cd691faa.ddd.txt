@@ -3,7 +3,6 @@ system Wk {
   subdomain D {
     context C with scaffoldHandlers {
       aggregate Row with crudish { n: int  amt: decimal  ok: bool  label: string }
-      repository Rows for Row { }
       workflow Make {
         create(n: int, amt: decimal, ok: bool, label: string) {
           let r = Row.create(n: n, amt: amt, ok: ok, label: label)

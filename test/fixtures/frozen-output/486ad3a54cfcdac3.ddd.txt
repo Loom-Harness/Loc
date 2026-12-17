@@ -9,7 +9,6 @@
           doors: int
           operation refit(d: int) { doors := d }
         }
-        repository Cars for Car { }
       }
     }
     api A with scaffoldApi(of: D)

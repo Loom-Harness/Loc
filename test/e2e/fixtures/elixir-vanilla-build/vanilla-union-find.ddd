@@ -9,7 +9,6 @@ system Catalog {
       aggregate Order with crudish {
         customerId: string
       }
-      repository Orders for Order { }
       criterion OrdersLocate(ref: string) of Order = this.customerId == ref
     }
   }

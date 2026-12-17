@@ -23,7 +23,6 @@ system Sales {
           status := "cancelled"
         }
       }
-      repository Customers for Customer { }
     }
   }
 

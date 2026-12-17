@@ -49,7 +49,6 @@ function system(body: string): string {
   subdomain Core {
     context Ops with scaffoldHandlers {
       aggregate Tech with crudish { name: string }
-      repository Techs for Tech
       aggregate WorkOrder with crudish {
         title: string
         technicianId: Tech id?
@@ -79,7 +78,7 @@ describe("python retrieval reads the principal through require_current_user() (F
     const src =
       await repo(`      criterion MineAsTechnician() of WorkOrder = this.technicianUserId == currentUser.id
       retrieval MyWorkOrders() of WorkOrder { where MineAsTechnician()  sort: [title desc] }
-      repository WorkOrders for WorkOrder`);
+     `);
 
     // The F821 shape itself, asserted FIRST so a regression fails on the
     // defect rather than on the replacement spelling: the retrieval method
@@ -108,7 +107,7 @@ describe("python lowers a null comparison to is_() / is_not() (F-007 cleanup)", 
       criterion Unassigned() of WorkOrder = null == this.technicianId
       retrieval AssignedOrders() of WorkOrder { where Assigned() }
       retrieval UnassignedOrders() of WorkOrder { where Unassigned() }
-      repository WorkOrders for WorkOrder`);
+     `);
 
     expect(src).toContain("select(WorkOrderRow).where(WorkOrderRow.technician_id.is_not(None))");
     expect(src).toContain("select(WorkOrderRow).where(WorkOrderRow.technician_id.is_(None))");
@@ -123,7 +122,7 @@ describe("python lowers a null comparison to is_() / is_not() (F-007 cleanup)", 
       retrieval TitledOrders(t: string) of WorkOrder { where Titled(t) }
       retrieval NotTitledOrders(t: string) of WorkOrder { where NotTitled(t) }
       retrieval AssignedOrders() of WorkOrder { where Assigned() }
-      repository WorkOrders for WorkOrder`);
+     `);
 
     expect(src).toContain("(WorkOrderRow.title == t)");
     expect(src).toContain("(WorkOrderRow.title != t)");

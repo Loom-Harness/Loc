@@ -54,7 +54,6 @@ system MaskShape {
         viewCount: int = 0
         ${extra}
       }
-      repository Articles for Article { }
     }
   }
   api CmsApi with scaffoldApi(of: Cms)
@@ -103,7 +102,6 @@ system TenancyDocMikro {
         balance: int
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
     }
   }
   api LedgerApi with scaffoldApi(of: Core)

@@ -31,7 +31,6 @@ system S {
         reference: string
         items: LineItem[]
       }
-      repository Orders for Order { }
     }
   }
   api Api with scaffoldApi(of: D)

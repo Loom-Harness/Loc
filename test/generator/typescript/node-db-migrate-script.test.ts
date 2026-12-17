@@ -12,7 +12,6 @@ const shop = (v2: boolean) => `system Market {
   subdomain Commerce { context Store {
     enum OrderStatus { Open, Paid }
     aggregate Order with crudish { ref: string  status: OrderStatus  qty: int }
-    repository Orders for Order { }
   }}
   storage primary { type: postgres }
   resource storeState { for: Store, kind: state, use: primary${v2 ? ", index: [Order.status]" : ""} }

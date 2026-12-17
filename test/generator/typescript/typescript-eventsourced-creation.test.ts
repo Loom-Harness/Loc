@@ -37,7 +37,6 @@ context Accounts {
     apply(e: Deposited) { balance := balance + e.amount }
   }
 
-  repository Accounts for Account { }
 }
 `;
 
@@ -102,7 +101,6 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
           create reopen(owner: string) { emit Opened { account: id, owner: owner } }
           apply(e: Opened) { owner := e.owner }
         }
-        repository Accounts for Account { }
       }
     `);
     expect(errors.some((e) => /single canonical creator/.test(e))).toBe(true);
@@ -118,7 +116,6 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
           operation deposit(amount: int) { emit Deposited { account: id, amount: amount } }
           apply(e: Deposited) { balance := balance + e.amount }
         }
-        repository Accounts for Account { }
       }
     `,
       "node",

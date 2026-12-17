@@ -39,7 +39,6 @@ const sys = (body: string, opts: { workflows?: string } = {}): string => `
             emit OrderShipped { orderId: id, at: now() }
           }
         }
-        repository Orders for Order { }
         event OrderShipped { orderId: Order id, at: datetime }
         channel Lifecycle {
           carries: OrderShipped
@@ -326,8 +325,7 @@ describe("e2e workflow accessor — precedence", () => {
           code: string
           status: string
         }
-        repository OrderRepo for Order { }
-        workflow Orders {
+        workflow orders {
           orderId: Order id
           status: string
           create(orderId: Order id) { status := "Pending" }

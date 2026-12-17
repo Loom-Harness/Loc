@@ -43,14 +43,12 @@ const scaffoldReferenceSystem = (framework: string): string => `
           name: string
           derived display: string = name
         }
-        repository Locations for Location { }
         aggregate Cargo with crudish {
           code: string
           lastKnownLocation: Location id?
           origin: Location id
           derived display: string = code
         }
-        repository Cargos for Cargo { }
       }
     }
     ui Web with scaffold(subdomains: [Ops]) { ${isWeb(framework) ? `framework: ${framework}` : ""} }

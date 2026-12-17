@@ -152,7 +152,7 @@ export function proofModel(
     for (const n of names) decls.push(`      valueObject ${n} { v: string }`);
     decls.push(
       `      aggregate Holder with crudish {\n${rich}\n${names.map((n, i) => `        f${i}: ${n}?`).join("\n")}\n      }`,
-      "      repository Holders for Holder { }",
+      "     ",
     );
   } else if (variant === "event") {
     // A peer event, so the context's event union always has two members
@@ -164,13 +164,13 @@ export function proofModel(
     );
     decls.push(
       `      aggregate Holder with crudish {\n${rich}\n${ops.join("\n")}\n      }`,
-      "      repository Holders for Holder { }",
+      "     ",
     );
   } else if (variant === "enum") {
     for (const n of names) decls.push(`      enum ${n} { Open, Done }`);
     decls.push(
       `      aggregate Holder with crudish {\n${rich}\n${names.map((n, i) => `        f${i}: ${n}`).join("\n")}\n      }`,
-      "      repository Holders for Holder { }",
+      "     ",
     );
   } else if (variant === "part") {
     // An entity part the aggregate contains: its own child table, and on
@@ -180,12 +180,12 @@ export function proofModel(
     );
     decls.push(
       `      aggregate Holder with crudish {\n${rich}\n${parts.join("\n")}\n      }`,
-      "      repository Holders for Holder { }",
+      "     ",
     );
   } else {
     for (const n of names) {
       decls.push(`      aggregate ${n} with crudish {\n${rich}\n      }`);
-      decls.push(`      repository ${n}Repo for ${n} { }`);
+      decls.push(``);
     }
   }
   // Scaffolded handlers make the context emit its dispatch module (and on

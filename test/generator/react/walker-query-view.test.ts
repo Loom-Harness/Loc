@@ -38,7 +38,6 @@ const ordersListBody = (queryViewBody: string) => `
           derived display: string = customerId
           status:     string
         }
-        repository Orders for Order { }
       }
     }
     ui WebApp {

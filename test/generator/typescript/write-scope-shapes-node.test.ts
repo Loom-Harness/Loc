@@ -36,11 +36,6 @@ const denySystem = (platform: string) => `
           apply(e: EsOpened) { balance := e.balance }
         }
         aggregate Org with crudish { name: string }
-        repository Rels for Rel { }
-        repository Docs for Doc { }
-        repository Embs for Emb { }
-        repository Eses for Es { }
-        repository Orgs for Org { }
         policy {
           deny write on Rel
           deny write on Doc

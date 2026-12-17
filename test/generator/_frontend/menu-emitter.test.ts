@@ -37,7 +37,6 @@ const HEAD = `
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

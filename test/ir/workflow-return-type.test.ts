@@ -150,7 +150,6 @@ describe("enrichLoomModel — populates workflow.returnType", () => {
         aggregate Order {
           customerId: string
         }
-        repository Orders for Order { }
         workflow PlaceOrder {
           create(customerId: string) {
             let order = Order.create(customerId: customerId)

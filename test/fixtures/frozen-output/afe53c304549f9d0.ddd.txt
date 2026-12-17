@@ -48,8 +48,6 @@ system InheritanceBaseReads {
           archived := true
         }
       }
-      repository Cars for Car { }
-      repository Trucks for Truck { }
 
       // A second TPH hierarchy, read ONLY by the polymorphic-read block below:
       // the booted legs share one database across a case's blocks, so a
@@ -66,8 +64,6 @@ system InheritanceBaseReads {
           archived := true
         }
       }
-      repository Cranes for Crane { }
-      repository Forklifts for Forklift { }
 
       projection EquipmentCount {
         n: int
@@ -88,8 +84,6 @@ system InheritanceBaseReads {
       aggregate Dispatcher extends Crew inheritanceUsing: ownTable with crudish {
         desk: int = 0
       }
-      repository Drivers for Driver { }
-      repository Dispatchers for Dispatcher { }
     }
   }
 

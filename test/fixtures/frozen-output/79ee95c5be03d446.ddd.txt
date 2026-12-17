@@ -22,24 +22,22 @@ system Repro {
       criterion NameIs(n: string) of Item = name == n
       criterion Tok(cancellationToken: string, bypass: string) of Item = name == cancellationToken || name == bypass
       retrieval ByToken(cancellationToken: string) of Item { where NameIs(cancellationToken) }
-      repository Items for Item
-      repository Properties for Property { }
       domainService Lookup {
         operation anyTok(a: string): bool {
-          return Items.find(Tok(a, a)) != null
+          return Item.find(Tok(a, a)) != null
         }
       }
       event ItemNamed { itemRef: Item id, at: datetime }
       workflow Follow {
         itemId: Item id
         create(p: ItemNamed) by p.itemRef {
-          let xs = Items.all(ByToken("a"))
+          let xs = Item.all(ByToken("a"))
           for x in xs { }
-          let ys = Items.all(Tok("b", "c")) ignoring *
+          let ys = Item.all(Tok("b", "c")) ignoring *
           for y in ys { }
-          if let it = Items.find(Tok("d", "e")) { } else { }
-          if let z = Items.find(Tok("f", "g")) ignoring * { } else { }
-          let ns = Items.all(NameIs("x"))
+          if let it = Item.find(Tok("d", "e")) { } else { }
+          if let z = Item.find(Tok("f", "g")) ignoring * { } else { }
+          let ns = Item.all(NameIs("x"))
           for n in ns { }
         }
       }

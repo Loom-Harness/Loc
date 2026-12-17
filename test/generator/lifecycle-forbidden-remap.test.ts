@@ -51,7 +51,6 @@ system Gated {
         }
         operation bump() { quantity := quantity + 1 }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales) ${apiBody}

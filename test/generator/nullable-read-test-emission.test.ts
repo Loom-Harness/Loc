@@ -33,7 +33,6 @@ system NS {
           expect(o.shipment.trackingCode).toBe("1Z999")
         }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

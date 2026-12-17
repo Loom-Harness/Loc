@@ -447,7 +447,6 @@ system Shop {
       valueObject Address { street: string  city: string }
       valueObject LineItem { sku: string  qty: int }
       aggregate Customer { name: string  derived display: string = name }
-      repository Customers for Customer { }
       aggregate Order with crudish {
         reference: string
         qty: int
@@ -461,7 +460,6 @@ system Shop {
         items: LineItem[]
         doc: File
       }
-      repository Orders for Order { }
       workflow PlaceOrder {
         ref: string
         create(

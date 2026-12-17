@@ -77,7 +77,6 @@ const SYS_V1 = `system Shop {
         reference: string
         total: int
       }
-      repository Orders for Order { }
     }
   }
 }
@@ -117,13 +116,11 @@ describe("toolkit: diff (evolution)", () => {
   subdomain Selling {
     context Sales with scaffoldHandlers {
       aggregate Order with crudish { reference: string ${extra} }
-      repository Orders for Order { }
     }
   }
   subdomain Stocking {
     context Stock {
       aggregate Item with crudish { sku: string ${extra} }
-      repository Items for Item { }
     }
   }
   resource salesState { for: Sales, kind: state, use: primary }

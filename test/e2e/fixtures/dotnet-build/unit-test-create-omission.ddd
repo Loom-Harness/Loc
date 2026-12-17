@@ -96,8 +96,6 @@ system UnitTestOmission {
         }
       }
 
-      repository Agents for Agent {}
-      repository Tickets for Ticket {}
     }
   }
 

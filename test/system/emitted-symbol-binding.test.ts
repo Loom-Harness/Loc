@@ -81,7 +81,6 @@ system BindNe {
       status: Status
       derived display: string = \`t {status}\`
     }
-    repository Tickets for Ticket { }
     projection OpenTickets {
       status: Status
       n: int
@@ -110,7 +109,6 @@ system BindMoney {
       weight: money = money("0.00")
       derived display: string = label
     }
-    repository Items for Item { }
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
@@ -132,7 +130,6 @@ system BindBoth {
       fee: money = money("1.50")
       derived display: string = \`t {status}\`
     }
-    repository Tickets for Ticket
     criterion OpenPage of Ticket = this.status != Closed
     projection OpenTickets {
       status: Status
@@ -169,7 +166,6 @@ system BindNeEmbedded {
       status: Status
       derived display: string = \`t {status}\`
     }
-    repository Tickets for Ticket { }
     projection OpenTickets {
       status: Status
       n: int

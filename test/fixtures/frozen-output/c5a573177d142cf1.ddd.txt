@@ -19,7 +19,6 @@ system F029 {
         derived gross: money = price.net + price.tax
         derived heavy: decimal = weight * weight
       }
-      repository Products for Product { }
     }
   }
   api CApi with scaffoldApi(of: S)

@@ -25,7 +25,7 @@ system S {
   subdomain D {
     context C with scaffoldHandlers {
       aggregate Task with crudish { title: string  rank: int ${aggBody} }
-      repository Tasks for Task { ${repoBody} }
+      ${repoBody}
     }
   }
   api Api with scaffoldApi(of: D)

@@ -16,9 +16,6 @@ system Sales {
         }
         entity OrderLine { productId: Product id  quantity: int }
       }
-      repository Customers for Customer { }
-      repository Products for Product { }
-      repository Orders for Order { }
       workflow placeOrder transactional {
         create(customerId: Customer id, productId: Product id, qty: int) {
           precondition qty > 0

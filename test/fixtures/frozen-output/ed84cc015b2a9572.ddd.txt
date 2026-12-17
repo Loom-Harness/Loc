@@ -62,12 +62,11 @@ system PythonReservedWords {
         invariant lambda >= 0
       }
 
-      repository Things for Thing { }
       // A find parameter is a QUERY PARAMETER on the wire and a python
       // keyword argument on the repository.
       criterion ThingsByDef(def: string, elif: int) of Thing = this.def == def && this.lambda >= elif
       queryHandler ListThingsByDef(def: string, elif: int): Thing[] {
-        let r = Things.all(ThingsByDef(def, elif))
+        let r = Thing.all(ThingsByDef(def, elif))
         return r
       }
     }

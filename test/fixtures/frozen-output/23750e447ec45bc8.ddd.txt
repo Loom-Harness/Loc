@@ -73,7 +73,6 @@ system DomainSvc {
         }
       }
 
-      repository Accounts for Account { }
       criterion ByHolder(holder: string) of Account = this.holder == holder
 
       // ── pure tier ── params only; callable from anywhere, no infrastructure.
@@ -114,7 +113,7 @@ system DomainSvc {
       // workflow orchestrates it as a precondition.
       domainService Registration {
         operation isHolderFree(holder: string): bool {
-          return Accounts.find(ByHolder(holder)) == null
+          return Account.find(ByHolder(holder)) == null
         }
       }
 
@@ -136,8 +135,8 @@ system DomainSvc {
 
       workflow MoveMoney transactional {
         create(source: Account id, dest: Account id, amount: Money) {
-          let s = Accounts.get(source)
-          let d = Accounts.get(dest)
+          let s = Account.get(source)
+          let d = Account.get(dest)
           // The cross-aggregate `function` call (see `tier` above).  Always
           // true — `tier` returns "gold" or "bronze" — so the precondition
           // never changes what this workflow does; the point is that the call

@@ -17,7 +17,6 @@ system Shop {
         rules: Rule[]
         main: Rule
       }
-      repository RuleSets for RuleSet { }
     }
   }
   api RulesApi with scaffoldApi(of: Sales)

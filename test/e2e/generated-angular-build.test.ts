@@ -212,7 +212,6 @@ const SHOWCASE: Case = {
             invariant priority >= 1
             operation confirm() { }
           }
-          repository Orders for Order { }
           criterion ConfirmedOrders of Order as o = o.status == OrderStatus.Confirmed
           projection RevenueSnapshot {
             confirmed: int
@@ -370,7 +369,6 @@ const STORE: Case = {
           aggregate Order with crudish {
             customerId: string
           }
-          repository Orders for Order { }
         }
       }
       api SalesApi with scaffoldApi(of: Sales)
@@ -509,7 +507,6 @@ const GRID: Case = {
           sequence: int
           spend: money
         }
-        repository Customers for Customer { }
       } }
       api SalesApi with scaffoldApi(of: Sales)
       ui WebApp {
@@ -588,7 +585,6 @@ const HISTORY: Case = {
             reference: string
             quantity: int
           }
-          repository Orders for Order { }
         }
       }
       ui WebApp with scaffold(subdomains: [Sales]) { framework: angular }
@@ -761,7 +757,6 @@ const NESTED_ARRAY: Case = {
             note: Note
             operation plan(route: Route, routes: Route[]) { }
           }
-          repository Venues for Venue { }
         }
       }
       api PlacesApi with scaffoldApi(of: Core)
@@ -811,7 +806,6 @@ const I18N_TEXT: Case = {
       subdomain S {
         context Sales with scaffoldHandlers {
           aggregate Order with crudish { code: string  derived display: string = code }
-          repository Orders for Order { }
           workflow PlaceOrder transactional {
             create(ref: string) {
               let o = Order.create(code: ref)
@@ -879,8 +873,6 @@ const OPTIONAL_VO_ENUM_REF: Case = {
             backup: Provider id?
             vehicle: Vehicle?
           }
-          repository Providers for Provider { }
-          repository Policies for Policy { }
         }
       }
       api CoverApi with scaffoldApi(of: Cover)

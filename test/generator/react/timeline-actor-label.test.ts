@@ -21,7 +21,6 @@ system Clinic {
         create() { }
         operation rescore(score: int) { riskScore := score }
       }
-      repository Patients for Patient { }
     }
   }
   api CareApi with scaffoldApi(of: Care)

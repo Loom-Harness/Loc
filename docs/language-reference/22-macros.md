@@ -219,14 +219,12 @@ public restore(): void   { this._isDeleted = false; this._deletedAt = null; }
 ```ddd
 context Billing with softDeleteByDefault {
   aggregate Invoice { number: string }
-  repository Invoices for Invoice { }
 }
 ```
 == expanded (one unfold level)
 ```ddd
 context Billing {
   aggregate Invoice with softDelete { number: string }   // ← ops added per child
-  repository Invoices for Invoice { }
 
   implements softDeletable                               // ← fans capability to every aggregate
 }
@@ -311,7 +309,6 @@ context Catalog with scaffoldHandlers {
     price: money
     operation rename(newName: string) { name := newName }
   }
-  repository Products for Product { }
 }
 ```
 == expanded
@@ -361,7 +358,6 @@ context Sales with scaffoldHandlers {
       return this
     }
   }
-  repository OrderRepo for Order { }
 }
 ```
 == expanded
@@ -406,7 +402,6 @@ context Support with scaffoldHandlers {
     operation close() when !closed { closed := true }
     operation reassign(to: string) requires to != owner when !closed { owner := to }
   }
-  repository Tickets for Ticket { }
 }
 ```
 == expanded
@@ -439,7 +434,6 @@ return httpCtx.json(({ allowed: ((!o.closed)) }) as unknown, 200);
 ```ddd
 context Catalog with scaffoldPaged(of: Named) {
   aggregate Product { name: string  price: money }
-  repository Products for Product { }
   criterion Named(needle: string) of Product = this.name == needle
 }
 ```
@@ -460,7 +454,6 @@ Over a `retrieval`, the retrieval's `where` filters the page and its `sort:` is 
 ```ddd
 context Catalog with scaffoldPaged(of: Cheapest, requires: Staff) {
   aggregate Product { name: string  price: money }
-  repository Products for Product { }
   policy Staff(): bool = currentUser.role == "staff"
   criterion Named(needle: string) of Product = this.name == needle
   retrieval Cheapest(needle: string) of Product { where Named(needle)  sort: [price asc] }
@@ -503,7 +496,6 @@ const orderBy = Object.hasOwn(sortColumns, sort)
 subdomain Sales {
   context Catalog with scaffoldHandlers {      // emits the handlers …
     aggregate Product { name: string }
-    repository Products for Product { }
   }
 }
 api SalesApi with scaffoldApi(of: Sales)   // … and this emits the routes onto them
@@ -511,7 +503,7 @@ api SalesApi with scaffoldApi(of: Sales)   // … and this emits the routes onto
 
 The routes spell the derived surface's contract: the path parameter is `{id}` (`GET /products/{id}`, `POST /products/{id}/rename`, `GET /products/{id}/can_<op>`) and the get-by-id read is `GetProductById`, so its operationId is `getProductById`, the same as under `api SalesApi with scaffoldApi(of: Sales)`. Each handler declares that `id` parameter, which shadows the implicit entity id inside its body.
 
-Both macros serve exactly the same aggregates (one shared predicate) and both expand after every aggregate-level `with` clause, so members spliced by `with crudish` (`create` / `update` / canonical `destroy`) get handlers and routes. An aggregate with no `repository` in the context cannot be loaded by id, so neither macro emits for it; when it declares a write surface (an operation, a `create`, a `destroy`, or the ones `with crudish` supplies) `scaffoldHandlers` raises the warning `loom.scaffold-aggregate-unserved`, naming the aggregate and the `repository <Plural> for <Agg> { }` that would serve it. A repository-less aggregate is legitimate (e.g. a tenant registry the API never exposes), so it is a warning, not an error.
+Both macros serve exactly the same aggregates (one shared predicate) and both expand after every aggregate-level `with` clause, so members spliced by `with crudish` (`create` / `update` / canonical `destroy`) get handlers and routes. Every concrete aggregate is served.
 
 `scaffoldDashboard` (target `context`) emits one singleton query-time `projection` per aggregate — `<Agg>Totals` (a row count plus a sum per numeric/money field, aggregated in SQL) and, when the aggregate carries a date field, a per-day `<Agg>Series`. Aggregates it cannot aggregate over a real table (abstract bases, `persistedAs: eventLog` streams, `shape: document` blobs) are skipped. The ui-side `scaffold` derives the same projection names from [`_dashboard-shared.ts`](../../src/macros/stdlib/scaffold/_dashboard-shared.ts), so a Home `Stat` tile can only bind a projection this macro emitted:
 
@@ -550,7 +542,6 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | `loom.macro-non-ast-result` | `expand` returned something that isn't an AST member or capability node |
 | `loom.macro-escapes-host` | an emitted node targets a destination outside the host's subtree — a macro may only modify its host or its descendants |
 | `loom.capability-host-invalid` | a capability name in a `with` clause on a `ui` or `api` host |
-| `loom.scaffold-aggregate-unserved` | warning — `scaffoldHandlers` on a context holding a repository-less aggregate that declares operations / `create` / `destroy` (e.g. `with crudish`); neither scaffold macro emits for it |
 | `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `scaffoldHandlers` would generate (`ShipOrder`, `ShipOrderCommand`, `OrderResponse`, `ListOrders`, `canShipOrder`, `CanResult`, …); the message names both declarations. The scaffold emits nothing under that name and `scaffoldApi` emits no route to it, so rename the authored declaration |
 | `loom.scaffold-unexpanded` | an unresolved scaffold primitive survives into IR validation |
 

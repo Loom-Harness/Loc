@@ -7,12 +7,10 @@ system Docs {
         vis: string
         derived display: string = title
       }
-      repository Docs for Doc
       aggregate Topic {
         name: string
         derived display: string = name
       }
-      repository Topics for Topic
     }
   }
   api LibApi with scaffoldApi(of: Knowledge)

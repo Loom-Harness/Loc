@@ -1,6 +1,6 @@
 // Natural-key reads (D-REPO-KEY-LOOKUP) through lowering and enrichment.
 //
-// `Products.getBy(sku: s)` lowers to a `load-by-key` read naming the method
+// `Product.getBy(sku: s)` lowers to a `load-by-key` read naming the method
 // `getBySku`; enrichment derives that method as a `synthesized` find (one
 // equality per tuple column, the read's `ignoring` stance) so every backend's
 // repository emitter renders it.  The arguments follow the TUPLE's declared
@@ -25,17 +25,16 @@ const SRC = `
       unique (region, name)
       operation reprice(to: int) { price := to }
     }
-    repository Products for Product { }
     domainService Q {
-      operation taken(sku: string): bool { return Products.findBy(sku: sku) != null }
+      operation taken(sku: string): bool { return Product.findBy(sku: sku) != null }
     }
     workflow byKey {
       create(s: string, n: string, r: string) {
-        let p = Products.getBy(sku: s)
+        let p = Product.getBy(sku: s)
         p.reprice(1)
-        let q = Products.getBy(name: n, region: r) ignoring *
+        let q = Product.getBy(name: n, region: r) ignoring *
         q.reprice(2)
-        if let o = Products.findBy(name: n, region: r) { o.reprice(3) }
+        if let o = Product.findBy(name: n, region: r) { o.reprice(3) }
       }
     }
   }}}`;
@@ -144,8 +143,8 @@ describe("ignoring on an `if let` source", () => {
   it("names its own method and carries the bypass onto it", async () => {
     const loom = await buildLoomModel(
       SRC.replace(
-        "if let o = Products.findBy(name: n, region: r) {",
-        "if let o = Products.findBy(name: n, region: r) ignoring softDeletable {",
+        "if let o = Product.findBy(name: n, region: r) {",
+        "if let o = Product.findBy(name: n, region: r) ignoring softDeletable {",
       ),
     );
     const c = enrichedContexts(loom)[0]!;
@@ -164,8 +163,8 @@ describe("refused shapes", () => {
   it("getBy is not an `if let` source (it never answers absence)", async () => {
     const loom = await buildLoomModel(
       SRC.replace(
-        "if let o = Products.findBy(name: n, region: r)",
-        "if let o = Products.getBy(name: n, region: r)",
+        "if let o = Product.findBy(name: n, region: r)",
+        "if let o = Product.getBy(name: n, region: r)",
       ),
     ).catch((e: Error) => e);
     const codes =
@@ -175,7 +174,7 @@ describe("refused shapes", () => {
 
   it("a findBy bound by a `let` binds `T?`, so an op-call on it un-narrowed is refused", async () => {
     const loom = await buildLoomModel(
-      SRC.replace("let p = Products.getBy(sku: s)", "let p = Products.findBy(sku: s)"),
+      SRC.replace("let p = Product.getBy(sku: s)", "let p = Product.findBy(sku: s)"),
     ).catch((e: Error) => e);
     const codes =
       loom instanceof Error ? [loom.message] : validateLoomModel(loom).map((d) => d.code ?? "");

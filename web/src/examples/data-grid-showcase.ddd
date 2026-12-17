@@ -22,7 +22,6 @@ system GridDemo {
                 signedUpAt: datetime
             }
 
-            repository Customers for Customer { }
         }
     }
 

@@ -34,7 +34,6 @@ const shop = (platform: string, v2: boolean, backfill = "Order.priority := 1") =
     aggregate Order with crudish {
       ref: string  status: OrderStatus  qty: int ${v2 ? "priority: int" : ""}
     }
-    repository Orders for Order { }
   }}
   storage primary { type: postgres }
   resource storeState { for: Store, kind: state, use: primary${v2 ? ", index: [Order.status]" : ""} }

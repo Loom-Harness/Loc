@@ -23,7 +23,6 @@ system S {
         }
         apply(e: Opened) { note := "x" }
       }
-      repository Bookings for Booking { }
     }
   }
   api A with scaffoldApi(of: D)

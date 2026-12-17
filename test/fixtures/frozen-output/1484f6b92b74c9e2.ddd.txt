@@ -18,13 +18,12 @@ system Shop {
         function recompute(): int = this.total + 1
       }
       error Rejected { why: string }
-      repository Orders for Order { }
       retrieval PendingQ(d: bool) of Order { where this.open == d }
 workflow forEachInForEach {
         create(d: bool) {
-          let xs = Orders.all(PendingQ(d))
+          let xs = Order.all(PendingQ(d))
           for x in xs {
-            let ys = Orders.all(PendingQ(d))
+            let ys = Order.all(PendingQ(d))
             for y in ys { y.confirm() }
           }
         }

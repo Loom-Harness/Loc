@@ -29,7 +29,6 @@ const SOURCE = `system Depot {
           emit ParcelSent { parcel: id }
         }
       }
-      repository Parcels for Parcel { }
     }
   }
 

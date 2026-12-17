@@ -58,7 +58,6 @@ system Shop {
           expect(o.bonus(5)).toBe(15)
         }
       }
-      repository Orders for Order { }
     }
   }
   api OrderingApi with scaffoldApi(of: Sales)

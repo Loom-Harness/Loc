@@ -54,7 +54,6 @@ system E {
           return PriceTooLow { minAmount: 10, offeredAmount: offered, currencyCode: "USD" }
         }
       }
-      repository Items for Item { }
     }
   }
   api A with scaffoldApi(of: S)

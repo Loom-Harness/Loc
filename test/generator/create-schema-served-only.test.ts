@@ -16,8 +16,6 @@ system S {
   subdomain Sub { context C with scaffoldHandlers {
     aggregate Squad with crudish(updateOnly: true) { name: string }
     aggregate Team with crudish { name: string }
-    repository Squads for Squad
-    repository Teams for Team
   } }
   api Api with scaffoldApi(of: Sub)
   ui Web with scaffold(subdomains: [Sub]) { framework: ${frontend} }

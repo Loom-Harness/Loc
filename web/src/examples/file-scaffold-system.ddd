@@ -12,7 +12,6 @@ system FileScaffold {
         blob: File
         thumbnail: File?
       }
-      repository Attachments for Attachment { }
     }
   }
 

@@ -18,7 +18,6 @@ const wrapAgg = (body: string) => `
       ${body}
       entity OrderLine { qty: int  price: money  name: string  active: bool }
     }
-    repository Orders for Order { }
   }`;
 
 // `avg` in a UI component body — a numeric-array component param resolves to
@@ -28,7 +27,6 @@ const uiAvg = (proj: string) => `
     subdomain Sales {
       context Sales with scaffoldHandlers {
         aggregate Order with crudish { customerId: string }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

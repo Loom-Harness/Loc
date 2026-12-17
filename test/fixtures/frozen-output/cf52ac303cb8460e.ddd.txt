@@ -6,7 +6,6 @@ system S {
         name: string
         create(name: string) { name := name }
       }
-      repository Applications for Application
     }
   }
   api ShopApi with scaffoldApi(of: Sales)

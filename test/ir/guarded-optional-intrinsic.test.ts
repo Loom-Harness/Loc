@@ -40,7 +40,6 @@ system Notes {
         derived plainUpper: string = title.toUpper()
         derived plainTrim: string = title.trim()
       }
-      repository Notes for Note { }
     }
   }
   api NotesApi with scaffoldApi(of: Core)
@@ -67,7 +66,6 @@ const NARROW_SRC = `
       note2: string?
       derived len: int = note2 != null ? note2.length : 0
     }
-    repository Notes for Note { }
   }
 `;
 

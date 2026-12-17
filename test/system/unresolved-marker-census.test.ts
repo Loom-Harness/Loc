@@ -91,7 +91,7 @@ system DashGap {
         cost: money
         derived display: string = \`job {cost}\`
       }
-      repository Jobs for Job { }${projection}
+     ${projection}
     }
   }
   ui Web with scaffold(subdomains: [S]) { ${own ? "" : `framework: ${frontend}`} }

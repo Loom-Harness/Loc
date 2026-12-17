@@ -37,9 +37,7 @@ system RP {
       aggregate Ledger with crudish {
         code: string
       }
-      repository Accounts for Account { }
       criterion AccountsByHolder(holder: string) of Account = this.holder == holder
-      repository Ledgers for Ledger { }
       criterion LedgersByCode(code: string) of Ledger = this.code == code
       // PURE — params only, no repository read: zero ports (the control).
       domainService FeeQuote {
@@ -50,7 +48,7 @@ system RP {
       // READING — one port.
       domainService Registration {
         operation isHolderFree(holder: string): bool {
-          return Accounts.find(AccountsByHolder(holder)) == null
+          return Account.find(AccountsByHolder(holder)) == null
         }
       }
       // READING over TWO distinct repositories: two ports, in first-read order,
@@ -58,7 +56,7 @@ system RP {
       // never touches.
       domainService Audit {
         operation bothFree(holder: string, code: string): bool {
-          return Accounts.find(AccountsByHolder(holder)) == null && Ledgers.find(LedgersByCode(code)) == null
+          return Account.find(AccountsByHolder(holder)) == null && Ledger.find(LedgersByCode(code)) == null
         }
       }
       queryHandler CheckHolder(holder: string): bool {

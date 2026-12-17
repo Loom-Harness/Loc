@@ -438,20 +438,22 @@ type ResourceTarget = Storage | Api;
 // `storage` — the configured realization of a logical need.  All `for:` /
 // `kind:` / `use:` are required by the validator; declared as optional in the
 // grammar so missing-field diagnostics are friendlier than a hard parse
-// error.  Per-kind config keys (schema, every, retain, …) are validated
-// against the resolved storage's `type`.
+// error.  Per-kind config keys (schema, ttl, …) are validated against the
+// resolved storage's `type`.  `ttl` is a duration; a unitless `ttl`, `every`
+// and `retain` (the dropped snapshot-policy knobs) still parse as `legacy…` so
+// the error lands on the keyword the author wrote.
 Resource:
     'resource' name=LooseName '{'
         (
           ('for'  ':' context=[BoundedContext:ID] ','?)
-          | ('kind' ':' kind=DataSourceKind ','?)
+          | ('kind' ':' (kind=DataSourceKind | legacyKind=RemovedDataSourceKind) ','?)
           | ('use'  ':' use=[ResourceTarget:LooseName] ','?)
           | ('schema'         ':' schema=STRING ','?)
           | ('tablePrefix'    ':' tablePrefix=STRING ','?)
           | ('keyPrefix'      ':' keyPrefix=STRING ','?)
-          | ('ttl'            ':' ttl=INT ','?)
-          | ('every'          ':' every=INT ','?)
-          | ('retain'         ':' retain=INT ','?)
+          | ('ttl'            ':' (ttl=DURATION | legacyTtl=INT) ','?)
+          | ('every'          ':' legacyEvery=INT ','?)
+          | ('retain'         ':' legacyRetain=INT ','?)
           | ('isolationLevel' ':' isolationLevel=IsolationLevel ','?)
           | ('readonly'       ':' readonly?='true' ','?)
           | ('shape'          ':' shape=SavingShape ','?)
@@ -472,8 +474,13 @@ IndexSpec:
     entity=ID '.' ('(' columns+=LooseName (',' columns+=LooseName)* ','? ')' | columns+=LooseName);
 
 DataSourceKind returns string:
-    'state' | 'eventLog' | 'snapshot' | 'cache' | 'replica'
+    'state' | 'eventLog' | 'cache'
     | 'objectStore' | 'queue' | 'api' | 'mailer';
+
+// The dropped kinds: they still parse so the error names the kind the author
+// wrote (`loom.removed-resource-kind`).
+RemovedDataSourceKind returns string:
+    'snapshot' | 'replica';
 
 UiSugarBinding:
     'ui' ':' ref=[Ui:UiName] ','?;
@@ -1072,7 +1079,7 @@ type Targetable =
   | Property | Containment | DerivedProp | Invariant | PreconditionStmt | FunctionDecl
   | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
   | DomainService | DomainServiceOperation | Channel | ChannelSource | Storage | Resource
-  | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl | StepStmt
+  | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl
   | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction | Layout
   | LayoutNamedSlot | Capability | UserField;
 
@@ -2515,8 +2522,8 @@ Statement:
   // `let` all start other statements too (`step := 1` assigns a property
   // named `step`; `let x = …` binds an expression), and only these rules
   // continue with a record name (`send X {`) or a step name and a block
-  // (`step pay {`).  A workflow body sends; the validators refuse them
-  // anywhere else.
+  // (`step pay {`).  A workflow body sends; the validators refuse a send
+  // anywhere else and a `step` everywhere.
   | SendStmt
   | StepStmt
   | AsTenantStmt
@@ -2688,11 +2695,10 @@ SendRhs:
 SendTarget:
     (context=[BoundedContext:ID] '.')? record=ID;
 
-// `step <name> { send … } undo { send … }` / `step <name> { … } final` — a
-// named group of sends that commits as one transaction.  A step that anything
-// able to fail follows carries `undo { … }` (its compensation) or `final`
-// (it is never undone); the validators say when.  There is no one-line form:
-// every undoable step has a name the logs and the failure answer show.
+// `step <name> { … } undo { … }` / `step <name> { … } final` — a legacy
+// spelling.  Workflow steps come in a later language version, so the parser
+// keeps the form only to let the validator refuse it at the author's keyword
+// (`loom.workflow-steps-later-version`); nothing downstream renders it.
 StepStmt:
     'step' name=(ID | CommonSoftKeywords) '{'
         body+=Statement*

@@ -36,9 +36,6 @@ system ErrorCodes {
           priority := priority + by
         }
       }
-      repository Categories for Category { }
-      repository Tickets for Ticket { }
-      repository Products for Product { }
     }
   }
   api ShopApi with scaffoldApi(of: Shop)

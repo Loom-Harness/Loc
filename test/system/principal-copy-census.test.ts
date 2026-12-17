@@ -57,7 +57,6 @@ system S {
         operation file() { emit NoteFiled { note: id } }
         destroy { }
       }
-      repository Notes for Note { }
       event NoteFiled { note: Note id }
       aggregate Receipt with tenantOwned, crudish { n: int }
       workflow ack {

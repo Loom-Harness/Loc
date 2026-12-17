@@ -32,9 +32,6 @@ system AccessRecords {
         implements tenantRegistry
       }
 
-      repository Accounts for Account { }
-      repository AccessRecords for AccessRecord { }
-      repository Orgs for Org { }
 
       policy {
         // Support reads every org's registry row, so may switch into any org.

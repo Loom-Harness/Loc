@@ -25,7 +25,6 @@ const shop = (fields: string) => `system Shop {
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none }
   subdomain Selling { context Sales {
     aggregate Order with crudish { ${fields} }
-    repository Orders for Order { }
   } }
 }
 `;

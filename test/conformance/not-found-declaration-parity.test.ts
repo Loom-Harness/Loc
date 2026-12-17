@@ -60,20 +60,18 @@ system NotFoundDecl {
         text: string
         create(text: string) { }
       }
-      repository Wallets for Wallet { }
       criterion WalletsByRef(r: string) of Wallet = this.ownerRef == r
       criterion WalletsMaybeByRef(r: string) of Wallet = this.ownerRef == r
-      repository Notes for Note { }
 
       workflow spend transactional {
         create(walletId: Wallet id, amount: decimal) {
-          let w = Wallets.get(walletId)
+          let w = Wallet.get(walletId)
           w.debit(amount)
         }
       }
       workflow spendByRef transactional {
         create(ref: string, amount: decimal) {
-          if let w = Wallets.find(WalletsByRef(ref)) {
+          if let w = Wallet.find(WalletsByRef(ref)) {
             w.debit(amount)
           } else {
             notFound

@@ -67,7 +67,6 @@ describe("React `toast()` effect", () => {
         subdomain S { context C with scaffoldHandlers {
           aggregate Order { customerId: string
             operation cancel() { customerId := "" } }
-          repository Orders for Order { }
         } }
         api DemoApi with scaffoldApi(of: S)
         storage pg { type: postgres }

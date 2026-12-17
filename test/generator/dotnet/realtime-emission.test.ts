@@ -19,13 +19,11 @@ system RealtimeShop {
   subdomain Shipping {
   context Fulfillment with scaffoldHandlers {
     aggregate Order { customerId: string  status: string  total: int  derived display: string = customerId }
-    repository Orders for Order { }
     aggregate Shipment {
       orderRef: Order id
       status: string
       operation markTracked() { status := "Tracked" }
     }
-    repository Shipments for Shipment { }
 
     event OrderPlaced { order: Order id, at: datetime }
     event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
@@ -37,7 +35,7 @@ ${channel}
         emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
       }
       on(s: ShipmentRequested) by s.order {
-        let ship = Shipments.get(s.shipment)
+        let ship = Shipment.get(s.shipment)
         ship.markTracked()
       }
     }
@@ -138,9 +136,7 @@ system TenantShop {
   subdomain Core {
     context Fulfillment with scaffoldHandlers {
       aggregate Order with tenantOwned, crudish { status: string }
-      repository Orders for Order { }
       aggregate Plan crossTenant with crudish { title: string }
-      repository Plans for Plan { }
       event OrderPlaced { order: Order id, at: datetime }
       event PlanPublished crossTenant { plan: Plan id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, PlanPublished]  delivery: broadcast  retention: ephemeral }

@@ -4,7 +4,6 @@ system Fleet {
     context Fleet with scaffoldHandlers {
       abstract aggregate Vehicle { name: string }
       aggregate Car extends Vehicle with crudish { doors: int }
-      repository Cars for Car {}
     }
   }
   api A with scaffoldApi(of: D)

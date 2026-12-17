@@ -35,7 +35,6 @@ function model(gate: string, reads = true, enforcement = ""): string {
         open: bool
         operation close() { ${gate}open := false }
       }
-      repository Tickets for Ticket { }
       ${reads ? "policy { read Ticket requires true }" : ""}
     }
   }

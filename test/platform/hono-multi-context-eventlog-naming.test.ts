@@ -29,7 +29,6 @@ system MC {
   subdomain S {
     context Alpha with scaffoldHandlers {
       aggregate Widget { name: string  operation rename(n: string) { name := n } }
-      repository Widgets for Widget { }
     }
     context Beta with scaffoldHandlers {
       aggregate Job persistedAs: eventLog {
@@ -37,7 +36,6 @@ system MC {
         create start() { emit Started { job: id } }
         apply(e: Started) { label := "" }
       }
-      repository Jobs for Job { }
       event Started { job: Job id }
       event Ticked { job: Job id, by: int }
       workflow Counter persistedAs: eventLog {

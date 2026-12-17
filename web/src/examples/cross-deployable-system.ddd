@@ -14,7 +14,6 @@ system CrossDeployable {
         code: string check orderCodeIsRequired: code.trim().length > 0
         status: string
       }
-      repository Orders for Order
     }
   }
   subdomain Shipping {
@@ -23,7 +22,6 @@ system CrossDeployable {
         orderCode: string
         status: string
       }
-      repository Shipments for Shipment { }
       workflow fulfil {
         // `Order id`, not `string`: a foreign aggregate id the caller does NOT
         // host, so the deployable has to declare the brand itself — the shape

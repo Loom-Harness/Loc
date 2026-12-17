@@ -220,7 +220,7 @@ function outlineContext(ctx: BoundedContext): OutlineContext {
     } else if (isWorkflow(m)) pushAddr(m, workflows);
     else if (isEnumDecl(m)) pushAddr(m, enums);
     else if (isEventDecl(m)) pushAddr(m, events);
-    else if (isRepository(m)) pushAddr(m, repositories);
+    else if (isRepository(m) && m.$cstNode) pushAddr(m, repositories); // a synthesized repository is not source
   }
 
   return {

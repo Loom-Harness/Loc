@@ -5,7 +5,6 @@
         valueObject Address { city: string, region: Region }
         valueObject Note { text: string }
         aggregate Claim with crudish { reference: string  }
-        repository Claims for Claim { }
         event ClaimFiled { claim: Claim id, at: datetime }
         channel ClaimLifecycle { carries: ClaimFiled delivery: broadcast retention: ephemeral }
         workflow Review {

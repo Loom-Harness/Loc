@@ -18,7 +18,6 @@ system Stamped {
         stamp onUpdate { edits := edits + 1 }
         implements auditable
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

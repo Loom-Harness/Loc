@@ -34,7 +34,6 @@ system ScaffoldHandlersValueOps {
           retired := true
         }
       }
-      repository Counters for Counter { }
     }
   }
   api TallyApi with scaffoldApi(of: Tally)

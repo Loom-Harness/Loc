@@ -44,10 +44,9 @@ system PagedNonRelational {
         region: string
         total: int
       }
-      repository Invoices for Invoice { }
       criterion InvoicesInRegion(region: string) of Invoice = this.region == region
       queryHandler ListInvoicesInRegion(region: string): Invoice paged {
-        let r = Invoices.all(InvoicesInRegion(region))
+        let r = Invoice.all(InvoicesInRegion(region))
         return r
       }
 
@@ -65,10 +64,9 @@ system PagedNonRelational {
         }
       }
       event AccountOpened { accountRef: Account id, owner: string }
-      repository Accounts for Account { }
       criterion AccountsByOwner(owner: string) of Account = this.owner == owner
       queryHandler ListAccountsByOwner(owner: string): Account paged {
-        let r = Accounts.all(AccountsByOwner(owner))
+        let r = Account.all(AccountsByOwner(owner))
         return r
       }
     }

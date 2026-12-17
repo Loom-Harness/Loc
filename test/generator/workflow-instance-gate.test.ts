@@ -35,7 +35,6 @@ const system = (platform: string, gate: string) => `system Shop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string }
-      repository Orders for Order { }
       workflow Fulfilment${gate} {
         orderId: Order id
         stage: string

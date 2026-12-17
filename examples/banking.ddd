@@ -90,10 +90,8 @@ context Banking with scaffoldHandlers {
     }
   }
 
-  repository Customers for Customer { }
   criterion CustomersByEmail(email: string) of Customer = this.email == email
 
-  repository Accounts for Account { }
   criterion AccountsByHolder(holder: Customer id) of Account = this.holder == holder
   criterion AccountsOpenByHolder(holder: Customer id) of Account = this.holder == holder && this.status == Open
 }

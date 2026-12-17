@@ -84,18 +84,13 @@ system PolicyDeny {
         name: string
       }
 
-      repository Secrets for Secret { }
       // A named find on the read-denied aggregate: the deny term must be
       // AND-ed into the author's own `where`, not just the auto findAll.
       criterion SecretsByCode(c: string) of Secret = this.code == c
       queryHandler ListSecretsByCode(c: string): Secret[] {
-        let r = Secrets.all(SecretsByCode(c))
+        let r = Secret.all(SecretsByCode(c))
         return r
       }
-      repository Accounts for Account { }
-      repository Notes for Note { }
-      repository Ledgers for Ledger { }
-      repository Orgs for Org { }
 
       policy {
         deny on Secret

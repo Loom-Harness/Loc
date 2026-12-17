@@ -65,13 +65,10 @@ system SalesAdminApp {
         }
       }
 
-      repository Customers for Customer { }
-      repository Products for Product { }
-      repository Orders for Order { }
 
       workflow placeOrder {
         create(customerId: Customer id, placedAt: datetime) {
-          let customer = Customers.get(customerId)
+          let customer = Customer.get(customerId)
           let order = Order.create(
             customerId: customerId,
             status: Draft,

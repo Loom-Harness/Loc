@@ -22,7 +22,6 @@ system FoldInitialValuesSys {
         path: string
         operation view() { emit ArticleViewed { articleRef: id } }
       }
-      repository Articles for Article { }
 
       event ArticleViewed { articleRef: Article id }
 

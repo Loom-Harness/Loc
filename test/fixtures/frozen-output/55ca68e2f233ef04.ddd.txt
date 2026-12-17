@@ -21,8 +21,6 @@ system Ingress {
         count: int
         enabled: bool
       }
-      repository Products for Product { }
-      repository Counters for Counter { }
       projection PriceBoard {
         productId: Product id
         price: money

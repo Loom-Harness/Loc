@@ -14,14 +14,12 @@ system VoCrossContext {
         name: string
         home: Addr
       }
-      repository Persons for Person { }
     }
     context Billing with scaffoldHandlers {
       aggregate Receipt with crudish {
         reference: string
         shipTo: Directory.Addr
       }
-      repository Receipts for Receipt { }
     }
   }
   api CommerceApi with scaffoldApi(of: Commerce)

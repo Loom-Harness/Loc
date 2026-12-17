@@ -51,7 +51,6 @@ system OrderingSystem {
           expect(o.total).toBe(110)
         }
       }
-      repository Orders for Order { }
       criterion ByReference(reference: string) of Order = this.reference == reference
     }
   }

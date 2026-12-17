@@ -17,7 +17,6 @@ system L {
         }
         apply(e: Funded) { balance := e.m }
       }
-      repository Accounts for Account { }
     }
   }
   api A with scaffoldApi(of: Core)

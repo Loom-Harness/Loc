@@ -44,8 +44,6 @@ subdomain S {
       derived display: string = name
     }
     aggregate Doc with tenantOwned, crudish { title: string }
-    repository RO for Org { }
-    repository RD for Doc { }
   }
 }
 `;

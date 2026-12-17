@@ -7,7 +7,6 @@ system Blog {
         owner: string
         operation publish() { title := title }
       }
-      repository Articles for Article { }
       criterion ByOwner(who: string) of Article = this.owner == who
       criterion Recent of Article = this.title != ""
     }

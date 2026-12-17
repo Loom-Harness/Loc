@@ -2,7 +2,6 @@
 system Shop {
   subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Product { label: string  default: int  class: string }
-    repository Products for Product { }
     projection ByLabel {
       label: string
       default: int

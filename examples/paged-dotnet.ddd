@@ -9,7 +9,6 @@ context Orders with scaffoldHandlers {
     code: string
     region: string
   }
-  repository Orders for Order
   criterion OrdersInRegion(region: string) of Order = this.region == region
 }
 }

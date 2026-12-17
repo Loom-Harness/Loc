@@ -32,7 +32,6 @@ const wrap = (aggBody: string, reads = "") => `
         domestic: bool
         ${aggBody}
       }
-      repository R for A
       ${reads}
     }
   } }
@@ -169,7 +168,7 @@ describe("block-body function — non-queryable", () => {
         `function big(): bool { let t = n  return t > 100 }`,
         `criterion Heavy of A = big()
       queryHandler ListHeavy(): A[] {
-        let r = R.all(Heavy())
+        let r = A.all(Heavy())
         return r
       }`,
       ),

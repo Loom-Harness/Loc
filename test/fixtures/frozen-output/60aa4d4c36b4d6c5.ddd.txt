@@ -2,7 +2,6 @@ system ElxConcat {
   subdomain S {
     context C with scaffoldHandlers {
       aggregate Thing with crudish { name: string }
-      repository Things for Thing { }
     }
   }
   api A with scaffoldApi(of: S)

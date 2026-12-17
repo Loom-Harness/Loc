@@ -47,7 +47,6 @@ system S {
           note := text
         }
       }
-      repository Issues for Issue { }
     }
   }
 
@@ -199,7 +198,6 @@ system S {
         status: string
         operation confirm() extern { precondition status == "draft" }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
