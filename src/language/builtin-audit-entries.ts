@@ -33,7 +33,6 @@ import {
   type Aggregate,
   type BoundedContext,
   isAggregate,
-  isBoundedContext,
   isCriterion,
   isLValue,
   isNameRef,

@@ -162,7 +162,6 @@ import type {
   TestStmtIR,
   ThemeIR,
   TimerSourceIR,
-  TypeIR,
   UserIR,
   ValueObjectIR,
   WorkflowIR,
@@ -224,8 +223,6 @@ import {
 import {
   cstText,
   type Env,
-  entityTypeOf,
-  findEntityByName,
   findValueObjectByName,
   inAggregate,
   inValueObject,
