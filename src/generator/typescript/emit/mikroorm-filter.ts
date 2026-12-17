@@ -11,7 +11,7 @@ import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import type { AssociationIR, EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
-import { idColumnVsOperatingOrg } from "../../../ir/util/org-context.js";
+import { idColumnVsOperatingOrg, idColumnVsTenantColumn } from "../../../ir/util/org-context.js";
 import { principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
@@ -486,7 +486,9 @@ function predicateEntry(
   // the whole point of giving the sentinel its own `ExprIR.kind`.
   if (inner.kind === "authz-filter") return authzFilterEntry(inner);
   if (inner.kind === "exists") return existsEntry(inner, acc, aggs);
-  if (idColumnVsOperatingOrg(inner)) return rawPredicateEntry(inner, acc, aggs);
+  if (idColumnVsOperatingOrg(inner) || idColumnVsTenantColumn(inner)) {
+    return rawPredicateEntry(inner, acc, aggs);
+  }
   const selfScope = guidFromStringSelfScope(inner);
   if (selfScope) {
     const claim = `${acc}.${selfScope.claim}`;
@@ -826,6 +828,15 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
         if (col === null) return null;
         sc.params.push(filterValue(orgCmp.org, sc.acc));
         return `cast(${col} as text) ${orgCmp.negated ? "<>" : "="} ?`;
+      }
+      // An id column against a row's `tenantId` compares as text too (see
+      // `idColumnVsTenantColumn`).
+      const tenantCmp = idColumnVsTenantColumn(e);
+      if (tenantCmp) {
+        const col = rawColumnSql(tenantCmp.column, sc);
+        const tenant = rawColumnSql(tenantCmp.tenant, sc);
+        if (col === null || tenant === null) return null;
+        return `cast(${col} as text) ${tenantCmp.negated ? "<>" : "="} ${tenant}`;
       }
       const op = RAW_COMPARE_OP[e.op];
       if (!op) return null;
