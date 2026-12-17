@@ -8,6 +8,7 @@ import { renderCommandModule } from "../../../generator/typescript/emit/observe.
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
+import { hostedPartnerLink, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
@@ -1719,6 +1720,12 @@ export function generateTypeScriptForContexts(
       membershipRole:
         authRequired && system
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
+          : undefined,
+      // A cross-org emit's partner check reads the partner rows where they are
+      // hosted; elsewhere it has none to read and refuses (fail-closed).
+      partnerLink:
+        authRequired && system && systemHasCrossOrgEmits(system.sys)
+          ? hostedPartnerLink(system.sys, system.deployable.contextNames)
           : undefined,
     }),
   );

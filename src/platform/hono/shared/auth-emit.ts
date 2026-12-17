@@ -14,6 +14,7 @@ import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/au
 import { authFile, authModule, barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { accessRecord } from "../../../ir/plan/access-record.js";
+import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import {
   type EffectivePermissionsPlan,
   effectivePermissions,
@@ -117,6 +118,7 @@ export function emitAuthFiles(
       recordsAccess,
       membershipAdmitsSwitch(sys, hostedContextNames) !== undefined,
       effectivePermissions(sys),
+      systemHasCrossOrgEmits(sys),
     ),
   );
   out.set(authFile("openapi-security"), renderOpenApiSecurity(!!oidc, plan.gate));
@@ -529,6 +531,7 @@ function renderMiddleware(
   recordsAccess: boolean,
   admitsMember: boolean,
   grants: EffectivePermissionsPlan | undefined,
+  crossOrg: boolean,
 ): string {
   const orgContext = plan.gate;
   const host = !!plan.registry;
@@ -973,7 +976,7 @@ export async function actAsUser(claims: UserClaims): Promise<void> {
       : ""
   }
 }
-${renderSystemPrincipal(user, tenantClaim, plan, grants)}`;
+${renderSystemPrincipal(user, tenantClaim, plan, grants, crossOrg)}`;
 }
 
 /** The role-grants module section (`effectivePermissions`): the catalogue's
@@ -1030,6 +1033,7 @@ function renderSystemPrincipal(
   tenantClaim: string | undefined,
   plan: OrgContextPlan,
   grants: EffectivePermissionsPlan | undefined,
+  crossOrg: boolean,
 ): string {
   const orgContext = plan.gate;
   const idField = actorIdField(user);
@@ -1175,9 +1179,11 @@ function renderSystemPrincipal(
     '    { event: "org-override", provider: "organizationContext.org", value: target, site: entry.site, fromOrgless: before?.tenant == null, causedBy },',
     '    "org override",',
     "  );",
+    ...(crossOrg ? ["  sendingOrg.set(next, before?.tenant ?? null);"] : []),
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
     "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
     "}",
+    ...(crossOrg ? renderCrossOrgEmit() : []),
     "",
     "/** Run `fn` with the event origin of a tenant-owned ROW: the outbox capture,",
     " *  the channel envelope and a tenant-scoped fold read the ambient origin, so",
@@ -1806,4 +1812,57 @@ function stubValueForType(t: TypeIR): string {
 
 function snakeToCamel(name: string): string {
   return name.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+}
+
+/** The cross-org emit runtime (`src/ir/plan/cross-org-emit.ts`): the org each
+ *  `with` frame was entered from, the partner check an emit inside it runs,
+ *  and the origin its event is raised with. */
+function renderCrossOrgEmit(): string[] {
+  return [
+    "",
+    "/** The org each `with organizationContext.org = …` frame was entered from,",
+    " *  by the frame's principal: the org a cross-org emit sends from. */",
+    "const sendingOrg = new WeakMap<object, string | null>();",
+    "",
+    "/** The partner read, bound to the database by `createApp`: true when the",
+    " *  operating org holds a partner row naming `from`, read through `handle`",
+    " *  (the emitting body's transaction) when one is given. */",
+    "let partnerLookup: ((from: string, handle?: unknown) => Promise<boolean>) | null = null;",
+    "export function bindPartnerLookup(f: (from: string, handle?: unknown) => Promise<boolean>): void {",
+    "  partnerLookup = f;",
+    "}",
+    "",
+    "/** May an event be raised in the operating org on behalf of the org the",
+    " *  frame was entered from?  Yes when the two are the same org, when the",
+    " *  frame was entered from no org, or while the operating org holds a",
+    " *  partner row naming the sending org, as the rows stand inside the emitting",
+    " *  transaction (`handle`). */",
+    "export async function crossOrgAllowed(handle?: unknown): Promise<boolean> {",
+    "  const user = requestContext()?.currentUser;",
+    "  const from = user == null ? null : (sendingOrg.get(user as object) ?? null);",
+    "  const to = currentEventOrigin()?.tenant ?? null;",
+    '  if (from === null || from === "" || to === null || to === from) return true;',
+    "  return partnerLookup !== null && (await partnerLookup(from, handle));",
+    "}",
+    "",
+    "/** The origin each cross-org event was raised with: its body records and",
+    " *  dispatches it after the `with` frame has closed. */",
+    "const raisedIn = new WeakMap<object, EventOrigin | null>();",
+    "",
+    "/** Tag `event` with the operating org it is raised in. */",
+    "export function raiseInFrame<E extends object>(event: E): E {",
+    "  raisedIn.set(event, currentEventOrigin());",
+    "  return event;",
+    "}",
+    "",
+    "/** The origin `event` was raised with, else the ambient frame's. */",
+    "export function raisedOrigin(event: object): EventOrigin | null {",
+    "  return raisedIn.has(event) ? (raisedIn.get(event) ?? null) : currentEventOrigin();",
+    "}",
+    "",
+    "/** Run `fn` (the dispatch of `event`) in the frame `event` was raised in. */",
+    "export function runAsRaised<T>(event: object, fn: () => Promise<T>): Promise<T> {",
+    "  return raisedIn.has(event) ? runAsEventOrigin(raisedIn.get(event), fn) : fn();",
+    "}",
+  ];
 }

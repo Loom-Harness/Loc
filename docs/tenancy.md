@@ -779,6 +779,39 @@ subdomain Ops {
   `tenantOwned` (`loom.partnership-not-tenant-owned`), and the system declares
   a tenancy (`loom.partnership-no-tenancy`).
 
+### Events between partner orgs
+
+An `emit` inside `with organizationContext.org = x { … }` raises its event in
+org `x` on behalf of the org the block was entered from. When the two orgs
+differ, the emit crosses orgs, and it passes only while they are partners:
+`x` holds a partner row naming the sending org, as the rows stand inside the
+emitting transaction. Between orgs that are not partners the emit is refused
+(403) and the body's work rolls back. A block entered from no org (a timer
+tick, a `crossTenant` reaction) sends from no org, so nothing is checked.
+
+The event keeps the org it was raised in: its delivery row, its reactions and
+its channel envelope run in `x`, although the block has closed by the time the
+body's events are recorded and dispatched.
+
+```ddd
+event Pinged { text: string }
+command Ping { to: Org id, text: string }
+commandHandler PingHandler(cmd: Ping): int {
+  with organizationContext.org = cmd.to {
+    emit Pinged { text: cmd.text }     // 403 unless `cmd.to` is a partner of the caller's org
+  }
+  return 1
+}
+workflow Notify {
+  on(e: Pinged) { let n = Notice.create(text: e.text) }   // runs in `cmd.to`
+}
+```
+
+The partnership's own `PartnerLinked` and `PartnerUnlinked` events are exempt:
+they record the link itself, raised by an admin who holds the link
+permission, and an unlink raises its notice after the rows that related the
+orgs are gone.
+
 ### Sharing between partner orgs
 
 `with shareable(partners: Partner)` lets a row be shared with an org that is a

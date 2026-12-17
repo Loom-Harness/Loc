@@ -25,6 +25,7 @@ import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
+import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
@@ -219,6 +220,7 @@ import {
 } from "./routes-builder.js";
 import {
   collectReposForWorkflow,
+  dispatchWorkflowEvents,
   entryErrorAnswer,
   entryResultLines,
   honoWorkflowStmtTarget,
@@ -1117,7 +1119,7 @@ function emitRouteHandler(
   const hasEmit = workflowEmits(h.statements).length > 0;
   if (hasEmit) head.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
   const dispatchEmits = hasEmit
-    ? [`    for (const ev of workflowEvents) await events.dispatch(ev);`]
+    ? [dispatchWorkflowEvents("    ", crossOrgEmits(ctx, h.statements).size > 0)]
     : [];
   for (const r of repos) {
     out.push(
@@ -1587,14 +1589,15 @@ function entryHandlerBody(
     // An error answer rolled the command back: nothing is announced.
     out.push(`    if (!(${errorTest})) {`);
     out.push(`      await __deferred.flush();`);
-    if (hasEmit) out.push(`      for (const ev of workflowEvents) await events.dispatch(ev);`);
+    if (hasEmit)
+      out.push(dispatchWorkflowEvents("      ", crossOrgEmits(ctx, h.statements).size > 0));
     out.push(`    }`);
     out.push(`    return handlerResult;`);
     return out;
   }
   out.push(...entryErrorAnswer(er, ctx, "    ", "handlerResult"));
   out.push(`    await __deferred.flush();`);
-  if (hasEmit) out.push(`    for (const ev of workflowEvents) await events.dispatch(ev);`);
+  if (hasEmit) out.push(dispatchWorkflowEvents("    ", crossOrgEmits(ctx, h.statements).size > 0));
   out.push(...entrySuccessAnswer(h, ctx));
   return out;
 }
