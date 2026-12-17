@@ -171,16 +171,15 @@ describe("an explicit permission probe on an api write", () => {
   const page = (cond: string, frontend = "react") => `
 system S {
   subdomain Sales {
-    context SalesCtx with scaffoldHandlers {
-      aggregate Order with crudish {
+    context SalesCtx has scaffoldHandlers {
+      aggregate Order has crudish {
         status: string
         operation ship(carrier: string) when status == "new" { status := carrier }
         operation note(text: string) { status := text }
       }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
