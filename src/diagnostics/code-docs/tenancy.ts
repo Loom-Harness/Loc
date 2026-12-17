@@ -5,6 +5,12 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.tenancy-block-duplicate": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-block-registry-elsewhere": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-block-registry-mismatch": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-entry-kind": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-entry-duplicate": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-entry-unknown-aggregate": "../tenancy.md#the-tenancy-block",
   "loom.cross-tenant-rung-ungated": "17-auth.md#row-rules-when-and-own",
   "loom.tenancy-root-create-ungated": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
   "loom.tenancy-ref-unresolvable": "02-systems-and-topology.md#reference-admission",
@@ -13,8 +19,9 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.tenant-membership-no-tenancy": "17-auth.md#membership--tenantmembership",
   "loom.tenant-membership-not-tenant-owned": "17-auth.md#membership--tenantmembership",
   "loom.tenant-membership-no-readers": "17-auth.md#membership--tenantmembership",
-  "loom.tenant-links-no-tenancy": "17-auth.md#links-between-orgs--links",
-  "loom.tenant-links-not-registry": "17-auth.md#links-between-orgs--links",
+  "loom.partnership-no-tenancy": "../tenancy.md#partnership-between-orgs",
+  "loom.partnership-not-bound": "../tenancy.md#partnership-between-orgs",
+  "loom.partnership-not-tenant-owned": "../tenancy.md#partnership-between-orgs",
   "loom.access-record-required":
     "02-systems-and-topology.md#the-access-reason-and-the-access-record",
   "loom.access-record-not-tenant-owned":

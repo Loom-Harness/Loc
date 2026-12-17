@@ -19,6 +19,7 @@ export const segments = [
   "share",
   "access",
   "with",
+  "partnership",
 ] as const;
 
 export const messages = {
@@ -132,14 +133,17 @@ export const messages = {
     `and a served sensitive field must say who reads it.  \`mask unless\` sees only \`currentUser\`, so name the policy: ` +
     `\`tenantMembership(profileReaders: <Policy>)\`, where \`policy <Policy>(): bool = …\` holds for a caller allowed to read profiles.`,
   // ----------------------------------------------------------------------
-  // `links` — src/macros/stdlib/tenantLinks/links.macro.ts
+  // `partnership` — src/macros/stdlib/partnership/partnership.macro.ts
   // ----------------------------------------------------------------------
-  "loom.tenant-links-no-tenancy": (p: { name: unknown }) =>
-    `aggregate '${p.name}' has \`links\`, but the system declares no \`tenancy by user.<claim> of <Registry>\`: ` +
-    `a link joins two orgs, and without a tenancy there are none.  Declare the tenancy, or drop \`links\`.`,
-  "loom.tenant-links-not-registry": (p: { name: unknown; registry: unknown }) =>
-    `aggregate '${p.name}' has \`links\`, but links join orgs, and the org registry is '${p.registry}'.  ` +
-    `Move \`links(manage: …)\` onto '${p.registry}'.`,
+  "loom.partnership-no-tenancy": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is bound by \`partnership using\`, but the system declares no \`tenancy by user.<claim> of <Registry>\`: ` +
+    `a partnership joins two orgs, and without a tenancy there are none.  Declare the tenancy, or drop the entry.`,
+  "loom.partnership-not-bound": (p: { name: unknown; registry: unknown }) =>
+    `aggregate '${p.name}' applies \`partnership\` by hand.  A partnership is a binding of the tenancy: write ` +
+    `\`partnership using ${p.name}(manage: <permission>)\` in the \`tenancy using ${p.registry} { … }\` block.`,
+  "loom.partnership-not-tenant-owned": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is bound by \`partnership using\` but is not \`tenantOwned\`: a partnership is one row ` +
+    `in each of the two orgs.  Add \`with tenantOwned\` to '${p.name}'.`,
   // ----------------------------------------------------------------------
   // `accessRecord` — src/ir/validate/checks/access-record-checks.ts
   // ----------------------------------------------------------------------
@@ -203,6 +207,22 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/tenancy.ts
   // ----------------------------------------------------------------------
+  "loom.tenancy-block-duplicate": (p: { name: unknown }) =>
+    `subdomain '${p.name}' declares more than one \`tenancy using\` block.  A subdomain owns at most one ` +
+    `tenancy: keep one block and move every entry into it.`,
+  "loom.tenancy-block-registry-elsewhere": (p: { registry: unknown; subdomain: unknown }) =>
+    `\`tenancy using ${p.registry}\` sits in subdomain '${p.subdomain}', but '${p.registry}' is declared in ` +
+    `another subdomain.  The block lives in the subdomain that owns the registry: move it there.`,
+  "loom.tenancy-block-registry-mismatch": (p: { registry: unknown; by: unknown }) =>
+    `\`tenancy using ${p.registry}\` names another registry than the system's \`tenancy by … of ${p.by}\`.  ` +
+    `A system has one registry: name '${p.by}' in the block.`,
+  "loom.tenancy-entry-kind": (p: { kind: unknown; kinds: unknown }) =>
+    `\`${p.kind} using …\` is not a tenancy binding.  A \`tenancy using\` block takes ${p.kinds}.`,
+  "loom.tenancy-entry-duplicate": (p: { kind: unknown }) =>
+    `\`${p.kind} using …\` appears twice in one \`tenancy using\` block.  A tenancy has one ${p.kind}: keep one entry.`,
+  "loom.tenancy-entry-unknown-aggregate": (p: { kind: unknown; name: unknown }) =>
+    `\`${p.kind} using ${p.name}\` names no aggregate of this system.  The entry binds an aggregate ` +
+    `the author declares: declare '${p.name}', or name an existing one.`,
   "loom.tenancy-duplicate": (p: { name: unknown }) =>
     `system '${p.name}' declares more than one 'tenancy by' line; keep just the first.`,
   "loom.org-context-surface#member": (p: { shape: unknown }) =>
