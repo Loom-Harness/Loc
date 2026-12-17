@@ -4741,6 +4741,19 @@ system S {
   deployable db { platform: node, contexts: [B], port: 3001, auth: required, serves: none
 }
 }`,
+  // `shareable(tenants: linked)` while the registry carries no `links`.
+  "loom.share-linked-no-links": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    context C with scaffoldHandlers {
+      aggregate Org with crudish { name: string }
+      aggregate Doc with tenantOwned, shareable(tenants: linked), crudish { title: string }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
   "loom.shareable-no-tenancy": `
 context C {
   aggregate Doc with tenantOwned, shareable, crudish { title: string }

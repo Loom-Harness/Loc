@@ -68,7 +68,9 @@ export type ParamType =
   | { kind: "bool"; default?: boolean }
   | { kind: "int"; default?: number }
   | { kind: "ref"; of: RefKinds; optional?: true }
-  | { kind: "refList"; of: RefKinds; default?: [] };
+  | { kind: "refList"; of: RefKinds; default?: [] }
+  /** A bare word from a closed set (`sharing(tenants: linked)`). */
+  | { kind: "word"; of: readonly string[]; optional?: true };
 
 /** The declaration kind(s) a ref argument resolves against — one kind, or a
  *  list for a POLYMORPHIC argument (`scaffoldPaged(of: <Criterion |
@@ -117,7 +119,11 @@ type ParamValue<T extends ParamType> = T extends { kind: "string" }
           ? unknown
           : T extends { kind: "refList" }
             ? readonly unknown[]
-            : never;
+            : T extends { kind: "word"; optional: true }
+              ? string | undefined
+              : T extends { kind: "word" }
+                ? string
+                : never;
 
 /** Context passed to a macro's `expand` function.  `target` is the
  * host AST node (an `Aggregate` for trait macros, `Ui` for
@@ -170,6 +176,8 @@ export interface MacroFacts {
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type. */
   userIdType?: TypeRef;
+  /** The registry carries `links(manage: …)`: `TenantLink` rows link orgs. */
+  tenantLinks?: boolean;
 }
 
 /** A macro registered with the compiler.  Stdlib ships these

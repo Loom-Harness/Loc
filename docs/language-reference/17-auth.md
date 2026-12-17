@@ -657,6 +657,8 @@ if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(I
 ```
 ::: end
 
+`shareable(tenants: linked)` limits org grantees to orgs linked to the sharer's org ([links](#links-between-orgs--links)). The share's `create` adds `requires granteeKind != ShareGranteeKind.Org || exists TenantLink as l where l.other == org` (403). `XGranteeIsMe`'s org arm adds `exists TenantLink as l where l.other == s.tenantId`, so an org share counts only while the reader's org holds a link back to the sharer's org. After an unlink the row closes and the share row stays; a re-link opens it again. A row's `tenantId` compares with a `<Registry> id` as text, as `organizationContext.org` does.
+
 | Situation | Diagnostic |
 | --- | --- |
 | `shareable` in a system with no `tenancy by … of <Registry>` | `loom.shareable-no-tenancy` |
@@ -667,6 +669,7 @@ if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(I
 | `shareable` on an event-sourced or `shape: document` aggregate (its share rules quantify with `exists`) | `loom.exists-unsupported` |
 | `shareable` on an aggregate in an inheritance hierarchy | `loom.policy-scope-inheritance-unsupported` |
 | `implements shareable`, or `with shareable` on a context | `loom.unknown-capability` / `loom.macro-target-mismatch` |
+| `shareable(tenants: linked)` when the registry has no `links` | `loom.share-linked-no-links` |
 
 ### Membership — `tenantMembership`
 

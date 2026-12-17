@@ -1,0 +1,13 @@
+{
+  "title": "`shareable(tenants: linked)` \u2014 an org share needs a link between the orgs and counts only while they are linked",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

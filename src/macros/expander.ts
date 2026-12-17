@@ -711,7 +711,11 @@ function expandOneCall(
         error: (code, message) =>
           recordDiagnostic(doc, { severity: "error", code, message, node: call, property: "name" }),
         sibling: markSibling,
-        facts: { tenancyRegistry: inv.tenancyRegistry, userIdType: inv.userIdType },
+        facts: {
+          tenancyRegistry: inv.tenancyRegistry,
+          userIdType: inv.userIdType,
+          tenantLinks: registryHasLinks(inv),
+        },
       }),
     );
   } catch (err) {
@@ -1210,7 +1214,7 @@ function bindArgs(
       out[name] = ps.default;
     } else if (ps.kind === "refList") {
       out[name] = [];
-    } else if (ps.kind === "ref" && ps.optional) {
+    } else if ((ps.kind === "ref" || ps.kind === "word") && ps.optional) {
       out[name] = undefined;
     } else {
       record({
@@ -1278,6 +1282,11 @@ function coerceArg(
         return { ok: true, value: resolved };
       }
       break;
+    case "word": {
+      const word = v.$type === "MacroArgRef" ? readArgRef(v) : undefined;
+      if (word !== undefined && spec.of.includes(word)) return { ok: true, value: word };
+      break;
+    }
     case "refList":
       if (v.$type === "MacroArgRefList") {
         const refs = readArgRefs(v);
@@ -1437,6 +1446,14 @@ export function collectUnresolvedMacroRefs(
     });
   });
   _macroDepsByDoc.set(AstUtils.getDocument(model), { unresolved, providers });
+}
+
+/** Whether the tenancy registry carries the `links` macro. */
+function registryHasLinks(inv: Inventory): boolean {
+  const registry = inv.tenancyRegistry ? inv.Aggregate.get(inv.tenancyRegistry) : undefined;
+  const calls = (registry as { withClause?: { calls: { name: string }[] } } | undefined)?.withClause
+    ?.calls;
+  return calls?.some((c) => c.name === "links") ?? false;
 }
 
 function resolveRef(inv: Inventory, kinds: RefKinds, name: string): AstNode | undefined {

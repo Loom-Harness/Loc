@@ -36,7 +36,7 @@ import type {
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { nullComparison, orientComparison } from "../../ir/util/comparison-operands.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
-import { idColumnVsOperatingOrg } from "../../ir/util/org-context.js";
+import { idColumnVsOperatingOrg, idColumnVsTenantColumn } from "../../ir/util/org-context.js";
 import { principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
@@ -292,6 +292,18 @@ export function lowerToDrizzle(
           if (col === null || org === null) return null;
           ops.add("sql");
           return `sql\`\${${col}}::text ${orgCmp.negated ? "<>" : "="} \${${org}}\``;
+        }
+      }
+      // An id column against a row's `tenantId` compares as text too (see
+      // `idColumnVsTenantColumn`).
+      {
+        const tenantCmp = idColumnVsTenantColumn(e);
+        if (tenantCmp) {
+          const col = renderColumnRef(tenantCmp.column);
+          const tenant = renderColumnRef(tenantCmp.tenant);
+          if (col === null || tenant === null) return null;
+          ops.add("sql");
+          return `sql\`\${${col}}::text ${tenantCmp.negated ? "<>" : "="} \${${tenant}}\``;
         }
       }
       // A principal term (`currentUser.role == "agent"`) reads no column: its

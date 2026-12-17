@@ -75,7 +75,18 @@ interface ShareableOptions {
   registry: string;
   /** The `user { id: … }` type — the grantee user's type. */
   userIdType: TypeRef | undefined;
+  /** `tenants: linked`: an org grantee is linked to the sharer's org. */
+  linked: boolean;
 }
+
+/** The row the registry's `links` writes in each org (`links.macro.ts`). */
+const TENANT_LINK = "TenantLink";
+
+/** `exists TenantLink as l where l.other == <org>`: the operating org holds a
+ *  link row naming `org`.  Read through the tenant floor, so it is the
+ *  caller's own org's row. */
+const linkedTo = (org: Expression): Expression =>
+  existsExpr(TENANT_LINK, "l", binaryExpr(memberAccess(nameRef("l"), "other"), "==", org));
 
 const kindIs = (row: string, kind: string): Expression =>
   binaryExpr(
@@ -146,13 +157,50 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
         binaryExpr(nameRef("user"), "!=", nullLit()),
       ),
     ),
-    create(createParams, [canWriteTarget(), emitStmt(n.shared, shareEvent())]) as AggregateMember,
+    create(createParams, [
+      canWriteTarget(),
+      // `tenants: linked`: an org grantee is linked to the sharer's org (403).
+      ...(opts.linked
+        ? [
+            requiresStmt(
+              binaryExpr(
+                binaryExpr(
+                  nameRef("granteeKind"),
+                  "!=",
+                  memberAccess(nameRef(SHARE_GRANTEE_KIND), "Org"),
+                ),
+                "||",
+                linkedTo(nameRef("org")),
+              ),
+            ),
+          ]
+        : []),
+      emitStmt(n.shared, shareEvent()),
+    ]) as AggregateMember,
     operation(
       "revoke",
       [],
       [canWriteTarget(), assignStmt("revoked", boolLit(true)), emitStmt(n.unshared, shareEvent())],
     ) as AggregateMember,
   ];
+
+  // An org share addressed to the caller's org; with `tenants: linked`, only
+  // while the caller's org holds a link row naming the sharer's org, so an
+  // unlink closes it and a re-link opens it again.
+  const orgArm = (): Expression => {
+    const addressed = binaryExpr(
+      kindIs("s", "Org"),
+      "&&",
+      binaryExpr(
+        memberAccess(nameRef("s"), "org"),
+        "==",
+        memberAccess(nameRef("organizationContext"), "org"),
+      ),
+    );
+    return opts.linked
+      ? binaryExpr(addressed, "&&", linkedTo(memberAccess(nameRef("s"), "tenantId")))
+      : addressed;
+  };
 
   // GranteeIsMe(s): the share is live and addressed to the caller.
   const granteeIsMe = policyFn(
@@ -163,17 +211,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
       "&&",
       paren(
         binaryExpr(
-          paren(
-            binaryExpr(
-              kindIs("s", "Org"),
-              "&&",
-              binaryExpr(
-                memberAccess(nameRef("s"), "org"),
-                "==",
-                memberAccess(nameRef("organizationContext"), "org"),
-              ),
-            ),
-          ),
+          paren(orgArm()),
           "||",
           paren(
             binaryExpr(
@@ -254,6 +292,11 @@ export default defineMacro({
   name: "shareable",
   target: "aggregate",
   marker: true,
+  params: {
+    /** `linked`: an org grantee must be linked to the sharer's org, and an org
+     *  share counts only while the two orgs are linked. */
+    tenants: { kind: "word", of: ["linked"], optional: true },
+  },
   description: "Row sharing (D-SHARING): emits the share aggregate, its events and policies.",
   expand: (ctx) => {
     const agg = ctx.target;
@@ -265,8 +308,18 @@ export default defineMacro({
       );
       return [];
     }
-    return shareableMembers(agg.name, { registry, userIdType: ctx.facts?.userIdType }).map((m) =>
-      ctx.sibling!(m),
-    );
+    const linked = ctx.args.tenants === "linked";
+    if (linked && !ctx.facts?.tenantLinks) {
+      ctx.error?.(
+        "loom.share-linked-no-links",
+        diagMessage("loom.share-linked-no-links", { name: agg.name, registry }),
+      );
+      return [];
+    }
+    return shareableMembers(agg.name, {
+      registry,
+      userIdType: ctx.facts?.userIdType,
+      linked,
+    }).map((m) => ctx.sibling!(m));
   },
 });

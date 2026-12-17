@@ -660,6 +660,30 @@ seed default raw {
   writes one is gated (403). A link is made by a system admin or a seed; an org
   cannot link itself to another.
 
+### Sharing between linked orgs
+
+`with shareable(tenants: linked)` lets a row be shared with an org linked to
+the sharer's org. A plain `shareable` adds no link check.
+
+```ddd
+aggregate Doc with tenantOwned, shareable(tenants: linked), crudish { title: string }
+policy { allow share on Doc when currentUser.role == "manager" }
+```
+
+- **An org grantee must be linked.** The share's `create` requires
+  `granteeKind != ShareGranteeKind.Org || exists TenantLink as l where l.other == org`:
+  the sharer's org holds a link row naming the grantee, or the share is
+  refused (403).
+- **An org share counts only while the orgs are linked.** `DocGranteeIsMe`
+  adds `exists TenantLink as l where l.other == s.tenantId` to its org arm: the
+  reader's org holds a link row naming the sharer's org. After an unlink, the
+  grantee no longer reads or writes the row. The share row stays on record,
+  and it counts again once the orgs are linked again.
+- Each check reads the operating org's own link row through the tenant floor.
+  A link and an unlink always write both rows, so the two sides agree.
+- `tenants: linked` without `links` on the registry is
+  `loom.share-linked-no-links`.
+
 ## The `policy {}` block — levels, row rules and `deny`
 
 A `policy {}` context member sets, per tenant-owned aggregate, what the caller
