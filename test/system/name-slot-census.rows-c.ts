@@ -217,7 +217,7 @@ system S {
   "TenancyEntry.kind": {
     resolves: "loom.tenancy-entry-kind",
     fixture: fx(
-      `system S { user { id: string  tenantId: string } tenancy by user.tenantId of Org subdomain D { tenancy using Org { friendship using T() } context C { aggregate Org { name: string } aggregate T with tenantOwned { name: string } } } }`,
+      `system S { user { id: string  tenantId: string } tenancy by user.tenantId of Org subdomain D { tenancy using Org { friendship using T() } context C { aggregate Org { name: string } aggregate T is tenantOwned { name: string } } } }`,
       "friendship",
     ),
   },

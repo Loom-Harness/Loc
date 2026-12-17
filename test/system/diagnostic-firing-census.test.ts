@@ -4066,6 +4066,11 @@ system S {
     }
   } }
 }`,
+  // The dropped header spelling still parses so the error lands on the keyword;
+  // it is the point of this fixture, so keep it as written.
+  "loom.removed-aggregate-layout-header": layoutSystem(
+    "aggregate Cart shape: document { name: string }",
+  ),
   // `as tenant` is the removed spelling of the `with` block.
   "loom.removed-as-tenant": `
 system S {
@@ -4088,11 +4093,6 @@ system S {
     }
   }
 }`,
-  // The dropped header spelling still parses so the error lands on the keyword;
-  // it is the point of this fixture, so keep it as written.
-  "loom.removed-aggregate-layout-header": layoutSystem(
-    "aggregate Cart shape: document { name: string }",
-  ),
   // Written with `=` on purpose: this fixture proves the old backfill spelling is refused.
   "loom.removed-backfill-equals":
     "system S { subdomain M { context C {\n" +
@@ -5024,7 +5024,7 @@ system S {
     context People {
       aggregate Org { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member with tenantOwned { }
+      aggregate Member is tenantOwned { }
     }
   }
 }`, // One entry kind twice.
@@ -5037,7 +5037,7 @@ system S {
     context People {
       aggregate Org { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member with tenantOwned { }
+      aggregate Member is tenantOwned { }
     }
   }
 }`, // An entry kind that is no tenancy binding.
@@ -5050,7 +5050,7 @@ system S {
     context People {
       aggregate Org { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member with tenantOwned { }
+      aggregate Member is tenantOwned { }
     }
   }
 }`, // An entry binding no declared aggregate.
@@ -5063,7 +5063,7 @@ system S {
     context People {
       aggregate Org { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member with tenantOwned { }
+      aggregate Member is tenantOwned { }
     }
   }
 }`,

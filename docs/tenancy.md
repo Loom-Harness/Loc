@@ -138,8 +138,8 @@ subdomain Core {
     partnership using Partner(manage: orgsLink)
   }
   context People {
-    aggregate Org with crudish { name: string }
-    aggregate Member with tenantOwned { }
+    aggregate Org has crudish { name: string }
+    aggregate Member is tenantOwned { }
   }
 }
 ```

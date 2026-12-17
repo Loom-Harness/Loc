@@ -5,8 +5,8 @@
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
-  isAsTenantStmt,
   isAggregate,
+  isAsTenantStmt,
   isColumnStep,
   isHeaderItem,
   isImplementsDecl,
