@@ -101,7 +101,6 @@
   "test/generator/angular/walked-pages.test.ts#90a6627b66 :: ir-differs": {"n": 3, "why": "re-keyed after the window-1A merge"},
   "test/generator/angular/walked-pages.test.ts#e468a6b31f :: ir-differs": {"n": 18, "why": "re-keyed after the window-1A merge"},
   "test/generator/angular/x-id-select.test.ts#6c783e7591 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
-  "test/generator/channels-foreign-event-value-types.test.ts#6633f5ae5a :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/generator/cross-context-value-object.test.ts#7df33b354e :: ir-differs": {"n": 10, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/generator/dotnet/dotnet-showcase-compile-regressions.test.ts#25636cabe0 :: unknown{no-rule}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)", "issue": "#6425"},
   "test/generator/dotnet/filter-bypass.test.ts#b7512bcc34 :: unknown{unresolved-name}": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"},

@@ -57,7 +57,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish { orderRef: Orders.Order id  status: string }
+      aggregate Shipment with crudish { orderRef: Orders.Order id__UNCHECKED_ON_NODE__  status: string }
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {

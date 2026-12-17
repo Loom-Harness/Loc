@@ -14,7 +14,10 @@
 //   - the trail is read through `policy { read AuditEntry … }`: a caller
 //     without the `manage` permission is refused with 403;
 //   - the row's history (`GET /orders/{id}/history`) is its change entries,
-//     oldest first, each folded into the fields that moved.
+//     oldest first, each folded into the fields that moved;
+//   - a criterion `of AuditEntry` filters the store: `bump` also appends a
+//     `disclosure` entry, and `GET /audit/disclosures` reads the entries that
+//     are not changes through `AuditEntries.all(DisclosuresOf(…))`.
 system ChangeAuditedSys {
   user { id: string  permissions: string[] }
   subdomain Ops {
@@ -29,6 +32,10 @@ system ChangeAuditedSys {
       aggregate Order with crudish, changeAudited {
         title: string
         qty: int
+        observe onUpdate when command.name == "bump" {
+          AuditEntry.create(kind: disclosure, targetType: typeName(this), targetId: this.id,
+            action: "disclosed", commandId: command.id, at: now())
+        }
         operation bump() {
           qty := qty + 1
           emit Bumped { order: id }
@@ -53,6 +60,14 @@ system ChangeAuditedSys {
         return b.id
       }
 
+      criterion DisclosuresOf(row: string) of AuditEntry = targetId == row && kind != change
+
+      query DisclosuresQuery { row: string }
+      queryHandler Disclosures(query: DisclosuresQuery): AuditEntryResponse paged {
+        let r = AuditEntries.all(DisclosuresOf(query.row))
+        return r
+      }
+
       queryHandler Trail(): AuditEntryResponse paged {
         let r = AuditEntries.all()
         return r
@@ -62,6 +77,7 @@ system ChangeAuditedSys {
   api ShopApi with scaffoldApi(of: Ops) {
     route POST "/pairs" -> Orders.OpenPair
     route GET "/audit/trail" -> Orders.Trail
+    route GET "/audit/disclosures" -> Orders.Disclosures
   }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
@@ -109,9 +125,15 @@ system ChangeAuditedSys {
     expect(entries.where(e => e.action == "bump").count).toBe(1)
     expect(entries.where(e => e.action == "Echo.Bumped").count).toBe(1)
 
+    // The criterion `of AuditEntry` reads the entries that are not changes.
+    let disclosed = api.orders.disclosures({ row: o.id }).items
+    expect(disclosed.count).toBe(1)
+    expect(disclosed.first().kind).toBe("disclosure")
+    expect(disclosed.first().targetId).toBe(o.id)
+
     // A read writes nothing, so it records nothing.
     expect(api.orders.all().total).toBe(5)
-    expect(api.orders.trail().total).toBe(7)
+    expect(api.orders.trail().total).toBe(8)
 
     // The row's history is its own change entries, oldest first, each folded
     // into the fields that moved: the update moved both fields, the bump one.
@@ -133,7 +155,7 @@ system ChangeAuditedSys {
     expect(removed.count).toBe(1)
     expect(removed.first().before).not.toBeNull()
     expect(removed.first().after).toBeNull()
-    expect(api.orders.trail().total).toBe(8)
+    expect(api.orders.trail().total).toBe(9)
     expect(api.orders.getById(o)).toThrow(404)
   }
 

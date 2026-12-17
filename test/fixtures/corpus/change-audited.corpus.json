@@ -46,7 +46,12 @@
         "path": "/api/audit/trail"
       },
       {
-        "label": "the audit trail list, gated by `policy { read AuditEntry … }`",
+        "label": "the disclosures read through a criterion over the audit store",
+        "method": "GET",
+        "path": "/api/audit/disclosures?row=probe"
+      },
+      {
+        "label": "the audit trail list, gated by `policy { read AuditEntry \u2026 }`",
         "method": "GET",
         "path": "/api/audit_entries"
       },
@@ -66,6 +71,6 @@
       "unauthorized": 403,
       "authorized": 200
     },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
   }
 }
