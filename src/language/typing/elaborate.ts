@@ -461,7 +461,15 @@ export class Elaborator {
       return;
     }
     if (isWithStmt(node)) {
-      this.synth(node.value, inner);
+      // `with currentUser = Janitor | cause`: the value names a principal (a
+      // declared service principal or the `cause` keyword) that the AST check
+      // resolves; it is typed as the principal the block runs as.
+      const user = this.index.userBlock();
+      if (node.provider === "currentUser" && node.value && user) {
+        this.types.set(node.value, Ty.record({ of: "principal", ref: user }));
+      } else {
+        this.synth(node.value, inner);
+      }
       this.visitBlock(node.body, inner.child());
       return;
     }

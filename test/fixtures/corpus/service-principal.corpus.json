@@ -38,9 +38,9 @@
     "explicitHandler POST /api/orders/{id}/archive": "sharedTenancyIdentity",
     "explicitHandler POST /api/orders/{id}/update": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
-    "explicitHandler POST /api/sweep-as-caller": "sharedTenancyIdentity",
-    "explicitHandler POST /api/sweep-as-cause": "sharedTenancyIdentity",
-    "explicitHandler POST /api/sweep-as-janitor": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/sweep-as-caller": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/sweep-as-cause": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/sweep-as-janitor": "sharedTenancyIdentity",
     "find GET /api/orders": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orders/{id}": "sharedTenancyIdentity",
@@ -48,11 +48,5 @@
     "operation POST /api/orders/{id}/archive": "sharedTenancyIdentity",
     "operation POST /api/orders/{id}/update": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity"
-  },
-  "typing": {
-    "unknown{unresolved-name}": {
-      "n": 2,
-      "why": "the `with currentUser =` values `Janitor` and `cause`: a declared service principal and the cause keyword, which the AST check resolves; the typing pass has no scope for either"
-    }
   }
 }

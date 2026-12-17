@@ -64,9 +64,9 @@ system ServicePrincipal {
     }
   }
   api ShopApi has scaffoldApi(of: Shop) {
-    route POST "/sweep-as-janitor" send Sales.SweepJanitor
-    route POST "/sweep-as-caller" send Sales.SweepCaller
-    route POST "/sweep-as-cause" send Sales.SweepCause
+    route POST "/orders/sweep-as-janitor" send Sales.SweepJanitor
+    route POST "/orders/sweep-as-caller" send Sales.SweepCaller
+    route POST "/orders/sweep-as-cause" send Sales.SweepCause
   }
   storage primary { type: postgres }
   resource state { for: Sales, kind: state, use: primary }

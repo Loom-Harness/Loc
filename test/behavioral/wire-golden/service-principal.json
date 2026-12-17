@@ -28,12 +28,12 @@
     {
       "seq": 2,
       "method": "POST",
-      "path": "/api/sweep-as-caller",
+      "path": "/api/orders/sweep-as-caller",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/sweep-as-caller",
+        "instance": "/api/orders/sweep-as-caller",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -42,12 +42,12 @@
     {
       "seq": 3,
       "method": "POST",
-      "path": "/api/sweep-as-cause",
+      "path": "/api/orders/sweep-as-cause",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/sweep-as-cause",
+        "instance": "/api/orders/sweep-as-cause",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -68,7 +68,7 @@
     {
       "seq": 5,
       "method": "POST",
-      "path": "/api/sweep-as-janitor",
+      "path": "/api/orders/sweep-as-janitor",
       "status": 200,
       "body": 1
     },
