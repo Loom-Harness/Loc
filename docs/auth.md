@@ -1070,10 +1070,10 @@ language reference ([§17](language-reference/17-auth.md#row-rules-when-and-own)
 
 ### Sharing — `shareable`
 
-`with shareable` on a `tenantOwned` aggregate shares individual rows beyond their
-org. `shareable` is a marker macro that emits plain Loom beside X
-([capability vs macro](capabilities.md#relationship-to-macros)) — a `<X>Share` aggregate (grantee by kind: an
-org or one user; a `write` flag; `revoke()`),
+`with shareable` on a `tenantOwned` aggregate shares individual rows with people
+of their org. `shareable` is a marker macro that emits plain Loom beside X
+([capability vs macro](capabilities.md#relationship-to-macros)) — a `<X>Share` aggregate (one person
+grantee; a `write` flag; `revoke()`),
 its `<X>Shared` / `<X>Unshared` events, the `<X>GranteeIsMe` / `<X>SharedWithMe`
 policy functions and the row rules that open X to its grantees — and
 `allow share on X [when …]` decides who may create or revoke a share:
@@ -1085,14 +1085,17 @@ policy { allow share on Category when currentUser.role == "manager" }
 
 ```sql
 -- Category read for a grantee: the floor OR a live share addressed to it that
--- sits in the category's own org (so a foreign share or a re-share opens nothing)
+-- sits in the category's own org, read while the grantee operates in that org
 WHERE c.tenant_id = $org
    OR EXISTS (SELECT 1 FROM category_shares s
               WHERE s.category = c.id AND s.tenant_id = c.tenant_id AND NOT s.revoked
-                AND ((s.grantee_kind = 'Org' AND s.org::text = $org)
-                  OR (s.grantee_kind = 'User' AND s.user = $user))
+                AND s.user = $user AND s.tenant_id = $org
                 AND <CategoryShare's own read scope>)
 ```
+
+A plain share never takes a row out of its org: a share naming a person of
+another org opens nothing there. Sharing with another org is
+`shareable(partners: P)` ([tenancy.md](tenancy.md#sharing-between-partner-orgs)).
 
 A grant opens the row, not its fields: `mask unless` still redacts by the
 grantee's own principal. The full surface, the routes and the diagnostics are

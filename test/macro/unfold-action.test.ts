@@ -453,7 +453,6 @@ system S {
     const out = applyEdits(source, act.edit?.changes?.[first.document.textDocument.uri] ?? []);
     for (const line of [
       "aggregate DocShare with tenantOwned {",
-      "granteeKind: ShareGranteeKind",
       "operation revoke()",
       "event DocShared",
       "event DocUnshared",
@@ -464,7 +463,8 @@ system S {
       "aggregate Doc with tenantOwned, shareable, crudish {",
     ])
       expect(out).toContain(line);
-    // `ShareGranteeKind` is the stdlib's, so the unfold prints no enum for it.
+    // A plain share names one person: no grantee kind, no org (D4).
+    expect(out).not.toContain("granteeKind");
     expect(out).not.toContain("enum ShareGranteeKind");
     // The ejected source is ordinary Loom: it validates clean, and a second
     // unfold finds nothing left to eject.

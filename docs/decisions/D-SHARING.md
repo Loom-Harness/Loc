@@ -68,13 +68,15 @@ already renders.
    shares addressed to them; `X` is readable where `XSharedWithMe`) — `unfold` ejects editable source; nothing is hidden machinery.
    Every emitted name carries `X`, so two shareable aggregates never collide; the
    grantee-kind enum `ShareGranteeKind` is a stdlib built-in.
-   - Grantee is a **kind**, not an include-below flag, so every kind carries
-     exactly the data it needs and new kinds slot in uniformly:
-     `org` (that one org), `user`.
-   - Shares may cross tenants: a sharer may grant another customer's org or
-     user. The protection is
-     `allow share on X`, write access to the row in the sharer's own org, and
-     a share counting only when it sits in the row's own org.
+   - A plain `shareable` stays in the row's org: its share names one person
+     (`user`), and counts only while that person operates in the row's org.
+   - `shareable(partners: P)` is what leaves the org. Its grantee is a
+     **kind**, not an include-below flag, so every kind carries exactly the
+     data it needs: `org` (that one org, a partner of the sharer's org), `user`
+     (a person of the row's org). The protection is `allow share on X`, write
+     access to the row in the sharer's own org, a share counting only when it
+     sits in the row's own org, and an org share counting only while the two
+     orgs are partners.
    - Write shares count only for the write scope.
    - Rules on *dependent* aggregates ("products follow their category") are
      written by the author — whether a relation follows is a domain decision.
@@ -125,18 +127,13 @@ context Catalog {
   aggregate Product with tenantOwned { name: string  category: Category id }
   aggregate Note with tenantOwned, auditable { body: string }
 
-  // what `with shareable` on Category unfolds to (`ShareGranteeKind` is the
-  // stdlib's `enum ShareGranteeKind { Org, User }`):
+  // what `with shareable` on Category unfolds to:
   aggregate CategoryShare with tenantOwned {
     category: Category id
-    granteeKind: ShareGranteeKind
-    org: Organization id?
-    user: guid?               // the system's `user { id: … }` type: the principal has no aggregate to name
+    user: guid                // the system's `user { id: … }` type: the principal has no aggregate to name
     write: bool
     revoked: bool = false
-    invariant orgGrantee: granteeKind == ShareGranteeKind.User || org != null
-    invariant userGrantee: granteeKind != ShareGranteeKind.User || user != null
-    create(category: Category id, granteeKind: ShareGranteeKind, org: Organization id?, user: guid?, write: bool) {
+    create(category: Category id, user: guid, write: bool) {
       requires exists Category for write as x where x.id == category && x.tenantId == organizationContext.org
       emit CategoryShared { share: id, category: category }
     }
@@ -148,9 +145,8 @@ context Catalog {
   }
   event CategoryShared { share: CategoryShare id  category: Category id }
   event CategoryUnshared { share: CategoryShare id  category: Category id }
-  policy CategoryGranteeIsMe(s: CategoryShare): bool = !s.revoked && (
-       (s.granteeKind == ShareGranteeKind.Org     && s.org == organizationContext.org)
-    || (s.granteeKind == ShareGranteeKind.User    && s.user == currentUser.id))
+  policy CategoryGranteeIsMe(s: CategoryShare): bool =
+    !s.revoked && (s.user == currentUser.id && s.tenantId == organizationContext.org)
   policy CategorySharedWithMe(x: Category): bool =
     exists CategoryShare as s where s.category == x.id && s.tenantId == x.tenantId && CategoryGranteeIsMe(s)
   policy CategorySharing {
@@ -173,8 +169,7 @@ context Catalog {
 ```sql
 -- Product read for a caller in operating org $org, user $u.
 -- CategoryGranteeIsMe(s) inlines to:
---   NOT s.revoked AND ((s.grantee_kind = 'Org' AND s.org::text = $org)
---     OR (s.grantee_kind = 'User' AND s.user = $u))
+--   NOT s.revoked AND s.user = $u AND s.tenant_id = $org
 SELECT p.* FROM products p
 WHERE p.tenant_id = $org                                       -- Product's tenancy default
    OR EXISTS (SELECT 1 FROM categories c                       -- Category's own read scope applies
