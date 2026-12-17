@@ -13,7 +13,7 @@
 // `test/system/port-plan-census.test.ts` keeps these the only readers of a
 // port call's `portRef`/kind outside the expression dispatchers.
 
-import { findVerb } from "../resource-verbs.js";
+import { findVerb } from "../../util/resource-verbs.js";
 import type {
   BoundedContextIR,
   ExprIR,
