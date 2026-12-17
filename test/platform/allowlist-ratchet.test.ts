@@ -125,7 +125,9 @@ const REGISTERED: Ratchet[] = [
     // 26 -> 27: +ImplementsDecl — the removed `implements` form parses only
     // to be refused, and a macro-applied capability has no source text, so
     // showcase.ddd never parses the node (#7593, open).
-    max: 27,
+    // 27 -> 29: +ShapeEntry, +LayoutEntry — a binding's per-aggregate layout
+    // map moves a table layout no conformance probe observes (#7594, open).
+    max: 29,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).
