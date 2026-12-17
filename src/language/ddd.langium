@@ -1088,7 +1088,7 @@ type Targetable =
   | EventDecl | PayloadDecl | Repository | Retrieval | Create | Destroy | Operation
   | Property | Containment | DerivedProp | Invariant | PreconditionStmt | FunctionDecl
   | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
-  | DomainService | DomainServiceOperation | Channel | ChannelSource | Storage | Resource
+  | DomainService | DomainServiceOperation | PortDecl | PortOperation | Channel | ChannelSource | Storage | Resource
   | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl | StepStmt
   | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction | Layout
   | LayoutNamedSlot | Capability | UserField;
