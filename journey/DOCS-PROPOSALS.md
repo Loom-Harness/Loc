@@ -113,7 +113,7 @@ and fix it at the source instead of documenting the wart.
 
 ### META — "Graduating from no-code: the customization gradient"
 The journey's central proof has no home in the docs: the smooth path from
-`with scaffold(…)` (everything) → **override-by-name** (one bespoke page, rest
+`has scaffold(…)` (everything) → **override-by-name** (one bespoke page, rest
 scaffolded) → **unfold** (materialise a scaffolded body and edit it) → fully
 hand-written pages → the *same* `ui` served to multiple frontend frameworks. Each
 piece is now documented in isolation; nothing walks the whole gradient end to end,

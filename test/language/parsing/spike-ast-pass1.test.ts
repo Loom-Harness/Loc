@@ -72,7 +72,7 @@ describe("spike — AST-to-AST scaffold expansion", () => {
             aggregate Order { x: int }
           }
         }
-        ui WebApp with scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order]) {
         }
       }
     `);
@@ -96,7 +96,7 @@ describe("spike — AST-to-AST scaffold expansion", () => {
             aggregate Customer { name: string }
           }
         }
-        ui WebApp with scaffold(subdomains: [M]) {
+        ui WebApp has scaffold(subdomains: [M]) {
         }
       }
     `);
@@ -121,7 +121,7 @@ describe("spike — AST-to-AST scaffold expansion", () => {
     }
           }
         }
-        ui WebApp with scaffold(workflows: [placeOrder]) {
+        ui WebApp has scaffold(workflows: [placeOrder]) {
         }
       }
     `);
@@ -140,7 +140,7 @@ describe("spike — AST-to-AST scaffold expansion", () => {
             aggregate Order { x: int }
           }
         }
-        ui WebApp with scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order]) {
           area Orders {
             page List {
               route: "/custom"
@@ -190,7 +190,7 @@ describe("spike — AST-to-AST scaffold expansion", () => {
             aggregate Order { x: int }
           }
         }
-        ui WebApp with scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order]) {
         }
       }
     `);

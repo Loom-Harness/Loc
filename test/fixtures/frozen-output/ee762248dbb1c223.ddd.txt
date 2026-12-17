@@ -11,15 +11,16 @@
 //   - `Book` is read once `ignoring tenantOwned` (the unscoped stream load).
 //   - `Org` is the tenant registry (`implements tenantRegistry`).
 system EsTenancy {
+  roles { admin }
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Main with scaffoldHandlers {
+    context Main has scaffoldHandlers {
       event Opened { ledger: Ledger id, owner: string }
       event Deposited { ledger: Ledger id, amount: int }
       event Shelved { book: Book id, title: string }
 
-      aggregate Ledger persistedAs: eventLog with tenantOwned {
+      aggregate Ledger persistedAs: eventLog is tenantOwned {
         owner: string
         balance: int
         create open(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -30,7 +31,7 @@ system EsTenancy {
         apply(e: Opened) { owner := e.owner  balance := 0 }
         apply(e: Deposited) { balance := balance + e.amount }
       }
-      aggregate Book persistedAs: eventLog with tenantOwned {
+      aggregate Book persistedAs: eventLog is tenantOwned {
         title: string
         create shelve(title: string) { emit Shelved { book: id, title: title } }
         apply(e: Shelved) { title := e.title }
@@ -58,16 +59,15 @@ system EsTenancy {
         }
       }
     }
-    context Registry with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Registry has scaffoldHandlers {
+      aggregate Org is tenantRegistry has crudish {
         name: string
-        implements tenantRegistry
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
-  api MainApi with scaffoldApi(of: Core) {
+  api MainApi has scaffoldApi(of: Core) {
     route GET "/ledgers/by_owner/{o}" -> Main.ListByOwner
     route GET "/books/titled/{t}" -> Main.AnyTitled
   }

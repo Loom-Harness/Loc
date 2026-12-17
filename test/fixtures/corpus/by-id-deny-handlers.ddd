@@ -19,6 +19,7 @@
 // handler must state its exposure.  That gate opens the ROUTE; the read of the
 // row is still the aggregate's to grant.
 system ByIdDenyHandlers {
+  roles { agent }
   user { id: string  role: string }
   auth {
     enforcement: denyByDefault
@@ -30,27 +31,27 @@ system ByIdDenyHandlers {
   }
 
   subdomain Ops {
-    context Store with scaffoldHandlers {
+    context Store has scaffoldHandlers {
       aggregate Secret {
         body: string
-        create(body: string) { requires currentUser.role == "agent" }
+        create(body: string) { requires currentUser.role == agent }
       }
 
       aggregate Note {
         text: string
-        create(text: string) { requires currentUser.role == "agent" }
+        create(text: string) { requires currentUser.role == agent }
       }
 
-      policy { read Note requires currentUser.role == "agent" }
+      policy { read Note requires currentUser.role == agent }
 
       queryHandler FetchSecret(id: Secret id): Secret {
-        requires currentUser.role == "agent"
+        requires currentUser.role == agent
         let o = Secret.get(id)
         return o
       }
 
       queryHandler FetchNote(id: Note id): Note {
-        requires currentUser.role == "agent"
+        requires currentUser.role == agent
         let o = Note.get(id)
         return o
       }
@@ -76,7 +77,7 @@ system ByIdDenyHandlers {
     expect(api.notes.all().total).toBe(1)
   }
 
-  api StoreApi with scaffoldApi(of: Ops) {
+  api StoreApi has scaffoldApi(of: Ops) {
     route GET "/store/secrets/{id}" -> Store.FetchSecret
     route GET "/store/notes/{id}" -> Store.FetchNote
   }

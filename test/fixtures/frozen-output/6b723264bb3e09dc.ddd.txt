@@ -1,9 +1,9 @@
 
 system P {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Pokemon with crudish { name: string }
-      aggregate Trainer with crudish { name: string  party: Pokemon id[] }
+    context C has scaffoldHandlers {
+      aggregate Pokemon has crudish { name: string }
+      aggregate Trainer has crudish { name: string  party: Pokemon id[] }
       criterion HasPoke(p: Pokemon id) of Trainer = this.party.contains(p)
       queryHandler Owners(p: Pokemon id): Trainer[] {
         let x = Trainer.all(HasPoke(p))
@@ -11,7 +11,7 @@ system P {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

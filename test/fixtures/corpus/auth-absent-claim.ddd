@@ -16,8 +16,8 @@ system AbsentClaim {
     regions: string[]?
   }
   subdomain Sales {
-    context Quoting with scaffoldHandlers {
-      aggregate Quote with crudish {
+    context Quoting has scaffoldHandlers {
+      aggregate Quote has crudish {
         title: string
         customer: string
         approved: bool
@@ -41,7 +41,7 @@ system AbsentClaim {
   }
   storage primary { type: postgres }
   resource quoteState { for: Quoting, kind: state, use: primary }
-  api QuotingApi with scaffoldApi(of: Sales)
+  api QuotingApi has scaffoldApi(of: Sales)
   deployable d {
     platform: __PLATFORM__
     contexts: [Quoting]

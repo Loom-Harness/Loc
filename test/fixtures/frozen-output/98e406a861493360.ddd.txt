@@ -1,6 +1,6 @@
 system PyServices {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       error CouponExpired { code: string }
 
       aggregate Customer { tier: string }
@@ -28,7 +28,7 @@ system PyServices {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
 
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }

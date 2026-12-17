@@ -20,10 +20,10 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 
 const sys = (pages: string) => `
 system P {
-  subdomain S { context C with scaffoldHandlers {
+  subdomain S { context C has scaffoldHandlers {
     aggregate Order { name: string }
   } }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   ui WebApp {
     api C: A
     ${pages}

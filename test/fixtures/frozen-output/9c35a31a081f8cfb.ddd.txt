@@ -16,17 +16,18 @@
 // have — which the typed backends catch at compile time and the dynamic ones
 // only at request time.
 system TenantClaimName {
+  roles { admin }
   user { id: guid  orgId: string  role: string }
 
   tenancy by user.orgId of Organization
 
   subdomain Core {
-    context Billing with scaffoldHandlers {
+    context Billing has scaffoldHandlers {
       // The invoice number is unique PER TENANT — the key
       // `loom.unique-missing-tenant-scope` asks for.  A natural-key read names
       // it without `tenantId`: the floor pins that column to the operating
       // tenant (and the author cannot supply it — it is `internal`).
-      aggregate Invoice with tenantOwned, crudish {
+      aggregate Invoice is tenantOwned has crudish {
         number: string
         amountDue: int
         unique (tenantId, number)
@@ -68,15 +69,15 @@ system TenantClaimName {
         retention: ephemeral
       }
     }
-    context Accounts with scaffoldHandlers {
-      aggregate Organization with crudish {
+    context Accounts has scaffoldHandlers {
+      aggregate Organization has crudish {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Organization requires currentUser.role == "admin" }
+      policy { write Organization requires currentUser.role == admin }
     }
   }
-  api BillingApi with scaffoldApi(of: Core) {
+  api BillingApi has scaffoldApi(of: Core) {
     route GET "/invoices/by_number/{n}" -> Billing.ListInvoicesByNumber
     route GET "/invoices/amount" -> Billing.InvoiceAmount
   }

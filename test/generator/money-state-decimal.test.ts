@@ -18,11 +18,11 @@ function sysFor(framework: string, design: string): string {
   return `
 system MoneyState {
   subdomain Shop {
-    context Cart with scaffoldHandlers {
+    context Cart has scaffoldHandlers {
       aggregate Item { name: string  derived display: string = name }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource cartState { for: Cart, kind: state, use: primary }
   ui Web {

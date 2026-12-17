@@ -25,7 +25,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system R {
   subdomain S { context C {
-    aggregate Acct with crudish {
+    aggregate Acct has crudish {
       balance: money
       lastDay: datetime
       closedAt: datetime?

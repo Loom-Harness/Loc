@@ -14,7 +14,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system Shop {
   subdomain D {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       error Rejected { reason: string }
       payload Receipt { code: string }
       domainService Pricing {
@@ -25,7 +25,7 @@ system Shop {
           return Rejected { reason: "empty" }
         }
       }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         note: string?
         operation probe(): string or Rejected { return code }
@@ -63,7 +63,7 @@ system Shop {
       }
     }
   }
-  api A with scaffoldApi(of: D) {
+  api A has scaffoldApi(of: D) {
     httpStatus Rejected -> 409
     route POST "/orders/{orderId}/close" -> Sales.Close
   }
@@ -193,7 +193,7 @@ describe("statement match — dotnet / java / python handler and workflow bodies
 const ELIXIR_SOURCE = `
 system Shop {
   subdomain D {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       error Rejected { reason: string }
       payload Receipt { code: string }
       event Settled { orderId: Order id }
@@ -213,7 +213,7 @@ system Shop {
           }
         }
       }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         code: string
         note: string?
         operation annotate(n: string?) {
@@ -265,7 +265,7 @@ system Shop {
       }
     }
   }
-  api A with scaffoldApi(of: D) {
+  api A has scaffoldApi(of: D) {
     httpStatus Rejected -> 409
     route POST "/orders/{orderId}/close" -> Sales.Close
   }

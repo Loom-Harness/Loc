@@ -51,14 +51,14 @@ const read = (find: string) => criterionReadOfFind(find, "Customer", "Customers"
 function sys(find: string): string {
   return `
 system Shop {
-  subdomain S { context Sales with scaffoldHandlers {
-    aggregate Customer with crudish {
+  subdomain S { context Sales has scaffoldHandlers {
+    aggregate Customer has crudish {
       name: string
       dueDate: datetime
     }
     ${read(find).members}
   } }
-  api SalesApi with scaffoldApi(of: S)
+  api SalesApi has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d {

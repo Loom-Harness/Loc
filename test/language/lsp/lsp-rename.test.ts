@@ -354,7 +354,7 @@ describe("RenameProvider — system-scoped declarations", () => {
   it("renames a deployable and its `targets:` + `against` references", async () => {
     const result = await renameAt(
       `system Acme {
-  subdomain Sales { context Orders with scaffoldHandlers { aggregate Order { total: int } } }
+  subdomain Sales { context Orders has scaffoldHandlers { aggregate Order { total: int } } }
   deployable <|>backend {
     platform: node
     contexts: [Orders]

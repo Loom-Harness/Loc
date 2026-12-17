@@ -1,14 +1,15 @@
 // Simple (dev-stub) auth (auth.md): a `user` shape + `requires`-guarded
 // operation without an external OIDC provider.
 system SimpleAuth {
+  roles { agent auditor }
   user { id: guid  role: string }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket has crudish {
         subject: string
         open: bool
         operation close() {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           open := false
         }
         // Gate order (docs/auth.md → "Gate order"): the row-independent
@@ -17,7 +18,7 @@ system SimpleAuth {
         // its version, or its state.  Its `can_reopen` probe runs the same
         // gate.
         operation reopen() when !open {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           open := true
         }
         // A gate that calls one of the aggregate's own functions reads the
@@ -43,15 +44,15 @@ system SimpleAuth {
       // the generic route as on the named `close()` above.  Two spellings of
       // the same gate: a hand-written header `requires`, and the
       // `crudish(requires: …)` policy.
-      policy AgentOnly(): bool = currentUser.role == "agent"
+      policy AgentOnly(): bool = currentUser.role == agent
       aggregate Memo {
         body: string
-        operation update(body: string) requires currentUser.role == "agent" {
+        operation update(body: string) requires currentUser.role == agent {
           body := body
         }
         create(body: string) { body := body }
       }
-      aggregate Note with crudish(requires: AgentOnly) {
+      aggregate Note has crudish(requires: AgentOnly) {
         text: string
       }
 
@@ -73,9 +74,9 @@ system SimpleAuth {
       // after the SCOPED load, so a missing id and a row outside the read
       // scope (soft-deleted) answer 404 before it; a visible row answers its
       // 403.  No harness principal is an auditor.
-      aggregate Vault with crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Vault is softDeletable has crudish(updateOnly: true), softDelete {
         label: string
-        secret: string mask unless currentUser.role == "auditor"
+        secret: string mask unless currentUser.role == auditor
         create(label: string, secret: string) {
           label := label
           secret := secret
@@ -85,7 +86,7 @@ system SimpleAuth {
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable d {
     platform: java
     contexts: [Tickets]
@@ -97,7 +98,7 @@ system SimpleAuth {
 
   // The behavioural harness authenticates as the canonical principal
   // (`role: "agent"`; see cases.mjs DEV_CLAIMS).  `close()` is guarded by
-  // `requires currentUser.role == "agent"`, so it must SUCCEED for this
+  // `requires currentUser.role == agent`, so it must SUCCEED for this
   // principal — a backend that fails to resolve `currentUser` from the
   // dev-stub claims (or mis-evaluates the guard) rejects the op and the
   // read still shows `open == true`.

@@ -28,8 +28,8 @@ const frameworkClause = (target: string): string =>
 const MODEL = (target: string, design: string | undefined): string => `
 system Library {
   subdomain Core {
-    context Projects with scaffoldHandlers {
-      aggregate Task with crudish {
+    context Projects has scaffoldHandlers {
+      aggregate Task has crudish {
         title: string
         done: bool
         operation complete() when !done { done := true }
@@ -37,8 +37,8 @@ system Library {
       }
     }
   }
-  api CoreApi with scaffoldApi(of: Core)
-  ui WebApp with scaffold(subdomains: [Core]) {
+  api CoreApi has scaffoldApi(of: Core)
+  ui WebApp has scaffold(subdomains: [Core]) {
     ${frameworkClause(target)}
   }
   storage primary { type: postgres }
@@ -148,8 +148,8 @@ describe("a `when`-gated op trigger queries GET /{id}/can_<op> and disables on a
 const ACTION_MODEL = (target: string): string => `
 system Library {
   subdomain Core {
-    context Projects with scaffoldHandlers {
-      aggregate Task with crudish {
+    context Projects has scaffoldHandlers {
+      aggregate Task has crudish {
         title: string
         done: bool
         operation complete() when !done { done := true }
@@ -157,7 +157,7 @@ system Library {
       }
     }
   }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   ui WebApp {
     ${frameworkClause(target)}
     api Core: CoreApi

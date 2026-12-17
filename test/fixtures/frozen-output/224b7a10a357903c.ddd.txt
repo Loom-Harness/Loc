@@ -1,12 +1,12 @@
 
 system Shop {
   subdomain Sales {
-    context Fleet with scaffoldHandlers {
-      aggregate A with crudish { name: string }
-      aggregate Route with crudish { name: string }
+    context Fleet has scaffoldHandlers {
+      aggregate A has crudish { name: string }
+      aggregate Route has crudish { name: string }
     }
   }
-  api FleetApi with scaffoldApi(of: Sales)
+  api FleetApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: pg }
   deployable d { platform: python  contexts: [Fleet]  serves: FleetApi  dataSources: [fleetState]  port: 4000 }

@@ -42,11 +42,12 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (
   platformClause: string,
   body: string,
-  aggHeader = "aggregate Order with crudish",
+  aggHeader = "aggregate Order has crudish",
+  layout = "",
 ): string => `
 system Shop {
   subdomain Orders {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       ${aggHeader} {
         code: string
         total: money
@@ -54,9 +55,9 @@ system Shop {
 ${body}
     }
   }
-  api A with scaffoldApi(of: Orders)
+  api A has scaffoldApi(of: Orders)
   storage pg { type: postgres }
-  resource s { for: Orders, kind: state, use: pg }
+  resource s { for: Orders, kind: state, use: pg${layout} }
   deployable d {
     platform: ${platformSource(platformClause)}
     contexts: [Orders]
@@ -66,10 +67,15 @@ ${body}
   }
 }`;
 
-async function diagsFor(platformClause: string, body: string, aggHeader?: string) {
-  const { model } = await parseString(SYS(platformClause, body, aggHeader), { validate: false });
+async function diagsFor(platformClause: string, body: string, aggHeader?: string, layout?: string) {
+  const { model } = await parseString(SYS(platformClause, body, aggHeader, layout), {
+    validate: false,
+  });
   return validateLoomModel(enrichLoomModel(lowerModel(model)));
 }
+
+/** The binding clause that makes `Order` a document. */
+const DOCUMENT_ORDER = ", shape: { Order: document }";
 
 /** The per-row query-time read model — `select` over a source, no fold.  Rides
  *  the aggregate's repository, so it was persistence-neutral all along; the
@@ -130,7 +136,8 @@ describe("`persistence: dapper` — query-time projections emit; the column-less
         await diagsFor(
           clause,
           AGGREGATION_PROJECTION,
-          "aggregate Order shape: document, with crudish",
+          "aggregate Order has crudish",
+          DOCUMENT_ORDER,
         )
       )
         .filter((d) => d.severity === "error")
@@ -152,7 +159,8 @@ describe("`persistence: dapper` — query-time projections emit; the column-less
       await diagsFor(
         "dotnet { persistence: dapper }",
         PER_ROW_PROJECTION,
-        "aggregate Order shape: document, with crudish",
+        "aggregate Order has crudish",
+        DOCUMENT_ORDER,
       )
     ).filter((d) => d.severity === "error");
     expect(errors.map((d) => d.message)).toEqual([]);

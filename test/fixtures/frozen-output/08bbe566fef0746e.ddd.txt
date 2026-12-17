@@ -2,12 +2,12 @@
 system Library {
   subdomain Core {
     context Projects {
-      aggregate Project with crudish {
+      aggregate Project has crudish {
         name: string
         derived display: string = name
       }
 
-      aggregate Task with crudish {
+      aggregate Task has crudish {
         title: string
         done: bool
         project: Project id
@@ -16,7 +16,7 @@ system Library {
       }
     }
   }
-  ui WebApp with scaffold(subdomains: [Core]) { }
+  ui WebApp has scaffold(subdomains: [Core]) { }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
   deployable app {

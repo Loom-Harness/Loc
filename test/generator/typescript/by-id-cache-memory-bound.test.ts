@@ -13,8 +13,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system S {
-  subdomain D { context C with scaffoldHandlers { aggregate Thing with crudish { label: string } } }
-  api A with scaffoldApi(of: D)
+  subdomain D { context C has scaffoldHandlers { aggregate Thing has crudish { label: string } } }
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   storage hot { type: inMemory }
   resource cState { for: C, kind: state, use: primary }

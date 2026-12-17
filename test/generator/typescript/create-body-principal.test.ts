@@ -13,7 +13,7 @@ system S {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Org {
         name: string
         create(name: string) {
@@ -27,11 +27,11 @@ system S {
         create(org: Org id) { org := org  emit Kicked { org: org } }
       }
       event Kicked crossTenant { org: Org id }
-      aggregate Plain with tenantOwned {
+      aggregate Plain is tenantOwned {
         label: string
         create(label: string) { label := label }
       }
-      aggregate Stamp with tenantOwned {
+      aggregate Stamp is tenantOwned {
         label: string
         create(label: string) { label := label  emit Stamped { by: currentUser.id } }
       }
@@ -52,7 +52,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api SApi with scaffoldApi(of: Core)
+  api SApi has scaffoldApi(of: Core)
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required, serves: SApi }
 }
 `;

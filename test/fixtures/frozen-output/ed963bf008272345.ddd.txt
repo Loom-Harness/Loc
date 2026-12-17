@@ -3,14 +3,14 @@
 // finds its parent; it is saved once, not again at the exit.
 system WorkflowParentFirst {
   subdomain Fanout {
-    context Fanout with scaffoldHandlers {
-      aggregate Batch with crudish {
+    context Fanout has scaffoldHandlers {
+      aggregate Batch has crudish {
         name: string
       }
-      aggregate Seed with crudish {
+      aggregate Seed has crudish {
         label: string
       }
-      aggregate Line with crudish {
+      aggregate Line has crudish {
         batch: Batch id
         label: string
       }
@@ -28,7 +28,7 @@ system WorkflowParentFirst {
     }
   }
 
-  api FanoutApi with scaffoldApi(of: Fanout)
+  api FanoutApi has scaffoldApi(of: Fanout)
   storage pg { type: postgres }
   resource fanoutState { for: Fanout, kind: state, use: pg }
   deployable d {

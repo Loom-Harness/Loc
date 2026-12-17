@@ -21,7 +21,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // created — which is not a per-backend detail but a property of the MODEL, and
 // exactly why this is a validate-time refusal rather than an emitter seed:
 //
-//   aggregate Thing with crudish { label: string  total: money managed }
+//   aggregate Thing has crudish { label: string  total: money managed }
 //
 // | backend | what the synthesized create does with `total` |
 // |---|---|

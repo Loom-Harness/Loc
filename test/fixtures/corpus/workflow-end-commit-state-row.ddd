@@ -3,12 +3,12 @@
 // keeps none of the rows the loop changed and leaves no instance row.
 system WorkflowPartialStateRow {
   subdomain Stock {
-    context Stock with scaffoldHandlers {
-      aggregate Bin with crudish {
+    context Stock has scaffoldHandlers {
+      aggregate Bin has crudish {
         name: string
       }
 
-      aggregate Item with crudish {
+      aggregate Item has crudish {
         bin: Bin id
         status: string
 
@@ -35,7 +35,7 @@ system WorkflowPartialStateRow {
     }
   }
 
-  api StockApi with scaffoldApi(of: Stock)
+  api StockApi has scaffoldApi(of: Stock)
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg, index: [Item.bin] }
   deployable d {

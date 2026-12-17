@@ -46,15 +46,15 @@ function systemFor(framework: string, port: number): string {
   return `
 system Detail {
   subdomain People {
-    context P with scaffoldHandlers {
-      aggregate Engineer with crudish {
+    context P has scaffoldHandlers {
+      aggregate Engineer has crudish {
         handle: string
         invariant handle.length > 0
       }
     }
   }
-  api PeopleApi with scaffoldApi(of: People)
-  ui WebApp with scaffold(subdomains: [People]) {
+  api PeopleApi has scaffoldApi(of: People)
+  ui WebApp has scaffold(subdomains: [People]) {
     framework: ${framework}
     api People: PeopleApi
   }

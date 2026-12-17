@@ -17,16 +17,16 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SYSTEM = (pageBody: string) => `
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Sales has scaffoldHandlers {
+        aggregate Order has crudish {
           status: string
           qty: int
           invariant qtyPositive: qty > 0
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
-    ui Web with scaffold(subdomains: [Sales]) {
+    api SalesApi has scaffoldApi(of: Sales)
+    ui Web has scaffold(subdomains: [Sales]) {
       api Sales: SalesApi
       page Home { route: "/" body: ${pageBody} }
     }
@@ -179,7 +179,7 @@ describe("React — server errors are localized by code", () => {
 
   it("an app without a catalog shows the English the server sent", async () => {
     // No scaffold and no authored string: nothing turns i18n on.
-    const plain = SYSTEM(`Stack { }`).replace(" with scaffold(subdomains: [Sales])", "");
+    const plain = SYSTEM(`Stack { }`).replace(" has scaffold(subdomains: [Sales])", "");
     const files = await generateSystemFiles(plain);
     expect([...files.keys()].some((p) => p.endsWith("src/i18n.ts"))).toBe(false);
     const source = fileOf(files, "web/src/lib/apply-server-errors.ts");

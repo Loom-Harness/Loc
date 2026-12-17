@@ -13,9 +13,9 @@ import { parseString } from "../../_helpers/parse.js";
 const DETAIL = (opBody: string, auth = "") => `
 system Storefront {
   ${auth ? "user { id: string  role: string }" : ""}
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       aggregate Product {
         name: string
         active: bool
@@ -52,8 +52,8 @@ describe("feliz Action(x.op)", () => {
     // comment is still what the walker emits for the model that reaches it.
     const src = `
 system S {
-  api A with scaffoldApi(of: Sub)
-  subdomain Sub { context C with scaffoldHandlers {
+  api A has scaffoldApi(of: Sub)
+  subdomain Sub { context C has scaffoldHandlers {
     aggregate Product { name: string  active: bool  operation bump(by: int) { active := true } }
   } }
   storage db { type: postgres }

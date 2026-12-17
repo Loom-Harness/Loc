@@ -46,7 +46,7 @@ import { generateSystemFilesOnBackends } from "../../_helpers/index.js";
 const REDACTION_SOURCE = `
   system Bank {
     subdomain M { sensitivity { pii }
-      context People with scaffoldHandlers {
+      context People has scaffoldHandlers {
         valueObject ContactInfo {
           email: string
           phone: string sensitive(pii)
@@ -59,7 +59,7 @@ const REDACTION_SOURCE = `
         }
       }
     }
-    api PeopleApi with scaffoldApi(of: M)
+    api PeopleApi has scaffoldApi(of: M)
     storage primary { type: postgres }
     resource peopleState { for: People, kind: state, use: primary }
     deployable honoApi {

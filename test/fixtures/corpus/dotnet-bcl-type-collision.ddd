@@ -26,21 +26,21 @@
 // is ALL: the point is that nothing else moves.
 system BclCollision {
   subdomain Work {
-    context Work with scaffoldHandlers {
-      aggregate Task with crudish {
+    context Work has scaffoldHandlers {
+      aggregate Task has crudish {
         title: string
         done: bool
         invariant title.length > 0
       }
 
-      aggregate Queue with crudish {
+      aggregate Queue has crudish {
         label: string
         depth: int
       }
     }
   }
 
-  api WorkApi with scaffoldApi(of: Work)
+  api WorkApi has scaffoldApi(of: Work)
   storage pg { type: postgres }
   resource workState { for: Work, kind: state, use: pg }
   deployable d {

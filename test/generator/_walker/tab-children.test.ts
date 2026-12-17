@@ -33,7 +33,7 @@ const HOST: Record<string, string> = {
 const sys = (framework: string, body: string) => `
 system TabChildren {
   subdomain S {
-    context Ops with scaffoldHandlers {
+    context Ops has scaffoldHandlers {
       aggregate Job { name: string }
     }
   }
@@ -44,7 +44,7 @@ system TabChildren {
       body: ${body}
     }
   }
-  api OpsApi with scaffoldApi(of: S)
+  api OpsApi has scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }

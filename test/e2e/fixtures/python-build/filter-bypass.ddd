@@ -22,8 +22,8 @@ system BypassShop {
     filter this.isDeleted == false
   }
   subdomain Sales {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with softDeletable {
+    context Catalog has scaffoldHandlers {
+      aggregate Product is softDeletable {
         name: string
         price: int
         // bare capability-less filter — never bypassable, always AND-ed in.
@@ -55,7 +55,7 @@ system BypassShop {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Sales)
+  api CatalogApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource catState { for: Catalog, kind: state, use: primary }
   deployable api {

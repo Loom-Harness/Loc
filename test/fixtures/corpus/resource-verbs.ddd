@@ -4,12 +4,13 @@
 // gates every read of the queue: a handler that reads it answers 403 to a
 // caller who fails the gate, before the read.  The object store has no gate.
 system ResourceVerbs {
+  roles { agent }
   user { id: string  role: string }
   subdomain Ops {
-    context Desk with scaffoldHandlers {
-      aggregate Note with crudish { text: string }
+    context Desk has scaffoldHandlers {
+      aggregate Note has crudish { text: string }
 
-      policy { read jobs requires currentUser.role == "agent" }
+      policy { read jobs requires currentUser.role == agent }
 
       commandHandler Submit(text: string): int {
         files.put("notes/" + text, text)
@@ -30,7 +31,7 @@ system ResourceVerbs {
       }
     }
   }
-  api DeskApi with scaffoldApi(of: Ops) {
+  api DeskApi has scaffoldApi(of: Ops) {
     route POST "/notes/{text}" -> Desk.Submit
     route GET "/jobs/stats" -> Desk.JobStats
     route GET "/jobs/backlog" -> Desk.Backlog

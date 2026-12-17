@@ -11,7 +11,7 @@ bash .claude/skills/loom-model-author/references/check-example.sh --generate  # 
 What it shows:
 
 - Default-deny auth with an OIDC block, subdomain `permissions`, named `policy` functions.
-- `with crudish(requires: NamedPolicy)`, `unique`, `invariant`.
+- `has crudish(requires: NamedPolicy)`, `unique`, `invariant`.
 - An aggregate with parts, `derived` values, a field-named `create` gated by `requires`.
 - Operations with header `requires` and `when`, a `precondition`, a whole-list
   replacement with `map`, an `emit` with backtick interpolation.
@@ -36,10 +36,10 @@ system Shop {
   subdomain Sales {
     permissions { ordersAdmin, catalogAdmin }
 
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
       policy CatalogAdmin(): bool = currentUser.permissions.contains(permissions.catalogAdmin)
 
-      aggregate Product with crudish(requires: CatalogAdmin) {
+      aggregate Product has crudish(requires: CatalogAdmin) {
         sku: string
         name: string
         price: money
@@ -53,7 +53,7 @@ system Shop {
       }
     }
 
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       enum OrderStatus { Draft, Submitted, Cancelled }
 
       valueObject LineInput { product: Catalog.Product id, units: int, unitPrice: money }
@@ -100,7 +100,7 @@ system Shop {
         return Order.all(Mine())
       }
 
-      aggregate Basket shape: document {
+      aggregate Basket {
         owner: string immutable
         contains items: BasketItem[]
         entity BasketItem { sku: string, units: int }
@@ -117,8 +117,8 @@ system Shop {
 
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
-  resource orderingState { for: Ordering, kind: state, use: pg, index: [Order.buyer] }
-  api ShopApi with scaffoldApi(of: Sales)
+  resource orderingState { for: Ordering, kind: state, use: pg, index: [Order.buyer], shape: { Basket: document } }
+  api ShopApi has scaffoldApi(of: Sales)
   deployable api {
     platform: node
     contexts: [Catalog, Ordering]

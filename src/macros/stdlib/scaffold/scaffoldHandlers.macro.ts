@@ -64,7 +64,7 @@ import {
  * eligible source of every aggregate in the host context
  * (unfoldable-api-derivation.md, A3 + A3.2).
  *
- *   context Ordering with scaffoldHandlers {
+ *   context Ordering has scaffoldHandlers {
  *     aggregate Order {
  *       code: string
  *       status: string

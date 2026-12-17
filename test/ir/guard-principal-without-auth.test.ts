@@ -29,21 +29,22 @@ const AGG = `
         title: string
         create(title: string) { title := title }
         operation publish() {
-          requires currentUser.role == "editor"
+          requires currentUser.role == editor
           title := title
         }
       }`;
 
 const sys = (opts: { authBlock?: boolean; depAuth?: boolean; agg?: string }): string => `
 system P {
+  roles { editor }
   user { role: string }
   ${opts.authBlock ? `auth { oidc { issuer: "https://idp.example.com"  clientId: "app" } }` : ""}
   subdomain D {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
 ${opts.agg ?? AGG}
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A ${opts.depAuth ? "auth: required" : ""} port: 3000 }
@@ -86,14 +87,15 @@ describe("validator — a principal guard on a deployable with no auth", () => {
   it("covers a read gate, not just an operation", async () => {
     const codes = await codesFor(`
 system P {
+  roles { editor }
   user { role: string }
   subdomain D {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Doc { title: string }
-      policy { read Doc requires currentUser.role == "editor" }
+      policy { read Doc requires currentUser.role == editor }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
@@ -113,7 +115,7 @@ system P {
       aggregate Doc {
         title: string
         destroy {
-          requires currentUser.role == "editor"
+          requires currentUser.role == editor
         }
       }`,
       }),
@@ -155,7 +157,7 @@ describe("validator — a `mask unless` predicate on a deployable with no auth",
   const MASKED = `
       aggregate Doc {
         title: string
-        secret: string mask unless currentUser.role == "editor"
+        secret: string mask unless currentUser.role == editor
         create(title: string, secret: string) { title := title  secret := secret }
       }`;
 

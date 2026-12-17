@@ -36,11 +36,11 @@ const decimal: TypeIR = { kind: "primitive", name: "decimal" } as TypeIR;
 const SYSTEM = (framework: string): string => `
 system S {
   subdomain D {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate A { name: string  price: money }
     }
   }
-  api Api with scaffoldApi(of: D)
+  api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui W {

@@ -1,7 +1,7 @@
 // Banking bounded context — exercises optional fields, multiple
 // aggregates with cross-references, and a richer `where` filter.
 subdomain Banking {
-context Banking with scaffoldHandlers {
+context Banking has scaffoldHandlers {
 
   enum AccountStatus { Open, Frozen, Closed }
 
@@ -16,14 +16,14 @@ context Banking with scaffoldHandlers {
   event MoneyDeposited { account: Account id, amount: Money, at: datetime }
   event MoneyWithdrawn { account: Account id, amount: Money, at: datetime }
 
-  aggregate Customer with crudish {
+  aggregate Customer has crudish {
     name: string check nameMustBeAtMostOneHundredCharacters: name.length <= 100
     email: string check emailMustBeAtMostOneHundredTwentyCharacters: email.length <= 120
     invariant nameIsRequired: name.trim().length > 0
     invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
   }
 
-  aggregate Account with crudish {
+  aggregate Account has crudish {
     holder: Customer id
     status: AccountStatus immutable
     balance: Money
@@ -101,6 +101,6 @@ context Banking with scaffoldHandlers {
 system Banking {
   storage db { type: postgres }
   resource bankingState { for: Banking, kind: state, use: db, index: [Customer.email, Account.status] }
-  api BankingApi with scaffoldApi(of: Banking)
+  api BankingApi has scaffoldApi(of: Banking)
   deployable banking { platform: node, contexts: [Banking], dataSources: [bankingState], serves: BankingApi }
 }

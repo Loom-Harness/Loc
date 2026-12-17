@@ -5,21 +5,21 @@
 // assert against.
 system TPH {
   subdomain D {
-    context Fleet with scaffoldHandlers {
+    context Fleet has scaffoldHandlers {
       abstract aggregate Vehicle {
         name: string
         capacity: int
       }
-      aggregate Car extends Vehicle with crudish {
+      aggregate Car extends Vehicle has crudish {
         doors: int
         operation refit(d: int) { doors := d }
       }
-      aggregate Truck extends Vehicle with crudish {
+      aggregate Truck extends Vehicle has crudish {
         payloadKg: int
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has scaffoldApi(of: D)
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary }
   deployable d {

@@ -1,17 +1,18 @@
 
 system WfGate {
+  roles { agent ops }
   user { id: guid  role: string }
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context C has scaffoldHandlers {
+      aggregate Ticket has crudish {
         subject: string
         open: bool
-        operation close(note: string) requires currentUser.role == "agent" && note != "x" {
+        operation close(note: string) requires currentUser.role == agent && note != "x" {
           open := false
         }
       }
       workflow Sweep {
-        create run(ticketId: Ticket id, note: string) requires currentUser.role == "ops" {
+        create run(ticketId: Ticket id, note: string) requires currentUser.role == ops {
           let t = Ticket.get(ticketId)
           t.close(note)
         }
@@ -20,6 +21,6 @@ system WfGate {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   deployable d { platform: elixir design: coreComponents contexts: [C] serves: A dataSources: [st] port: 4000 auth: required }
 }

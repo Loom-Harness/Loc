@@ -14,7 +14,7 @@ const SRC = (stateIsolation: string) => `
 system S {
   subdomain M { context C {
     event Credited { customer: Customer id }
-    aggregate Customer with crudish {
+    aggregate Customer has crudish {
       credit: int
       operation add(n: int) { credit := credit + n  emit Credited { customer: id } }
     }

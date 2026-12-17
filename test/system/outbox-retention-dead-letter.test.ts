@@ -17,7 +17,7 @@ const standalone = (deployable: string) => `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id } }
@@ -43,7 +43,7 @@ const broker = (platform: string) => `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id } }
@@ -54,7 +54,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish {
+      aggregate Shipment has crudish {
         orderRef: Orders.Order id${platform === "node" ? " unchecked" : ""}
         status: string
       }

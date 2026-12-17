@@ -6,8 +6,8 @@
 // concurrency conflict.  A row it deleted: workflow-reads-after-delete.ddd.
 system WorkflowReadsOwnWrites {
   subdomain Shop {
-    context Shop with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Shop has scaffoldHandlers {
+      aggregate Order has crudish {
         code: string
         qty: int
         operation touch() {
@@ -18,7 +18,7 @@ system WorkflowReadsOwnWrites {
         }
       }
 
-      aggregate Note with versioned, crudish {
+      aggregate Note is versioned has crudish {
         n: int
         operation touch() {
           n := n + 1
@@ -66,7 +66,7 @@ system WorkflowReadsOwnWrites {
     }
   }
 
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable d {

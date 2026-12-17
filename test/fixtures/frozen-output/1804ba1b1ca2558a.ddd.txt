@@ -2,8 +2,8 @@
 system Sys {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
   subdomain Sales {
-    context Docs with scaffoldHandlers {
-      aggregate Doc with softDeletable {
+    context Docs has scaffoldHandlers {
+      aggregate Doc is softDeletable {
         subject: string
         total: int
         filter this.total > 0
@@ -19,7 +19,7 @@ system Sys {
       }
     }
   }
-  api DocsApi with scaffoldApi(of: Sales)
+  api DocsApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource docsState { for: Docs, kind: state, use: primary }
   deployable api {

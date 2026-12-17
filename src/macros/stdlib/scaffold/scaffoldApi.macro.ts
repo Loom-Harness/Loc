@@ -42,7 +42,7 @@ import {
  * (unfoldable-api-derivation.md, A3 + A3.2).  The HTTP method and path depend on
  * the source kind:
  *
- *   api SalesApi with scaffoldApi(of: Sales)
+ *   api SalesApi has scaffoldApi(of: Sales)
  *
  *   ↓ SalesApi gains
  *
@@ -63,7 +63,7 @@ import {
  * match in registration order — `GET /orders/{id}` registered first would
  * swallow `GET /orders/by_status`.
  * `scaffoldHandlers` must be applied to each targeted context
- * (`context X with scaffoldHandlers`) to supply those handlers. */
+ * (`context X has scaffoldHandlers`) to supply those handlers. */
 export default defineMacro({
   name: "scaffoldApi",
   target: "api",

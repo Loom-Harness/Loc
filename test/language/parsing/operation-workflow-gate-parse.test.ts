@@ -62,6 +62,7 @@ function firstCreate(model: Model): WorkflowCreateDecl {
 }
 
 const wrap = (body: string) => `system Sys {
+  roles { admin agent supervisor }
   user { id: string  role: string }
   subdomain S {
     context Tickets {
@@ -70,7 +71,7 @@ const wrap = (body: string) => `system Sys {
         ${body}
       }
       workflow Triage {
-        create open(subject: string) requires currentUser.role == "admin" {
+        create open(subject: string) requires currentUser.role == admin {
           precondition subject.length > 0
         }
       }
@@ -81,7 +82,7 @@ const wrap = (body: string) => `system Sys {
 describe("operation / workflow requires gate parsing", () => {
   it("parses a `requires` gate on an operation (before the body)", async () => {
     const { model, errors } = await parseString(
-      wrap('operation close() requires currentUser.role == "agent" { open := false }'),
+      wrap("operation close() requires currentUser.role == agent { open := false }"),
     );
     expect(errors).toEqual([]);
     const op = firstOperation(model);
@@ -91,7 +92,7 @@ describe("operation / workflow requires gate parsing", () => {
 
   it("parses `requires` alongside `when` on the same operation (requires then when)", async () => {
     const { model, errors } = await parseString(
-      wrap('operation close() requires currentUser.role == "agent" when open { open := false }'),
+      wrap("operation close() requires currentUser.role == agent when open { open := false }"),
     );
     expect(errors).toEqual([]);
     const op = firstOperation(model);
@@ -119,13 +120,13 @@ describe("operation / workflow requires gate parsing", () => {
   // different audiences.
   it("parses + round-trips the workflow header `requires` gate", async () => {
     const src = `
-  system S { user { role: string } }
+  system S { roles { supervisor agent } user { role: string } }
   context Sales {
     aggregate Ticket { open: bool }
-    workflow Escalation requires currentUser.role == "supervisor" {
+    workflow Escalation requires currentUser.role == supervisor {
       ticket: Ticket id
       stage: string
-      create raise(t: Ticket id) requires currentUser.role == "agent" {
+      create raise(t: Ticket id) requires currentUser.role == agent {
         ticket := t
         stage := "raised"
       }
@@ -143,10 +144,11 @@ describe("operation / workflow requires gate parsing", () => {
     expect(create.gate, "create starter gate").toBeDefined();
 
     const printed = printStructural(wf);
-    expect(printed).toContain('workflow Escalation requires currentUser.role == "supervisor"');
+    expect(printed).toContain("workflow Escalation requires currentUser.role == supervisor");
     // The header gate prints BEFORE the body, like every other header gate.
     expect(printed.indexOf("requires ")).toBeLessThan(printed.indexOf("{"));
-    const { errors: reErrors } = await parseString(`system S { user { role: string } }
+    const { errors: reErrors } =
+      await parseString(`system S { roles { admin supervisor agent } user { role: string } }
   context Sales {
     aggregate Ticket { open: bool }
 ${printed}

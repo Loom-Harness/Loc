@@ -29,7 +29,7 @@ system FulfillmentSystem {
   }
 
   subdomain Fulfillment {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
 
       enum OrderStatus { Pending, Picking, Shipped, Cancelled }
 
@@ -45,7 +45,7 @@ system FulfillmentSystem {
       response OrderSummary { reference: string, status: OrderStatus, totalAmount: decimal }
       error   OrderRejected { reference: string, reason: string }
 
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         reference: string check referenceIsTooLong: reference.length <= 40
         status: OrderStatus
         priority: Priority         // the imported root-level enum
@@ -122,7 +122,7 @@ system FulfillmentSystem {
     }
   }
 
-  ui WebApp with scaffold(subdomains: [Fulfillment]) {
+  ui WebApp has scaffold(subdomains: [Fulfillment]) {
   }
 
   storage primary { type: postgres }
@@ -130,7 +130,7 @@ system FulfillmentSystem {
   resource ordersState { for: Orders, kind: state, use: primary }
   channelSource orderBus { for: OrderEvents, use: bus }
 
-  api FulfillmentApi with scaffoldApi(of: Fulfillment)
+  api FulfillmentApi has scaffoldApi(of: Fulfillment)
   deployable api {
     platform: node contexts: [Orders]
     dataSources: [ordersState] port: 3000

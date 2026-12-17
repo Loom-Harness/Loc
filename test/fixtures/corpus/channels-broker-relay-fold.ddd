@@ -7,7 +7,7 @@
 // that inbox, on the broker relay path.
 system ChannelsBrokerRelayFoldSys {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order {
         customerId: string
         status: string
@@ -30,7 +30,7 @@ system ChannelsBrokerRelayFoldSys {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage sales { type: postgres }
   storage bus { type: rabbitmq }
   resource ordersState { for: Orders, kind: state, use: sales }

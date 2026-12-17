@@ -4,14 +4,14 @@
 // a miss.
 system WorkflowMatchAbsence {
   subdomain Bank {
-    context Bank with scaffoldHandlers {
-      aggregate Acct with crudish {
+    context Bank has scaffoldHandlers {
+      aggregate Acct has crudish {
         label: string
         bal: int
         operation deposit(n: int) { bal := bal + n }
       }
 
-      aggregate Bonus with crudish {
+      aggregate Bonus has crudish {
         acct: Acct id
         n: int
       }
@@ -30,7 +30,7 @@ system WorkflowMatchAbsence {
     }
   }
 
-  api BankApi with scaffoldApi(of: Bank)
+  api BankApi has scaffoldApi(of: Bank)
   storage pg { type: postgres }
   resource bankState { for: Bank, kind: state, use: pg }
   deployable d {

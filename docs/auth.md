@@ -46,7 +46,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   block (see [Read gates](#read-gates)):
 
   ```ddd
-  policy { read Secret requires currentUser.role == "admin" }
+  policy { read Secret requires currentUser.role == admin }
   ```
 
   The gate runs **before** the load, so a refused caller
@@ -138,11 +138,11 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   gate on its declaration header:
 
   ```ddd
-  workflow Fulfilment requires currentUser.role == "supervisor" {
+  workflow Fulfilment requires currentUser.role == supervisor {
     orderId: Order id
     stage: string
     create start(order: Order id) {
-      requires currentUser.role == "clerk"
+      requires currentUser.role == clerk
       …
     }
   }
@@ -186,7 +186,7 @@ write the gate (`requires true` for intentionally public):
 <!-- tracked: #6018 — a booted leg per backend reading an ungated derived list and by-id under denyByDefault and expecting 403 -->
 
 ```ddd
-policy { read Order requires currentUser.role == "clerk" }
+policy { read Order requires currentUser.role == clerk }
 ```
 
 …or set `enforcement: opt` on the `auth` block (nothing is denied by
@@ -205,7 +205,7 @@ lives beside the `allow` / `deny` rules and covers every read at once
 ([D-READ-GATE-IN-POLICY](decisions/D-READ-GATE-IN-POLICY.md)):
 
 ```ddd
-policy { read Order requires currentUser.role == "clerk" }
+policy { read Order requires currentUser.role == clerk }
 ```
 
 Two reads of one aggregate that must answer to different principals
@@ -228,6 +228,7 @@ What's intentionally **not** here yet:
 
 ```ddd
 system Acme {
+  roles { manager }
   user {
     id: string
     role: string
@@ -260,7 +261,7 @@ system Acme {
         // a plain string-array .includes(...) on the verified
         // claim payload.
         operation cancel() {
-          precondition currentUser.role == "manager"
+          precondition currentUser.role == manager
                     || (currentUser.customerId == this.customerId
                         && currentUser.permissions.contains(permissions.ordersCancel))
           status := Cancelled
@@ -361,6 +362,21 @@ take the user whose request caused it (`causedBy`), else the all-zero system
 id, and `updatedAt` moves on every save. The copy and these stamps are
 rendered on `platform: node`; the frozen backends keep their earlier actor
 (their declared claims) as a listed difference.
+
+### Roles surface
+
+A system declares the roles a principal's `role` claim may hold in one `roles { }` block, and a role is named **bare** wherever it is compared:
+
+```ddd
+roles {
+  admin grants [ordersCancel]
+  clerk grants [ordersRead]
+}
+// …
+policy { read Order requires currentUser.role == clerk || currentUser.role == admin }
+```
+
+A bare name is checked against the catalogues: `currentUser.role == clerk` and `currentUser.roles.contains(clerk)` against `roles { }`, `currentUser.permissions.contains(ordersRead)` against the enclosing subdomain's `permissions { }` (`Sales.permissions.ordersRead` from another subdomain). A role lowers to the string of its name and a permission to `<lowercase-subdomain>.<name>`, so the server runs a plain string comparison. An unknown name is `loom.role-unknown` / `loom.permission-unknown`; a string role or permission (`currentUser.role == "clerk"`) is `loom.removed-string-role` / `loom.removed-string-permission`; a duplicate role, a second `roles { }` block, and a `grants` entry that names no permission (or a name more than one subdomain declares) are `loom.role-duplicate`, `loom.roles-duplicate-block`, `loom.role-grant-unknown`, `loom.role-grant-ambiguous`. The reference is [`language-reference/17-auth.md`](language-reference/17-auth.md#roles--the-role-catalogue).
 
 ### Permissions surface
 
@@ -486,7 +502,7 @@ don't share an error class:
 
 ```ddd
 operation cancel() {
-  requires currentUser.role == "manager"
+  requires currentUser.role == manager
         || currentUser.permissions.contains(permissions.ordersCancel)
   precondition status != "cancelled"
   status := Cancelled
@@ -531,7 +547,7 @@ about the row.  A row outside the read scope answers 404, never 403.
 
 ```ddd
 operation reopen() when !open {
-  requires currentUser.role == "agent"   // step 3: before the load
+  requires currentUser.role == agent   // step 3: before the load
   open := true
 }
 ```
@@ -564,8 +580,8 @@ too.  The order is:
 | 9 | preconditions, invariants | 409 / 422 |
 
 ```ddd
-policy { read Item requires currentUser.role == "manager" }
-aggregate Item { operation bump() requires currentUser.role == "clerk" || currentUser.role == "manager" { … } }
+policy { read Item requires currentUser.role == manager }
+aggregate Item { operation bump() requires (currentUser.role == clerk || currentUser.role == manager) { … } }
 ```
 ```
 POST /api/items/<id>/bump   (role: "clerk")    → 403   the read gate refuses; bump's gate never runs
@@ -600,7 +616,7 @@ carrying `crudish`, there is another route: the synthesised generic
 `update(...)`, which assigns every writable update field.
 
 ```ddd
-aggregate Claim with crudish {
+aggregate Claim has crudish {
   status: ClaimStatus                    // ← editable by default
   operation approve() {
     requires currentUser.permissions.contains(permissions.claimsApprove)
@@ -613,7 +629,7 @@ aggregate Claim with crudish {
 `POST /claims/{id}/approve` is gated.  `POST /claims/{id}/update
 {"status":"Approved"}` reaches the same column at whatever gate the *update*
 carries, skipping the `requires` **and** the `precondition` — a state-machine
-bypass, not only an authorization one.  `with crudish(requires: <Policy>)` does
+bypass, not only an authorization one.  `has crudish(requires: <Policy>)` does
 not close it either: that gate is per-member and identical across
 create/update/destroy, while the update still writes every field.
 
@@ -651,14 +667,14 @@ statement (same 403, same pre-body evaluation, same scope):
 
 ```ddd
 // header form — reads as part of the signature
-operation cancel() requires currentUser.role == "manager" {
+operation cancel() requires currentUser.role == manager {
   precondition status != "cancelled"
   status := Cancelled
 }
 
 // a workflow starter carries it too
 workflow Fulfil {
-  create open(ref: string) requires currentUser.role == "ops" { … }
+  create open(ref: string) requires currentUser.role == ops { … }
 }
 ```
 
@@ -679,7 +695,7 @@ hoisted out of the entity and evaluated by whatever calls it — the HTTP handle
 or a workflow's / explicit handler's inline op-call:
 
 ```ddd
-operation cancel(reason: string) requires currentUser.role == "manager" && reason != "" {
+operation cancel(reason: string) requires currentUser.role == manager && reason != "" {
   status := Cancelled
 }
 ```
@@ -836,7 +852,7 @@ await repo.delete(Ids.ShipmentId(id));
 **When the body comes from a macro**, that gate statement is not yours to write
 — and neither `create` nor `destroy` has a header `requires` clause to fall back
 on.  Hand the macro a named policy instead:
-`with crudish(requires: <Policy>)` splices `requires <Policy>()` first in each
+`has crudish(requires: <Policy>)` splices `requires <Policy>()` first in each
 emitted `create` / `update` / `destroy` body, and `softDelete` /
 `softDeleteByDefault` take the same parameter.  Nothing is inherited — the rule
 stays visible at the `with` call site.  See
@@ -1040,9 +1056,9 @@ policy SharedWithMe(p: Product): bool =
 
 policy {
   allow on Product as p where SharedWithMe(p)
-  allow local on Note when currentUser.role == "manager"
-  allow own on Note when currentUser.role == "clerk"
-  allow local on Note as n when currentUser.role == "reviewer" where n.body != "draft"
+  allow local on Note when currentUser.role == manager
+  allow own on Note when currentUser.role == clerk
+  allow local on Note as n when currentUser.role == reviewer where n.body != "draft"
 }
 ```
 
@@ -1065,7 +1081,7 @@ language reference ([§17](language-reference/17-auth.md#row-rules-when-and-own)
 
 ### Sharing — `shareable`
 
-`with shareable` on a `tenantOwned` aggregate shares individual rows beyond their
+`has shareable` on a `tenantOwned` aggregate shares individual rows beyond their
 org. `shareable` is a marker macro that emits plain Loom beside X
 ([capability vs macro](capabilities.md#relationship-to-macros)) — a `<X>Share` aggregate (grantee by kind: an
 org or one user; a `write` flag; `revoke()`),
@@ -1074,8 +1090,8 @@ policy functions and the row rules that open X to its grantees — and
 `allow share on X [when …]` decides who may create or revoke a share:
 
 ```ddd
-aggregate Category with tenantOwned, shareable, crudish { name: string }
-policy { allow share on Category when currentUser.role == "manager" }
+aggregate Category is tenantOwned has shareable, crudish { name: string }
+policy { allow share on Category when currentUser.role == manager }
 ```
 
 ```sql
@@ -1313,7 +1329,7 @@ aggregate Ticket {
   contains comments: Comment[]
   entity Comment {
     body: string
-    internal: bool mask unless currentUser.role == "agent"
+    internal: bool mask unless currentUser.role == agent
   }
 }
 ```
@@ -1389,9 +1405,9 @@ Every inherited gate is the mask predicate alone.  It reads only `currentUser`
 sent, so a right guess at the hidden value and a wrong one get the same answer.
 
 ```ddd
-aggregate Driver with crudish {
+aggregate Driver has crudish {
   name: string
-  ssn: string mask unless currentUser.role == "hr"
+  ssn: string mask unless currentUser.role == hr
 }
 criterion BySsn(s: string) of Driver = this.ssn == s
 queryHandler GetDriverBySsn(s: string): Driver {
@@ -1411,7 +1427,7 @@ const d = (await drivers.runFindAllByBySsn(s, { limit: 1 }))[0] ?? null;
 ```
 
 ```ddd
-aggregate Employee with crudish {
+aggregate Employee has crudish {
   name: string
   salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
   derived band: string = name + " / " + string(salary)   // redacts with salary
@@ -1427,7 +1443,7 @@ if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))
 #### Masked fields and the generated `update`
 
 A caller who cannot read a masked field cannot change it either.  The generated
-`update` (`with crudish`) is a JSON Merge Patch
+`update` (`has crudish`) is a JSON Merge Patch
 ([RS-47](conformance-semantics.md#rs-47--the-generated-update-body-is-a-json-merge-patch-an-absent-key-keeps-the-stored-value-null-clears-a-t-field)),
 so a caller who reads the field as `null` leaves it out of the patch and the
 stored value stays.  A body that **carries** the masked key — any value,
@@ -1436,7 +1452,7 @@ satisfies the mask predicate, and nothing is written.  Any other operation that
 writes a parameter into a masked field requires the predicate outright.
 
 ```ddd
-aggregate Employee with crudish {
+aggregate Employee has crudish {
   name: string
   salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
 }
@@ -1475,7 +1491,7 @@ the `allow` / `deny` rules:
 
 ```ddd
 policy {
-  read Ticket requires currentUser.role == "agent"
+  read Ticket requires currentUser.role == agent
   read Product requires true          // intentionally public
 }
 ```
@@ -1540,7 +1556,7 @@ its body when it fails — the read-side mirror of the backend 403:
 ```ddd
 page Secret {
   route: "/secret"
-  requires currentUser.role == "agent"
+  requires currentUser.role == agent
   body: Heading { "Top secret" }
 }
 ```

@@ -1,7 +1,7 @@
 // An `extern` operation whose body was never written answers 501
 // `problem.not-implemented` at the request door — the twin of the `ship`
-// refusal in `error-codes.ddd`, spelled with `context … with scaffoldHandlers`
-// + `api … with scaffoldApi(of: …)` instead of the derived routes of
+// refusal in `error-codes.ddd`, spelled with `context … has scaffoldHandlers`
+// + `api … has scaffoldApi(of: …)` instead of the derived routes of
 // `api … from …`.
 //
 // The scaffolded `ship` handler loads the parcel and calls `o.ship()`; the
@@ -11,14 +11,14 @@
 // stub with `ddd scaffold` and fills nothing in.
 system Extern501Scaffolded {
   subdomain Post {
-    context Post with scaffoldHandlers {
-      aggregate Parcel with crudish {
+    context Post has scaffoldHandlers {
+      aggregate Parcel has crudish {
         label: string
         operation ship() extern { }
       }
     }
   }
-  api PostApi with scaffoldApi(of: Post)
+  api PostApi has scaffoldApi(of: Post)
   storage pg { type: postgres }
   resource postState { for: Post, kind: state, use: pg }
   deployable d {

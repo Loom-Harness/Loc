@@ -71,7 +71,7 @@ describe("tenancy by — AST validation", () => {
         tenancy by user.tenantId of Organization
         subdomain Billing {
           context Invoicing {
-            aggregate Invoice with tenantOwned { number: string }
+            aggregate Invoice is tenantOwned { number: string }
           }
         }
       }
@@ -107,7 +107,7 @@ describe("tenancy by — AST validation", () => {
         subdomain Billing {
           context Accounts {
             aggregate Organization { name: string }
-            aggregate Invoice with tenantOwned { number: string }
+            aggregate Invoice is tenantOwned { number: string }
           }
         }
       }

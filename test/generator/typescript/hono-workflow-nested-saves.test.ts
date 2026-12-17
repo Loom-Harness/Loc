@@ -17,12 +17,12 @@ import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
   context Shipping {
-    aggregate Account with crudish {
+    aggregate Account has crudish {
       balance: decimal
       operation charge(amount: decimal) { balance := balance - amount }
     }
 
-    aggregate Order with crudish {
+    aggregate Order has crudish {
       total: decimal
       shipped: bool
       operation markShipped() { shipped := true }

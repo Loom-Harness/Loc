@@ -1,15 +1,14 @@
 
 system W {
   user { id: string  role: string }
-  subdomain S { context C with scaffoldHandlers {
+  subdomain S { context C has scaffoldHandlers {
     enum Priority { Low, High }
-    aggregate Ticket {
+    aggregate Ticket is auditable {
       subject: string
       priority: Priority
       dueAt: datetime managed
       function slaHours(): int = match { priority == High => 4, else => 72 }
       stamp onCreate { dueAt := now() + hours(slaHours()) }
-      implements auditable
       create(subject: string, priority: Priority) { requires true }
       operation escalate() { priority := High  emit TicketEscalated { ticket: id } }
     }
@@ -49,7 +48,7 @@ system W {
     }
     commandHandler EscalateCmd(ticketId: Ticket id): Ticket id { let t = Ticket.get(ticketId)  t.escalate()  return t.id }
   } }
-  api A with scaffoldApi(of: S) { route POST "/tickets/{ticketId}/escalations" -> C.EscalateCmd }
+  api A has scaffoldApi(of: S) { route POST "/tickets/{ticketId}/escalations" -> C.EscalateCmd }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: python, contexts: [C], dataSources: [st], serves: A, port: 3020, auth: required }

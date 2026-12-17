@@ -1,6 +1,6 @@
 // Defaulted aggregate → parameterized create (canonical-create gate).
 //
-// A `with crudish` aggregate gets a canonical create parameterized by its
+// A `has crudish` aggregate gets a canonical create parameterized by its
 // create-input fields.  An explicit `= default` (`count = 0`,
 // `label = "untitled"`) makes the field an *optional* create input — the
 // default is applied at the wire boundary when the client omits it, so the
@@ -21,7 +21,7 @@
 // `isConstructible`.  A bare constructible aggregate (no `create`, no
 // `crudish`) still gets the DOMAIN factory (`Agg.create(...)` that seeds/tests
 // call) but NO REST create surface — this file's fixtures therefore carry
-// `with crudish` so the wire-level default assertions have a create route to
+// `has crudish` so the wire-level default assertions have a create route to
 // land on.
 
 import { describe, expect, it } from "vitest";
@@ -37,15 +37,15 @@ import {
 const FIXTURE = `
 system Demo {
   subdomain Shop {
-    context Catalog with scaffoldHandlers {
-      aggregate Counter with crudish {
+    context Catalog has scaffoldHandlers {
+      aggregate Counter has crudish {
         count: int = 0
         label: string = "untitled"
         operation bump() { count := count + 1 }
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage primarySql { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primarySql }
   deployable honoApi    { platform: node           contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
@@ -58,7 +58,7 @@ system Demo {
 const BARE_FIXTURE = `
 system Demo {
   subdomain Shop {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
       aggregate Counter {
         count: int = 0
         label: string = "untitled"
@@ -66,7 +66,7 @@ system Demo {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage primarySql { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primarySql }
   deployable honoApi    { platform: node           contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
@@ -192,7 +192,7 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
 const BOOL_FIXTURE = `
 system Flags {
   subdomain D {
-    context Settings with scaffoldHandlers {
+    context Settings has scaffoldHandlers {
       aggregate Toggle {
         label: string
         enabled: bool = true
@@ -205,7 +205,7 @@ system Flags {
       }
     }
   }
-  api SettingsApi with scaffoldApi(of: D)
+  api SettingsApi has scaffoldApi(of: D)
   storage primarySql { type: postgres }
   resource settingsState { for: Settings, kind: state, use: primarySql }
   deployable honoApi   { platform: node   contexts: [Settings] dataSources: [settingsState] serves: SettingsApi port: 3000 }
@@ -253,14 +253,14 @@ describe("bool create default reaches the wire (B14)", () => {
 const MONEY_FIXTURE = `
 system Shop {
   subdomain D {
-    context Carts with scaffoldHandlers {
-      aggregate Cart with crudish {
+    context Carts has scaffoldHandlers {
+      aggregate Cart has crudish {
         label: string
         total: money = 0.00
       }
     }
   }
-  api CartApi with scaffoldApi(of: D)
+  api CartApi has scaffoldApi(of: D)
   storage primarySql { type: postgres }
   resource cartState { for: Carts, kind: state, use: primarySql }
   deployable dotnetApi { platform: dotnet contexts: [Carts] dataSources: [cartState] serves: CartApi port: 8080 }

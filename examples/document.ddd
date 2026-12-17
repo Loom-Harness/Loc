@@ -11,7 +11,7 @@
 // (test/e2e/generated-dotnet-build.test.ts) and `tsc + tsup`
 // (test/e2e/generated-build.test.ts).
 subdomain Shopping {
-context Shopping with scaffoldHandlers {
+context Shopping has scaffoldHandlers {
 
   enum CartStatus { Open, CheckedOut }
 
@@ -25,7 +25,7 @@ context Shopping with scaffoldHandlers {
     create(name: string) { name := name }
   }
 
-  aggregate Cart shape: document {
+  aggregate Cart {
     customerId: Customer id
     status: CartStatus
     contains items: CartItem[]
@@ -76,7 +76,7 @@ context Shopping with scaffoldHandlers {
 
   // shape: embedded — the root (customerId, label) stays queryable
   // columns; the contained WishItem parts fold into a JSONB column.
-  aggregate Wishlist shape: embedded {
+  aggregate Wishlist {
     customerId: Customer id
     label: string check labelMustBeAtMostEightyCharacters: label.length <= 80
     contains items: WishItem[]
@@ -107,7 +107,7 @@ context Shopping with scaffoldHandlers {
 // The deployment: one node backend hosting the context, persisted to postgres.
 system Shopping {
   storage db { type: postgres }
-  resource shoppingState { for: Shopping, kind: state, use: db }
-  api ShoppingApi with scaffoldApi(of: Shopping)
+  resource shoppingState { for: Shopping, kind: state, use: db, shape: { Cart: document, Wishlist: embedded } }
+  api ShoppingApi has scaffoldApi(of: Shopping)
   deployable shopping { platform: node, contexts: [Shopping], dataSources: [shoppingState], serves: ShoppingApi }
 }

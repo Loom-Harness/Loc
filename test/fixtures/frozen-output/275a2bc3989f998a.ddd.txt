@@ -1,8 +1,8 @@
 
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Order with crudish {
+    context C has scaffoldHandlers {
+      aggregate Order has crudish {
         code: string
         budget: money
         operation describe(): string {
@@ -17,7 +17,7 @@ system Demo {
       }
     }
   }
-  api OrderApi with scaffoldApi(of: S)
+  api OrderApi has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   deployable pyApi { platform: python contexts: [C] serves: OrderApi dataSources: [cState] port: 8000 }

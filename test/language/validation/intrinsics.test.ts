@@ -74,7 +74,7 @@ describe("validation — scalar intrinsic calls", () => {
   it("a non-queryable intrinsic in a criterion a read runs is rejected with its name (IR gate)", async () => {
     const src = `
       context C {
-        aggregate Product with crudish { name: string }
+        aggregate Product has crudish { name: string }
         criterion ProductsBad(q: string) of Product = this.name.substring(0, 3) == q
         queryHandler ListBad(q: string): Product[] {
           let r = Product.all(ProductsBad(q))

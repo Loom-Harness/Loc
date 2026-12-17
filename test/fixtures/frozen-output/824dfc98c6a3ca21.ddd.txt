@@ -29,8 +29,8 @@
 // floor no fixture can reach.
 system TphCrossings {
   subdomain Depot {
-    context Depot with scaffoldHandlers {
-      abstract aggregate Shipment inheritanceUsing: sharedTable {
+    context Depot has scaffoldHandlers {
+      abstract aggregate Shipment {
         reference: string
       }
       // The subject: a SOFT-DELETABLE concrete of a shared table.  `is_deleted`
@@ -42,7 +42,7 @@ system TphCrossings {
       // author-declared (the shape `scaffold-macros.ddd` spells out, and for the
       // same reason: without it no row can be minted through the API and the
       // lifecycle this fixture exists for never runs).
-      aggregate Parcel extends Shipment with crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Parcel extends Shipment is softDeletable has crudish(updateOnly: true), softDelete {
         courier: string
         create(reference: string, courier: string) {
           reference := reference
@@ -52,7 +52,7 @@ system TphCrossings {
       // The SIBLING discriminator, with no capability at all — the control that
       // says the filter stays scoped to the rows of its own `kind` rather than
       // narrowing the whole shared table.
-      aggregate Crate extends Shipment with crudish {
+      aggregate Crate extends Shipment has crudish {
         weightKg: int = 0
       }
       // A declared find, so the capability filter has to reach a read path
@@ -65,11 +65,11 @@ system TphCrossings {
       }
     }
   }
-  api DepotApi with scaffoldApi(of: Depot) {
+  api DepotApi has scaffoldApi(of: Depot) {
     route GET "/parcels/by_courier/{c}" -> Depot.ListParcelsByCourier
   }
   storage primary { type: postgres }
-  resource depotState { for: Depot, kind: state, use: primary }
+  resource depotState { for: Depot, kind: state, use: primary, inheritanceUsing: { Shipment: sharedTable } }
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Depot]

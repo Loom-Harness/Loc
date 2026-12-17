@@ -50,7 +50,7 @@ describe("validator: top-level composition members get per-System checks", () =>
           }
         }
       }
-      ui WebApp with scaffold(subdomains: [M]) { }
+      ui WebApp has scaffold(subdomains: [M]) { }
       deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
       deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }

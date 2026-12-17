@@ -14,16 +14,17 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (plat: string) => `
   system Sys {
+    roles { agent admin }
     user { id: string role: string }
     subdomain S {
-      context Tickets with scaffoldHandlers {
+      context Tickets has scaffoldHandlers {
         aggregate Ticket {
           subject: string  open: bool = true
           create(subject: string) { subject := subject  open := true }
-          operation close() requires currentUser.role == "agent" { open := false }
+          operation close() requires currentUser.role == agent { open := false }
         }
         workflow Triage {
-          create open(subject: string) requires currentUser.role == "admin" {
+          create open(subject: string) requires currentUser.role == admin {
             precondition subject.length > 0
             let t = Ticket.create(subject: subject)
           }
@@ -32,7 +33,7 @@ const src = (plat: string) => `
     }
     storage primary { type: postgres }
     resource st { for: Tickets, kind: state, use: primary }
-    api Api with scaffoldApi(of: S)
+    api Api has scaffoldApi(of: S)
     deployable api { platform: ${platformSource(plat)}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
   }`;
 

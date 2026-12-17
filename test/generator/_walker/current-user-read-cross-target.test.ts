@@ -18,9 +18,10 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const source = (framework: string) => `
 system Cu {
+  roles { admin }
   user { id: string  role: string }
   subdomain S { context C {
-    aggregate Note with crudish { body: string }
+    aggregate Note has crudish { body: string }
     policy { read Note requires true }
   } }
   ui Web {
@@ -33,7 +34,7 @@ system Cu {
       body: Stack {
         Text(currentUser.role),
         Text(match {
-          currentUser.role == "admin" => "boss"
+          currentUser.role == admin => "boss"
           else => "peon"
         }),
         Text(currentUser.id == "u1" ? "A" : "B"),

@@ -60,8 +60,8 @@ const MINIMAL: Case = {
   source: `
     system Shop {
       subdomain Sales {
-        context Orders with scaffoldHandlers {
-          aggregate Customer with crudish {
+        context Orders has scaffoldHandlers {
+          aggregate Customer has crudish {
             name: string
             email: string
           }
@@ -76,7 +76,7 @@ const MINIMAL: Case = {
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi has scaffoldApi(of: Sales)
       deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
       deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3003 }
     }
@@ -128,10 +128,10 @@ const SCAFFOLD: Case = {
   source: `
     system Shop {
       subdomain Sales {
-        context Orders with scaffoldHandlers {
+        context Orders has scaffoldHandlers {
           valueObject Address { line1: string  line2: string?  city: string }
           enum Tier { Bronze, Silver, Gold }
-          aggregate Customer with crudish {
+          aggregate Customer has crudish {
             name: string
             email: string
             shipping: Address?
@@ -142,13 +142,13 @@ const SCAFFOLD: Case = {
             derived display: string = name
           }
           valueObject LineItem { sku: string  qty: int  price: money }
-          aggregate Order with crudish {
+          aggregate Order has crudish {
             total: int
             items: LineItem[]
             placedBy: Customer id?
             customer: Customer id
           }
-          aggregate Product with crudish {
+          aggregate Product has crudish {
             name: string
             price: money
             description: string?
@@ -157,8 +157,8 @@ const SCAFFOLD: Case = {
           }
         }
       }
-      api SalesApi with scaffoldApi(of: Sales)
-      ui WebApp with scaffold(subdomains: [Sales]) {
+      api SalesApi has scaffoldApi(of: Sales)
+      ui WebApp has scaffold(subdomains: [Sales]) {
         framework: vue
         api Sales: SalesApi
         page ShopPage {
@@ -222,8 +222,8 @@ const FILE: Case = {
   vueDir: "web",
   source: `
     system VFileUp {
-      subdomain Media { context Docs with scaffoldHandlers {
-        aggregate Attachment with crudish { title: string  blob: File }
+      subdomain Media { context Docs has scaffoldHandlers {
+        aggregate Attachment has crudish { title: string  blob: File }
       } }
       ui WebApp {
         framework: vue
@@ -233,7 +233,7 @@ const FILE: Case = {
           state { doc: File }
           body: Stack { FileUpload { "Doc", bind: doc } } }
       }
-      api DocsApi with scaffoldApi(of: Media)
+      api DocsApi has scaffoldApi(of: Media)
       storage primary { type: postgres }
       storage uploads { type: localDisk }
       resource docsState { for: Docs, kind: state, use: primary }
@@ -262,7 +262,7 @@ const GRID: Case = {
   vueDir: "web",
   source: `
     system VGrid {
-      subdomain Sales { context Orders with scaffoldHandlers {
+      subdomain Sales { context Orders has scaffoldHandlers {
         enum Tier { Bronze, Silver, Gold }
         aggregate Customer {
           name: string
@@ -271,7 +271,7 @@ const GRID: Case = {
           spend: money
         }
       } }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi has scaffoldApi(of: Sales)
       ui WebApp {
         framework: vue
         api Sales: SalesApi

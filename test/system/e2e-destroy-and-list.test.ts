@@ -31,15 +31,15 @@ import { parseString } from "../_helpers/parse.js";
 const SYS = `
   system Shop {
     subdomain Sales {
-      context Orders with scaffoldHandlers, scaffoldGet(of: ByStatus) {
-        aggregate Order with crudish {
+      context Orders has scaffoldHandlers, scaffoldGet(of: ByStatus) {
+        aggregate Order has crudish {
           code: string
           status: string
         }
         criterion ByStatus(status: string) of Order = this.status == status
       }
     }
-    api OrdersApi with scaffoldApi(of: Sales), scaffoldGetApi(of: ByStatus)
+    api OrdersApi has scaffoldApi(of: Sales), scaffoldGetApi(of: ByStatus)
     storage pg { type: postgres }
     resource s { for: Orders, kind: state, use: pg }
     deployable d {
@@ -138,7 +138,7 @@ describe("e2e `destroy` — the canonical DELETE route", () => {
     const named = `
       system Shop {
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has scaffoldHandlers {
             aggregate Order {
               code: string
               create(newCode: string) { code := newCode }
@@ -160,7 +160,7 @@ describe("e2e `destroy` — the canonical DELETE route", () => {
     const { model } = await parseString(named, { validate: false });
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model)));
     // The ROUTING diagnostic, which for this exact shape says what to do:
-    // *add `with crudish`, or an unnamed `destroy { }` — a NAMED destroy is a
+    // *add `has crudish`, or an unnamed `destroy { }` — a NAMED destroy is a
     // domain command and gets no DELETE route*.  `test-checks.ts` used to add
     // `loom.e2e-unknown-method` alongside it, which could only list what else
     // exists; it now defers.

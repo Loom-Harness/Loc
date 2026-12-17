@@ -19,7 +19,7 @@ system Tx {
   subdomain Core {
     context Jobs {
       event Pinged { job: Job id }
-      aggregate Job with crudish {
+      aggregate Job has crudish {
         name: string
       }
       criterion ByName(n: string) of Job = name == n
