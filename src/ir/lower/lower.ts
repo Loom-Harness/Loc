@@ -108,7 +108,6 @@ import { builtinAggregate } from "../../util/builtin-aggregates.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { parseDurationMs } from "../../util/timer.js";
 import { enrichContext } from "../enrich/enrichments.js";
-import { type RouteOperation, routeOperationsOf } from "../plan/route-operations.js";
 import type {
   AggregateIR,
   ApiIR,
@@ -172,6 +171,7 @@ import { macroNameOf } from "../types/origin.js";
 import { type ApiOperationIR, deriveContextOperations } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
+import { type RouteOperation, routeOperationsOf } from "../util/route-operations.js";
 import { verifyLoweredModel } from "../verify/verify-lowered.js";
 import { lowerAuth } from "./lower-auth.js";
 import type { ContextLevelCapabilities } from "./lower-capabilities.js";

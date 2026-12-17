@@ -64,7 +64,6 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { collectionOpSite, isCollectionReceiver } from "../../ir/util/collection-op-site.js";
 import { walkStmtChildren } from "../../ir/util/walk.js";
-import { API_BASE_PATH } from "../../util/api-base.js";
 import { errorTypeUri } from "../../util/error-defaults.js";
 import { provableStringType } from "../../util/expr-body-type.js";
 import { snake } from "../../util/naming.js";
@@ -87,6 +86,7 @@ import {
   type OpGateState,
   renderAccessSite,
   renderBoundMethodCall,
+  renderRouteLink,
 } from "./data-access.js";
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
 import { localizedModelText } from "./i18n-emit.js";
@@ -1775,35 +1775,6 @@ function tryCollectionOp(expr: ExprIR, ctx: WalkContext): string | undefined {
 
 const EMPTY_ROW_SET: ReadonlySet<string> = new Set<string>();
 
-/** The URL of an explicit api route a page links to (`SalesApi.exportOrders(since: d)`): the api
- *  base the bundle fetches against, the route's path with each `{name}` filled from its argument,
- *  and the query arguments the call passes. */
-function emitRouteLink(
-  call: Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>,
-  ctx: WalkContext,
-): string {
-  const op = call.pageApiOp;
-  addPageImport(ctx, "../api/config", "API_BASE_URL");
-  const names = call.argNames ?? [];
-  const argOf = (name: string): string | undefined => {
-    const i = names.indexOf(name);
-    return i >= 0 ? emitExpr(call.args[i]!, ctx) : undefined;
-  };
-  const rel = op.path.slice(API_BASE_PATH.length);
-  const path = rel.replace(/\{([^}]+)\}/g, (_m, name: string) => {
-    const v = argOf(name);
-    return `\${encodeURIComponent(String(${v ?? '""'}))}`;
-  });
-  const query = op.params
-    .filter((p) => p.location === "query")
-    .flatMap((p) => {
-      const v = argOf(p.name);
-      return v === undefined ? [] : [`${JSON.stringify(p.name)}: String(${v})`];
-    });
-  const search = query.length > 0 ? `?\${new URLSearchParams({ ${query.join(", ")} })}` : "";
-  return `\`\${API_BASE_URL}${path}${search}\``;
-}
-
 /** Render an `ExprIR` as a JS-expression string (NOT JSX).  Used
  *  for the right-hand side of state assignments (`count := count +
  *  1` → `count + 1`) and lambda expression bodies.  State + param
@@ -1813,7 +1784,11 @@ export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
   const overridden = ctx.target.renderExprOverride?.(expr, ctx);
   if (overridden !== undefined) return overridden;
   if (expr.kind === "call" && expr.callKind === "page-api-op" && expr.pageApiOp.kind === "route") {
-    return emitRouteLink(expr, ctx);
+    return renderRouteLink(
+      expr,
+      (e) => emitExpr(e, ctx),
+      (from, name) => addPageImport(ctx, from, name),
+    );
   }
   // A data read in expression position renders as its access site.
   const access = detectDataAccess(expr, ctx);

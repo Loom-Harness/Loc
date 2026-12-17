@@ -49,7 +49,6 @@ import {
 } from "../../language/generated/ast.js";
 import { printExpr } from "../../language/print/index.js";
 import { PRINCIPAL_TYPE_NAME } from "../../util/principal.js";
-import type { RouteOperation } from "../plan/route-operations.js";
 import { canonicalUnion } from "../stdlib/unions.js";
 import type {
   DataSourceKind,
@@ -61,6 +60,7 @@ import type {
   UserIR,
 } from "../types/loom-ir.js";
 import type { ApiOperationIR } from "../util/api-surface.js";
+import type { RouteOperation } from "../util/route-operations.js";
 
 /** Synthetic entity name used to type the `currentUser` magic
  *  identifier.  Member access on the user shape resolves through

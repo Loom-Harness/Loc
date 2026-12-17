@@ -8,9 +8,9 @@
 
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { camelId, opHandler } from "../../util/openapi-ids.js";
+import { resolveRoute } from "../plan/route-handler.js";
 import type { BoundedContextIR, RouteIR, TypeIR } from "../types/loom-ir.js";
-import { type RoutedParamSource, routedParamBindings } from "../util/routed-handler.js";
-import { resolveRoute } from "./route-handler.js";
+import { type RoutedParamSource, routedParamBindings } from "./routed-handler.js";
 
 /** One slot a route parses from the request. */
 export interface RouteOperationParam {
