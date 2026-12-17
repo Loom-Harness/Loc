@@ -4822,10 +4822,10 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Partner with tenantOwned { }
-      aggregate Doc with tenantOwned, shareable(partners: Partner), crudish { title: string }
+    context C has scaffoldHandlers {
+      aggregate Org has crudish { name: string }
+      aggregate Partner is tenantOwned { }
+      aggregate Doc is tenantOwned, has shareable(partners: Partner), crudish { title: string }
       policy { write Org requires currentUser.role == "admin" }
     }
   }
