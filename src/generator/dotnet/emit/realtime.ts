@@ -22,7 +22,7 @@
 //     broadcast-to-all, byte-identical to the pre-rooms wire.
 //   - Tenant-owned context: delivery is scoped by the tenant key
 //     (`currentUser.<claim>`, the equality part of the `tenantOwned` read
-//     policy — the claim `tenant: user.<claim>` bound, NOT the row column
+//     policy — the claim `tenancy by user.<claim>` bound, NOT the row column
 //     `tenantId`).  A tenant-scoped event reaches only subscribers in the
 //     emitter's tenant room — never cross-tenant.  A connection derives its
 //     room from the verified principal at connect (never a client value); an
@@ -55,7 +55,7 @@ export function realtimeRoomPlanOf(
 }
 
 /** The `User` record property carrying the tenant room key — the bound
- *  `tenant: user.<claim>`, Pascal-cased exactly as `auth-emit.ts` declares
+ *  `tenancy by user.<claim>`, Pascal-cased exactly as `auth-emit.ts` declares
  *  the principal's properties (`upperFirst(f.name)`).  Never `TenantId` unless
  *  that is the declared claim: that name is the ROW column. */
 export function realtimeTenantClaimProperty(plan: RealtimeRoomPlan): string {

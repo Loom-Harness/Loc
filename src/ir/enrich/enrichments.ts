@@ -2,6 +2,7 @@ import { descriptorFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { plural, snake } from "../../util/naming.js";
+import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
 import {
@@ -525,7 +526,12 @@ function applyFoldTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdom
 function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   const tenancy = sys.tenancy;
   if (!tenancy) return m;
-  const claimType = sys.user?.fields.find((f) => f.name === tenancy.claimField)?.type;
+  // A tenancy whose deployables all name the org by header or path has no
+  // claim: the registry is scoped to the operating org instead.
+  const member = tenancy.claimField || PRINCIPAL_OPERATING_ORG;
+  const claimType: TypeIR | undefined = tenancy.claimField
+    ? sys.user?.fields.find((f) => f.name === tenancy.claimField)?.type
+    : { kind: "primitive", name: "string" };
   // No user block / unknown claim → the AST validator already errors
   // (`loom.tenancy-unknown-claim`); nothing to derive from.
   if (!claimType) return m;
@@ -543,12 +549,12 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
         if (agg.contextFilterOrigins.includes(TENANCY_SELF_SCOPE_ORIGIN)) return agg;
         // Incompatible claim type: derive nothing — IR validation rejects
         // the model (`loom.tenancy-claim-type-mismatch`).
-        if (tenancyClaimBinding(claimType) === "mismatch") return agg;
+        if (tenancy.claimField && tenancyClaimBinding(claimType) === "mismatch") return agg;
         return {
           ...agg,
           contextFilters: [
             ...agg.contextFilters,
-            buildRegistrySelfScopeFilter(agg, tenancy.claimField, claimType),
+            buildRegistrySelfScopeFilter(agg, member, claimType),
           ],
           contextFilterRefs: [...agg.contextFilterRefs, undefined],
           contextFilterOrigins: [...agg.contextFilterOrigins, TENANCY_SELF_SCOPE_ORIGIN],

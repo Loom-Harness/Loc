@@ -683,7 +683,7 @@ function emitProjectFromContexts(
   const realtimeRoomPlan = realtimeRoomPlanOf(merged, system.sys);
   const realtimeRoomScoped = hasRealtime && realtimeRoomPlan.tenantScoped;
   // The `User` property the SSE endpoint reads the room key off — the bound
-  // `tenant: user.<claim>`, never the row column `TenantId`.
+  // `tenancy by user.<claim>`, never the row column `TenantId`.
   const realtimeTenantClaim = realtimeTenantClaimProperty(realtimeRoomPlan);
   // The deployable carries auth: durable events record their EVENT ORIGIN on
   // the outbox row, every envelope carries it, and the relay / consumer
@@ -1964,7 +1964,7 @@ function emitProject(
      *  tenant room (never a client value) and passes it to `hub.Subscribe`. */
     realtimeRoomScoped?: boolean;
     /** The `User` property the SSE endpoint reads the room key off — the bound
-     *  `tenant: user.<claim>`, Pascal-cased (see `realtimeTenantClaimProperty`). */
+     *  `tenancy by user.<claim>`, Pascal-cased (see `realtimeTenantClaimProperty`). */
     realtimeTenantClaim?: string;
     /** Per-operation audit (audit-and-logging.md): registers the scoped
      *  `IAuditWriter` → `AuditWriter` the audited command handlers depend on. */

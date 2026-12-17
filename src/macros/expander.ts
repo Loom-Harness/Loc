@@ -1024,7 +1024,8 @@ function expandCapability(
     const cloned: unknown[] = (cap.members ?? []).map((m) => AstUtils.copyAstNode(m, buildRef));
     for (const m of cloned) {
       resolveSelfTypes(m as AstNode, agg.name, buildRef);
-      if (cap.name === "tenantOwned") resolveTenancyAnchor(m as AstNode, inv.tenancyClaim);
+      if (cap.name === "tenantOwned")
+        resolveTenancyAnchor(m as AstNode, inv.tenancyClaim, inv.tenancyRegistry !== undefined);
       // Tag a spliced `filter` / save-time `precondition` / `observe` member with the
       // capability that contributed it, so lowering can populate
       // `contextFilterOrigins` (the provenance the `ignoring <Cap>` bypass
@@ -1063,13 +1064,16 @@ function resolveSelfTypes(root: AstNode, hostName: string, buildRef: BuildRef): 
   }
 }
 
-/** Bind `tenantOwned`'s anchor to the system.  Under a tenancy, the prelude's `organizationContext.org` stays (the operating
- *  org), and an author-declared `tenantOwned` that spells
- *  `currentUser.tenantId` reads the declared claim instead — a member the
- *  principal really has.  With no tenancy there is no operating org, so
- *  `organizationContext.org` falls back to `currentUser.tenantId`.  The ROW
- *  column stays `tenantId`: the capability owns that name. */
-function resolveTenancyAnchor(root: AstNode, claim: string | undefined): void {
+/** Bind `tenantOwned`'s anchor to the system.  Under a tenancy, the
+ *  prelude's `organizationContext.org` stays (the operating org), and an
+ *  author-declared `tenantOwned` that spells `currentUser.tenantId` reads the
+ *  deployables' claim instead — a member the principal really has.  A tenancy
+ *  whose deployables all name the org by header or path has no claim, and
+ *  the anchor stays `organizationContext.org`.  With no tenancy there is no
+ *  operating org, so `organizationContext.org` falls back to
+ *  `currentUser.tenantId`.  The ROW column stays `tenantId`: the capability
+ *  owns that name. */
+function resolveTenancyAnchor(root: AstNode, claim: string | undefined, tenancy: boolean): void {
   for (const node of [root, ...AstUtils.streamAllContents(root)]) {
     if (!isPostfixChain(node) || !isNameRef(node.head)) continue;
     const first = node.suffixes[0];
@@ -1077,7 +1081,7 @@ function resolveTenancyAnchor(root: AstNode, claim: string | undefined): void {
     if (claim && node.head.name === "currentUser" && first.member === "tenantId") {
       first.member = claim;
     } else if (
-      !claim &&
+      !tenancy &&
       node.head.name === ORG_CONTEXT_ACCESSOR &&
       first.member === ORG_CONTEXT_ORG
     ) {

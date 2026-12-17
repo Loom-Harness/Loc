@@ -768,8 +768,8 @@ system S {
   resource orgState { for: Orgs, kind: state, use: pg }
   resource saleState { for: Sales, kind: state, use: pg }
   resource orgs { for: Sales, kind: api, use: NetApi }
-  deployable netSvc { platform: python contexts: [Orgs] dataSources: [orgState] serves: NetApi auth: required port: 3000 tenant: user.tenantId }
-  deployable shopSvc { platform: node contexts: [Sales] dataSources: [saleState, orgs] serves: ShopApi auth: required port: 3001 tenant: user.tenantId }
+  deployable netSvc { platform: python contexts: [Orgs] dataSources: [orgState] serves: NetApi auth: required port: 3000 }
+  deployable shopSvc { platform: node contexts: [Sales] dataSources: [saleState, orgs] serves: ShopApi auth: required port: 3001 }
 }`,
   // An api with no `from`, no `with` macro and no `route` serves nothing.
   "loom.api-call-unknown-operation": `
@@ -1528,7 +1528,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
   "loom.datasource-context-unlisted": topology(
@@ -1591,7 +1591,7 @@ system S {
   api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Vault, kind: state, use: pg }
-  deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
+  deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required }
 }`,
 
   // F-004: `denyByDefault` + `persistedAs: eventLog`.  An event-sourced create
@@ -1620,7 +1620,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: Ledger, kind: state, use: pg }
   resource el { for: Ledger, kind: eventLog, use: pg }
-  deployable api { platform: node contexts: [Ledger] dataSources: [st, el] serves: Api port: 3000 auth: required tenant: user.tenantId }
+  deployable api { platform: node contexts: [Ledger] dataSources: [st, el] serves: Api port: 3000 auth: required }
 }`,
 
   // Eval item 22 / ruling D5: the list read served by the injected `find all`.
@@ -1635,7 +1635,7 @@ system S {
   api Api has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: Vault, kind: state, use: pg }
-  deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
+  deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required }
 }`,
   "loom.deployable-shares-context": `
 system P {
@@ -2328,7 +2328,7 @@ system S {
   storage bus { type: kafka }
   resource st { for: C, kind: state, use: pg }
   channelSource outBus { for: Out, use: bus }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A channels: [outBus] port: 8080 auth: required tenant: user.tenantId }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A channels: [outBus] port: 8080 auth: required }
 }`,
   // A masked value emitted on an event a channel publishes: every subscriber
   // would receive it in the clear.
@@ -4189,8 +4189,8 @@ system S {
   "loom.removed-tenancy-by": `
 system S {
   user { id: guid  tenantId: string }
+  tenancy by user.tenantId of Org
   subdomain M { context C { aggregate Org { name: string } } }
-    tenancy using Org
 }`,
   "loom.removed-union-bar":
     "system S { subdomain M { context C {\n" +
@@ -5161,8 +5161,7 @@ system S {
 system S {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
-  subdomain D { context C has scaffoldHandlers {
-    tenancy using Org
+  subdomain D { tenancy using Org context C has scaffoldHandlers {
     aggregate Org has crudish { name: string }
     aggregate Plan crossTenant has crudish { code: string }
     policy {
@@ -5787,7 +5786,7 @@ system P {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
   deployable app { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 auth: ui }
 }`,
 
@@ -6143,7 +6142,7 @@ system UpdateGate {
   api BillingApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: BillingApi, port: 3000, auth: required tenant: user.tenantId }
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: BillingApi, port: 3000, auth: required }
 }`,
 
   // A `slot` param on a WALKED component, on an Angular-hosted ui: the Angular
@@ -6213,7 +6212,7 @@ system VanillaActor {
   api BillingApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
-  deployable d { platform: elixir design: coreComponents, contexts: [Billing], dataSources: [st], serves: BillingApi, port: 4000, auth: required tenant: user.tenantId }
+  deployable d { platform: elixir design: coreComponents, contexts: [Billing], dataSources: [st], serves: BillingApi, port: 4000, auth: required }
 }`,
 
   // The three positional statements, each written in a place its lowerer

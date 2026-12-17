@@ -1,6 +1,6 @@
 // Derived registry self-scope filter (multi-tenancy Phase 1b, capstone
 // decision 4 — https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/multi-tenancy-design-note.md): under
-// `tenancy by user.<claim> of <Registry>`, enrichment appends
+// `tenancy using <Registry>` with `tenant: user.<claim>`, enrichment appends
 // `this.id == currentUser.<claim>` to the registry's `contextFilters`
 // (origin `TENANCY_SELF_SCOPE_ORIGIN`) — the `tenantId ≡ <Registry>.id`
 // identity, DERIVED from the declaration, never written by the author.
@@ -43,6 +43,7 @@ const TENANCY_SRC = `
         aggregate Organization { name: string }
       }
     }
+    deployable api { platform: node contexts: [Invoicing, Accounts] port: 3000 auth: required tenant: user.tenantId serves: none }
   }
 `;
 
@@ -86,7 +87,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
     expect(plan.contextFilters).toEqual([]);
   });
 
-  it("derives nothing without a `tenancy by` declaration (same-named aggregate)", async () => {
+  it("derives nothing without a tenancy (same-named aggregate)", async () => {
     const ir = await buildLoomModel(`
       system Plain {
         user { id: guid  tenantId: string }
@@ -114,6 +115,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
             }
           }
         }
+        deployable api { platform: node contexts: [Accounts] port: 3000 auth: required tenant: user.tenantId serves: none }
       }
     `);
     const org = findAgg(ir, "Organization");
@@ -254,6 +256,7 @@ describe("registry filter trips the principal-filter auth gate", () => {
           dataSources: [accountsState]
           serves: BillingApi
           port: 4000
+          tenant: user.tenantId
         }
       }
     `,

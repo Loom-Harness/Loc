@@ -246,8 +246,8 @@ export function renderProgram(
      *  tenant (off the ambient RequestContext, never a client value) and joins
      *  its room via `hub.Subscribe(tenant)`.  Off ⇒ the broadcast `Subscribe()`. */
     realtimeRoomScoped?: boolean;
-    /** The `User` property the room key is read from — the deployable's
-     *  `tenant: user.<claim>`, Pascal-cased.  Read only under `realtimeRoomScoped`; the
+    /** The `User` property the room key is read from — the bound `tenancy by
+     *  user.<claim>`, Pascal-cased.  Read only under `realtimeRoomScoped`; the
      *  ROW column `TenantId` is NOT a valid default here (the two names differ
      *  whenever the claim is not called `tenantId`). */
     realtimeTenantClaim?: string;

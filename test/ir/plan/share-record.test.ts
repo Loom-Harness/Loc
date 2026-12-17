@@ -21,6 +21,9 @@ system S {
       policy { write Org requires currentUser.role == admin }
     }
   }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 auth: required tenant: user.tenantId serves: none }
 }`;
 
 const SHARE =

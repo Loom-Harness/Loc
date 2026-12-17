@@ -20,7 +20,7 @@ system S {
   api A has scaffoldApi(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required ${tenant} tenant: user.tenantId }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required ${tenant || "tenant: user.tenantId"} }
   ${e2e}
 }`;
 
