@@ -14,7 +14,7 @@
 // The per-aggregate stance lint needs the merged multi-file IR, so it
 // lives in `src/ir/validate/checks/tenancy-checks.ts` (phase ⑦).
 
-import { AstUtils, type ValidationAcceptor } from "langium";
+import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
   ORG_CONTEXT_ACCESSOR,
@@ -22,6 +22,8 @@ import {
   ORG_CONTEXT_REMOVED_ANCESTORS,
 } from "../../util/principal.js";
 import {
+  isAggregate,
+  isBoundedContext,
   isComponent,
   isLayout,
   isMemberSuffix,
@@ -29,6 +31,8 @@ import {
   isPage,
   isPostfixChain,
   isStoreDecl,
+  isSubdomain,
+  isTenancyBlock,
   isTenancyDecl,
   isUi,
   type Model,
@@ -36,7 +40,77 @@ import {
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
+/** The entry kinds a `tenancy using` block takes. */
+const TENANCY_ENTRY_KINDS = ["membership", "partnership"] as const;
+
+/** `tenancy using <Registry> { … }` in a subdomain: the registry is declared in
+ *  that subdomain, agrees with the system's `tenancy by … of <Registry>`, and
+ *  each entry is one known kind, at most once, binding an aggregate. */
+export function checkTenancyBlocks(system: System, accept: ValidationAcceptor): void {
+  const by = system.members.find(isTenancyDecl)?.registry?.$refText;
+  const aggregates = new Map<string, AstNode>();
+  for (const sub of system.members.filter(isSubdomain))
+    for (const ctx of sub.contexts.filter(isBoundedContext))
+      for (const m of ctx.members) if (isAggregate(m)) aggregates.set(m.name, sub);
+  for (const sub of system.members.filter(isSubdomain)) {
+    for (const block of sub.tenancies.slice(1)) {
+      accept("error", diagMessage("loom.tenancy-block-duplicate", { name: sub.name }), {
+        node: block,
+        code: "loom.tenancy-block-duplicate",
+      });
+    }
+    for (const block of sub.tenancies) {
+      const registry = block.registry?.$refText;
+      if (registry && aggregates.has(registry) && aggregates.get(registry) !== sub) {
+        accept(
+          "error",
+          diagMessage("loom.tenancy-block-registry-elsewhere", { registry, subdomain: sub.name }),
+          { node: block, property: "registry", code: "loom.tenancy-block-registry-elsewhere" },
+        );
+      }
+      if (registry && by && by !== registry) {
+        accept("error", diagMessage("loom.tenancy-block-registry-mismatch", { registry, by }), {
+          node: block,
+          property: "registry",
+          code: "loom.tenancy-block-registry-mismatch",
+        });
+      }
+      const seen = new Set<string>();
+      for (const entry of block.entries) {
+        if (!(TENANCY_ENTRY_KINDS as readonly string[]).includes(entry.kind)) {
+          accept(
+            "error",
+            diagMessage("loom.tenancy-entry-kind", {
+              kind: entry.kind,
+              kinds: TENANCY_ENTRY_KINDS.join(", "),
+            }),
+            { node: entry, property: "kind", code: "loom.tenancy-entry-kind" },
+          );
+          continue;
+        }
+        if (seen.has(entry.kind)) {
+          accept("error", diagMessage("loom.tenancy-entry-duplicate", { kind: entry.kind }), {
+            node: entry,
+            property: "kind",
+            code: "loom.tenancy-entry-duplicate",
+          });
+        }
+        seen.add(entry.kind);
+        const bound = entry.binding?.name;
+        if (bound && !aggregates.has(bound)) {
+          accept(
+            "error",
+            diagMessage("loom.tenancy-entry-unknown-aggregate", { kind: entry.kind, name: bound }),
+            { node: entry.binding, property: "name", code: "loom.tenancy-entry-unknown-aggregate" },
+          );
+        }
+      }
+    }
+  }
+}
+
 export function checkTenancyDecls(system: System, accept: ValidationAcceptor): void {
+  checkTenancyBlocks(system, accept);
   const decls = system.members.filter(isTenancyDecl);
   if (decls.length === 0) return;
 

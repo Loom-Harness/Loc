@@ -689,35 +689,41 @@ An active membership also admits the operating-org switch: a caller whose `x-org
 | `tenantMembership` on an aggregate that is not `tenantOwned` | `loom.tenant-membership-not-tenant-owned` |
 | `tenantMembership` without `profileReaders` | `loom.tenant-membership-no-readers` |
 
-### Links between orgs — `links`
+### Partnership between orgs — `partnership using`
 
-`with links(manage: P)` on the registry links orgs to each other, so that sharing and events can cross between two linked orgs. `P` is a declared permission (`permissions { orgsLink }`); only a caller holding it in the token makes or ends a link. A link is two plain tenant-owned rows, one in each org, and the two orgs are linked only while both rows exist. `links` is an ordinary macro: it writes these declarations beside the registry (`unfold` ejects them as editable source, and an authored declaration of the same name wins):
+`partnership using P(manage: M)` in the tenancy block (`tenancy using <Registry> { … }`) makes the author's aggregate `P` the partnership between orgs, so that sharing and events can cross between two partner orgs. `M` is a declared permission (`permissions { orgsLink }`); only a caller holding it in the token makes or ends a partnership. A partnership is two plain tenant-owned `P` rows, one in each org, and the two orgs are partners only while both rows exist. The entry applies the `partnership` macro to `P`; it writes these declarations into and beside `P` (`unfold` ejects them as editable source, and an authored declaration of the same name wins):
 
-- `aggregate TenantLink with tenantOwned { other: <Registry> id }`, whose `create` and `destroy` both begin `requires currentUser.permissions.contains(permissions.P)` (403);
-- `repository TenantLinks` and `criterion TenantLinkTo(o)` (`other == o`);
-- `command LinkTenants { a, b }` and `commandHandler LinkTenantsHandler`, which writes a row in `a` naming `b` and a row in `b` naming `a`, each inside `with organizationContext.org = … { }`, in one transaction;
-- `command UnlinkTenants { a, b }` and `commandHandler UnlinkTenantsHandler`, which deletes both rows the same way.
+- into `P`: `other: <Registry> id`, a `create(other)` that begins `requires currentUser.permissions.contains(permissions.M)` (403) and raises `PLinked { partner, other }`, and a `destroy` with the same gate;
+- `event PLinked` / `event PUnlinked { partner: P id  other: <Registry> id }`, `repository Ps` and `criterion PTo(o)` (`other == o`);
+- `command LinkP { a, b }` and `commandHandler LinkPHandler`, which writes a row in `a` naming `b` and a row in `b` naming `a`, each inside `with organizationContext.org = … { }`, in one transaction;
+- `command UnlinkP { a, b }` and `commandHandler UnlinkPHandler`, which deletes both rows the same way and raises `PUnlinked` for each.
 
-Each org reads its own links through the ordinary tenant floor. A seed links two orgs by writing both rows as `raw` rows. The author routes the two commands from an `api`. Each `with` block runs in a request frame, so it is an ordinary override: it warns (`loom.with-org-override`) and writes an `org-override` log line.
+`P` is `tenantOwned`, and the fields the author adds to it are optional or defaulted: a link writes `other` only. Each org reads its own partners through the ordinary tenant floor. A seed links two orgs by writing both rows as `raw` rows. The author routes the two commands from an `api`. Each `with` block runs in a request frame, so it is an ordinary override: it warns (`loom.with-org-override`) and writes an `org-override` log line.
 
 ```ddd
-permissions { orgsLink }
-aggregate Org with links(manage: orgsLink) { name: string }
+subdomain Ops {
+  permissions { orgsLink }
+  tenancy using Org { partnership using Partner(manage: orgsLink) }
+  context Directory {
+    aggregate Org with crudish { name: string }
+    aggregate Partner with tenantOwned { note: string? }
+  }
+}
 api Admin {
-  route POST "/tenant_links/link" send Directory.LinkTenants
-  route POST "/tenant_links/unlink" send Directory.UnlinkTenants
+  route POST "/partners/link" send Directory.LinkPartner
+  route POST "/partners/unlink" send Directory.UnlinkPartner
 }
 ```
 
 ::: tabs backend
 == node
 ```ts
-// <ctx>/dispatch.ts — dispatchLinkTenants: both rows in one transaction
+// <ctx>/dispatch.ts — dispatchLinkPartner: both rows in one transaction
 const __response = await db.transaction(async (tx) => {
   await runInOrg(cmd.a, { site: "Directory" }, async (currentUser) => {
-    if (!((currentUser.permissions).includes("core.orgsLink"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.orgsLink)");
-    const ab = TenantLink.create({ other: cmd.b });
-    await tenantLinks.save(ab);
+    if (!((currentUser.permissions).includes("ops.orgsLink"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.orgsLink)");
+    const ab = Partner.create({ other: cmd.b });
+    await partners.save(ab);
   });
   await runInOrg(cmd.b, { site: "Directory" }, async (currentUser) => { /* the row in b naming a */ });
 });
@@ -726,8 +732,9 @@ const __response = await db.transaction(async (tx) => {
 
 | Situation | Diagnostic |
 | --- | --- |
-| `links` in a system with no `tenancy by … of <Registry>` | `loom.tenant-links-no-tenancy` |
-| `links` on an aggregate other than the registry | `loom.tenant-links-not-registry` |
+| `partnership using` in a system with no `tenancy by … of <Registry>` | `loom.partnership-no-tenancy` |
+| `partnership(…)` written by hand, not through the tenancy block | `loom.partnership-not-bound` |
+| the bound aggregate is not `tenantOwned` | `loom.partnership-not-tenant-owned` |
 | `manage:` names no declared permission | `loom.macro-arg-unresolved-ref` |
 
 ### `read` — who may read an aggregate

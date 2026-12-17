@@ -5,12 +5,13 @@
     {
       "seq": 0,
       "method": "GET",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 200,
       "body": {
         "items": [
           {
             "id": "<volatile:key>",
+            "note": null,
             "other": "<uuid>",
             "rowVersion": 1
           }
@@ -24,12 +25,12 @@
     {
       "seq": 1,
       "method": "POST",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/tenant_links",
+        "instance": "/api/partners",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -38,12 +39,12 @@
     {
       "seq": 2,
       "method": "DELETE",
-      "path": "/api/tenant_links/{id}",
+      "path": "/api/partners/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/tenant_links/{id}",
+        "instance": "/api/partners/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -52,12 +53,12 @@
     {
       "seq": 3,
       "method": "POST",
-      "path": "/api/tenant_links/link",
+      "path": "/api/partners/link",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/tenant_links/link",
+        "instance": "/api/partners/link",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -66,12 +67,13 @@
     {
       "seq": 4,
       "method": "GET",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 200,
       "body": {
         "items": [
           {
             "id": "<volatile:key>",
+            "note": null,
             "other": "<uuid>",
             "rowVersion": 1
           }
@@ -85,24 +87,26 @@
     {
       "seq": 5,
       "method": "POST",
-      "path": "/api/tenant_links/link",
+      "path": "/api/partners/link",
       "status": 204,
       "body": ""
     },
     {
       "seq": 6,
       "method": "GET",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 200,
       "body": {
         "items": [
           {
             "id": "<volatile:key>",
+            "note": null,
             "other": "<uuid>",
             "rowVersion": 1
           },
           {
             "id": "<volatile:key>",
+            "note": null,
             "other": "<uuid>",
             "rowVersion": 1
           }
@@ -116,12 +120,13 @@
     {
       "seq": 7,
       "method": "GET",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 200,
       "body": {
         "items": [
           {
             "id": "<volatile:key>",
+            "note": null,
             "other": "<uuid>",
             "rowVersion": 1
           }
@@ -135,12 +140,13 @@
     {
       "seq": 8,
       "method": "GET",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 200,
       "body": {
         "items": [
           {
             "id": "<volatile:key>",
+            "note": null,
             "other": "<uuid>",
             "rowVersion": 1
           }
@@ -154,12 +160,12 @@
     {
       "seq": 9,
       "method": "POST",
-      "path": "/api/tenant_links/unlink",
+      "path": "/api/partners/unlink",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/tenant_links/unlink",
+        "instance": "/api/partners/unlink",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -168,12 +174,13 @@
     {
       "seq": 10,
       "method": "GET",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 200,
       "body": {
         "items": [
           {
             "id": "<volatile:key>",
+            "note": null,
             "other": "<uuid>",
             "rowVersion": 1
           }
@@ -187,14 +194,14 @@
     {
       "seq": 11,
       "method": "POST",
-      "path": "/api/tenant_links/unlink",
+      "path": "/api/partners/unlink",
       "status": 204,
       "body": ""
     },
     {
       "seq": 12,
       "method": "GET",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 200,
       "body": {
         "items": [],
@@ -207,12 +214,13 @@
     {
       "seq": 13,
       "method": "GET",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 200,
       "body": {
         "items": [
           {
             "id": "<volatile:key>",
+            "note": null,
             "other": "<uuid>",
             "rowVersion": 1
           }
@@ -226,12 +234,13 @@
     {
       "seq": 14,
       "method": "GET",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 200,
       "body": {
         "items": [
           {
             "id": "<volatile:key>",
+            "note": null,
             "other": "<uuid>",
             "rowVersion": 1
           }
@@ -245,12 +254,13 @@
     {
       "seq": 15,
       "method": "GET",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 200,
       "body": {
         "items": [
           {
             "id": "<volatile:key>",
+            "note": null,
             "other": "<uuid>",
             "rowVersion": 1
           }
@@ -264,12 +274,12 @@
     {
       "seq": 16,
       "method": "PATCH",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 405,
       "body": {
         "code": "problem.method-not-allowed",
-        "detail": "method PATCH is not supported for /api/tenant_links",
-        "instance": "/api/tenant_links",
+        "detail": "method PATCH is not supported for /api/partners",
+        "instance": "/api/partners",
         "status": 405,
         "title": "Method Not Allowed",
         "type": "about:blank"
@@ -304,7 +314,7 @@
     {
       "seq": 19,
       "method": "POST",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -313,12 +323,12 @@
     {
       "seq": 20,
       "method": "POST",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/tenant_links",
+        "instance": "/api/partners",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -327,7 +337,7 @@
     {
       "seq": 21,
       "method": "POST",
-      "path": "/api/tenant_links",
+      "path": "/api/partners",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -336,12 +346,12 @@
     {
       "seq": 22,
       "method": "DELETE",
-      "path": "/api/tenant_links/{id}",
+      "path": "/api/partners/{id}",
       "status": 403,
       "body": {
         "code": "problem.forbidden",
         "detail": "Forbidden",
-        "instance": "/api/tenant_links/{id}",
+        "instance": "/api/partners/{id}",
         "status": 403,
         "title": "Forbidden",
         "type": "about:blank"
@@ -350,7 +360,7 @@
     {
       "seq": 23,
       "method": "DELETE",
-      "path": "/api/tenant_links/{id}",
+      "path": "/api/partners/{id}",
       "status": 204,
       "body": ""
     }

@@ -1,17 +1,20 @@
-// `links(manage: P)` on the registry — a link between two orgs is two plain
-// tenant-owned rows, `TenantLink { other }`, one in each org (docs/tenancy.md →
-// "Links between orgs").
+// `partnership using Partner(manage: manage)` — a partnership between two orgs
+// is two plain tenant-owned `Partner { other }` rows, one in each org
+// (docs/tenancy.md → "Partnership between orgs").
 //
-//   - The admin's `LinkTenants` writes acme's row naming globex and globex's
-//     row naming acme in one transaction; `UnlinkTenants` deletes both.
-//   - Only a holder of `manage` writes or deletes a link row: a caller
+//   - The admin's `LinkPartner` writes acme's row naming globex and globex's
+//     row naming acme in one transaction; `UnlinkPartner` deletes both.
+//   - Only a holder of `manage` writes or deletes a partner row: a caller
 //     without it is refused (403) and nothing is written or deleted.
-//   - Each org reads its own links through the ordinary tenant floor, so acme
-//     sees two partners, globex one, and initech one.
-//   - A seed writes both rows of a link as ordinary raw rows (acme–initech).
+//   - Each org reads its own partners through the ordinary tenant floor, so
+//     acme sees two partners, globex one, and initech one.
+//   - A seed writes both rows of a partnership as ordinary raw rows
+//     (acme–initech).
 //
-// The registry ids are fixed by the raw seed so a principal's tenant claim
-// names a real org.  The deployable platform is substituted per leg.
+// `Partner` sits beside the registry: a cross-context `Org id` is read as the
+// caller by the save probe (#7602).  The registry ids are fixed by the raw seed
+// so a principal's tenant claim names a real org.  The deployable platform is
+// substituted per leg.
 system TenantLinks {
   user { id: string  tenantId: string  role: string  permissions: string[] }
 
@@ -19,9 +22,15 @@ system TenantLinks {
 
   subdomain Ops {
     permissions { manage }
+    tenancy using Org { partnership using Partner(manage: manage) }
     context Directory {
-      aggregate Org with links(manage: manage), crudish {
+      aggregate Org with crudish {
         name: string
+      }
+      // The author's partner row; the entry adds `other`, the gated create and
+      // destroy, the events and the admin's link and unlink.
+      aggregate Partner with tenantOwned {
+        note: string?
       }
       repository Orgs for Org { }
 
@@ -29,16 +38,16 @@ system TenantLinks {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "Acme" }
         Org { id: "a0000000-0000-4000-8000-000000000002", name: "Globex" }
         Org { id: "a0000000-0000-4000-8000-000000000003", name: "Initech" }
-        TenantLink { id: "b0000000-0000-4000-8000-000000000001", tenantId: "a0000000-0000-4000-8000-000000000001", other: "a0000000-0000-4000-8000-000000000003" }
-        TenantLink { id: "b0000000-0000-4000-8000-000000000002", tenantId: "a0000000-0000-4000-8000-000000000003", other: "a0000000-0000-4000-8000-000000000001" }
+        Partner { id: "b0000000-0000-4000-8000-000000000001", tenantId: "a0000000-0000-4000-8000-000000000001", other: "a0000000-0000-4000-8000-000000000003" }
+        Partner { id: "b0000000-0000-4000-8000-000000000002", tenantId: "a0000000-0000-4000-8000-000000000003", other: "a0000000-0000-4000-8000-000000000001" }
       }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.permissions.contains(permissions.manage) }
     }
   }
   api OpsApi {
-    route POST "/tenant_links/link" send Directory.LinkTenants
-    route POST "/tenant_links/unlink" send Directory.UnlinkTenants
+    route POST "/partners/link" send Directory.LinkPartner
+    route POST "/partners/unlink" send Directory.UnlinkPartner
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
@@ -51,39 +60,39 @@ system TenantLinks {
     auth: required
   }
 
-  test e2e "an admin links and unlinks two orgs; each org reads its own links" against d {
+  test e2e "an admin links and unlinks two orgs; each org reads its own partners" against d {
     // The seed linked acme and initech.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.tenant_links.all().total).toBe(1)
+    expect(api.partners.all().total).toBe(1)
 
-    // A caller without `manage` writes no link row, on any route.
-    expect(api.tenant_links.create({ other: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
-    expect(api.tenant_links.destroy("b0000000-0000-4000-8000-000000000001")).toThrow(403)
-    expect(api.directory.linkTenantsHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
-    expect(api.tenant_links.all().total).toBe(1)
+    // A caller without `manage` writes no partner row, on any route.
+    expect(api.partners.create({ other: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
+    expect(api.partners.destroy("b0000000-0000-4000-8000-000000000001")).toThrow(403)
+    expect(api.directory.linkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
+    expect(api.partners.all().total).toBe(1)
 
     // The admin links acme and globex: one row in each org.
     as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
-    api.directory.linkTenantsHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })
+    api.directory.linkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.tenant_links.all().total).toBe(2)
+    expect(api.partners.all().total).toBe(2)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.tenant_links.all().total).toBe(1)
-    expect(api.tenant_links.all().items.first().other).toBe("a0000000-0000-4000-8000-000000000001")
+    expect(api.partners.all().total).toBe(1)
+    expect(api.partners.all().items.first().other).toBe("a0000000-0000-4000-8000-000000000001")
 
     // A caller without `manage` deletes no link.
-    expect(api.directory.unlinkTenantsHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
-    expect(api.tenant_links.all().total).toBe(1)
+    expect(api.directory.unlinkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
+    expect(api.partners.all().total).toBe(1)
 
     // The admin unlinks them: both rows go; the seeded link stays.
     as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
-    api.directory.unlinkTenantsHandler({ a: "a0000000-0000-4000-8000-000000000002", b: "a0000000-0000-4000-8000-000000000001" })
+    api.directory.unlinkPartnerHandler({ a: "a0000000-0000-4000-8000-000000000002", b: "a0000000-0000-4000-8000-000000000001" })
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.tenant_links.all().total).toBe(0)
+    expect(api.partners.all().total).toBe(0)
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.tenant_links.all().total).toBe(1)
-    expect(api.tenant_links.all().items.first().other).toBe("a0000000-0000-4000-8000-000000000003")
+    expect(api.partners.all().total).toBe(1)
+    expect(api.partners.all().items.first().other).toBe("a0000000-0000-4000-8000-000000000003")
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
-    expect(api.tenant_links.all().total).toBe(1)
+    expect(api.partners.all().total).toBe(1)
   }
 }

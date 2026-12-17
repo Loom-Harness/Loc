@@ -176,8 +176,9 @@ export interface MacroFacts {
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type. */
   userIdType?: TypeRef;
-  /** The registry carries `links(manage: …)`: `TenantLink` rows link orgs. */
-  tenantLinks?: boolean;
+  /** The aggregate the tenancy block's `partnership using` entry binds: its
+   *  rows link orgs. */
+  partnership?: string;
 }
 
 /** A macro registered with the compiler.  Stdlib ships these
