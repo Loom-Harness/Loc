@@ -43,8 +43,8 @@
 import type { AstNode } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { Statement } from "../../../language/generated/ast.js";
-import type { AggregateMember, ContextMember, Expression } from "../../api/index.js";
 import { plural } from "../../../util/naming.js";
+import type { AggregateMember, ContextMember, Expression } from "../../api/index.js";
 import {
   binaryExpr,
   callExpr,
@@ -175,10 +175,7 @@ function partnershipMembers(
     ]);
   const members: AggregateMember[] = [
     field(n.field, idRef(registry)),
-    create(
-      [param(n.field, idRef(registry))],
-      [holdsPerm(), linked(n.linked)],
-    ) as AggregateMember,
+    create([param(n.field, idRef(registry))], [holdsPerm(), linked(n.linked)]) as AggregateMember,
     destroy([holdsPerm()]) as AggregateMember,
   ];
   const siblings: ContextMember[] = [

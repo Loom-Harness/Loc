@@ -775,6 +775,8 @@ partner of the sharer's org, where `Partner` is the aggregate the tenancy
 block's `partnership using` entry binds. A plain `shareable` shares with people
 of the row's org only: its share has no grantee kind and no org, and a person
 share counts only while the grantee operates in the row's org.
+With `tenantMembership`, a person grantee must be an active member of the
+sharing org, or the share is refused (403).
 
 ```ddd
 subdomain Ops {

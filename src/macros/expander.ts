@@ -756,6 +756,7 @@ function expandOneCall(
           tenancyRegistry: inv.tenancyRegistry,
           userIdType: inv.userIdType,
           partnership: boundBy(inv, "partnership"),
+          membership: membershipAggregate(inv),
         },
       }),
     );
@@ -1508,6 +1509,18 @@ export function collectUnresolvedMacroRefs(
 function boundBy(inv: Inventory, kind: string): string | undefined {
   for (const [name, entries] of inv.tenancyEntries) {
     if (entries.some((e) => e.kind === kind)) return name;
+  }
+  return undefined;
+}
+
+/** The membership aggregate: the one the tenancy block's `membership using`
+ *  entry binds, else the one carrying `tenantMembership` by hand. */
+function membershipAggregate(inv: Inventory): string | undefined {
+  const bound = boundBy(inv, "membership");
+  if (bound) return bound;
+  for (const [name, agg] of inv.Aggregate) {
+    const calls = (agg as { withClause?: { calls: { name: string }[] } }).withClause?.calls;
+    if (calls?.some((c) => c.name === "tenantMembership")) return name;
   }
   return undefined;
 }

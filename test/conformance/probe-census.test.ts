@@ -89,8 +89,10 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  tenant-links-sharing's `DocShare` surface, as `shareable`'s are: its create
  *  and revoke gates read rows through `exists` and its grantee invariants
  *  admit no value the planner derives; that fixture's `test e2e` drives the
- *  share through a link, an unlink and a re-link. */
-const NOT_PROBED_CEILING = 151;
+ *  share through a link, an unlink and a re-link.  Six are tenant-membership's
+ *  `DocShare` surface likewise: its create also reads the grantee's membership
+ *  row through `exists`, and that fixture's `test e2e` drives both arms. */
+const NOT_PROBED_CEILING = 157;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

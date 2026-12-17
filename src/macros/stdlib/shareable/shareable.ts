@@ -10,9 +10,12 @@
 //   policy XSharing { allow read on XShare … ; allow read on X … ; allow write on X … }
 //
 // A plain share names one person and counts only while the grantee operates
-// in the row's org, so it never takes a row out of its org.  With `partners:
-// P` the share names a grantee by kind (`granteeKind`: one org, or one
-// person), and an org share counts only while the two orgs are partners.
+// in the row's org, so it never takes a row out of its org.  With a
+// membership aggregate H, the create also requires the person to be an
+// active member of the sharing org (`exists H as m where m.user == user &&
+// m.status == HStatus.active`).  With `partners: P` the share names a grantee
+// by kind (`granteeKind`: one org, or one person), and an org share counts
+// only while the two orgs are partners.
 //
 // A share row belongs to the SHARER's org.  It counts only when it sits in
 // the shared row's own org (`s.tenantId == x.tenantId`), which is what makes a
@@ -82,6 +85,9 @@ interface ShareableOptions {
   /** `partners: P`: the partnership aggregate whose rows let a share leave
    *  the org; an org grantee is a partner of the sharer's org. */
   partners: string | undefined;
+  /** The membership aggregate, when the system has one: a person
+   *  grantee must be an active member of the sharing org. */
+  membership: string | undefined;
 }
 
 /** `exists P as l where l.other == <org>`: the operating org holds a
@@ -174,6 +180,24 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
         ),
       ]
     : [];
+  const personIsMember = (h: string): Expression => {
+    const member = existsExpr(
+      h,
+      "m",
+      binaryExpr(
+        binaryExpr(memberAccess(nameRef("m"), "user"), "==", nameRef("user")),
+        "&&",
+        binaryExpr(
+          memberAccess(nameRef("m"), "status"),
+          "==",
+          memberAccess(nameRef(`${h}Status`), "active"),
+        ),
+      ),
+    );
+    return partners
+      ? binaryExpr(binaryExpr(nameRef("granteeKind"), "!=", userKind()), "||", member)
+      : member;
+  };
   const shareMembers: AggregateMember[] = [
     field(n.field, idRef(aggName)),
     ...granteeFields,
@@ -182,6 +206,10 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
     ...granteeInvariants,
     create(createParams, [
       canWriteTarget(),
+      // With membership, a person grantee is an active member of the sharing
+      // org (403): the read goes through the tenant floor, so it is the
+      // sharer's org's membership row.
+      ...(opts.membership ? [requiresStmt(personIsMember(opts.membership))] : []),
       // `partners: P`: an org grantee is a partner of the sharer's org (403).
       ...(partners
         ? [
@@ -341,6 +369,7 @@ export default defineMacro({
       registry,
       userIdType: ctx.facts?.userIdType,
       partners,
+      membership: ctx.facts?.membership,
     }).map((m) => ctx.sibling!(m));
   },
 });
