@@ -51,6 +51,11 @@
         "path": "/api/audit/disclosures?row=probe"
       },
       {
+        "label": "the scaffolded disclosures read",
+        "method": "GET",
+        "path": "/api/orders/disclosures?row=probe"
+      },
+      {
         "label": "the audit trail list, gated by `policy { read AuditEntry \u2026 }`",
         "method": "GET",
         "path": "/api/audit_entries"

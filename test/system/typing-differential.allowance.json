@@ -534,6 +534,7 @@
   "test/system/diagnostic-firing-census.test.ts#c878e8b0c7 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/system/diagnostic-firing-census.test.ts#d17a8e144d :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/system/diagnostic-firing-census.test.ts#d17a8e144d :: unknown{unresolved-member}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
+  "test/system/diagnostic-firing-census.test.ts#eb58809204 :: ir-differs": {"n": 2, "why": "UI page-body builder calls (Stack / Button) lower to a component record rec:<Primitive> where the pass types a slot: the page-body IR representation"},
   "test/system/diagnostic-firing-census.test.ts#edb524b202 :: ir-differs": {"n": 2, "why": "the `shareable` capability's macro-synthesised share rules: a bare `null` literal the pass types never?, the IR's untyped null literal carries the string placeholder"},
   "test/system/diagnostic-firing-census.test.ts#fb1834c281 :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/system/diagnostic-firing-census.test.ts#fb1834c281 :: unknown{unresolved-member}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
