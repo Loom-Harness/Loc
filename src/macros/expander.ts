@@ -1608,8 +1608,7 @@ function membershipAggregate(inv: Inventory): string | undefined {
   const bound = boundBy(inv, "membership");
   if (bound) return bound;
   for (const [name, agg] of inv.Aggregate) {
-    const calls = (agg as { withClause?: { calls: { name: string }[] } }).withClause?.calls;
-    if (calls?.some((c) => c.name === "tenantMembership")) return name;
+    if (headerCalls(hostHeader(agg)).some((c) => c.name === "tenantMembership")) return name;
   }
   return undefined;
 }

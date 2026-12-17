@@ -23,7 +23,7 @@
 // cannot send; the wire golden holds the resolved actors of the reads below, and
 // `test/behavioral/history-actors.mjs` asserts each arm on the raw body.
 system Mem {
-  roles { admin }
+  roles { admin clerk }
   user { id: string  tenantId: string  email: string? }
 
   tenancy by user.tenantId of Org
@@ -43,13 +43,13 @@ system Mem {
         }
       }
 
-      aggregate Doc with tenantOwned, auditable, shareable, crudish {
+      aggregate Doc is tenantOwned, auditable has shareable, crudish {
         title: string
       }
       policy {
-        allow share on Doc when currentUser.role == "admin"
-        allow local on Doc when currentUser.role == "admin"
-        allow own on Doc when currentUser.role == "clerk"
+        allow share on Doc when currentUser.role == admin
+        allow local on Doc when currentUser.role == admin
+        allow own on Doc when currentUser.role == clerk
       }
 
       seed default raw {
