@@ -31,19 +31,50 @@ export interface PageApiCall {
   readonly formOperand?: boolean;
   /** `can <Api>.<operation>(…)` where the api routes no probe `can<Operation>`. */
   readonly unroutedProbe?: true;
+  /** The call names an explicit route as the `href:` of an `Anchor`. */
+  readonly linkOperand?: boolean;
+}
+
+/** One `Anchor { href: … }` a ui carries, with where it stands. */
+export interface PageLink {
+  readonly site: string;
+  readonly href: ExprIR;
 }
 
 /** Every call `ui`'s pages and components make on an api of `sys`. */
 export function pageCallsOf(ui: UiIR, sys: Pick<SystemIR, "apis">): readonly PageApiCall[] {
+  return scanPageCalls(ui, sys).calls;
+}
+
+/** Every `Anchor { href: … }` of `ui`. */
+export function pageLinksOf(ui: UiIR, sys: Pick<SystemIR, "apis">): readonly PageLink[] {
+  return scanPageCalls(ui, sys).links;
+}
+
+function scanPageCalls(
+  ui: UiIR,
+  sys: Pick<SystemIR, "apis">,
+): { calls: PageApiCall[]; links: PageLink[] } {
   const apiNames = new Set(sys.apis.map((a) => a.name));
   const out: PageApiCall[] = [];
+  const links: PageLink[] = [];
   const scan = (
     site: string,
     host: Pick<UiIR["pages"][number], "state" | "derived" | "actions" | "body" | "title">,
   ): void => {
     const formOperands = new Set<ExprIR>();
+    const linkOperands = new Set<ExprIR>();
     const markOperands = (e: ExprIR): void => {
-      if (e.kind !== "call" || e.name !== "OperationForm") return;
+      if (e.kind !== "call") return;
+      if (e.name === "Anchor") {
+        const i = (e.argNames ?? []).indexOf("href");
+        if (i >= 0) {
+          linkOperands.add(e.args[i]!);
+          links.push({ site, href: e.args[i]! });
+        }
+        return;
+      }
+      if (e.name !== "OperationForm") return;
       const first = e.args.find((_, i) => !e.argNames?.[i]);
       if (first) formOperands.add(first);
     };
@@ -55,6 +86,7 @@ export function pageCallsOf(ui: UiIR, sys: Pick<SystemIR, "apis">): readonly Pag
           operation: e.pageApiOp.operationId,
           resolved: e,
           ...(e.pageApiOp.bare ? { formOperand: formOperands.has(e) } : {}),
+          ...(e.pageApiOp.kind === "route" ? { linkOperand: linkOperands.has(e) } : {}),
         });
       } else if (e.kind === "ref" && e.refKind === "unknown" && e.name.startsWith("can ")) {
         const [api, operation] = e.name.slice(4).split(".");
@@ -79,7 +111,7 @@ export function pageCallsOf(ui: UiIR, sys: Pick<SystemIR, "apis">): readonly Pag
   };
   for (const p of ui.pages) scan(p.route ? `page ${p.name} (${p.route})` : `page ${p.name}`, p);
   for (const c of ui.components) scan(`component ${c.name}`, { ...c, title: undefined });
-  return out;
+  return { calls: out, links };
 }
 
 /** One argument an operation call takes, named after the request field it
