@@ -120,7 +120,7 @@ A fleet does not send one PR per worker through the merge queue. Each queue entr
 ## Merge queue and conductor rules
 
 - **Holds.** A hold has a cause. Find it and report it to the coordinator; never reopen the PR or recreate its commits to get past it.
-- **Arming.** Arm auto-merge with squash and verify it. A queue entry that reads `merge_method: merge` is expected: the ruleset's merge-queue method is MERGE. A green, armed PR that stays out of an idle queue for ~15 min is re-armed once; then its owner pushes a real new commit.
+- **Arming.** Request squash when arming (the PR rule allows only squash). A queue entry that reads `merge_method: merge` is expected: the queue's own method is MERGE. It is not a fault and not a stall cause.
 - **Stuck gate.** When a queue head has every check finished and `pr-gate` still `in_progress`, the queue stalls. Re-run that SHA's "PR gate" run.
 - **Retargets.** Retargeting a stacked PR's base cancels its running checks; re-run them after the retarget.
 - **Docker jobs.** Docker Hub refuses runner pulls, so every job that runs docker or compose uses `.github/actions/docker-mirror` (`mirror.gcr.io`).

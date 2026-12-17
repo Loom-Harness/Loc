@@ -7103,10 +7103,9 @@ The playground boots each Node deployable in its own worker and one PGlite per
   verdict is posted and the queue stalls behind the head. Re-run that SHA's
   "PR gate" run (the `merge_group` one); do not push or reopen.
 - **A queue entry that reads `merge_method: merge` is normal.** The ruleset's
-  merge-queue method is MERGE, so auto-merge shown with that method on an
-  entry is the queue's own, not a mis-arm. Arm auto-merge with squash and
-  verify it took; a green, armed PR that stays out of an idle queue ~15 min
-  is re-armed once, then its owner pushes a real new commit.
+  merge-queue method is MERGE, so that method on an entry is the queue's own,
+  not a fault and not a stall cause. Request squash when arming (the PR rule
+  allows only squash).
 - **Reopening a PR keeps its stale state.** A same-SHA reopen inherits the
   hold of the PR it replaces; a new commit enters at once. The cause of a
   hold is found and reported, not routed around.

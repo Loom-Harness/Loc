@@ -42,7 +42,7 @@ When a check is red on your PR **because `main` is red too**, or because of an e
 ## 5. Merge queue and holds
 
 - **A hold has a cause; find it.** Never reopen a PR, recreate its commits or close-and-reopen to get around a hold (a same-SHA reopen inherits the stale state). Read the PR's checks, the queue entry and the ruleset, then report the cause to the coordinator.
-- **Arm auto-merge with squash and verify it.** A queue entry that reads `merge_method: merge` is expected (the ruleset's merge-queue method is MERGE); don't fight it. If a green, armed PR stays out of an idle queue for ~15 min, re-arm once; then its owner pushes a real new commit.
+- **Request squash when arming** (the PR rule allows only squash). A queue entry that reads `merge_method: merge` is expected (the queue's own method is MERGE), not a fault; don't fight it.
 - **Stuck `pr-gate` on the queue head.** When every check on a merge-group head has finished but `pr-gate` is still `in_progress`, re-run that SHA's "PR gate" run. Don't push or reopen.
 - **Retargeting a stacked PR's base cancels its running checks.** Re-run them once after the retarget.
 - **Every docker/compose job pulls through the mirror.** Docker Hub refuses runner pulls ("authentication required"); a new docker job runs `.github/actions/docker-mirror` first.
