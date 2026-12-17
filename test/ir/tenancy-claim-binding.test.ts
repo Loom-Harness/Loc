@@ -49,12 +49,10 @@ const src = (claim: string) => `
     tenancy by user.${claim} of Organization
     subdomain Billing {
       context Invoicing {
-        aggregate Invoice with tenantOwned { number: string }
-        repository Invoices for Invoice { }
+        aggregate Invoice is tenantOwned { number: string }
       }
       context Accounts {
         aggregate Organization { name: string }
-        repository Organizations for Organization { }
       }
     }
   }
@@ -99,8 +97,7 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
           user { id: guid  tenantId: string }
           subdomain Billing {
             context Invoicing {
-              aggregate Invoice with tenantOwned { number: string }
-              repository Invoices for Invoice { }
+              aggregate Invoice is tenantOwned { number: string }
             }
           }
         }
@@ -125,16 +122,14 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
         tenancy by user.orgId of Organization
         subdomain Billing {
           context Invoicing {
-            aggregate Invoice with tenantOwned {
+            aggregate Invoice is tenantOwned {
               number: string
               legacyTenant: string
               filter this.legacyTenant == currentUser.tenantId
             }
-            repository Invoices for Invoice { }
           }
           context Accounts {
             aggregate Organization { name: string }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -157,7 +152,7 @@ describe("tenancy claim binding — an incomplete `tenancy` declaration", () => 
   user { id: guid }
   tenancy by user.
   subdomain Core { context C {
-    aggregate Invoice with tenantOwned, crudish { number: string }
+    aggregate Invoice is tenantOwned has crudish { number: string }
   } }
 }`;
     const r = await parseString(src, { validate: true });

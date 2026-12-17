@@ -23,7 +23,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string) => `system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order {
         code: string
@@ -32,7 +32,6 @@ const system = (platform: string) => `system Shop {
         status: OrderStatus
         derived display: string = code
       }
-      repository Orders for Order { }
       criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
       projection SalesTotals {
         orders: int
@@ -44,7 +43,7 @@ const system = (platform: string) => `system Shop {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
@@ -90,7 +89,7 @@ describe("python", () => {
 // ---------------------------------------------------------------------------
 const decimalColumnSystem = `system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order {
         code: string
@@ -100,7 +99,6 @@ const decimalColumnSystem = `system Shop {
         rate: decimal?
         status: OrderStatus
       }
-      repository Orders for Order { }
       projection PriceStats {
         avgPrice: decimal
         maxPrice: decimal
@@ -120,7 +118,7 @@ const decimalColumnSystem = `system Shop {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable api { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }

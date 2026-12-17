@@ -13,27 +13,27 @@
 system SalesBackend {
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer with crudish {
+      aggregate Customer has crudish {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
         derived display: string = name
       }
 
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         sku: string check skuIsTooLong: sku.length <= 64
         price: Money
         invariant skuIsRequired: sku.trim().length > 0
         derived display: string = sku
       }
 
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -63,12 +63,9 @@ system SalesBackend {
         }
       }
 
-      repository Customers for Customer { }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
 
-      repository Products for Product { }
 
-      repository Orders for Order { }
       criterion OrdersByCustomer(customerId: Customer id) of Order = this.customerId == customerId
 
       // Transactional workflow — places a single-line order in
@@ -77,8 +74,8 @@ system SalesBackend {
       workflow placeOrder transactional {
         create(customerId: Customer id, productId: Product id, quantity: int) {
           precondition quantityMustBePositive: quantity > 0
-          let customer = Customers.get(customerId)
-          let product = Products.get(productId)
+          let customer = Customer.get(customerId)
+          let product = Product.get(productId)
           let order = Order.create(
             customerId: customerId,
             status: Draft,
@@ -98,7 +95,7 @@ system SalesBackend {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   deployable api {
     platform: dotnet
     contexts: [Sales]

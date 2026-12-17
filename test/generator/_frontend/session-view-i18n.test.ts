@@ -12,15 +12,14 @@ system Helpdesk {
   user { id: string  role: string }
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket { subject: string }
-      repository Tickets for Ticket
       policy { read Ticket requires true }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: ${framework}

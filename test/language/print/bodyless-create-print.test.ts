@@ -18,7 +18,6 @@ const SRC = (aggCreate: string, wfCreate: string): string => `system S {
         ${aggCreate}
         operation rename(t: string) { title := t }
       }
-      repository Tickets for Ticket { }
       event Opened { ticket: Ticket id }
       workflow track {
         ticket: Ticket id

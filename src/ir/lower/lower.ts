@@ -1,6 +1,9 @@
 import { type AstNode, AstUtils } from "langium";
 import { apiCoveredSubdomain } from "../../language/api-subdomain.js";
+import { type DeclaredLayout, layoutOfAggregate } from "../../language/binding-layout.js";
 import { builtinsFor, contextMembers } from "../../language/builtin-libraries.js";
+import { setComposedRoles } from "../../language/catalogue.js";
+import { headerCalls } from "../../language/decl-header.js";
 import type {
   Aggregate,
   Api,
@@ -82,6 +85,7 @@ import {
   isRequirement,
   isResource,
   isRetrieval,
+  isRolesBlock,
   isSeed,
   isSolution,
   isSqlStep,
@@ -144,6 +148,7 @@ import type {
   RepositoryIR,
   RequirementIR,
   RetrievalIR,
+  RoleDeclIR,
   RouteBindIR,
   RouteIR,
   SeedIR,
@@ -171,6 +176,7 @@ import { macroNameOf } from "../types/origin.js";
 import { type ApiOperationIR, deriveContextOperations } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
+import { type RouteOperation, routeOperationsOf } from "../util/route-operations.js";
 import { verifyLoweredModel } from "../verify/verify-lowered.js";
 import { lowerAuth } from "./lower-auth.js";
 import type { ContextLevelCapabilities } from "./lower-capabilities.js";
@@ -209,7 +215,7 @@ import {
   lowerUnique,
   valueProperties,
 } from "./lower-members.js";
-import { subdomainPermissions } from "./lower-permissions.js";
+import { lowerRoles, subdomainPermissions } from "./lower-permissions.js";
 import { lowerPolicyRules } from "./lower-policy.js";
 import { lowerProjection } from "./lower-projection.js";
 import { lowerRequirement, lowerSolution, lowerTestCase } from "./lower-requirements.js";
@@ -298,6 +304,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     }
   }
   setAmbientEnumIndex(ambientEnumIndex);
+  setComposedRoles(models);
   setModelTextIndex(buildModelTextIndex(models));
   // Project-global index of TOP-LEVEL (ambient) helper `function`s —
   // declared at file root or inside a `system { }`, visible
@@ -405,6 +412,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     domainServices: ambientDomainServices,
     projections: ambientProjections,
     apiOperations: new Map(),
+    apiRouteOperations: new Map(),
   });
   // M-T4.8 structural pre-pass — the operation set of every `api` an
   // api-bound resource targets, so a typed remote call can resolve its
@@ -417,7 +425,8 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   // twice is safe — the pre-pass result is discarded, and only contexts behind
   // a BOUND api pay for it.  A system with no api-bound resource skips this
   // entirely and lowers byte-identically.
-  const apiOperations = preLowerBoundApiOperations(allMembers);
+  const { operations: apiOperations, routes: apiRouteOperations } =
+    preLowerBoundApiOperations(allMembers);
   if (apiOperations.size > 0) {
     setAmbientDeclIndex({
       valueObjects: ambientVOs,
@@ -426,6 +435,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
       domainServices: ambientDomainServices,
       projections: ambientProjections,
       apiOperations,
+      apiRouteOperations,
     });
   }
   const systemNodes = allMembers.filter(isSystem);
@@ -699,8 +709,11 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
   let i18nSeen = false;
   let auth: AuthIR | undefined;
   let tenancy: TenancyIR | undefined;
+  const roles: RoleDeclIR[] = [];
   for (const m of members) {
-    if (isUserBlock(m)) {
+    if (isRolesBlock(m)) {
+      roles.push(...lowerRoles(m, members));
+    } else if (isUserBlock(m)) {
       user = {
         fields: m.fields.map(
           (f): FieldIR => ({
@@ -892,6 +905,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
       const apiTarget = useRef !== undefined && isApi(useRef) ? useRef : undefined;
       return {
         name: d.name,
+        origin: originFor(d),
         contextName: d.context?.ref?.name ?? "",
         kind: d.kind as DataSourceKind,
         storageName: apiTarget ? "" : (useRef?.name ?? ""),
@@ -899,16 +913,27 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         ...(d.schema ? { schema: d.schema } : {}),
         ...(d.tablePrefix ? { tablePrefix: d.tablePrefix } : {}),
         ...(d.keyPrefix ? { keyPrefix: d.keyPrefix } : {}),
-        ...(typeof d.ttl === "number" ? { ttl: d.ttl } : {}),
-        ...(typeof d.every === "number" ? { every: d.every } : {}),
-        ...(typeof d.retain === "number" ? { retain: d.retain } : {}),
+        ...(d.ttl ? { ttl: Math.max(1, Math.round(parseDurationMs(d.ttl) / 1000)) } : {}),
         ...(d.isolationLevel
           ? {
               isolationLevel: d.isolationLevel as DataSourceIR["isolationLevel"],
             }
           : {}),
         ...(d.readonly ? { readonly: true } : {}),
-        ...(d.shape == null ? {} : { shape: d.shape as DataSourceIR["shape"] }),
+        ...(d.shapes.length === 0
+          ? {}
+          : {
+              shapes: Object.fromEntries(
+                d.shapes.map((e) => [e.aggregate, e.shape]),
+              ) as NonNullable<DataSourceIR["shapes"]>,
+            }),
+        ...(d.layouts.length === 0
+          ? {}
+          : {
+              inheritanceLayouts: Object.fromEntries(
+                d.layouts.map((e) => [e.aggregate, e.layout]),
+              ) as NonNullable<DataSourceIR["inheritanceLayouts"]>,
+            }),
         manualIndexes: d.indexes.map((spec) => ({
           entity: spec.entity,
           columns: [...spec.columns],
@@ -959,6 +984,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
     deployables,
     e2eTests,
     user,
+    ...(roles.length > 0 ? { roles } : {}),
     auth,
     tenancy,
     theme,
@@ -1312,10 +1338,12 @@ function lowerE2E(block: TestE2E, env: Env, kind: "api" | "ui"): TestE2EIR {
  *
  *  Returns an empty map when nothing binds an api — the gate that keeps every
  *  existing system on the original single-pass path. */
-function preLowerBoundApiOperations(
-  allMembers: readonly AstNode[],
-): Map<string, readonly ApiOperationIR[]> {
+function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
+  operations: Map<string, readonly ApiOperationIR[]>;
+  routes: Map<string, readonly RouteOperation[]>;
+} {
   const out = new Map<string, readonly ApiOperationIR[]>();
+  const routeOps = new Map<string, readonly RouteOperation[]>();
   // Which apis are actually BOUND by a resource — not every api in the model.
   // An api nobody calls costs nothing.
   const boundApis = new Map<string, Api>();
@@ -1352,12 +1380,13 @@ function preLowerBoundApiOperations(
     }
   };
   visit(allMembers);
-  if (boundApis.size === 0) return out;
+  if (boundApis.size === 0) return { operations: out, routes: routeOps };
 
   for (const [name, api] of boundApis) {
     const contexts = boundApiContexts(api, allMembers);
     if (contexts.length === 0) continue;
     const ops: ApiOperationIR[] = [];
+    const enrichedContexts: BoundedContextIR[] = [];
     for (const ctx of contexts) {
       // ENRICHED, not merely lowered.  This index is what the `remote-api-op`
       // resolver consults, and the client emitters derive their method set from
@@ -1378,11 +1407,20 @@ function preLowerBoundApiOperations(
       // Structural only in the sense that matters: no user shape and no module
       // permissions are threaded in, and `lowerContext`/`enrichContext` are both
       // pure, so the IR built here is discarded safely.
-      ops.push(...deriveContextOperations(enrichContext(lowerContext(ctx))));
+      const enriched = enrichContext(lowerContext(ctx));
+      enrichedContexts.push(enriched);
+      ops.push(...deriveContextOperations(enriched));
     }
     out.set(name, ops);
+    // An explicit route is named by the handler it reaches; one that claims a derived
+    // operation's id is that operation, not a second one.
+    const derived = new Set(ops.map((o) => o.id));
+    const explicit = routeOperationsOf((api.routes ?? []).map(lowerRoute), enrichedContexts).filter(
+      (o) => !derived.has(o.id),
+    );
+    if (explicit.length > 0) routeOps.set(name, explicit);
   }
-  return out;
+  return { operations: out, routes: routeOps };
 }
 
 /** The contexts of the subdomain(s) a bound api serves — the AST twin of
@@ -1484,7 +1522,17 @@ function lowerContext(
     else if (isEventDecl(m)) events.push(lowerEvent(m, env));
     else if (isPayloadDecl(m)) payloads.push(lowerPayload(m, env));
     else if (isAggregate(m)) {
-      const agg = lowerAggregate(m, env, ctxCaps);
+      const agg = lowerAggregate(
+        m,
+        env,
+        ctxCaps,
+        layoutOfAggregate(
+          m,
+          members.filter(
+            (b): b is Resource => isResource(b) && b.kind === "state" && b.context?.ref === ctx,
+          ),
+        ),
+      );
       aggregates.push(
         builtins.has(m) && builtinAggregate(m.name) ? { ...agg, builtin: true } : agg,
       );
@@ -1817,6 +1865,7 @@ function lowerAggregate(
   agg: Aggregate,
   env: Env,
   contextLevelCaps: ContextLevelCapabilities = EMPTY_CONTEXT_CAPABILITIES,
+  layout: DeclaredLayout = {},
 ): AggregateIR {
   const inner = inAggregate(env, agg);
   const props = valueProperties(agg.members);
@@ -1887,14 +1936,14 @@ function lowerAggregate(
     ...(observers.length > 0 ? { observers } : {}),
     capabilities,
     persistedAs: agg.persistedAs as "state" | "eventLog" | undefined,
-    savingShape: (agg.shape as import("../types/loom-ir.js").SavingShape | undefined) ?? undefined,
+    savingShape: layout.shape as import("../types/loom-ir.js").SavingShape | undefined,
     appliers,
     isAbstract: agg.isAbstract,
     crossTenant: agg.crossTenant,
     extendsAggregate: agg.superType?.ref?.name ?? agg.superType?.$refText ?? undefined,
-    inheritanceUsing:
-      (agg.inheritanceUsing as import("../types/loom-ir.js").InheritanceLayout | undefined) ??
-      undefined,
+    inheritanceUsing: layout.inheritanceUsing as
+      | import("../types/loom-ir.js").InheritanceLayout
+      | undefined,
     origin: originFor(agg),
   };
 }
@@ -1935,11 +1984,11 @@ function dedupePermissionsForUi(all: readonly PermissionDeclIR[]): PermissionDec
   return out;
 }
 
-/** The subdomain `with scaffoldApi(of: S)` covers whole — `S`, the scope an
+/** The subdomain `has scaffoldApi(of: S)` covers whole — `S`, the scope an
  *  api's per-subdomain facts read (`apiSubdomains`); empty when the api has no
  *  such call. */
 function scaffoldApiSubdomain(a: Api): string {
-  const call = a.withClause?.calls?.find((c) => c.name === "scaffoldApi");
+  const call = headerCalls(a.header).find((c) => c.name === "scaffoldApi");
   const of = call?.args?.find((arg) => arg.name === "of")?.value;
   return of?.$type === "MacroArgRef" ? of.ref : "";
 }

@@ -7,22 +7,22 @@
 // authorization ladder's principal reaches every route and its `visitor`
 // reaches none.
 system DeleteWriteGateScaffolded {
+  roles { agent auditor manager }
   user { id: string  role: string }
 
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         code: string
       }
-      repository Orders for Order { }
       policy {
-        read Order requires currentUser.role == "agent" || currentUser.role == "auditor"
-        write Order requires currentUser.role == "agent" || currentUser.role == "manager"
+        read Order requires currentUser.role == agent || currentUser.role == auditor
+        write Order requires currentUser.role == agent || currentUser.role == manager
       }
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource orderState { for: Orders, kind: state, use: primary }
   deployable d {

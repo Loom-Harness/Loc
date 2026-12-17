@@ -2,6 +2,7 @@ import type { AstNode } from "langium";
 import { AstUtils } from "langium";
 import { auditEntryCandidate, isAuditEntryKeyword } from "../../language/builtin-audit-entries.js";
 import { contextMembers } from "../../language/builtin-libraries.js";
+import { catalogueEntry, permissionRuntimeString } from "../../language/catalogue.js";
 import type {
   Aggregate,
   BoundedContext,
@@ -37,6 +38,7 @@ import {
   isIdType,
   isModel,
   isNamedType,
+  isNameRef,
   isOperation,
   isPayloadDecl,
   isPrimitiveType,
@@ -60,6 +62,7 @@ import type {
   UserIR,
 } from "../types/loom-ir.js";
 import type { ApiOperationIR } from "../util/api-surface.js";
+import type { RouteOperation } from "../util/route-operations.js";
 
 /** Synthetic entity name used to type the `currentUser` magic
  *  identifier.  Member access on the user shape resolves through
@@ -409,6 +412,9 @@ export interface AmbientDeclIndex {
    *  needs it.  Only contexts behind a bound api are pre-lowered; a system
    *  with no api-bound resource never enters the pre-pass. */
   apiOperations: ReadonlyMap<string, readonly ApiOperationIR[]>;
+  /** The operations a bound api's explicit `route` entries expose, keyed by api name: what a
+   *  page's `<Api>.<handler>(…)` resolves against beside `apiOperations`. */
+  apiRouteOperations: ReadonlyMap<string, readonly RouteOperation[]>;
 }
 let ambientDeclIndex: AmbientDeclIndex = {
   valueObjects: new Map(),
@@ -417,12 +423,21 @@ let ambientDeclIndex: AmbientDeclIndex = {
   domainServices: new Map(),
   projections: new Map(),
   apiOperations: new Map(),
+  apiRouteOperations: new Map(),
 };
 
 /** The operation set of a bound `api`, or undefined when the name isn't one
  *  the pre-pass indexed (not bound by any resource, or unresolvable). */
 export function findApiOperations(apiName: string): readonly ApiOperationIR[] | undefined {
   return ambientDeclIndex.apiOperations.get(apiName);
+}
+
+/** The explicit-route operation `operationId` of a bound `api`, or undefined. */
+export function findApiRouteOperation(
+  apiName: string,
+  operationId: string,
+): RouteOperation | undefined {
+  return ambientDeclIndex.apiRouteOperations.get(apiName)?.find((o) => o.id === operationId);
 }
 
 export function setAmbientDeclIndex(index: AmbientDeclIndex): void {
@@ -783,13 +798,37 @@ export function findOperationInEnv(env: Env, name: string): Operation | undefine
  *  failing a build over, so an unprintable node keeps the placeholder. */
 export function cstText(node: AstNode | undefined): string {
   if (!node) return "";
-  const cst = (node as { $cstNode?: { text?: string } }).$cstNode;
-  if (cst?.text != null) return cst.text;
+  const cst = (node as { $cstNode?: { text?: string; offset?: number } }).$cstNode;
+  if (cst?.text != null) return withCatalogueStrings(node, cst.text, cst.offset ?? 0);
   try {
     return printExpr(node as Expression);
   } catch {
     return "<expr>";
   }
+}
+
+/** `text` (the source of `node`, starting at `offset`) with each bare role /
+ *  permission name written as the wire string it stands for, so a gate's label
+ *  reads as the comparison the server runs (`currentUser.role == clerk`). */
+function withCatalogueStrings(node: AstNode, text: string, offset: number): string {
+  const edits: { at: number; len: number; to: string }[] = [];
+  const visit = (n: AstNode): void => {
+    if (!isNameRef(n)) return;
+    const entry = catalogueEntry(n.name, n);
+    const cst = (n as { $cstNode?: { offset: number; length: number } }).$cstNode;
+    if (!entry || !cst) return;
+    const wire =
+      entry.kind === "role" ? entry.decl.name : permissionRuntimeString(entry.sub, entry.decl.name);
+    edits.push({ at: cst.offset - offset, len: cst.length, to: JSON.stringify(wire) });
+  };
+  visit(node);
+  for (const d of AstUtils.streamAllContents(node)) visit(d);
+  let out = text;
+  for (const e of edits.sort((a, b) => b.at - a.at)) {
+    if (e.at < 0 || e.at + e.len > out.length) continue;
+    out = out.slice(0, e.at) + e.to + out.slice(e.at + e.len);
+  }
+  return out;
 }
 
 /** The reference inside `t` (through `?` and `[]`) marked `unchecked`. */

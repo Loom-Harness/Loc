@@ -19,15 +19,13 @@ async function emit(src: string) {
 const SRC = `
 system Acme {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string  status: string }
-      repository Orders for Order { }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { code: string  status: string }
     }
   }
   subdomain Fulfilment {
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish { orderCode: string  status: string }
-      repository Shipments for Shipment { }
+    context Shipping has scaffoldHandlers {
+      aggregate Shipment has crudish { orderCode: string  status: string }
       workflow fulfil {
         create(orderId: string) {
           let o = orders.getOrderById(orderId)
@@ -36,8 +34,8 @@ system Acme {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
-  api ShippingApi with scaffoldApi(of: Fulfilment)
+  api OrdersApi has scaffoldApi(of: Sales)
+  api ShippingApi has scaffoldApi(of: Fulfilment)
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
@@ -90,8 +88,8 @@ describe("Hono typed in-system api client", () => {
   it("types a collection operation argument as an array, not unknown", async () => {
     const files = await emit(
       SRC.replace(
-        "code: string  status: string }\n      repository Orders",
-        "code: string  status: string  tags: string[] }\n      repository Orders",
+        "aggregate Order has crudish { code: string  status: string }",
+        "aggregate Order has crudish { code: string  status: string  tags: string[] }",
       ),
     );
     const src = files.get("shipping_svc/platform/resources/api-clients.ts") ?? "";
@@ -136,7 +134,7 @@ describe("Hono typed in-system api client", () => {
   });
 
   it("exposes ONLY the operations the SERVING deployable mounts", async () => {
-    // `api OrdersApi with scaffoldApi(of: Sales)` names a SUBDOMAIN holding both Orders and
+    // `api OrdersApi has scaffoldApi(of: Sales)` names a SUBDOMAIN holding both Orders and
     // Shipping, but `ordersSvc` hosts only Orders and so mounts only the Order
     // routes.  Emitting Shipping client functions would compile clean and 404
     // at runtime — the precise failure this feature exists to prevent.

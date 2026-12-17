@@ -7,7 +7,7 @@
 // silently dropped — reads returned soft-deleted rows.)
 system Catalog {
   subdomain Core {
-    context Shop with scaffoldHandlers, scaffoldPaged(of: OrdersByCustomer) {
+    context Shop has scaffoldHandlers, scaffoldPaged(of: OrdersByCustomer) {
       aggregate Order {
         customerId: string
         total: int
@@ -18,12 +18,11 @@ system Catalog {
 
         operation archive() { archived := true }
       }
-      repository Orders for Order
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       retrieval BigOrders(min: int) of Order { where total >= min  sort: [total desc] }
     }
   }
-  api CatalogApi with scaffoldApi(of: Core), scaffoldPagedApi(of: OrdersByCustomer)
+  api CatalogApi has scaffoldApi(of: Core), scaffoldPagedApi(of: OrdersByCustomer)
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg }
   deployable api {

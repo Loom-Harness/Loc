@@ -23,12 +23,11 @@ import { parseString } from "../_helpers/index.js";
 const sys = (members: string) => `
   system S { subdomain M { context C {
     event Filed { claimId: Claim id, at: datetime }
-    aggregate Claim with crudish {
+    aggregate Claim has crudish {
       reference: string
       note: string
       operation retag(r: string) { reference := r }
     }
-    repository Claims for Claim { }
 ${members}
   }}}`;
 
@@ -76,7 +75,7 @@ describe("loom.workflow-param-unused", () => {
     criterion Open of Claim = note == "open"
     workflow file {
       create(reference: string) {
-        if let c = Claims.find(Open) {
+        if let c = Claim.find(Open) {
           c.retag(reference)
         }
       }

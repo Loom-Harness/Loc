@@ -4,13 +4,12 @@
 // under `mix compile --warnings-as-errors`.
 system Acme {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id } }
       }
-      repository Orders for Order {}
       event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: log }
       workflow Fulfil {
@@ -20,7 +19,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }

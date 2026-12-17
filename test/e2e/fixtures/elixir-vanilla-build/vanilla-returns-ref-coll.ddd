@@ -13,7 +13,7 @@
 // a half-fix — set agg but don't persist — would trip the unused-var gate).
 system Club {
   subdomain Core {
-    context Membership with scaffoldHandlers {
+    context Membership has scaffoldHandlers {
       error Full { reason: string }
 
       aggregate Tag {
@@ -36,12 +36,10 @@ system Club {
         }
       }
 
-      repository Teams for Team { }
-      repository Tags for Tag { }
     }
   }
 
-  api ClubApi with scaffoldApi(of: Core)
+  api ClubApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource st { for: Membership, kind: state, use: pg }
 

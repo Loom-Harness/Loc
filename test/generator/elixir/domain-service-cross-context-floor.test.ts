@@ -38,20 +38,18 @@ import { parseString } from "../../_helpers/parse.js";
 const CROSSING = `
 system X {
   subdomain S {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Customer { name: string }
-      repository Customers for Customer { }
       criterion ByName(n: string) of Customer = name == n
     }
-    context Ops with scaffoldHandlers {
+    context Ops has scaffoldHandlers {
       aggregate Job { title: string }
-      repository Jobs for Job { }
       domainService Naming {
-        operation isFree(r: string): bool { return Customers.find(ByName(r)) == null }
+        operation isFree(r: string): bool { return Customer.find(ByName(r)) == null }
       }
     }
   }
-  api XApi with scaffoldApi(of: S)
+  api XApi has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   resource st2 { for: Sales, kind: state, use: pg }
@@ -61,9 +59,9 @@ system X {
 // The same service reading its OWN context's repository — the shape that works,
 // and the control that keeps the tautology check from passing vacuously on a
 // model with no read ports at all.
-const LOCAL = CROSSING.replace("Customers.find(ByName(r))", "Jobs.find(ByTitle(r))").replace(
-  "repository Jobs for Job { }",
-  "repository Jobs for Job { }\n      criterion ByTitle(t: string) of Job = title == t",
+const LOCAL = CROSSING.replace("Customer.find(ByName(r))", "Job.find(ByTitle(r))").replace(
+  "      aggregate Job { title: string }",
+  "      aggregate Job { title: string }\n      criterion ByTitle(t: string) of Job = title == t",
 );
 
 async function ir(source: string) {

@@ -16,9 +16,8 @@ import { parseString } from "../_helpers/parse.js";
 const system = (api: string, create = "create(item: Item id, to: string) { item := item }") => `
 system S {
   subdomain Core {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Item { label: string  create(label: string) { label := label } }
-      repository Items for Item {}
       workflow Relabel { item: Item id  ${create} }
     }
   }
@@ -46,7 +45,7 @@ const ctxOf = async (source: string) => {
 
 describe("the implicit Start<W> record", () => {
   it("is the positional create's parameters, in order", async () => {
-    const ctx = await ctxOf(system("api A with scaffoldApi(of: Core)"));
+    const ctx = await ctxOf(system("api A has scaffoldApi(of: Core)"));
     const record = sentRecord(ctx, "StartRelabel");
     expect(record?.kind).toBe("command");
     expect(record?.fields.map((f) => f.name)).toEqual(["item", "to"]);
@@ -54,7 +53,7 @@ describe("the implicit Start<W> record", () => {
 
   it("does not exist for a create that catches its own record", async () => {
     const own = system(
-      "api A with scaffoldApi(of: Core)",
+      "api A has scaffoldApi(of: Core)",
       "create(cmd: Go) { }  }\n      command Go { item: Item id",
     );
     expect(implicitStartRecords(await ctxOf(own))).toEqual([]);
@@ -62,14 +61,14 @@ describe("the implicit Start<W> record", () => {
 
   it("is routed at the workflow's command route path", async () => {
     const at = system(
-      'api A with scaffoldApi(of: Core) { route POST "/workflows/relabel" send C.StartRelabel }',
+      'api A has scaffoldApi(of: Core) { route POST "/workflows/relabel" send C.StartRelabel }',
     );
     expect(await errors(at)).toEqual([]);
   });
 
   it("starts the workflow anywhere else on the reference backend, and is refused on a frozen one", async () => {
     const elsewhere = system(
-      'api A with scaffoldApi(of: Core) { route POST "/go" send C.StartRelabel }',
+      'api A has scaffoldApi(of: Core) { route POST "/go" send C.StartRelabel }',
     );
     expect(await errors(elsewhere)).toEqual([]);
     expect(await errors(elsewhere.replace("platform: node", "platform: dotnet"))).toEqual([
@@ -78,7 +77,7 @@ describe("the implicit Start<W> record", () => {
   });
 
   it("is routed by scaffoldApi, and the route claims no derived slot", async () => {
-    const model = await enriched(system("api A with scaffoldApi(of: Core)"));
+    const model = await enriched(system("api A has scaffoldApi(of: Core)"));
     const m = model.systems[0]!;
     const api = m.apis.find((a) => a.name === "A")!;
     const start = api.routes.find(
@@ -99,14 +98,12 @@ describe("a workflow start that catches a declared command record", () => {
     system(api, "create(cmd: Go) { }  }\n      command Go { item: Item id  to: string");
 
   it("is routed at the workflow's command route path, which answers it", async () => {
-    const at = own(
-      'api A with scaffoldApi(of: Core) { route POST "/workflows/relabel" send C.Go }',
-    );
+    const at = own('api A has scaffoldApi(of: Core) { route POST "/workflows/relabel" send C.Go }');
     expect(await errors(at)).toEqual([]);
   });
 
   it("starts the workflow anywhere else on the reference backend, and is refused on a frozen one", async () => {
-    const elsewhere = own('api A with scaffoldApi(of: Core) { route POST "/go" send C.Go }');
+    const elsewhere = own('api A has scaffoldApi(of: Core) { route POST "/go" send C.Go }');
     expect(await errors(elsewhere)).toEqual([]);
     expect(await errors(elsewhere.replace("platform: node", "platform: dotnet"))).toEqual([
       "loom.target-frozen-unsupported",
@@ -114,7 +111,7 @@ describe("a workflow start that catches a declared command record", () => {
   });
 
   it("is routed by scaffoldApi at the command route path", async () => {
-    const model = await enriched(own("api A with scaffoldApi(of: Core)"));
+    const model = await enriched(own("api A has scaffoldApi(of: Core)"));
     const api = model.systems[0]!.apis.find((a) => a.name === "A")!;
     const start = api.routes.find((r) => r.binding.kind === "send" && r.binding.record === "Go");
     expect(start && `${start.method} ${start.path}`).toBe("POST /workflows/relabel");
@@ -122,7 +119,7 @@ describe("a workflow start that catches a declared command record", () => {
   });
 
   it("is a flat body: the record's fields, with no key around them", async () => {
-    const ctx = await ctxOf(own("api A with scaffoldApi(of: Core)"));
+    const ctx = await ctxOf(own("api A has scaffoldApi(of: Core)"));
     const wf = ctx.workflows.find((w) => w.name === "Relabel")!;
     expect(wf.params.map((p) => p.name)).toEqual(["cmd"]);
     expect(workflowRequestParams(wf, ctx).map((p) => p.name)).toEqual(["item", "to"]);

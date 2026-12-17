@@ -7,7 +7,7 @@
 //      argument (`collectUnresolvedMacroRefs`).  The expander stays silent
 //      about unresolved refs because at expansion time sibling files may not
 //      have loaded yet; re-checking here — on every (re)validation, against
-//      the settled workspace — makes a cross-file `with scaffold(subdomains:
+//      the settled workspace — makes a cross-file `has scaffold(subdomains:
 //      [...])` clear once its target file is indexed, while a genuinely
 //      unknown ref keeps erroring.  Paired with the `isAffected` override in
 //      `ddd-module.ts`, which re-validates macro-host docs on workspace change.

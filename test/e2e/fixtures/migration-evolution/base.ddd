@@ -26,18 +26,17 @@
 // python/elixir).  Deployable name `d` matches the other e2e fixtures.
 system ShopEvo {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
       enum Stage { draft, done }
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         name: string
         price: money
         status: string
         stage: Stage
       }
-      repository Products for Product { }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has scaffoldApi(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

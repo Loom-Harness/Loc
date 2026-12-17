@@ -35,14 +35,14 @@
 // create and on update alike.
 system VoRegexInvariant {
   subdomain Registry {
-    context Codes with scaffoldHandlers {
+    context Codes has scaffoldHandlers {
       valueObject Code {
         value: string
         invariant fiveUppercaseLetters: value.matches("^[A-Z]{5}$")
         derived label: string = value
       }
 
-      aggregate Berth with crudish {
+      aggregate Berth has crudish {
         name: string
         // The VO crosses the wire, so its invariant is lifted into the request
         // validator as well as the domain class — the two emitters whose import
@@ -51,11 +51,10 @@ system VoRegexInvariant {
         derived display: string = name
       }
 
-      repository Berths for Berth { }
     }
   }
 
-  api CodesApi with scaffoldApi(of: Registry)
+  api CodesApi has scaffoldApi(of: Registry)
   storage primary { type: postgres }
   resource codesState { for: Codes, kind: state, use: primary }
 

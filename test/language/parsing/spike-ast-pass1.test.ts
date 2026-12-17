@@ -70,10 +70,9 @@ describe("spike — AST-to-AST scaffold expansion", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
-        ui WebApp with scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order]) {
         }
       }
     `);
@@ -92,14 +91,12 @@ describe("spike — AST-to-AST scaffold expansion", () => {
         subdomain M {
           context A {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
           context B {
             aggregate Customer { name: string }
-            repository Customers for Customer { }
           }
         }
-        ui WebApp with scaffold(subdomains: [M]) {
+        ui WebApp has scaffold(subdomains: [M]) {
         }
       }
     `);
@@ -119,13 +116,12 @@ describe("spike — AST-to-AST scaffold expansion", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
             workflow placeOrder {
       create() { let o = Order.create() }
     }
           }
         }
-        ui WebApp with scaffold(workflows: [placeOrder]) {
+        ui WebApp has scaffold(workflows: [placeOrder]) {
         }
       }
     `);
@@ -142,10 +138,9 @@ describe("spike — AST-to-AST scaffold expansion", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
-        ui WebApp with scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order]) {
           area Orders {
             page List {
               route: "/custom"
@@ -193,10 +188,9 @@ describe("spike — AST-to-AST scaffold expansion", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
-        ui WebApp with scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order]) {
         }
       }
     `);

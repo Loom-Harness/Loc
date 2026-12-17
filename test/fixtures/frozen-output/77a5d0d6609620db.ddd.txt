@@ -1,23 +1,21 @@
 
 system Sales {
   subdomain Core {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum OrderStatus { Draft, Confirmed, Shipped }
-      aggregate Customer with crudish {
+      aggregate Customer has crudish {
         name: string
         email: string
         unique (email)
       }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: Customer id
         status: OrderStatus
       }
-      repository Customers for Customer
-      repository Orders for Order
 
       workflow tagFirstByEmail {
         create(needle: string) {
-          if let c = Customers.findBy(email: needle) {
+          if let c = Customer.findBy(email: needle) {
           } else {
             notFound
           }
@@ -25,12 +23,12 @@ system Sales {
       }
       workflow requireByEmail {
         create(needle: string) {
-          let c = Customers.getBy(email: needle)
+          let c = Customer.getBy(email: needle)
         }
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Core)
+  api OrdersApi has scaffoldApi(of: Core)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {

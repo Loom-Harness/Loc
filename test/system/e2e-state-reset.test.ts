@@ -40,14 +40,13 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (extra = "") => `
   system Shop {
     subdomain Sales {
-      context Orders with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Orders has scaffoldHandlers {
+        aggregate Order has crudish {
           code: string
         }
-        repository Orders for Order {}
       }
     }
-    api OrdersApi with scaffoldApi(of: Sales)
+    api OrdersApi has scaffoldApi(of: Sales)
     storage pg { type: postgres }
     resource s { for: Orders, kind: state, use: pg }
     deployable d {
@@ -443,12 +442,11 @@ describe("the backend only registers the reset route when told to", () => {
       system Shop {
         user { id: string  role: string }
         subdomain Sales {
-          context Orders with scaffoldHandlers {
-            aggregate Order with crudish { code: string }
-            repository Orders for Order {}
+          context Orders has scaffoldHandlers {
+            aggregate Order has crudish { code: string }
           }
         }
-        api OrdersApi with scaffoldApi(of: Sales)
+        api OrdersApi has scaffoldApi(of: Sales)
         storage pg { type: postgres }
         resource s { for: Orders, kind: state, use: pg }
         deployable d {
@@ -608,15 +606,14 @@ describe("the reset re-applies seed data", () => {
   const SEEDED = (platform: string) => `
     system Shop {
       subdomain Sales {
-        context Orders with scaffoldHandlers {
-          aggregate Order with crudish { code: string }
-          repository Orders for Order {}
+        context Orders has scaffoldHandlers {
+          aggregate Order has crudish { code: string }
           seed default {
             Order { code: "SEEDED-1" }
           }
         }
       }
-      api OrdersApi with scaffoldApi(of: Sales)
+      api OrdersApi has scaffoldApi(of: Sales)
       storage pg { type: postgres }
       resource s { for: Orders, kind: state, use: pg }
       deployable d {

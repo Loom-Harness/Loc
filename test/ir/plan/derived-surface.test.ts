@@ -14,19 +14,17 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish { code: string }
-      repository Orders for Order { }
+    context Ordering has scaffoldHandlers {
+      aggregate Order has crudish { code: string }
     }
   }
   subdomain Fulfilment {
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish { carrier: string }
-      repository Shipments for Shipment { }
+    context Shipping has scaffoldHandlers {
+      aggregate Shipment has crudish { carrier: string }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
-  api ShippingApi with scaffoldApi(of: Fulfilment)
+  api SalesApi has scaffoldApi(of: Sales)
+  api ShippingApi has scaffoldApi(of: Fulfilment)
   storage pg { type: postgres }
   resource orderState { for: Ordering, kind: state, use: pg }
   resource shipState { for: Shipping, kind: state, use: pg }

@@ -23,13 +23,12 @@ const system = (
 ): string => `
   system Demo {${i18n}
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Doc with crudish { name: string }
-        repository Docs for Doc { }
+      context C has scaffoldHandlers {
+        aggregate Doc has crudish { name: string }
       }
     }
-    api DemoApi with scaffoldApi(of: S)
-    ui Web with scaffold(subdomains: [S]) {
+    api DemoApi has scaffoldApi(of: S)
+    ui Web has scaffold(subdomains: [S]) {
       framework: ${framework}
       api Ops: DemoApi${uiBody}
     }
@@ -206,8 +205,8 @@ const CENSUS_UI = `
 
 const censusSystem = (framework: "vue" | "svelte", design: string): string =>
   system(framework, design, CENSUS_UI).replace(
-    "api DemoApi with scaffoldApi(of: S)",
-    "api DemoApi with scaffoldApi(of: S)\n    layout Frame {\n      header { LocaleSwitcher {} }\n      main\n    }",
+    "api DemoApi has scaffoldApi(of: S)",
+    "api DemoApi has scaffoldApi(of: S)\n    layout Frame {\n      header { LocaleSwitcher {} }\n      main\n    }",
   );
 
 /** Path an import specifier resolves to, relative to the project root. */
@@ -398,7 +397,7 @@ describe("one locale for text, formatting and the API", () => {
       const design = { vue: "vuetify", svelte: "flowbite", angular: "angularMaterial" }[framework];
       // The scaffold's own pages carry text, so use a hand-written ui.
       const src = system(framework, design, off)
-        .replace("ui Web with scaffold(subdomains: [S]) {", "ui Web {")
+        .replace("ui Web has scaffold(subdomains: [S]) {", "ui Web {")
         .replace(/\n\s*framework: \w+/, `\n      framework: ${framework}`);
       const files = await generateSystemFiles(src);
       expect(file(files, "src/lib/locale.ts")).toBeUndefined();
@@ -432,7 +431,7 @@ describe("LocaleSwitcher primitive", () => {
   ] as const) {
     it(`${framework}: ships the locale runtime when the switcher is the only i18n-relevant thing`, async () => {
       const src = system(framework, design, alone)
-        .replace("ui Web with scaffold(subdomains: [S]) {", "ui Web {")
+        .replace("ui Web has scaffold(subdomains: [S]) {", "ui Web {")
         .replace(/\n\s*framework: \w+/, `\n      framework: ${framework}`);
       const files = await generateSystemFiles(src);
       expect(file(files, runtime)).toBeDefined();

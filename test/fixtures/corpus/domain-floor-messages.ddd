@@ -29,8 +29,8 @@
 //   * `drain`     — the MESSAGE-LESS precondition, the control: no `errors[]`.
 system DomainFloorMessages {
   subdomain Banking {
-    context Accounts with scaffoldHandlers {
-      aggregate Account with crudish {
+    context Accounts has scaffoldHandlers {
+      aggregate Account has crudish {
         owner: string
         balance: int
         ceiling: int
@@ -57,11 +57,10 @@ system DomainFloorMessages {
         }
       }
 
-      repository Accounts for Account { }
     }
   }
 
-  api BankingApi with scaffoldApi(of: Banking)
+  api BankingApi has scaffoldApi(of: Banking)
 
   storage primary { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: primary }

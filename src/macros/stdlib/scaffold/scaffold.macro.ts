@@ -10,8 +10,8 @@ import { homePage, workflowIsEventTriggeredOnly, workflowsIndexPage } from "./_p
  * `scaffoldWorkflow`) via `invokeMacro`.
  *
  * Composability all the way down.  Unfold one level on
- * `with scaffold(subdomains: [Sales])` reveals
- * `with scaffoldSubdomain(of: Sales)`; unfold that to get
+ * `has scaffold(subdomains: [Sales])` reveals
+ * `has scaffoldSubdomain(of: Sales)`; unfold that to get
  * per-context, per-aggregate macros; unfold a single
  * `scaffoldAggregate` to materialise just its three pages as
  * source so you can customise them while leaving the rest of the

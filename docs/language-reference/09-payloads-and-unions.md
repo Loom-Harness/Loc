@@ -35,7 +35,7 @@ const InspectClaimResponse = z.object({
 }).openapi("InspectClaimResponse");
 ```
 
-A `response <Agg>Response` (or `<Part>Response`) record is that aggregate's (or part's) **read contract**: every backend's response DTO and response serializer renders its fields, in record order, after a leading `id`. `with scaffoldHandlers` splices one per aggregate and part; one written by hand may leave fields out, but each field it names must be a readable member of the aggregate (a field that is not `internal`/`secret`, a containment typed `<Part>Response`, or a `derived`) with that member's type and optionality (`loom.payload-response-field`). A masked member keeps its aggregate's `mask unless` on the record; a payload field cannot declare one itself (`loom.field-mask-on-payload`).
+A `response <Agg>Response` (or `<Part>Response`) record is that aggregate's (or part's) **read contract**: every backend's response DTO and response serializer renders its fields, in record order, after a leading `id`. `has scaffoldHandlers` splices one per aggregate and part; one written by hand may leave fields out, but each field it names must be a readable member of the aggregate (a field that is not `internal`/`secret`, a containment typed `<Part>Response`, or a `derived`) with that member's type and optionality (`loom.payload-response-field`). A masked member keeps its aggregate's `mask unless` on the record; a payload field cannot declare one itself (`loom.field-mask-on-payload`).
 
 ```ddd
 aggregate Employee { name: string  salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)  notes: string internal }
@@ -72,7 +72,7 @@ commandHandler Place(cmd: PlaceOrder): Order id {
   let o = Order.create(code: cmd.code, region: cmd.region)
   return o.id
 }
-api A with scaffoldApi(of: D) { route POST "/place" -> Orders.Place }
+api A has scaffoldApi(of: D) { route POST "/place" -> Orders.Place }
 ```
 
 ::: tabs backend
@@ -143,7 +143,7 @@ An **operation return** is the tagged case — the producer picks the variant, s
 
 ```ddd
 error OutOfStock { sku: string }
-aggregate Order with crudish {
+aggregate Order has crudish {
   code: string
   region: string
   operation reserve(sku: string): string or OutOfStock {
@@ -263,7 +263,7 @@ The four 409 names are the **structural-conflict built-ins** the framework raise
 The RFC-7807 fields are derived from the name: `title` is the prettified name (`OutOfStock` → `"Out Of Stock"`), `type` is `/errors/<kebab-name>` (`/errors/out-of-stock`), and the error record's own fields become problem extensions. A `httpStatus <Error> -> <Code>` clause on the `api` overrides the default; a user-declared error with no stdlib match and no override falls through to 500 and warns.
 
 ```ddd
-api A with scaffoldApi(of: D) {
+api A has scaffoldApi(of: D) {
   httpStatus OutOfStock -> 409
   route POST "/place" -> Orders.Place
 }

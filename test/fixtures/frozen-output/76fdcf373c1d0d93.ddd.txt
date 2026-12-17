@@ -1,20 +1,19 @@
 
 system S {
-  subdomain D { context Shop with scaffoldHandlers {
-    aggregate Order with crudish {
+  subdomain D { context Shop has scaffoldHandlers {
+    aggregate Order has crudish {
       code: string  n: int
       operation bump(by: int) { n := n + by }
     }
-    repository Orders for Order { }
     criterion NonNegative of Order = this.n >= 0
-    queryHandler FetchOrder(orderId: Order id): Order { let o = Orders.get(orderId) return o }
-    queryHandler All(): Order[] { let r = Orders.all(NonNegative()) return r }
-    commandHandler Bump(orderId: Order id, by: int, extra: string) { let o = Orders.get(orderId)  o.bump(by) }
-    commandHandler Update(orderId: Order id) { let o = Orders.get(orderId)  o.bump(1) }
-    commandHandler RemoveOrder(orderId: Order id, why: string) { let o = Orders.get(orderId)  Orders.remove(o) }
+    queryHandler FetchOrder(orderId: Order id): Order { let o = Order.get(orderId) return o }
+    queryHandler All(): Order[] { let r = Order.all(NonNegative()) return r }
+    commandHandler Bump(orderId: Order id, by: int, extra: string) { let o = Order.get(orderId)  o.bump(by) }
+    commandHandler Update(orderId: Order id) { let o = Order.get(orderId)  o.bump(1) }
+    commandHandler RemoveOrder(orderId: Order id, why: string) { let o = Order.get(orderId)  Order.remove(o) }
     commandHandler PlaceOrder(code: string, n: int): Order id { let o = Order.create(code: code, n: n) return o.id }
   }}
-  api A with scaffoldApi(of: D) {
+  api A has scaffoldApi(of: D) {
     route GET "/x/{orderId}" -> Shop.FetchOrder
     route GET "/all2" -> Shop.All
     route POST "/b/{orderId}" -> Shop.Bump

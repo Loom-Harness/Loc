@@ -13,8 +13,8 @@
 // it has no permission query: its submit answers 403 or 409 itself.
 system CanScaffold {
   subdomain Desk {
-    context Support with scaffoldHandlers {
-      aggregate Ticket with crudish(updateOnly: true) {
+    context Support has scaffoldHandlers {
+      aggregate Ticket has crudish(updateOnly: true) {
         title: string
         owner: string immutable
         closed: bool managed = false
@@ -31,10 +31,9 @@ system CanScaffold {
           owner := to
         }
       }
-      repository Tickets for Ticket { }
     }
   }
-  api DeskApi with scaffoldApi(of: Desk)
+  api DeskApi has scaffoldApi(of: Desk)
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
   deployable d {

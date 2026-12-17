@@ -35,12 +35,11 @@ const WITH_PRINCIPAL = (frontend: string) => {
   return `
 system AuditUi {
   user { id: string  email: string }
-  subdomain Shop { context Shop with scaffoldHandlers {
-    aggregate Widget with crudish, auditable { code: string }
-    repository Widgets for Widget { }
+  subdomain Shop { context Shop has scaffoldHandlers {
+    aggregate Widget is auditable has crudish { code: string }
   } }
-  ui Console with scaffold(subdomains: [Shop]) { ${own ? "" : `framework: ${frontend}`} }
-  api ShopApi with scaffoldApi(of: Shop)
+  ui Console has scaffold(subdomains: [Shop]) { ${own ? "" : `framework: ${frontend}`} }
+  api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000  auth: required }
@@ -53,12 +52,11 @@ system AuditUi {
  *  no principal in the model at all. */
 const NO_PRINCIPAL = `
 system AuditUi {
-  subdomain Shop { context Shop with scaffoldHandlers {
-    aggregate Widget with crudish, auditable { code: string }
-    repository Widgets for Widget { }
+  subdomain Shop { context Shop has scaffoldHandlers {
+    aggregate Widget is auditable has crudish { code: string }
   } }
-  ui Console with scaffold(subdomains: [Shop]) { }
-  api ShopApi with scaffoldApi(of: Shop)
+  ui Console has scaffold(subdomains: [Shop]) { }
+  api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
@@ -71,14 +69,12 @@ system AuditUi {
  *  the name being unclaimed, so this must still raise the picker diagnostic. */
 const REAL_USER_AGGREGATE = `
 system Refs {
-  subdomain Shop { context Shop with scaffoldHandlers {
-    aggregate User with crudish { email: string }
-    aggregate Widget with crudish { code: string  owner: User id }
-    repository Widgets for Widget { }
-    repository Users for User { }
+  subdomain Shop { context Shop has scaffoldHandlers {
+    aggregate User has crudish { email: string }
+    aggregate Widget has crudish { code: string  owner: User id }
   } }
-  ui Console with scaffold(subdomains: [Shop]) { }
-  api ShopApi with scaffoldApi(of: Shop)
+  ui Console has scaffold(subdomains: [Shop]) { }
+  api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
@@ -148,12 +144,11 @@ describe("`auditable` + a frontend — the principal is not a domain aggregate",
     // author actually typed fails to link first, whatever this check does.
     const errors = await errorsOf(`
 system HandWritten {
-  subdomain Shop { context Shop with scaffoldHandlers {
-    aggregate Widget with crudish { code: string  owner: User id }
-    repository Widgets for Widget { }
+  subdomain Shop { context Shop has scaffoldHandlers {
+    aggregate Widget has crudish { code: string  owner: User id }
   } }
-  ui Console with scaffold(subdomains: [Shop]) { }
-  api ShopApi with scaffoldApi(of: Shop)
+  ui Console has scaffold(subdomains: [Shop]) { }
+  api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }

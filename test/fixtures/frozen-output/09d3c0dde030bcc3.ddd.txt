@@ -1,13 +1,11 @@
 
 system Ship {
-  subdomain F { context Fulfillment with scaffoldHandlers {
+  subdomain F { context Fulfillment has scaffoldHandlers {
     aggregate Order {
       customerId: string  status: string
       operation place() { precondition status == "Draft"  status := "Placed"  emit OrderPlaced { order: id, at: now() } }
     }
-    repository Orders for Order { }
     aggregate Shipment { orderRef: Order id  status: string }
-    repository Shipments for Shipment { }
     event OrderPlaced { order: Order id, at: datetime }
     channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
     workflow OrderFulfillment {
@@ -21,7 +19,7 @@ system Ship {
       expect(found.status).toBe("Placed")
     }
   } }
-  api FApi with scaffoldApi(of: F)
+  api FApi has scaffoldApi(of: F)
   storage pg { type: postgres }
   resource st { for: Fulfillment, kind: state, use: pg }
   deployable d { platform: python contexts: [Fulfillment] serves: FApi dataSources: [st] port: 4000 }

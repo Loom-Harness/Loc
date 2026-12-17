@@ -86,6 +86,7 @@ import {
   type OpGateState,
   renderAccessSite,
   renderBoundMethodCall,
+  renderRouteLink,
 } from "./data-access.js";
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
 import { localizedModelText } from "./i18n-emit.js";
@@ -1788,6 +1789,13 @@ const EMPTY_ROW_SET: ReadonlySet<string> = new Set<string>();
 export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
   const overridden = ctx.target.renderExprOverride?.(expr, ctx);
   if (overridden !== undefined) return overridden;
+  if (expr.kind === "call" && expr.callKind === "page-api-op" && expr.pageApiOp.kind === "route") {
+    return renderRouteLink(
+      expr,
+      (e) => emitExpr(e, ctx),
+      (from, name) => addPageImport(ctx, from, name),
+    );
+  }
   // A data read in expression position renders as its access site.
   const access = detectDataAccess(expr, ctx);
   if (access) {

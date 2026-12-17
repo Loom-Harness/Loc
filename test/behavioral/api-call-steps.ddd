@@ -1,33 +1,20 @@
-// Ruling 783 — the api-call-step checks (api-call-steps.mjs): a workflow on
-// `shipping` asks `orders` through its api.  The call is a durable step: it
-// carries an effect key, and `orders` answers each key once.  The reactor
-// `fulfil` keeps a run that resumes forward after a crash (row 223): it makes
-// two calls, then writes a row, each segment committed with the run's record.
+// Ruling 783 — the api-call checks (api-call-steps.mjs): a workflow on
+// `shipping` asks `orders` through its api.  The call carries an effect key,
+// and `orders` answers each key once.
 system ApiCallSteps {
   subdomain Orders {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         code: string
         status: string
       }
-      repository Orders for Order
     }
   }
   subdomain Shipping {
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish {
+    context Shipping has scaffoldHandlers {
+      aggregate Shipment has crudish {
         orderCode: string
         status: string
-      }
-      repository Shipments for Shipment { }
-      event ShipmentRequested { code: string }
-      channel Requests { carries: ShipmentRequested  delivery: queue  retention: work }
-      workflow fulfil {
-        on(e: ShipmentRequested) {
-          let first = orders.createOrder({ code: e.code, status: "Draft" })
-          let second = orders.createOrder({ code: e.code + "-B", status: "after " + first.id })
-          let s = Shipment.create(orderCode: e.code + "-B", status: "Fulfilled " + second.id)
-        }
       }
       // The call creates a row in the callee; the body's own write commits
       // after it.  A crash between the two is what the checks kill.
@@ -39,8 +26,8 @@ system ApiCallSteps {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Orders)
-  api ShippingApi with scaffoldApi(of: Shipping)
+  api OrdersApi has scaffoldApi(of: Orders)
+  api ShippingApi has scaffoldApi(of: Shipping)
   storage pg { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }

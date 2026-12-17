@@ -12,11 +12,10 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
   system S {
-    subdomain M { context Sales with scaffoldHandlers {
+    subdomain M { context Sales has scaffoldHandlers {
       aggregate Order { customerId: string }
-      repository Orders for Order { }
     } }
-    api SalesApi with scaffoldApi(of: M)
+    api SalesApi has scaffoldApi(of: M)
     ui WebApp {
       framework: svelte
       api Sales: SalesApi

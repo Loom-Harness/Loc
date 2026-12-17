@@ -1,14 +1,14 @@
 
 system DivProbe {
   subdomain Ops {
-    context Ops with scaffoldHandlers {
+    context Ops has scaffoldHandlers {
 
       valueObject Slot {
         offset: long
         derived half: long = offset.divTrunc(2)
       }
 
-      aggregate Job with crudish {
+      aggregate Job has crudish {
         seq: int
         big: long
         bay: Slot
@@ -22,7 +22,6 @@ system DivProbe {
         }
       }
 
-      repository Jobs for Job { }
 
       domainService Sharding {
         operation shardOf(n: int): int {
@@ -32,7 +31,7 @@ system DivProbe {
     }
   }
 
-  api DivApi with scaffoldApi(of: Ops)
+  api DivApi has scaffoldApi(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable svc {

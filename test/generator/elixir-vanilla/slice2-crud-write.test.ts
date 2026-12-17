@@ -19,15 +19,14 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const VANILLA_SOURCE = `
 system Tasks {
   subdomain Productivity {
-    context Tracker with scaffoldHandlers {
-      aggregate Task with crudish {
+    context Tracker has scaffoldHandlers {
+      aggregate Task has crudish {
         title: string
         done: bool
       }
-      repository Tasks for Task { }
     }
   }
-  api TrackerApi with scaffoldApi(of: Productivity)
+  api TrackerApi has scaffoldApi(of: Productivity)
   storage primary { type: postgres }
   resource trackerState { for: Tracker, kind: state, use: primary }
   deployable api {

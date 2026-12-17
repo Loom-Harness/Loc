@@ -3,9 +3,8 @@ system E {
   user { id: string  tier: Tier }
   subdomain S { context C {
     enum Tier { Gold, Silver }
-    aggregate Note with crudish { body: string  operation pin() { requires currentUser.tier == Gold } }
+    aggregate Note has crudish { body: string  operation pin() { requires currentUser.tier == Gold } }
     policy { read Note requires true }
-    repository Notes for Note { }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

@@ -8,7 +8,7 @@
 //
 // `docs/tenancy.md` promises exactly this bootstrap — "POST /organizations
 // works for any authenticated principal … closing the signup loop" — while its
-// own inline example omitted the `with crudish` that makes the route exist.
+// own inline example omitted the `has crudish` that makes the route exist.
 // The fixture that same doc cites as the end-to-end pin (`tenancy-owned.ddd`)
 // declares it.  Both halves are fixed; this pins the check.
 //
@@ -31,12 +31,10 @@ system Billder {
   tenancy by user.tenantId of Organization
   subdomain Billing {
     context Invoicing {
-      aggregate Invoice with tenantOwned { number: string  amountDue: decimal }
-      repository Invoices for Invoice { }
+      aggregate Invoice is tenantOwned { number: string  amountDue: decimal }
     }
     context Accounts {
       ${registry}
-      repository Organizations for Organization { }
 ${extra}
     }
   }
@@ -66,7 +64,7 @@ describe("the tenant registry must be constructible", () => {
   });
 
   it("a declared create satisfies it", async () => {
-    expect(await codes(sys("aggregate Organization with crudish { name: string }"))).not.toContain(
+    expect(await codes(sys("aggregate Organization has crudish { name: string }"))).not.toContain(
       CODE,
     );
   });
@@ -83,7 +81,7 @@ describe("the tenant registry must be constructible", () => {
   it("does not fire on an ordinary non-registry aggregate", async () => {
     // The whole reason the check is narrowed: `Invoice` in every fixture above
     // has no `create` either, and that is unremarkable.
-    const out = await codes(sys("aggregate Organization with crudish { name: string }"));
+    const out = await codes(sys("aggregate Organization has crudish { name: string }"));
     expect(out).not.toContain(CODE);
   });
 });

@@ -30,9 +30,8 @@ function run(args: string[]): { stdout: string; stderr: string; status: number }
 const ONE_ADVISORY = `system S {
   context C {
     enum St { Held, Released }
-    aggregate Dep with crudish { amount: int
+    aggregate Dep has crudish { amount: int
       status: St }
-    repository Deps for Dep { }
     criterion Held of Dep = status == St.Held
     retrieval HeldDeps of Dep { where Held }
   }

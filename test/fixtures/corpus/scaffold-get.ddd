@@ -6,18 +6,16 @@
 // the two wire goldens must agree request for request.
 system SG {
   subdomain D {
-    context Shop with scaffoldHandlers, scaffoldGet(of: ByCode), scaffoldGet(of: Item, key: "sku") {
-      aggregate Order with crudish { code: string }
-      aggregate Item with crudish {
+    context Shop has scaffoldHandlers, scaffoldGet(of: ByCode), scaffoldGet(of: Item, key: "sku") {
+      aggregate Order has crudish { code: string }
+      aggregate Item has crudish {
         sku: string
         unique (sku)
       }
-      repository Orders for Order { }
-      repository Items for Item { }
       criterion ByCode(code: string) of Order = this.code == code
     }
   }
-  api A with scaffoldApi(of: D), scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku")
+  api A has scaffoldApi(of: D), scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku")
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d {

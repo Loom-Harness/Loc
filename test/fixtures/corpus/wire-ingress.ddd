@@ -22,9 +22,9 @@
 //
 system WireIngress {
   subdomain Shop {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       valueObject Offer { price: money  note: string? }
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         name: string
         price: money
         qty: int
@@ -32,10 +32,9 @@ system WireIngress {
         operation reprice(newPrice: money) { price := newPrice }
         operation restock(n: int) { qty := n }
       }
-      repository Products for Product { }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable d {

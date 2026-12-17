@@ -26,8 +26,8 @@
 // document) stays at the root.  So `/api` + the declared path is the contract,
 // and the bare value is the body.
 //
-// The second describe pins D-EXPLICIT-ROUTE-WINS.  `with scaffoldHandlers` +
-// `with scaffoldApi` synthesises one explicit route per create / operation /
+// The second describe pins D-EXPLICIT-ROUTE-WINS.  `has scaffoldHandlers` +
+// `has scaffoldApi` synthesises one explicit route per create / operation /
 // get-by-id / destroy — the same slots the always-on auto-derived REST
 // surface occupies.  The explicit route owns each such slot: the derived
 // surface yields it, so the two never register on one slot (elixir would fail
@@ -42,17 +42,16 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const CLEAN_SRC = (platform: string) => `
 system Echoes {
   subdomain D {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Order {
         code: string
         status: string
         operation cancel() { status := "cancelled" }
       }
-      repository Orders for Order { }
       commandHandler Echo(text: string): string { return text }
     }
   }
-  api A with scaffoldApi(of: D) {
+  api A has scaffoldApi(of: D) {
     route POST "/echo/{text}" -> Sales.Echo
   }
   storage pg { type: postgres }
@@ -74,7 +73,7 @@ system Echoes {
 const SCAFFOLD_SRC = (platform: string) => `
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       aggregate Order {
         code: string
         status: string = "new"
@@ -82,10 +81,9 @@ system Shop {
         operation cancel() when status == "new" { status := "cancelled" }
         destroy { }
       }
-      repository Orders for Order
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has scaffoldApi(of: Sales) {
     httpStatus CreateOrderCommand -> 201
     route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
     route POST "/orders" send Ordering.CreateOrderCommand
@@ -295,17 +293,16 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
     const src = `
 system ExternHandlerSys {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Order {
         customerId: string
         status: string
       }
-      repository Orders for Order { }
       commandHandler PlaceOrder(customerId: string): Order id extern;
       queryHandler   GetQuote(sku: string): string extern;
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has scaffoldApi(of: Sales) {
     route POST "/orders"        -> Sales.PlaceOrder
     route GET  "/quotes/{sku}"  -> Sales.GetQuote
   }

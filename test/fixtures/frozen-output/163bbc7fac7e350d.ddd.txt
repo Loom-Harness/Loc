@@ -2,13 +2,12 @@
 system Cover {
   subdomain Ops {
     context Policies {
-      aggregate Pol with crudish {
+      aggregate Pol has crudish {
         name: string
       }
-      repository Pols for Pol { }
     }
     context Claims {
-      aggregate Clm with crudish {
+      aggregate Clm has crudish {
         others: Policies.Pol id[]
         operation attach(p: Policies.Pol id) {
           others += p
@@ -17,7 +16,6 @@ system Cover {
           others -= p
         }
       }
-      repository Clms for Clm { }
       criterion ClmsHolding(p: Policies.Pol id) of Clm = this.others.contains(p)
     }
   }

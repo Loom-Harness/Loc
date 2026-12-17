@@ -43,8 +43,8 @@
 // equality hold.
 system NumericOperands {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has scaffoldHandlers {
+      aggregate Order has crudish {
         qty: int
         price: money
         count: int
@@ -88,11 +88,10 @@ system NumericOperands {
       // the expression gates this fixture witnesses.  Recorded in the M-T6.44
       // PR body as a named finding; the Ecto-filter-path safety is pinned by
       // the filter-context cases in vanilla-render-expr.test.ts instead.
-      repository Orders for Order { }
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable d {

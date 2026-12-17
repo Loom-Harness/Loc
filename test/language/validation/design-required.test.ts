@@ -12,7 +12,7 @@ import { parseString } from "../../_helpers/parse.js";
 const src = (deployables: string, uiFramework = "") => `
 system S {
   subdomain Sales { context Orders { aggregate Order { total: int } } }
-  ui Web with scaffold(subdomains: [Sales]) {${uiFramework ? ` framework: ${uiFramework}` : ""} }
+  ui Web has scaffold(subdomains: [Sales]) {${uiFramework ? ` framework: ${uiFramework}` : ""} }
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   ${deployables}

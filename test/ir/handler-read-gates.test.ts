@@ -13,33 +13,38 @@ import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS = ["node", "dotnet", "python", "java", "elixir"] as const;
-const GATE = 'currentUser.role == "agent"';
+const GATE = "currentUser.role == agent";
 
 const SRC = (
   platform: string,
-  opts: { policy?: boolean; body?: string; extra?: string; orderWith?: string } = {},
+  opts: {
+    policy?: boolean;
+    body?: string;
+    extra?: string;
+    orderWith?: string;
+    audited?: boolean;
+  } = {},
 ) => `
   system Shop {
+    roles { agent clerk }
     user { id: guid  role: string }
     subdomain Sales {
-      context Shop with scaffoldHandlers {
-        aggregate Order with ${opts.orderWith ?? "crudish"} { code: string }
-        aggregate Note with crudish { text: string }
-        repository Orders for Order
-        repository Notes for Note
+      context Shop has scaffoldHandlers {
+        aggregate Order ${opts.audited ? "audited " : ""}${opts.orderWith ?? "has crudish"} { code: string }
+        aggregate Note has crudish { text: string }
         criterion ByCode(code: string) of Order = this.code == code
         ${opts.policy === false ? "" : `policy { read Order requires ${GATE} }`}
         queryHandler GetOrderByCode(code: string): Order {
-          ${opts.body ?? "if let x = Orders.find(ByCode(code)) { return x } else { notFound }"}
+          ${opts.body ?? "if let x = Order.find(ByCode(code)) { return x } else { notFound }"}
         }
         queryHandler GetNote(noteId: Note id): Note {
-          let n = Notes.get(noteId)
+          let n = Note.get(noteId)
           return n
         }
         ${opts.extra ?? ""}
       }
     }
-    api A with scaffoldApi(of: Sales) {
+    api A has scaffoldApi(of: Sales) {
       route GET "/orders/by_code" -> Shop.GetOrderByCode
       route GET "/notes/one" -> Shop.GetNote
     }
@@ -68,9 +73,9 @@ describe("handler read gates — IR (phase ⑥)", () => {
   it("gates a history read: a row's trail is a read of the row", async () => {
     const { ctx } = await ctxIR(
       SRC("node", {
-        orderWith: "crudish audited",
+        audited: true,
         extra: `queryHandler OrderChangeCount(orderId: Order id): int {
-          let h = Orders.history(orderId)
+          let h = Order.history(orderId)
           return h.count
         }`,
       }),
@@ -83,7 +88,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
   it("gates a workflow instance read with the workflow's instance gate", async () => {
     const wf = (gate: string) => `workflow Track${gate} {
           orderId: Order id
-          create(orderId: Order id) by orderId { let o = Orders.get(orderId) }
+          create(orderId: Order id) by orderId { let o = Order.get(orderId) }
         }
         queryHandler TrackCount(orderId: Order id): int {
           let xs = Track.instances()
@@ -91,7 +96,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
           return xs.count
         }`;
     const { ctx } = await ctxIR(
-      SRC("node", { policy: false, extra: wf(' requires currentUser.role == "clerk"') }),
+      SRC("node", { policy: false, extra: wf(" requires currentUser.role == clerk") }),
     );
     const stmts = ctx.queryHandlers?.find((q) => q.name === "TrackCount")?.statements ?? [];
     expect(stmts[0]?.kind === "requires" && stmts[0].readGateOf).toBe("Track");
@@ -115,7 +120,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
           return xs.count
         }`;
     const { ctx } = await ctxIR(
-      SRC("node", { policy: false, extra: proj(' requires currentUser.role == "clerk"') }),
+      SRC("node", { policy: false, extra: proj(" requires currentUser.role == clerk") }),
     );
     const stmts = ctx.queryHandlers?.find((q) => q.name === "BoardCount")?.statements ?? [];
     expect(stmts[0]?.kind === "requires" && stmts[0].readGateOf).toBe("Board");
@@ -129,7 +134,9 @@ describe("handler read gates — IR (phase ⑥)", () => {
     const { ctx } = await ctxIR(SRC("node"));
     const first = ctx.queryHandlers?.find((q) => q.name === "GetOrderByCode")?.statements[0];
     expect(first?.kind).toBe("requires");
-    expect(first?.kind === "requires" && first.source).toBe(`read Order requires ${GATE}`);
+    expect(first?.kind === "requires" && first.source).toBe(
+      'read Order requires currentUser.role == "agent"',
+    );
   });
 
   it("leaves a handler over an ungated aggregate alone (negative)", async () => {
@@ -148,7 +155,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
       SRC("node", {
         extra: `retrieval Everything() of Order { where this.code != "" }
         queryHandler ListOrders(): Order paged {
-          let r = Orders.all(Everything())
+          let r = Order.all(Everything())
           return r
         }`,
       }),
@@ -163,8 +170,8 @@ describe("handler read gates — IR (phase ⑥)", () => {
     // leading `requires` is what enforces `policy read` for it.
     const { ctx } = await ctxIR(
       SRC("node", {
-        orderWith: "crudish, softDeletable",
-        body: "if let x = Orders.find(ByCode(code)) ignoring softDeletable { return x } else { notFound }",
+        orderWith: "is softDeletable has crudish",
+        body: "if let x = Order.find(ByCode(code)) ignoring softDeletable { return x } else { notFound }",
       }),
     );
     const h = ctx.queryHandlers?.find((q) => q.name === "GetOrderByCode");
@@ -175,14 +182,16 @@ describe("handler read gates — IR (phase ⑥)", () => {
     ).toBeTruthy();
     const first = h?.statements[0];
     expect(first?.kind).toBe("requires");
-    expect(first?.kind === "requires" && first.source).toBe(`read Order requires ${GATE}`);
+    expect(first?.kind === "requires" && first.source).toBe(
+      'read Order requires currentUser.role == "agent"',
+    );
   });
 
   it("gates a commandHandler that reads", async () => {
     const { ctx } = await ctxIR(
       SRC("node", {
         extra: `commandHandler Touch(orderId: Order id) {
-          let o = Orders.get(orderId)
+          let o = Order.get(orderId)
         }`,
       }),
     );
@@ -194,7 +203,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
     const { ctx } = await ctxIR(
       SRC("node", {
         body: `requires ${GATE}
-          if let x = Orders.find(ByCode(code)) { return x } else { notFound }`,
+          if let x = Order.find(ByCode(code)) { return x } else { notFound }`,
       }),
     );
     expect(requiresCount(ctx, "GetOrderByCode")).toBe(1);

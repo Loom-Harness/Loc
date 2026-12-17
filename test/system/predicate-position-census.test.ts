@@ -93,16 +93,15 @@ function bodyFor(position: Position, shapes: readonly number[]): string {
   switch (position) {
     case "criterion-read":
       return `
-        aggregate Order with crudish {
+        aggregate Order has crudish {
           ${FIELDS}
         }
-        repository Orders for Order
 ${shapes.map((i) => criterionRead(tag(i), "", at(i, "this"), "Order", "Orders").members).join("\n")}`;
     case "capability-filter":
       return shapes
         .map(
           (i) => `
-        aggregate Order${tag(i)} with crudish {
+        aggregate Order${tag(i)} has crudish {
           ${FIELDS}
           filter ${at(i, "this")}
         }
@@ -111,10 +110,9 @@ ${shapes.map((i) => criterionRead(tag(i), "", at(i, "this"), "Order", "Orders").
         .join("\n");
     case "projection-where":
       return `
-        aggregate Order with crudish {
+        aggregate Order has crudish {
           ${FIELDS}
         }
-        repository Orders for Order { }
 ${shapes
   .map(
     (i) => `
@@ -128,10 +126,9 @@ ${shapes
   .join("\n")}`;
     case "aggregation-where":
       return `
-        aggregate Order with crudish {
+        aggregate Order has crudish {
           ${FIELDS}
         }
-        repository Orders for Order { }
 ${shapes
   .map(
     (i) => `
@@ -149,9 +146,9 @@ ${shapes
 function source(adapter: Adapter, position: Position, shapes: readonly number[]): string {
   return `
 system S {
-  api OrdersApi with scaffoldApi(of: M)
+  api OrdersApi has scaffoldApi(of: M)
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       valueObject Flags { active: bool  label: string }
 ${bodyFor(position, shapes)}
     }

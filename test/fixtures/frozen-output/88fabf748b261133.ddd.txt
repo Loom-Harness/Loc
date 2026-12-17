@@ -1,19 +1,19 @@
 
 system Sales {
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Customer with crudish {
+      aggregate Customer has crudish {
         name: string
         derived display: string = name
       }
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         sku: string
         price: Cost
         derived display: string = sku
       }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: Customer id
         contains lines: OrderLine[]
         function isMutable(): bool = true
@@ -26,12 +26,9 @@ system Sales {
           quantity: int
         }
       }
-      repository Customers for Customer { }
-      repository Products for Product { }
-      repository Orders for Order { }
     }
   }
-  ui WebApp with scaffold(subdomains: [Sales]) { framework: angular, api Sales: SalesApi }
+  ui WebApp has scaffold(subdomains: [Sales]) { framework: angular, api Sales: SalesApi }
   storage db { type: postgres }
   resource st { for: Sales, kind: state, use: db }
   deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000 }

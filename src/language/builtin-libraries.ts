@@ -5,7 +5,7 @@
 //                    — seen by a context that calls a parse method
 //                      (`builtin-parse.ts`)
 //   LoomSharing      enum ShareGranteeKind { Org, User }
-//                    — seen by a context holding an aggregate `with shareable`
+//                    — seen by a context holding an aggregate `has shareable`
 //                      (the `<X>Share` aggregates that macro emits type their
 //                      `granteeKind` by it)
 //   LoomMoney        enum Currency { <ISO 4217> }, valueObject Money
@@ -46,6 +46,7 @@ import {
 } from "./builtin-dead-letters.js";
 import { moneyMembers, namesMoney } from "./builtin-money.js";
 import { callsParseMethod, parseMembers, wire } from "./builtin-parse.js";
+import { headerCalls } from "./decl-header.js";
 import {
   type BoundedContext,
   isAggregate,
@@ -85,7 +86,7 @@ const SPECS: readonly LibrarySpec[] = [
     members: () => [enumDecl(SHARE_GRANTEE_KIND, SHARE_GRANTEE_KINDS)],
     usedBy: (ctx) =>
       (ctx.members ?? []).some(
-        (m) => isAggregate(m) && (m.withClause?.calls ?? []).some((c) => c.name === SHAREABLE),
+        (m) => isAggregate(m) && headerCalls(m.header).some((c) => c.name === SHAREABLE),
       ),
   },
   {

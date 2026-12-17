@@ -53,18 +53,18 @@ const GATEWAY = "http://localhost:8088";
 // through `Apps {}`.
 const FIXTURE = `
 system Gw {
-  subdomain Catalog { context Catalog with scaffoldHandlers {
-    aggregate Product with crudish { sku: string }
+  subdomain Catalog { context Catalog has scaffoldHandlers {
+    aggregate Product has crudish { sku: string }
   } }
-  ui Back with scaffold(subdomains: [Catalog]) { page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Shop with scaffold(subdomains: [Catalog]) { framework: vue page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Kiosk with scaffold(subdomains: [Catalog]) { framework: svelte page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Ops with scaffold(subdomains: [Catalog]) { framework: angular page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Fz with scaffold(subdomains: [Catalog]) { framework: feliz page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
-  ui Mob with scaffold(subdomains: [Catalog]) { framework: flutter page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Back has scaffold(subdomains: [Catalog]) { page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Shop has scaffold(subdomains: [Catalog]) { framework: vue page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Kiosk has scaffold(subdomains: [Catalog]) { framework: svelte page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Ops has scaffold(subdomains: [Catalog]) { framework: angular page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Fz has scaffold(subdomains: [Catalog]) { framework: feliz page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
+  ui Mob has scaffold(subdomains: [Catalog]) { framework: flutter page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has scaffoldApi(of: Catalog)
   deployable admin { platform: node contexts: [Catalog] serves: CatalogApi dataSources: [catalogState] port: 3000 }
   deployable back { platform: web design: mantine targets: admin ui: Back port: 3001 }
   deployable shop { platform: web design: vuetify targets: admin ui: Shop port: 3002 }

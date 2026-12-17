@@ -29,6 +29,10 @@ import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { accessRecord } from "../../plan/access-record.js";
 import {
+  effectivePermissions,
+  isPrincipalPermissionsRead,
+} from "../../plan/effective-permissions.js";
+import {
   readsEventStream,
   withoutScaffoldedHandlers,
   withScaffoldedApiDerived,
@@ -48,8 +52,8 @@ import {
 import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
+import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
-import { sendsIn } from "../../plan/workflow-steps.js";
 import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
@@ -97,6 +101,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       }
       return uses;
     },
+  },
+  "key:ignoringTenant@unique": {
+    label: "`unique (…) ignoring tenantOwned`",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        (a.uniqueKeys ?? [])
+          .filter((uk) => uk.ignoring !== undefined)
+          .map((uk) => ({
+            what: `'${ctx.name}.${a.name}' \`${uk.source}\``,
+            source: `${ctx.name}/${a.name}`,
+            origin: a.origin,
+          })),
+      ),
   },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",
@@ -646,6 +663,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         });
       forEachContextExpr(ctx, ({ expr, source }) => {
         if (isPrincipalRoleRead(expr)) uses.push({ what: source, source });
+      });
+      return uses;
+    },
+  },
+  "read:roleGrants@principal": {
+    label:
+      "a role's catalogue grants (`currentUser.permissions` read through `roles { r grants [ … ] }`)",
+    backend: (ctx, sys) => {
+      const plan = effectivePermissions(sys);
+      if (plan === undefined || !plan.grants.some((r) => r.grants.length > 0)) return [];
+      const uses: ConstructUse[] = [];
+      forEachContextExpr(ctx, ({ expr, source }) => {
+        if (isPrincipalPermissionsRead(expr)) uses.push({ what: source, source });
       });
       return uses;
     },

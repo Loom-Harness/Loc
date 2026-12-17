@@ -17,11 +17,11 @@
 // no EF AppDbContext and no NotImplementedException on the Dapper deployable.
 
 system DapperOutbox {
-  api FulfillmentApi with scaffoldApi(of: Fulfillment)
+  api FulfillmentApi has scaffoldApi(of: Fulfillment)
 
   subdomain Fulfillment {
-    context Fulfillment with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Fulfillment has scaffoldHandlers {
+      aggregate Order has crudish {
         customerId: string
         status: string
         operation place() {
@@ -30,14 +30,12 @@ system DapperOutbox {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order { }
 
       aggregate Shipment {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }
       }
-      repository Shipments for Shipment { }
       criterion ShipmentsByOrder(order: Order id) of Shipment = this.orderRef == order
 
       event OrderPlaced { order: Order id, at: datetime }
@@ -61,7 +59,7 @@ system DapperOutbox {
           emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          let ship = Shipments.get(s.shipment)
+          let ship = Shipment.get(s.shipment)
           ship.markTracked()
         }
       }

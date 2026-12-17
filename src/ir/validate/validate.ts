@@ -52,6 +52,7 @@ import {
 import { validateModelTextOwners } from "./checks/model-text-owner-checks.js";
 import { validateObservers } from "./checks/observe-checks.js";
 import { validateOptionalBindings } from "./checks/optional-binding-checks.js";
+import { validateOrglessGates } from "./checks/orgless-gate-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
@@ -368,6 +369,7 @@ export function validateLoomModel(
     // Tenancy (tenancy.md): registry existence, the explicit-
     // stance lint, marker-without-declaration, conflicting markers.
     validateTenancy(sys, diags);
+    validateOrglessGates(sys, diags);
     // Timer sources (scheduling.md, M-T4.1): cadence well-formedness, the
     // infra-emitted tick-event shape, single-fire state requirement, and the
     // dead-config unbound warning.
@@ -486,6 +488,7 @@ export function validateLoomModel(
       // `validateDomainServices` above.
       [...allContexts(loom)],
       [...loom.rootValueObjects, ...loom.rootEnums, ...loom.rootPayloads].map((d) => d.name),
+      systemOfContext.get(c),
     );
     // Explicit application-layer handlers (unfoldable-api-derivation.md, Layer 3):
     // queryHandler-read-only + commandHandler-single-aggregate layering contracts.
@@ -514,7 +517,12 @@ export function validateLoomModel(
     validateAppendOnlyWrites(c, diags);
     validateObservers(c, loom, systemOfContext.get(c), diags);
     validatePersistedCollectionPositions(c, diags, systemOfContext.get(c));
-    validateInheritanceStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
+    validateInheritanceStorage(
+      c,
+      diags,
+      backendPlatformsByContext.get(c.name) ?? new Set(),
+      systemOfContext.get(c),
+    );
     validateEventSourcedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateFieldMask(

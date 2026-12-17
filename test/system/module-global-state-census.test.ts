@@ -96,6 +96,11 @@ const PINNED: Record<string, Pin> = {
     reason:
       "`buildFluentRules` sets it to 0 before rendering each rule's predicate, synchronously.",
   },
+  "src/language/catalogue.ts:composedRoles": {
+    discipline: "per-run-reset",
+    reason:
+      "`lowerProject` calls `setComposedRoles` before lowering any body; it is read only while that lowering runs.",
+  },
   "src/ir/lower/lower-expr.ts:ambientEnumIndex": {
     discipline: "per-run-reset",
     reason: "`lowerModel` calls `setAmbientEnumIndex` before lowering any body (lower.ts:271).",
@@ -113,7 +118,7 @@ const PINNED: Record<string, Pin> = {
     reason:
       "WeakMap keyed by the AST root it types; reassigned empty by `invalidateTyping` on every `DocumentBuilder.onUpdate`.",
   },
-  "src/language/typing/shared.ts:composedRootsOf": {
+  "src/language/composed-roots.ts:composedRootsOf": {
     discipline: "keyed-cache",
     reason:
       "WeakMap keyed by a parsed AST root, bound to its workspace's import-closure lookup at the Parsed build phase; a lookup only answers for a root its workspace still holds.",

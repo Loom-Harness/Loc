@@ -35,12 +35,11 @@ const CTX: PageNameCtx = { aggregateNames: ["Order"], workflowNames: [] };
 
 const HEAD = `
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string }
-      repository Orders for Order { }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { code: string }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080 }
@@ -52,7 +51,7 @@ const HEAD = `
 const EXPLICIT = `
 system Shop {
 ${HEAD}
-  ui WebApp with scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales]) {
     api Sales: SalesApi
     area Ops {
       page Dashboard { route: "/ops/dashboard" title: "Ops dashboard" body: Heading { "Ops" } }
@@ -92,7 +91,7 @@ ${HEAD}
 const SCAFFOLD_ONLY = `
 system Shop3 {
 ${HEAD}
-  ui WebApp with scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales]) {
     api Sales: SalesApi
   }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }

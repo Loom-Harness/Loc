@@ -29,11 +29,10 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platformDecl: string, authLine = ", auth: required") => `
   system PS {
     user { id: guid  name: string }
-    subdomain D { context Shop with scaffoldHandlers {
-      aggregate Order with auditable { code: string }
-      repository Orders for Order { }
+    subdomain D { context Shop has scaffoldHandlers {
+      aggregate Order is auditable { code: string }
     }}
-    api A with scaffoldApi(of: D)
+    api A has scaffoldApi(of: D)
     storage primary { type: postgres }
     resource st { for: Shop, kind: state, use: primary }
     deployable api { platform: ${platformSource(platformDecl)}, contexts: [Shop], dataSources: [st], serves: A, port: 8081${authLine} }
@@ -48,13 +47,13 @@ describe("lifecycle-stamp backend support gate", () => {
     "python",
     "elixir",
     "elixir",
-  ])("does NOT gate `with auditable` (authed) on the %s backend", async (platform) => {
+  ])("does NOT gate `is auditable` (authed) on the %s backend", async (platform) => {
     const loom = await buildLoomModel(src(platform));
     const stampErrors = validateLoomModel(loom).filter((d) => /^loom\.stamp-/.test(d.code ?? ""));
     expect(stampErrors).toEqual([]);
   });
 
-  // `with auditable` references `currentUser` (createdBy/updatedBy := currentUser),
+  // `is auditable` references `currentUser` (createdBy/updatedBy := currentUser),
   // so a deployable WITHOUT auth has no request actor to stamp from — still a
   // fail-fast on the elixir vanilla foundation (and on Ash), the principal-
   // without-auth case that survives the gate removal.
@@ -83,8 +82,8 @@ describe("lifecycle-stamp backend support gate", () => {
   ])("gates a lifecycle stamp on an event-sourced aggregate (%s)", async (platform) => {
     const loom = await buildLoomModel(
       src(platform).replace(
-        "aggregate Order with auditable { code: string }",
-        "aggregate Order persistedAs: eventLog with auditable { code: string }",
+        "aggregate Order is auditable { code: string }",
+        "aggregate Order persistedAs: eventLog is auditable { code: string }",
       ),
     );
     const errors = validateLoomModel(loom).filter(
@@ -97,7 +96,7 @@ describe("lifecycle-stamp backend support gate", () => {
     expect(errors[0]!.message).toContain("folded from its event stream");
   });
 
-  // `with tenantOwned` on an event-sourced aggregate: the capability's
+  // `is tenantOwned` on an event-sourced aggregate: the capability's
   // `tenantId` stamp lands on the stream's metadata, not on folded
   // state, so the stamp gate stays silent on every backend (the backends that
   // do not yet carry a stream tenant refuse it under their own code).
@@ -105,20 +104,18 @@ describe("lifecycle-stamp backend support gate", () => {
     system T {
       user { id: guid  tenantId: string }
       tenancy by user.tenantId of Org
-      subdomain S { context C with scaffoldHandlers {
+      subdomain S { context C has scaffoldHandlers {
         event Opened { ledger: Ledger id }
-        aggregate Ledger persistedAs: eventLog with tenantOwned {
+        aggregate Ledger persistedAs: eventLog is tenantOwned {
           opened: bool
           ${extra}
           create open() { emit Opened { ledger: id } }
           apply(e: Opened) { opened := true }
         }
-        aggregate Org with crudish { name: string }
-        repository Ledgers for Ledger { }
-        repository Orgs for Org { }
+        aggregate Org has crudish { name: string }
         policy { write Org requires currentUser.isSystem }
       }}
-      api A with scaffoldApi(of: S)
+      api A has scaffoldApi(of: S)
       storage pg { type: postgres }
       resource st { for: C, kind: eventLog, use: pg }
       resource st2 { for: C, kind: state, use: pg }
@@ -157,11 +154,10 @@ describe("lifecycle-stamp backend support gate", () => {
   it("a stamp-free aggregate on node is clean", async () => {
     const loom = await buildLoomModel(`
       system PS {
-        subdomain D { context Shop with scaffoldHandlers {
+        subdomain D { context Shop has scaffoldHandlers {
           aggregate Order { code: string }
-          repository Orders for Order { }
         }}
-        api A with scaffoldApi(of: D)
+        api A has scaffoldApi(of: D)
         storage primary { type: postgres }
         resource st { for: Shop, kind: state, use: primary }
         deployable api { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 8081 }

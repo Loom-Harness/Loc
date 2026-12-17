@@ -41,13 +41,13 @@ system SalesSystem {
   // design cannot honour is refused (`loom.theme-token-unsupported`).
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer with crudish {
+      aggregate Customer has crudish {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
@@ -55,7 +55,7 @@ system SalesSystem {
         derived display: string = name
       }
 
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         sku: string
         price: Money
         // `File` as an AGGREGATE FIELD — the shape whose Dart emission once
@@ -83,7 +83,7 @@ system SalesSystem {
         derived display: string = sku
       }
 
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -136,15 +136,12 @@ system SalesSystem {
         }
       }
 
-      repository Customers for Customer { }
-      repository Products for Product { }
-      repository Orders for Order { }
 
       workflow placeOrder transactional {
         create(customerId: Customer id, productId: Product id, qty: int): Order id {
           precondition quantityMustBePositive: qty > 0
-          let customer = Customers.get(customerId)
-          let product = Products.get(productId)
+          let customer = Customer.get(customerId)
+          let product = Product.get(productId)
           let order = Order.create(
             customerId: customer.id,
             status: Draft,
@@ -158,7 +155,7 @@ system SalesSystem {
     }
   }
 
-  ui WebApp with scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales]) {
   }
 
   storage primary { type: postgres }
@@ -169,7 +166,7 @@ system SalesSystem {
   storage blobs { type: localDisk }
   resource salesFiles { for: Sales, kind: objectStore, use: blobs }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   deployable api {
     platform: node
     contexts: [Sales]

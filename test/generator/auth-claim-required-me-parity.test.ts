@@ -41,10 +41,9 @@ system Desk {
   }
   subdomain Support {
     context Agents {
-      aggregate Agent with crudish {
+      aggregate Agent has crudish {
         name: string
       }
-      repository Agents for Agent { }
     }
   }
   storage primary { type: postgres }

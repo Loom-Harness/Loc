@@ -15,7 +15,6 @@ system S {
         invariant isBig == false
         entity Line { amount: int }
       }
-      repository Orders for Order { }
       
     }
   }

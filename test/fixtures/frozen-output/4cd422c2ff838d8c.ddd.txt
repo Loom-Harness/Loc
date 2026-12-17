@@ -5,12 +5,11 @@
 // derived `GET /orders/{id}`.
 system CreateHandlerAnswersCreated {
   subdomain Shop {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Order {
         code: string
         create(code: string) { }
       }
-      repository Orders for Order { }
 
       command Register { code: string }
       commandHandler RegisterHandler(cmd: Register): Order id {
@@ -20,7 +19,7 @@ system CreateHandlerAnswersCreated {
     }
   }
 
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi has scaffoldApi(of: Shop) {
     httpStatus Register -> 201
     route POST "/register" send Sales.Register
   }

@@ -8,6 +8,7 @@ import { parseString } from "../../_helpers/parse.js";
 
 const wrap = (body: string) => `
   system Sys {
+    roles { admin agent }
     user { id: string  role: string }
     subdomain S {
       context Tickets {
@@ -15,7 +16,6 @@ const wrap = (body: string) => `
           subject: string  open: bool
           ${body}
         }
-        repository Tickets for Ticket { }
       }
     }
   }
@@ -23,11 +23,11 @@ const wrap = (body: string) => `
 
 const wrapWf = (createGate: string) => `
   system Sys {
+    roles { admin agent }
     user { id: string  role: string }
     subdomain S {
       context Tickets {
         aggregate Ticket { subject: string  open: bool }
-        repository Tickets for Ticket { }
         workflow Triage {
           create open(subject: string) ${createGate} {
             precondition subject.length > 0
@@ -49,7 +49,7 @@ describe("operation / workflow requires gate — AST validation", () => {
   it("accepts a boolean operation gate referencing currentUser + params + this", async () => {
     const { errors } = await parseString(
       wrap(
-        'operation reassign(to: string) requires currentUser.role == "admin" && to != subject { open := false }',
+        "operation reassign(to: string) requires currentUser.role == admin && to != subject { open := false }",
       ),
     );
     expect(errors).toEqual([]);
@@ -57,7 +57,7 @@ describe("operation / workflow requires gate — AST validation", () => {
 
   it("warns that a gate on a private operation has no effect", async () => {
     const { errors, warnings } = await parseString(
-      wrap('private operation close() requires currentUser.role == "agent" { open := false }'),
+      wrap("private operation close() requires currentUser.role == agent { open := false }"),
     );
     expect(errors).toEqual([]);
     expect(warnings.some((w) => /'requires' has no effect on private operation/.test(w))).toBe(
@@ -71,7 +71,7 @@ describe("operation / workflow requires gate — AST validation", () => {
   });
 
   it("accepts a boolean workflow create gate", async () => {
-    const { errors } = await parseString(wrapWf('requires currentUser.role == "admin"'));
+    const { errors } = await parseString(wrapWf("requires currentUser.role == admin"));
     expect(errors).toEqual([]);
   });
 });

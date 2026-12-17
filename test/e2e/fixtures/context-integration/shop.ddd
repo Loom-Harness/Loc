@@ -12,13 +12,12 @@
 // (`rejectionPlan`).
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has scaffoldHandlers {
       aggregate Order {
         customerId: string
         status: string
         operation place() { precondition status == "Draft"  status := "Placed" }
       }
-      repository Orders for Order { }
       test "places an order and reads it back" {
         let o = Order.create(customerId: "c1", status: "Draft")
         o.place()
@@ -47,7 +46,7 @@ system Shop {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }

@@ -22,7 +22,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const wrap = (body: string) => `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum OrderStatus { Draft Confirmed Closed }
       event OrderPlaced { order: Order id }
       aggregate Customer { name: string  region: string }
@@ -30,8 +30,6 @@ system Shop {
         status: OrderStatus  placedAt: datetime  customerId: Customer id  lineCount: int  total: money
         create() {}
       }
-      repository Orders for Order {}
-      repository Customers for Customer {}
       criterion InRegion(region: string) of Order as o = o.region == region
       ${body}
     }
@@ -143,13 +141,11 @@ describe("projection comprehension — lowering", () => {
 const SYS = (platform = "node"): string => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum OrderStatus { Draft Confirmed Closed }
       aggregate Customer { name: string }
       aggregate Order { status: OrderStatus  customerId: Customer id  lineCount: int
         create() {} }
-      repository Orders for Order { }
-      repository Customers for Customer { }
       criterion IsConfirmed of Order = status == Confirmed
       projection OrdersView keyed by orderId {
         orderId: Order id  lineCount: int  customerName: string
@@ -160,7 +156,7 @@ system S {
       }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }

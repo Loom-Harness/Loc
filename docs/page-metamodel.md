@@ -65,7 +65,7 @@ wider — these are the productions in `src/language/ddd.langium` today.
 | `layout` | A **system**-level declaration (not a `ui` member) with `header` / `sidebar` / `footer` slots plus exactly one `main`; a page opts in with `layout: <Name>` (presets `default` / `none`). |
 
 `scaffold` is **not** a keyword.  It is a macro applied through the universal
-`with` clause (`ui WebApp with scaffold(aggregates: [Order]) { … }`) — see §10
+`has` clause (`ui WebApp has scaffold(aggregates: [Order]) { … }`) — see §10
 and [`scaffold-macros.md`](scaffold-macros.md).  Mix it with hand-written pages
 via override-by-name / unfold — see
 [`customization-gradient.md`](customization-gradient.md).
@@ -165,7 +165,7 @@ system Acme {
   theme { primary: "#3b82f6"  neutral: "#9ca3af" }
   user  { id: string  permissions: string[] }
 
-  ui SalesAdmin with scaffold(subdomains: [Sales]) {
+  ui SalesAdmin has scaffold(subdomains: [Sales]) {
     framework: react
     api Sales: SalesApi
     page OrderConsole(customerId: Customer id) { ... }
@@ -239,7 +239,7 @@ page OrderDetail(id: Order id) {
 }
 ```
 
-List/detail pages are normally produced wholesale by `with scaffold(aggregates:
+List/detail pages are normally produced wholesale by `has scaffold(aggregates:
 […])` (§10).  **There is no `scaffoldList { … }` / `scaffoldDetails { … }` body
 sentinel** — earlier drafts of this doc described one, but the macro emits each
 page's *full* walker body up front (so `unfold` ejects real `.ddd`), and a page
@@ -871,6 +871,20 @@ if (problem?.type === "/errors/rejected") { const e = problem; sonnerToast.error
 An arm that is not a `toast`, a lambda that is not `r => match r { … }`, or `onResult:` on a form that
 names no api operation is `loom.api-call-argument`.
 
+An explicit `route` of the api is named by the handler it reaches (`route GET "/orders/by_customer/{customerId}"
+-> SalesCtx.ListOrdersByCustomer` is `SalesApi.listOrdersByCustomer`), and a page reaches it as a link: only a GET
+route, only as the `href:` of an `Anchor`, with its path and query parameters as arguments.
+
+```ddd
+Anchor { "Orders", href: SalesApi.listOrdersByCustomer(customerId: c.id) }
+```
+
+```tsx
+<a href={`${API_BASE_URL}/orders/by_customer/${encodeURIComponent(String(c.id))}`}>…</a>
+```
+
+`href:` takes nothing else; a destination inside the app is `to:`.
+
 A write that carries a `when` has a permission probe. `can SalesApi.shipOrder("o-1")` asks it, and a
 trigger gates on it explicitly:
 
@@ -1285,11 +1299,11 @@ slot.
 ## 10. `scaffold` — the macro family
 
 Scaffolding is **not** a `ui` member keyword.  It is a macro applied through the
-universal `with` clause, expanded in AST phase ② — either on the `ui`
+universal `has` clause, expanded in AST phase ② — either on the `ui`
 declaration or as a `with …` line inside it:
 
 ```ddd
-ui SalesAdmin with scaffold(aggregates: [Customer], workflows: [placeOrder]) {
+ui SalesAdmin has scaffold(aggregates: [Customer], workflows: [placeOrder]) {
   api Sales: SalesApi
   page Home { route: "/"  body: Heading { "Welcome", level: 1 } }
 }
@@ -1322,7 +1336,7 @@ read models are `projection`s now.
 
 ### What each scaffolded page contains
 
-Scaffold is sugar: the `with scaffold(...)` macro emits each page with a
+Scaffold is sugar: the `has scaffold(...)` macro emits each page with a
 walker-stdlib body (built by `src/macros/stdlib/scaffold/_body-builders.ts`)
 identical to one the user could hand-write. The contract per page:
 
@@ -1339,11 +1353,11 @@ platform-completeness proof for the modal/disclosure and nested-table
 primitives: if `scaffold` can emit them, an explicit `page` can too
 (see `examples/acme-order-explicit.ddd`).
 
-Multiple `scaffold` calls stack (`with a(...), b(...)`, or several `with` lines).
+Multiple `scaffold` calls stack (`has a(...), b(...)`, or several `has` items).
 No `except` clause — list what you want, not what you don't.
 
 ```ddd
-ui SalesAdmin with scaffold(subdomains: [Catalog]),
+ui SalesAdmin has scaffold(subdomains: [Catalog]),
                    scaffold(aggregates: [Customer, Product], workflows: [placeOrder]) {
   api Sales: SalesApi
   page OrderList   { ... }                   // custom
@@ -1370,7 +1384,7 @@ Three layered scales of override, all the same mechanism — explicit
   frontend deployable's `targets:` backend (`loom.ui-aggregate-unserved` — the
   check is on the pages' reads after expansion, so it covers hand-written pages
   too; see §3).
-- A `with scaffold(...)` clause that survives into lowering unexpanded is
+- A `has scaffold(...)` clause that survives into lowering unexpanded is
   `loom.scaffold-unexpanded`.
 - Stacked `scaffold` directives may not double-scaffold the same construct.
 - Two `scaffold` directives may not produce pages with identical generated
@@ -1575,7 +1589,7 @@ defaults — every `.ddd` file with a frontend deployable declares a `ui` block.
 The minimum is a one-liner that recovers the old behaviour:
 
 ```ddd
-ui WebApp with scaffold(subdomains: [Catalog, Sales, CustomerMgmt]) { }
+ui WebApp has scaffold(subdomains: [Catalog, Sales, CustomerMgmt]) { }
 
 deployable webApp {
     platform: web
@@ -1673,7 +1687,7 @@ UiParamBinding:   name=LooseName ':' source=[Deployable:LooseName];
 
 // 3. Ui block
 Ui:
-    'ui' name=ID withClause=WithClause? '{'
+    'ui' name=ID header=DeclHeader? '{'
         ('framework' ':' framework=Framework ','?)?
         members+=UiMember*
     '}';
@@ -1750,7 +1764,7 @@ MenuLink:
 MenuLinkProp: name=LooseName ':' value=Expression;      // label|order (validator)
 
 // 11. Scaffolding is a MACRO, not a production
-WithClause: 'with' calls+=MacroCall (',' calls+=MacroCall)*;
+DeclHeader: items+=WordedItem ((',' items+=BareItem) | (','? items+=WordedItem))*;   // `is <Cap>` / `has <Macro>(…)`
 MacroCall:  name=ID ('(' (args+=MacroArg (',' args+=MacroArg)*)? ')')?;
 MacroArg:   name=LooseName ':' value=MacroArgValue;     // e.g. aggregates: [Order]
 
@@ -1838,7 +1852,7 @@ real sort + pagination on HEEx).
 
 - [`language-reference/15-ui-pages-structure.md`](language-reference/15-ui-pages-structure.md)
   — `ui` / `page` / `component` / `state` / `derived` / `action` / `area` / `menu` /
-  `with scaffold(...)`, each with generated output.
+  `has scaffold(...)`, each with generated output.
 - [`language-reference/16-ui-walker-primitives.md`](language-reference/16-ui-walker-primitives.md)
   — the full primitive inventory (slots, named args, per-target coverage) and the
   arity / argument / placement gates.

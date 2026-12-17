@@ -9,12 +9,11 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SYSTEM = (body: string) => `
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
-        aggregate Order with crudish { status: string }
-        repository Orders for Order { }
+      context Sales has scaffoldHandlers {
+        aggregate Order has crudish { status: string }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     ui Web {
       api Sales: SalesApi
       page Home { route: "/" state { status: string = "" } body: ${body} }
@@ -52,7 +51,8 @@ describe("React i18n runtime", () => {
     const i18n = [...files].find(([p]) => p.endsWith("src/i18n.ts"))?.[1];
     const locale = [...files].find(([p]) => p.endsWith("src/locales/en.json"))?.[1];
     expect(i18n).toContain("export function t(");
-    expect(i18n).toContain('import en from "./locales/en.json"');
+    const params = [...files].find(([p]) => p.endsWith("src/i18n.params.ts"))?.[1];
+    expect(params).toContain('import en from "./locales/en.json"');
     expect(locale).toBeDefined();
     const catalog = JSON.parse(locale!) as Record<string, string>;
     expect(Object.values(catalog)).toContain("Storefront");

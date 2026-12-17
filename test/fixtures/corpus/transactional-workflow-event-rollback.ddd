@@ -24,10 +24,10 @@
 // fix.
 system TransactionalWorkflowEventRollback {
   subdomain Bank {
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       event Debited { acct: Acct id, amount: int }
 
-      aggregate Acct with crudish {
+      aggregate Acct has crudish {
         name: string
         balance: int
 
@@ -37,10 +37,8 @@ system TransactionalWorkflowEventRollback {
           emit Debited { acct: id, amount: amount }
         }
       }
-      repository Accts for Acct { }
 
       aggregate Audit { note: string }
-      repository Audits for Audit { }
 
       // The consumer whose side effect must not survive a rollback.
       workflow onDebit {
@@ -51,7 +49,7 @@ system TransactionalWorkflowEventRollback {
       // Commits: its `Debited` reaches the reactor once, after the commit.
       workflow debitOnce transactional {
         create(src: Acct id) {
-          let s = Accts.get(src)
+          let s = Acct.get(src)
           s.debit(10)
         }
       }
@@ -60,8 +58,8 @@ system TransactionalWorkflowEventRollback {
       // first handle's save has already drained its `Debited`.
       workflow debitTwice transactional {
         create(src: Acct id) {
-          let first = Accts.get(src)
-          let second = Accts.get(src)
+          let first = Acct.get(src)
+          let second = Acct.get(src)
           first.debit(10)
           second.debit(10)
         }
@@ -69,7 +67,7 @@ system TransactionalWorkflowEventRollback {
     }
   }
 
-  api LedgerApi with scaffoldApi(of: Bank)
+  api LedgerApi has scaffoldApi(of: Bank)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
 

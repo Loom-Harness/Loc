@@ -28,21 +28,19 @@ system TenancyRegistryShop {
   tenancy by user.tenantId of Organization
 
   subdomain Core {
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       // The registry — no marker, no hand-written filter; the self-scope is
       // derived from the `tenancy by` line.
       aggregate Organization {
         name: string
       }
-      repository Organizations for Organization { }
       // Any signed-in caller of the tenant reads; `requires true` would open the
       // read to an anonymous caller, who has no tenant.
       policy { read Organization requires currentUser.tenantId != "" }
 
-      aggregate Account with tenantOwned {
+      aggregate Account is tenantOwned {
         balance: int
       }
-      repository Accounts for Account { }
       policy { read Account requires currentUser.tenantId != "" }
     }
   }
@@ -50,7 +48,7 @@ system TenancyRegistryShop {
   storage primary { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: primary }
 
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   deployable api {
     platform: elixir
     design: coreComponents

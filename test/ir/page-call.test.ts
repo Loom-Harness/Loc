@@ -18,19 +18,17 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 const system = (call: string, frontend = "react") => `
 system S {
   subdomain Notes {
-    context NotesCtx with scaffoldHandlers {
-      aggregate Note with crudish { title: string }
-      repository Notes for Note { }
+    context NotesCtx has scaffoldHandlers {
+      aggregate Note has crudish { title: string }
     }
   }
   subdomain Tasks {
-    context TasksCtx with scaffoldHandlers {
-      aggregate Task with crudish { name: string }
-      repository Tasks for Task { }
+    context TasksCtx has scaffoldHandlers {
+      aggregate Task has crudish { name: string }
     }
   }
-  api NotesApi with scaffoldApi(of: Notes)
-  api TasksApi with scaffoldApi(of: Tasks)
+  api NotesApi has scaffoldApi(of: Notes)
+  api TasksApi has scaffoldApi(of: Tasks)
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   resource tasksState { for: TasksCtx, kind: state, use: db }
@@ -127,15 +125,14 @@ describe("an api operation named as an OperationForm operand", () => {
   const form = (body: string) => `
 system S {
   subdomain Sales {
-    context SalesCtx with scaffoldHandlers {
-      aggregate Order with crudish {
+    context SalesCtx has scaffoldHandlers {
+      aggregate Order has crudish {
         status: string
         operation ship(carrier: string) { status := carrier }
       }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
@@ -174,16 +171,15 @@ describe("an explicit permission probe on an api write", () => {
   const page = (cond: string, frontend = "react") => `
 system S {
   subdomain Sales {
-    context SalesCtx with scaffoldHandlers {
-      aggregate Order with crudish {
+    context SalesCtx has scaffoldHandlers {
+      aggregate Order has crudish {
         status: string
         operation ship(carrier: string) when status == "new" { status := carrier }
         operation note(text: string) { status := text }
       }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
@@ -222,19 +218,18 @@ describe("an OperationForm's onResult arms", () => {
   const form = (formArgs: string) => `
 system S {
   subdomain Sales {
-    context SalesCtx with scaffoldHandlers {
+    context SalesCtx has scaffoldHandlers {
       error Rejected { reason: string }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         status: string
         operation ship(carrier: string): Order or Rejected {
           status := carrier
           return this
         }
       }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
@@ -272,5 +267,73 @@ system S {
       'of: Order, op: ship, onResult: r => match r { Order o => toast("x") }',
     );
     expect(found.join("\n")).toMatch(/loom\.api-call-argument: .*names an api operation/);
+  });
+});
+
+describe("an explicit api route a page links to", () => {
+  const model = (body: string, frontend = "react") =>
+    `system S {
+  subdomain Sales {
+    context SalesCtx has scaffoldHandlers {
+      aggregate Order has crudish { customerId: string }
+      criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
+      queryHandler ListOrdersByCustomer(customerId: string): Order[] {
+        let r = Order.all(OrdersByCustomer(customerId))
+        return r
+      }
+    }
+  }
+  api SalesApi has scaffoldApi(of: Sales) {
+    route GET "/orders/by_customer/{customerId}" -> SalesCtx.ListOrdersByCustomer
+  }
+  storage db { type: postgres }
+  resource st { for: SalesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  ui Web {
+    framework: react
+    page Board {
+      route: "/board"
+      body: __BODY__
+    }
+  }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}
+`
+      .replace("__BODY__", body)
+      .replace("framework: react", `framework: ${frontend}`)
+      .replace(
+        "platform: web, design: shadcn",
+        `platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}`,
+      );
+  const problems = async (body: string, frontend?: string) =>
+    validateLoomModel(await lowered(model(body, frontend)))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.code);
+  const link = 'Anchor { "Export", href: SalesApi.listOrdersByCustomer(customerId: "c1") }';
+
+  it("resolves the route by its handler's id", async () => {
+    expect(await problems(link)).toEqual([]);
+  });
+
+  it("refuses the route anywhere but an Anchor href", async () => {
+    expect(await problems('Text { SalesApi.listOrdersByCustomer(customerId: "c1") }')).toContain(
+      "loom.api-call-argument",
+    );
+  });
+
+  it("refuses an href that is no api route", async () => {
+    expect(await problems('Anchor { "x", href: "/somewhere" }')).toContain(
+      "loom.api-call-argument",
+    );
+  });
+
+  it("checks the route's arguments like any call", async () => {
+    expect(await problems('Anchor { "x", href: SalesApi.listOrdersByCustomer() }')).toContain(
+      "loom.api-call-argument",
+    );
+  });
+
+  it("refuses the link on a frozen frontend", async () => {
+    expect(await problems(link, "vue")).toContain("loom.target-frozen-unsupported");
   });
 });

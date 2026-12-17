@@ -31,15 +31,14 @@ import { parseString } from "../../_helpers/parse.js";
 
 const sys = (page: string) => `
 system Sched {
-  subdomain S { context Shop with scaffoldHandlers {
+  subdomain S { context Shop has scaffoldHandlers {
     aggregate Product { name: string }
-    repository Products for Product { }
   } }
   ui MobileApp {
     framework: flutter
     ${page}
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: A port: 8081 }

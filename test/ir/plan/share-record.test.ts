@@ -9,22 +9,23 @@ import { validate } from "../../../src/api/index.js";
 
 const system = (members: string, policy: string) => `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
     context C {
-      aggregate Org with crudish { name: string  steward: string? }
-      aggregate Doc with tenantOwned, crudish { title: string  reader: string }
+      aggregate Org has crudish { name: string  steward: string? }
+      aggregate Doc is tenantOwned has crudish { title: string  reader: string }
       ${members}
       policy { ${policy} }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }`;
 
 const SHARE =
-  "aggregate DocShare with tenantOwned, crudish { doc: Doc id  grantee: string  write: bool }";
-const GUARDED_SHARE = `aggregate DocShare with tenantOwned, crudish(updateOnly: true) {
+  "aggregate DocShare is tenantOwned has crudish { doc: Doc id  grantee: string  write: bool }";
+const GUARDED_SHARE = `aggregate DocShare is tenantOwned has crudish(updateOnly: true) {
   doc: Doc id  grantee: string  write: bool
   create(doc: Doc id, grantee: string, write: bool) {
     requires exists Doc for write as x where x.id == doc
@@ -128,7 +129,7 @@ describe("crossTenant rules (row 314)", () => {
       // A row rule on the registry lets a caller switch into a foreign org, so
       // the system records the switch (`loom.access-record-required`).
       await errors(
-        "aggregate AccessRecord with tenantOwned, accessRecord { }",
+        "aggregate AccessRecord is tenantOwned, accessRecord { }",
         "allow crossTenant on Org as o where o.steward == currentUser.tenantId",
       ),
     ).toEqual([]);

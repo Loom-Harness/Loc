@@ -31,13 +31,12 @@ const sys = (agg: string, repo: string, extra = "") => `
   system Shop {
     ${extra}
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         ${agg}
-        repository Customers for Customer
         ${read(repo)}
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api { platform: node  contexts: [Ordering]  dataSources: [ordState]  serves: SalesApi  port: 3001 }
@@ -48,7 +47,7 @@ describe("loom.index-suggestion", () => {
   it("suggests an index for a criterion-filtered scalar column with no index", async () => {
     const d = await suggestions(
       sys(
-        `aggregate Customer with crudish { email: string  status: string }`,
+        `aggregate Customer has crudish { email: string  status: string }`,
         `find byStatus(status: string): Customer? where this.status == status`,
       ),
     );
@@ -62,7 +61,7 @@ describe("loom.index-suggestion", () => {
   it("does NOT suggest a column covered by a `unique (...)` key", async () => {
     const d = await suggestions(
       sys(
-        `aggregate Customer with crudish { email: string  unique (email) }`,
+        `aggregate Customer has crudish { email: string  unique (email) }`,
         `find byEmail(email: string): Customer? where this.email == email`,
       ),
     );
@@ -74,13 +73,12 @@ describe("loom.index-suggestion", () => {
       `
       system Shop {
         subdomain Sales {
-          context Ordering with scaffoldHandlers {
-            aggregate Customer with crudish { email: string  status: string }
-            repository Customers for Customer { }
+          context Ordering has scaffoldHandlers {
+            aggregate Customer has crudish { email: string  status: string }
             criterion CustomersByStatus(status: string) of Customer = this.status == status
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi has scaffoldApi(of: Sales)
         storage primarySql { type: postgres }
         resource ordState { for: Ordering, kind: state, use: primarySql, index: [Customer.status] }
         deployable api { platform: node  contexts: [Ordering]  dataSources: [ordState]  serves: SalesApi  port: 3001 }
@@ -94,7 +92,7 @@ describe("loom.index-suggestion", () => {
   it("does NOT suggest a boolean column (poor standalone-index candidate)", async () => {
     const d = await suggestions(
       sys(
-        `aggregate Customer with crudish { email: string  active: bool }`,
+        `aggregate Customer has crudish { email: string  active: bool }`,
         `find byActive(active: bool): Customer? where this.active == active`,
       ),
     );
@@ -104,8 +102,8 @@ describe("loom.index-suggestion", () => {
   it("does NOT suggest an FK column (auto-indexed)", async () => {
     const d = await suggestions(
       sys(
-        `aggregate Customer with crudish { email: string  owner: Owner id }
-         aggregate Owner with crudish { name: string }`,
+        `aggregate Customer has crudish { email: string  owner: Owner id }
+         aggregate Owner has crudish { name: string }`,
         `find byOwner(owner: Owner id): Customer? where this.owner == owner`,
       ),
     );
@@ -118,19 +116,18 @@ describe("loom.index-suggestion", () => {
         user { id: guid  tenantId: string }
         tenancy by user.tenantId of Org
         subdomain Billing {
-          context Accounts with scaffoldHandlers {
-            aggregate Org with crudish { name: string }
-            aggregate Invoice with crudish, tenantOwned { number: string }
-            repository Invoices for Invoice
+          context Accounts has scaffoldHandlers {
+            aggregate Org has crudish { name: string }
+            aggregate Invoice is tenantOwned has crudish { number: string }
             criterion ForTenant(t: string) of Invoice = this.tenantId == t
             queryHandler ListForTenant(t: string): Invoice[] {
-              let r = Invoices.all(ForTenant(t))
+              let r = Invoice.all(ForTenant(t))
               return r
             }
             policy { write Org requires currentUser.isSystem }
           }
         }
-        api BillingApi with scaffoldApi(of: Billing)
+        api BillingApi has scaffoldApi(of: Billing)
         storage primarySql { type: postgres }
         resource acctState { for: Accounts, kind: state, use: primarySql }
         deployable api { platform: node  contexts: [Accounts]  dataSources: [acctState]  serves: BillingApi  port: 3001 }
@@ -141,7 +138,7 @@ describe("loom.index-suggestion", () => {
   });
 
   it("suggests nothing when no read filters an uncovered column", async () => {
-    const d = await suggestions(sys(`aggregate Customer with crudish { email: string }`, ``));
+    const d = await suggestions(sys(`aggregate Customer has crudish { email: string }`, ``));
     expect(d).toEqual([]);
   });
 });
@@ -156,14 +153,13 @@ describe("loom.index-suggestion", () => {
 const CATALOG = (members: string) => `
   system Shop {
     subdomain Sales {
-      context Catalog with scaffoldHandlers {
+      context Catalog has scaffoldHandlers {
         enum Stock { Active, Retired }
-        aggregate Product with crudish { sku: string  status: Stock  stockOnHand: int }
-        repository Products for Product
+        aggregate Product has crudish { sku: string  status: Stock  stockOnHand: int }
         ${members}
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage primarySql { type: postgres }
     resource catState { for: Catalog, kind: state, use: primarySql }
     deployable api { platform: node  contexts: [Catalog]  dataSources: [catState]  serves: SalesApi  port: 3001 }
@@ -194,13 +190,12 @@ describe("loom.index-suggestion — over criteria and retrievals", () => {
       `
       system Shop {
         subdomain Sales {
-          context Catalog with scaffoldHandlers {
-            aggregate Product with crudish { sku: string  live: bool  unique (sku) }
-            repository Products for Product { }
+          context Catalog has scaffoldHandlers {
+            aggregate Product has crudish { sku: string  live: bool  unique (sku) }
             criterion BySku(s: string) of Product = sku == s && live
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi has scaffoldApi(of: Sales)
         storage primarySql { type: postgres }
         resource catState { for: Catalog, kind: state, use: primarySql }
         deployable api { platform: node  contexts: [Catalog]  dataSources: [catState]  serves: SalesApi  port: 3001 }
@@ -213,7 +208,7 @@ describe("loom.index-suggestion — over criteria and retrievals", () => {
 
   it("quotes valid grammar: pasting the suggested `index: [...]` parses and silences the lint", async () => {
     const source = sys(
-      `aggregate Customer with crudish { email: string  status: string }`,
+      `aggregate Customer has crudish { email: string  status: string }`,
       `find byStatus(status: string): Customer? where this.status == status`,
     );
     const [d] = await suggestions(source);

@@ -49,7 +49,6 @@ describe("money literal promotion — validator accepts the ergonomic form", () 
         aggregate Foo {
           derived total: money = 373.34
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -61,7 +60,6 @@ describe("money literal promotion — validator accepts the ergonomic form", () 
         aggregate Foo {
           derived total: money = 100
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -74,7 +72,6 @@ describe("money literal promotion — validator accepts the ergonomic form", () 
           subtotal: money
           derived withFee: money = subtotal + 0.50
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -87,7 +84,6 @@ describe("money literal promotion — validator accepts the ergonomic form", () 
           subtotal: money
           derived withFee: money = 0.50 + subtotal
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -100,7 +96,6 @@ describe("money literal promotion — validator accepts the ergonomic form", () 
           subtotal: money
           derived positive: bool = subtotal > 0
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -113,7 +108,6 @@ describe("money literal promotion — validator accepts the ergonomic form", () 
           subtotal: money
           invariant subtotal >= 0.00
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -128,7 +122,6 @@ describe("money literal promotion — validator accepts the ergonomic form", () 
             subtotal := 0
           }
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -148,7 +141,6 @@ describe("money literal promotion — typed values still reject", () => {
           taxRate: decimal
           derived bad: money = subtotal + taxRate
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/incompatible operand types/);
@@ -162,7 +154,6 @@ describe("money literal promotion — typed values still reject", () => {
           taxRate: decimal
           derived bad: bool = subtotal == taxRate
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/cannot compare/);
@@ -175,7 +166,6 @@ describe("money literal promotion — typed values still reject", () => {
           taxRate: decimal
           derived total: money = taxRate
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/Derived 'total' has expression of type 'decimal'/);
@@ -196,7 +186,6 @@ describe("money literal promotion — IR carries the elaborated money literal", 
         aggregate Foo {
           derived total: money = 373.34
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -214,7 +203,6 @@ describe("money literal promotion — IR carries the elaborated money literal", 
         aggregate Foo {
           derived total: money = 100
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -233,7 +221,6 @@ describe("money literal promotion — IR carries the elaborated money literal", 
           subtotal: money
           derived withFee: money = subtotal + 0.50
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -279,7 +266,6 @@ describe("money scaling by a literal — the scalar operand keeps its own type",
           qty: int
           ${body}
         }
-        repository Foos for Foo { }
       }
     `;
 
@@ -316,7 +302,6 @@ describe("money scaling by a literal — the scalar operand keeps its own type",
           fee: money
           derived bad: money = price * fee
         }
-        repository Foos for Foo { }
       }
     `);
     expect(
@@ -332,7 +317,6 @@ describe("money scaling by a literal — the scalar operand keeps its own type",
           price: money
           derived half: money = price / 2
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -355,7 +339,6 @@ describe("money scaling by a literal — the scalar operand keeps its own type",
           rate: decimal
           derived doubled: decimal = rate * 2
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
