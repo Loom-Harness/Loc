@@ -46,8 +46,8 @@ system Storefront {
     claims: { role: "realm_access.roles", customerId: "customer_id" }
   }
   subdomain Sales {
-    context Shopping with scaffoldHandlers {
-      aggregate Customer with crudish {
+    context Shopping has scaffoldHandlers {
+      aggregate Customer has crudish {
         name: string
         active: bool
       }
@@ -55,7 +55,7 @@ system Storefront {
   }
   storage primary { type: postgres }
   resource shopState { for: Shopping, kind: state, use: primary }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has scaffoldApi(of: Sales)
   deployable d {
     platform: __PLATFORM__
     contexts: [Shopping]

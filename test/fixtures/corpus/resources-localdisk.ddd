@@ -5,8 +5,8 @@
 // keyed by their path under that directory.
 system ResourcesLocalDiskSys {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { name: string }
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish { name: string }
       workflow archive {
         create(name: string) {
           orderFiles.get("orders/" + name)
@@ -17,7 +17,7 @@ system ResourcesLocalDiskSys {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   storage disk { type: localDisk }
   resource ordersState { for: Orders, kind: state, use: pg }

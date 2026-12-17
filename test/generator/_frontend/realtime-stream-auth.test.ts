@@ -44,7 +44,7 @@ system RealtimeAuth {
     claims: { role: "realm_access.roles" }
   }
   subdomain Shipping {
-  context Fulfillment with scaffoldHandlers {
+  context Fulfillment has scaffoldHandlers {
     aggregate Order { customerId: string  status: string }
     policy { read Order requires true }
     event OrderPlaced { order: Order id, at: datetime }
@@ -55,7 +55,7 @@ system RealtimeAuth {
     }
   }
   }
-  api FulfillmentApi with scaffoldApi(of: Shipping)
+  api FulfillmentApi has scaffoldApi(of: Shipping)
   ui WebApp {
     ${framework === "feliz" ? "" : `framework: ${framework}`}
     api Fulfillment: FulfillmentApi

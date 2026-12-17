@@ -346,7 +346,7 @@ export function validateCurrentUserNeedsAuthUi(sys: SystemIR, diags: LoomDiagnos
  *  five are walked here.)
  *
  *  `requires` is page-only (a component has no gate expression) and is the
- *  SECURITY-shaped member: `page { requires currentUser.role == "admin" }` is
+ *  SECURITY-shaped member: `page { requires currentUser.role == admin }` is
  *  precisely the place a `currentUser` read is load-bearing.  Without a session
  *  binding the gate expression renders against nothing (`_frontend/gate-expr.ts`
  *  emits the read verbatim), so an unauthenticated ui would ship an access check

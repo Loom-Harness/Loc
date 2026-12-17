@@ -7,10 +7,10 @@
 // to_doc / from_doc helpers the document repository uses.
 system EmbSys {
   subdomain Shop {
-    context Shop with scaffoldHandlers {
+    context Shop has scaffoldHandlers {
       aggregate Tag { label: string }
 
-      aggregate Order shape: embedded {
+      aggregate Order {
         customer: string
         total: money
         tags: Tag id[]
@@ -33,9 +33,9 @@ system EmbSys {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
-  resource shopState { for: Shop, kind: state, use: primary }
+  resource shopState { for: Shop, kind: state, use: primary, shape: { Order: embedded } }
   deployable api {
     platform: python
     contexts: [Shop]

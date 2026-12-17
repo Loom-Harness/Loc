@@ -15,6 +15,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, oidc: boolean) => `
 system Helpdesk {
+  roles { agent }
   user { id: string  role: string }
   ${
     oidc
@@ -25,15 +26,15 @@ system Helpdesk {
       : ""
   }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
+    context Tickets has scaffoldHandlers {
       aggregate Ticket {
         subject: string
         open: bool
         create(subject: string, open: bool) {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
         }
         operation close() {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           open := false
         }
       }
@@ -42,7 +43,7 @@ system Helpdesk {
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Tickets]

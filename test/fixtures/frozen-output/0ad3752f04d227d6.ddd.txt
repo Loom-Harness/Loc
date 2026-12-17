@@ -1,8 +1,8 @@
 
 system Shop {
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       enum Status { active inactive }
       aggregate Product {
         name:   string

@@ -67,8 +67,8 @@ function expectNoLiveInterpolation(line: string): void {
 // all on one elixir deployable.
 const HOSTILE = `system Hostile {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Catalog has scaffoldHandlers {
+      aggregate Product has crudish {
         name: string
         stock: int
         note: string = "boot #{:erlang.halt(3)} end"
@@ -80,7 +80,7 @@ const HOSTILE = `system Hostile {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has scaffoldApi(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d { platform: elixir design: coreComponents  contexts: [Catalog]  dataSources: [catalogState]  serves: CatalogApi  port: 4000 }
@@ -90,8 +90,8 @@ const HOSTILE = `system Hostile {
 // payload — the LiveView `handle_info` → `put_flash` path.
 const HOSTILE_TOAST = `system HostileToast {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has scaffoldHandlers {
+      aggregate Order has crudish {
         code: string
         status: string = "Draft"
         operation place() {
@@ -104,8 +104,8 @@ const HOSTILE_TOAST = `system HostileToast {
       channel Live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
-  ui Admin with scaffold(subdomains: [Sales]) {
+  api OrdersApi has scaffoldApi(of: Sales)
+  ui Admin has scaffold(subdomains: [Sales]) {
     api Orders: OrdersApi
     channel Live: Orders.Live
     on Live.OrderPlaced(e) { toast("Order placed #{System.halt(9)}") }
@@ -131,20 +131,20 @@ const HOSTILE_TOAST = `system HostileToast {
 // aggregate fixture above never reaches.
 const HOSTILE_VO = `system HostileVo {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
       valueObject Label {
         text: string
         weight: int
         invariant labelLength: text.length >= 3
         invariant weightNonNegative: weight >= 0
       }
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         name: string
         tag: Label
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has scaffoldApi(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d { platform: elixir design: coreComponents  contexts: [Catalog]  dataSources: [catalogState]  serves: CatalogApi  port: 4000 }
@@ -154,14 +154,14 @@ const HOSTILE_VO = `system HostileVo {
 // handler guard whose flash carries the verbatim `.ddd` source of its predicate.
 const HOSTILE_PAGE = `system HostilePage {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Catalog has scaffoldHandlers {
+      aggregate Product has crudish {
         name: string
         stock: int
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has scaffoldApi(of: Catalog)
   ui Admin {
     api Catalog: CatalogApi
     page Home {
@@ -192,6 +192,7 @@ const HOSTILE_PAGE = `system HostilePage {
 // A declared (non-`env(...)`) OIDC issuer / clientId: `.ddd` text that lands as
 // the `System.get_env/2` default in the emitted auth module AND controller.
 const HOSTILE_AUTH = `system HostileAuth {
+  roles { agent }
   user {
     id: string
     role: string
@@ -207,18 +208,18 @@ const HOSTILE_AUTH = `system HostileAuth {
     claims: { role: "realm_access#{:erlang.halt(9)}.roles" }
   }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tickets has scaffoldHandlers {
+      aggregate Ticket has crudish {
         subject: string
         open: bool
         operation close() {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           open := false
         }
       }
     }
   }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has scaffoldApi(of: Support)
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
   deployable d {

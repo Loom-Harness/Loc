@@ -3,10 +3,9 @@ system W {
   user { id: string  role: string }
   subdomain S { context C {
     enum Priority { Low, High }
-    aggregate Ticket {
+    aggregate Ticket is auditable {
       subject: string
       priority: Priority
-      implements auditable
       create(subject: string, priority: Priority) { requires true }
     }
     policy { read Ticket requires true }

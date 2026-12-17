@@ -5,10 +5,10 @@
 // `acct`, so a reaction that fails at the debit leaves its credit unwritten.
 system WorkflowReactions {
   subdomain Bank {
-    context Ledger with scaffoldHandlers {
+    context Ledger has scaffoldHandlers {
       event Paid { acct: Account id, other: Account id }
 
-      aggregate Account with crudish {
+      aggregate Account has crudish {
         name: string
         bal: int
         operation credit(n: int) {
@@ -43,7 +43,7 @@ system WorkflowReactions {
     }
   }
 
-  api BankApi with scaffoldApi(of: Bank)
+  api BankApi has scaffoldApi(of: Bank)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
   deployable d {

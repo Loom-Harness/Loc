@@ -1,6 +1,6 @@
 system ClearAbsent {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Thing {
         name: string
         nickname: string?
@@ -14,7 +14,7 @@ system ClearAbsent {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable d {

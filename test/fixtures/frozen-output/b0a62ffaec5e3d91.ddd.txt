@@ -55,7 +55,7 @@
 // the five compile legs.
 system VoCrossContext {
   subdomain Commerce {
-    context Directory with scaffoldHandlers {
+    context Directory has scaffoldHandlers {
       published valueObject Geo {
         lat: decimal
         lng: decimal
@@ -66,7 +66,7 @@ system VoCrossContext {
         geo: Geo
       }
 
-      aggregate Person with crudish {
+      aggregate Person has crudish {
         name: string
         home: Addr
         derived display: string = name
@@ -75,8 +75,8 @@ system VoCrossContext {
     }
 
     // The consuming context.  `Addr` is NOT declared here.
-    context Billing with scaffoldHandlers {
-      aggregate Receipt with crudish {
+    context Billing has scaffoldHandlers {
+      aggregate Receipt has crudish {
         reference: string
         shipTo: Directory.Addr
         derived display: string = reference
@@ -99,22 +99,22 @@ system VoCrossContext {
       // `ship_geo_lat`, `ship_geo_lng`), not the unflattened field name.  When
       // the narrowing reads the field and the columns come from the pool, the
       // two disagree and the row object has no such attribute.
-      abstract aggregate Party inheritanceUsing: sharedTable {
+      abstract aggregate Party {
         label: string
         derived display: string = label
       }
 
-      aggregate Shipper extends Party with crudish {
+      aggregate Shipper extends Party has crudish {
         ship: Directory.Addr
       }
 
     }
   }
 
-  api CommerceApi with scaffoldApi(of: Commerce)
+  api CommerceApi has scaffoldApi(of: Commerce)
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
-  resource billingState { for: Billing, kind: state, use: primary }
+  resource billingState { for: Billing, kind: state, use: primary, inheritanceUsing: { Party: sharedTable } }
 
   deployable d {
     platform: dotnet { persistence: dapper }

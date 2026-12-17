@@ -16,11 +16,11 @@
 //               `if`; the reactor's branch writes the saga's own state.
 system WorkflowIf {
   subdomain D {
-    context Ranks with scaffoldHandlers {
+    context Ranks has scaffoldHandlers {
       event Followed { prov: Prov id, rank: int }
       event Pinged { prov: Prov id, rank: int }
 
-      aggregate Prov with crudish {
+      aggregate Prov has crudish {
         rank: int
         bumps: int
         operation bump() { bumps := bumps + 1 }
@@ -28,7 +28,7 @@ system WorkflowIf {
         operation ping() { emit Pinged { prov: id, rank: rank } }
       }
 
-      aggregate Note with crudish { text: string }
+      aggregate Note has crudish { text: string }
 
       criterion Ranked(min: int) of Prov = rank >= min
 
@@ -105,7 +105,7 @@ system WorkflowIf {
     }
   }
 
-  api RankApi with scaffoldApi(of: D) {
+  api RankApi has scaffoldApi(of: D) {
     route POST "/provs/{x}/promote" -> Ranks.Promote
   }
   storage pg { type: postgres }

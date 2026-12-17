@@ -20,7 +20,7 @@
 //     `conflict` catalog event.
 //
 // As of default-on versioning (M-T3.4) every non-event-sourced aggregate is
-// `versioned` even without a `with versioned` clause, so the counter, CAS and
+// `versioned` even without a `is versioned` clause, so the counter, CAS and
 // 409 arm all appear by default.
 //
 // Sibling of generator-java-unique-conflict.test.ts (the 23505 → 409 mapping).
@@ -33,7 +33,7 @@ import { javaFile } from "../../_helpers/java-layout.js";
 const javaSystem = (cap: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has scaffoldHandlers {
         aggregate Customer ${cap} {
           email: string
           name: string
@@ -41,7 +41,7 @@ const javaSystem = (cap: string) => `
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has scaffoldApi(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {
@@ -60,7 +60,7 @@ const feature = `${ROOT}/features/customers`;
 describe("java generator — versioned optimistic-concurrency", () => {
   it("entity maps version as a PLAIN column — never JPA @Version (RS-20)", async () => {
     const entity = javaFile(
-      await generateSystemFiles(javaSystem("with versioned")),
+      await generateSystemFiles(javaSystem("is versioned")),
       `${feature}/Customer.java`,
     )!;
     expect(entity, "Customer.java missing").toBeTruthy();
@@ -80,7 +80,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
 
   it("Spring Data repository declares the GUARDED version bump", async () => {
     const jpa = javaFile(
-      await generateSystemFiles(javaSystem("with versioned")),
+      await generateSystemFiles(javaSystem("is versioned")),
       `${feature}/CustomerJpaRepository.java`,
     )!;
     expect(jpa, "CustomerJpaRepository.java missing").toBeTruthy();
@@ -107,7 +107,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
 
   it("repository save bumps once per persisted command and 409s on a lost race", async () => {
     const impl = javaFile(
-      await generateSystemFiles(javaSystem("with versioned")),
+      await generateSystemFiles(javaSystem("is versioned")),
       `${feature}/CustomerRepositoryImpl.java`,
     )!;
     expect(impl, "CustomerRepositoryImpl.java missing").toBeTruthy();
@@ -141,7 +141,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
     const files = await generateSystemFiles(`
       system ES {
         subdomain D {
-          context C with scaffoldHandlers {
+          context C has scaffoldHandlers {
             event Credited { account: Ledger id, amount: int }
             aggregate Ledger persistedAs: eventLog {
               balance: int
@@ -151,7 +151,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
             }
           }
         }
-        api A with scaffoldApi(of: D)
+        api A has scaffoldApi(of: D)
         storage primarySql { type: postgres }
         resource st { for: C, kind: eventLog, use: primarySql }
         deployable api {
@@ -171,7 +171,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
 
   it("service compares the If-Match version and throws OptimisticLockingFailure", async () => {
     const service = javaFile(
-      await generateSystemFiles(javaSystem("with versioned")),
+      await generateSystemFiles(javaSystem("is versioned")),
       `${feature}/CustomerService.java`,
     )!;
     expect(service).toContain(
@@ -187,7 +187,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
 
   it("controller binds the If-Match header and passes it to the service", async () => {
     const controller = javaFile(
-      await generateSystemFiles(javaSystem("with versioned")),
+      await generateSystemFiles(javaSystem("is versioned")),
       `${feature}/CustomersController.java`,
     )!;
     // Bound as a STRING and parsed by the shared helper, not converted by
@@ -203,7 +203,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
 
   it("advice maps OptimisticLockingFailure to 409 with a distinct `conflict` event", async () => {
     const advice = javaFile(
-      await generateSystemFiles(javaSystem("with versioned")),
+      await generateSystemFiles(javaSystem("is versioned")),
       `${ROOT}/api/ApiExceptionAdvice.java`,
     )!;
     expect(advice).toContain(
@@ -231,8 +231,8 @@ describe("java generator — versioned optimistic-concurrency", () => {
   const inheritedSystem = (using: string) => `
   system Fleet {
     subdomain D {
-      context Yard with scaffoldHandlers {
-        abstract aggregate Vehicle inheritanceUsing: ${using} {
+      context Yard has scaffoldHandlers {
+        abstract aggregate Vehicle {
           name: string
         }
         aggregate Car extends Vehicle {
@@ -241,9 +241,9 @@ describe("java generator — versioned optimistic-concurrency", () => {
         }
       }
     }
-    api A with scaffoldApi(of: D)
+    api A has scaffoldApi(of: D)
     storage primarySql { type: postgres }
-    resource st { for: Yard, kind: state, use: primarySql }
+    resource st { for: Yard, kind: state, use: primarySql, inheritanceUsing: { Vehicle: ${using} } }
     deployable api {
       platform: java
       contexts: [Yard]
@@ -296,7 +296,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
     });
   }
 
-  it("an aggregate without a `with versioned` clause still gets the counter + CAS — default-on (M-T3.4)", async () => {
+  it("an aggregate without a `is versioned` clause still gets the counter + CAS — default-on (M-T3.4)", async () => {
     const files = await generateSystemFiles(javaSystem(""));
     const entity = javaFile(files, `${feature}/Customer.java`)!;
     const jpa = javaFile(files, `${feature}/CustomerJpaRepository.java`)!;

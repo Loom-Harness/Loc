@@ -1,10 +1,10 @@
 system ElxConcat {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Thing with crudish { name: string }
+    context C has scaffoldHandlers {
+      aggregate Thing has crudish { name: string }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has scaffoldApi(of: S)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   ui App {

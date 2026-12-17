@@ -37,7 +37,7 @@ async function aggregateArgOf(src: string, projection: string): Promise<ExprIR> 
 }
 
 /** `scaffoldDashboard` synthesises `projection OrderTotals { … sum(o.total) }`. */
-const MACRO_BUILT = `system S { subdomain D { context Orders with scaffoldDashboard {
+const MACRO_BUILT = `system S { subdomain D { context Orders has scaffoldDashboard {
   aggregate Order { code: string  total: money }
  } } }`;
 

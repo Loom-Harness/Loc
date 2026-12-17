@@ -21,8 +21,8 @@ system AuthSmoke {
   }
 
   subdomain Catalog {
-    context Sales with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Sales has scaffoldHandlers {
+      aggregate Product has crudish {
         sku: string
         price: Money
         invariant sku.length > 0
@@ -31,7 +31,7 @@ system AuthSmoke {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Catalog)
+  api SalesApi has scaffoldApi(of: Catalog)
 
   storage primarySql { type: postgres }
   resource salesState { for: Sales, kind: state, use: primarySql }

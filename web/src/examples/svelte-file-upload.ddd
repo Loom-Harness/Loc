@@ -5,8 +5,8 @@
 // call, the `$lib/api/client` import, and the nullable request field compile.
 system SFileUp {
   subdomain Media {
-    context Docs with scaffoldHandlers {
-      aggregate Attachment with crudish {
+    context Docs has scaffoldHandlers {
+      aggregate Attachment has crudish {
         title: string check titleIsRequired: title.trim().length > 0
         blob: File
       }
@@ -26,7 +26,7 @@ system SFileUp {
       body: Stack { FileUpload { "Doc", bind: doc } }
     }
   }
-  api DocsApi with scaffoldApi(of: Media)
+  api DocsApi has scaffoldApi(of: Media)
   storage primary { type: postgres }
   storage uploads { type: localDisk }
   resource docsState { for: Docs, kind: state, use: primary }

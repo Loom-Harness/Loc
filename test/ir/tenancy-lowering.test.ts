@@ -15,7 +15,7 @@ system Billder {
   tenancy by user.tenantId of Organization
   subdomain Billing {
     context Invoicing {
-      aggregate Invoice with tenantOwned { number: string }
+      aggregate Invoice is tenantOwned { number: string }
       aggregate Plan crossTenant { code: string }
       aggregate Organization { name: string }
     }
@@ -57,7 +57,7 @@ describe("crossTenant — AggregateIR lowering", () => {
 });
 
 describe("tenantOwned — wire / migration sanity", () => {
-  it("a `with tenantOwned` aggregate carries an internal tenantId member and its table gains the tenant_id column", async () => {
+  it("a `is tenantOwned` aggregate carries an internal tenantId member and its table gains the tenant_id column", async () => {
     const ir = await buildLoomModel(TENANCY_SOURCE);
     const module = ir.systems[0]!.subdomains[0]!;
     const invoice = module.contexts[0]!.aggregates.find((a) => a.name === "Invoice")!;

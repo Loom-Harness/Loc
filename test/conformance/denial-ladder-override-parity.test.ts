@@ -43,7 +43,7 @@ const SOURCE = (platform: string, apiBody: string) => `
 system Denials {
   user { id: string  level: int }
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Order {
         total: int
         create(total: int) { }
@@ -60,7 +60,7 @@ system Denials {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) ${apiBody}
+  api SalesApi has scaffoldApi(of: Sales) ${apiBody}
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {

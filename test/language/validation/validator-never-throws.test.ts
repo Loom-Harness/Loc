@@ -100,7 +100,7 @@ const HOSTILE_INPUTS: Record<string, string> = {
           aggregate A { name: string  derived display: string = name }
         }
       }
-      ui W with scaffold(subdomains: [M]) { }
+      ui W has scaffold(subdomains: [M]) { }
       deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
       deployable web { platform: web, targets: api, ui: W, design: "no-such-pack", port: 3001 }
@@ -152,7 +152,7 @@ describe("validator fault isolation — the fuzz gate never lets a throw escape"
             }
           }
         }
-        ui W with scaffold(subdomains: [M]) { }
+        ui W has scaffold(subdomains: [M]) { }
         deployable api { platform: "bogus-platform", contexts: [C], port: 3000 }
         deployable web { platform: web, targets: api, ui: W, design: "no-such-pack", port: 3001 }
       }

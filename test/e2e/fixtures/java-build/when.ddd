@@ -8,7 +8,7 @@
 // under `gradle testClasses bootJar`.
 system WhenShop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       enum OrderStatus { Draft, Shipped, Cancelled }
       aggregate Order {
         code: string
@@ -19,7 +19,7 @@ system WhenShop {
       }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has scaffoldApi(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable whenApi {

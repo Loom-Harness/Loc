@@ -39,7 +39,7 @@ const PLATFORMS = ["node", "dotnet", "java", "python", "elixir"] as const;
 const system = (platform: string): string => `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       aggregate Order {
         status: string
         operation confirm() extern { precondition status == "draft" }
@@ -47,7 +47,7 @@ system S {
       queryHandler GetQuote(sku: string): string extern;
     }
   }
-  api CApi with scaffoldApi(of: M) {
+  api CApi has scaffoldApi(of: M) {
     route GET "/quotes/{sku}" -> C.GetQuote
   }
   storage pg { type: postgres }

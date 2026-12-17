@@ -15,10 +15,10 @@
 // generated-frontend build gates over examples/*.ddd instead.
 system MacroShop {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
+    context Catalog has scaffoldHandlers {
 
       // ── crudish ── full create/update/destroy lifecycle from field decls.
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         name: string
         price: decimal
         invariant price >= 0
@@ -49,7 +49,7 @@ system MacroShop {
       // destroy"), which is a stronger statement than any route-level
       // observation here.  What this fixture is now free to prove instead is
       // the thing only a booted backend can: that softDelete/restore work.
-      aggregate Item with crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Item is softDeletable has crudish(updateOnly: true), softDelete {
         label: string
         create(label: string) { label := label }
       }
@@ -57,7 +57,7 @@ system MacroShop {
     }
   }
 
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has scaffoldApi(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

@@ -22,12 +22,12 @@ system V {
     context C {
       event Opened { account: Account id, owner: string }
       event Renamed { account: Account id, owner: string }
-      aggregate Doc with crudish {
+      aggregate Doc has crudish {
         title: string
         operation rename(t: string) { title := t }
         operation retitle(t: string): string { title := t  return title }
       }
-      aggregate Memo shape: document with crudish {
+      aggregate Memo has crudish {
         body: string
         operation rewrite(b: string) { body := b }
       }
@@ -55,7 +55,7 @@ system V {
     }
   }
   storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
+  resource st { for: C, kind: state, use: pg, shape: { Memo: document } }
   resource log { for: C, kind: eventLog, use: pg }
   deployable d { platform: node, contexts: [C], dataSources: [st, log], port: 4000, serves: none
 }

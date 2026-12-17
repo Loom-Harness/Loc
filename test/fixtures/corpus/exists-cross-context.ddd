@@ -16,9 +16,9 @@ system ExistsCrossContext {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Desk with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Pass with tenantOwned, crudish {
+    context Desk has scaffoldHandlers {
+      aggregate Org has crudish { name: string }
+      aggregate Pass is tenantOwned, has crudish {
         holder: string
         topic: string
         open: bool
@@ -26,8 +26,8 @@ system ExistsCrossContext {
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.role == "admin" }
     }
-    context Docs with scaffoldHandlers {
-      aggregate Doc with tenantOwned {
+    context Docs has scaffoldHandlers {
+      aggregate Doc is tenantOwned {
         title: string
         create(title: string) {
           requires exists Pass as p where p.holder == currentUser.id && p.open
@@ -40,7 +40,7 @@ system ExistsCrossContext {
       }
     }
   }
-  api CoreApi with scaffoldApi(of: Core) {
+  api CoreApi has scaffoldApi(of: Core) {
     route GET "/docs/passed" -> Docs.PassedDocs
   }
   storage primary { type: postgres }

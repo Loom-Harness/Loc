@@ -12,16 +12,17 @@
 // bar), and its nested `area Advanced` stacks a second one.  React with the
 // `shadcn` pack only: every frozen target refuses `frame:` and `subframe:`.
 system FrameUi {
+  roles { admin auditor }
   user { id: string  role: string }
 
   subdomain Shop {
-    context Shelves with scaffoldHandlers {
-      aggregate Card with crudish {
+    context Shelves has scaffoldHandlers {
+      aggregate Card has crudish {
         name: string
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
 
   ui WebApp {
     frame: Frame {
@@ -39,11 +40,11 @@ system FrameUi {
       }
     }
     page Home { route: "/" title: "Home" body: Text { "home-body" } }
-    page Console { route: "/console" title: "Console" requires currentUser.role == "admin" body: Text { "console-body" } }
+    page Console { route: "/console" title: "Console" requires currentUser.role == admin body: Text { "console-body" } }
     page Audit {
       route: "/audit"
       title: "Audit"
-      requires currentUser.role == "admin" || currentUser.role == "auditor"
+      requires currentUser.role == admin || currentUser.role == auditor
       body: Text { "audit-body" }
     }
     page About { route: "/about" title: "About" body: Text { "about-body" } }

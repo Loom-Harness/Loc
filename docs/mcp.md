@@ -43,7 +43,7 @@ The tools (`src/tools/catalog.ts`) come in three families. Every tool is a **pur
 | `loom_hover` | `{ source, symbol }` | The hover bubble (markdown) — signature / type summary, exactly as the editor shows. |
 | `loom_rename` | `{ source, symbol, newName }` | The text edits to rename everywhere (declaration + every use site), **without applying them**. |
 | `loom_quickfix` | `{ source, code, at? }` | The fix-hint edits for a diagnostic code (from `loom_validate`), **without applying them**. `at` disambiguates when several diagnostics share the code. |
-| `loom_unfold_macro` | `{ source, macro, on }` | Expand a `with <macro>(...)` clause on a host into its source — the refactor edits, **without applying them**. |
+| `loom_unfold_macro` | `{ source, macro, on }` | Expand a `has <macro>(...)` item on a host into its source — the refactor edits, **without applying them**. |
 
 **Evolution family** — what a change does to the database and the wire:
 
@@ -103,7 +103,7 @@ A raw `tools/call` frame to validate a model:
   "method": "tools/call",
   "params": {
     "name": "loom_validate",
-    "arguments": { "source": "system Shop { subdomain Sales { context Orders { aggregate Order with crudish { total: int } } } }" }
+    "arguments": { "source": "system Shop { subdomain Sales { context Orders { aggregate Order has crudish { total: int } } } }" }
   }
 }
 ```

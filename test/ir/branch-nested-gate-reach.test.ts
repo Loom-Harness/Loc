@@ -67,7 +67,7 @@ async function reachProblems(code: string, topLevel: string, inBranch: string): 
 function eventSourced(stmts: string): string {
   return `system Ledger {
   subdomain Core {
-    context Accounts with scaffoldHandlers {
+    context Accounts has scaffoldHandlers {
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
       event Flagged { account: Account id }
@@ -84,7 +84,7 @@ ${stmts}
       }
     }
   }
-  api LedgerApi with scaffoldApi(of: Core)
+  api LedgerApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
   deployable d { platform: node  contexts: [Accounts]  dataSources: [accountsLog]  serves: LedgerApi  port: 4000 }
@@ -95,7 +95,7 @@ ${stmts}
 function elixirOps(stmts: string, platform = "elixir"): string {
   return `system OpCallSys {
   subdomain Core {
-    context Core with scaffoldHandlers {
+    context Core has scaffoldHandlers {
       aggregate Counter {
         total: int
         create(total: int) { }
@@ -106,7 +106,7 @@ ${stmts}
       }
     }
   }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource coreState { for: Core, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [Core]  dataSources: [coreState]  serves: CoreApi  port: 4000 }
@@ -117,7 +117,7 @@ ${stmts}
 function domainService(stmts: string): string {
   return `system DsBranch {
   subdomain Core {
-    context Core with scaffoldHandlers {
+    context Core has scaffoldHandlers {
       aggregate Thing { label: string  create(label: string) { } }
       domainService Pricing {
         operation quote(base: int): int {
@@ -128,7 +128,7 @@ ${stmts}
       }
     }
   }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource coreState { for: Core, kind: state, use: pg }
   deployable d { platform: node  contexts: [Core]  dataSources: [coreState]  serves: CoreApi  port: 4000 }
@@ -141,8 +141,8 @@ ${stmts}
 function vanillaDocument(stmts: string): string {
   return `system DocSys {
   subdomain Cms {
-    context Cms with scaffoldHandlers {
-      aggregate Article shape: document {
+    context Cms has scaffoldHandlers {
+      aggregate Article {
         title: string
         viewCount: int
         create(title: string, viewCount: int) { }
@@ -153,9 +153,9 @@ ${stmts}
       }
     }
   }
-  api CmsApi with scaffoldApi(of: Cms)
+  api CmsApi has scaffoldApi(of: Cms)
   storage primary { type: postgres }
-  resource cmsState { for: Cms, kind: state, use: primary }
+  resource cmsState { for: Cms, kind: state, use: primary, shape: { Article: document } }
   deployable d { platform: elixir design: coreComponents  contexts: [Cms]  dataSources: [cmsState]  serves: CmsApi  port: 4000 }
 }`;
 }
@@ -164,11 +164,11 @@ ${stmts}
 function page(slot: string): string {
   return `system PageSys {
   subdomain Core {
-    context Core with scaffoldHandlers {
+    context Core has scaffoldHandlers {
       aggregate Thing { label: string  create(label: string) { } }
     }
   }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has scaffoldApi(of: Core)
   storage pg { type: postgres }
   resource coreState { for: Core, kind: state, use: pg }
   ui WebApp {

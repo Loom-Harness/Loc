@@ -1,7 +1,7 @@
-// `shareable` (D-SHARING) — what `with shareable` on aggregate X unfolds to,
+// `shareable` (D-SHARING) — what `has shareable` on aggregate X unfolds to,
 // as plain declarations the macro emits as SIBLINGS of X (into X's context):
 //
-//   aggregate XShare with tenantOwned { x, granteeKind, org, user, write, revoked,
+//   aggregate XShare is tenantOwned { x, granteeKind, org, user, write, revoked,
 //     two grantee invariants, create (emits XShared), operation revoke()
 //     (emits XUnshared); both require
 //     `exists X for write as x where x.id == <x> && x.tenantId == organizationContext.org` }
@@ -93,7 +93,7 @@ const kindIs = (row: string, kind: string): Expression =>
     memberAccess(nameRef(SHARE_GRANTEE_KIND), kind),
   );
 
-/** The context members `with shareable` on `aggName` unfolds to. */
+/** The context members `has shareable` on `aggName` unfolds to. */
 function shareableMembers(aggName: string, opts: ShareableOptions): ContextMember[] {
   const n = shareNames(aggName);
   const userType = opts.userIdType ? cloneTypeRef(opts.userIdType) : primType("string");
@@ -277,7 +277,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
   );
 
   return [
-    aggregate(n.share, shareMembers, { with: ["tenantOwned"] }),
+    aggregate(n.share, shareMembers, { is: ["tenantOwned"] }),
     eventDecl(n.shared, [field("share", idRef(n.share)), field(n.field, idRef(aggName))]),
     eventDecl(n.unshared, [field("share", idRef(n.share)), field(n.field, idRef(aggName))]),
     granteeIsMe,
@@ -286,7 +286,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
   ];
 }
 
-/** `aggregate X with shareable`: emits X's share surface beside X.  A marker:
+/** `aggregate X has shareable`: emits X's share surface beside X.  A marker:
  *  X keeps the `shareable` tag that `allow share on X`, the share gates and
  *  the target-capability rows key on.  Without a `tenancy by` there is no
  *  grantee org, so it is refused (`loom.shareable-no-tenancy`). */

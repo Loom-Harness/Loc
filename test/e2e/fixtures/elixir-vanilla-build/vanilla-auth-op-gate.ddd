@@ -5,18 +5,19 @@
 // a HEEx `<%= if @current_user.role == "manager" do %> … <% end %>`.  A second
 // action on an ungated op (`cancel`) stays unwrapped.
 system Sales {
+  roles { manager }
   user {
     id: string
     role: string
   }
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Customer {
         name: string
         status: string
         operation confirm() {
-          requires currentUser.role == "manager"
+          requires currentUser.role == manager
           status := "confirmed"
         }
         operation cancel() {
@@ -26,7 +27,7 @@ system Sales {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
 
   ui SalesAdmin {
     api Sales: SalesApi

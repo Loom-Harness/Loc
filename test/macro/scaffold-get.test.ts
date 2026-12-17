@@ -30,7 +30,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", routes = "") => `
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers${ctxMacro.replace(/^ with /, ", ")} {
+      context Sales has scaffoldHandlers${ctxMacro.replace(/^ with /, ", ")} {
         aggregate Order { code: string }
         aggregate Item {
           sku: string
@@ -41,7 +41,7 @@ const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", ro
         ${body}
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)${apiMacro} {${routes}}
+    api SalesApi has scaffoldApi(of: Sales)${apiMacro} {${routes}}
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
     deployable api { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -51,7 +51,7 @@ const SYS = (platform: string, ctxMacro: string, apiMacro: string, body = "", ro
 const MACRO = (platform: string): string =>
   SYS(
     platform,
-    ' with scaffoldGet(of: ByCode, requires: Staff), scaffoldGet(of: Item, key: "sku")',
+    ' has scaffoldGet(of: ByCode, requires: Staff), scaffoldGet(of: Item, key: "sku")',
     ', scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku")',
   );
 
@@ -181,10 +181,13 @@ describe("scaffoldGet — the aggregate's read gate", () => {
   // from the macro, so the expanded source stays free of it.
   const GATED = (platform: string): string =>
     MACRO(platform)
-      .replace("system Shop {", "system Shop {\n    user { id: guid  role: string }")
+      .replace(
+        "system Shop {",
+        "system Shop { roles { agent }\n    user { id: guid  role: string }",
+      )
       .replace(
         "policy Staff(): bool = true",
-        'policy Staff(): bool = true\n        policy { read Order requires currentUser.role == "agent" }',
+        "policy Staff(): bool = true\n        policy { read Order requires currentUser.role == agent }",
       )
       .replace("port: 5001 }", "port: 5001, auth: required }");
 
@@ -219,27 +222,31 @@ describe("scaffoldGet — call-site refusals", () => {
   };
 
   it("an aggregate without `key:`", async () => {
-    expect(await refusal(" with scaffoldGet(of: Item)")).toContain("needs 'key:'");
+    expect(await refusal(" has scaffoldGet(of: Item)")).toContain("needs 'key:'");
   });
 
   it("`key:` beside a criterion", async () => {
-    expect(await refusal(' with scaffoldGet(of: ByCode, key: "code")')).toContain(
+    expect(await refusal(' has scaffoldGet(of: ByCode, key: "code")')).toContain(
       "'key:' names a unique key of an aggregate",
     );
   });
 
   it("a key column the aggregate does not declare", async () => {
-    expect(await refusal(' with scaffoldGet(of: Item, key: "nope")')).toContain(
+    expect(await refusal(' has scaffoldGet(of: Item, key: "nope")')).toContain(
       "'nope' is not a field of 'Item'",
     );
   });
 
   it("an event-log or document aggregate", async () => {
+    // `persistedAs:` is written on the header; `shape:` on the context's binding.
     for (const shape of ["persistedAs: eventLog", "shape: document"]) {
-      const src = SYS("node", " with scaffoldGet(of: ByCode)", "").replace(
-        "aggregate Order {",
-        `aggregate Order ${shape} {`,
-      );
+      const base = SYS("node", " has scaffoldGet(of: ByCode)", "");
+      const src = shape.startsWith("persistedAs")
+        ? base.replace("aggregate Order {", `aggregate Order ${shape} {`)
+        : base.replace(
+            "resource st { for: Sales, kind: state, use: pg }",
+            "resource st { for: Sales, kind: state, use: pg, shape: { Order: document } }",
+          );
       const { errors } = await parseString(src);
       expect(errors.join("\n")).toContain(`'Order' is ${shape}`);
     }

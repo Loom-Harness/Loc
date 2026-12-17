@@ -28,12 +28,13 @@ async function suggestions(source: string): Promise<LoomDiagnostic[]> {
  *  `status` field's modifier and on the guarded operation's body. */
 const sys = (statusField: string, op: string) => `
   system ClaimsHub {
+    roles { admin }
     user { id: string  role: string  permissions: string[] }
     subdomain Claims {
       permissions { claimsApprove }
-      context Core with scaffoldHandlers {
+      context Core has scaffoldHandlers {
         enum ClaimStatus { Submitted, UnderReview, Approved, Denied }
-        aggregate Claim with crudish {
+        aggregate Claim has crudish {
           ${statusField}
           description: string
           derived display: string = description
@@ -41,7 +42,7 @@ const sys = (statusField: string, op: string) => `
         }
       }
     }
-    api ClaimsApi with scaffoldApi(of: Claims)
+    api ClaimsApi has scaffoldApi(of: Claims)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
     deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: ClaimsApi  port: 3000  auth: required }
@@ -120,7 +121,7 @@ describe("loom.update-gate-suggestion", () => {
         "status: ClaimStatus",
         `
   private operation approve() {
-    requires currentUser.role == "admin"
+    requires currentUser.role == admin
     status := Approved
   }`,
       ),
@@ -131,26 +132,27 @@ describe("loom.update-gate-suggestion", () => {
   it("does NOT fire when `update` is HAND-WRITTEN rather than crudish's mass-assigning one", async () => {
     const d = await suggestions(`
   system ClaimsHub {
+    roles { admin }
     user { id: string  role: string }
     subdomain Claims {
-      context Core with scaffoldHandlers {
+      context Core has scaffoldHandlers {
         enum ClaimStatus { Submitted, UnderReview, Approved, Denied }
         aggregate Claim {
           status: ClaimStatus
           description: string
           derived display: string = description
           operation update(status: ClaimStatus) {
-            requires currentUser.role == "admin"
+            requires currentUser.role == admin
             status := status
           }
           operation approve() {
-            requires currentUser.role == "admin"
+            requires currentUser.role == admin
             status := Approved
           }
         }
       }
     }
-    api ClaimsApi with scaffoldApi(of: Claims)
+    api ClaimsApi has scaffoldApi(of: Claims)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
     deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: ClaimsApi  port: 3000  auth: required }
@@ -191,9 +193,9 @@ describe("loom.update-gate-suggestion", () => {
 const helpdesk = (statusField: string, extra = "") => `
   system Helpdesk {
     subdomain Support {
-      context Core with scaffoldHandlers {
+      context Core has scaffoldHandlers {
         enum TicketStatus { New, Open, Resolved, Closed }
-        aggregate Ticket with crudish {
+        aggregate Ticket has crudish {
           title: string
           ${statusField}
           operation resolve() when status == Open { status := Resolved }
@@ -202,7 +204,7 @@ const helpdesk = (statusField: string, extra = "") => `
         }
       }
     }
-    api HelpdeskApi with scaffoldApi(of: Support)
+    api HelpdeskApi has scaffoldApi(of: Support)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
     deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: HelpdeskApi  port: 3000 }

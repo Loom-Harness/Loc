@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 const DOMAIN = `
-    aggregate Product with crudish { sku: string  price: decimal }
+    aggregate Product has crudish { sku: string  price: decimal }
     aggregate Ledger {
       balance: decimal managed
       invariant balance >= 0
@@ -25,10 +25,10 @@ const DOMAIN = `
 
 const reactSys = `
 system Demo {
-  subdomain Shop { context Catalog with scaffoldHandlers {${DOMAIN}
+  subdomain Shop { context Catalog has scaffoldHandlers {${DOMAIN}
   } }
-  api ShopApi with scaffoldApi(of: Shop)
-  ui Admin with scaffold(subdomains: [Shop]) { }
+  api ShopApi has scaffoldApi(of: Shop)
+  ui Admin has scaffold(subdomains: [Shop]) { }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
   deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: ShopApi, port: 3000 }
@@ -37,10 +37,10 @@ system Demo {
 
 const phoenixSys = `
 system Demo {
-  subdomain Shop { context Catalog with scaffoldHandlers {${DOMAIN}
+  subdomain Shop { context Catalog has scaffoldHandlers {${DOMAIN}
   } }
-  api ShopApi with scaffoldApi(of: Shop)
-  ui Admin with scaffold(subdomains: [Shop]) { }
+  api ShopApi has scaffoldApi(of: Shop)
+  ui Admin has scaffold(subdomains: [Shop]) { }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
   deployable app { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [catalogState], serves: ShopApi, ui: Admin, port: 4000 }

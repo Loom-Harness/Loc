@@ -19,8 +19,8 @@ system EmbFilter {
   user { id: guid  tenantId: string }
 
   subdomain Shop {
-    context Shop with scaffoldHandlers {
-      aggregate Cart shape: embedded {
+    context Shop has scaffoldHandlers {
+      aggregate Cart {
         tenantId: string
         total: money
         archived: bool
@@ -38,9 +38,9 @@ system EmbFilter {
     }
   }
 
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has scaffoldApi(of: Shop)
   storage primary { type: postgres }
-  resource shopState { for: Shop, kind: state, use: primary }
+  resource shopState { for: Shop, kind: state, use: primary, shape: { Cart: embedded } }
   deployable api {
     platform: python
     contexts: [Shop]

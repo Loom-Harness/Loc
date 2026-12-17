@@ -72,7 +72,7 @@ describe("seed — raw path lowering", () => {
   it("marks a `raw` block's SeedIR with path: raw", async () => {
     const loom = await buildLoomModel(`
       system S { subdomain M { context C {
-        aggregate Widget with crudish { name: string }
+        aggregate Widget has crudish { name: string }
         seed reference raw { Widget { id: "w1", name: "Alpha" } }
       }}}
     `);
@@ -102,11 +102,14 @@ describe("seed — parse-error recovery does not crash the lowerer", () => {
   const SRC = `
     system S { subdomain M {
       context Parties {
-        abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+        abstract aggregate Party { name: string }
         aggregate Customer extends Party { creditLimit: int }
         seed Party { name: "x" }
       }
-    }}
+    }
+      storage pg { type: postgres }
+      resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
+    }
   `;
 
   it("reports the parse error instead of throwing", async () => {

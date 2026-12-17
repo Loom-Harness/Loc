@@ -1,8 +1,8 @@
 
 system KwSys {
   subdomain Words {
-    context Hostile with scaffoldHandlers {
-      aggregate Kw with crudish {
+    context Hostile has scaffoldHandlers {
+      aggregate Kw has crudish {
         after: int
         end: int
         fn: string
@@ -56,8 +56,8 @@ system KwSys {
         }
       }
     }
-    context Caller with scaffoldHandlers {
-      aggregate Note with crudish {
+    context Caller has scaffoldHandlers {
+      aggregate Note has crudish {
         text: string
       }
       workflow ping {
@@ -68,13 +68,13 @@ system KwSys {
       }
     }
   }
-  api HostileApi with scaffoldApi(of: Words) {
+  api HostileApi has scaffoldApi(of: Words) {
     route POST "/shift" -> Hostile.DoShift
     route GET "/span/{end}/{after}" -> Hostile.Span
   }
   // Scaffold only what 'api' hosts: a page over Caller's Note would read an
   // aggregate this self-hosting deployable cannot serve (loom.ui-aggregate-unserved).
-  ui WebApp with scaffold(contexts: [Hostile]) {
+  ui WebApp has scaffold(contexts: [Hostile]) {
     api Words: HostileApi
     store Box {
       state {

@@ -23,7 +23,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system R {
   subdomain S { context C {
-    aggregate Inv with crudish {
+    aggregate Inv has crudish {
       subtotal: money
       fee: money?
       rate: decimal?

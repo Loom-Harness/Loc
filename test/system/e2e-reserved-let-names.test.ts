@@ -10,17 +10,17 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SRC = `
 system KwE2e {
   subdomain Work {
-    context Tracking with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tracking has scaffoldHandlers {
+      aggregate Ticket has crudish {
         title: string
         estimate: int?
       }
     }
   }
-  api TrackingApi with scaffoldApi(of: Work)
+  api TrackingApi has scaffoldApi(of: Work)
   storage primary { type: postgres }
   resource trackingState { for: Tracking, kind: state, use: primary }
-  ui WebApp with scaffold(subdomains: [Work]) {
+  ui WebApp has scaffold(subdomains: [Work]) {
     api Work: TrackingApi
   }
   deployable d {

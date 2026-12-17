@@ -15,7 +15,7 @@
         }
       }
     }
-    ui U with scaffold(subdomains: [D]) { }
+    ui U has scaffold(subdomains: [D]) { }
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
     deployable app {

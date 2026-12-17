@@ -27,20 +27,21 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-const GATE = 'requires currentUser.role == "admin"';
+const GATE = "requires currentUser.role == admin";
 
 /** `bare`: a `shape: document` aggregate, whose `all` is an unpaged array. */
 const system = (platform: string, bare: boolean, gate: string) => `system Shop {
+  roles { admin }
   user { id: string role: string }
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order${bare ? " shape: document" : ""} { code: string }
+    context Orders has scaffoldHandlers {
+      aggregate Order { code: string }
       ${gate ? `policy { read Order ${gate} }` : ""}
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
-  resource ordersState { for: Orders, kind: state, use: pg }
+  resource ordersState { for: Orders, kind: state, use: pg${bare ? ", shape: { Order: document }" : ""} }
   deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }
 }`;
 

@@ -30,8 +30,8 @@ const withProjection = (clauses: string) => `
     subdomain Sales {
       context Orders {
         enum OrderStatus { Draft Confirmed Cancelled }
-        aggregate Customer with crudish { name: string  derived display: string = name }
-        aggregate Order with crudish, softDeletable {
+        aggregate Customer has crudish { name: string  derived display: string = name }
+        aggregate Order is softDeletable has crudish {
           code: string
           total: money
           status: OrderStatus
@@ -56,7 +56,7 @@ const LEGAL_READS = `
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C {
       criterion BigOrders() of Order = this.total > 0
-      aggregate Order with softDeletable { total: int }
+      aggregate Order is softDeletable { total: int }
       criterion OrdersRecent of Order = this.total > 0
       workflow Sweep {
         create(x: int) {
@@ -149,7 +149,7 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
         capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
         subdomain D { context C {
           criterion Big(min: int) of Order = this.total > min
-          aggregate Order with softDeletable {
+          aggregate Order is softDeletable {
             total: int
             operation bump() { total := total + 1 }
           }

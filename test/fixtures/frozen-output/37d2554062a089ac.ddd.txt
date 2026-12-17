@@ -1,11 +1,11 @@
 
 system X {
   subdomain S {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Customer { name: string }
       criterion ByName(n: string) of Customer = name == n
     }
-    context Ops with scaffoldHandlers {
+    context Ops has scaffoldHandlers {
       aggregate Job { title: string }
       criterion ByTitle(t: string) of Job = title == t
       domainService Naming {
@@ -13,7 +13,7 @@ system X {
       }
     }
   }
-  api XApi with scaffoldApi(of: S)
+  api XApi has scaffoldApi(of: S)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   resource st2 { for: Sales, kind: state, use: pg }

@@ -20,7 +20,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has scaffoldHandlers {
       event Filed { ledger: Ledger id, amount: int }
       aggregate Ledger persistedAs: eventLog {
         total: int
@@ -32,7 +32,7 @@ system S {
       }
     }
   }
-  api A with scaffoldApi(of: M)
+  api A has scaffoldApi(of: M)
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   resource cLog { for: C, kind: eventLog, use: pg }

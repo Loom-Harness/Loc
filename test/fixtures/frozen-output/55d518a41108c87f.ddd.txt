@@ -1,5 +1,5 @@
 system EsSeed {
-      subdomain Bank { context Bank with scaffoldHandlers {
+      subdomain Bank { context Bank has scaffoldHandlers {
         event Opened { account: Account id, owner: string }
         aggregate Account persistedAs: eventLog {
           owner: string
@@ -9,7 +9,7 @@ system EsSeed {
         }
         seed default { Account { owner: "seeded-alice" } }
       } }
-      api A with scaffoldApi(of: Bank)
+      api A has scaffoldApi(of: Bank)
       storage primary { type: postgres }
       resource bankLog { for: Bank, kind: eventLog, use: primary }
       deployable api1 { platform: elixir design: coreComponents, contexts: [Bank], dataSources: [bankLog], serves: A, port: 8081 }

@@ -10,7 +10,7 @@ system Demo {
   subdomain S {
     context C {
       valueObject Coin { amount: decimal  currency: string }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         price: Coin
         ${body}
       }
@@ -51,7 +51,7 @@ system Demo {
   subdomain S {
     context C {
       error NotFound { resource: string  code: int }
-      aggregate Order with crudish {
+      aggregate Order has crudish {
         sku: string
         operation confirm(): Order or NotFound { ${ret} }
       }

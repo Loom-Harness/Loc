@@ -173,13 +173,13 @@ describe("the composer actually varies with the new axes", () => {
 
   it("inheritance=tph emits a sharedTable base the subject extends", () => {
     const src = composeSource({ ...base, inheritance: "tph" });
-    expect(src).toContain("abstract aggregate ThingBase inheritanceUsing: sharedTable");
+    expect(src).toContain("inheritanceUsing: { ThingBase: sharedTable }");
     expect(src).toContain("aggregate Thing extends ThingBase");
   });
 
   it("inheritance=tpc emits an ownTable base the subject extends", () => {
     const src = composeSource({ ...base, inheritance: "tpc" });
-    expect(src).toContain("abstract aggregate ThingBase inheritanceUsing: ownTable");
+    expect(src).toContain("inheritanceUsing: { ThingBase: ownTable }");
     expect(src).toContain("aggregate Thing extends ThingBase");
   });
 
@@ -192,9 +192,10 @@ describe("the composer actually varies with the new axes", () => {
       shape: "document",
       capability: "audited",
     });
-    expect(src).toContain(
-      "aggregate Thing extends ThingBase shape: document, inheritanceUsing: ownTable, audited",
-    );
+    expect(src).toContain("aggregate Thing extends ThingBase audited");
+    // The layout is the binding's: the subject's shape, and its forced ownTable.
+    expect(src).toContain("shape: { Thing: document }");
+    expect(src).toContain("inheritanceUsing: { ThingBase: sharedTable, Thing: ownTable }");
   });
 
   // The two MEASURED adjustments — each one exists because the first run of the
@@ -202,17 +203,27 @@ describe("the composer actually varies with the new axes", () => {
   // instead of reaching an emitter.  Pinned so a later edit cannot quietly put
   // those crossings back on the validator floor: the sweep would stay green
   // (a rejection is a legitimate verdict) while covering a sixth less.
-  it("a document/embedded/eventLog concrete of a TPH base declares the FORCED ownTable", () => {
+  it("a document/embedded concrete of a TPH base declares the FORCED ownTable on the binding", () => {
     // `embedded` joined the forced set in wave C2 (D-EMBEDDED-TPH): the shape's
     // jsonb containment columns are per-concrete and no backend puts them on a
     // TPH owner's table, which is what compile waivers F11 (node) and F13
     // (python) were recording.
-    for (const shape of ["document", "embedded", "eventLog"] as const) {
+    for (const shape of ["document", "embedded"] as const) {
       const src = composeSource({ ...base, inheritance: "tph", shape });
-      expect(src, `${shape} × tph`).toContain("inheritanceUsing: ownTable");
       // …while the BASE keeps its sharedTable, so tph and tpc stay different.
-      expect(src).toContain("abstract aggregate ThingBase inheritanceUsing: sharedTable");
+      expect(src, `${shape} × tph`).toContain(
+        "inheritanceUsing: { ThingBase: sharedTable, Thing: ownTable }",
+      );
     }
+  });
+
+  it("an event-sourced concrete of a TPH base writes no layout entry for itself", () => {
+    // Its `ownTable` is derived, and a binding entry naming an event-sourced
+    // aggregate is refused (`loom.resource-layout-on-event-sourced`).
+    const src = composeSource({ ...base, inheritance: "tph", shape: "eventLog" });
+    expect(src).toContain("inheritanceUsing: { ThingBase: sharedTable }");
+    expect(src).not.toContain("Thing: ownTable");
+    expect(src).not.toContain("shape: {");
   });
 
   it("a relational concrete of a TPH base does NOT override the layout", () => {
@@ -222,7 +233,7 @@ describe("the composer actually varies with the new axes", () => {
     expect(
       composeSource({ ...base, inheritance: "tph", shape: "relational" }),
       "relational × tph",
-    ).not.toContain("inheritanceUsing: ownTable");
+    ).not.toContain("Thing: ownTable");
   });
 
   it("an event-sourced subject under inheritance gets the base's state dataSource", () => {

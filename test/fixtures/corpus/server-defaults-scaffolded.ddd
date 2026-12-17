@@ -1,6 +1,6 @@
 // Server-sourced create defaults through a SCAFFOLDED create handler — the twin
 // of the derived create route's per-request coalesce, spelled with
-// `context … with scaffoldHandlers` + `api … with scaffoldApi(of: …)`.
+// `context … has scaffoldHandlers` + `api … has scaffoldApi(of: …)`.
 //
 // `openedAt = now()` and `owner = currentUser.role` cannot ride the wire as a
 // constant default, so the create request takes both as optional fields.  The
@@ -14,7 +14,7 @@ system ServerDefaultsScaffolded {
   user { id: string  role: string }
 
   subdomain Desk {
-    context Support with scaffoldHandlers {
+    context Support has scaffoldHandlers {
       aggregate Ticket {
         title: string
         openedAt: datetime = now()
@@ -40,7 +40,7 @@ system ServerDefaultsScaffolded {
     expect(api.tickets.all().total).toBe(2)
   }
 
-  api DeskApi with scaffoldApi(of: Desk)
+  api DeskApi has scaffoldApi(of: Desk)
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
 

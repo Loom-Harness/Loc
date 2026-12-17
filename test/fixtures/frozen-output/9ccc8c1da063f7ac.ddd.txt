@@ -13,8 +13,8 @@
 // pure read); test/generator/_expr/coalesce-node.test.ts pins it.
 system CoalesceRewrite {
   subdomain Notes {
-    context Notes with scaffoldHandlers {
-      aggregate Note with crudish {
+    context Notes has scaffoldHandlers {
+      aggregate Note has crudish {
         text: string
         label: string
 
@@ -44,7 +44,7 @@ system CoalesceRewrite {
     }
   }
 
-  api NotesApi with scaffoldApi(of: Notes)
+  api NotesApi has scaffoldApi(of: Notes)
   storage primary { type: postgres }
   resource notesState { for: Notes, kind: state, use: primary }
   deployable d {

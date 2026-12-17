@@ -2,7 +2,7 @@
 // `loom.aggregate-not-constructible` (ADVISORY) — an aggregate no code path
 // can ever bring into existence.
 //
-// `aggregate Policy { … }` with no `create`, no `with crudish`, and no
+// `aggregate Policy { … }` with no `create`, no `has crudish`, and no
 // workflow or handler that builds one parses `0 error(s), 0 warning(s)`, emits
 // a repository, a table and a read-only route set, and answers
 // `405 Method Not Allowed` to `POST /api/policies`.  The table can only ever
@@ -37,7 +37,7 @@
 // that cries wolf gets muted):
 //
 //   * a declared `create` / any lifecycle create — including the ones
-//     `with crudish` and the scaffold macros expand into;
+//     `has crudish` and the scaffold macros expand into;
 //   * `Agg.create(…)` anywhere in a workflow create / reactor,
 //     or in a top-level `commandHandler` — found by walking the statement
 //     trees, so a construction inside a `for-each` or an `if-let` branch

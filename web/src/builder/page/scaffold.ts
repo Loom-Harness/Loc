@@ -1,5 +1,6 @@
 import { AstUtils, TextDocument } from "langium";
-import type { MacroCall, Model, Ui, WithClause } from "../../../../src/language/generated/ast.js";
+import { headerCalls } from "../../../../src/language/decl-header.js";
+import type { MacroCall, Model, Ui } from "../../../../src/language/generated/ast.js";
 import { isMacroCall, isUi } from "../../../../src/language/generated/ast.js";
 import { enumerateScaffoldPageUnfolds } from "../../../../src/language/lsp/unfold-macro.js";
 import { buildLinkedDocument } from "../system/linked-doc";
@@ -8,7 +9,7 @@ import { ifParses } from "../edit-engine";
 // Scaffold awareness for the page builder (M-T8.21 slice 1, audit H6).
 //
 // The Builder parses the source with the bare Langium parser (`parse.ts`) —
-// no macro expansion — so a `ui WebApp with scaffold(...)` contributes NO
+// no macro expansion — so a `ui WebApp has scaffold(...)` contributes NO
 // pages to `collectBodies`, and the Sales System example opened on an empty
 // canvas that told the user to write a `ui { page }` block.  The pages exist;
 // they are synthesised by the macro in phase ② and the canvas can't edit a
@@ -44,14 +45,13 @@ export interface ScaffoldedPage {
   edits: readonly { range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string }[];
 }
 
-/** Every `with <macro>(...)` call on a `ui` in the (unlinked) AST — the
+/** Every `has <macro>(...)` item on a `ui` in the (unlinked) AST — the
  *  cheap pre-check the pane runs on every parse before paying for a build. */
 export function uiMacroCalls(ast: Model): { ui: Ui; call: MacroCall }[] {
   const out: { ui: Ui; call: MacroCall }[] = [];
   for (const node of AstUtils.streamAst(ast)) {
     if (!isUi(node)) continue;
-    const clause = (node as { withClause?: WithClause }).withClause;
-    for (const call of clause?.calls ?? []) if (isMacroCall(call)) out.push({ ui: node, call });
+    for (const call of headerCalls(node.header)) if (isMacroCall(call)) out.push({ ui: node, call });
   }
   return out;
 }

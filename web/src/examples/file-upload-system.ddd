@@ -23,13 +23,13 @@ system FileUpload {
   }
 
   subdomain Docs {
-    context Documents with scaffoldHandlers {
+    context Documents has scaffoldHandlers {
 
       // `crudish` gives the aggregate its create factory + repository +
       // `POST /attachments` endpoint (so the form's `useCreateAttachment`
       // hook + wire schema exist); the UI below is hand-authored, not
       // scaffolded.
-      aggregate Attachment with crudish {
+      aggregate Attachment has crudish {
         title: string check titleIsRequired: title.trim().length > 0
         attachment: File
         derived display: string = title
@@ -69,7 +69,7 @@ system FileUpload {
   resource docsState { for: Documents, kind: state, use: primary }
   resource docsFiles { for: Documents, kind: objectStore, use: uploads }
 
-  api DocsApi with scaffoldApi(of: Docs)
+  api DocsApi has scaffoldApi(of: Docs)
   deployable api {
     platform: node
     contexts: [Documents]

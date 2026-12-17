@@ -86,7 +86,7 @@ describe("macro expansion is idempotent across LSP rebuilds", () => {
   }`;
   const HOST = `import "./sales.ddd"
 system S { }
-ui Web with scaffold(subdomains: [Sales]) { }
+ui Web has scaffold(subdomains: [Sales]) { }
 `;
 
   it("re-editing the macro host does not splice the expansion twice", async () => {

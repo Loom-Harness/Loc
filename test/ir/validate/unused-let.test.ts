@@ -19,8 +19,8 @@ import { parseString } from "../../_helpers/parse.js";
 const model = (body: string) => `
 system S {
   subdomain Sd { context C {
-    aggregate Customer with crudish { email: string  unique (email) }
-    aggregate Order with crudish { customerId: Customer id  code: string
+    aggregate Customer has crudish { email: string  unique (email) }
+    aggregate Order has crudish { customerId: Customer id  code: string
       operation place() { code := "placed" }
     }
     criterion ByCode(c: string) of Order = this.code == c

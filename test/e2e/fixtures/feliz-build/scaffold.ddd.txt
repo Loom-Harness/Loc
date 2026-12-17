@@ -1,14 +1,15 @@
 system Storefront {
   user { id: string  role: string }
-  api ShopApi with scaffoldApi(of: Catalog)
+  roles { buyer }
+  api ShopApi has scaffoldApi(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has scaffoldHandlers {
       valueObject Tag { label: string  weight: int }
       enum Grade { Basic, Premium }
       // An OPTIONAL value object with an enum field: the detail page
       // reads `product.spec.<field>` through the F# option.
       valueObject Spec { sku: string  rank: int  grade: Grade }
-      aggregate Product with crudish {
+      aggregate Product has crudish {
         name:  string
         price: money
         tags:  Tag[]
@@ -37,9 +38,9 @@ system Storefront {
         // derived the mask taints): the dev-stub principal is not a
         // buyer, so the server sends each as null.  Every scaffolded
         // read of them is an F# option read; the bool renders "—".
-        cost: money mask unless currentUser.role == "buyer"
-        onSale: bool mask unless currentUser.role == "buyer"
-        score: int provenanced immutable mask unless currentUser.role == "buyer"
+        cost: money mask unless currentUser.role == buyer
+        onSale: bool mask unless currentUser.role == buyer
+        score: int provenanced immutable mask unless currentUser.role == buyer
         derived margin: money = price - cost
         derived display: string = name
         operation rename(newName: string) { name := newName }
@@ -54,7 +55,7 @@ system Storefront {
   }
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
-  ui WebApp with scaffold(aggregates: [Product], workflows: [restock]) {
+  ui WebApp has scaffold(aggregates: [Product], workflows: [restock]) {
     api Shop: ShopApi
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }

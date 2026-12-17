@@ -7,7 +7,7 @@
 // after it is up reach the topic and are consumed.
 system ChannelsBrokerLateSys {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has scaffoldHandlers {
       aggregate Order {
         customerId: string
         status: string = "Draft"
@@ -34,7 +34,7 @@ system ChannelsBrokerLateSys {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has scaffoldApi(of: Sales)
   storage pg { type: postgres }
   storage bus { type: kafka }
   resource ordersState { for: Orders, kind: state, use: pg }

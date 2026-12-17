@@ -21,9 +21,10 @@ import { parseString } from "../_helpers/parse.js";
 async function diags(projBody: string): Promise<{ code: string; message: string }[]> {
   const src = `
 system Sys {
+  roles { admin }
   user { id: string role: string }
   subdomain S {
-    context Sales with scaffoldHandlers {
+    context Sales has scaffoldHandlers {
       aggregate Order { status: string }
       event Placed { order: Order id }
       ${projBody}
@@ -31,7 +32,7 @@ system Sys {
   }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  api Api with scaffoldApi(of: S)
+  api Api has scaffoldApi(of: S)
   deployable api { platform: node contexts: [Sales] serves: Api dataSources: [st] port: 8080 auth: required }
 }
 `;
@@ -45,7 +46,7 @@ describe("projection requires gate validation", () => {
   it("accepts a currentUser gate", async () => {
     expect(
       await diags(
-        `projection AdminOrders requires currentUser.role == "admin" { status: string  from Order as o select status = o.status }`,
+        `projection AdminOrders requires currentUser.role == admin { status: string  from Order as o select status = o.status }`,
       ),
     ).toEqual([]);
   });
@@ -70,7 +71,7 @@ describe("projection requires gate validation", () => {
   it("accepts a gate on a FOLDED projection (no `from`) — it guards the read model", async () => {
     expect(
       await diags(
-        `projection Book keyed by order requires currentUser.role == "admin" { order: Order id  on(e: Placed) { order := e.order } }`,
+        `projection Book keyed by order requires currentUser.role == admin { order: Order id  on(e: Placed) { order := e.order } }`,
       ),
     ).toEqual([]);
   });

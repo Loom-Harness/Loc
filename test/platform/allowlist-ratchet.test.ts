@@ -122,13 +122,18 @@ const REGISTERED: Ratchet[] = [
     // five; covered by the observe-write corpus fixture (#7261, open).
     // 28 -> 26: -CommandHandler -HandlerRef — showcase.ddd's `api … from`
     // now emits the scaffolded handlers on node.
-    // 26 -> 27: +WithStmt — `with organizationContext.org` needs `tenancy by`,
+    // 26 -> 27: +ImplementsDecl — the removed `implements` form parses only
+    // to be refused, and a macro-applied capability has no source text, so
+    // showcase.ddd never parses the node (#7593, open).
+    // 27 -> 28: +WithStmt — `with organizationContext.org` needs `tenancy by`,
     // which showcase.ddd does not declare; covered by the tenant-with corpus
     // fixture.
-    // 27 -> 29: +TenancyBlock +TenancyEntry — the tenancy block names the
+    // 28 -> 30: +ShapeEntry, +LayoutEntry — a binding's per-aggregate layout
+    // map moves a table layout no conformance probe observes (#7594, open).
+    // 30 -> 32: +TenancyBlock +TenancyEntry — the tenancy block names the
     // registry of a `tenancy by` system, which showcase.ddd does not declare;
     // covered by the tenancy-block validation tests and the tenancy fixtures.
-    max: 29,
+    max: 32,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

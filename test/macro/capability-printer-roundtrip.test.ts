@@ -95,16 +95,18 @@ describe("capability source surface roundtrips through structural printer", () =
     expect(printed).toMatch(/createdAt := now\(\)/);
   });
 
-  it("`context Foo with auditable, softDeleteByDefault { ... }` prints the with clause", async () => {
+  it("`context Foo is auditable has softDeleteByDefault { ... }` prints the header", async () => {
     const { printed } = await roundtripContext(`
-      context Sales with auditable, softDeleteByDefault {
+      context Sales is auditable has softDeleteByDefault {
         aggregate Order {
           subject: string
         }
         aggregate User { name: string }
       }
     `);
-    expect(printed).toMatch(/context Sales with auditable, softDeleteByDefault \{/);
+    expect(printed).toMatch(
+      /context Sales is auditable has softDeleteByDefault is softDeletable \{/,
+    );
   });
 
   it("re-parsed AST has the same structural shape as the original", async () => {

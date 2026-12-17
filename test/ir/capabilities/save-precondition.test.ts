@@ -34,7 +34,8 @@ const CAPABILITY = `capability optimisticallyConcurrent {
 const model = (
   opts: {
     aggExtra?: string;
-    aggHeader?: string;
+    /** The saving shape the context's binding gives `Order`. */
+    shape?: string;
     ctxExtra?: string;
     with?: string;
     platform?: string;
@@ -43,11 +44,11 @@ const model = (
 system S {
   ${CAPABILITY}
   subdomain Shop {
-    context Sales${opts.with ? ` with ${opts.with}` : ""} {
+    context Sales${opts.with ? ` is ${opts.with}` : ""} {
       enum Status { Draft, Submitted }
       error AlreadySubmitted { }
       ${opts.ctxExtra ?? ""}
-      aggregate Order ${opts.aggHeader ?? ""} {
+      aggregate Order {
         status: Status = Draft
         lockVersion: int token = 1
         etag: int token = 1
@@ -60,7 +61,7 @@ system S {
     }
   }
   storage pg { type: postgres }
-  resource sr { for: Sales, kind: state, use: pg }
+  resource sr { for: Sales, kind: state, use: pg${opts.shape ? `, shape: { Order: ${opts.shape} }` : ""} }
   deployable api { platform: ${platformSource(opts.platform ?? "node")}, contexts: [Sales], dataSources: [sr], port: 3000, serves: none }
 }`;
 
@@ -286,7 +287,7 @@ system S {
     lockVersion: int token = 0
     precondition onUpdate persisted.lockVersion == lockVersion
   }
-  subdomain D { context Ledger with guarded {
+  subdomain D { context Ledger is guarded {
     event Opened { account: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
       owner: string
@@ -348,7 +349,7 @@ system S {
     expect(relational.codes).not.toContain("loom.target-unsupported");
     const embedded = await load({
       aggExtra: "precondition onUpdate persisted.n == n",
-      aggHeader: "shape: embedded",
+      shape: "embedded",
     });
     expect(embedded.codes).not.toContain("loom.target-unsupported");
   });
@@ -356,7 +357,7 @@ system S {
   it("is refused on node for a document-shaped aggregate", async () => {
     const { ir } = await load({
       aggExtra: "precondition onUpdate persisted.n == n",
-      aggHeader: "shape: document",
+      shape: "document",
     });
     const refused = ir.filter((x) => x.code === "loom.target-unsupported");
     expect(refused).toHaveLength(1);
@@ -371,19 +372,19 @@ system S {
     expect(relational.codes).not.toContain("loom.target-unsupported");
     const embedded = await load({
       aggExtra: "precondition onUpdate persisted.n == n",
-      aggHeader: "shape: embedded",
+      shape: "embedded",
       platform,
     });
     expect(embedded.codes).not.toContain("loom.target-unsupported");
   });
 
   it.each([
-    ["efcore", "dotnet", "shape: document"],
-    ["dapper", "dotnet { persistence: dapper }", "shape: document"],
-  ])("is refused on dotnet's %s adapter for a %s aggregate", async (_adapter, platform, aggHeader) => {
+    ["efcore", "dotnet", "document"],
+    ["dapper", "dotnet { persistence: dapper }", "document"],
+  ])("is refused on dotnet's %s adapter for a %s aggregate", async (_adapter, platform, shape) => {
     const { ir } = await load({
       aggExtra: "precondition onUpdate persisted.n == n",
-      aggHeader,
+      shape,
       platform,
     });
     const refused = ir.filter((x) => x.code === "loom.target-unsupported");
@@ -399,17 +400,16 @@ system S {
     expect(relational.codes).not.toContain("loom.target-unsupported");
     const embedded = await load({
       aggExtra: "precondition onUpdate persisted.n == n",
-      aggHeader: "shape: embedded",
+      shape: "embedded",
       platform: "java",
     });
     expect(embedded.codes).not.toContain("loom.target-unsupported");
   });
 
   it("is refused on java's JPA adapter for a document-shaped aggregate", async () => {
-    const aggHeader = "shape: document";
     const { ir } = await load({
       aggExtra: "precondition onUpdate persisted.n == n",
-      aggHeader,
+      shape: "document",
       platform: "java",
     });
     const refused = ir.filter((x) => x.code === "loom.target-unsupported");
@@ -425,17 +425,16 @@ system S {
     expect(relational.codes).not.toContain("loom.target-unsupported");
     const embedded = await load({
       aggExtra: "precondition onUpdate persisted.n == n",
-      aggHeader: "shape: embedded",
+      shape: "embedded",
       platform: "python",
     });
     expect(embedded.codes).not.toContain("loom.target-unsupported");
   });
 
   it("is refused on python's SQLAlchemy adapter for a document-shaped aggregate", async () => {
-    const aggHeader = "shape: document";
     const { ir } = await load({
       aggExtra: "precondition onUpdate persisted.n == n",
-      aggHeader,
+      shape: "document",
       platform: "python",
     });
     const refused = ir.filter((x) => x.code === "loom.target-unsupported");
@@ -451,17 +450,16 @@ system S {
     expect(relational.codes).not.toContain("loom.target-unsupported");
     const embedded = await load({
       aggExtra: "precondition onUpdate persisted.n == n",
-      aggHeader: "shape: embedded",
+      shape: "embedded",
       platform: "elixir",
     });
     expect(embedded.codes).not.toContain("loom.target-unsupported");
   });
 
   it("is refused on elixir's Ecto adapter for a document-shaped aggregate", async () => {
-    const aggHeader = "shape: document";
     const { ir } = await load({
       aggExtra: "precondition onUpdate persisted.n == n",
-      aggHeader,
+      shape: "document",
       platform: "elixir",
     });
     const refused = ir.filter((x) => x.code === "loom.target-unsupported");

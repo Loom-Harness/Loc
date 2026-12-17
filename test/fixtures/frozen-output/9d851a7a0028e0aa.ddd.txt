@@ -1,13 +1,13 @@
 // shape: document: whole aggregate tree round-trips one jsonb column.
 system DocSys {
   subdomain Cms {
-    context Cms with scaffoldHandlers {
+    context Cms has scaffoldHandlers {
       // An ENUM field with a declared default, inside the jsonb document.  The
       // document stores the enum as its declared-case string, so the default
       // has to land as that string in the embed; a create that omits the field
       // gets it, on every backend.
       enum Stage { Pending, Published }
-      aggregate Article shape: document, with crudish {
+      aggregate Article has crudish {
         title: string
         viewCount: int
         stage: Stage = Pending
@@ -32,7 +32,7 @@ system DocSys {
       // instance — on the by-id read, the list, and BEFORE a custom find's own
       // predicate.  (The principal-filter arm needs an authenticated fixture,
       // whose gates belong to the authz census — not carried here.)
-      aggregate Draft shape: document, with crudish {
+      aggregate Draft has crudish {
         title: string
         archived: bool
         filter !this.archived
@@ -47,7 +47,7 @@ system DocSys {
       valueObject Threshold { minValue: int }
       valueObject Rule { ruleKey: string  thresholds: Threshold[] }
       valueObject RuleBox { label: string  primary: Rule }
-      aggregate Policy shape: document, with crudish {
+      aggregate Policy has crudish {
         name: string
         rules: Rule[]
         box: RuleBox
@@ -59,12 +59,12 @@ system DocSys {
       }
     }
   }
-  api CmsApi with scaffoldApi(of: Cms) {
+  api CmsApi has scaffoldApi(of: Cms) {
     route GET "/articles/popular/{min}" -> Cms.ListArticlesPopular
     route GET "/drafts/by_title/{t}" -> Cms.ListDraftsByTitle
   }
   storage primary { type: postgres }
-  resource cmsState { for: Cms, kind: state, use: primary }
+  resource cmsState { for: Cms, kind: state, use: primary, shape: { Article: document, Draft: document, Policy: document } }
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Cms]
