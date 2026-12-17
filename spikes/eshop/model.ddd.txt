@@ -118,24 +118,21 @@ system EShop {
         destroy { requires currentUser.role == "admin" }
       }
 
-      repository CatalogItems for CatalogItem { }
-      repository CatalogBrands for CatalogBrand { }
-      repository CatalogTypes for CatalogType { }
 
       criterion ItemsByName(name: string) of CatalogItem = this.name.startsWith(name)
       criterion ItemsByBrandAndType(type: CatalogType id, brand: CatalogBrand id) of CatalogItem =
         this.catalogType == type && this.catalogBrand == brand
       criterion ItemsByBrand(brand: CatalogBrand id) of CatalogItem = this.catalogBrand == brand
       queryHandler GetItemsByName(name: string): CatalogItem paged {
-        let r = CatalogItems.all(ItemsByName(name))
+        let r = CatalogItem.all(ItemsByName(name))
         return r
       }
       queryHandler GetItemsByBrandAndType(type: CatalogType id, brand: CatalogBrand id): CatalogItem paged {
-        let r = CatalogItems.all(ItemsByBrandAndType(type, brand))
+        let r = CatalogItem.all(ItemsByBrandAndType(type, brand))
         return r
       }
       queryHandler GetItemsByBrand(brand: CatalogBrand id): CatalogItem paged {
-        let r = CatalogItems.all(ItemsByBrand(brand))
+        let r = CatalogItem.all(ItemsByBrand(brand))
         return r
       }
       queryHandler GetItemsBySemanticRelevance(text: string): CatalogItem[] extern;
@@ -312,9 +309,6 @@ system EShop {
         create(requestId: string, name: string, time: datetime)
       }
 
-      repository Orders for Order { }
-      repository Buyers for Buyer { }
-      repository ClientRequests for ClientRequest { }
 
       policy { read Order requires currentUser.id != "" }
 
@@ -324,7 +318,7 @@ system EShop {
         sort: [orderDate desc]
       }
       queryHandler GetMyOrders(): Order paged {
-        let r = Orders.all(MyOrders(currentUser.id))
+        let r = Order.all(MyOrders(currentUser.id))
         return r
       }
 
@@ -360,7 +354,7 @@ system EShop {
         create(cmd: PlaceOrderRequest) {
           precondition hasItems: cmd.items.count > 0
           precondition tokenLength: cmd.paymentToken.trim().length > 0 && cmd.paymentToken.length <= 200
-          if let seen = ClientRequests.findBy(requestId: cmd.requestId) {
+          if let seen = ClientRequest.findBy(requestId: cmd.requestId) {
           } else {
             let req = ClientRequest.create(requestId: cmd.requestId, name: "PlaceOrder", time: now())
             let order = Order.create(address: cmd.address, orderDate: now(),
@@ -372,7 +366,7 @@ system EShop {
         }
         // The buyer is found or created, and its payment method verified.
         on(e: OrderStarted) {
-          if let b = Buyers.findBy(identityGuid: e.userId) {
+          if let b = Buyer.findBy(identityGuid: e.userId) {
             b.verifyOrAddPaymentMethod(`Payment Method on {now().format("yyyy-MM-dd HH:mm:ss")}`, e.paymentToken, e.order)
           } else {
             let nb = Buyer.create(identityGuid: e.userId, name: e.userName)
@@ -380,7 +374,7 @@ system EShop {
           }
         }
         on(e: PaymentMethodVerified) {
-          let o = Orders.get(e.order)
+          let o = Order.get(e.order)
           o.setPaymentMethodVerified(e.buyer, e.paymentMethod)
         }
       }
@@ -388,23 +382,23 @@ system EShop {
       // The order's progress: every reaction is one gated transition.
       workflow OrderProcess {
         on(t: GracePeriodTick) {
-          let due = Orders.all(DueForValidation(t.at - minutes(1)), page: { offset: 0, limit: 500 })
+          let due = Order.all(DueForValidation(t.at - minutes(1)), page: { offset: 0, limit: 500 })
           for o in due { o.setAwaitingValidationStatus() }
         }
         on(e: Catalog.OrderStockConfirmed) {
-          let o = Orders.get(e.orderId)
+          let o = Order.get(e.orderId)
           o.setStockConfirmedStatus()
         }
         on(e: Catalog.OrderStockRejected) {
-          let o = Orders.get(e.orderId)
+          let o = Order.get(e.orderId)
           o.setCancelledStatusWhenStockIsRejected(e.items.where(c => !c.hasStock).map(c => c.productId))
         }
         on(e: Payment.OrderPaymentSucceeded) {
-          let o = Orders.get(e.orderId)
+          let o = Order.get(e.orderId)
           o.setPaidStatus()
         }
         on(e: Payment.OrderPaymentFailed) {
-          let o = Orders.get(e.orderId)
+          let o = Order.get(e.orderId)
           o.setCancelledStatus()
         }
       }
@@ -449,14 +443,13 @@ system EShop {
         }
         destroy { requires currentUser.isSystem || currentUser.id == buyerId }
       }
-      repository Baskets for CustomerBasket { }
 
       queryHandler GetBasket(): CustomerBasket {
-        let b = Baskets.getBy(buyerId: currentUser.id)
+        let b = CustomerBasket.getBy(buyerId: currentUser.id)
         return b
       }
       commandHandler UpdateBasket(items: OrderLine[]) {
-        if let b = Baskets.findBy(buyerId: currentUser.id) {
+        if let b = CustomerBasket.findBy(buyerId: currentUser.id) {
           b.setItems(items)
         } else {
           let nb = CustomerBasket.create(buyerId: currentUser.id)
@@ -465,7 +458,7 @@ system EShop {
       }
       workflow ClearBasket {
         on(e: Ordering.OrderStartedIntegration) {
-          if let b = Baskets.findBy(buyerId: e.userId) { Baskets.remove(b) }
+          if let b = CustomerBasket.findBy(buyerId: e.userId) { CustomerBasket.remove(b) }
         }
       }
     }
@@ -487,11 +480,10 @@ system EShop {
         }
         destroy { requires currentUser.id == userId }
       }
-      repository WebhookSubscriptions for WebhookSubscription { }
       criterion SubscriptionsOfType(t: WebhookType) of WebhookSubscription = this.type == t
       criterion SubscriptionsOfUser(u: string) of WebhookSubscription = this.userId == u
       queryHandler ListSubscriptions(): WebhookSubscription paged {
-        let r = WebhookSubscriptions.all(SubscriptionsOfUser(currentUser.id))
+        let r = WebhookSubscription.all(SubscriptionsOfUser(currentUser.id))
         return r
       }
       command Subscribe { url: string, token: string?, event: WebhookType, grantUrl: string }
@@ -501,15 +493,15 @@ system EShop {
       commandHandler DeliverWebhookHandler(cmd: DeliverWebhook) extern;
       workflow Notify {
         on(e: Ordering.OrderPaid) {
-          let subs = WebhookSubscriptions.all(SubscriptionsOfType(OrderPaid), page: { offset: 0, limit: 1000 })
+          let subs = WebhookSubscription.all(SubscriptionsOfType(OrderPaid), page: { offset: 0, limit: 1000 })
           for s in subs { send DeliverWebhook { destUrl: s.destUrl, token: s.token, type: OrderPaid, payload: `{e.orderId}` } }
         }
         on(e: Ordering.OrderShipped) {
-          let subs = WebhookSubscriptions.all(SubscriptionsOfType(OrderShipped), page: { offset: 0, limit: 1000 })
+          let subs = WebhookSubscription.all(SubscriptionsOfType(OrderShipped), page: { offset: 0, limit: 1000 })
           for s in subs { send DeliverWebhook { destUrl: s.destUrl, token: s.token, type: OrderShipped, payload: `{e.orderId}` } }
         }
         on(e: Catalog.ProductPriceChanged) {
-          let subs = WebhookSubscriptions.all(SubscriptionsOfType(CatalogItemPriceChange), page: { offset: 0, limit: 1000 })
+          let subs = WebhookSubscription.all(SubscriptionsOfType(CatalogItemPriceChange), page: { offset: 0, limit: 1000 })
           for s in subs { send DeliverWebhook { destUrl: s.destUrl, token: s.token, type: CatalogItemPriceChange, payload: `{e.productId}` } }
         }
       }

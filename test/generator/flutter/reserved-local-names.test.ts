@@ -30,7 +30,6 @@ system Shop {
       toString: string
       runtimeType: string
     }
-    repository Products for Product { }
   } }
   api ShopApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }

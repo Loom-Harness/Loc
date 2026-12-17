@@ -110,9 +110,6 @@ system Helpdesk {
         sort: [openedAt asc]
       }
 
-      repository Customers for Customer { }
-      repository Agents for Agent { }
-      repository Tickets for Ticket { }
       criterion TicketsByNumber(number: string) of Ticket = this.number == number
     }
   }

@@ -33,7 +33,6 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYSTEM = (platform: string) => `system DayKey {
   subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order { code: string  placedAt: datetime  total: money }
-    repository Orders for Order { }
     projection DailyRevenue {
       day: datetime
       orders: int
@@ -80,7 +79,6 @@ async function buildPlainKey(): Promise<Map<string, string>> {
   return generateSystemFiles(`system Plain {
   subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order { code: string  placedAt: datetime  total: money }
-    repository Orders for Order { }
     projection ByCode { code: string  orders: int
       from Order as o
       group by o.code

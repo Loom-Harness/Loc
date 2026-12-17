@@ -56,7 +56,7 @@ describe("cross-file scaffold ref-list resolution", () => {
   }
 
   const SALES = `subdomain Sales {
-    context Orders { aggregate Order { name: string } repository Orders for Order {} }
+    context Orders { aggregate Order { name: string } }
   }`;
 
   it("clears the scaffold error once the sibling subdomain file is indexed", async () => {

@@ -25,8 +25,6 @@ system Billing {
     context Invoicing with scaffoldHandlers {
       aggregate Org { name: string  seats: int  active: bool }
       aggregate Invoice with tenantOwned { number: string }
-      repository Orgs for Org { }
-      repository Invoices for Invoice { }
     }
   }
   storage primary { type: postgres }

@@ -28,8 +28,6 @@ system ProjectionParamsSys {
         matchedOn: date
       }
 
-      repository Runs for Run { }
-      repository MatchResults for MatchResult { }
 
       // GROUPED + an id param.
       projection RunOutcome(r: Run id) {

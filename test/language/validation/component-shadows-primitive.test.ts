@@ -37,7 +37,6 @@ const uiWith = (decls: string, body: string): string => `
 system S {
   subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order { code: string  price: Money?  derived display: string = code }
-    repository Orders for Order { }
   } }
   api SalesApi with scaffoldApi(of: Sales)
   storage pg { type: postgres }

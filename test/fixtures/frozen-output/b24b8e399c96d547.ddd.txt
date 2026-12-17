@@ -14,15 +14,12 @@ system WorkflowParentFirst {
         batch: Batch id
         label: string
       }
-      repository Batches for Batch { }
-      repository Seeds for Seed { }
-      repository Lines for Line { }
       criterion AnySeed of Seed = label != ""
 
       workflow fanOut {
         create(name: string) {
           let b = Batch.create(name: name)
-          let rows = Seeds.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
+          let rows = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
           for s in rows {
             let l = Line.create(batch: b.id, label: s.label)
           }

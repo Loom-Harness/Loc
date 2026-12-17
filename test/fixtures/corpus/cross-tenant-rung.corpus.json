@@ -1,5 +1,5 @@
 {
-  "title": "`allow crossTenant on X when …` — the cross-tenant rung: the callers its `when` admits read every tenant's rows, every other caller keeps the floor",
+  "title": "`allow crossTenant on X when \u2026` \u2014 the cross-tenant rung: the callers its `when` admits read every tenant's rows, every other caller keeps the floor",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -13,13 +13,13 @@
   "apiCaller": {
     "//": "The fixture's subject is the read scope the rung composes; the registry (`Org`) serves no rows the harness principal can read, and the fold reads are projection routes.",
     "uncalled": {
-      "createOrg": "tenantRegistryRow",
-      "getOrgById": "tenantRegistryRow",
-      "destroyOrg": "tenantRegistryRow",
-      "updateOrg": "tenantRegistryRow",
-      "allOrg": "tenantRegistryRow",
-      "destroyAccount": "destroy",
-      "allAccount": "autoFindAll"
+      "route:GET /api/orgs/{id}": "getById",
+      "route:POST /api/orgs": "create",
+      "route:POST /api/orgs/{id}/update": "crudishUpdate",
+      "route:DELETE /api/orgs/{id}": "destroy",
+      "route:DELETE /api/accounts/{id}": "destroy",
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/accounts": "autoFindAll"
     }
   },
   "authzGate": {
@@ -39,6 +39,19 @@
     "getById GET /api/accounts/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/accounts/{id}": "sharedTenancyIdentity",
     "operation POST /api/accounts/{id}/update": "sharedTenancyIdentity",
-    "find GET /api/accounts": "sharedTenancyIdentity"
+    "find GET /api/accounts": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/customers/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/customers/{id}/tag": "sharedTenancyIdentity",
+    "explicitHandler POST /api/customers/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/customers/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/accounts/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/accounts/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/accounts/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/customers": "sharedTenancyIdentity",
+    "explicitHandler GET /api/accounts": "sharedTenancyIdentity"
   }
 }

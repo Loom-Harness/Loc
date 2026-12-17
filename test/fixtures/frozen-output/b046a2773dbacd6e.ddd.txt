@@ -21,11 +21,10 @@ system Probe {
         operation poke(case: int) extern { precondition case > 0 }
         function hits(do: string): int = tags.where(t => t == do).count
       }
-      repository Orders for Order { }
       criterion OrdersByRegion(case: string) of Order = this.region == case
       domainService Lookup {
         operation isFree(case: string): bool {
-          return Orders.find(OrdersByRegion(case)) == null
+          return Order.find(OrdersByRegion(case)) == null
         }
         operation pure(do: int, x: int): int {
           let y = [1, 2].where(y => y > do).count
@@ -42,7 +41,7 @@ system Probe {
       criterion InRegion(case: string) of Order = region == case
 
       commandHandler BumpR(case: Order id, final: int): Order id {
-        let o = Orders.get(case)
+        let o = Order.get(case)
         let k = [1, 2].where(final => final > 0).count
         o.bump(final + k)
         return o.id
@@ -52,10 +51,10 @@ system Probe {
       workflow LetW {
         create(do: Order id, final: int) {
           let n = [1, 2].where(final => final > 0).count
-          let case = Orders.get(do)
+          let case = Order.get(do)
           case.bump(final + n)
           let new = Order.create(status: "s", qty: final, region: "r")
-          let default = Orders.all(ByReg("r"))
+          let default = Order.all(ByReg("r"))
           for final in default {
             final.bump(1)
           }

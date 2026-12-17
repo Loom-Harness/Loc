@@ -35,7 +35,6 @@ system TenancyShop {
         filter this.tenantId == currentUser.tenantId
       }
       // A custom find exercises the threaded-actor find path.
-      repository Accounts for Account { }
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
 
       // A retrieval (workflow-internal; fail-closed when no actor is threaded).

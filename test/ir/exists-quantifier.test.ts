@@ -29,7 +29,6 @@ system S {
         title: string
         ${members}
       }
-      repository Docs for Doc
     }
     context Other {
       aggregate Foreign with crudish { doc: string }
@@ -157,12 +156,13 @@ describe("exists quantifier", () => {
   resource state { for: C, kind: state, use: primary }
   deployable d { platform: ${platform}  contexts: [C]  dataSources: [state]  port: 4000  serves: none }`,
     ).replace(
-      "repository Docs for Doc",
-      `repository Docs for Doc
-      commandHandler Touch(d: Doc id) {
-        let doc = Docs.get(d)
+      "    }\n    context Other {",
+      `      commandHandler Touch(d: Doc id) {
+        let doc = Doc.get(d)
         doc.touch()
-      }`,
+      }
+    }
+    context Other {`,
     );
 
   it("admits an in-app call to an operation whose gate reads a repository on the node", async () => {
@@ -177,8 +177,8 @@ describe("exists quantifier", () => {
 
   it("ANDs the write scope into a `for write` quantifier", async () => {
     const src = sys(`filter exists Share for write as s where s.target == this.id`).replace(
-      "repository Docs for Doc",
-      "repository Docs for Doc\n      policy { deny write on Share }",
+      "    }\n    context Other {",
+      "      policy { deny write on Share }\n    }\n    context Other {",
     );
     expect((await codes(src)).filter((x) => x.startsWith("loom.exists"))).toEqual([]);
     const { model } = await parseString(src, { validate: false });

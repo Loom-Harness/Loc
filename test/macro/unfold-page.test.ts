@@ -53,7 +53,6 @@ system Demo {
     aggregate Order {
       subject: string
     }
-    repository Orders for Order { }
   }
   ui Admin with scaffold(aggregates: [Order]) { }
 }

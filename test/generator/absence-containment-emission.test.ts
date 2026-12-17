@@ -55,7 +55,6 @@ system Probe {
         }
       }
 
-      repository Docs for Doc { }
     }
   }
 
@@ -155,7 +154,6 @@ system Probe {
         estimate: int?
       }
 
-      repository Tickets for Ticket { }
     }
   }
 

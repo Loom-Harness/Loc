@@ -9,7 +9,6 @@ system EmbSys {
   subdomain Shop {
     context Shop with scaffoldHandlers {
       aggregate Tag { label: string }
-      repository Tags for Tag {}
 
       aggregate Order shape: embedded {
         customer: string
@@ -24,10 +23,9 @@ system EmbSys {
         }
         operation retotal(amount: money) { total := amount }
       }
-      repository Orders for Order { }
       criterion OrdersByCustomer(name: string) of Order = this.customer == name
       queryHandler GetByCustomer(name: string): Order {
-        if let o = Orders.find(OrdersByCustomer(name)) {
+        if let o = Order.find(OrdersByCustomer(name)) {
           return o
         } else {
           notFound

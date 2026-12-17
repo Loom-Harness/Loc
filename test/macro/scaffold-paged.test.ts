@@ -36,7 +36,6 @@ const SRC = `
           region: string
           status: string
         }
-        repository Orders for Order { }
         criterion InRegion(rgn: string) of Order = region == rgn
       }
     }
@@ -57,11 +56,10 @@ const EXPLICIT = `
           region: string
           status: string
         }
-        repository Orders for Order { }
         criterion InRegion(rgn: string) of Order = region == rgn
         query ListOrderByInRegionQuery { rgn: string }
         queryHandler ListOrderByInRegion(query: ListOrderByInRegionQuery): Order paged {
-          let r = Orders.all(InRegion(query.rgn))
+          let r = Order.all(InRegion(query.rgn))
           return r
         }
       }
@@ -174,7 +172,6 @@ const RETRIEVAL_SRC = (platform: string, ctxMacro: string, apiMacro: string, bod
           region: string
           rank: int
         }
-        repository Orders for Order { }
         policy Staff(): bool = currentUser.role == "staff"
         criterion InRegion(rgn: string) of Order = region == rgn
         retrieval TopInRegion(rgn: string) of Order { where InRegion(rgn)  sort: [rank desc] }
@@ -201,7 +198,7 @@ const HAND_FORM = (platform: string): string =>
     `query ListOrderByTopInRegionQuery { rgn: string }
         queryHandler ListOrderByTopInRegion(query: ListOrderByTopInRegionQuery): Order paged {
           requires Staff()
-          let r = Orders.all(TopInRegion(query.rgn))
+          let r = Order.all(TopInRegion(query.rgn))
           return r
         }`,
   ).replace(

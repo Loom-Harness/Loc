@@ -21,7 +21,6 @@ system H {
           status := "closed"
         }
       }
-      repository Tickets for Ticket { }
     }
   }
   api A with scaffoldApi(of: S)

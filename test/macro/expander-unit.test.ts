@@ -91,11 +91,9 @@ const src = (clause: string) =>
         aggregate Order with ${clause} {
           subject: string
         }
-        repository Orders for Order {}
         aggregate Customer {
           nickname: string
         }
-        repository Customers for Customer {}
       }
     }
   `);

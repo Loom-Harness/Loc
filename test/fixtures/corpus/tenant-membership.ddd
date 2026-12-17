@@ -45,8 +45,6 @@ system Mem {
       aggregate Doc with tenantOwned, auditable, shareable, crudish {
         title: string
       }
-      repository Docs for Doc { }
-      repository DocShares for DocShare { }
       policy {
         allow share on Doc when currentUser.role == "admin"
         allow local on Doc when currentUser.role == "admin"

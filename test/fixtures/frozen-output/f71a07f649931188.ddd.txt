@@ -19,16 +19,15 @@ system ImplicitFindFilter {
         reference: string
         region: string
       }
-      repository WorkOrders for WorkOrder { }
       criterion ByReference(reference: string) of WorkOrder = this.reference == reference
       criterion WorkOrdersByRegionAndRef(region: string, reference: string) of WorkOrder = this.region == region && this.reference == reference
       queryHandler ListWorkOrdersByRegionAndRef(region: string, reference: string): WorkOrder[] {
-        let r = WorkOrders.all(WorkOrdersByRegionAndRef(region, reference))
+        let r = WorkOrder.all(WorkOrdersByRegionAndRef(region, reference))
         return r
       }
       criterion WorkOrdersInRegion(region: string) of WorkOrder = this.region == region
       queryHandler ListWorkOrdersInRegion(region: string): WorkOrder paged {
-        let r = WorkOrders.all(WorkOrdersInRegion(region))
+        let r = WorkOrder.all(WorkOrdersInRegion(region))
         return r
       }
     }

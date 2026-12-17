@@ -41,7 +41,6 @@ system Shop {
           emit OrderPlaced { orderRef: id }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id }
 ${body}
     }
@@ -251,7 +250,7 @@ describe("persistence: mikroorm — root scalar-collection fields (the gap that 
         label: string
         ${decl}
       }
-      repository Bags for Bag { }`;
+     `;
 
   // M-T6.23 drained this gap: `columnsForType` (typescript/emit/mikroorm.ts)
   // grew an `"array"` arm emitting a native Postgres array column, mirroring
@@ -301,7 +300,7 @@ describe("persistence: mikroorm — root scalar-collection fields (the gap that 
         contains lines: Line[]
       }
       entity Line { sku: string  tags: string[] }
-      repository Bags for Bag { }`),
+     `),
     ).toEqual([]);
   });
 

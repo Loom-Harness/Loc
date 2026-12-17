@@ -19,7 +19,6 @@ system Demo {
           basePrice := basePrice * seats
         }
       }
-      repository TicketRepo for Ticket { }
     }
   }
   api TicketApi with scaffoldApi(of: S)

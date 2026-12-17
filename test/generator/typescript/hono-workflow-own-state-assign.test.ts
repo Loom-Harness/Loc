@@ -24,7 +24,6 @@ const SRC = (persistence: string) => `
           status: string
           operation place() { status := "Placed"  emit OrderPlaced { order: id, at: now() } }
         }
-        repository Orders for Order {}
         event OrderPlaced { order: Order id, at: datetime }
         channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
         workflow OrderFulfillment {

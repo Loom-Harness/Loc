@@ -33,7 +33,6 @@ system NestedParts {
         entity Label { zpl: string }
         entity Sticker { text: string }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

@@ -24,7 +24,6 @@ const nodeSystem = (cap: string) => `
           name: string
           operation update(newName: string) { name := newName }
         }
-        repository Customers for Customer { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

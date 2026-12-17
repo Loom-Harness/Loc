@@ -25,7 +25,6 @@ const SOURCE = `system Help {
         name: string
         create(name: string) { requires currentUser.sub != "" }
       }
-      repository Tickets for Ticket { }
       retrieval Recent() of Ticket {
         where title != ""
         sort: [nope desc]

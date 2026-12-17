@@ -175,7 +175,6 @@ describe("reserved type names — Program.cs declares no top-level local", () =>
   subdomain S {
     context C with scaffoldHandlers {
       aggregate Order with crudish { label: string }
-      repository Orders for Order { }
     }
   }
   api PApi with scaffoldApi(of: S)

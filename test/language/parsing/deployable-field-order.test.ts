@@ -29,7 +29,6 @@ describe("deployable field order-independence", () => {
       system S {
         subdomain Core { context C {
           aggregate Thing with crudish { title: string }
-          repository Things for Thing { }
         } }
         ui WebApp with scaffold(subdomains: [Core]) { }
         storage primary { type: postgres }
@@ -73,7 +72,6 @@ describe("deployable field order-independence", () => {
       system S {
         subdomain Core { context C {
           aggregate Thing with crudish { title: string }
-          repository Things for Thing { }
         } }
         ui WebApp with scaffold(subdomains: [Core]) { }
         storage primary { type: postgres }

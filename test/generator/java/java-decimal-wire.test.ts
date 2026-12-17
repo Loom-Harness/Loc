@@ -47,7 +47,6 @@ system Money {
           emit OrderRated { order: id, factor: newFactor, at: now() }
         }
       }
-      repository Orders for Order { }
 
       channel Rates { carries: OrderRated  delivery: broadcast  retention: log  key: order }
 
@@ -75,7 +74,7 @@ system Money {
       }
 
       queryHandler GetUnitFactor(orderId: Order id): decimal {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o.unitFactor
       }
     }
@@ -105,7 +104,6 @@ system Broker {
           emit OrderRated { order: id, factor: newFactor, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderRated { order: Order id, factor: decimal, at: datetime }
       channel Rates { carries: OrderRated  delivery: broadcast  retention: log  key: order }
       workflow notify {
@@ -140,13 +138,11 @@ system Cross {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  factor: decimal }
-      repository Orders for Order { }
     }
   }
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string }
-      repository Shipments for Shipment { }
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)

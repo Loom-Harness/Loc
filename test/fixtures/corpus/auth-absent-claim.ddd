@@ -37,7 +37,6 @@ system AbsentClaim {
           approved := false
         }
       }
-      repository Quotes for Quote { }
     }
   }
   storage primary { type: postgres }

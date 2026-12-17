@@ -60,8 +60,6 @@ const TPH = `
     aggregate Truck extends Vehicle with crudish {
       payloadKg: int
     }
-    repository Cars for Car { }
-    repository Trucks for Truck { }
   }
 `;
 
@@ -71,7 +69,6 @@ const PLAIN = `
     aggregate Bike with crudish {
       name: string
     }
-    repository Bikes for Bike { }
   }
 `;
 

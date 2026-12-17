@@ -10,7 +10,6 @@ system Fixture {
       derived branded: bool = name.startsWith("ACME") || name.endsWith("!") || name.contains("-")
       invariant name.substring(0, 3).length <= 3
     }
-    repository Products for Product
     criterion ProductsByNormalizedName(q: string) of Product = this.name.toLower() == q
   }
 

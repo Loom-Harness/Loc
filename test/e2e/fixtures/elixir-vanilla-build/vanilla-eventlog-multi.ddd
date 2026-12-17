@@ -71,9 +71,7 @@ system Banking {
         }
       }
 
-      repository Accounts for Account { }
       criterion AccountsByOwner(owner: string) of Account = this.owner == owner
-      repository Ledgers for Ledger { }
       criterion LedgersByName(name: string) of Ledger = this.name == name
     }
   }

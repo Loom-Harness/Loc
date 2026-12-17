@@ -52,7 +52,6 @@ const FIXTURE = (platform: string) => `system S {
         tags: string[]
         maybeLegs: Leg[]?
       }
-      repository Voyages for Voyage { }
     }
   }
   api A with scaffoldApi(of: D)

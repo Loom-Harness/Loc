@@ -29,7 +29,6 @@ describe("parsing — function block body", () => {
             return (domestic ? base : base + surcharge) + extra
           }
         }
-        repository Carts for Cart { }
       }
     `);
     expect(errors).toEqual([]);

@@ -43,7 +43,6 @@ system Obs {
         create(label: string) { }
         operation tag() { emit ItemTagged { item: id } }
       }
-      repository Items for Item { }
       event ItemTagged { item: Item id }
       event ItemCounted { item: Item id, n: int }
       workflow tracker persistedAs: eventLog {

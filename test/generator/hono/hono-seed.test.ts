@@ -15,7 +15,6 @@ const FIXTURE = `system AcmeSeed {
         tier: Tier
         stock: int
       }
-      repository Products for Product { }
 
       seed default {
         Product { sku: "BASE-1", price: Cost { amount: 1.0, currency: "USD" }, tier: Free, stock: 1 }
@@ -117,8 +116,6 @@ describe("Hono seeding — raw explicit-id path", () => {
     subdomain Sales { context Sales with scaffoldHandlers {
       aggregate Customer with crudish { name: string }
       aggregate Order with crudish { customerId: Customer id status: string }
-      repository Customers for Customer { }
-      repository Orders for Order { }
       seed reference raw {
         Customer { id: "c1", name: "Acme" }
         Order { id: "o1", customerId: "c1", status: "new" }
@@ -161,7 +158,6 @@ describe("Hono seeding — the raw INSERT is schema-qualified", () => {
   const RAW_WITH_SCHEMA = `system S {
     subdomain Sales { context Sales with scaffoldHandlers {
       aggregate Customer with crudish { name: string }
-      repository Customers for Customer { }
       seed default raw {
         Customer { id: "11111111-1111-1111-1111-111111111111", name: "Acme" }
       }
@@ -196,7 +192,6 @@ describe("Hono seeding — event-sourced aggregate (M-T6.52)", () => {
         create open(owner: string) { emit Opened { account: id, owner: owner } }
         apply(e: Opened) { owner := e.owner  balance := 0 }
       }
-      repository Accounts for Account { }
       seed default { Account { owner: "seeded-alice" } }
     } }
     api A with scaffoldApi(of: Bank)

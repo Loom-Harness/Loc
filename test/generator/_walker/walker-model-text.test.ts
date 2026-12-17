@@ -19,7 +19,6 @@ system Shop {
     context Cat with scaffoldHandlers {
       enum Status { Draft, InReview }
       aggregate Product with crudish { name: string  status: Status }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }

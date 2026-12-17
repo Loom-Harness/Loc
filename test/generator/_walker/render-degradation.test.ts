@@ -503,7 +503,6 @@ describe("frontend render degradation — the emitted page must not give up", ()
       subdomain S {
         context C {
           aggregate Thing { name: string }
-          repository Things for Thing { }
         }
       }
       storage db { type: postgres }
@@ -594,7 +593,6 @@ describe("frontend render degradation — the emitted page must not give up", ()
       subdomain M {
         context Sales with scaffoldHandlers {
           aggregate Order { customerId: string }
-          repository Orders for Order { }
         }
       }
       api SalesApi with scaffoldApi(of: M)
@@ -759,7 +757,6 @@ describe("frontend render degradation — the emitted page must not give up", ()
 system S {
   subdomain M { context Sales with scaffoldHandlers {
     aggregate Order with crudish { customerId: string }
-    repository Orders for Order { }
   } }
   api SalesApi with scaffoldApi(of: M)
   ui WebApp {

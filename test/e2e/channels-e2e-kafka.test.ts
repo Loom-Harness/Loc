@@ -62,7 +62,6 @@ system Acme {
           emit OrderShipped { order: id, at: now() }
         }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id, at: datetime }
       published event OrderShipped { order: Order id, at: datetime }
       channel Lifecycle {
@@ -79,7 +78,6 @@ system Acme {
         orderRef: Orders.Order id unchecked
         status: string
       }
-      repository Shipments for Shipment {}
       event Tracked { order: Orders.Order id }
       workflow Track persistedAs: eventLog {
         orderId: Orders.Order id

@@ -47,7 +47,6 @@ system PyShell {
           expect(Price { amount: 1.0, currency: "US" }).toThrow()
         }
       }
-      repository Widgets for Widget { }
     }
   }
 

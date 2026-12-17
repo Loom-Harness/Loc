@@ -34,7 +34,6 @@ system ObsShop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string }
-      repository Orders for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)

@@ -23,7 +23,6 @@ system ObserveCommandSys {
         actor: json?
         create(title: string, action: string, cmd: string, isPublic: bool, actor: json?) { }
       }
-      repository Trails for Trail { }
 
       event Bumped { order: Order id }
 
@@ -39,7 +38,6 @@ system ObserveCommandSys {
             isPublic: command.isPublic, actor: currentUser.copy)
         }
       }
-      repository Orders for Order { }
 
       workflow Restock {
         create(title: string) {

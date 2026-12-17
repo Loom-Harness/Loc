@@ -27,7 +27,6 @@ system S {
     valueObject Note { text: string }
     published valueObject Line { qty: int }
     aggregate Order with crudish { priority: Priority }
-    repository Orders for Order
 ${body}
   }
 }`;
@@ -40,7 +39,7 @@ ${body}
     ["an optional element", "published event E { n: Note? }"],
     ["a union arm", "published payload U = Note or Line"],
   ])("fires on %s", async (_, decl) => {
-    expect(await codes(src(decl))).toEqual([`9 ${CARRIES}`]);
+    expect(await codes(src(decl))).toEqual([`8 ${CARRIES}`]);
   });
 
   it.each([
@@ -81,7 +80,6 @@ system S {
     ${mark}event Invoiced { invoice: Invoice id }
     ${mark}command Charge { amount: int }
     aggregate Invoice with crudish { amount: int }
-    repository Invoices for Invoice
   }
   context Ledger {
 ${use}
@@ -113,12 +111,7 @@ ${use}
 
   it("accepts another context's aggregate id without a word", async () => {
     expect(
-      await codes(
-        src(
-          "",
-          "    aggregate Entry with crudish { invoice: Billing.Invoice id }\n    repository Entries for Entry",
-        ),
-      ),
+      await codes(src("", "    aggregate Entry with crudish { invoice: Billing.Invoice id }\n   ")),
     ).toEqual([]);
   });
 });

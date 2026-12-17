@@ -36,7 +36,6 @@ system DocTenancy {
         }
         operation bump() { viewCount := viewCount + 1 }
       }
-      repository Articles for Article
       criterion ArticlesPopular(min: int) of Article = this.viewCount >= min
     }
   }

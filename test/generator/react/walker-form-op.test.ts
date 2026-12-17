@@ -25,7 +25,6 @@ const SRC = `
           operation confirm() { }
           operation addLine(qty: int) { }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -108,7 +107,6 @@ const COMPONENT_SRC = `
           derived display: string = customerId
           operation confirm() { }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -166,7 +164,6 @@ const BARE_OPFORM_SRC = `
           derived display: string = customerId
           operation confirm() { }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

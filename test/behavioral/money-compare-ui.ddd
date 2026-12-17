@@ -26,7 +26,6 @@ system MoneyCompareUi {
       aggregate Invoice with crudish {
         subtotal: money
       }
-      repository Invoices for Invoice { }
     }
   }
   api BillingApi with scaffoldApi(of: Billing)

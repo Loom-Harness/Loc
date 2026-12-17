@@ -25,7 +25,6 @@ system VoParamInvariant {
           span := s
         }
       }
-      repository Lots for Lot { }
       workflow openLot {
         create(label: string, s: Span): Lot id {
           let l = Lot.create(label: label, span: s)

@@ -8,7 +8,6 @@ system SingleChild {
         contains shipments: Shipment[]
         entity Shipment { carrier: string }
       }
-      repository Orders for Order { }
     }
   }
   api OrdApi with scaffoldApi(of: Ordering)

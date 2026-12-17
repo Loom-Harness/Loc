@@ -22,7 +22,6 @@ const SRC = `
         balance := balance - amount
       }
     }
-    repository Accounts for Account { }
 
     // mutating tier — mutates its aggregate arg via that arg's own op.
     domainService Charge {
@@ -34,7 +33,7 @@ const SRC = `
     workflow BatchCharge transactional {
       create(ids: Account id[], amount: decimal) {
         for accId in ids {
-          let acct = Accounts.get(accId)
+          let acct = Account.get(accId)
           Charge.run(acct, amount)
         }
       }

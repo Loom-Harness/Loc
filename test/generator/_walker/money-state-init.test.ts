@@ -38,7 +38,6 @@ system S {
   subdomain D {
     context C with scaffoldHandlers {
       aggregate A { name: string  price: money }
-      repository As for A { }
     }
   }
   api Api with scaffoldApi(of: D)

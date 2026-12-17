@@ -17,8 +17,6 @@ system TPH {
       aggregate Truck extends Vehicle with crudish {
         payloadKg: int
       }
-      repository Cars for Car { }
-      repository Trucks for Truck { }
     }
   }
   api A with scaffoldApi(of: D)

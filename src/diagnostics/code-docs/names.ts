@@ -10,6 +10,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.builtin-readonly": "../stdlib.md#built-in-aggregates",
   "loom.builtin-position": "../stdlib.md#built-in-aggregates",
   "loom.reserved-type-name": "01-lexical-structure.md#names-the-generated-code-binds",
+  "loom.reserved-aggregate-verb": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   "loom.reserved-derived-on-vo": "07-invariants-derived-functions.md#reserved-display-and-inspect",
   "loom.reserved-not-emitted": "14-apis-storage-resources-channels.md#connection-sources",
 };

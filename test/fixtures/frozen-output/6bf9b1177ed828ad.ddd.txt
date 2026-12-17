@@ -72,13 +72,12 @@ system JavaReservedWords {
         invariant synchronized >= 0
       }
 
-      repository Tickets for Ticket { }
       // The parameter reaches the controller as a QUERY PARAMETER name and
       // the JPQL as a BIND parameter — two more positions where the java
       // identifier and the wire spelling have to be told apart.
       criterion TicketsByLabel(final: bool, label: string) of Ticket = this.label == label
       queryHandler ListTicketsByLabel(final: bool, label: string): Ticket[] {
-        let r = Tickets.all(TicketsByLabel(final, label))
+        let r = Ticket.all(TicketsByLabel(final, label))
         return r
       }
     }

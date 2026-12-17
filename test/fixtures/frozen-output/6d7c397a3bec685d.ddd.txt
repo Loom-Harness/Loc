@@ -11,7 +11,6 @@ system WorkflowEndCommit {
           precondition note == "never"
         }
       }
-      repository Orders for Order { }
 
       aggregate Counter with crudish {
         order: Order id
@@ -20,15 +19,14 @@ system WorkflowEndCommit {
           n := n + 1
         }
       }
-      repository Counters for Counter { }
 
       criterion ForOrder(o: Order id) of Counter = order == o
 
       // Bumps the order's counter in a branch, then fails.
       workflow BumpThenFail {
         create(o: Order id) {
-          if let c = Counters.find(ForOrder(o)) { c.bump() }
-          let x = Orders.get(o)
+          if let c = Counter.find(ForOrder(o)) { c.bump() }
+          let x = Order.get(o)
           x.boom()
         }
       }
@@ -36,8 +34,8 @@ system WorkflowEndCommit {
       // Bumps every counter of the order in a loop, then fails.
       workflow BumpAllThenFail {
         create(o: Order id) {
-          for c in Counters.all(ForOrder(o), page: { offset: 0, limit: 50 }) { c.bump() }
-          let x = Orders.get(o)
+          for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { c.bump() }
+          let x = Order.get(o)
           x.boom()
         }
       }
@@ -45,15 +43,15 @@ system WorkflowEndCommit {
       // Bumps every counter of the order in a loop and succeeds.
       workflow BumpAll {
         create(o: Order id) {
-          for c in Counters.all(ForOrder(o), page: { offset: 0, limit: 50 }) { c.bump() }
-          let x = Orders.get(o)
+          for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { c.bump() }
+          let x = Order.get(o)
         }
       }
 
       workflow BumpThenFailAtomically transactional {
         create(o: Order id) {
-          if let c = Counters.find(ForOrder(o)) { c.bump() }
-          let x = Orders.get(o)
+          if let c = Counter.find(ForOrder(o)) { c.bump() }
+          let x = Order.get(o)
           x.boom()
         }
       }

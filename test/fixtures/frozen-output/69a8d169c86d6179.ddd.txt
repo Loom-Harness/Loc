@@ -9,7 +9,6 @@ system Fixture {
         status := Cancelled
       }
     }
-    repository Orders for Order { }
   }
 
   }

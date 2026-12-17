@@ -28,13 +28,11 @@ system Acme {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  status: string }
-      repository Orders for Order
     }
   }
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string  status: string }
-      repository Shipments for Shipment
       workflow fulfil {
         create(orderId: ${paramType}) {
           let o = orders.getOrderById(orderId)
@@ -76,13 +74,11 @@ system Acme {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { code: string  status: string  spec: File? }
-      repository Orders for Order
     }
   }
   subdomain Fulfilment {
     context Shipping {
       aggregate Shipment with crudish { orderCode: string  status: string }
-      repository Shipments for Shipment
       workflow fulfil {
         create(orderId: string) {
           let o = orders.getOrderById(orderId)

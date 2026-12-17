@@ -37,7 +37,6 @@ system X {
         name: string
         derived display: string = name
       }
-      repository Foos for Foo { }
     }
   }
   storage p { type: postgres }
@@ -106,7 +105,6 @@ system X {
         derived display: string = name
         operation rename(currentUser: string) { name := currentUser }
       }
-      repository Foos for Foo { }
     }
   }
   storage p { type: postgres }

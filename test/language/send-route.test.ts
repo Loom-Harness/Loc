@@ -17,9 +17,8 @@ system S {
   subdomain Sales {
     context Ordering with scaffoldHandlers {
       aggregate Order with crudish { code: string }
-      repository Orders for Order
       command ShipOrder { id: Order id  carrier: string }
-      commandHandler ShipOrderHandler(cmd: ShipOrder) { let o = Orders.get(cmd.id) }
+      commandHandler ShipOrderHandler(cmd: ShipOrder) { let o = Order.get(cmd.id) }
     }
   }
   api A with scaffoldApi(of: Sales) {

@@ -13,7 +13,6 @@ const nodeSystem = (agg: string) => `
     subdomain Sales {
       context Ordering with scaffoldHandlers {
         ${agg}
-        repository Customers for Customer { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -81,7 +80,6 @@ const elixirSystem = (agg: string) => `
     subdomain Sales {
       context Ordering with scaffoldHandlers {
         ${agg}
-        repository Customers for Customer { }
       }
     }
     storage loomDb { type: postgres }

@@ -27,7 +27,6 @@ system FulfillmentSys {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order { }
 
       channel Lifecycle {
         carries: [OrderPlaced, PaymentRegistered, FulfillmentCancelled]

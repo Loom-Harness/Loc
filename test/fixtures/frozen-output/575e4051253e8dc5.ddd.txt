@@ -41,7 +41,6 @@ system SeedValues {
         tier: Tier
         invariant size >= 0
       }
-      repository Parts for Part { }
 
       // The seed LITERAL coercions (PROMOTED from the per-backend
       // `*-seed.test.ts` string copies, M-T9.42).  A seed row is written as
@@ -64,7 +63,6 @@ system SeedValues {
         endsAt: datetime?
         venue: Venue
       }
-      repository Meetups for Meetup { }
       // `default` always runs at first boot; the other two are opt-in via
       // SEED_DATA, and asserting their ABSENCE is what proves the dataset gate
       // rather than just the insert.
@@ -77,7 +75,6 @@ system SeedValues {
       // optimistic-concurrency counter must come from its column DEFAULT —
       // without one the INSERT violates NOT NULL and the stack never boots.
       aggregate Rack shape: embedded, with crudish { label: string }
-      repository Racks for Rack { }
       seed default raw {
         Rack { id: "44444444-4444-4444-8444-444444444444", label: "Top" }
       }

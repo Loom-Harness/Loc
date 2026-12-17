@@ -14,7 +14,6 @@ system DeliveredEventSys {
           emit OrderPlaced { order: id, customer: customerId }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, customer: string }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       projection Placements keyed by order {

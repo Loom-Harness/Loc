@@ -22,7 +22,6 @@ system Acme {
   subdomain Sales {
     context Orders {
       aggregate Order { customerId: string }
-      repository Orders for Order {}
       published event OrderPlaced { orderId: Order id }
       channel Lifecycle { carries: OrderPlaced }
       workflow placeOrder {
@@ -34,7 +33,6 @@ system Acme {
     }
     context Shipping {
       aggregate Shipment { orderRef: string }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(orderId: Orders.Order id) { }
@@ -152,7 +150,6 @@ system Bare {
   subdomain S {
     context C {
       aggregate Item with crudish { name: string }
-      repository Items for Item {}
     }
   }
   storage primary { type: postgres }

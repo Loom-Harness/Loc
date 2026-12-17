@@ -10,14 +10,13 @@ system WorkflowReadsAfterDelete {
           precondition code == "never"
         }
       }
-      repository Orders for Order { }
 
       // A deleted row reads as absent: `boom` never runs.
       workflow DeleteThenRead {
         create(o: Order id) {
-          let gone = Orders.get(o)
-          Orders.remove(gone)
-          if let back = Orders.find(o) { back.boom() }
+          let gone = Order.get(o)
+          Order.remove(gone)
+          if let back = Order.find(o) { back.boom() }
         }
       }
     }

@@ -31,35 +31,34 @@ system KeyShop {
         operation reprice(to: int) { price := to }
         operation archive() { archived := true }
       }
-      repository Products for Product { }
 
       // A key no `unique (…)` declares is a criterion, read with `find(C)`.
       criterion ProductsInRegion(region: string) of Product = this.region == region
 
       domainService ProductQueries {
         operation skuTaken(sku: string): bool {
-          return Products.findBy(sku: sku) != null
+          return Product.findBy(sku: sku) != null
         }
         operation regionEmpty(region: string): bool {
-          return Products.find(ProductsInRegion(region)) == null
+          return Product.find(ProductsInRegion(region)) == null
         }
         operation regionEverUsed(region: string): bool {
-          return Products.find(ProductsInRegion(region)) ignoring * != null
+          return Product.find(ProductsInRegion(region)) ignoring * != null
         }
         operation everExisted(id: Product id): bool {
-          return Products.find(id) ignoring softDeletable != null
+          return Product.find(id) ignoring softDeletable != null
         }
       }
 
       workflow repriceFirstInRegion {
         create(region: string, to: int) {
-          if let p = Products.find(ProductsInRegion(region)) { p.reprice(to) }
+          if let p = Product.find(ProductsInRegion(region)) { p.reprice(to) }
         }
       }
 
       workflow repriceFirstInRegionEvenDeleted {
         create(region: string, to: int) {
-          if let p = Products.find(ProductsInRegion(region)) ignoring softDeletable {
+          if let p = Product.find(ProductsInRegion(region)) ignoring softDeletable {
             p.reprice(to)
           }
         }
@@ -67,7 +66,7 @@ system KeyShop {
 
       workflow archiveFirstInRegionEver {
         create(region: string) {
-          if let p = Products.find(ProductsInRegion(region)) ignoring * { p.archive() }
+          if let p = Product.find(ProductsInRegion(region)) ignoring * { p.archive() }
         }
       }
 
@@ -79,7 +78,7 @@ system KeyShop {
         productId: Product id
         create(w: ListingWatched) by w.product { }
         on(c: ListingClosed) by c.product {
-          if let p = Products.find(ProductsInRegion(c.region)) ignoring softDeletable {
+          if let p = Product.find(ProductsInRegion(c.region)) ignoring softDeletable {
             p.archive()
           }
         }
@@ -87,44 +86,44 @@ system KeyShop {
 
       workflow repriceBySku {
         create(sku: string, to: int) {
-          let p = Products.getBy(sku: sku)
+          let p = Product.getBy(sku: sku)
           p.reprice(to)
         }
       }
 
       workflow archiveIfListed {
         create(region: string, name: string) {
-          if let p = Products.findBy(name: name, region: region) {
+          if let p = Product.findBy(name: name, region: region) {
             p.archive()
           }
         }
       }
 
       queryHandler ProductBySku(sku: string): Product {
-        let p = Products.getBy(sku: sku)
+        let p = Product.getBy(sku: sku)
         return p
       }
 
       queryHandler AnyProductBySku(sku: string): Product {
-        let p = Products.getBy(sku: sku) ignoring *
+        let p = Product.getBy(sku: sku) ignoring *
         return p
       }
 
       commandHandler RepriceListing(region: string, name: string, to: int): Product id {
-        let p = Products.getBy(region: region, name: name)
+        let p = Product.getBy(region: region, name: name)
         p.reprice(to)
         return p.id
       }
 
       commandHandler ArchiveFirstInRegion(region: string): int {
-        if let p = Products.find(ProductsInRegion(region)) ignoring softDeletable {
+        if let p = Product.find(ProductsInRegion(region)) ignoring softDeletable {
           p.archive()
         }
         return 0
       }
 
       commandHandler ArchiveListing(name: string, region: string): int {
-        if let p = Products.findBy(region: region, name: name) {
+        if let p = Product.findBy(region: region, name: name) {
           p.archive()
         }
         return 0

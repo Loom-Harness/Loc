@@ -19,8 +19,6 @@ const wrapWith = (uiArgs: string) => `
         workflow placeOrder {
       create() { let x = 1 }
     }
-        repository Orders for Order { }
-        repository Customers for Customer { }
       }
     }
     ui App with scaffold(${uiArgs}) { }
@@ -155,7 +153,6 @@ const ES_OBS = `
     subdomain Sales {
       context Orders {
         aggregate Order { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
-        repository Orders for Order { }
         event OrderPlaced { order: Order id }
         event Paid { order: Order id, amount: int }
         channel L { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
@@ -176,7 +173,6 @@ const ES_STATELESS = `
     subdomain Sales {
       context Orders {
         aggregate Order { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
-        repository Orders for Order { }
         event OrderPlaced { order: Order id }
         event Paid { order: Order id, amount: int }
         channel L { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
@@ -235,7 +231,6 @@ describe("scaffold macro: composition rules", () => {
         subdomain Sales {
           context Orders {
             aggregate Order { subject: string }
-            repository Orders for Order { }
           }
         }
         ui App with scaffold(aggregates: [Order]) {
@@ -270,7 +265,6 @@ describe("scaffold macro: composition rules", () => {
         subdomain Sales {
           context Orders {
             aggregate Order { subject: string }
-            repository Orders for Order { }
           }
         }
         ui App with scaffold(aggregates: [Order]) { }

@@ -32,7 +32,6 @@ describe("loom.persisted-table-collision", () => {
   it("refuses a workflow and an aggregate whose names differ only in case", async () => {
     const msgs = await collisions(`
       aggregate Sweep with crudish { at: datetime }
-      repository Sweeps for Sweep { }
       event Tick { sweep: Sweep id }
       workflow sweep { sweep: Sweep id  create(t: Tick) by t.sweep { } }`);
     expect(msgs).toHaveLength(1);
@@ -45,8 +44,7 @@ describe("loom.persisted-table-collision", () => {
     const msgs = await collisions(`
       aggregate Order with crudish { n: int  contains lines: Line[]  entity Line { q: int } }
       aggregate Quote with crudish { n: int  contains lines: Line[]  entity Line { q: int } }
-      repository Orders for Order { }
-      repository Quotes for Quote { }`);
+     `);
     expect(msgs).toHaveLength(1);
     expect(msgs[0]).toContain(
       "entity 'Line' of aggregate 'Order' and entity 'Line' of aggregate 'Quote'",
@@ -60,8 +58,7 @@ describe("loom.persisted-table-collision", () => {
       valueObject Cost { amount: int }
       aggregate Order with crudish { charges: Cost[] }
       aggregate OrderCharge with crudish { n: int }
-      repository Orders for Order { }
-      repository OrderCharges for OrderCharge { }`);
+     `);
     expect(msgs).toHaveLength(1);
     expect(msgs[0]).toContain("'order_charges'");
   });
@@ -71,7 +68,7 @@ describe("loom.persisted-table-collision", () => {
       aggregate Tick with crudish { n: int }
       event Tock { tick: Tick id  n: int }
       projection Tick keyed by tick { tick: Tick id  n: int  on(e: Tock) by e.tick { n := e.n } }
-      repository TickRepo for Tick { }`);
+     `);
     expect(msgs).toHaveLength(1);
     expect(msgs[0]).toContain(
       "aggregate 'Tick' and projection 'Tick' both persist to table 'ticks'",
@@ -82,7 +79,6 @@ describe("loom.persisted-table-collision", () => {
     const res = await validate(
       system(`
       aggregate Thing with crudish { name: string }
-      repository Things for Thing { }
       event Tick { thing: Thing id }
       workflow Thing { thing: Thing id  create(t: Tick) by t.thing { } }`),
     );
@@ -95,7 +91,6 @@ describe("loom.persisted-table-collision", () => {
     expect(
       await collisions(`
       aggregate Sweep with crudish { at: datetime }
-      repository Sweeps for Sweep { }
       event Tick { sweep: Sweep id }
       workflow runSweep { sweep: Sweep id  create(t: Tick) by t.sweep { } }`),
     ).toEqual([]);
@@ -132,11 +127,6 @@ system K {
     aggregate Person extends Party with crudish { age: int }
     abstract aggregate Asset inheritanceUsing: ownTable { label: string }
     aggregate Truck extends Asset with crudish { axles: int }
-    repository Tags for Tag { }
-    repository Orders for Order { }
-    repository Ledgers for Ledger { }
-    repository People for Person { }
-    repository Trucks for Truck { }
     event Placed { order: Order id  total: int }
     workflow fulfil { order: Order id  create(e: Placed) by e.order { } }
     projection OrderTotals keyed by orderId {

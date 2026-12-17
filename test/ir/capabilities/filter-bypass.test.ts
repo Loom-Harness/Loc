@@ -37,15 +37,14 @@ const LOWER_SRC = `
     subdomain D { context C with scaffoldHandlers {
       criterion BigOrders() of Order = this.total > 0
       aggregate Order with softDeletable { total: int }
-      repository OrderRepo for Order
       criterion OrdersRecent of Order = this.total > 0
       criterion AllRows of Order = this.total >= 0
       workflow Sweep {
         create(x: int) {
-          if let r = OrderRepo.find(OrdersRecent()) ignoring softDeletable { }
-          if let a = OrderRepo.find(AllRows()) ignoring * { }
-          let xs = OrderRepo.all(BigOrders()) ignoring softDeletable
-          let ys = OrderRepo.all(BigOrders()) ignoring *
+          if let r = Order.find(OrdersRecent()) ignoring softDeletable { }
+          if let a = Order.find(AllRows()) ignoring * { }
+          let xs = Order.all(BigOrders()) ignoring softDeletable
+          let ys = Order.all(BigOrders()) ignoring *
           for o in xs { }
           for o in ys { }
         }
@@ -127,18 +126,18 @@ const systemWith = (ctxBody: string, platform = "dotnet") => `
 describe("ignoring filter-bypass validator gates", () => {
   it("accepts a valid bypass on a dotnet deployable (no diagnostics)", async () => {
     const diags = await bypassDiags(
-      systemWith(`repository R for Order
+      systemWith(`
       criterion Recent of Order = this.total > 0
-      workflow Peek { create(x: int) { if let o = R.find(Recent()) ignoring softDeletable { } } }`),
+      workflow Peek { create(x: int) { if let o = Order.find(Recent()) ignoring softDeletable { } } }`),
     );
     expect(diags).toEqual([]);
   });
 
   it("accepts `ignoring *` on a dotnet deployable", async () => {
     const diags = await bypassDiags(
-      systemWith(`repository R for Order
+      systemWith(`
       criterion AllRows of Order = this.total >= 0
-      workflow Peek { create(x: int) { if let o = R.find(AllRows()) ignoring * { } } }`),
+      workflow Peek { create(x: int) { if let o = Order.find(AllRows()) ignoring * { } } }`),
     );
     expect(diags).toEqual([]);
   });
@@ -146,9 +145,9 @@ describe("ignoring filter-bypass validator gates", () => {
   it("accepts a valid bypass on a node deployable (Slice 2 — Drizzle omits the conjunct)", async () => {
     const diags = await bypassDiags(
       systemWith(
-        `repository R for Order
+        `
       criterion Recent of Order = this.total > 0
-      workflow Peek { create(x: int) { if let o = R.find(Recent()) ignoring softDeletable { } } }`,
+      workflow Peek { create(x: int) { if let o = Order.find(Recent()) ignoring softDeletable { } } }`,
         "node",
       ),
     );
@@ -158,9 +157,9 @@ describe("ignoring filter-bypass validator gates", () => {
   it("accepts a valid bypass on an elixir VANILLA deployable (Slice 2 — Ecto omits the where)", async () => {
     const diags = await bypassDiags(
       systemWith(
-        `repository R for Order
+        `
       criterion Recent of Order = this.total > 0
-      workflow Peek { create(x: int) { if let o = R.find(Recent()) ignoring softDeletable { } } }`,
+      workflow Peek { create(x: int) { if let o = Order.find(Recent()) ignoring softDeletable { } } }`,
         ELIXIR_VANILLA,
       ),
     );
@@ -170,9 +169,9 @@ describe("ignoring filter-bypass validator gates", () => {
   it("accepts a valid bypass on an elixir ASH deployable (Slice 3 — §11.6 base_filter→per-read triage)", async () => {
     const diags = await bypassDiags(
       systemWith(
-        `repository R for Order
+        `
       criterion Recent of Order = this.total > 0
-      workflow Peek { create(x: int) { if let o = R.find(Recent()) ignoring softDeletable { } } }`,
+      workflow Peek { create(x: int) { if let o = Order.find(Recent()) ignoring softDeletable { } } }`,
         "elixir",
       ),
     );
@@ -182,9 +181,9 @@ describe("ignoring filter-bypass validator gates", () => {
   it("accepts a valid bypass on a java deployable (§11.6 @SQLRestriction→bypassable @Filter triage)", async () => {
     const diags = await bypassDiags(
       systemWith(
-        `repository R for Order
+        `
       criterion Recent of Order = this.total > 0
-      workflow Peek { create(x: int) { if let o = R.find(Recent()) ignoring softDeletable { } } }`,
+      workflow Peek { create(x: int) { if let o = Order.find(Recent()) ignoring softDeletable { } } }`,
         "java",
       ),
     );
@@ -194,9 +193,9 @@ describe("ignoring filter-bypass validator gates", () => {
   it("accepts a valid bypass on a python deployable (SQLAlchemy omits the conjunct)", async () => {
     const diags = await bypassDiags(
       systemWith(
-        `repository R for Order
+        `
       criterion Recent of Order = this.total > 0
-      workflow Peek { create(x: int) { if let o = R.find(Recent()) ignoring softDeletable { } } }`,
+      workflow Peek { create(x: int) { if let o = Order.find(Recent()) ignoring softDeletable { } } }`,
         "python",
       ),
     );
@@ -205,30 +204,30 @@ describe("ignoring filter-bypass validator gates", () => {
 
   it("loom.filter-bypass-unknown-capability — capability not implemented", async () => {
     const diags = await bypassDiags(
-      systemWith(`repository R for Order
+      systemWith(`
       criterion Recent of Order = this.total > 0
-      workflow Peek { create(x: int) { if let o = R.find(Recent()) ignoring tenantScoped { } } }`),
+      workflow Peek { create(x: int) { if let o = Order.find(Recent()) ignoring tenantScoped { } } }`),
     );
     expect(diags.map((d) => d.code)).toEqual(["loom.filter-bypass-unknown-capability"]);
   });
 
   it("loom.filter-bypass-no-filter — capability contributes no filter (stamps-only)", async () => {
     const diags = await bypassDiags(
-      systemWith(`repository R for Order
+      systemWith(`
       criterion Recent of Order = this.total > 0
-      workflow Peek { create(x: int) { if let o = R.find(Recent()) ignoring auditable { } } }`),
+      workflow Peek { create(x: int) { if let o = Order.find(Recent()) ignoring auditable { } } }`),
     );
     expect(diags.map((d) => d.code)).toEqual(["loom.filter-bypass-no-filter"]);
   });
 
   it("fires on an inline repo-run bypass inside a match arm and its else", async () => {
-    const source = systemWith(`repository R for Order
+    const source = systemWith(`
       criterion Recent of Order = this.total > 0
       workflow Peek { create(x: int) {
-        let found = R.find(Recent())
+        let found = Order.find(Recent())
         match found {
-          Order o => { let xs = R.all(Recent()) ignoring tenantScoped }
-          else => { let ys = R.all(Recent()) ignoring tenantScoped }
+          Order o => { let xs = Order.all(Recent()) ignoring tenantScoped }
+          else => { let ys = Order.all(Recent()) ignoring tenantScoped }
         }
       } }`);
     // Non-vacuity: both reads really lower into the match's arm and else body.
@@ -256,9 +255,9 @@ describe("ignoring filter-bypass validator gates", () => {
 
   it("fires on an inline repo-run bypass of an unknown capability", async () => {
     const diags = await bypassDiags(
-      systemWith(`repository R for Order
+      systemWith(`
       criterion Recent of Order = this.total > 0
-      workflow Peek { create(x: int) { if let o = R.find(Recent()) ignoring tenantScoped { } } }`),
+      workflow Peek { create(x: int) { if let o = Order.find(Recent()) ignoring tenantScoped { } } }`),
     );
     expect(diags.map((d) => d.code)).toEqual(["loom.filter-bypass-unknown-capability"]);
   });
@@ -296,7 +295,6 @@ describe("projection `ignoring` filter-bypass", () => {
       capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
       subdomain D { context C with scaffoldHandlers {
         aggregate Order with softDeletable { status: string }
-        repository Orders for Order { }
         projection AllOrders { status: string  from Order as o ignoring softDeletable select status = o.status }
         projection PurgedOrders { status: string  from Order as o ignoring * select status = o.status }
         projection LiveOrders { status: string  from Order as o where o.status == "open" select status = o.status }
@@ -325,7 +323,6 @@ describe("projection `ignoring` filter-bypass", () => {
       capability auditable { createdAt: datetime  stamp onCreate { createdAt := now() } }
       subdomain D { context C with scaffoldHandlers {
         aggregate Order with softDeletable, auditable { status: string }
-        repository Orders for Order { }
         ${projBody}
       }}
       ${deployable(platform)}

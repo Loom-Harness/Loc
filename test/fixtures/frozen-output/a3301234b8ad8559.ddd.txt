@@ -40,12 +40,11 @@ system PrefixFilter {
         filter UnderRoot
       }
 
-      repository Docs for Doc { }
       // Inline `startsWith` in predicate position, with the prefix as a
       // PARAMETER (so every backend binds it rather than inlining a literal).
       criterion DocsUnder(prefix: string) of Doc = this.path.startsWith(prefix)
       queryHandler ListDocsUnder(prefix: string): Doc[] {
-        let r = Docs.all(DocsUnder(prefix))
+        let r = Doc.all(DocsUnder(prefix))
         return r
       }
     }

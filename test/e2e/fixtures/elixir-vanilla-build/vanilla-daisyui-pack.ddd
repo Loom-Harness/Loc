@@ -16,7 +16,6 @@ system DaisyuiPack {
           precondition amount > 0
         }
       }
-      repository Customers for Customer { }
     }
   }
   subdomain Shopping {
@@ -32,7 +31,6 @@ system DaisyuiPack {
           invariant sku.length > 0
         }
       }
-      repository Wishlists for Wishlist { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

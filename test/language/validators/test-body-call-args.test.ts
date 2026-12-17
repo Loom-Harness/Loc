@@ -34,8 +34,6 @@ const model = (testBody: string, where: "context" | "aggregate" = "context") => 
         }
         ${where === "aggregate" ? test : ""}
       }
-      repository Owners for Owner { }
-      repository Claims for Claim { }
       ${where === "context" ? test : ""}
     }
   }

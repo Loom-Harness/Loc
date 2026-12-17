@@ -19,7 +19,6 @@ system Par {
   api A with scaffoldApi(of: D)
   subdomain D { context C with scaffoldHandlers {
     aggregate Item with crudish { name: string }
-    repository Items for Item {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
@@ -39,7 +38,6 @@ system Par {
   api A with scaffoldApi(of: D)
   subdomain D { context C with scaffoldHandlers {
     aggregate Item with crudish { name: string  qty: int }
-    repository Items for Item {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

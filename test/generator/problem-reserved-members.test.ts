@@ -18,7 +18,6 @@ system RM {
         sku: string
         operation reject(): string or Rejected { return Rejected { code: sku, params: sku, reason: sku } }
       }
-      repository Orders for Order { }
     }
   }
   api A with scaffoldApi(of: D)

@@ -38,7 +38,6 @@ system S {
     context Orders with scaffoldHandlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order { code: string  total: money  status: OrderStatus  derived display: string = code }
-      repository Orders for Order { }
       projection SalesByStatus {
         status: OrderStatus  revenue: money
         from Order as o

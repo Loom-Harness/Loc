@@ -1,7 +1,6 @@
 
 system S { subdomain O { context O with scaffoldHandlers {
   aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
-  repository Orders for Order { }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
   channel L { carries: [OrderPlaced, PaymentRegistered]  delivery: broadcast  retention: ephemeral }

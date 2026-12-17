@@ -12,7 +12,6 @@ system C7 {
           quantity := quantity + 1
         }
       }
-      repository Orders for Order { }
       domainService Rules {
         operation Fee(q: int): int {
           return q

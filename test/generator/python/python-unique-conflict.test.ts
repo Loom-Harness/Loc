@@ -13,7 +13,6 @@ const UNIQUE = `
         email: string
         unique (email)
       }
-      repository Customers for Customer { }
     }}
     api A with scaffoldApi(of: D)
     storage primary { type: postgres }

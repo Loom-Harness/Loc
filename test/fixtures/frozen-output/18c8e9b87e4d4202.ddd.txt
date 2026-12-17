@@ -88,7 +88,6 @@ system NumericOperands {
       // the expression gates this fixture witnesses.  Recorded in the M-T6.44
       // PR body as a named finding; the Ecto-filter-path safety is pinned by
       // the filter-context cases in vanilla-render-expr.test.ts instead.
-      repository Orders for Order { }
     }
   }
 

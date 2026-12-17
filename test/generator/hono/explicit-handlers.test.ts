@@ -36,15 +36,14 @@ system Shop {
         status: string
         operation abandon() { status := "cancelled" }
       }
-      repository Orders for Order { }
-      queryHandler GetOrder(orderId: Order id): Order { let o = Orders.get(orderId)  return o }
+      queryHandler GetOrder(orderId: Order id): Order { let o = Order.get(orderId)  return o }
       queryHandler CountOrders(): int { return 0 }
       commandHandler CancelOrder(orderId: Order id): Order id {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         o.abandon()
         return o.id
       }
-      commandHandler Purge(orderId: Order id) { let o = Orders.get(orderId)  o.abandon() }
+      commandHandler Purge(orderId: Order id) { let o = Order.get(orderId)  o.abandon() }
     }
   }
   api SalesApi with scaffoldApi(of: Sales) {
@@ -96,7 +95,6 @@ system Shop {
   subdomain Sales {
     context Ordering with scaffoldHandlers {
       aggregate Order { code: string }
-      repository Orders for Order { }
       commandHandler PlaceOrder(code: string): Order id extern;
       queryHandler GetQuote(orderId: Order id): string extern;
     }

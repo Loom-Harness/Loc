@@ -11,8 +11,8 @@
 import type { CommandHandlerIR, QueryHandlerIR, RouteIR, WorkflowIR } from "../types/loom-ir.js";
 import { emitsCommandRoute, workflowRunPath } from "../util/workflow-command-route.js";
 import { type CommandBusContext, handlerFor, workflowCommandPath } from "./command-bus.js";
+import { sendsIn } from "./workflow-sends.js";
 import { startHandler, type WorkflowStart, workflowStartFor } from "./workflow-start.js";
-import { sendsIn } from "./workflow-steps.js";
 
 /** The handler a route dispatches to, and whether it is a write or a read.
  *  A route whose record a workflow `create` catches reaches that workflow's

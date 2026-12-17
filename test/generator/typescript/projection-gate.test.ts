@@ -11,7 +11,6 @@ const SRC = `
     user { id: string role: string }
     subdomain D { context C with scaffoldHandlers {
       aggregate Order { status: string }
-      repository Orders for Order { }
       projection AdminOrders requires currentUser.role == "admin" {
         status: string
         from Order as o

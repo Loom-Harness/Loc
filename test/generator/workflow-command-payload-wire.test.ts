@@ -43,14 +43,12 @@ const system = (platform: string) => `
     subdomain Claims {
       context Claims with scaffoldHandlers {
         aggregate Cargo with crudish { code: string }
-        repository Cargos for Cargo { }
         aggregate Claim with crudish {
           cargo: Cargo id
           description: string
           amount: money
           note: string?
         }
-        repository Claims for Claim { }
         command FileClaim {
           cargo: Cargo id
           description: string
@@ -176,7 +174,6 @@ const voFieldSystem = (platform: string) => `
       context S with scaffoldHandlers {
         valueObject Money2 { amount: decimal  currency: string }
         aggregate Claim with crudish { total: Money2 }
-        repository Claims for Claim { }
         command FileClaim { total: Money2 }
         workflow ClaimHandling {
           create(c: FileClaim) {

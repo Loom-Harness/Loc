@@ -11,14 +11,13 @@ system O {
       criterion MaybeKind(k: Kind) of Req = this.meta.maybe == k
       criterion DueBy(d: date) of Req = this.meta.due <= d
       criterion IsOk of Req = this.meta.ok
-      repository Reqs for Req
-      queryHandler C1(k: Kind): int { let m = Reqs.all(OfKind(k)) return m.count }
-      queryHandler C2(): int { let m = Reqs.all(OfKindLit) return m.count }
-      queryHandler C3(k: Kind): int { let m = Reqs.all(NotKind(k)) return m.count }
-      queryHandler C4(k: Kind): int { let m = Reqs.all(MaybeKind(k)) return m.count }
-      queryHandler C5(d: date): int { let m = Reqs.all(DueBy(d)) return m.count }
-      queryHandler C6(): int { let m = Reqs.all(IsOk) return m.count }
-      queryHandler First(k: Kind): string { let r = Reqs.find(OfKind(k))  return r != null ? r.note : "none" }
+      queryHandler C1(k: Kind): int { let m = Req.all(OfKind(k)) return m.count }
+      queryHandler C2(): int { let m = Req.all(OfKindLit) return m.count }
+      queryHandler C3(k: Kind): int { let m = Req.all(NotKind(k)) return m.count }
+      queryHandler C4(k: Kind): int { let m = Req.all(MaybeKind(k)) return m.count }
+      queryHandler C5(d: date): int { let m = Req.all(DueBy(d)) return m.count }
+      queryHandler C6(): int { let m = Req.all(IsOk) return m.count }
+      queryHandler First(k: Kind): string { let r = Req.find(OfKind(k))  return r != null ? r.note : "none" }
     }
   }
   api A with scaffoldApi(of: S)

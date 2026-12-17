@@ -10,7 +10,6 @@ system Tasks {
         title: string check titleIsRequired: title.trim().length > 0
         done: bool
       }
-      repository Tasks for Task { }
     }
   }
   api TrackerApi with scaffoldApi(of: Productivity)

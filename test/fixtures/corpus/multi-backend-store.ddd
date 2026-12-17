@@ -29,14 +29,13 @@ system MultiBackendStore {
           lines += Line { sku: sku, qty: qty }
         }
       }
-      repository OrderRepo for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: Shop)
   storage primary { type: postgres }
   storage hot { type: redis }
   resource ordersState { for: Orders, kind: state, use: primary }
-  resource ordersCache { for: Orders, kind: cache, use: hot, ttl: 300 }
+  resource ordersCache { for: Orders, kind: cache, use: hot, ttl: 5m }
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]

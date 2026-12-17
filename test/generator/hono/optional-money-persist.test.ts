@@ -15,7 +15,6 @@ const FIXTURE = `system Shop {
         cost: money?
         discount: decimal?
       }
-      repository Invoices for Invoice { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

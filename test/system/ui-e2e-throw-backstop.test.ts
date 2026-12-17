@@ -34,7 +34,6 @@ system Shop {
         invariant customerId.length > 0
         derived display: string = customerId
       }
-      repository Orders for Order { }
     }
   }
 
@@ -82,7 +81,6 @@ system Shop {
         status: string
         derived display: string = customerId
       }
-      repository Orders for Order { }
     }
   }
 

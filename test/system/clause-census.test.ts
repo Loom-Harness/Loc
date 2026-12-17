@@ -120,12 +120,17 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   // one string (`crudish(updateOnly: true)`, `scaffoldGet(of: X, key: "k")`), so
   // the int arm of `MacroArgValue` has never been parsed from a fixture.
   MacroArgInt: "no fixture passes an INT macro argument (`with m(n: 2)`)",
+  Repository:
+    "the removed `repository` declaration still parses so it can be refused (`loom.removed-repository`); no corpus fixture writes one",
   // A storage `connection:` clause parses but no backend reads it, so every
   // authored form is refused (`loom.reserved-not-emitted`, an error).
   EnvConnectionSource: "storage `connection: env(…)` is reserved and not emitted",
   LiteralConnectionSource: "storage `connection: literal(…)` is reserved and not emitted",
   SecretConnectionSource: "storage `connection: secret(…)` is reserved and not emitted",
   ServiceConnectionSource: "storage `connection: service(…)` is reserved and not emitted",
+  // Workflow steps come in a later language version: every authored form is
+  // refused (`loom.workflow-steps-later-version`, an error).
+  StepStmt: "workflow `step`, `undo` and `final` are refused as a later language version",
 };
 
 describe("clause census — what the corpus authors, and what it never does", () => {

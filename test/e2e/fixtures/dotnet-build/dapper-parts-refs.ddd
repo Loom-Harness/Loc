@@ -29,9 +29,7 @@ system DapperPartsRefs {
         }
       }
 
-      repository Orders for Order { }
       criterion OrdersByCustomer(customer: string) of Order = this.customer == customer
-      repository Tags for Tag { }
     }
   }
 

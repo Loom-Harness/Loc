@@ -19,7 +19,6 @@ const SRC = `
           invariant rating >= 1
           invariant rating <= 5
         }
-        repository Widgets for Widget {}
       }
     }
     storage primary { type: postgres }

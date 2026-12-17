@@ -17,7 +17,6 @@ system TV {
         name: string
         price: Cost
       }
-      repository Orders for Order { }
     }
   }
   api SApi with scaffoldApi(of: S)

@@ -51,7 +51,6 @@ system ProvShop {
           total := qty * price
         }
       }
-      repository Orders for Order { }
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)

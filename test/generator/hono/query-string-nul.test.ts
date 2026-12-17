@@ -15,10 +15,9 @@ system Shop {
       aggregate Customer with crudish {
         email: string
       }
-      repository Customers for Customer
       criterion ByEmail(email: string) of Customer = this.email == email
       queryHandler CountByEmail(email: string): int {
-        let r = Customers.all(ByEmail(email))
+        let r = Customer.all(ByEmail(email))
         return r.count()
       }
     }

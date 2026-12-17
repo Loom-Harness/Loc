@@ -13,7 +13,6 @@
           invariant price > 0.5
           invariant price < 9.5
         }
-        repository Products for Product { }
       }
     }
     api CatalogApi with scaffoldApi(of: Sales)

@@ -28,7 +28,6 @@ system UniqueEvo {
         owner: string
         unique (number)
       }
-      repository Accounts for Account { }
 
       abstract aggregate Party inheritanceUsing: ownTable {
         name: string
@@ -37,8 +36,6 @@ system UniqueEvo {
       }
       aggregate Customer extends Party inheritanceUsing: ownTable with crudish { creditLimit: int }
       aggregate Supplier extends Party inheritanceUsing: ownTable with crudish { rating: int }
-      repository Customers for Customer { }
-      repository Suppliers for Supplier { }
 
       abstract aggregate Machine inheritanceUsing: sharedTable {
         serial: string
@@ -53,8 +50,6 @@ system UniqueEvo {
         tonnage: int
         model: string
       }
-      repository Lathes for Lathe { }
-      repository Presses for Press { }
     }
   }
   api LedgerApi with scaffoldApi(of: Ledger)

@@ -25,7 +25,6 @@ system Shop {
         status: OrderStatus
         derived display: string = code
       }
-      repository Orders for Order {}
       criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
       projection SalesTotals {
         orders: int
@@ -103,7 +102,6 @@ describe("react projection client", () => {
     const plain = `system S {
   subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order { code: string  derived display: string = code }
-    repository Orders for Order {}
   } }
   api SalesApi with scaffoldApi(of: Sales)
   storage primarySql { type: postgres }

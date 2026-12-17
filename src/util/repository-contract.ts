@@ -97,6 +97,18 @@ export type ContractVerb =
   | "history"
   | "events";
 
+/** The contract verbs, as a lookup set. */
+export const CONTRACT_VERBS: ReadonlySet<string> = new Set<ContractVerb>([
+  "get",
+  "find",
+  "getBy",
+  "findBy",
+  "all",
+  "remove",
+  "history",
+  "events",
+]);
+
 /** Persistence names that are NOT contract verbs.  A body persists at its exit
  *  (or at the end of a loop iteration / branch), never by statement, so a call
  *  to one of these is refused in a workflow / handler body

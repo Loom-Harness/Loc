@@ -82,8 +82,6 @@ system Shop {
         operation deactivate() { inStock := false }
         operation rename(newName: string) { name := newName }
       }
-      repository Products for Product { }
-      repository Categories for Category { }
       workflow restock transactional {
         create(sku: string, qty: int) { precondition qty > 0  let p = Product.create(name: sku, price: 0, status: Status.active, contact: Contact { email: sku, phone: sku }) }
       }
@@ -122,7 +120,6 @@ system Shop {
         // silently emitted a give-up comment where it meant to emit a button.
         destroy { }
       }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }
@@ -182,7 +179,6 @@ system Shop {
   subdomain Catalog {
     context Cat with scaffoldHandlers {
       aggregate Product { name: string }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }

@@ -22,7 +22,6 @@ system KwLedger {
           balance := balance + rescue.after
         }
       }
-      repository Accounts for Account { }
     }
   }
   api LedgerApi with scaffoldApi(of: Core)

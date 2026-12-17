@@ -6,7 +6,6 @@ system RE {
   subdomain D {
     context Sales with scaffoldHandlers {
       aggregate Order with crudish { name: string }
-      repository Orders for Order { }
       workflow notify {
         create(name: string) {
           cloudFiles.put("orders/" + name, name)
@@ -18,7 +17,6 @@ system RE {
     }
     context Billing with scaffoldHandlers {
       aggregate Invoice with crudish { name: string }
-      repository Invoices for Invoice { }
       workflow issue {
         create(name: string) {
           diskFiles.put("invoices/" + name, name)
@@ -28,7 +26,6 @@ system RE {
     }
     context Support with scaffoldHandlers {
       aggregate Ticket with crudish { name: string }
-      repository Tickets for Ticket { }
       workflow open {
         create(name: string) {
           sendgridMail.send(name, "Ticket", "Opened " + name)

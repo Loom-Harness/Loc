@@ -28,7 +28,6 @@ const MODEL = `system Shop {
         derived display: string = name
         test "a project keeps its name" { let p = Project.create(name: "x", budget: 3)  expect(p.name).toBe("x") }
       }
-      repository Projects for Project { }
     }
   }
   test e2e "create a project" against api { let p = api.projects.create({ name: "A", budget: 2 })  let r = api.projects.getById(p)  expect(r.name).toBe("A") }

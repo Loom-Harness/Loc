@@ -13,7 +13,6 @@ system WorkflowSaveOnceRelations {
       aggregate Tag with crudish {
         name: string
       }
-      repository Tags for Tag { }
 
       aggregate Post with crudish {
         title: string
@@ -26,11 +25,10 @@ system WorkflowSaveOnceRelations {
         operation addNote(s: string) { notes += Note { text: s } }
         operation dropNote(s: string) { notes -= notes.where(n => n.text == s).first() }
       }
-      repository Posts for Post { }
 
       workflow curate {
         create(p: Post id, a: Tag id, b: Tag id) {
-          let x = Posts.get(p)
+          let x = Post.get(p)
           x.tag(a)
           x.tag(b)
           x.untag(a)
@@ -42,7 +40,7 @@ system WorkflowSaveOnceRelations {
 
       workflow prune {
         create(p: Post id, b: Tag id) {
-          let x = Posts.get(p)
+          let x = Post.get(p)
           x.untag(b)
           x.dropNote("second")
           x.addNote("third")

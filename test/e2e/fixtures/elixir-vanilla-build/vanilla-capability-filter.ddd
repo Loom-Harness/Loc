@@ -18,7 +18,6 @@ system Catalog {
 
         operation archive() { archived := true }
       }
-      repository Orders for Order
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       retrieval BigOrders(min: int) of Order { where total >= min  sort: [total desc] }
     }

@@ -291,7 +291,6 @@ describe("an entry no caller passes", async () => {
         name: string
         create(name: string) { requires currentUser.role == "agent" }
       }
-      repository Things for Thing { }
     }
   }
   api OpsApi with scaffoldApi(of: Core)

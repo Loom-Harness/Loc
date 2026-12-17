@@ -8,14 +8,13 @@ const slotFx = (source: string, name: string) => {
 };
 
 /** One context with one aggregate; the base the migration rows append to. */
-const MODEL = `system S { subdomain D { context C { aggregate Thing with crudish { name: string } repository Ts for Thing } } }`;
+const MODEL = `system S { subdomain D { context C { aggregate Thing with crudish { name: string } } } }`;
 
 /** A storage-bearing system; `storage` is the one storage clause under test. */
 const storageSys = (clause: string): string => `
 system S {
   subdomain Sub { context C {
     aggregate Thing with crudish { name: string }
-    repository Things for Thing
   } }
   storage pg { ${clause} }
   resource st { for: C, kind: state, use: pg }
@@ -27,9 +26,8 @@ const routeSys = (route: string, command = "command Rename { id: P id  name: str
 system S {
   subdomain M { context C with scaffoldHandlers {
     aggregate P with crudish { name: string }
-    repository Ps for P
     ${command}
-    commandHandler RenameHandler(cmd: Rename) { let p = Ps.get(cmd.id) }
+    commandHandler RenameHandler(cmd: Rename) { let p = P.get(cmd.id) }
   } }
   api A with scaffoldApi(of: M) {
     ${route}
@@ -42,7 +40,7 @@ system S {
 /** A ui whose members are the defect, hosted on a web deployable. */
 const uiSys = (member: string, binding = "Sales: api"): string => `
 system S {
-  subdomain M { context Sales with scaffoldHandlers { aggregate Order with crudish { customerId: string } repository Orders for Order } }
+  subdomain M { context Sales with scaffoldHandlers { aggregate Order with crudish { customerId: string } } }
   api SalesApi with scaffoldApi(of: M)
   ui WebApp {
     api Sales: SalesApi
@@ -120,7 +118,6 @@ export const ROWS_C: Record<string, SlotRow> = {
       `
 system S { subdomain D { context C {
   aggregate Order with crudish { n: int  precondition onDelete persisted.n == n else Nope }
-  repository Os for Order
 } } }`,
       "Nope",
     ),
@@ -135,7 +132,7 @@ system S { subdomain D { context C {
   },
   "SendTarget.record": {
     resolves: "loom.workflow-send-record",
-    fixture: slotFx(sendSys(`step a { send Nope { } } final`), "Nope"),
+    fixture: slotFx(sendSys(`send Nope { }`), "Nope"),
   },
   "SensitivityCatalogue.tags": {
     declares:
@@ -228,7 +225,6 @@ system S {
   user { id: string role: string }
   subdomain D { context C {
     aggregate Note with crudish { text: string }
-    repository Ns for Note
     test "t" as { nope: "a" } { let n = Note.create(text: "a") }
   } }
 }`,
@@ -238,14 +234,14 @@ system S {
   "ThemeProp.name": {
     resolves: "loom.theme-property-unknown",
     fixture: slotFx(
-      `system S { theme { bogus: "#fff" } subdomain D { context C { aggregate Thing with crudish { name: string } repository Ts for Thing } } }`,
+      `system S { theme { bogus: "#fff" } subdomain D { context C { aggregate Thing with crudish { name: string } } } }`,
       "bogus",
     ),
   },
   "ThemeProp.value": {
     resolves: "loom.theme-color-invalid",
     fixture: slotFx(
-      `system S { theme { primary: "notacolor" } subdomain D { context C { aggregate Thing with crudish { name: string } repository Ts for Thing } } }`,
+      `system S { theme { primary: "notacolor" } subdomain D { context C { aggregate Thing with crudish { name: string } } } }`,
       "notacolor",
     ),
   },
@@ -265,7 +261,7 @@ system S {
     fixture: slotFx(
       `
 system S {
-  subdomain M { context Sales with scaffoldHandlers { aggregate Order with crudish { customerId: string } repository Orders for Order } }
+  subdomain M { context Sales with scaffoldHandlers { aggregate Order with crudish { customerId: string } } }
   api SalesApi with scaffoldApi(of: M)
   ui WebApp { page Home { route: "/" body: Heading { "hi" } } }
   storage loomDb { type: postgres }
@@ -279,14 +275,14 @@ system S {
   "Unique.columns": {
     resolves: "loom.unique-unknown-field",
     fixture: slotFx(
-      `system S { subdomain D { context C { aggregate Customer { email: string  unique (emial) } repository Cs for Customer } } }`,
+      `system S { subdomain D { context C { aggregate Customer { email: string  unique (emial) } } } }`,
       "emial",
     ),
   },
   "Unique.ignoring": {
     resolves: "loom.unique-ignoring-invalid",
     fixture: slotFx(
-      `system S { subdomain D { context C { aggregate Customer { email: string  unique (email) ignoring tenantOwnd } repository Cs for Customer } } }`,
+      `system S { subdomain D { context C { aggregate Customer { email: string  unique (email) ignoring tenantOwnd } } } }`,
       "tenantOwnd",
     ),
   },

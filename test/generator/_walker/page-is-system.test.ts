@@ -66,7 +66,6 @@ system Freight {
         status: string
         operation expire() requires currentUser.isSystem { status := "Expired" }
       }
-      repository Quotes for Quote { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)

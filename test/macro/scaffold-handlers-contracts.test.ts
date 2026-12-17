@@ -61,7 +61,6 @@ const SRC = `
           operation cancel() { status := "cancelled" }
           destroy { }
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)
@@ -212,7 +211,6 @@ describe("scaffoldHandlers handlers CONSUME the contract records (byte-identical
             status: string
             operation cancel() { status := "cancelled" }
           }
-          repository Orders for Order { }
         }
       }
       api SalesApi with scaffoldApi(of: Sales) {
@@ -233,7 +231,6 @@ describe("scaffoldHandlers handlers CONSUME the contract records (byte-identical
             status: string
             operation cancel() { status := "cancelled" }
           }
-          repository Orders for Order { }
           // Default-on versioning (M-T3.4) puts version on the read wire, so the
           // hand-written record mirrors what scaffoldHandlers auto-splices (and
           // what the .NET read projection supplies as d.Version).
@@ -241,15 +238,15 @@ describe("scaffoldHandlers handlers CONSUME the contract records (byte-identical
           query GetOrderByIdQuery { id: Order id }
           command CancelOrderCommand { id: Order id }
           queryHandler GetOrderById(query: GetOrderByIdQuery): OrderResponse {
-            let o = Orders.get(query.id)
+            let o = Order.get(query.id)
             return o
           }
           commandHandler CancelOrder(cmd: CancelOrderCommand) {
-            let o = Orders.get(cmd.id)
+            let o = Order.get(cmd.id)
             o.cancel()
           }
           queryHandler ListOrders(): Order paged {
-            let r = Orders.all()
+            let r = Order.all()
             return r
           }
         }

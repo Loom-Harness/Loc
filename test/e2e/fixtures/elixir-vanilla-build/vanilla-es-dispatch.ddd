@@ -22,7 +22,6 @@ system Sales {
         apply(e: OrderPlaced) { status := "placed" }
         apply(e: Fulfilled) { status := "fulfilled" }
       }
-      repository Orders for Order { }
 
       channel Lifecycle {
         carries: [OrderPlaced, Fulfilled]
@@ -35,7 +34,7 @@ system Sales {
         attempts: int
 
         create(p: OrderPlaced) by p.order {
-          let o = Orders.get(p.order)
+          let o = Order.get(p.order)
           o.fulfill()
         }
       }

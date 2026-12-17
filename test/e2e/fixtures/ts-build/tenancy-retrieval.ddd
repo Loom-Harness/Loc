@@ -17,7 +17,6 @@ system Tenancy {
         tenantId: string
         balance: int
       }
-      repository Accounts for Account { }
 
       criterion MyTenant of Account = tenantId == currentUser.tenantId
 

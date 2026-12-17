@@ -37,7 +37,6 @@ system WireDemo {
       fees: money[]
       rates: decimal[]
     }
-    repository Invoices for Invoice { }
   } }
   api BillingApi with scaffoldApi(of: Billing)
   storage db { type: postgres }

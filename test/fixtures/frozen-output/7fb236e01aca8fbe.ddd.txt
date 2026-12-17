@@ -4,7 +4,6 @@ system Greeter {
   subdomain Sub {
     context C with scaffoldHandlers {
       aggregate Note with crudish { text: string }
-      repository Notes for Note { }
     }
   }
   storage db { type: postgres }

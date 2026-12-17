@@ -37,7 +37,6 @@ system Soft {
         name: string
         derived display: string = name
       }
-      repository Projects for Project { }
     }
   }
   api WorkApi with scaffoldApi(of: Work)

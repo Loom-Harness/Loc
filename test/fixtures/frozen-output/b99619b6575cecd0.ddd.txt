@@ -9,7 +9,6 @@ system VoUtc {
       aggregate Ledger with crudish {
         entry: Entry
       }
-      repository Ledgers for Ledger { }
     }
   }
   api OpsApi with scaffoldApi(of: Ops)

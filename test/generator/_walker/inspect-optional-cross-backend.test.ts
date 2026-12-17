@@ -42,7 +42,6 @@ const OPTIONAL_SOURCE = `
           tags: string[]
           derived display: string = fullName
         }
-        repository People for Person { }
       }
     }
     api PeopleApi with scaffoldApi(of: M)

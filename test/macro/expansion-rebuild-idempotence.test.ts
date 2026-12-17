@@ -82,7 +82,6 @@ describe("macro expansion is idempotent across LSP rebuilds", () => {
   const SALES = `subdomain Sales {
     context Orders {
       aggregate Order { name: string  qty: int }
-      repository Orders for Order {}
     }
   }`;
   const HOST = `import "./sales.ddd"

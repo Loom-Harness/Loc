@@ -25,11 +25,9 @@ system R {
     context A {
       published enum Kind { Fire, Theft }
       aggregate Pol with crudish { name: string  derived display: string = name }
-      repository Pols for Pol { }
     }
     context B {
       aggregate Clm with crudish { kind: A.Kind  title: string  derived display: string = title }
-      repository Clms for Clm { }
       workflow fileClm transactional {
         create(kind: A.Kind, title: string) {
           let c = Clm.create(kind: kind, title: title)

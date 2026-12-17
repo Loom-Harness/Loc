@@ -14,7 +14,6 @@ system Fixture {
       entity Slip { note: string }
       entity Item { sku: string price: Cost }
     }
-    repository Carts for Cart { }
     criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
   }
 

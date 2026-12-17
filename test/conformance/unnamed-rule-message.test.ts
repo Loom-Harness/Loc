@@ -45,7 +45,6 @@ const fixture = (platform: string) => `system S {
           tag := code
         }
       }
-      repository Customers for Customer { }
     }
   }
   api BillingApi with scaffoldApi(of: Sales)

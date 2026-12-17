@@ -22,7 +22,6 @@ context Accounts {
     adminNotes: string internal
     create(handle: string, passwordHash: string, slug: string) { handle := handle }
   }
-  repository Accounts for Account { }
 }
 `;
 
@@ -75,7 +74,6 @@ describe("TS/Hono generator — field access modifiers", () => {
           closedAt: datetime? managed
           create(reference: string) { reference := reference }
         }
-        repository Orders for Order { }
       }
     `);
     const domain = nodeFile(files, "domain/order.ts") ?? "";

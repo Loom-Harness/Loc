@@ -49,8 +49,6 @@ const context = (body: string) => `system S {
       customerId: Customer id
       derived display: string = code
     }
-    repository Orders for Order { }
-    repository Customers for Customer { }
     ${body}
   } }
 }`;
@@ -225,7 +223,6 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
   const withProjection = (decl: string, readExpr: string) => `system S {
   subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order { code: string  total: money  derived display: string = code }
-    repository Orders for Order { }
     ${decl}
   } }
 
@@ -299,7 +296,6 @@ describe("loom.ui-projection-read-unsupported — the FRAMEWORK half", () => {
   const onFrontend = (framework: string) => `system S {
   subdomain Sales { context Orders with scaffoldHandlers {
     aggregate Order { code: string  derived display: string = code }
-    repository Orders for Order { }
     projection SalesTotals { orders: int  from Order as o  select orders = count }
   } }
 

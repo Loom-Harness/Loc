@@ -47,11 +47,9 @@ system S {
   subdomain Ops { context Work with scaffoldHandlers {
     aggregate Org with crudish { name: string }
     aggregate WorkOrder with tenantOwned${opts.caps ?? ""}, crudish { ref: string  amount: money }
-    repository Orgs for Org { }
-    repository WorkOrders for WorkOrder
     criterion ByRef(ref: string) of WorkOrder = this.ref == ref
     queryHandler ListByRef(ref: string): WorkOrder[] {
-      let r = WorkOrders.all(ByRef(ref))${opts.findIgnoring ?? ""}
+      let r = WorkOrder.all(ByRef(ref))${opts.findIgnoring ?? ""}
       return r
     }
     projection PlatformRevenue {
@@ -128,8 +126,6 @@ system S {
   subdomain Ops { context Work with scaffoldHandlers {
     aggregate Org with crudish { name: string }
     aggregate Catalog crossTenant, with softDeletable, crudish { sku: string }
-    repository Orgs for Org { }
-    repository Catalogs for Catalog { }
     criterion CatalogsBySku(sku: string) of Catalog = this.sku == sku
     policy { write Org requires currentUser.isSystem }
   } }
@@ -147,7 +143,6 @@ system S {
 system S {
   subdomain Ops { context Work with scaffoldHandlers {
     aggregate WorkOrder with softDeletable, crudish { ref: string }
-    repository WorkOrders for WorkOrder { }
     criterion WorkOrdersByRef(ref: string) of WorkOrder = this.ref == ref
   } }
   api Api with scaffoldApi(of: Ops)

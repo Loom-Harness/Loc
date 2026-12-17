@@ -16,7 +16,6 @@ system Shop {
       aggregate Order {
         code: string
       }
-      repository Orders for Order {}
     }
   }
   api OrdersApi with scaffoldApi(of: Sales)
@@ -40,7 +39,6 @@ system Shop {
   subdomain Sales {
     context Orders with scaffoldHandlers {
       aggregate Order { code: string }
-      repository Orders for Order {}
     }
   }
   ui Web with scaffold(aggregates: [Order]) {

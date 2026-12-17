@@ -18,9 +18,6 @@ system Billder {
       aggregate Invoice with tenantOwned { number: string }
       aggregate Plan crossTenant { code: string }
       aggregate Organization { name: string }
-      repository Invoices for Invoice { }
-      repository Plans for Plan { }
-      repository Organizations for Organization { }
     }
   }
   deployable api { platform: node, contexts: [Invoicing], port: 3000, serves: none
@@ -41,7 +38,6 @@ describe("tenancy by — SystemIR lowering", () => {
     const ir = await buildLoomModel(`
       system D { subdomain M { context C {
         aggregate Order { subject: string }
-        repository Orders for Order { }
       }}}
     `);
     expect(ir.systems[0]!.tenancy).toBeUndefined();

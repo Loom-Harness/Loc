@@ -26,7 +26,6 @@ system Probe {
         ${field}
         notes: string
       }
-      repository Releases for Release { }
     }
   }
   api OpsApi with scaffoldApi(of: Ops)
@@ -94,7 +93,6 @@ describe("loom.version-field-collision — a field on the counter's member or co
           ${field}
           name: string
         }
-        repository Releases for Release { }
       } }
     }
   `;
@@ -113,7 +111,6 @@ describe("loom.version-field-collision — a field on the counter's member or co
             rowVersion: string
             name: string
           }
-          repository Releases for Release { }
         } }
       }
     `);

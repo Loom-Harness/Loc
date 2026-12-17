@@ -20,7 +20,6 @@ const page = (table: string) => `
           breaks: PriceBreak[]
           derived display: string = name
         }
-        repository Products for Product { }
       }
     }
     ui WebApp {

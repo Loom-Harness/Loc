@@ -96,7 +96,6 @@ function bodyFor(position: Position, shapes: readonly number[]): string {
         aggregate Order with crudish {
           ${FIELDS}
         }
-        repository Orders for Order
 ${shapes.map((i) => criterionRead(tag(i), "", at(i, "this"), "Order", "Orders").members).join("\n")}`;
     case "capability-filter":
       return shapes
@@ -114,7 +113,6 @@ ${shapes.map((i) => criterionRead(tag(i), "", at(i, "this"), "Order", "Orders").
         aggregate Order with crudish {
           ${FIELDS}
         }
-        repository Orders for Order { }
 ${shapes
   .map(
     (i) => `
@@ -131,7 +129,6 @@ ${shapes
         aggregate Order with crudish {
           ${FIELDS}
         }
-        repository Orders for Order { }
 ${shapes
   .map(
     (i) => `

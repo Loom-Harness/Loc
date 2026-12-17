@@ -63,7 +63,6 @@ system Denials {
           total := to
         }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)
@@ -207,7 +206,6 @@ system Denials2 {
           total := to
         }
       }
-      repository Orders for Order { }
     }
   }
   api SalesApi with scaffoldApi(of: Sales)
@@ -264,12 +262,11 @@ system Denials3 {
         total: int
         operation bump() { total := total + 1 }
       }
-      repository Orders for Order { }
 
       workflow move {
         create(fromOrder: Order id, toOrder: Order id) {
           precondition moveSameOrder: fromOrder != toOrder
-          let a = Orders.get(fromOrder)
+          let a = Order.get(fromOrder)
           a.bump()
         }
       }

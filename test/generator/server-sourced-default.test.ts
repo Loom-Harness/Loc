@@ -19,7 +19,6 @@ const SYS = (field: string, design: string, extra = "") => `
           customerId: string
           ${field}
         }
-        repository Orders for Order { }
       }
     }
     api SalesApi with scaffoldApi(of: Sales)

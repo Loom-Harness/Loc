@@ -89,10 +89,9 @@ const PREFIX = system(`
           title: string
           filter UnderRoot
         }
-        repository Docs for Doc { }
         criterion DocsUnder(prefix: string) of Doc = this.path.startsWith(prefix)
         queryHandler ListDocsUnder(prefix: string): Doc[] {
-          let r = Docs.all(DocsUnder(prefix))
+          let r = Doc.all(DocsUnder(prefix))
           return r
         }
 `);
@@ -141,14 +140,13 @@ const PRINCIPAL = system(`
           owner: string
           title: string
         }
-        repository Docs for Doc { }
         criterion Mine of Doc = this.owner == currentUser.tenantId
         queryHandler ListMine(): Doc[] {
-          let r = Docs.all(Mine())
+          let r = Doc.all(Mine())
           return r
         }
         queryHandler GetMine(): Doc {
-          if let x = Docs.find(Mine()) { return x } else { notFound "not_found" }
+          if let x = Doc.find(Mine()) { return x } else { notFound "not_found" }
         }
 `).replace(
   "api A with scaffoldApi(of: D)",
@@ -214,8 +212,6 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
           title: string
         }
         aggregate Org with crudish { name: string  implements tenantRegistry }
-        repository Docs for Doc { }
-        repository Orgs for Org { }
         policy { write Org requires currentUser.isSystem }
       `).replace("subdomain D {", "tenancy by user.tenantId of Org\n    subdomain D {");
     expect(await file(src, "host/entities.ts")).toContain(
@@ -235,11 +231,9 @@ const MEMBERSHIP_SYSTEM = `
           title: string
           tags: Tag id[]
         }
-        repository Tags for Tag { }
-        repository Docs for Doc { }
         criterion DocsTagged(t: Tag id) of Doc = this.tags.contains(t)
         queryHandler ListDocsTagged(t: Tag id): Doc[] {
-          let r = Docs.all(DocsTagged(t))
+          let r = Doc.all(DocsTagged(t))
           return r
         }
     `;

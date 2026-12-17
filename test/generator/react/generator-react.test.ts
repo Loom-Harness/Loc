@@ -319,7 +319,6 @@ describe("react generator", () => {
           subdomain M {
             context C {
               aggregate Thing { name: string  derived display: string = name }
-              repository Things for Thing { }
             }
           }
           ui WebApp with scaffold(subdomains: [M]) { }
@@ -363,7 +362,6 @@ describe("react generator", () => {
           subdomain Sales {
             context S with scaffoldHandlers {
               aggregate Order { name: string }
-              repository Orders for Order { }
             }
           }
           api SalesApi with scaffoldApi(of: Sales)
@@ -463,7 +461,6 @@ describe("react generator", () => {
           subdomain M {
             context C {
               aggregate A { name: string  derived display: string = name }
-              repository As for A { }
             }
           }
           ui WebApp with scaffold(subdomains: [M]) { }
@@ -702,7 +699,6 @@ describe("react generator", () => {
           subdomain M {
             context C {
               aggregate A { name: string  derived display: string = name }
-              repository As for A { }
             }
           }
           ui WebApp with scaffold(subdomains: [M]) { }
@@ -818,7 +814,6 @@ describe("react generator", () => {
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
                 }
-                repository Users for User { }
               }
             }
             ui WebApp with scaffold(subdomains: [M]) { }
@@ -847,7 +842,6 @@ describe("react generator", () => {
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
                 }
-                repository Users for User { }
               }
             }
             ui WebApp with scaffold(subdomains: [M]) { }
@@ -881,7 +875,6 @@ describe("react generator", () => {
                   derived display: string = sku
                   name: string check name.length <= 120
                 }
-                repository Products for Product { }
               }
             }
             ui WebApp with scaffold(subdomains: [M]) { }
@@ -917,7 +910,6 @@ describe("react generator", () => {
                   derived display: string = username
                   private invariant username.length >= 3
                 }
-                repository Users for User { }
               }
             }
             ui WebApp with scaffold(subdomains: [M]) { }

@@ -56,7 +56,6 @@ system OptionalValueObject {
         derived display: string = name
       }
 
-      repository Persons for Person { }
     }
   }
 

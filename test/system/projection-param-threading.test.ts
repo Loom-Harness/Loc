@@ -42,7 +42,6 @@ const system = (platform: string) => `
           where OwnedBy(o)
           select thingId = t.id, name = t.name
         }
-        repository Things for Thing { }
       }
     }
     api PApi with scaffoldApi(of: S)

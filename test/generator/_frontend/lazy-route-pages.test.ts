@@ -35,8 +35,6 @@ const SRC = (frontend: string) => {
     subdomain Shop { context Cart with scaffoldHandlers {
       aggregate Item with crudish { name: string  derived display: string = name }
       aggregate Order with crudish { code: string  derived display: string = code }
-      repository Items for Item { }
-      repository Orders for Order { }
     } }
     api ShopApi with scaffoldApi(of: Shop)
     layout Marketing {

@@ -75,7 +75,6 @@ aggregate Ticket {
   operation assign(agent: Agent id) when isOpen { requires currentUser.role == "agent" … }
   operation close() when isOpen { requires currentUser.role == "agent" || currentUser.customerId == customer … }
 }
-repository Tickets for Ticket { }
 policy { read Ticket requires currentUser.role == "agent" }
 ```
 
@@ -225,7 +224,7 @@ queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProjectQuery): Tas
 route GET "/tasks/projections/tasks_in_project" send Projects.ListTaskByTasksInProjectQuery
 ```
 
-The generated route and repository code for every backend are in
+The generated route and backend are in
 [language reference §22](language-reference/22-macros.md). The
 `ddd new --template crud` starter uses this pair for `TasksInProject`.
 
@@ -259,7 +258,7 @@ expands to (unfold ejects exactly this):
 query GetOrderByCodeQuery { code: string }
 queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order {
   requires Clerks()
-  if let x = Orders.find(ByCode(query.code)) {
+  if let x = Order.find(ByCode(query.code)) {
     return x
   } else {
     notFound "not_found"
@@ -286,7 +285,7 @@ find original rewritten as a criterion; its golden was recorded from the finds),
 A read `scaffoldGet` cannot express — one that widens the capability filters
 (`ignoring …`), or one over a `shape: document` / `persistedAs: eventLog`
 aggregate, which has no generated single-row handler read on every backend —
-is a hand-written routed `queryHandler`: `if let x = Orders.find(C(c)) ignoring
+is a hand-written routed `queryHandler`: `if let x = Order.find(C(c)) ignoring
 tenantOwned { return x } else { notFound "not_found" }` plus
 `route GET "/orders/any_tenant" -> Shop.GetOrderByAnyTenant` keeps the URL
 (`test/fixtures/corpus/find-bypass.ddd`).
@@ -325,7 +324,6 @@ or print:
 subdomain Sales {
   context Ordering with scaffoldHandlers {
     aggregate Order { code: string  status: string  create(code: string, status: string) { … } }
-    repository Orders for Order { }
   }
 }
 api SalesApi with scaffoldApi(of: Sales)
@@ -401,7 +399,7 @@ surface serves them on, so the explicit route owns the slot:
 // an audited aggregate `Order` with repository `Orders`
 query GetOrderHistoryQuery { id: Order id }
 queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry[] {
-  let h = Orders.history(query.id)
+  let h = Order.history(query.id)
   return h
 }
 // a folded projection `Totals keyed by order`

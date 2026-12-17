@@ -29,26 +29,25 @@ system BypassShop {
         // bare capability-less filter — never bypassable, always AND-ed in.
         filter this.price > 0
       }
-      repository Products for Product
       criterion ProductsRecent of Product = this.name != ""
       criterion ProductsNormal of Product = this.name != ""
       criterion ProductsAny of Product = this.name != ""
       queryHandler GetRecent(): Product {
-        if let p = Products.find(ProductsRecent) ignoring softDeletable {
+        if let p = Product.find(ProductsRecent) ignoring softDeletable {
           return p
         } else {
           notFound
         }
       }
       queryHandler GetNormal(): Product {
-        if let p = Products.find(ProductsNormal) {
+        if let p = Product.find(ProductsNormal) {
           return p
         } else {
           notFound
         }
       }
       queryHandler GetAnyRow(): Product {
-        if let p = Products.find(ProductsAny) ignoring * {
+        if let p = Product.find(ProductsAny) ignoring * {
           return p
         } else {
           notFound

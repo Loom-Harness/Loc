@@ -44,6 +44,8 @@ const NOT_TARGETS: Record<string, string> = {
   TestBlock: "named by a string literal",
   TestE2E: "named by a string literal",
   Migration: "named by a string literal",
+  // Refused as a later language version, so nothing can address it.
+  StepStmt: "a workflow `step` is refused (`loom.workflow-steps-later-version`)",
   // The namespace root: addresses are spelled from below the system.
   System: "the root every address is spelled from",
 };

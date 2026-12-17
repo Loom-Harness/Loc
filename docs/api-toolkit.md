@@ -126,7 +126,6 @@ system Shop {
       aggregate Order {
         total: int
       }
-      repository Orders for Order { }
     }
   }
   // … storage / resource / deployable …

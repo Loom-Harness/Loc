@@ -26,7 +26,6 @@ system Ledger {
         apply(e: Deposited) { balance := balance + e.amount }
       }
 
-      repository Accounts for Account { }
       criterion AccountsByOwner(owner: string) of Account = this.owner == owner
     }
   }

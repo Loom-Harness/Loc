@@ -18,7 +18,6 @@ const SRC = `
           name: string
           implements tenantRegistry
         }
-        repository Organizations for Organization { }
       }
     }
     api PlatformApi with scaffoldApi(of: Platform)

@@ -20,7 +20,6 @@ system RC {
   subdomain D {
     context Sales with scaffoldHandlers {
       aggregate Order with crudish { name: string }
-      repository Orders for Order { }
       workflow archive {
         create(name: string) {
           salesJobs.enqueue(name)

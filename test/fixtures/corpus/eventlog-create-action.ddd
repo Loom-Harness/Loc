@@ -23,7 +23,6 @@ system EventLogCreate {
         apply(e: Opened) { owner := e.owner  balance := e.amount }
         apply(e: Deposited) { balance := balance + e.amount }
       }
-      repository Accounts for Account
       commandHandler OpenFor(holder: string): Account id {
         let a = Account.create(holder, 7)
         return a.id

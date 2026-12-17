@@ -46,7 +46,6 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   block (see [Read gates](#read-gates)):
 
   ```ddd
-  repository Secrets for Secret
   policy { read Secret requires currentUser.role == "admin" }
   ```
 
@@ -206,7 +205,6 @@ lives beside the `allow` / `deny` rules and covers every read at once
 ([D-READ-GATE-IN-POLICY](decisions/D-READ-GATE-IN-POLICY.md)):
 
 ```ddd
-repository Orders for Order
 policy { read Order requires currentUser.role == "clerk" }
 ```
 
@@ -269,7 +267,6 @@ system Acme {
         }
       }
 
-      repository Orders for Order
     }
   }
 
@@ -452,7 +449,6 @@ single-row find's `where`); the renderer reads the resolved User
 inside the generated repository method:
 
 ```ddd
-repository Orders for Order
 criterion OrdersMine of Order = customerId == currentUser.customerId
 ```
 
@@ -959,7 +955,6 @@ subdomain Sales {
         status := OrderStatus.Approved
       }
     }
-    repository Orders for Order
   }
 }
 ```
@@ -1402,13 +1397,12 @@ aggregate Driver with crudish {
   name: string
   ssn: string mask unless currentUser.role == "hr"
 }
-repository Drivers for Driver
 criterion BySsn(s: string) of Driver = this.ssn == s
 queryHandler GetDriverBySsn(s: string): Driver {
-  if let d = Drivers.find(BySsn(s)) { return d } else { notFound }
+  if let d = Driver.find(BySsn(s)) { return d } else { notFound }
 }
 workflow CheckSsn {
-  create(s: string) { let d = Drivers.find(BySsn(s)) }
+  create(s: string) { let d = Driver.find(BySsn(s)) }
 }
 ```
 
@@ -1484,7 +1478,6 @@ Who may read an aggregate is one line in its context's `policy` block, beside
 the `allow` / `deny` rules:
 
 ```ddd
-repository Tickets for Ticket
 policy {
   read Ticket requires currentUser.role == "agent"
   read Product requires true          // intentionally public

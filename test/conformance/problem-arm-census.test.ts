@@ -55,7 +55,6 @@ system Census {
           qty := qty + 1
         }
       }
-      repository Items for Item { }
     }
   }
   api A with scaffoldApi(of: S)
@@ -213,7 +212,6 @@ system LadderCensus {
         unique (name)
         operation bump() { qty := qty + 1 }
       }
-      repository Items for Item { }
       event ItemBumped { item: Item id }
       channel Lifecycle {
         carries: ItemBumped

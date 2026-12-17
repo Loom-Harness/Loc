@@ -26,7 +26,6 @@ system WorkflowReactionIsolation {
           emit BinShelved { bin: id }
         }
       }
-      repository Bins for Bin { }
       aggregate Item with crudish {
         bin: Bin id
         status: string
@@ -36,19 +35,18 @@ system WorkflowReactionIsolation {
           status := s
         }
       }
-      repository Items for Item { }
       criterion InBin(b: Bin id) of Item = bin == b
       // Serializable: its event-started `create` and its `on` reactor.
       workflow Pinned transactional(serializable) {
         bin: Bin id
         create(e: BinCleared) by e.bin {
-          let rows = Items.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
+          let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
             i.touch("cleared")
           }
         }
         on(e: BinDrained) by e.bin {
-          let rows = Items.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
+          let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
             i.touch("drained")
           }
@@ -58,7 +56,7 @@ system WorkflowReactionIsolation {
       workflow Unpinned {
         bin: Bin id
         create(e: BinShelved) by e.bin {
-          let rows = Items.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
+          let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
             i.touch("shelved")
           }

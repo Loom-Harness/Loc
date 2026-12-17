@@ -54,13 +54,11 @@ system Shared {
     context Alpha with scaffoldHandlers {
       published valueObject Cost { amount: decimal  currency: string }
       aggregate Invoice with crudish { total: Cost }
-      repository Invoices for Invoice { }
     }
   }
   subdomain Right {
     context Beta with scaffoldHandlers {
       aggregate Payment with crudish { paid: Alpha.Cost }
-      repository Payments for Payment { }
     }
   }
   api LeftApi with scaffoldApi(of: Left)
@@ -91,8 +89,6 @@ system Shared {
       published valueObject Cost { amount: decimal  currency: string }
       aggregate Invoice with crudish { total: Cost }
       aggregate Payment with crudish { paid: Cost }
-      repository Invoices for Invoice { }
-      repository Payments for Payment { }
     }
   }
   api LeftApi with scaffoldApi(of: Left)

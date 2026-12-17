@@ -16,15 +16,12 @@ system P {
   subdomain D {
     context Orders with scaffoldHandlers {
       aggregate Order with crudish { name: string }
-      repository Orders for Order
     }
     context Billing with scaffoldHandlers {
       aggregate Invoice with crudish { total: int }
-      repository Invoices for Invoice
     }
     context Notes with scaffoldHandlers {
       aggregate Note with crudish { text: string }
-      repository Notes for Note
     }
   }
   api DApi with scaffoldApi(of: D)

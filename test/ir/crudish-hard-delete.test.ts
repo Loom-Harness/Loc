@@ -28,7 +28,6 @@ const sys = (header: string, body = "") => `
           number: string
           ${body}
         }
-        repository Accounts for Account { }
       }
     }
     api LedgerApi with scaffoldApi(of: Banking)

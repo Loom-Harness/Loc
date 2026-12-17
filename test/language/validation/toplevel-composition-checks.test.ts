@@ -47,7 +47,6 @@ describe("validator: top-level composition members get per-System checks", () =>
         subdomain M {
           context C {
             aggregate A { name: string  derived display: string = name }
-            repository As for A { }
           }
         }
       }

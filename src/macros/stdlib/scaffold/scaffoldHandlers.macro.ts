@@ -58,7 +58,6 @@ import {
   targetHandlerName,
   targetRecordName,
   unpagedListTargets,
-  unservedAggregateMessages,
 } from "./_handlers-shared.js";
 
 /** Emit an application-layer `commandHandler` / `queryHandler` for every
@@ -72,12 +71,11 @@ import {
  *       create(code: string) { … }
  *       operation cancel() { … }
  *     }
- *     repository Orders for Order { find byStatus(status: string): Order[] }
  *   }
  *
  *   ↓ Ordering gains
  *
- *   queryHandler   GetOrderById(id: Order id): OrderResponse  { let o = Orders.get(id)  return o }
+ *   queryHandler   GetOrderById(id: Order id): OrderResponse  { let o = Order.get(id)  return o }
  *   queryHandler   ByStatusOrder(query: ByStatusOrderQuery): OrderResponse[] { let r = Orders.byStatus(query.status)  return r }
  *   commandHandler CreateOrder(cmd: CreateOrderCommand): Order id {
  *     let o = Order.create(code: cmd.code, status: cmd.status)
@@ -125,11 +123,8 @@ export default defineMacro({
     "Emits a commandHandler/queryHandler for every operation, create, find, and " +
     "get-by-id read of every aggregate in the context (load/construct via the " +
     "aggregate's repository or factory, then the op-call / find / return).",
-  expand({ target, warn, error }) {
+  expand({ target, error }) {
     const ctx = target as BoundedContext;
-    for (const message of unservedAggregateMessages(ctx)) {
-      warn?.("loom.scaffold-aggregate-unserved", message);
-    }
     // A name an authored declaration holds is never taken over silently: the
     // scaffold refuses it, leaves that declaration its name and emits nothing
     // else under it.

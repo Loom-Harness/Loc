@@ -65,7 +65,6 @@ system VoFieldDefault {
         discount: Cost?
       }
 
-      repository Invoices for Invoice { }
     }
   }
 

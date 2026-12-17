@@ -23,7 +23,6 @@ system ActionShowcase {
         operation note(memo: string = this.customerId) { status := memo }
         derived display: string = customerId
       }
-      repository Orders for Order { }
     }
   }
 

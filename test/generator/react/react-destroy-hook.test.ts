@@ -17,8 +17,6 @@ const FIXTURE = `
           size: int
         }
         aggregate Gadget { name: string }
-        repository Widgets for Widget { }
-        repository Gadgets for Gadget { }
       }
     }
     api OpsApi with scaffoldApi(of: Ops)

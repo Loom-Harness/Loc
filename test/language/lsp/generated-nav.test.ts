@@ -25,12 +25,10 @@ context Sales {
   aggregate Customer {
     name: string
   }
-  repository Orders for Order { }
-  repository Customers for Customer { }
 
   workflow placeOrder {
     create(customerId: Customer id) {
-      let customer = Customers.get(customerId)
+      let customer = Customer.get(customerId)
     }
   }
 }
@@ -46,7 +44,6 @@ system Shop {
       aggregate Order {
         status: string
       }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }
@@ -91,7 +88,7 @@ describe("constructIdAt", () => {
   });
 
   it("maps a workflow body to Ctx.Wf", async () => {
-    expect(await idsAt("Customers.get(customerId)")).toEqual(["Sales.placeOrder"]);
+    expect(await idsAt("Customer.get(customerId)")).toEqual(["Sales.placeOrder"]);
   });
 
   it("returns undefined on an event (no construct regions recorded for events)", async () => {

@@ -32,14 +32,12 @@ const src = (body: string) => `
       requiredSkill: string
       operation retire() { requiredSkill := "" }
     }
-    repository Assets for Asset { }
     criterion AnySkill of Asset = requiredSkill != ""
     aggregate Job {
       assetId: Asset id
       skill: string
       operation assign() { skill := "x" }
     }
-    repository Jobs for Job { }
     criterion AnyJob of Job = skill != ""
     workflow W {
       create(jobId: Job id) {
@@ -136,12 +134,10 @@ describe("loom.workflow-inline-repository-call (IR, phase ⑦)", () => {
       `
   system S { subdomain M { context C {
     aggregate Asset { requiredSkill: string }
-    repository Assets for Asset { }
     aggregate Job { skill: string }
-    repository Jobs for Job { }
     workflow W {
       create(jobId: Job id) {
-        let Assets = Jobs.get(jobId)
+        let Assets = Job.get(jobId)
         precondition Assets.skill != ""
       }
     }

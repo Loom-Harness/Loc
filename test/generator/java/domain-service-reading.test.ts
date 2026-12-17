@@ -28,12 +28,11 @@ system Banking {
         holder: string
         balance: Cost
       }
-      repository Accounts for Account { }
       criterion AccountsByHolder(holder: string) of Account = this.holder == holder
       // reading tier — read-only repo query, orchestrated by a workflow.
       domainService Registration {
         operation isEmailAvailable(holder: string): bool {
-          return Accounts.find(AccountsByHolder(holder)) == null
+          return Account.find(AccountsByHolder(holder)) == null
         }
       }
       // pure tier — no infrastructure; stays byte-identical.

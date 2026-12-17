@@ -17,7 +17,6 @@ system PyHostsFeliz {
         name: string
         price: money
       }
-      repository Products for Product { }
     }
   }
 
