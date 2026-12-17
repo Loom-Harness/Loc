@@ -35,7 +35,7 @@ export interface FormResultPlan {
 }
 
 /** The effect an arm value names, or undefined when it is not one a form can run. */
-export function formEffectOf(value: ExprIR): FormResultEffect | undefined {
+function formEffectOf(value: ExprIR): FormResultEffect | undefined {
   if (value.kind !== "call" || value.callKind !== "free") return undefined;
   if (value.name === "toast" && value.args.length === 1) {
     return { kind: "toast", message: value.args[0]! };

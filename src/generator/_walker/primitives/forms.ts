@@ -419,6 +419,15 @@ function emitFormOfOperationByName(
     undefined,
     (name) => paramLabelOwner(agg, name),
   );
+  // Only the reference pack's op module reads the `onResult:` arms; any other pack would drop
+  // them without a trace.
+  if (namedArgValue(call, "onResult") && ctx.pack.manifest.name !== "shadcn") {
+    return giveUp(
+      ctx.target,
+      "loom.page-primitive-arg-invalid",
+      `OperationForm: \`onResult:\` renders on the shadcn design pack only`,
+    );
+  }
   const opLabel = opModelText(ctx, home, agg.name, op.name);
   addImport(
     ctx,
