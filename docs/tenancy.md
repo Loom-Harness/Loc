@@ -319,7 +319,7 @@ bases are exempt; a subtype inherits its base's stance). An unmarked aggregate i
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `Repo.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
 | `loom.tenancy-folded-projection-mixed` | a folded projection over a `crossTenant` event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
-| `loom.tenancy-orgless-gate` | a gate on a `crossTenant` aggregate (policy read/write gate, row rule, `requires`) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
+| `loom.tenancy-orgless-gate` | a gate on org-less rows (a `crossTenant` aggregate's policy gates, row rules and `requires`; an org-less workflow's instance read gate; the dead letters once some can have no org) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-orgless-ref` | a `crossTenant` aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-projection-over-scoped-fold` | a query-time projection `from <P>` over a tenant-scoped folded projection `P`: the query path reads its rows without the fold's tenant scope | error |
 
@@ -618,7 +618,11 @@ operation's `requires` — reads the token's `permissions`, never
 `currentUser.role` or `organizationContext` (`loom.tenancy-orgless-gate`): no
 org frames a request on a shared row, so the caller's role in an org would
 admit or refuse them by whichever org the request arrived in. The registry is
-exempt: each of its rows is an org.
+exempt: each of its rows is an org. The same holds for two other kinds of row
+that can have no org: the instances of a workflow that some `create` starts from
+a tick or a `crossTenant` event (its header read gate), and the dead letters,
+once a durable channel carries a `crossTenant` event or a reaction runs
+tenant-less (`read DeadLetter` / `write DeadLetter`).
 
 ```ddd
 policy { write Plan requires currentUser.permissions.contains(permissions.manage) }   // ok

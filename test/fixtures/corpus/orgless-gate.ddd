@@ -3,7 +3,8 @@
 // `Plan` is shared (`crossTenant`) data: no org frames a request on it, so its
 // write gate reads the token's permissions, never the caller's role in an org
 // (`loom.tenancy-orgless-gate`).  A holder of `manage` in any org changes it; a
-// caller without the permission is refused whatever their role.  The
+// caller without the permission is refused whatever their role.  The same
+// holds for the instances of `retirements`, which a crossTenant event starts.  The
 // deployable platform is substituted per leg.
 system OrglessGate {
   roles { admin }
@@ -19,6 +20,17 @@ system OrglessGate {
       }
       aggregate Plan crossTenant has crudish {
         code: string
+        operation retire() {
+          emit PlanRetired { plan: this.id }
+        }
+      }
+      event PlanRetired crossTenant { plan: Plan id }
+
+      // Started by a crossTenant event, so its instances belong to no org:
+      // their read gate reads permissions too.
+      workflow retirements requires currentUser.permissions.contains(permissions.manage) {
+        plan: Plan id
+        create(e: PlanRetired) by e.plan { }
       }
       policy {
         write Plan requires currentUser.permissions.contains(permissions.manage)
@@ -54,6 +66,13 @@ system OrglessGate {
     as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["ops.manage"] }
     api.plans.update(basic, { code: "basic-2" })
     expect(api.plans.all().total).toBe(1)
+    api.plans.retire(basic)
+    expect(api.retirements.instances().count()).toBe(1)
+    api.retirements.instance(basic)
+    as { id: "bob", tenantId: "globex", role: "admin", permissions: [] }
+    expect(api.retirements.instances()).toThrow(403)
+    expect(api.plans.retire(basic)).toThrow(403)
+    as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["ops.manage"] }
     api.plans.destroy(basic)
     expect(api.plans.getById(basic)).toThrow(404)
   }
