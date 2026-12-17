@@ -77,7 +77,9 @@ export function renderHistoryActorsModule(
       ? [
           "/** The declared service principals by id: no membership row names them. */",
           `const SERVICES: Readonly<Record<string, { name: string; role: string }>> = ${J(
-            Object.fromEntries(hosts.services.map((p) => [p.id, { name: p.display, role: p.role }])),
+            Object.fromEntries(
+              hosts.services.map((p) => [p.id, { name: p.display, role: p.role }]),
+            ),
           )};`,
         ]
       : []),
