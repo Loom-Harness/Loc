@@ -194,9 +194,13 @@ function callLines(
   const call = [
     `${pad}  ${env.hasReturn ? "__result = " : ""}await ${env.implFn}(${requestExpr(hatch, env)}, {`,
     `${pad}    repositories: { ${repos.join(", ")} },`,
-    `${pad}    emit: (event) => {`,
-    `${pad}      workflowEvents.push(event);`,
-    `${pad}    },`,
+    ...(hatch.ctx.emit
+      ? [
+          `${pad}    emit: (event) => {`,
+          `${pad}      workflowEvents.push(event);`,
+          `${pad}    },`,
+        ]
+      : []),
     ...(hatch.ctx.principal ? [`${pad}    currentUser,`] : []),
     ...(hatch.ctx.ports.length > 0
       ? [
@@ -235,12 +239,14 @@ export function renderHatchContract(
   );
   const decl = [
     `/** What the hand-written body reaches: this context's repositories (inside the`,
-    ` *  handler's unit of work), \`emit\` for its events${hasUser ? ", the caller" : ""}${hatch.ctx.ports.length > 0 ? ", its ports and the effect key" : ""}. */`,
+    ` *  handler's unit of work)${hatch.ctx.emit ? ", \`emit\` for its events" : ""}${hasUser ? ", the caller" : ""}${hatch.ctx.ports.length > 0 ? ", its ports and the effect key" : ""}. */`,
     `export interface ${hatchCtxName(h)} {`,
     repos.length > 0
       ? `  repositories: { ${repos.join("; ")} };`
       : `  repositories: Record<string, never>;`,
-    `  emit(event: ${refType(tsNamespace(barrel("events"), "Events"))}.DomainEvent): void;`,
+    ...(hatch.ctx.emit
+      ? [`  emit(event: ${refType(tsNamespace(barrel("events"), "Events"))}.DomainEvent): void;`]
+      : []),
     ...(hasUser ? [`  currentUser?: ${refType(tsNamed(authModule("user-types"), "User"))};`] : []),
     ...portLines(hatch, ctx),
     `}`,

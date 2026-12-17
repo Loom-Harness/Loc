@@ -75,6 +75,9 @@ export interface HatchContextSurface {
   readonly repositories: readonly { readonly repoName: string; readonly aggName: string }[];
   /** The events `ctx.emit` may raise: the owning context's own. */
   readonly events: readonly string[];
+  /** Whether `ctx` carries `emit` at all: a command handler's does, a query
+   *  handler's does not, since a query raises no event. */
+  readonly emit: boolean;
   /** The caller is on `ctx` exactly when the hosting deployable requires
    *  sign-in (`requiresSignIn`): without it no caller is resolved, so there is
    *  no principal to copy. */
@@ -149,6 +152,7 @@ export function handlerHatch(
     ctx: {
       repositories: ctx.repositories.map((r) => ({ repoName: r.name, aggName: r.aggregateName })),
       events: ctx.events.map((e) => e.name),
+      emit: role === "command",
       principal: host !== undefined && requiresSignIn(host.deployable, host.sys),
       ports: host === undefined ? [] : ctx.ports.map((p) => p.name),
     },

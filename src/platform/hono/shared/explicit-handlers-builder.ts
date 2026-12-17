@@ -252,11 +252,14 @@ type Handler = CommandHandlerIR | QueryHandlerIR;
 // still wires up identically (metadata + param coercion), but instead of a
 // rendered workflow body it calls a scaffold-once, user-owned impl module the
 // user fills in.  The impl path/name is DETERMINISTIC and stable forever
-// (renames would orphan user code): `src/application/<kebab>-handler-impl.ts`
+// (renames would orphan user code): `<context>/<kebab>-handler-impl.ts`
 // exporting `<camelName>Impl`.
 
-/** Kebab basename of a handler impl file (`PlaceOrder` → `place-order`). */
-const handlerKebab = (name: string): string => snake(name).replace(/_/g, "-");
+/** Kebab basename of a handler impl file (`PlaceOrder` → `place-order`).  A
+ *  name that already ends in `Handler` keeps one: the file adds the suffix
+ *  (`ChargeInvoiceHandler` → `charge-invoice`, so `charge-invoice-handler-impl.ts`). */
+const handlerKebab = (name: string): string =>
+  snake(name.length > "Handler".length ? name.replace(/Handler$/, "") : name).replace(/_/g, "-");
 /** The system and deployable a route is served on. */
 export interface CacheHost {
   readonly sys: SystemIR;
@@ -2385,7 +2388,7 @@ function renderExternHandlerImpl(
   const kind = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR)
     ? "queryHandler"
     : "commandHandler";
-  const throwMsg = `extern ${kind} '${h.name}' is not implemented — fill in src/${externImplFilePath(ctx.name, h.name)}`;
+  const throwMsg = `extern ${kind} '${h.name}' is not implemented — fill in ${externImplFilePath(ctx.name, h.name)}`;
   // Import scan: blank string literals, then look for whole-word references so
   // the header only imports the domain types the signature actually names.
   // `renderTsType` namespaces ids (`Ids.<Agg>Id`), leaves entities / value
@@ -2413,8 +2416,7 @@ function renderExternHandlerImpl(
 // regeneration never overwrites it, so your implementation survives.
 // Replace the \`throw\` with the extern handler's real logic
 // (the one external-service call this handler wraps).  \`ctx\` is what the
-// generated wrapper gives it: the context's repositories inside the handler's
-// unit of work, \`emit\` for its events, and the caller.
+// generated wrapper gives it; its interface below lists what it reaches.
 ${imports.join("\n")}
 
 ${contract.decl}
