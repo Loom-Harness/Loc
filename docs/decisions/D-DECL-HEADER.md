@@ -38,3 +38,5 @@ event Joined is tenantOwned { … }
 - Capability names are checked against the capability inventory and macro names
   against the macro registry, so a misspelled capability no longer falls through
   to "unknown macro".
+
+**Enforced by:** `test/language/validation/removed-forms.test.ts`

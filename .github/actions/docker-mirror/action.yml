@@ -1,0 +1,44 @@
+name: Docker Hub pull-through mirror
+description: >-
+  Point the runner's Docker daemon at mirror.gcr.io for Docker Hub images, so a
+  `docker compose` / `docker run` / `docker build` pull does not depend on
+  Docker Hub serving the runner pool.  Docker Hub refuses those pulls at times
+  ("authentication required - incorrect username or password" for
+  `postgres:18-alpine`), and every compose-booting gate then fails at once.
+  The jobs' `services:` containers already name mirror.gcr.io directly.
+
+runs:
+  using: composite
+  steps:
+    - name: Use mirror.gcr.io for Docker Hub pulls
+      shell: bash
+      run: |
+        set -euo pipefail
+        mirror=https://mirror.gcr.io
+        conf=/etc/docker/daemon.json
+        # Merge into whatever the image already configures (cgroup driver,
+        # log options, …) rather than replacing it.
+        current='{}'
+        if sudo test -s "$conf"; then current="$(sudo cat "$conf")"; fi
+        jq --arg m "$mirror" '."registry-mirrors" = (((."registry-mirrors" // []) + [$m]) | unique)' \
+          <<<"$current" | sudo tee "$conf" >/dev/null
+        mirrors() { docker info --format '{{json .RegistryConfig.Mirrors}}' 2>/dev/null || true; }
+        # `registry-mirrors` is a reloadable option: SIGHUP applies it without
+        # stopping the containers already running (a job's `services:`).
+        sudo systemctl reload docker || sudo kill -HUP "$(pidof dockerd)"
+        for _ in $(seq 1 10); do
+          mirrors | grep -q "mirror.gcr.io" && break
+          sleep 1
+        done
+        if ! mirrors | grep -q "mirror.gcr.io"; then
+          # A daemon that did not take the reload is restarted, but only while
+          # it runs nothing a restart would kill.
+          if [ -n "$(docker ps -q)" ]; then
+            echo "::error::dockerd did not apply the registry mirror on reload, and running containers forbid a restart"
+            exit 1
+          fi
+          sudo systemctl restart docker
+          for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
+        fi
+        echo "registry mirrors: $(mirrors)"
+        mirrors | grep -q "mirror.gcr.io"
