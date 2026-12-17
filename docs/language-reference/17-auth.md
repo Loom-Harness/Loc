@@ -701,8 +701,8 @@ Each org reads its own links through the ordinary tenant floor. A seed links two
 permissions { orgsLink }
 aggregate Org with links(manage: orgsLink) { name: string }
 api Admin {
-  route POST "/tenant-links" send Directory.LinkTenants
-  route POST "/tenant-links/unlink" send Directory.UnlinkTenants
+  route POST "/tenant_links/link" send Directory.LinkTenants
+  route POST "/tenant_links/unlink" send Directory.UnlinkTenants
 }
 ```
 

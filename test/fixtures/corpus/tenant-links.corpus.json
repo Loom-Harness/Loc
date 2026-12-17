@@ -11,12 +11,11 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "The fixture's subject is the link and unlink commands and the authored MyLinks read; the routes derived around the registry and TenantLink are driven by their refusals (create, destroy) and by the ladder.",
+    "//": "The fixture's subject is the link and unlink commands and each org's TenantLink list; the registry's derived routes and TenantLink's by-id read are pinned, and its create and destroy are driven by their refusals and by the ladder.",
     "uncalled": {
       "getOrgById": "tenantRegistryRow",
       "allOrg": "tenantRegistryRow",
-      "getTenantLinkById": "getById",
-      "allTenantLink": "autoFindAll"
+      "getTenantLinkById": "getById"
     }
   },
   "authzLadder": {
@@ -57,8 +56,7 @@
     "find GET /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/tenant_links/{id}": "sharedTenancyIdentity",
     "find GET /api/tenant_links": "sharedTenancyIdentity",
-    "explicitHandler POST /api/tenant-links/unlink": "sharedTenancyIdentity",
-    "explicitHandler GET /api/tenant-links": "sharedTenancyIdentity"
+    "explicitHandler POST /api/tenant_links/unlink": "sharedTenancyIdentity"
   },
   "typing": {
     "unknown{no-rule}": {

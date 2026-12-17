@@ -25,13 +25,6 @@ system TenantLinks {
       }
       repository Orgs for Org { }
 
-      // The org's own links, read through the tenant floor.
-      criterion AnyLink of TenantLink = true
-      queryHandler MyLinks(): TenantLink[] {
-        let r = TenantLinks.all(AnyLink())
-        return r
-      }
-
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "Acme" }
         Org { id: "a0000000-0000-4000-8000-000000000002", name: "Globex" }
@@ -44,9 +37,8 @@ system TenantLinks {
     }
   }
   api OpsApi {
-    route POST "/tenant-links" send Directory.LinkTenants
-    route POST "/tenant-links/unlink" send Directory.UnlinkTenants
-    route GET "/tenant-links" -> Directory.MyLinks
+    route POST "/tenant_links/link" send Directory.LinkTenants
+    route POST "/tenant_links/unlink" send Directory.UnlinkTenants
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
@@ -62,36 +54,36 @@ system TenantLinks {
   test e2e "an admin links and unlinks two orgs; each org reads its own links" against d {
     // The seed linked acme and initech.
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.directory.myLinks().count()).toBe(1)
+    expect(api.tenant_links.all().total).toBe(1)
 
     // A caller without `manage` writes no link row, on any route.
     expect(api.tenant_links.create({ other: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
     expect(api.tenant_links.destroy("b0000000-0000-4000-8000-000000000001")).toThrow(403)
     expect(api.directory.linkTenantsHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
-    expect(api.directory.myLinks().count()).toBe(1)
+    expect(api.tenant_links.all().total).toBe(1)
 
     // The admin links acme and globex: one row in each org.
     as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
     api.directory.linkTenantsHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.directory.myLinks().count()).toBe(2)
+    expect(api.tenant_links.all().total).toBe(2)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.directory.myLinks().count()).toBe(1)
-    expect(api.directory.myLinks().first().other).toBe("a0000000-0000-4000-8000-000000000001")
+    expect(api.tenant_links.all().total).toBe(1)
+    expect(api.tenant_links.all().items.first().other).toBe("a0000000-0000-4000-8000-000000000001")
 
     // A caller without `manage` deletes no link.
     expect(api.directory.unlinkTenantsHandler({ a: "a0000000-0000-4000-8000-000000000001", b: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
-    expect(api.directory.myLinks().count()).toBe(1)
+    expect(api.tenant_links.all().total).toBe(1)
 
     // The admin unlinks them: both rows go; the seeded link stays.
     as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
     api.directory.unlinkTenantsHandler({ a: "a0000000-0000-4000-8000-000000000002", b: "a0000000-0000-4000-8000-000000000001" })
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
-    expect(api.directory.myLinks().count()).toBe(0)
+    expect(api.tenant_links.all().total).toBe(0)
     as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
-    expect(api.directory.myLinks().count()).toBe(1)
-    expect(api.directory.myLinks().first().other).toBe("a0000000-0000-4000-8000-000000000003")
+    expect(api.tenant_links.all().total).toBe(1)
+    expect(api.tenant_links.all().items.first().other).toBe("a0000000-0000-4000-8000-000000000003")
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
-    expect(api.directory.myLinks().count()).toBe(1)
+    expect(api.tenant_links.all().total).toBe(1)
   }
 }
