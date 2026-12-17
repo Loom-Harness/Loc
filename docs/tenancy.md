@@ -319,6 +319,7 @@ bases are exempt; a subtype inherits its base's stance). An unmarked aggregate i
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `Repo.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
 | `loom.tenancy-folded-projection-mixed` | a folded projection over a `crossTenant` event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
+| `loom.tenancy-orgless-gate` | a gate on a `crossTenant` aggregate (policy read/write gate, row rule, `requires`) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-orgless-ref` | a `crossTenant` aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-projection-over-scoped-fold` | a query-time projection `from <P>` over a tenant-scoped folded projection `P`: the query path reads its rows without the fold's tenant scope | error |
 
@@ -612,7 +613,19 @@ realtime room an event is routed to both read it, and
 A `crossTenant` aggregate or event is **shared** data: every org reads it. It
 holds no reference into tenant data (`loom.tenancy-orgless-ref`), since every
 org would see another org's row ids; it may reference the registry and other
-shared data. A context whose aggregates are all `crossTenant` or the registry,
+shared data. A gate on shared data — a `policy` read or write gate, a row rule, an
+operation's `requires` — reads the token's `permissions`, never
+`currentUser.role` or `organizationContext` (`loom.tenancy-orgless-gate`): no
+org frames a request on a shared row, so the caller's role in an org would
+admit or refuse them by whichever org the request arrived in. The registry is
+exempt: each of its rows is an org.
+
+```ddd
+policy { write Plan requires currentUser.permissions.contains(permissions.manage) }   // ok
+policy { write Plan requires currentUser.role == admin }   // error: loom.tenancy-orgless-gate
+```
+
+A context whose aggregates are all `crossTenant` or the registry,
 and whose events are all `crossTenant`, is a shared context: `ddd parse` lists
 the shared contexts after `OK`, and the reference OpenAPI document of a
 deployable hosting one lists them under `x-shared-contexts`.

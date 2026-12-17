@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 // timerSource → Hono scheduler emission (scheduling.md, M-T4.1 + Phase 2 durable).
 //
 // Pins the durable-driver shape at the lowest catching altitude: pure in-memory
@@ -45,6 +47,14 @@ system Plain {
   deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
 }
 `;
+
+/** A scheduler kit file as generation spells it: the `~/platform/…` alias
+ *  resolved to a relative import. */
+const kit = (name: string): string =>
+  readFileSync(join(__dirname, `../../kit/node/platform/scheduler/${name}.ts`), "utf8").replaceAll(
+    '"~/platform/',
+    '"../',
+  );
 
 describe("timerSource → Hono durable scheduler", () => {
   it("runs cron: on pg-boss (durable + retry + catch-up) and every: in-process", async () => {
@@ -109,7 +119,9 @@ describe("timerSource → Hono durable scheduler", () => {
     expect(scheduler).toContain(
       'opts.infra === "in-process"\n      ? createInProcessCronBoss()\n      : new PgBoss(',
     );
-    expect(scheduler).toContain('baseLogger.warn({ event: "timer_cron_in_process" });');
+    // The stand-in itself ships as kit source (tested in test/kit/node-scheduler.test.ts).
+    expect(get("d/platform/scheduler/cron-boss.ts")).toBe(kit("cron-boss"));
+    expect(get("d/platform/scheduler/interval-tick.ts")).toBe(kit("interval-tick"));
     expect(scheduler).not.toMatch(/if \(opts\.infra === "in-process"\) \{/);
 
     const pkg = get("d/package.json");

@@ -176,6 +176,7 @@ import { macroNameOf } from "../types/origin.js";
 import { type ApiOperationIR, deriveContextOperations } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
+import { type RouteOperation, routeOperationsOf } from "../util/route-operations.js";
 import { verifyLoweredModel } from "../verify/verify-lowered.js";
 import { lowerAuth } from "./lower-auth.js";
 import type { ContextLevelCapabilities } from "./lower-capabilities.js";
@@ -411,6 +412,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     domainServices: ambientDomainServices,
     projections: ambientProjections,
     apiOperations: new Map(),
+    apiRouteOperations: new Map(),
   });
   // M-T4.8 structural pre-pass — the operation set of every `api` an
   // api-bound resource targets, so a typed remote call can resolve its
@@ -423,7 +425,8 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   // twice is safe — the pre-pass result is discarded, and only contexts behind
   // a BOUND api pay for it.  A system with no api-bound resource skips this
   // entirely and lowers byte-identically.
-  const apiOperations = preLowerBoundApiOperations(allMembers);
+  const { operations: apiOperations, routes: apiRouteOperations } =
+    preLowerBoundApiOperations(allMembers);
   if (apiOperations.size > 0) {
     setAmbientDeclIndex({
       valueObjects: ambientVOs,
@@ -432,6 +435,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
       domainServices: ambientDomainServices,
       projections: ambientProjections,
       apiOperations,
+      apiRouteOperations,
     });
   }
   const systemNodes = allMembers.filter(isSystem);
@@ -1334,10 +1338,12 @@ function lowerE2E(block: TestE2E, env: Env, kind: "api" | "ui"): TestE2EIR {
  *
  *  Returns an empty map when nothing binds an api — the gate that keeps every
  *  existing system on the original single-pass path. */
-function preLowerBoundApiOperations(
-  allMembers: readonly AstNode[],
-): Map<string, readonly ApiOperationIR[]> {
+function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
+  operations: Map<string, readonly ApiOperationIR[]>;
+  routes: Map<string, readonly RouteOperation[]>;
+} {
   const out = new Map<string, readonly ApiOperationIR[]>();
+  const routeOps = new Map<string, readonly RouteOperation[]>();
   // Which apis are actually BOUND by a resource — not every api in the model.
   // An api nobody calls costs nothing.
   const boundApis = new Map<string, Api>();
@@ -1374,12 +1380,13 @@ function preLowerBoundApiOperations(
     }
   };
   visit(allMembers);
-  if (boundApis.size === 0) return out;
+  if (boundApis.size === 0) return { operations: out, routes: routeOps };
 
   for (const [name, api] of boundApis) {
     const contexts = boundApiContexts(api, allMembers);
     if (contexts.length === 0) continue;
     const ops: ApiOperationIR[] = [];
+    const enrichedContexts: BoundedContextIR[] = [];
     for (const ctx of contexts) {
       // ENRICHED, not merely lowered.  This index is what the `remote-api-op`
       // resolver consults, and the client emitters derive their method set from
@@ -1400,11 +1407,20 @@ function preLowerBoundApiOperations(
       // Structural only in the sense that matters: no user shape and no module
       // permissions are threaded in, and `lowerContext`/`enrichContext` are both
       // pure, so the IR built here is discarded safely.
-      ops.push(...deriveContextOperations(enrichContext(lowerContext(ctx))));
+      const enriched = enrichContext(lowerContext(ctx));
+      enrichedContexts.push(enriched);
+      ops.push(...deriveContextOperations(enriched));
     }
     out.set(name, ops);
+    // An explicit route is named by the handler it reaches; one that claims a derived
+    // operation's id is that operation, not a second one.
+    const derived = new Set(ops.map((o) => o.id));
+    const explicit = routeOperationsOf((api.routes ?? []).map(lowerRoute), enrichedContexts).filter(
+      (o) => !derived.has(o.id),
+    );
+    if (explicit.length > 0) routeOps.set(name, explicit);
   }
-  return out;
+  return { operations: out, routes: routeOps };
 }
 
 /** The contexts of the subdomain(s) a bound api serves — the AST twin of
