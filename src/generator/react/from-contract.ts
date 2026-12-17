@@ -1,11 +1,11 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
-import { namedInstanceWritesOf } from "../../ir/plan/page-calls.js";
 import { type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import { uiUsesChart } from "../../ir/util/chart.js";
 import { uiUsesCodeBlock } from "../../ir/util/code-block.js";
+import { namedInstanceWritesOf } from "../../ir/util/named-instance-writes.js";
 import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { emissionSink } from "../../util/emission-sink.js";
@@ -221,7 +221,7 @@ export function generateReactFromContract(
   // `ui.pages` for both pages and page-objects (single source).
   // A synthesized paged find is reachable only through the explicit route
   // the backend serves for it, so its hook binds to that route (or is absent).
-  const perCallOps = namedInstanceWritesOf(contractUi.uis, { apis: contract.wire.apis });
+  const perCallOps = namedInstanceWritesOf(contractUi.uis);
   for (const agg of aggregates) {
     const finds = clientFinds(contract, agg.name, host.serves);
     out.set(
