@@ -109,6 +109,7 @@ import { buildModelTextIndex } from "../../language/model-text.js";
 import { stdFunctions } from "../../language/stdlib.js";
 import { descriptorFor } from "../../platform/metadata.js";
 import { builtinAggregate } from "../../util/builtin-aggregates.js";
+import { CAPABILITIES_TAG } from "../../util/capability-tag.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { parseDurationMs } from "../../util/timer.js";
 import { enrichContext } from "../enrich/enrichments.js";
@@ -1788,6 +1789,13 @@ function lowerValueObject(vo: ValueObject, env: Env): ValueObjectIR {
   };
 }
 
+/** The capabilities the expander recorded on an event (`tagCapability`),
+ *  deduped and sorted. */
+function eventCapabilities(e: EventDecl): string[] {
+  const names = (e as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
+  return [...new Set(names)].sort();
+}
+
 function lowerEvent(e: EventDecl, env: Env): EventIR {
   return {
     name: e.name,
@@ -1798,7 +1806,7 @@ function lowerEvent(e: EventDecl, env: Env): EventIR {
       const lowered = lowerField(f);
       return f.maskUnless ? { ...lowered, maskUnless: lowerExpr(f.maskUnless, env) } : lowered;
     }),
-    ...(e.crossTenant ? { crossTenant: true as const } : {}),
+    ...(eventCapabilities(e).length > 0 ? { capabilities: eventCapabilities(e) } : {}),
     ...(e.published ? { declaredPublished: true as const } : {}),
     origin: originFor(e),
   };
@@ -1923,7 +1931,6 @@ function lowerAggregate(
     savingShape: layout.shape as import("../types/loom-ir.js").SavingShape | undefined,
     appliers,
     isAbstract: agg.isAbstract,
-    crossTenant: agg.crossTenant,
     extendsAggregate: agg.superType?.ref?.name ?? agg.superType?.$refText ?? undefined,
     inheritanceUsing: layout.inheritanceUsing as
       | import("../types/loom-ir.js").InheritanceLayout

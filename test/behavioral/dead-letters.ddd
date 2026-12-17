@@ -24,7 +24,7 @@ system DeadLetterSys {
           emit OrderPlaced { order: id, gate: gate, note: "confidential" }
         }
       }
-      event OrderPlaced {
+      event OrderPlaced is tenantOwned {
         order: Order id
         gate: Gate id
         note: string mask unless currentUser.permissions.contains(permissions.opsRetry)

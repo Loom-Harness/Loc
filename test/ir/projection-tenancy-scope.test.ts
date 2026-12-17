@@ -32,7 +32,7 @@ system R {
   ${tenancy ? "tenancy by user.tenantId of Org" : ""}
   subdomain S {
     context C has scaffoldHandlers {
-      event Paid { acct: Acct id, amount: int }
+      event Paid is tenantOwned { acct: Acct id, amount: int }
       aggregate Org has crudish { name: string }
       aggregate Acct ${tenancy ? "is tenantOwned " : ""}has crudish {
         owner: string

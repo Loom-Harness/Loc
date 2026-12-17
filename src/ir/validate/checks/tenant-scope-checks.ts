@@ -29,7 +29,12 @@ import {
   tenantlessBodies,
 } from "../../plan/tenant-scope.js";
 import type { BoundedContextIR, StmtIR, SystemIR, WorkflowStmtIR } from "../../types/loom-ir.js";
-import { hasTenantOwned, TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
+import {
+  classifyTenantStance,
+  eventOrg,
+  hasTenantOwned,
+  TENANT_OWNED_CAPABILITY,
+} from "../../util/tenant-stance.js";
 import { walkStmtsDeep, walkWorkflowStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -260,7 +265,7 @@ function checkCrossTenantRaises(
     });
   };
   for (const agg of ctx.aggregates) {
-    if (agg.crossTenant) continue;
+    if (classifyTenantStance(agg, sys) !== "tenantOwned") continue;
     for (const op of [...agg.creates, ...agg.operations, ...agg.destroys]) {
       for (const top of op.statements) {
         walkStmtsDeep(top, (s: StmtIR) => {
@@ -299,7 +304,11 @@ function checkCrossTenantRaises(
 function checkUiListeners(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const crossTenant = new Set(
     sys.subdomains.flatMap((s) =>
-      s.contexts.flatMap((c) => c.events.filter((e) => e.crossTenant).map((e) => e.name)),
+      s.contexts.flatMap((c) =>
+        c.events
+          .filter((e) => sys.tenancy !== undefined && eventOrg(sys, e) === "none")
+          .map((e) => e.name),
+      ),
     ),
   );
   if (crossTenant.size === 0) return;

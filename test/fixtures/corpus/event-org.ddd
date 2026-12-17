@@ -21,13 +21,13 @@ system EventOrg {
       aggregate Invoice is tenantOwned has crudish {
         number: string
       }
-      aggregate Plan crossTenant has crudish {
+      aggregate Plan has crudish {
         code: string
         operation note() {
           emit PlanNoted { plan: this.id }
         }
       }
-      event PlanNoted { plan: Plan id }
+      event PlanNoted is tenantOwned { plan: Plan id }
 
       // A fold over a tenant event: one row per org and plan.
       projection Notes keyed by plan {

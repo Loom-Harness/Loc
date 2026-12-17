@@ -84,14 +84,14 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
       tenancy by user.tenantId of Org
       subdomain S {
         context C has scaffoldHandlers {
-          event Opened { ledger: Ledger id, owner: string }
+          event Opened is tenantOwned { ledger: Ledger id, owner: string }
           aggregate Emb is tenantOwned has crudish {
             code: string
             contains lines: Line[]
             entity Line { label: string }
           }
           aggregate Doc is tenantOwned has crudish { code: string }
-          aggregate Ledger crossTenant persistedAs: eventLog {
+          aggregate Ledger persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
             operation rename(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -214,9 +214,9 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
       tenancy by user.tenantId of Org
       subdomain S {
         context C has scaffoldHandlers {
-          event Opened { ledger: Ledger id, owner: string }
+          event Opened is tenantOwned { ledger: Ledger id, owner: string }
           aggregate Doc is tenantOwned has crudish { code: string }
-          aggregate Ledger crossTenant persistedAs: eventLog {
+          aggregate Ledger persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
             operation rename(owner: string) { emit Opened { ledger: id, owner: owner } }

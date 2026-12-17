@@ -788,18 +788,21 @@ The calls are admitted only in page and component bodies (`loom.model-text-outsi
 TenancyDecl: 'tenancy' 'by' 'user' '.' claim=[UserField] 'of' registry=[Aggregate];
 ```
 
-A system-level declaration (a `SystemMember` **only** — it does not parse at file top level) naming which `user { … }` claim partitions the data and which aggregate is the tenant registry. Both halves are real cross-references: the claim resolves against the system's `user { … }` fields, the registry against the aggregates. At most one per system (`loom.tenancy-duplicate`); the claim must be a `string` (`loom.tenant-owned-claim-type`). Per-aggregate participation is then declared on each aggregate — `is tenantOwned` (stamped + filtered), `is tenantRegistry` (the flat registry), or the `crossTenant` header marker (shared reference data that opts out) — and every aggregate in a tenant system must take an explicit stance (`loom.tenancy-stance-unmarked`).
+A system-level declaration (a `SystemMember` **only** — it does not parse at file top level) naming which `user { … }` claim partitions the data and which aggregate is the tenant registry. Both halves are real cross-references: the claim resolves against the system's `user { … }` fields, the registry against the aggregates. At most one per system (`loom.tenancy-duplicate`); the claim must be a `string` (`loom.tenant-owned-claim-type`). A context that `has multitenancy` holds tenant data: every aggregate in it is `tenantOwned` (stamped + filtered) and every event carries an org. `is tenantOwned` marks one aggregate or event of another context the same way, and `is tenantRegistry` marks the flat registry, which lives outside a `has multitenancy` context (`loom.tenancy-registry-marked`). Every other aggregate is shared reference data, read by every org, with no marker.
 
 ```ddd
 system Shop {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Sales {
-    context Orders {
+    context Accounts {
       aggregate Org is tenantRegistry { name: string }
-      aggregate Order is tenantOwned  { reference: string }
-      aggregate Plan crossTenant        { name: string }
-      // repositories …
+    }
+    context Orders has multitenancy {
+      aggregate Order { reference: string }        // tenant data
+    }
+    context Catalog {
+      aggregate Plan { name: string }              // shared data
     }
   }
   // storage / resource / an `auth: required` deployable …
@@ -812,7 +815,7 @@ Data visibility is flat: a `tenantOwned` row is visible to its own org only (`te
 
 An `X id` a row stores from a request resolves in the target's scope: an id of
 another tenant's `tenantOwned` row is refused exactly like an id of no row
-(422 — the backend's answer to a dangling reference); `crossTenant` and registry targets are
+(422 — the backend's answer to a dangling reference); shared and registry targets are
 checked by the foreign key alone.  An id of another context's aggregate is
 checked through the producer's by-id read as the caller (its read gate, then
 its scope) when the deployable hosts the producer on the writer's storage; one

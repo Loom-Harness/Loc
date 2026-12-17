@@ -20,18 +20,18 @@ system S {
   subdomain D {
     context Billing with scaffoldHandlers {
       aggregate Invoice with tenantOwned, crudish { number: string }
-      event InvoiceIssued { invoice: Invoice id }
+      event InvoiceIssued is tenantOwned { invoice: Invoice id }
       repository Invoices for Invoice { }
     }
     context Catalog with scaffoldHandlers {
       valueObject Origin { invoice: Invoice id? }
-      aggregate Plan crossTenant with crudish {
+      aggregate Plan with crudish {
         code: string
         lines: Invoice id[]
         origin: Origin?
         operation reprice() { emit PlanRepriced { plan: id } }
       }
-      event PlanRepriced crossTenant { plan: Plan id  cause: Invoice id? }
+      event PlanRepriced { plan: Plan id  cause: Invoice id? }
       repository Plans for Plan { }
     }
     context Directory with scaffoldHandlers {
@@ -64,7 +64,7 @@ async function load(src: string) {
 }
 
 describe("event org", () => {
-  it("a tenant event carries an org; a crossTenant event does not", async () => {
+  it("a tenant event carries an org; a shared event does not", async () => {
     const { sys, ctx } = await load(SRC);
     const ev = (c: string, n: string) => ctx(c).events.find((e) => e.name === n)!;
     expect(eventOrg(sys, ev("Billing", "InvoiceIssued"))).toBe("org");
@@ -93,7 +93,7 @@ describe("shared contexts", () => {
   it("without tenancy there are none, and the contract says nothing", async () => {
     const plain = SRC.replace("tenancy by user.tenantId of Org", "")
       .replace("with tenantOwned, crudish", "with crudish")
-      .replace("aggregate Plan crossTenant", "aggregate Plan")
+      .replace("aggregate Plan", "aggregate Plan")
       .replace("event PlanRepriced crossTenant", "event PlanRepriced");
     const { sys, loom } = await load(plain);
     expect(sharedContexts(sys)).toEqual([]);
@@ -103,7 +103,7 @@ describe("shared contexts", () => {
 });
 
 describe("org-less references into tenant data", () => {
-  it("finds ids of tenant data in lists, optionals, value objects and crossTenant events", async () => {
+  it("finds ids of tenant data in lists, optionals, value objects and shared events", async () => {
     const { sys, ctx } = await load(SRC);
     expect(orglessTenantRefs(sys, ctx("Catalog"))).toEqual([
       { owner: "Plan", ownerKind: "aggregate", field: "lines", target: "Invoice" },

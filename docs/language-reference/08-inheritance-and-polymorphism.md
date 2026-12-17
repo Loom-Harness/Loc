@@ -1,6 +1,6 @@
 # 8. Inheritance & polymorphism
 
-> **Grammar:** `abstract` prefix on `Aggregate`, `extends`, the `inheritanceUsing: { … }` map of `Resource` · **Validators:** `loom.extends-non-abstract`, `loom.extends-self`, `loom.extends-cycle`, `loom.inheritance-modifier-misplaced`, `loom.abstract-aggregate-behavior`, `loom.abstract-aggregate-contains`, `loom.abstract-repository`, `loom.polymorphic-id-ref-unsupported`, `loom.polymorphic-id-ref-mixed-strategy`, `loom.es-tph-forced-own-table`, `loom.tph-own-override-unsupported`, `loom.tph-backend-unsupported`, `loom.seed-abstract-aggregate`, `loom.tenancy-inherited-stance-conflict` · **Docs:** [`../inheritance.md`](../inheritance.md)
+> **Grammar:** `abstract` prefix on `Aggregate`, `extends`, the `inheritanceUsing: { … }` map of `Resource` · **Validators:** `loom.extends-non-abstract`, `loom.extends-self`, `loom.extends-cycle`, `loom.inheritance-modifier-misplaced`, `loom.abstract-aggregate-behavior`, `loom.abstract-aggregate-contains`, `loom.abstract-repository`, `loom.polymorphic-id-ref-unsupported`, `loom.polymorphic-id-ref-mixed-strategy`, `loom.es-tph-forced-own-table`, `loom.tph-own-override-unsupported`, `loom.tph-backend-unsupported`, `loom.seed-abstract-aggregate` · **Docs:** [`../inheritance.md`](../inheritance.md)
 
 One aggregate may `extend` another so subtypes share a field set and can be read polymorphically. An `abstract aggregate` declares the base; concrete aggregates `extends` it; the `inheritanceUsing: { … }` map on the context's `resource` binding chooses how the hierarchy maps to tables. The whole chapter hinges on one fork: **`sharedTable` (TPH) — one table plus a `kind` discriminator — vs `ownTable` (TPC) — one table per concrete subtype.** That choice changes the emitted SQL, the polymorphic reader, and whether `<Base> id` references are legal; everything below shows both.
 
@@ -443,7 +443,7 @@ or change 'Asset' to sharedTable (TPH) in the binding's `inheritanceUsing:` map 
 
 Both strategies emit on **all five backends** (node/Hono, .NET, Phoenix, Python, Java). The one storage gate (`loom.tph-backend-unsupported`) fires only when a `sharedTable` hierarchy's context is hosted on **no DB backend** — there is no emission target — and suggests a DB host or `inheritanceUsing: ownTable`.
 
-**Tenancy stance is per concrete.** A base's `is tenantOwned` contributes the `tenant_id NOT NULL` column to every subtype's row, but the *stance* is read off each aggregate's own capability list: nothing stamps or filters until the concrete says `is tenantOwned` too (a silent subtype is `loom.tenancy-stance-unmarked`; one that says `crossTenant` against a `tenantOwned` base is `loom.tenancy-inherited-stance-conflict`, an error — the column would be NOT NULL with nothing writing it).
+**`tenantOwned` reaches every concrete.** A base's `is tenantOwned` applies to every subtype: each concrete's row carries the `tenant_id NOT NULL` column, the create stamps it and every read filters by it, with no marker on the concrete (D-INHERITED-CAPABILITIES). A subtype of a base without `tenantOwned` is shared data unless it carries `tenantOwned` itself.
 
 **.NET EF hosts TPH filters on the root.** EF Core registers a query filter on the **root** entity type only, so under TPH the .NET backend hosts every `filter` in the hierarchy on the root config — a subtype's own one type-guarded (`!(x is Car) || !((Car)x).IsDeleted`) and name-prefixed — and reads every concrete from the root set (`_db.Vehicles.OfType<Car>()`), where EF translates the guard. A subtype filter may read a column only that subtype declares.
 
@@ -460,7 +460,6 @@ Both strategies emit on **all five backends** (node/Hono, .NET, Phoenix, Python,
 | `loom.polymorphic-id-ref-mixed-strategy` | a `<Base> id` reference into a hierarchy with an `ownTable` override concrete |
 | `loom.es-tph-forced-own-table` | a `shape: document` / `shape: embedded` concrete under a TPH base must carry an explicit `<Concrete>: ownTable` entry in the binding's `inheritanceUsing:` map (an event-sourced concrete is `ownTable` by derivation; D-ES-TPH + D-EMBEDDED-TPH) |
 | `loom.tph-own-override-unsupported` | a *voluntary* per-concrete `ownTable` override under a TPH base (mixed strategy) |
-| `loom.tenancy-inherited-stance-conflict` | a subtype takes the opposite tenancy stance (`crossTenant`) from its `tenantOwned` base |
 | `loom.tph-backend-unsupported` | a TPH hierarchy whose context no TPH-capable backend deployable hosts (all five backends are TPH-capable, so in practice: no backend host at all) |
 
 Mixed-strategy hierarchies (a per-concrete `ownTable` override of a TPH base and the `UNION ALL` reader it would need) are deferred; `contains` on a TPH **concrete** is supported (the part table FKs the shared row). See [`../inheritance.md`](../inheritance.md) for the full strategy comparison and the deferred patterns.

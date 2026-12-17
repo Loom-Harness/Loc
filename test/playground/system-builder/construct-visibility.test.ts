@@ -65,7 +65,7 @@ const SRC = `system Shop {
         sku: string
       }
       payload OrderResult = OrderOk or OrderFailed
-      event Placed {
+      event Placed is tenantOwned {
       }
       aggregate Tenant {
         title: string

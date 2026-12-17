@@ -1,16 +1,16 @@
-# D-CROSSTENANT-ACK — `policy { deny on X }` is the `crossTenant` acknowledgment; `allow global` stays refused
+# D-CROSSTENANT-ACK — `policy { deny on X }` is the shared-data acknowledgment; `allow global` stays refused
 
 **Status:** applied — the proposed default took effect 2026-09-13 (merged to `main` 2026-09-11 in #2863; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 
-**Question.** What does an author write to acknowledge that a `crossTenant`
-aggregate is deliberately unscoped, so that a `loom.crosstenant-needs-policy`
+**Question.** What does an author write to acknowledge that a shared
+aggregate (one without `tenantOwned`) is deliberately unscoped, so that a `loom.crosstenant-needs-policy`
 gate has something to require?
 
 **Options.** (a) relax `loom.policy-target-not-tenant-owned` so
 `policy { allow global on ExchangeRate }` is accepted as acknowledgment-only;
 (b) accept an explicit `policy { deny on X }` (and any ordinary authorization
 rule naming the target); (c) mint a new clause
-(`crossTenant acknowledged` / `unscoped:`).
+(`shared acknowledged` / `unscoped:`).
 
 **Decision.** (b).
 
@@ -18,7 +18,7 @@ rule naming the target); (c) mint a new clause
 
 - **(a) carries a live trap.** The ladder's `allow global` lowers to a `scope`
   sentinel over the `dataKey` and `tenantId` COLUMNS — columns the `tenantOwned`
-  capability provides and a `crossTenant` aggregate does not have. Admitting the
+  capability provides and a shared aggregate does not have. Admitting the
   rule therefore ALSO requires teaching enrichment to treat it as
   acknowledgment-only and derive no filter; miss that and the emitters reference
   columns that are not in the table (a codegen crash, or worse, DDL-valid but
@@ -31,11 +31,11 @@ rule naming the target); (c) mint a new clause
   exception whose semantics differ from identical syntax on the next aggregate.
 
 **Consequences.** A new `loom.crosstenant-needs-policy` requires every
-`crossTenant` aggregate under a `tenancy by` system to carry an explicit
+shared aggregate under a `tenancy by` system to carry an explicit
 authorization rule naming it; a `deny` rule satisfies it, and so does any
 `allow`/`policy` rule that names the target. Two fixtures gain the line
 (`tenancy-owned.ddd`, `policy-deny.ddd`). D-TENANCY-SCOPE's safety note —
-*"`crossTenant` is fail-open at the tenancy layer"* — finally gets its
+*"shared data is fail-open at the tenancy layer"* — finally gets its
 enforcement: the fail-open stance becomes unwritable by accident, which is the
 whole point of the acknowledgment.
 

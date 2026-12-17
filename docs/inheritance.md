@@ -354,7 +354,6 @@ the 409 and the cross-concrete 201 on all five SQL backends.
 | `loom.polymorphic-id-ref-unsupported` | a `<Base> id` reference to an `ownTable` (TPC) base |
 | `loom.unique-tpc-not-hierarchy-wide` | **warning** — an `ownTable` (TPC) base with two or more concretes declares `unique (…)`. Each concrete table enforces the key on its own, but nothing spans the sibling tables (see [below](#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide)) |
 | `loom.es-tph-forced-own-table` | a document / embedded concrete under a TPH base must carry an `ownTable` entry (D-EMBEDDED-TPH); an event-sourced concrete is `ownTable` by derivation |
-| `loom.tenancy-inherited-stance-conflict` | a subtype declares the opposite tenancy stance from the base it inherits it from (`abstract … is tenantOwned` + `… extends … crossTenant`) |
 | (storage gate) | a `sharedTable` (TPH) hierarchy whose context has no node/Hono, .NET, Phoenix, Python, or Java host |
 
 ## Capabilities and inheritance — a base's capabilities apply to every subtype
@@ -362,7 +361,7 @@ the 409 and the cross-concrete 201 on all five SQL backends.
 A `Car` is a `Vehicle`. When the abstract base applies a capability, every
 concrete subtype gets all of it, not just its columns: the enrich pass merges
 the base's fields, capability `filter`s and bare `filter` declarations, stamps,
-capability tags and tenancy stance onto each concrete (D-INHERITED-CAPABILITIES). Under `ownTable`, its `unique (…)` keys are merged too
+capability tags (`tenantOwned` included) onto each concrete (D-INHERITED-CAPABILITIES). Under `ownTable`, its `unique (…)` keys are merged too
 ([above](#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide)).
 
 ```ddd
@@ -382,9 +381,8 @@ criterion TrucksByPlate(plate: string) of Truck = this.plate == plate
 
 - **`ignoring <baseCap>` works on a subtype.** The capability is the subtype's
   own as far as the bypass validator is concerned.
-- **The tenancy stance is inherited too.** `abstract aggregate Vehicle is tenantOwned` makes every subtype tenant-owned (filter, stamp and stance); an
-  unmarked subtype is fine. A subtype declaring the opposite stance (`crossTenant`
-  under a `tenantOwned` base) is `loom.tenancy-inherited-stance-conflict`.
+- **`tenantOwned` is inherited too.** `abstract aggregate Vehicle is tenantOwned` makes every subtype tenant-owned (column, filter and stamp) with
+  no marker of its own.
 - **Repeating the base's capability on a subtype is harmless.** The inherited
   filter is applied once, not twice.
 - **A subtype's `filter` reads through the hierarchy.** `criterion Live of Car =

@@ -32,7 +32,7 @@ import { classifyTenantStance, eventOrg } from "../util/tenant-stance.js";
  *  of a system without tenancy are not. */
 function aggregateIsOrgless(
   sys: Pick<SystemIR, "tenancy">,
-  agg: Pick<AggregateIR, "name" | "crossTenant" | "capabilities">,
+  agg: Pick<AggregateIR, "name" | "capabilities">,
 ): boolean {
   return classifyTenantStance(agg, sys) === "crossTenant";
 }
@@ -132,7 +132,7 @@ export function orglessTenantRefs(
         visit(agg.name, "aggregate", `${part.name}.${f.name}`, f.type, new Set());
   }
   for (const ev of ctx.events) {
-    if (!ev.crossTenant) continue;
+    if (eventOrg(sys, ev) === "org") continue;
     for (const f of ev.fields) visit(ev.name, "event", f.name, f.type, new Set());
   }
   return out;

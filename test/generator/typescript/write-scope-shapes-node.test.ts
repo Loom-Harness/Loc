@@ -28,8 +28,8 @@ const denySystem = (platform: string) => `
         aggregate Rel is tenantOwned has crudish { balance: int }
         aggregate Doc is tenantOwned, has crudish { balance: int }
         aggregate Emb is tenantOwned, has crudish { balance: int }
-        event EsOpened { es: Es id, balance: int }
-        aggregate Es persistedAs: eventLog, crossTenant {
+        event EsOpened is tenantOwned { es: Es id, balance: int }
+        aggregate Es persistedAs: eventLog {
           balance: int
           create open(balance: int) { emit EsOpened { es: id, balance: balance } }
           destroy { }

@@ -127,7 +127,7 @@ system S {
   tenancy by user.orgId of Org
   subdomain Ops { context Work has scaffoldHandlers {
     aggregate Org has crudish { name: string }
-    aggregate Catalog crossTenant, is softDeletable has crudish { sku: string }
+    aggregate Catalog is softDeletable has crudish { sku: string }
     criterion CatalogsBySku(sku: string) of Catalog = this.sku == sku
     policy { write Org requires currentUser.isSystem }
   } }

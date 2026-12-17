@@ -16,9 +16,9 @@ system EsTenancy {
   tenancy by user.tenantId of Org
   subdomain Core {
     context Main has scaffoldHandlers {
-      event Opened { ledger: Ledger id, owner: string }
-      event Deposited { ledger: Ledger id, amount: int }
-      event Shelved { book: Book id, title: string }
+      event Opened is tenantOwned { ledger: Ledger id, owner: string }
+      event Deposited is tenantOwned { ledger: Ledger id, amount: int }
+      event Shelved is tenantOwned { book: Book id, title: string }
 
       aggregate Ledger persistedAs: eventLog is tenantOwned {
         owner: string

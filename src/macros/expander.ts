@@ -389,7 +389,9 @@ function isLateCall(call: MacroCall): boolean {
 
 /** An event's header takes `is` items only, each naming a declared capability.
  *  Nothing is spliced into the event: what a capability means on an event is
- *  the event's own tenancy rule, not a field splice. */
+ *  the event's own tenancy rule, not a field splice.  The capability is
+ *  recorded on the event (`tagCapability`), as a context-level application
+ *  records it on every event of the context (`expandCapability`). */
 function checkEventHeader(ev: EventDecl, doc: LangiumDocument, inv: Inventory): void {
   for (const { word, call } of wordedCalls(ev.header)) {
     if (word === "with") continue;
@@ -401,7 +403,9 @@ function checkEventHeader(ev: EventDecl, doc: LangiumDocument, inv: Inventory): 
         code: "loom.macro-word-mismatch",
         message: diagMessage("loom.macro-word-mismatch#event", { name }),
       });
-    } else if (!inv.Capability.has(name)) {
+    } else if (inv.Capability.has(name)) {
+      tagCapability(ev, name);
+    } else {
       recordDiagnostic(
         doc,
         lookupMacro(name)
@@ -595,7 +599,7 @@ function isBoolProperty(p: Property): boolean {
  *  lowering's `collectCapabilities` reads.  Mirrors the tail of
  *  `expandCapability`; used when the host already declares the capability's
  *  field itself. */
-function tagCapability(agg: Aggregate, name: string): void {
+function tagCapability(agg: Aggregate | EventDecl, name: string): void {
   const slot = agg as { [CAPABILITIES_TAG]?: string[] };
   if (!slot[CAPABILITIES_TAG]) slot[CAPABILITIES_TAG] = [];
   if (!slot[CAPABILITIES_TAG].includes(name)) slot[CAPABILITIES_TAG].push(name);
@@ -919,6 +923,12 @@ function expandCapability(
   }
   // One fresh clone-set per destination aggregate — a context `with` fans out
   // to every child aggregate; an aggregate `with` is the single-target case.
+  // A context-level application also applies to every event of the context:
+  // recorded on the event, nothing spliced (`checkEventHeader`).
+  if (hostKind === "context") {
+    for (const m of (host as import("../language/generated/ast.js").BoundedContext).members ?? [])
+      if (isEventDecl(m)) tagCapability(m, cap.name);
+  }
   const targets =
     hostKind === "aggregate"
       ? [host as Aggregate]

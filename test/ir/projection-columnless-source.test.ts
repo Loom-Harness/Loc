@@ -78,7 +78,7 @@ system S {
 const RELATIONAL_AGG = `aggregate Order { code: string  total: int }`;
 const DOCUMENT_AGG = `aggregate Order has crudish { code: string  total: int }`;
 const DOCUMENT_LAYOUT = ", shape: { Order: document }";
-const EVENTLOG_AGG = `event OrderPlaced { total: int }
+const EVENTLOG_AGG = `event OrderPlaced is tenantOwned { total: int }
       aggregate Order persistedAs: eventLog {
         code: string
         total: int
@@ -257,7 +257,7 @@ system S {
 system S {
   subdomain Sales {
     context Orders has scaffoldHandlers, scaffoldDashboard {
-      event OrderPlaced { total: int }
+      event OrderPlaced is tenantOwned { total: int }
       aggregate Relational { total: int  createdAt: datetime }
       aggregate Doc has crudish { total: int  createdAt: datetime }
       aggregate Streamed persistedAs: eventLog {

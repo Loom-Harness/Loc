@@ -56,14 +56,14 @@ const HAND = `
           status := MemberStatus.erased
         }
       }
-      aggregate MemberErasure crossTenant {
+      aggregate MemberErasure {
         user: string
         create(user: string) {
           requires user == currentUser.id
           emit MemberUserErased { erasure: id, user: user }
         }
       }
-      event MemberUserErased crossTenant { erasure: MemberErasure id  user: string }
+      event MemberUserErased { erasure: MemberErasure id  user: string }
       criterion MemberOfUser(u: string) of Member = user == u
       criterion ActiveMemberOfUser(u: string) of Member = user == u && status == MemberStatus.active
       queryHandler ListMyMembers(): Member[] {

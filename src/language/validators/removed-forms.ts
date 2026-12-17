@@ -7,6 +7,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import {
   isAggregate,
   isColumnStep,
+  isEventDecl,
   isHeaderItem,
   isImplementsDecl,
   isPayloadDecl,
@@ -80,6 +81,15 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         node,
         property: "cap",
         code: "loom.removed-implements",
+      });
+    }
+    // `crossTenant` left the language: an aggregate or event outside a
+    // `has multitenancy` context is shared already.
+    if ((isAggregate(node) || isEventDecl(node)) && node.crossTenant) {
+      accept("error", diagMessage("loom.removed-cross-tenant", { name: node.name }), {
+        node,
+        property: "crossTenant",
+        code: "loom.removed-cross-tenant",
       });
     }
     if (isWorkflow(node) && node.legacyEventSourced) {

@@ -101,7 +101,7 @@ function tupleAggregates(tuple: FeatureTuple): { aggregates: string; layout: str
   const { cap, field } = capabilityParts(capFeature);
   if (other === "persistence:eventLog") {
     return {
-      aggregates: `event Opened { thing: Thing id, label: string }
+      aggregates: `event Opened is tenantOwned { thing: Thing id, label: string }
       aggregate Thing persistedAs: eventLog, ${withs(cap)}{
         label: string ${field}
         create open(label: string) { emit Opened { thing: id, label: label } }

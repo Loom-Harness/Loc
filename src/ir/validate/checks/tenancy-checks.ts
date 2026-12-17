@@ -2,7 +2,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
 import { foldEventOrgs, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
 import { orglessTenantRefs } from "../../plan/event-org.js";
-import type { AggregateIR, ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
+import type { ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { lifecycleGates } from "../../util/op-gates.js";
 import { contextReadsOrgContext } from "../../util/org-context.js";
@@ -11,7 +11,6 @@ import {
   hasTenantOwned,
   hasTenantRegistry,
   TENANT_OWNED_CAPABILITY,
-  type TenantStance,
   tenancyClaimBinding,
 } from "../../util/tenant-stance.js";
 import { constructibleAggregates } from "./aggregate-constructible-checks.js";
@@ -29,24 +28,13 @@ import { validateRefScopes } from "./ref-scope-checks.js";
 // former `loom.tenancy-registry-unknown` / `loom.tenancy-unknown-claim`).
 // This leaf owns everything that needs the merged, fully-lowered model:
 //
-//   - the explicit-stance lint: under a `tenancy by` system every
-//     row-persisting aggregate must pick a side — `is tenantOwned`
-//     (tenant data) or `crossTenant` (shared data)
-//     (`loom.tenancy-stance-unmarked`).  The registry is exempt (self-keyed;
-//     neither marker fits — a *marked* registry is
-//     `loom.tenancy-registry-marked`), and so are `abstract` bases (they
-//     persist no rows of their own — no repository, no table; the
-//     requirement falls on the TPC/TPH concretes, which inherit the base's
-//     stance and capabilities — D-INHERITED-CAPABILITIES).
-//   - stance markers without a `tenancy by` declaration:
-//     `loom.tenant-owned-without-tenancy` (error — the capability stamps and
-//     filters by a claim no declaration names) and
-//     `loom.cross-tenant-without-tenancy` (warning — intent declared,
-//     nothing to opt out of)
-//   - `loom.tenancy-conflicting-stance` — both markers on one aggregate.
-//   - `loom.tenancy-inherited-stance-conflict` — a subtype taking the OPPOSITE
-//     stance from the abstract base it `extends`.  The base's stance reaches
-//     the subtype, so the subtype would hold both; this names the base.
+//   - `loom.tenant-owned-without-tenancy` (error — `tenantOwned` stamps and
+//     filters by a claim no `tenancy by` declaration names);
+//   - `loom.tenancy-registry-marked` — the registry carrying `tenantOwned`
+//     (written, or applied by a `has multitenancy` context): each registry
+//     row is an org, not tenant data.
+// An aggregate that carries no `tenantOwned` under `tenancy by` is shared
+// data; it needs no marker.
 //
 // Stance is DERIVED per aggregate via `classifyTenantStance`
 // (`src/ir/util/tenant-stance.ts`) — never stamped on the IR.
@@ -624,44 +612,8 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
     for (const ctx of mod.contexts) {
       for (const agg of ctx.aggregates) {
         const owned = hasTenantOwned(agg);
-        const cross = agg.crossTenant === true;
-
-        // A base's stance reaches every subtype (`inheritBaseCapabilities`), so
-        // a subtype that declares the opposite one ends up holding both.  Name
-        // the base it contradicts rather than reporting two markers the author
-        // never wrote on one aggregate.
-        const baseStance = inheritedStance(agg, ctx.aggregates, sys);
-        if (owned && cross && baseStance) {
-          diags.push({
-            severity: "error",
-            code: "loom.tenancy-inherited-stance-conflict",
-            message: diagMessage("loom.tenancy-inherited-stance-conflict", {
-              name: agg.name,
-              base: baseStance.base,
-              own: baseStance.stance === "tenantOwned" ? "crossTenant" : "is tenantOwned",
-              baseMarker: baseStance.stance === "tenantOwned" ? "is tenantOwned" : "crossTenant",
-            }),
-            source: `${ctx.name}/${agg.name}`,
-            origin: agg.origin,
-          });
-          continue;
-        }
-
-        // Both markers on one aggregate are contradictory regardless of
-        // whether the system declares tenancy at all.
-        if (owned && cross) {
-          diags.push({
-            severity: "error",
-            code: "loom.tenancy-conflicting-stance",
-            message: diagMessage("loom.tenancy-conflicting-stance", { name: agg.name }),
-            source: `${ctx.name}/${agg.name}`,
-            origin: agg.origin,
-          });
-          continue;
-        }
-
         if (!tenancy) {
-          // Stance markers only mean something under a `tenancy by` system.
+          // `tenantOwned` only means something under a `tenancy by` system.
           if (owned) {
             diags.push({
               severity: "error",
@@ -674,48 +626,18 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
               origin: agg.origin,
             });
           }
-          if (cross) {
-            diags.push({
-              severity: "warning",
-              code: "loom.cross-tenant-without-tenancy",
-              message: diagMessage("loom.cross-tenant-without-tenancy", {
-                name: agg.name,
-                sysName: sys.name,
-              }),
-              source: `${ctx.name}/${agg.name}`,
-              origin: agg.origin,
-            });
-          }
           continue;
         }
-
-        const stance = classifyTenantStance(agg, sys);
-
-        // The registry is self-keyed — neither stance marker fits it.
-        if (stance === "registry") {
-          if (owned || cross) {
-            diags.push({
-              severity: "error",
-              code: "loom.tenancy-registry-marked",
-              message: diagMessage("loom.tenancy-registry-marked", {
-                name: agg.name,
-                owned: owned ? "'is tenantOwned'" : "'crossTenant'",
-              }),
-              source: `${ctx.name}/${agg.name}`,
-              origin: agg.origin,
-            });
-          }
-          continue;
-        }
-
-        // Explicit-stance lint: every row-persisting aggregate under a
-        // tenancy system must pick a side.  Abstract bases are exempt (no
-        // repository, no table — aggregate-inheritance.md I1).
-        if (stance === "unscoped" && !agg.isAbstract) {
+        // The registry is self-keyed: each row is an org, so it is not tenant
+        // data (a registry in a `has multitenancy` context lands here too).
+        if (classifyTenantStance(agg, sys) === "registry" && owned) {
           diags.push({
             severity: "error",
-            code: "loom.tenancy-stance-unmarked",
-            message: diagMessage("loom.tenancy-stance-unmarked", { name: agg.name }),
+            code: "loom.tenancy-registry-marked",
+            message: diagMessage("loom.tenancy-registry-marked", {
+              name: agg.name,
+              owned: "'is tenantOwned'",
+            }),
             source: `${ctx.name}/${agg.name}`,
             origin: agg.origin,
           });
@@ -761,29 +683,6 @@ function validateUniqueIgnoring(sys: SystemIR, diags: LoomDiagnostic[]): void {
       }
     }
   }
-}
-
-/** The tenancy stance an aggregate inherits from its `extends` chain — the
- *  nearest ancestor that declares one — or `undefined` when no ancestor picks a
- *  side (or the aggregate is a root).  The enrich pass has already merged that
- *  stance onto the subtype; this recovers WHICH base it came from, so a
- *  contradicting subtype is told the base it contradicts. */
-function inheritedStance(
-  agg: AggregateIR,
-  pool: readonly AggregateIR[],
-  sys: Pick<SystemIR, "tenancy">,
-): { base: string; stance: TenantStance } | undefined {
-  const seen = new Set<string>([agg.name]);
-  let cur = agg;
-  while (cur.extendsAggregate && !seen.has(cur.extendsAggregate)) {
-    seen.add(cur.extendsAggregate);
-    const base = pool.find((a) => a.name === cur.extendsAggregate);
-    if (!base) return undefined;
-    const stance = classifyTenantStance(base, sys);
-    if (stance === "tenantOwned" || stance === "crossTenant") return { base: base.name, stance };
-    cur = base;
-  }
-  return undefined;
 }
 
 /** The tenant registry must be constructible, or the system can never onboard

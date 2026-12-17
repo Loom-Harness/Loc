@@ -23,7 +23,11 @@ import type {
 } from "../types/loom-ir.js";
 import { tenancySlot } from "../util/row-scope.js";
 import { reactorBodies } from "../util/system-principal.js";
-import { TENANCY_SELF_SCOPE_ORIGIN, TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
+import {
+  eventOrg,
+  TENANCY_SELF_SCOPE_ORIGIN,
+  TENANT_OWNED_TENANT_ID_FIELD,
+} from "../util/tenant-stance.js";
 
 /** Why a body has no tenant. */
 export type TenantlessReason = "timer" | "cross-tenant-event";
@@ -60,14 +64,15 @@ export function tenantlessBodies(ctx: BoundedContextIR, sys: SystemIR): Tenantle
   return out;
 }
 
-/** True when `name` is declared `event … crossTenant` — in `ctx` first, then
- *  in any context of `sys`. */
+/** True when the event `name` carries no org under `sys` (`eventOrg`) — found
+ *  in `ctx` first, then in any context of `sys`. */
 export function isCrossTenantEvent(
   name: string,
   ctx: Pick<BoundedContextIR, "events">,
   sys: SystemIR,
 ): boolean {
-  return eventNamed(name, ctx, sys)?.crossTenant === true;
+  const ev = eventNamed(name, ctx, sys);
+  return sys.tenancy !== undefined && ev !== undefined && eventOrg(sys, ev) === "none";
 }
 
 function eventNamed(

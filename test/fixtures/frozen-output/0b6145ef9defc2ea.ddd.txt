@@ -44,12 +44,12 @@ system PrincipalCopy {
           emit NoteFiled { note: id, body: body }
         }
       }
-      event NoteFiled { note: Note id  body: string }
+      event NoteFiled is tenantOwned { note: Note id  body: string }
       aggregate Receipt is tenantOwned, auditable has crudish {
         note: string
       }
       // Seeded at first boot: no user is behind the save at all.
-      aggregate Topic crossTenant is auditable has crudish {
+      aggregate Topic is auditable has crudish {
         title: string
       }
       seed { Topic { title: "general" } }

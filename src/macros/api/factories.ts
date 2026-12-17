@@ -1814,13 +1814,42 @@ function macroCall(name: string): MacroCall {
   return tag(mkAst<MacroCall>({ $type: "MacroCall", name, args: [] }), origin);
 }
 
+/** Attach `is <caps…>` to a spliced declaration, the header the parser builds
+ *  for the same source, so the expander applies it like a hand-written one. */
+function attachIsHeader(
+  node: Aggregate | EventDecl,
+  caps: readonly string[],
+  origin: ReturnType<typeof currentOrigin>,
+): void {
+  const items = caps.map((name, i) => {
+    const call = macroCall(name);
+    const item: HeaderItem = tag(
+      mkAst<HeaderItem>({
+        $type: "HeaderItem",
+        word: i === 0 ? "is" : undefined,
+        legacyWith: false,
+        call,
+      }),
+      origin,
+    );
+    setContainer(call, item, "call");
+    return item;
+  });
+  const header: DeclHeader = tag(mkAst<DeclHeader>({ $type: "DeclHeader", items }), origin);
+  items.forEach((it, i) => {
+    setContainer(it, header, "items", i);
+  });
+  (node as { header?: DeclHeader }).header = header;
+  setContainer(header, node, "header");
+}
+
 /** `aggregate <name> [is <caps…>] { <members> }`.  The `is` entries are
  *  applied by the expander like hand-written ones (a context-target macro's
  *  aggregate is expanded after it is spliced). */
 export function aggregate(
   name: string,
   members: AggregateMember[],
-  opts: { is?: readonly string[]; crossTenant?: boolean } = {},
+  opts: { is?: readonly string[] } = {},
 ): Aggregate & ContextMember {
   const origin = currentOrigin();
   const node: Aggregate = tag(
@@ -1829,34 +1858,12 @@ export function aggregate(
       name,
       members,
       isAbstract: false,
-      crossTenant: opts.crossTenant ?? false,
+      crossTenant: false,
       audited: false,
     }),
     origin,
   );
-  if (opts.is && opts.is.length > 0) {
-    const origin2 = origin;
-    const items = opts.is.map((name, i) => {
-      const call = macroCall(name);
-      const item: HeaderItem = tag(
-        mkAst<HeaderItem>({
-          $type: "HeaderItem",
-          word: i === 0 ? "is" : undefined,
-          legacyWith: false,
-          call,
-        }),
-        origin2,
-      );
-      setContainer(call, item, "call");
-      return item;
-    });
-    const header: DeclHeader = tag(mkAst<DeclHeader>({ $type: "DeclHeader", items }), origin);
-    items.forEach((it, i) => {
-      setContainer(it, header, "items", i);
-    });
-    (node as { header?: DeclHeader }).header = header;
-    setContainer(header, node, "header");
-  }
+  if (opts.is && opts.is.length > 0) attachIsHeader(node, opts.is, origin);
   members.forEach((m, i) => {
     setContainer(m, node, "members", i);
   });
@@ -1999,7 +2006,7 @@ export function policyBlock(
 export function eventDecl(
   name: string,
   fields: Property[],
-  opts: { crossTenant?: boolean } = {},
+  opts: { is?: readonly string[] } = {},
 ): EventDecl & ContextMember {
   const origin = currentOrigin();
   const node: EventDecl = tag(
@@ -2007,11 +2014,12 @@ export function eventDecl(
       $type: "EventDecl",
       published: false,
       name,
-      crossTenant: opts.crossTenant ?? false,
+      crossTenant: false,
       fields,
     }),
     origin,
   );
+  if (opts.is && opts.is.length > 0) attachIsHeader(node, opts.is, origin);
   fields.forEach((f, i) => {
     setContainer(f, node, "fields", i);
   });

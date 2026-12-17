@@ -21,12 +21,12 @@ system S {
           emit OrgNamed { by: currentUser.id }
         }
       }
-      event OrgNamed { by: string }
-      aggregate Kick crossTenant {
+      event OrgNamed is tenantOwned { by: string }
+      aggregate Kick {
         org: Org id
         create(org: Org id) { org := org  emit Kicked { org: org } }
       }
-      event Kicked crossTenant { org: Org id }
+      event Kicked { org: Org id }
       aggregate Plain is tenantOwned {
         label: string
         create(label: string) { label := label }
@@ -35,7 +35,7 @@ system S {
         label: string
         create(label: string) { label := label  emit Stamped { by: currentUser.id } }
       }
-      event Stamped { by: string }
+      event Stamped is tenantOwned { by: string }
       workflow Founding {
         org: Org id
         create(e: Kicked) by e.org {

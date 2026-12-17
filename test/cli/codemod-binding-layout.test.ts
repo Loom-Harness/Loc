@@ -59,7 +59,7 @@ system S {
     const before = `
 system S {
   subdomain M { context C {
-    abstract aggregate Asset crossTenant inheritanceUsing: ownTable { label: string }
+    abstract aggregate Asset inheritanceUsing: ownTable { label: string }
     aggregate Machine extends Asset inheritanceUsing: ownTable with crudish { serial: string }
   } }
   storage pg { type: postgres }
@@ -71,7 +71,7 @@ system S {
 }`;
     const { out, notes } = transformSource(before);
     expect(notes).toEqual([]);
-    expect(out).toContain("abstract aggregate Asset crossTenant {");
+    expect(out).toContain("abstract aggregate Asset {");
     expect(out).toContain("aggregate Machine extends Asset with crudish {");
     expect(out).toContain("inheritanceUsing: { Asset: ownTable, Machine: ownTable }");
     const after = await layoutOf(out);

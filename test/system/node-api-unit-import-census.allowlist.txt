@@ -594,6 +594,13 @@ money-test-literals.ddd d/billing-api/routes.ts repository billing/line.reposito
 multi-backend-store.ddd d/orders-api/order.routes.ts repository orders/order.repository
 multi-backend-store.ddd d/orders-api/routes.ts host-schema host/schema
 multi-backend-store.ddd d/orders-api/routes.ts repository orders/order.repository
+multitenancy.ddd d/core-api/invoice.routes.ts repository billing/invoice.repository
+multitenancy.ddd d/core-api/org.routes.ts repository directory/org.repository
+multitenancy.ddd d/core-api/plan.routes.ts repository catalog/plan.repository
+multitenancy.ddd d/core-api/routes.ts host-schema host/schema
+multitenancy.ddd d/core-api/routes.ts repository billing/invoice.repository
+multitenancy.ddd d/core-api/routes.ts repository catalog/plan.repository
+multitenancy.ddd d/core-api/routes.ts repository directory/org.repository
 nested-valueobject.ddd d/directory-api/person.routes.ts repository directory/person.repository
 nested-valueobject.ddd d/directory-api/routes.ts host-schema host/schema
 nested-valueobject.ddd d/directory-api/routes.ts repository directory/person.repository

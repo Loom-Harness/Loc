@@ -304,31 +304,33 @@ export function hasTenantRegistry(agg: Pick<AggregateIR, "capabilities">): boole
 
 /** Classify an aggregate's tenancy stance under its system.
  *
- *  Precedence: the registry role wins (the `of`-target is self-keyed —
- *  neither marker fits it; a *marked* registry is a dedicated diagnostic,
- *  `loom.tenancy-registry-marked`), then `tenantOwned`, then `crossTenant`.
- *  An aggregate carrying BOTH markers classifies as `tenantOwned` here —
- *  the contradiction itself is `loom.tenancy-conflicting-stance`, checked
- *  from the raw flags, not a stance. */
+ *  Under `tenancy by`, the registry is its own stance (each row is an org),
+ *  an aggregate carrying `tenantOwned` (written, or applied by its context's
+ *  `has multitenancy`) is tenant data, and every other aggregate is shared
+ *  data, the `crossTenant` stance: every org reads it.  Without tenancy every
+ *  aggregate is `unscoped`. */
 export function classifyTenantStance(
-  agg: Pick<AggregateIR, "name" | "crossTenant" | "capabilities">,
+  agg: Pick<AggregateIR, "name" | "capabilities">,
   sys: Pick<SystemIR, "tenancy">,
 ): TenantStance {
-  if (sys.tenancy && agg.name === sys.tenancy.registryName) return "registry";
+  if (!sys.tenancy) return hasTenantOwned(agg) ? "tenantOwned" : "unscoped";
+  if (agg.name === sys.tenancy.registryName) return "registry";
   if (hasTenantOwned(agg)) return "tenantOwned";
-  if (agg.crossTenant) return "crossTenant";
-  return "unscoped";
+  return "crossTenant";
 }
 
 /** `"org"` — the event carries an org on its envelope, its delivery rows and
  *  its fold rows; `"none"` — it carries none and is shared by every org. */
 export type EventOrg = "org" | "none";
 
-/** The org stance of `event` under `sys`. */
+/** The org stance of `event` under `sys`: under `tenancy by` an event
+ *  carrying `tenantOwned` (written `event X is tenantOwned`, or applied by its
+ *  context's `has multitenancy`) carries the org of the row it is raised on,
+ *  else the raiser's; every other event is shared. */
 export function eventOrg(
   sys: Pick<SystemIR, "tenancy"> | undefined,
-  event: Pick<EventIR, "crossTenant">,
+  event: Pick<EventIR, "capabilities">,
 ): EventOrg {
   if (!sys?.tenancy) return "none";
-  return event.crossTenant ? "none" : "org";
+  return (event.capabilities ?? []).includes(TENANT_OWNED_CAPABILITY) ? "org" : "none";
 }

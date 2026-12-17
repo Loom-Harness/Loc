@@ -565,7 +565,7 @@ the host (`src/macros/expander.ts`); at lowering time
 
 A base's capabilities apply to every subtype (D-INHERITED-CAPABILITIES): the
 concrete inherits the base's filters (ancestors' first, then its own), stamps,
-save-time preconditions, capability tags and `crossTenant` stance, so `ignoring <baseCap>` is valid on a
+save-time preconditions, capability tags (`tenantOwned` included), so `ignoring <baseCap>` is valid on a
 subtype read. A subtype repeating a capability its base applies gets that
 filter once. See [`inheritance.md`](inheritance.md#capabilities-and-inheritance--a-bases-capabilities-apply-to-every-subtype).
 

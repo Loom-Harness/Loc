@@ -58,7 +58,7 @@ system S {
     context A has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Invoice is tenantOwned has crudish { number: string }
-      aggregate Region crossTenant has crudish { name: string }
+      aggregate Region has crudish { name: string }
     }
     context B has scaffoldHandlers {
       aggregate Claim is tenantOwned has crudish { invoice: A.Invoice id  region: A.Region id }

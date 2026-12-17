@@ -16,5 +16,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.removed-string-role": "17-auth.md#roles--the-role-catalogue",
   "loom.removed-string-permission": "17-auth.md#roles--the-role-catalogue",
   "loom.removed-with-header": "11-capabilities-filters-stamps.md#declaration-header",
+  "loom.removed-cross-tenant": "../tenancy.md#an-events-org-and-shared-data",
   "loom.removed-implements": "11-capabilities-filters-stamps.md#declaration-header",
 };

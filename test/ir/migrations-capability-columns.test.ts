@@ -103,7 +103,7 @@ describe("a capability added to a populated table", () => {
 
   it("tenantOwned: still refused — Loom cannot know which tenant owns an existing row", async () => {
     const e = await refusal(
-      src("crossTenant has crudish", { tenancy: true }),
+      src("has crudish", { tenancy: true }),
       src("is tenantOwned, has crudish", { tenancy: true }),
     );
     expect(e.code).toBe("loom.migration-destructive");

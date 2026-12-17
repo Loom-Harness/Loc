@@ -273,8 +273,8 @@ export function composeSource(c: SourceCase): string {
   L.push("    context Main has scaffoldHandlers {");
   if (shape === "eventLog") {
     L.push(
-      "      event Opened { thing: Thing id, label: string }",
-      "      event Bumped { thing: Thing id, by: int }",
+      "      event Opened is tenantOwned { thing: Thing id, label: string }",
+      "      event Bumped is tenantOwned { thing: Thing id, by: int }",
     );
   }
   L.push(...baseAggregate(inh));

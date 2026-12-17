@@ -31,13 +31,13 @@ system TenantWith {
         invoice: string
         note: string
       }
-      aggregate Plan crossTenant has crudish {
+      aggregate Plan has crudish {
         code: string
         operation reprice() {
           emit PlanRepriced { plan: this.id }
         }
       }
-      event PlanRepriced crossTenant { plan: Plan id }
+      event PlanRepriced { plan: Plan id }
 
       criterion Owing of Invoice = this.amountDue > 0
 

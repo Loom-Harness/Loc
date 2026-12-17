@@ -104,7 +104,7 @@ describe("policy levels — target validation (fail closed)", () => {
   it("non-tenantOwned target → loom.policy-target-not-tenant-owned", async () => {
     const diags = await policyDiags(
       shop({
-        extra: "aggregate Plan crossTenant { tier: string }",
+        extra: "aggregate Plan { tier: string }",
         policy: "allow write local on Plan",
       }),
     );

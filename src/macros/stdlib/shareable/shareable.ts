@@ -238,8 +238,12 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
 
   return [
     aggregate(n.share, shareMembers, { is: ["tenantOwned"] }),
-    eventDecl(n.shared, [field("share", idRef(n.share)), field(n.field, idRef(aggName))]),
-    eventDecl(n.unshared, [field("share", idRef(n.share)), field(n.field, idRef(aggName))]),
+    eventDecl(n.shared, [field("share", idRef(n.share)), field(n.field, idRef(aggName))], {
+      is: ["tenantOwned"],
+    }),
+    eventDecl(n.unshared, [field("share", idRef(n.share)), field(n.field, idRef(aggName))], {
+      is: ["tenantOwned"],
+    }),
     granteeIsMe,
     sharedWithMe,
     rules,

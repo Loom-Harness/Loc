@@ -303,7 +303,6 @@
   "test/system/diagnostic-firing-census.test.ts#153acfd57e :: ir-differs": 1,
   "test/system/diagnostic-firing-census.test.ts#153acfd57e :: nobody-knows": 1,
   "test/system/diagnostic-firing-census.test.ts#153acfd57e :: unknown{unresolved-name}": 1,
-  "test/system/diagnostic-firing-census.test.ts#2f52e7ad4b :: ir-differs": 2,
   "test/system/diagnostic-firing-census.test.ts#4aa4f07f3b :: nobody-knows": 5,
   "test/system/diagnostic-firing-census.test.ts#4aa4f07f3b :: unknown{no-rule}": 5,
   "test/system/diagnostic-firing-census.test.ts#6a6d5aa68a :: ir-differs": 2,

@@ -26,7 +26,7 @@ system TenantOwned {
           return this.amountDue
         }
       }
-      aggregate Plan crossTenant has crudish {
+      aggregate Plan has crudish {
         code: string
         monthlyPrice: int
       }

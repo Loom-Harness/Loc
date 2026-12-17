@@ -3,6 +3,7 @@
 
 import { registerMacro } from "../registry.js";
 import crudish from "./crudish.macro.js";
+import multitenancy from "./multitenancy.macro.js";
 import scaffold from "./scaffold/scaffold.macro.js";
 import scaffoldAggregate from "./scaffold/scaffoldAggregate.macro.js";
 import scaffoldApi from "./scaffold/scaffoldApi.macro.js";
@@ -49,6 +50,8 @@ export function loadStdlibMacros(): void {
   registerMacro(softDeleteByDefault);
   // Other capabilities
   registerMacro(crudish);
+  // Tenancy: `has multitenancy` applies `tenantOwned` to a context.
+  registerMacro(multitenancy);
   // Scaffold family: leaves + composers + top-level dispatcher.
   // Composability all the way: scaffold → scaffoldSubdomain →
   // scaffoldContext → scaffoldAggregate / Workflow.

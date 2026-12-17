@@ -18,7 +18,7 @@ system R {
     context Main has scaffoldHandlers {
       aggregate Org has crudish { name: string }
       aggregate Invoice is tenantOwned has crudish { number: string }
-      aggregate Plan crossTenant has crudish { code: string }
+      aggregate Plan has crudish { code: string }
       aggregate Payment is tenantOwned has crudish {
         invoice: Invoice id
         backup: Invoice id?

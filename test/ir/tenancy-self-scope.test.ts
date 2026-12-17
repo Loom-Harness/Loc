@@ -37,7 +37,7 @@ const TENANCY_SRC = `
     subdomain Billing {
       context Invoicing has scaffoldHandlers {
         aggregate Invoice is tenantOwned { number: string }
-        aggregate Plan crossTenant { code: string }
+        aggregate Plan { code: string }
       }
       context Accounts has scaffoldHandlers {
         aggregate Organization { name: string }

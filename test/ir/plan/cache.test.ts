@@ -21,7 +21,7 @@ system C {
   subdomain Core {
     context Main {
       aggregate Org has crudish { name: string }
-      aggregate Plan crossTenant has crudish { code: string }
+      aggregate Plan has crudish { code: string }
       aggregate Note is tenantOwned, auditable has crudish {
         body: string
         secret: string mask unless currentUser.role == manager

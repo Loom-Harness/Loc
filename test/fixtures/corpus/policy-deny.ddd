@@ -67,7 +67,7 @@ system PolicyDeny {
       // Deny is not restricted to tenant-owned aggregates, and this standalone
       // shape is the one most likely to leave a now-unused principal parameter
       // or import behind under `--warnings-as-errors`.
-      aggregate Note crossTenant has crudish {
+      aggregate Note has crudish {
         // DELIBERATELY named `text` — do not "tidy" this to `body`.  The Python
         // schema emitter narrowed its imports with a `\btext\b` scan over the
         // emitted module, and `text` is the one lowercase SQLAlchemy helper in

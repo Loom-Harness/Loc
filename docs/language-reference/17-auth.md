@@ -56,7 +56,7 @@ system Helpdesk {
         }
       }
       aggregate Secret is tenantOwned has crudish { code: string }
-      aggregate Plan crossTenant has crudish { name: string }
+      aggregate Plan has crudish { name: string }
       aggregate Organization is tenantRegistry has crudish { name: string }
 
       criterion TicketsMine of Ticket = assignee == currentUser.id
@@ -699,7 +699,7 @@ if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(I
 
 `is tenantOwned has tenantMembership(profileReaders: P)` on aggregate H makes H one person's membership of one tenant: the same user holds a row in each tenant they belong to, and erasing the user fans out across them. `tenantMembership` is a marker macro; its names carry H, and every member is an ordinary declaration (an authored one of the same name wins, `unfold` ejects the lot).
 
-Into H: `user`, `role`, `name`, `email` (the last two `sensitive(pii)` and `mask unless P()`), `status: HStatus managed = active` (only `leave` and `erase` move it), a `create`, `operation leave()` (the member's own act) and `operation erase()` (blanks `name` and `email`, status `erased`). Beside H: `enum HStatus { active left erased }`, `aggregate HErasure crossTenant` (the data subject's request; its `create` emits `HUserErased`), `event HUserErased crossTenant`, a repository over H, `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and runs `erase()` on each inside `as tenant m { … }`. H also carries `derived org: string = tenantId` (the row's tenant on the wire), and the context gets `queryHandler ListMy<Hs>(): H[]` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` for an org switcher — which the author mounts with `route GET "/…" -> Ctx.ListMy<Hs>` on an `api`; on node a signed-in caller with no membership in the operating org still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless a `crossTenant` rung or row rule on the registry admitted their switch into that org, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
+Into H: `user`, `role`, `name`, `email` (the last two `sensitive(pii)` and `mask unless P()`), `status: HStatus managed = active` (only `leave` and `erase` move it), a `create`, `operation leave()` (the member's own act) and `operation erase()` (blanks `name` and `email`, status `erased`). Beside H: `enum HStatus { active left erased }`, `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`), `event HUserErased` (shared: it carries no org), a repository over H, `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and runs `erase()` on each inside `as tenant m { … }`. H also carries `derived org: string = tenantId` (the row's tenant on the wire), and the context gets `queryHandler ListMy<Hs>(): H[]` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` for an org switcher — which the author mounts with `route GET "/…" -> Ctx.ListMy<Hs>` on an `api`; on node a signed-in caller with no membership in the operating org still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless a `crossTenant` rung or row rule on the registry admitted their switch into that org, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
 
 An active membership also admits the operating-org switch: a caller whose `x-org-context` names an org in which they hold an active row of H operates in that org, whatever their home org ([`tenancy.md`](../tenancy.md)).
 
@@ -927,18 +927,24 @@ Two diagnostics follow from the rule:
 
 ## Tenancy — `tenancy by user.<claim> of <Registry>`
 
-Multi-tenancy is the auth layer's data-partitioning half and shares its principal. One system-level line names the claim and the registry; each aggregate then declares an explicit stance:
+Multi-tenancy is the auth layer's data-partitioning half and shares its principal. One system-level line names the claim and the registry; a context that `has multitenancy` holds tenant data, and every other aggregate is shared data:
 
 ```ddd
 tenancy by user.tenantId of Organization
-aggregate Ticket is tenantOwned { … }        // stamped + filtered by the claim
-aggregate Plan crossTenant { … }               // shared reference data, opts out (header-region marker)
-aggregate Organization is tenantRegistry { }   // the flat tenant registry
+context Support has multitenancy {
+  aggregate Ticket { … }                       // tenant data: stamped + filtered by the claim
+}
+context Catalog {
+  aggregate Plan { … }                         // shared reference data: no marker
+}
+context Accounts {
+  aggregate Organization is tenantRegistry { } // the flat tenant registry
+}
 ```
 
-`is tenantOwned` splices `tenantId: string internal`, an `onCreate` stamp `tenantId := currentUser.tenantId`, and the filter `this.tenantId == currentUser.tenantId` — `tenantId` is the only column tenancy adds to a row. `is tenantRegistry` marks the flat registry and adds no field, so a registry row is visible to its own org only. `crossTenant` rides the aggregate **header region** (`aggregate Plan crossTenant { … }`), not a prefix.
+`is tenantOwned` splices `tenantId: string internal`, an `onCreate` stamp `tenantId := currentUser.tenantId`, and the filter `this.tenantId == currentUser.tenantId` — `tenantId` is the only column tenancy adds to a row. `is tenantRegistry` marks the flat registry and adds no field, so a registry row is visible to its own org only. `has multitenancy` applies `is tenantOwned` to every aggregate and event of its context; one aggregate or event of another context may be written `is tenantOwned` by hand. An aggregate without `tenantOwned` is shared data, read by every org, with no marker (a header takes no shared-data word: `loom.removed-cross-tenant`); a subtype inherits its abstract base's `tenantOwned`.
 
-Every persisted aggregate under a `tenancy by` system must take a stance (`loom.tenancy-stance-unmarked`; a subtype inherits its abstract base's stance). The other gates: `loom.tenancy-duplicate`, `loom.tenancy-conflicting-stance`, `loom.tenancy-inherited-stance-conflict`, `loom.tenancy-claim-type-mismatch`, `loom.tenant-owned-claim-type`, `loom.tenant-owned-without-tenancy`, `loom.cross-tenant-without-tenancy` (warning), `loom.tenant-registry-without-tenancy`, `loom.tenancy-registry-duplicate`, `loom.tenancy-registry-not-target`, `loom.tenancy-registry-marked`, and `loom.unique-ignoring-invalid` (`unique (…) ignoring tenantOwned` on an aggregate that is not tenant-owned). A `unique (…)` on a tenant-owned aggregate is unique inside each org; `ignoring tenantOwned` keeps it global ([`tenancy.md`](../tenancy.md#unique-keys-are-per-org)). A seed row on a tenant-owned aggregate must use `seed <dataset> raw { … }`, because the domain create path stamps from a principal a first-boot seeder does not have (`loom.seed-tenant-owned-needs-raw`).
+The gates: `loom.tenancy-duplicate`, `loom.tenancy-claim-type-mismatch`, `loom.tenant-owned-claim-type`, `loom.tenant-owned-without-tenancy`, `loom.tenant-registry-without-tenancy`, `loom.tenancy-registry-duplicate`, `loom.tenancy-registry-not-target`, `loom.tenancy-registry-marked` (the registry carries `tenantOwned`, e.g. from a `has multitenancy` context — move it to a context of its own), and `loom.unique-ignoring-invalid` (`unique (…) ignoring tenantOwned` on an aggregate that is not tenant-owned). A `unique (…)` on a tenant-owned aggregate is unique inside each org; `ignoring tenantOwned` keeps it global ([`tenancy.md`](../tenancy.md#unique-keys-are-per-org)). A seed row on a tenant-owned aggregate must use `seed <dataset> raw { … }`, because the domain create path stamps from a principal a first-boot seeder does not have (`loom.seed-tenant-owned-needs-raw`).
 
 Declaration syntax also appears in [Systems & deployables](02-systems-and-topology.md#tenancy-by-userclaim-of-registry); the full design — registry bootstrap, per-backend filters, the flat registry — is [`../tenancy.md`](../tenancy.md).
 
@@ -978,7 +984,7 @@ await runInOrg(cmd.org, { site: "Billing:1877" }, async (currentUser) => {
 });
 ```
 
-Every entry writes one structured `org-override` log line (provider, value, site, `causedBy`, and whether the frame had an org before). A block that replaces an org the frame already has also warns (`loom.with-org-override`); a block in a tenant-less body (a timer tick or a reaction to a `crossTenant` event) enters an org from a frame that has none, so it is audited and not warned. `as tenant` blocks in a tenant-less body stay valid until the `with` form replaces them.
+Every entry writes one structured `org-override` log line (provider, value, site, `causedBy`, and whether the frame had an org before). A block that replaces an org the frame already has also warns (`loom.with-org-override`); a block in a tenant-less body (a timer tick or a reaction to a shared event) enters an org from a frame that has none, so it is audited and not warned. `as tenant` blocks in a tenant-less body stay valid until the `with` form replaces them.
 
 | Situation | Diagnostic |
 | --- | --- |
@@ -991,10 +997,10 @@ Every entry writes one structured `org-override` log line (provider, value, site
 
 ### Tenant-less bodies
 
-An event is a tenant event: it carries the tenant of the row it is raised on, else the raiser's. `event X crossTenant { … }` declares one that carries no tenant. A reaction to a timer tick or to a `crossTenant` event is a **tenant-less body**: it runs as the system principal with no tenant, so it does tenant work — create a tenant-owned row, raise a tenant event, send — only inside a tenant scope block. Inside `as tenant o { … }` the body runs as the system principal of row `o`'s tenant: a registry row is its own tenant, a tenant-owned row (read under `ignoring tenantOwned`) carries its `tenantId`. What the block creates or changes is saved at its end, inside that tenant.
+An event that carries `tenantOwned` — written `event X is tenantOwned { … }`, or applied by its context's `has multitenancy` — is a tenant event: it carries the tenant of the row it is raised on, else the raiser's. Every other event is shared (org-less) and carries no tenant. A reaction to a timer tick or to a shared event is a **tenant-less body**: it runs as the system principal with no tenant, so it does tenant work — create a tenant-owned row, raise a tenant event, send — only inside a tenant scope block. Inside `as tenant o { … }` the body runs as the system principal of row `o`'s tenant: a registry row is its own tenant, a tenant-owned row (read under `ignoring tenantOwned`) carries its `tenantId`. What the block creates or changes is saved at its end, inside that tenant.
 
 ```ddd
-event NightTick crossTenant { run: NightRun id  at: datetime }
+event NightTick { run: NightRun id  at: datetime }   // shared: carries no org
 workflow nightly {
   run: NightRun id
   create(t: NightTick) by t.run {
@@ -1006,16 +1012,16 @@ workflow nightly {
 }
 ```
 
-A `crossTenant` event is raised only by its timer, an operation of a `crossTenant` aggregate, or a reaction to another `crossTenant` event; no ui listens to one.
+A shared event is raised only by its timer, an operation of a shared aggregate, or a reaction to another shared event; no ui listens to one.
 
 | Situation | Diagnostic |
 | --- | --- |
-| A tenant-less body creates a tenant-owned row, raises a tenant event or sends outside `as tenant` (`#create` / `#emit` / `#send`), or — reacting to a `crossTenant` event — reads a tenant-owned aggregate without `ignoring tenantOwned` (`#read`) | `loom.tenantless-tenant-work` |
+| A tenant-less body creates a tenant-owned row, raises a tenant event or sends outside `as tenant` (`#create` / `#emit` / `#send`), or — reacting to a shared event — reads a tenant-owned aggregate without `ignoring tenantOwned` (`#read`) | `loom.tenantless-tenant-work` |
 | `as tenant` in a body that has a tenant | `loom.tenant-scope-outside-tenantless` |
 | `as tenant o` where `o` is neither a registry row nor a tenant-owned row | `loom.tenant-scope-row` |
 | `as tenant` with no `tenancy by` | `loom.tenant-scope-without-tenancy` |
-| A `crossTenant` event raised from a tenant's request or reaction | `loom.cross-tenant-event-raised` |
-| A ui listening to a `crossTenant` event | `loom.cross-tenant-event-ui` |
+| A shared (org-less) event raised from a tenant's request or reaction | `loom.cross-tenant-event-raised` |
+| A ui listening to a shared (org-less) event | `loom.cross-tenant-event-ui` |
 | `as tenant` on a frozen backend | `loom.target-frozen-unsupported` |
 
 ## `sensitive(...)` — field tagging
@@ -1075,6 +1081,6 @@ string("Ticket(" <> "id: " <> to_string(record.id) <> ", " <> "subject: " <> "'"
 | Ungated client-reachable surface under `denyByDefault` / ungated `audited` history | `loom.default-deny-ungated` / `loom.audit-history-ungated` |
 | A gate or a principal stamp on a deployable without auth | `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth` |
 | A page reads `currentUser` on a deployable with no session binding | `loom.current-user-needs-auth-ui` |
-| Tenancy stance / registry / claim-type problems | `loom.tenancy-*`, `loom.tenant-owned-*`, `loom.tenant-registry-without-tenancy`, `loom.cross-tenant-without-tenancy`, `loom.unique-ignoring-invalid` |
+| Tenancy registry / claim-type problems | `loom.tenancy-*`, `loom.tenant-owned-*`, `loom.tenant-registry-without-tenancy`, `loom.removed-cross-tenant`, `loom.unique-ignoring-invalid` |
 
 See [`../auth.md`](../auth.md) for the per-backend file layouts, the OIDC handshake route table, PKCE + refresh rotation, the bypass list, and the `auth: ui` frontend gate; [`../tenancy.md`](../tenancy.md) for the full multi-tenancy design.

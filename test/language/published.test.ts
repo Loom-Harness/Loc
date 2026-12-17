@@ -139,7 +139,7 @@ system S {
     published valueObject Line { qty: int }
     published command PlaceOrder { qty: int }
     published payload Either = Line or PlaceOrder
-    published event OrderPlaced crossTenant { qty: int }
+    published event OrderPlaced { qty: int }
     event Internal { qty: int }
   }
 }`);
@@ -150,7 +150,7 @@ system S {
       "published valueObject Line",
       "published command PlaceOrder",
       "published payload Either = Line or PlaceOrder",
-      "published event OrderPlaced crossTenant",
+      "published event OrderPlaced",
     ]) {
       expect(printed).toContain(line);
     }

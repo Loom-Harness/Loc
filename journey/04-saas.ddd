@@ -36,8 +36,8 @@ system Todo {
       enum Status { Open, InProgress, Done }
       enum Priority { Low, Normal, High, Urgent }
 
-      event TaskCompleted   { task: Task id, at: datetime }
-      event ProjectArchived { project: Project id, at: datetime }
+      event TaskCompleted is tenantOwned   { task: Task id, at: datetime }
+      event ProjectArchived is tenantOwned { project: Project id, at: datetime }
 
       // The tenant registry — self-keyed, no tenant marker.
       aggregate Organization has crudish {

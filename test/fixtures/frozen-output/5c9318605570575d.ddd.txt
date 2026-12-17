@@ -14,7 +14,7 @@ system TenantOwned {
     context Billing has scaffoldHandlers {
       payload Settled { note: string }
       payload Deferred { reason: string }
-      aggregate Invoice crossTenant has crudish {
+      aggregate Invoice has crudish {
         number: string
         amountDue: int
         // Returning operations load the row through the tenant scope like
@@ -26,7 +26,7 @@ system TenantOwned {
           return this.amountDue
         }
       }
-      aggregate Plan crossTenant has crudish {
+      aggregate Plan has crudish {
         code: string
         monthlyPrice: int
       }
@@ -36,7 +36,7 @@ system TenantOwned {
       // scope.  `Invoice` is tenant-owned, so only an invoice of the caller's
       // operating tenant is admitted; `Plan` is `crossTenant`, so any plan is.
       // A foreign tenant's invoice answers exactly like a missing one.
-      aggregate Payment crossTenant has crudish {
+      aggregate Payment has crudish {
         invoice: Invoice id
         plan: Plan id?
         amount: int

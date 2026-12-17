@@ -32,17 +32,17 @@ export const messages = {
   "loom.tenantless-tenant-work#emit": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and raises the tenant event ` +
     `'${p.what}' outside a tenant scope, where it would carry no tenant.  Raise it inside ` +
-    `\`as tenant o { … }\`, or declare it \`event ${p.what} crossTenant\`.`,
+    `\`as tenant o { … }\`, or make it a shared event (drop its \`is tenantOwned\`).`,
   "loom.tenantless-tenant-work#send": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and sends '${p.what}' outside ` +
     `a tenant scope.  Send it inside \`as tenant o { … }\`.`,
   "loom.tenantless-tenant-work#read": (p: { reactor: unknown; event: unknown; what: unknown }) =>
-    `${p.reactor} reacts to the \`crossTenant\` event '${p.event}' and reads '${p.what}' outside a ` +
+    `${p.reactor} reacts to the shared event '${p.event}' and reads '${p.what}' outside a ` +
     `tenant scope: with no tenant the read matches nothing.  Read it under \`ignoring tenantOwned\` ` +
     `(every tenant's rows), or inside \`as tenant o { … }\`.`,
   "loom.tenant-scope-outside-tenantless": (p: { body: unknown }) =>
     `\`as tenant\` in ${p.body}: the body already runs in its caller's tenant.  A tenant scope ` +
-    `belongs to a tenant-less body — a reaction to a timer tick or a \`crossTenant\` event.`,
+    `belongs to a tenant-less body — a reaction to a timer tick or a shared event.`,
   "loom.with-provider#current-user": (_p: Record<string, never>) =>
     "`with currentUser = …` is not available yet: the service-principal form (`user X`) it takes " +
     "has no declaration.  Use `with organizationContext.org = <org id> { … }`.",
@@ -68,11 +68,11 @@ export const messages = {
     `\`as tenant\` in system '${p.system}', which declares no \`tenancy by …\`: there is no tenant ` +
     `to run as.`,
   "loom.cross-tenant-event-raised": (p: { event: unknown; place: unknown }) =>
-    `'${p.place}' raises the \`crossTenant\` event '${p.event}'.  A cross-tenant event is raised ` +
-    `only by its timer, a \`crossTenant\` aggregate, or a reaction to another \`crossTenant\` event — ` +
-    `never from one tenant's request or reaction.`,
+    `'${p.place}' raises the shared event '${p.event}', which carries no org.  A shared event is ` +
+    `raised only by its timer, a shared aggregate, or a reaction to another shared event — never ` +
+    `from tenant data; mark it \`is tenantOwned\` to give it the raising row's org.`,
   "loom.cross-tenant-event-ui": (p: { ui: unknown; event: unknown }) =>
-    `ui '${p.ui}' listens to the \`crossTenant\` event '${p.event}'.  Tenants see only the ` +
+    `ui '${p.ui}' listens to the shared event '${p.event}', which carries no org.  Tenants see only the ` +
     `per-tenant events it fans out into; listen to one of those.`,
   "loom.share-create-ungated": (p: { source: unknown; aggregate: unknown; record: unknown }) =>
     `\`${p.source}\` grants write on '${p.aggregate}' through '${p.record}', so creating a ` +
@@ -96,7 +96,7 @@ export const messages = {
     `'${p.owner}.${p.field}' references the tenant-scoped aggregate '${p.target}' of context ` +
     `'${p.targetContext}', which has no table beside '${p.context}': the write cannot check that the ` +
     `referenced row belongs to the caller's tenant, so any id is stored as given.  Move the ` +
-    `reference into '${p.targetContext}' beside '${p.target}', or reference \`crossTenant\` or ` +
+    `reference into '${p.targetContext}' beside '${p.target}', or reference shared or ` +
     `registry data instead, or declare the field \`unchecked\` (\`${p.field}: ${p.target} id unchecked\`) to store ` +
     `the id as given.  (An error under \`enforcement: denyByDefault\`; a warning under ` +
     `\`enforcement: opt\`.)`,
@@ -250,7 +250,7 @@ export const messages = {
     `'enforcement: opt' checks nothing and 'requires true' satisfies ` +
     `'enforcement: denyByDefault' while still leaking.`,
   // A tenant-scoped fold row is keyed and read by the event's tenant; a
-  // `crossTenant` producer's event carries none, so one fold cannot mix them.
+  // shared event carries none, so one fold cannot mix them.
   // A query-time projection reads its `from <Projection>` source through the
   // raw-table query path, which carries no fold read scope.
   "loom.tenancy-projection-over-scoped-fold": (p: {
@@ -269,11 +269,11 @@ export const messages = {
     crossTenant: unknown;
     scoped: unknown;
   }) =>
-    `Projection '${p.ctxName}.${p.name}' folds the crossTenant event(s) ${p.crossTenant} ` +
+    `Projection '${p.ctxName}.${p.name}' folds the shared event(s) ${p.crossTenant} ` +
     `and the tenant event(s) ${p.scoped}. A folded projection under 'tenancy by' ` +
-    `keys and reads its rows by the event's tenant, and a crossTenant event carries no tenant, ` +
+    `keys and reads its rows by the event's tenant, and a shared event carries no tenant, ` +
     `so the two cannot share one read model. Split it into two projections: one over the ` +
-    `crossTenant events (exempt from tenant scoping) and one over the tenant events.`,
+    `shared events (exempt from tenant scoping) and one over the tenant events.`,
   // Org-less (shared) data is read by every org, so an id it holds into tenant
   // data would show one org's row to every other org.
   "loom.tenancy-orgless-ref": (p: {
@@ -282,10 +282,10 @@ export const messages = {
     field: unknown;
     target: unknown;
   }) =>
-    `The crossTenant ${p.kind} '${p.owner}' is shared by every org, but its field '${p.field}' ` +
+    `The shared ${p.kind} '${p.owner}' is read by every org, but its field '${p.field}' ` +
     `references the tenant-owned aggregate '${p.target}', so every org would see another org's ` +
     `'${p.target}' ids. Move the reference into tenant data (a \`tenantOwned\` aggregate or a ` +
-    `tenant event), or reference the registry or other crossTenant data instead.`,
+    `tenant event), or reference the registry or other shared data instead.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/tenancy-checks.ts
@@ -330,34 +330,14 @@ export const messages = {
     `'${p.claimType}' but 'tenantOwned' provides 'tenantId: string' — the ` +
     `stamp/filter comparison mis-compiles typed backends.  Declare the claim as ` +
     `'${p.claimField}: string' (guid values round-trip as text).`,
-  "loom.tenancy-conflicting-stance": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is marked both 'crossTenant' and 'is tenantOwned'; ` +
-    `the stances are mutually exclusive — keep exactly one.`,
   "loom.tenant-owned-without-tenancy": (p: { name: unknown; sysName: unknown }) =>
     `aggregate '${p.name}' implements 'tenantOwned' but system '${p.sysName}' ` +
     `declares no 'tenancy by user.<claim> of <Registry>' line.  Add the tenancy ` +
     `declaration, or drop 'is tenantOwned'.`,
-  "loom.cross-tenant-without-tenancy": (p: { name: unknown; sysName: unknown }) =>
-    `aggregate '${p.name}' is marked 'crossTenant' but system '${p.sysName}' ` +
-    `declares no 'tenancy by' line — there is no tenant scoping to opt out of, ` +
-    `so the flag has no effect.`,
   "loom.tenancy-registry-marked": (p: { name: unknown; owned: unknown }) =>
     `aggregate '${p.name}' is the tenancy registry (named in ` +
     `'tenancy by ... of ${p.name}') and must not be marked ` +
     `${p.owned} — the registry is ` +
-    `self-keyed; drop the marker.`,
-  "loom.tenancy-stance-unmarked": (p: { name: unknown }) =>
-    `aggregate '${p.name}' declares no tenancy stance; add ` +
-    `\`is tenantOwned\` (tenant data) or \`crossTenant\` (shared data).`,
-  "loom.tenancy-inherited-stance-conflict": (p: {
-    name: unknown;
-    base: unknown;
-    own: unknown;
-    baseMarker: unknown;
-  }) =>
-    `aggregate '${p.name}' declares \`${p.own}\` but its abstract base '${p.base}' ` +
-    `declares \`${p.baseMarker}\` — a subtype cannot take the opposite tenancy stance ` +
-    `from its base. A base's stance and capabilities apply to every subtype, so ` +
-    `'${p.name}' would be both tenant data and shared data. Drop \`${p.own}\` from ` +
-    `'${p.name}', or move \`${p.baseMarker}\` off the base and onto the subtypes that want it.`,
+    `self-keyed: each row is an org, not tenant data.  Drop the marker, or, when a ` +
+    `\`has multitenancy\` context applies it, move the registry to a context of its own.`,
 } satisfies Record<string, MessageEntry>;

@@ -121,6 +121,13 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
+  multitenancy: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { subdomain D { context C has scaffoldHandlers, multitenancy(zzzNotAParam: 1) { aggregate T has crudish { name: string } } }  }`,
+      "zzzNotAParam",
+    ),
+  },
   softDeleteByDefault: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(

@@ -90,8 +90,13 @@ describe("tenancy by — SystemMember grammar", () => {
   });
 });
 
-describe("crossTenant — aggregate header flag grammar", () => {
-  it("parses on a plain aggregate header (`aggregate Plan crossTenant { … }`)", async () => {
+// `crossTenant` left the language: it still parses, so the refusal lands on
+// the word the author wrote (`loom.removed-cross-tenant`).
+describe("crossTenant — a removed stance word", () => {
+  const refused = (errors: string[]) =>
+    errors.length === 1 && errors[0]!.includes("`crossTenant` is not part of the language");
+
+  it("is refused on an aggregate header", async () => {
     const { model, errors } = await parseString(`
       system D {
         subdomain M { context C {
@@ -99,23 +104,19 @@ describe("crossTenant — aggregate header flag grammar", () => {
         }}
       }
     `);
-    expect(errors).toEqual([]);
-    const plan = aggByName(systemOf(model), "Plan");
-    expect(plan.crossTenant).toBe(true);
+    expect(refused(errors), errors.join("\n")).toBe(true);
+    expect(aggByName(systemOf(model), "Plan").crossTenant).toBe(true);
   });
 
-  it("parses crossTenant before a header (`crossTenant is …`)", async () => {
-    const { model, errors } = await parseString(`
+  it("is refused on an event", async () => {
+    const { errors } = await parseString(`
       system D {
         subdomain M { context C {
-          aggregate Invoice crossTenant is auditable { number: string }
+          event Repriced crossTenant { code: string }
         }}
       }
     `);
-    expect(errors).toEqual([]);
-    const invoice = aggByName(systemOf(model), "Invoice");
-    expect(invoice.crossTenant).toBe(true);
-    expect(invoice.header?.items[0]?.call.name).toBe("auditable");
+    expect(refused(errors), errors.join("\n")).toBe(true);
   });
 
   it("stays absent (falsy) on an unmarked aggregate", async () => {
@@ -132,14 +133,14 @@ describe("crossTenant — aggregate header flag grammar", () => {
 });
 
 describe("tenancy surface — structural printer roundtrip", () => {
-  it("prints `tenancy by …` and `crossTenant` back to re-parsing source", async () => {
+  it("prints `tenancy by …` back to re-parsing source", async () => {
     const source = `
       system Billder {
         user { id: guid  tenantId: string }
         tenancy by user.tenantId of Organization
         subdomain Billing {
           context Catalog {
-            aggregate Plan crossTenant { code: string }
+            aggregate Plan { code: string }
             aggregate Organization { name: string }
           }
         }
@@ -149,7 +150,6 @@ describe("tenancy surface — structural printer roundtrip", () => {
     expect(errors).toEqual([]);
     const printed = printStructural(systemOf(model));
     expect(printed).toContain("tenancy by user.tenantId of Organization");
-    expect(printed).toContain("aggregate Plan crossTenant {");
     // Roundtrip: the printed source re-parses to the same declared facts.
     const reparsed = await parseString(printed);
     expect(reparsed.errors).toEqual([]);
@@ -157,7 +157,6 @@ describe("tenancy surface — structural printer roundtrip", () => {
     const decl = sys.members.find(isTenancyDecl) as TenancyDecl;
     expect(decl.claim.ref?.name).toBe("tenantId");
     expect(decl.registry.ref?.name).toBe("Organization");
-    expect(aggByName(sys, "Plan").crossTenant).toBe(true);
   });
 });
 
