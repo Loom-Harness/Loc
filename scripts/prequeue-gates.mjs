@@ -132,7 +132,7 @@ export const QUEUE_GATES = [
   },
   {
     workflow: "behavioral-e2e.yml",
-    check: "behavioral",
+    check: "behavioral-passed",
     tier: "heavy",
     cmds: [
       {

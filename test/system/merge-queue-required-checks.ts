@@ -122,7 +122,12 @@ export const REQUIRED_CHECKS: readonly RequiredCheck[] = [
     queueRequired: true,
   },
   { workflow: "conformance-parity.yml", check: "parity", lane: "per-pr", queueRequired: true },
-  { workflow: "behavioral-e2e.yml", check: "behavioral", lane: "per-pr", queueRequired: true },
+  {
+    workflow: "behavioral-e2e.yml",
+    check: "behavioral-passed",
+    lane: "per-pr",
+    queueRequired: true,
+  },
 
   // Per-PR AND in the queue.  Its per-PR block is path-scoped, so the merge
   // group is the full-tree run that catches a migration break arriving through
