@@ -339,7 +339,7 @@
   "test/generator/svelte/svelte-extern-functions.test.ts#2455d494ad :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/generator/svelte/svelte-realtime.test.ts#2b5aa11a81 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/generator/target-reserved-member-names.test.ts#13dd5e08f5 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
-  "test/generator/typescript/create-body-principal.test.ts#2f35d1604a :: unknown{no-rule}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)", "issue": "#6425"},
+  "test/generator/typescript/create-body-principal.test.ts#83d1a1ed7f :: unknown{no-rule}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)", "issue": "#6425"},
   "test/generator/typescript/domain-service-find-criterion.test.ts#9bd1318aa9 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/generator/typescript/filter-bypass.test.ts#046a3f87c7 :: unknown{unresolved-name}": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/generator/typescript/filter-bypass.test.ts#11b067757f :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
