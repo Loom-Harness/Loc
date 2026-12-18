@@ -1483,6 +1483,7 @@ function tailBindType(stmt: WorkflowStmtIR): TypeIR | undefined {
     case "requires":
     case "resource-call":
     case "send":
+    case "with-user":
     case "with-org":
       return undefined;
     default: {

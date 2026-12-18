@@ -1393,3 +1393,8 @@ workflow-tx-continuation.ddd d/bank-api/routes.ts repository ledger/note.reposit
 workflow-vo-param-enum.ddd d/policies-api/quote.routes.ts repository policies/quote.repository
 workflow-vo-param-enum.ddd d/policies-api/routes.ts host-schema host/schema
 workflow-vo-param-enum.ddd d/policies-api/routes.ts repository policies/quote.repository
+service-principal.ddd d/shop-api/order.routes.ts repository sales/order.repository
+service-principal.ddd d/shop-api/org.routes.ts repository sales/org.repository
+service-principal.ddd d/shop-api/routes.ts host-schema host/schema
+service-principal.ddd d/shop-api/routes.ts repository sales/order.repository
+service-principal.ddd d/shop-api/routes.ts repository sales/org.repository

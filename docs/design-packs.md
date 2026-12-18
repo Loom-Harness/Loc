@@ -570,7 +570,7 @@ framework-shaped.  `primitive-anchor` has one:
   procedural packs (Feliz, Flutter) whose output is not HTML.
 
 The `app-shell`'s nav entries carry the same split for their LABELS, because a
-label authored in a `menu { … }` block is a translatable catalog string:
+label authored in a page's menu metadata is a translatable catalog string:
 
 - `labelText` — the label in text position, already escaped (i18n off) or bound
   as `{t(key, default)}` / `{{ t(…) }}` (i18n on).

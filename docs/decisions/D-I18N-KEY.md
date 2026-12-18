@@ -14,7 +14,7 @@
   `migration` steps, then an unambiguous inference), re-keying the translation
   instead of dropping it.
 - **Hand-written literals** in page, component and menu bodies are keyed by a
-  **content hash**: `<Ui>.page.<Page>.<role>.<hash>` (and `component` / `menu`
+  **content hash**: `<Ui>.page.<Page>.<role>.<hash>` (and `component` / `frame`
   forms), where `<hash>` is a 6-character FNV-1a base-36 hash of the source
   text (`src/util/content-hash.ts`). A reword re-keys: the old key goes
   stale and the new one starts untranslated. The slot `role` is part of the key

@@ -21,7 +21,6 @@ system MultiFileLanding {
   ui Site {
     page Landing {
       route: "/"
-      layout: none
       body: Stack {
         Hero {
           eyebrow: "Loom",
@@ -50,7 +49,6 @@ system MultiFileLanding {
 
     page Features {
       route: "/features"
-      layout: none
       body: Container {
         Stack {
           Heading { "Features", level: 1 },

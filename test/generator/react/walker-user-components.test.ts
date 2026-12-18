@@ -406,13 +406,12 @@ describe("user-defined components", () => {
     expect(hero).not.toMatch(/"top-level: \{title\}"/);
   });
 
-  it("a named layout's slot can invoke a top-level component", async () => {
-    // Layout slots are walked at App.tsx-emit time (via `walkSlot` in
-    // layouts-emitter), which previously didn't see workspace-wide
-    // components.  After the fix, a `layout LandingFrame { header:
-    // Logo {} }` resolves `Logo` to the top-level component, emits the
-    // matching `<Logo />` inside `LandingFrameLayout`, and threads the
-    // `import Logo from "./components/Logo"` into App.tsx.
+  it("a frame region can invoke a top-level component", async () => {
+    // Frame regions are walked at App.tsx-emit time (`walkSlot` in
+    // frames-emitter), so a `frame: Frame { banner: { start: Logo() } }` has to
+    // resolve `Logo` to the top-level component, emit the matching `<Logo />`
+    // inside the shell, and thread the `import Logo from "./components/Logo"`
+    // into App.tsx.
     const files = await buildAndGenerate(`
       component Logo() {
         body: Heading { "Loom", level: 3 }
@@ -420,21 +419,17 @@ describe("user-defined components", () => {
 
       system S {
         subdomain M { context C { } }
-        layout LandingFrame {
-          header { Logo() }
-          main
-        }
         ui WebApp {
+          frame: Frame { banner: { start: Logo() } }
           page Home {
             route: "/"
-            layout: LandingFrame
             body: Heading { "Hi", level: 1 }
           }
         }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
-          design: mantine
+          design: shadcn
           targets: api
           ui: WebApp
           port: 3001
@@ -445,19 +440,12 @@ describe("user-defined components", () => {
     expect(app).toBeDefined();
     // Logo imported from ./components in App.tsx.
     expect(app).toMatch(/import Logo from "\.\/components\/Logo";/);
-    // LandingFrameLayout wrapper renders <Logo /> in its header slot.
-    expect(app).toMatch(/function LandingFrameLayout\(\)/);
     expect(app).toMatch(/<Logo \/>/);
-    // a11y: the header slot is a <header> landmark and the Outlet lives in a
-    // <main id="main-content"> landmark (named layouts otherwise had no
-    // landmarks at all — the default AppShellLayout gets them from AppShell.*).
-    expect(app).toMatch(/<header><Logo \/><\/header>/);
-    expect(app).toMatch(/<main id="main-content">\s*<AppErrorBoundary>/);
     // The component file itself is emitted exactly once.
     expect(files.get("web/src/components/Logo.tsx")).toBeDefined();
   });
 
-  it("a named layout's footer slot is wrapped in a <footer> landmark", async () => {
+  it("a frame's footer region can invoke a top-level component", async () => {
     const files = await buildAndGenerate(`
       component SiteFooter() {
         body: Text { "© Loom" }
@@ -465,21 +453,17 @@ describe("user-defined components", () => {
 
       system S {
         subdomain M { context C { } }
-        layout LandingFrame {
-          main
-          footer { SiteFooter() }
-        }
         ui WebApp {
+          frame: Frame { footer: SiteFooter() }
           page Home {
             route: "/"
-            layout: LandingFrame
             body: Heading { "Hi", level: 1 }
           }
         }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none }
         deployable web {
           platform: web
-          design: mantine
+          design: shadcn
           targets: api
           ui: WebApp
           port: 3001
@@ -488,7 +472,6 @@ describe("user-defined components", () => {
     `);
     const app = files.get("web/src/App.tsx")!;
     expect(app).toBeDefined();
-    // The footer slot renders inside a <footer> (contentinfo) landmark.
-    expect(app).toMatch(/<footer><SiteFooter \/><\/footer>/);
+    expect(app).toMatch(/<SiteFooter \/>/);
   });
 });

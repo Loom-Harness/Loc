@@ -1,7 +1,7 @@
 # Page metamodel
 
 > The UI half of the language: `ui` blocks holding pages, components, stores,
-> areas, layouts and menus, with the CRUD baseline recovered as a `scaffold`
+> areas and frames, with the CRUD baseline recovered as a `scaffold`
 > macro that desugars into the same metamodel.
 >
 > **Status (audited 2026-09-03 against `main`).**  This began as the v0 RFC and
@@ -51,18 +51,17 @@ wider — these are the productions in `src/language/ddd.langium` today.
 
 | Keyword | Role |
 |---|---|
-| `ui` | The block itself.  A `SystemMember` (peer to `subdomain`, `deployable`, `theme`, `user`, `api`, `layout`) *and* a root-level `ModelMember`, so a `.ddd` file can be a pure UI library. |
+| `ui` | The block itself.  A `SystemMember` (peer to `subdomain`, `deployable`, `theme`, `user`, `api`) *and* a root-level `ModelMember`, so a `.ddd` file can be a pure UI library. |
 | `framework:` | Optional first clause inside `ui` — `react`, `vue`, `svelte`, `angular`, `feliz`, `flutter`, `phoenixLiveView`.  The UI's own technical identity; omitted, it is derived from the hosting deployable's platform (§3). |
 | `page` | Route + params + body (§4). |
 | `component` | Parameterised region tree — typed function from params (and optional state / derived / actions) to a body expression (§5).  `extern from "<path>"` hands rendering to a hand-written file. |
 | `store` | Shared client-side state container: named `state {}` + `action`s, referenced by dotted name (`Cart.lines`).  Optional `persist: memory\|local\|session\|url` lifetime (§6). |
 | `area` | Groups pages (and nested areas); the path is half of a page's identity (§10b). |
-| `menu` | Two productions: the `ui`-level sidebar block (§11) and per-page metadata (`section`/`label`/`order`/`hidden`). |
+| `frame:` | The shell around every routed page of a `ui` or an `area`; its `nav:` carries the navigation (§11). |
 | `state` | Block of reactive local fields, in a `page`, `component` or `store` (§6). |
 | `derived` | Named computed binding over params / state / other deriveds — `derived label: string = …`. |
 | `action` | Named, typed effect handler — the only place a body may write state or call a mutation (§8). |
 | `api` / `channel` / `on` / `function` | `ui`-level members: a handle on a system `api`, a realtime `channel` subscription, its `on <chan>.<Event>(e) { … }` handler, and an `extern` frontend function. |
-| `layout` | A **system**-level declaration (not a `ui` member) with `header` / `sidebar` / `footer` slots plus exactly one `main`; a page opts in with `layout: <Name>` (presets `default` / `none`). |
 
 `scaffold` is **not** a keyword.  It is a macro applied through the universal
 `has` clause (`ui WebApp has scaffold(aggregates: [Order]) { … }`) — see §10
@@ -80,7 +79,7 @@ via override-by-name / unfold — see
 
 **Reused without change:** `requires` (auth gate), `let`, all existing operators, `:=` / `+=` / `-=` (state mutation, already in operations).
 
-**Soft keywords inside their parent block:** `section`, `link` (inside `menu`), `framework` and `persist` (inside `ui` / `store`) — all still usable as ordinary identifiers elsewhere.
+**Soft keywords inside their parent block:** `framework` and `persist` (inside `ui` / `store`) — all still usable as ordinary identifiers elsewhere.
 
 **Channel subscription (channels.md Part I):** two further `ui` members —
 `channel <name>: <Ctx>.<Channel>` subscribes the UI to a context's
@@ -169,7 +168,6 @@ system Acme {
     framework: react
     api Sales: SalesApi
     page OrderConsole(customerId: Customer id) { ... }
-    menu { ... }
   }
 
   storage primary { type: postgres }
@@ -221,8 +219,7 @@ deployables, and on `platform: elixir` it renders as Phoenix LiveView
 
 ## 4. `page`
 
-A page is a route + parameters + optional state + body + optional menu
-metadata. Body is a single expression. Properties use Loom's existing
+A page is a route + parameters + optional state + body. Body is a single expression. Properties use Loom's existing
 colon-separator idiom (matches `Deployable`, `ThemeProp`, `EmitField`).
 
 ```ddd
@@ -262,8 +259,6 @@ To embed a list in a larger custom body, compose `QueryView` + `Table` directly
 | `derived <n>: T = <expr>` | Named computed binding over params / state (§6). |
 | `action <n>(…) { … }` | Named effect handler — the only place effects may live (§8). |
 | `body:` | Single expression. May be a `match`, a ternary, a component invocation, anything. |
-| `layout:` | `default`, `none`, or the name of a system-level `layout <Name> { … }`. |
-| `menu { … }` | Per-page menu metadata (`section`, `label`, `order`, `hidden` — validated key set). |
 | `description:` / `ogImage:` / `canonical:` | Static SEO / social-graph metadata (string literals), projected into the generated `index.html` shell. |
 
 ---
@@ -1435,72 +1430,29 @@ rejects it.
 
 ---
 
-## 11. `menu` — layered defaults + explicit composition
+## 11. Navigation — the default sidebar and `frame:`
 
-Pages carry `menu { … }` metadata; sidebar is derived. Optional `ui`-level
-`menu` block overrides for full control.
-
-### Lowering
+A ui's navigation is its frame's `nav:`: `frame: Frame { nav: Nav { NavLink { Orders.List() } } }`
+([`language-reference/15-ui-pages-structure.md`](language-reference/15-ui-pages-structure.md#frames)).
+A ui that declares no `frame:` renders the generated default shell, whose
+sidebar is derived:
 
 ```
-1. Run the scaffold macro → pages, each with default `menu { section, label }`
-   (defaults: aggregates → "Aggregates", workflows → "Workflows")
+1. Run the scaffold macro → pages, each carrying section / label / order /
+   hidden menu metadata (defaults: aggregates → "Aggregates",
+   workflows → "Workflows")
 2. Apply explicit `page X` overrides (by name)
-3. If `ui` has a `menu { … }` block:
-       sidebar = that block, resolved against the page registry   (REPLACES)
-   else:
-       sidebar = the scaffold defaults, MERGED with this ui's own pages:
-         - a page's `menu { section: "X" }` appends into section "X"
-           (creating it after the defaults when it is new),
-         - a page with no `menu` block at all appends to a "Pages" section,
-         - within a section, entries sort by `menu { order: N }`, then by
-           declaration order,
-         - a default entry whose route a page already claims is dropped, so a
-           page is never listed twice,
-         - `menu { hidden: true }` (what the scaffold puts on `New` / `Detail`)
-           keeps a page out entirely.
+3. sidebar = the scaffold defaults, MERGED with this ui's own pages:
+     - a hand-written page with a parameterless route appends to a "Pages"
+       section,
+     - a default entry whose route a page already claims is dropped, so a
+       page is never listed twice,
+     - a page the scaffold marks `hidden` (`New` / `Detail`) stays out.
 ```
 
-An explicit `ui`-level `menu { … }` block is the only **replacement**: it is the
-author's exact layout, so nothing is merged into it.  A *page*-level
-`menu { … }` block is always **additive** — writing one on a hand-written page
-adds its link, it never takes the scaffolded links away.  (Before M-FT.6 a
-single page-level `menu` block replaced the whole sidebar, so one custom page
-erased every scaffolded link; omitting the block left that page with no link.)
-
-### Explicit form
-
-```ddd
-menu {
-  section "Sales"   { link Orders.List, link OrderConsole, link Orders.New }
-  section "Lookup"  { link Customers.List, link Products.List }
-  section "External" {
-    link "Docs" -> "https://docs.acme.com"
-  }
-}
-```
-
-A scaffold names an aggregate's pages by **role** (`List` / `New` / `Detail`)
-inside its per-aggregate `area` (`area Orders`), so a bare `link List` is
-ambiguous across aggregates.  Disambiguate with the **area-qualified** form
-`link Orders.List` / `link Orders.New`.  Pages with a unique name — custom pages
-(`OrderConsole`) and the singleton dashboards
-(`Home`) — link by bare name.
-
-`scaffold` doesn't *return* anything — it contributes pages-with-menu-metadata
-to a shared registry. The `menu` block is the explicit composition operator
-over that registry.
-
-A `link` that names no page of the ui is an error (`loom.menu-link-unresolved`)
-that lists every linkable name — bare and area-qualified — rather than leaving
-you to guess at the role-scoped scaffold names.
-
-Per-link auth: a `link Orders.List` inherits the underlying page's `requires`
-clause.  On an `auth: ui` frontend the shell hides the link when the gate fails
-(the nav-side mirror of the page guard's `<Forbidden/>`); the default
-(non-menu-derived) entries inherit the gate of the page they link to as well.
-
----
+Per-link auth: on an `auth: ui` frontend the shell hides a link when the linked
+page's `requires` gate fails (the nav-side mirror of the page guard's
+`<Forbidden/>`); a `NavLink` in a frame's `nav:` does the same.
 
 ## 12. Wizard via composition
 
@@ -1533,7 +1485,6 @@ page PlaceOrderWizard {
     }
     else => Empty { "Unknown step" }
   } }
-  menu { section: "Sales", label: "New order", order: 2 }
 }
 ```
 
@@ -1624,7 +1575,7 @@ point).
 ## 14. Open questions / non-goals *(v0 list, re-dispositioned 2026-09-03)*
 
 - **Per-page theming.** *Still open.*  `theme { … }` is system-wide; a page
-  picks a `layout:`, not a palette.
+  picks a frame, not a palette.
 - **Internationalisation.** **Resolved.**  The string-catalog layer ships: user-visible
   literals extract to `contracts/messages.en.json`, emit as `t("<key>", "<default>")`
   on every frontend, backtick templates lower to ICU messages, and
@@ -1660,10 +1611,9 @@ point).
   `component`s, `component X(…) extern from "<path>"` for hand-written render
   code, `function … extern` for hand-written logic, and the macro-authoring API
   ([`macro-api.md`](macro-api.md)) for source-level expansion.
-- **App-shell beyond menu.** **Resolved.**  A system-level
-  `layout <Name> { header { … } sidebar { … } footer { … } main }` declares the
-  shell slots (bodies are ordinary walker expressions), and a page opts in with
-  `layout: <Name>` (presets `default` / `none`).
+- **App-shell beyond the default.** **Resolved.**  A ui's `frame: Frame { banner, nav, footer, notFound }`
+  declares the shell regions (bodies are ordinary walker expressions); an
+  `area` can replace it with its own `frame:` or add a `subframe:`.
 
 ---
 
@@ -1678,7 +1628,7 @@ unions and unrelated members elided.  The grammar file is the authority.
 SystemMember:
     Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | AuthBlock
   | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource
-  | TimerSource | Layout | Capability | FunctionDecl;
+  | TimerSource | Capability | FunctionDecl;
 
 // 2. Deployable's ui binding — sugar or compose, plus `hosts:`
 UiSugarBinding:   'ui' ':' ref=[Ui:ID] ','?;
@@ -1697,7 +1647,7 @@ Framework returns string:
 
 UiMember:
     UiApiParam | UiChannelParam | UiNotification | UiFunction
-  | Page | Component | Store | Area | MenuBlock;
+  | Page | Component | Store | Area | FrameClause | SubframeClause;
 
 UiApiParam:     'api' name=ID ':' apiRef=[Api:ID];
 UiChannelParam: 'channel' name=ID ':' context=[BoundedContext:ID] '.' channel=[Channel:ID];
@@ -1714,16 +1664,12 @@ Page:
 
 PageProp:
       RouteProp | TitleProp | RequiresProp | StateBlock | DerivedProp | ActionDecl
-    | BodyProp | PageMenuMeta | LayoutProp | DescriptionProp | OgImageProp | CanonicalProp;
+    | BodyProp | DescriptionProp | OgImageProp | CanonicalProp;
 
 RouteProp:  'route' ':' value=STRING;
 TitleProp:  'title' ':' value=Expression;
 BodyProp:   'body'  ':' expr=Expression;
-LayoutProp: 'layout' ':' value=ID;          // `default` | `none` | a Layout name
 RequiresProp: 'requires' expr=Expression;
-
-PageMenuMeta:  'menu' '{' (entries+=MenuMetaEntry (','? …)* ','?)? '}';
-MenuMetaEntry: name=LooseName ':' value=Expression;   // section|label|order|hidden (validator)
 
 // 5. Component — `extern from` replaces the body
 Component:
@@ -1746,29 +1692,18 @@ StoreDecl: StateBlock | ActionDecl;
 
 // 8. Area — page grouping by containment
 Area:       'area' name=ID '{' members+=AreaMember* '}';
-AreaMember: Page | Area;
+AreaMember: Page | Area | FrameClause | SubframeClause;
 
-// 9. Layout — a SYSTEM member, not a ui member
-Layout:          'layout' name=ID '{' slots+=LayoutSlot+ '}';
-LayoutSlot:      LayoutNamedSlot | LayoutMainSlot;
-LayoutNamedSlot: name=LayoutSlotName '{' body=Expression '}';
-LayoutMainSlot:  'main';
-LayoutSlotName returns string: 'header' | 'sidebar' | 'footer';
+// 9. Frame — the shell around the routed pages of a ui or an area
+FrameClause:    'frame' ':' (extern?='extern' 'from' externPath=STRING | value=Expression);
+SubframeClause: 'subframe' ':' value=Expression;
 
-// 10. Menu
-MenuBlock:   'menu' '{' sections+=MenuSection* '}';
-MenuSection: 'section' label=STRING '{' (links+=MenuLink (','? …)* ','?)? '}';
-MenuLink:
-      'link' page=[Page:QualifiedPageName] ('{' (props+=MenuLinkProp …)? '}')?
-    | 'link' externalLabel=STRING '->' externalUrl=STRING;
-MenuLinkProp: name=LooseName ':' value=Expression;      // label|order (validator)
-
-// 11. Scaffolding is a MACRO, not a production
+// 10. Scaffolding is a MACRO, not a production
 DeclHeader: items+=WordedItem ((',' items+=BareItem) | (','? items+=WordedItem))*;   // `is <Cap>` / `has <Macro>(…)`
 MacroCall:  name=ID ('(' (args+=MacroArg (',' args+=MacroArg)*)? ')')?;
 MacroArg:   name=LooseName ':' value=MacroArgValue;     // e.g. aggregates: [Order]
 
-// 12. `match` — predicate arms OR variant arms, expression AND statement
+// 11. `match` — predicate arms OR variant arms, expression AND statement
 Expression: Lambda | MatchExpr | TernaryExpr;
 
 MatchExpr:
