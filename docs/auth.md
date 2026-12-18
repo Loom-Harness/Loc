@@ -1167,7 +1167,8 @@ WHERE c.tenant_id = $org
 ```
 
 A plain share never takes a row out of its org: a share naming a person of
-another org opens nothing there. Sharing with another org is
+another org opens nothing there, and with `tenantMembership` a person grantee
+must be an active member of the sharing org (403). Sharing with another org is
 `shareable(partners: P)` ([tenancy.md](tenancy.md#sharing-between-partner-orgs)).
 
 A grant opens the row, not its fields: `mask unless` still redacts by the
