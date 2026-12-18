@@ -109,7 +109,7 @@
   "test/fixtures/corpus/scaffold-macros.ddd :: ir-differs": 1,
   "test/fixtures/corpus/seed-values.ddd :: unknown{no-rule}": 7,
   "test/fixtures/corpus/seeding.ddd :: unknown{no-rule}": 5,
-  "test/fixtures/corpus/shareable.ddd :: ir-differs": 3,
+  "test/fixtures/corpus/shareable.ddd :: ir-differs": 1,
   "test/fixtures/corpus/tenancy-hierarchy.ddd :: unknown{no-rule}": 2,
   "test/fixtures/corpus/tph-crossings.ddd :: ir-differs": 1,
   "test/fixtures/corpus/vo-field-default.ddd :: ir-differs": 2,

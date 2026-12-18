@@ -44,7 +44,7 @@ import type { AstNode } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import type { Statement } from "../../../language/generated/ast.js";
-import { plural } from "../../../util/naming.js";
+import { partnershipNames } from "../../../util/partnership-names.js";
 import type { AggregateMember, ContextMember, Expression } from "../../api/index.js";
 import {
   binaryExpr,
@@ -73,22 +73,6 @@ import {
   selfId,
   withStmt,
 } from "../../api/index.js";
-
-/** The declarations `partnership` writes for host P, named once. */
-function partnershipNames(host: string) {
-  return {
-    aggregate: host,
-    repository: plural(host),
-    criterion: `${host}To`,
-    linked: `${host}Linked`,
-    unlinked: `${host}Unlinked`,
-    link: `Link${host}`,
-    linkHandler: `Link${host}Handler`,
-    unlink: `Unlink${host}`,
-    unlinkHandler: `Unlink${host}Handler`,
-    field: "other",
-  } as const;
-}
 
 /** The most link rows one org holds toward one other org that an unlink
  *  deletes; a link writes one, so more is a repeated link. */

@@ -807,6 +807,15 @@ function isOrgContextOrg(e: Expression | undefined): boolean {
   );
 }
 
+/** `<row>.tenantId` — a tenant-owned row's org, the tenancy claim's text.  Like
+ *  `organizationContext.org` it names a registry row, so `==` / `!=` against a
+ *  `<Registry> id` (a link row's `other`) is admitted and compared as text. */
+function isRowTenantId(e: Expression | undefined): boolean {
+  if (!e || !isPostfixChain(e) || e.suffixes.length === 0) return false;
+  const last = e.suffixes[e.suffixes.length - 1]!;
+  return isMemberSuffix(last) && !last.call && last.member === "tenantId";
+}
+
 /** Is `t` (optionally) the `id` of the `tenancy using <Registry>` aggregate? */
 function isRegistryIdTy(t: Ty, from: AstNode): boolean {
   const inner = t.kind === "optional" ? t.inner : t;
@@ -908,8 +917,9 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
     if (op === "==" || op === "!=" || op === "<" || op === "<=" || op === ">" || op === ">=") {
       const orgBridge =
         (op === "==" || op === "!=") &&
-        ((isOrgContextOrg(rhsExpr) && isRegistryIdTy(lt, chain)) ||
-          (isOrgContextOrg(leftExprForPromotion) && isRegistryIdTy(rt, chain)));
+        (((isOrgContextOrg(rhsExpr) || isRowTenantId(rhsExpr)) && isRegistryIdTy(lt, chain)) ||
+          ((isOrgContextOrg(leftExprForPromotion) || isRowTenantId(leftExprForPromotion)) &&
+            isRegistryIdTy(rt, chain)));
       if (!orgBridge && !comparable(lt, rt)) {
         // The shadowed-enum-case case (finding F13).  `status == Open` reads
         // as an enum comparison, but a same-named criterion / policy function

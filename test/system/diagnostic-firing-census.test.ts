@@ -4826,6 +4826,20 @@ system S {
   deployable db { platform: node, contexts: [B], port: 3001, auth: required, tenant: user.tenantId, serves: none
 }
 }`,
+  // `shareable(partners: P)` naming an aggregate no `partnership using` binds.
+  "loom.share-partners-not-partnership": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    tenancy using Org
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Partner is tenantOwned { }
+      aggregate Doc is tenantOwned, has shareable(partners: Partner), crud { title: string }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
   "loom.shareable-no-tenancy": `
 context C {
   aggregate Doc is tenantOwned has shareable, crud { title: string }

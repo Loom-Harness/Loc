@@ -9,6 +9,7 @@ import { renderCommandModule } from "../../../generator/typescript/emit/observe.
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
+import { hostedPartnerLink, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
@@ -137,6 +138,7 @@ import {
   nodeModuleResolver,
   obsFile,
   obsModule,
+  outboxFile,
   resourceFile,
   resourceModule,
   routesApiOf,
@@ -1578,6 +1580,10 @@ export function generateTypeScriptForContexts(
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
     );
     out.set(NODE_FILES.workflows, workflowsContent);
+    // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
+    if (workflowsContent.includes("export function startOutboxRelay(")) {
+      out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
+    }
     if (sourcemap && workflowOpFragments) {
       for (const frag of workflowOpFragments) {
         sourcemap.fragment(
@@ -1724,6 +1730,12 @@ export function generateTypeScriptForContexts(
       membershipRole:
         authRequired && system
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
+          : undefined,
+      // A cross-org emit's partner check reads the partner rows where they are
+      // hosted; elsewhere it has none to read and refuses (fail-closed).
+      partnerLink:
+        authRequired && system && systemHasCrossOrgEmits(system.sys)
+          ? hostedPartnerLink(system.sys, system.deployable.contextNames)
           : undefined,
     }),
   );
