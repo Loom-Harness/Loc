@@ -29,7 +29,6 @@ describe("validator: containment cycles", () => {
           entity X { contains ys: Y[] }
           entity Y { contains zs: X[] }
         }
-        repository As for A {}
       } } }
     `);
     expect(
@@ -50,7 +49,6 @@ describe("validator: containment cycles", () => {
           derived display: string = n
           entity X { contains kids: X[] }
         }
-        repository As for A {}
       } } }
     `);
     expect(
@@ -70,7 +68,6 @@ describe("validator: containment cycles", () => {
           entity Y { contains zs: Z[] }
           entity Z { contains back: X[] }
         }
-        repository As for A {}
       } } }
     `);
     expect(
@@ -92,7 +89,6 @@ describe("validator: containment cycles", () => {
           entity X { ys: Y[] }
           entity Y { xs: X[] }
         }
-        repository As for A {}
       } } }
     `);
     expect(
@@ -112,7 +108,6 @@ describe("validator: containment cycles", () => {
           entity Line { sku: string  contains fees: Fee[] }
           entity Fee { label: string }
         }
-        repository Orders for Order {}
       } } }
     `);
     expect(errors, errors.join("\n")).toEqual([]);
@@ -131,7 +126,6 @@ describe("validator: containment cycles", () => {
           entity R { contains notes: Note[] }
           entity Note { text: string }
         }
-        repository As for A {}
       } } }
     `);
     expect(errors, errors.join("\n")).toEqual([]);

@@ -31,8 +31,8 @@ system EmbTenancy {
   }
 
   subdomain D {
-    context Shop with scaffoldHandlers {
-      aggregate Order shape: embedded {
+    context Shop has handlers {
+      aggregate Order {
         tenantId: string
         code: string
         // Always-on row scoping by the requesting principal's tenant.
@@ -43,14 +43,13 @@ system EmbTenancy {
           items += Item { sku: sku, qty: qty }
         }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(code: string) of Order = this.code == code
     }
   }
 
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
-  resource st { for: Shop, kind: state, use: primary }
+  resource st { for: Shop, kind: state, use: primary, shape: { Order: embedded } }
   deployable api {
     platform: elixir
     design: coreComponents

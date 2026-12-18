@@ -11,7 +11,6 @@ import { generateBackendFiles, generateSystemFiles } from "../../_helpers/genera
 const SRC = `
   context Sales {
     aggregate Customer { active: bool  region: string  name: string }
-    repository Customers for Customer { }
     criterion InRegion(rgn: string) of Customer = region == rgn
     retrieval ByRegion(rgn: string) of Customer { where InRegion(rgn) sort: [name asc] }
   }
@@ -43,17 +42,16 @@ const PRINCIPAL_SYS = `
 system Tenancy {
   user { id: guid  tenantId: string }
   subdomain Core {
-    context Ledger with scaffoldHandlers {
+    context Ledger has handlers {
       aggregate Account {
         tenantId: string
         balance: int
       }
-      repository Accounts for Account { }
       criterion MyTenant of Account = tenantId == currentUser.tenantId
       retrieval MineRich(min: int) of Account { where MyTenant sort: [balance desc] }
     }
   }
-  api LedgerApi with scaffoldApi(of: Core)
+  api LedgerApi has routes(of: Core)
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
   deployable api {

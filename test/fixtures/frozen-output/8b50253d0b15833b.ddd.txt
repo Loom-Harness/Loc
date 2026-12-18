@@ -3,7 +3,7 @@
 // rather than derived by a tenancy capability.
 //
 // No corpus fixture carried this shape before.  `currentUser` appeared only in
-// GATES (`requires currentUser.role == "agent"` — read-gates, auth-simple,
+// GATES (`requires currentUser.role == agent` — read-gates, auth-simple,
 // auth-oidc, lifecycle-guard) and in DERIVED tenancy filters the enrichment
 // synthesises (tenancy-*), never inside a predicate the author wrote on a query.
 // The two are different emitter paths, and the crossing is where ELIXIR broke
@@ -52,10 +52,11 @@
 // binds the principal to null answers none.  (The `retrieval` is not a route —
 // it is consumed server-side — so its half stays with the compile tier.)
 system FieldOps {
+  roles { agent }
   user { id: guid  role: string }
   subdomain Field {
-    context Work with scaffoldHandlers, scaffoldGet(of: MineTitled) {
-      aggregate WorkOrder with crudish {
+    context Work has handlers, getHandler(of: MineTitled) {
+      aggregate WorkOrder has crud {
         technicianUserId: guid
         title: string
         done: bool
@@ -65,8 +66,7 @@ system FieldOps {
           technicianUserId := currentUser.id
         }
       }
-      repository WorkOrders for WorkOrder
-      // The same predicate on a SINGLE-ROW read (`scaffoldGet` — the criterion's
+      // The same predicate on a SINGLE-ROW read (`getHandler` — the criterion's
       // first match), whose handler threads the principal into the repository
       // call.  Two rows share the title "Boiler", so only the principal half
       // makes the read unique.
@@ -74,21 +74,21 @@ system FieldOps {
       // THE SUBJECT — an author-written predicate over the principal.
       criterion WorkOrdersMine of WorkOrder = this.technicianUserId == currentUser.id
       queryHandler ListWorkOrdersMine(): WorkOrder[] {
-        let r = WorkOrders.all(WorkOrdersMine())
+        let r = WorkOrder.all(WorkOrdersMine())
         return r
       }
       // …crossed with a declared parameter, so the pinned principal and the
       // pinned param share one predicate (different renderer arms).
       criterion WorkOrdersMineByState(d: bool) of WorkOrder = this.technicianUserId == currentUser.id && this.done == d
       queryHandler ListWorkOrdersMineByState(d: bool): WorkOrder[] {
-        let r = WorkOrders.all(WorkOrdersMineByState(d))
+        let r = WorkOrder.all(WorkOrdersMineByState(d))
         return r
       }
       // A find with NO principal in its predicate — the threading must stay
       // scoped to the finds that need it, not spread aggregate-wide.
       criterion WorkOrdersByTitle(t: string) of WorkOrder = this.title == t
       queryHandler ListWorkOrdersByTitle(t: string): WorkOrder[] {
-        let r = WorkOrders.all(WorkOrdersByTitle(t))
+        let r = WorkOrder.all(WorkOrdersByTitle(t))
         return r
       }
       // The same predicate on the RETRIEVAL path, which is a separate emitter
@@ -98,7 +98,7 @@ system FieldOps {
       }
     }
   }
-  api WorkApi with scaffoldApi(of: Field), scaffoldGetApi(of: MineTitled) {
+  api WorkApi has routes(of: Field), getRoute(of: MineTitled) {
     route GET "/mine_work_orders" -> Work.ListWorkOrdersMine
     route GET "/work_orders/mine_by_state/{d}" -> Work.ListWorkOrdersMineByState
     route GET "/work_orders/by_title/{t}" -> Work.ListWorkOrdersByTitle

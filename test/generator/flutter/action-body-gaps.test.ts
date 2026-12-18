@@ -23,14 +23,13 @@ import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 
 const sys = (actionBody: string) => `
 system FlutterGaps {
-  api A with scaffoldApi(of: D)
-  subdomain D { context C with scaffoldHandlers {
+  api A has routes(of: D)
+  subdomain D { context C has handlers {
     error Rejected { reason: string }
     aggregate Order {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }
-    repository Orders for Order { }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

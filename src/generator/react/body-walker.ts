@@ -3,7 +3,7 @@
 // The walker core (walk dispatch, primitive emitters, WalkContext)
 // lives in `src/generator/_walker/walker-core.ts` and is shared with
 // the Svelte frontend; this module re-exports its full surface so
-// react-side consumers (page-shell, pages-emitter, layouts-emitter,
+// react-side consumers (page-shell, pages-emitter, frames-emitter,
 // tests) keep their import path, and adds the TSX-flavoured entry
 // point that threads `tsxTarget` into the walk.
 

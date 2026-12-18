@@ -10,18 +10,17 @@
 // UseStaticFiles + MapFallbackToFile.
 system HostsAngular {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Customer with crudish {
+    context Orders has handlers {
+      aggregate Customer has crud {
         name: string
         derived display: string = name
       }
-      repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp with scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales]) {
     framework: angular
     api Sales: SalesApi
   }

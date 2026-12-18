@@ -101,7 +101,7 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
     expect(repo).toContain("Wishlist._rehydrate({ id: Ids.WishlistId(row.id)");
     // Save writes root columns + items jsonb, CAS-guarded on the expected
     // version (versioned is default-on) — a lost race raises ConcurrencyError,
-    // so the crudish `update` route's `repo.save(agg, expectedVersion)` type-checks.
+    // so the crud `update` route's `repo.save(agg, expectedVersion)` type-checks.
     expect(repo).toContain("async save(aggregate: Wishlist, expectedVersion?: number)");
     expect(repo).toContain("items: aggregate.items.map((e) => wishItemToDoc(e))");
     expect(repo).toContain(
@@ -124,16 +124,28 @@ describe("Hono/Drizzle document-persistence emission (normalised(false))", () =>
 // ---------------------------------------------------------------------------
 describe("Hono/Drizzle document — optional single containment is null-safe", () => {
   const SRC = `
-    context Shop {
-      aggregate Cart shape: document {
-        note: string
-        contains coupon: Coupon?
-        contains items: CartLine[]
-        create(note: string) { note := note }
-        entity Coupon { code: string }
-        entity CartLine { sku: string  qty: int }
+    system ShopSystem {
+      subdomain ShopDomain {
+        context Shop has handlers {
+          aggregate Cart {
+            note: string
+            contains coupon: Coupon?
+            contains items: CartLine[]
+            create(note: string) { note := note }
+            entity Coupon { code: string }
+            entity CartLine { sku: string  qty: int }
+          }
+        }
       }
-      repository Carts for Cart { }
+      storage db { type: postgres }
+      resource shopState { for: Shop, kind: state, use: db, shape: { Cart: document } }
+      api ShopApi has routes(of: ShopDomain)
+      deployable shop {
+        platform: node
+        contexts: [Shop]
+        dataSources: [shopState]
+        serves: [ShopApi]
+      }
     }
   `;
 

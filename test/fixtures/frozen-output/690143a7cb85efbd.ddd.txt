@@ -28,19 +28,20 @@
 // A read rule never widens the write scope: the grantee org reads the shared
 // product and still cannot update it.
 system PolicyRowRules {
+  roles { manager agent clerk reviewer intern }
   user { id: string  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Catalog with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Catalog has handlers {
+      aggregate Org has crud {
         name: string
       }
-      aggregate Category with tenantOwned, crudish {
+      aggregate Category is tenantOwned has crud {
         name: string
       }
-      aggregate CategoryShare with tenantOwned, crudish(updateOnly: true) {
+      aggregate CategoryShare is tenantOwned has crud(updateOnly: true) {
         category: Category id
         grantee: string
         write: bool
@@ -52,18 +53,13 @@ system PolicyRowRules {
         }
         destroy { }
       }
-      aggregate Product with tenantOwned, crudish {
+      aggregate Product is tenantOwned has crud {
         name: string
         category: Category id
       }
-      aggregate Note with tenantOwned, auditable, crudish {
+      aggregate Note is tenantOwned, auditable has crud {
         body: string
       }
-      repository OrgRepo for Org { }
-      repository CategoryRepo for Category { }
-      repository CategoryShareRepo for CategoryShare { }
-      repository ProductRepo for Product { }
-      repository NoteRepo for Note { }
 
       policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
       policy SharedWithMe(p: Product): bool =
@@ -74,20 +70,20 @@ system PolicyRowRules {
         allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId
         allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId && s.write
         allow on Product as p where SharedWithMe(p)
-        allow local on Note when currentUser.role == "manager"
-        allow write local on Note when currentUser.role == "manager"
-        allow local on Note when currentUser.role == "agent"
-        allow write local on Note when currentUser.role == "agent"
-        allow own on Note when currentUser.role == "clerk"
-        allow write own on Note when currentUser.role == "clerk"
-        allow local on Note as n when currentUser.role == "reviewer" where n.body != "draft"
-        write Product requires currentUser.role != "intern"
+        allow local on Note when currentUser.role == manager
+        allow write local on Note when currentUser.role == manager
+        allow local on Note when currentUser.role == agent
+        allow write local on Note when currentUser.role == agent
+        allow own on Note when currentUser.role == clerk
+        allow write own on Note when currentUser.role == clerk
+        allow local on Note as n when currentUser.role == reviewer where n.body != "draft"
+        write Product requires currentUser.role != intern
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "manager" }
+      policy { write Org requires currentUser.role == manager }
     }
   }
-  api CatalogApi with scaffoldApi(of: Core)
+  api CatalogApi has routes(of: Core)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

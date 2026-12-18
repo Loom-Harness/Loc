@@ -1,7 +1,7 @@
 system Fixture {
   subdomain Fixture {
 
-  context Orders with scaffoldHandlers {
+  context Orders has handlers {
     enum OrderStatus { Draft, Shipped, Cancelled }
     aggregate Order {
       status: OrderStatus
@@ -9,11 +9,10 @@ system Fixture {
         status := Cancelled
       }
     }
-    repository Orders for Order { }
   }
 
   }
-  api FixtureApi with scaffoldApi(of: Fixture)
+  api FixtureApi has routes(of: Fixture)
   storage pg { type: postgres }
   resource OrdersState { for: Orders, kind: state, use: pg }
   deployable app {

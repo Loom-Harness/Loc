@@ -92,17 +92,6 @@ export const messages = {
     `apply(${p.ap}) must not call out — applier bodies are deterministic, replayable folds (assignments and 'let' only).`,
   "loom.applier-impure#apply-must-not-guard-by": (p: { ap: unknown }) =>
     `apply(${p.ap}) must not guard — by the time an event is applied the decision is already made; put the guard in the command.`,
-  "loom.shape-on-event-sourced": (p: { name: unknown; shape: unknown }) =>
-    `\`shape: ${p.shape}\` on event-sourced aggregate '${p.name}' is ignored — every backend's ` +
-    `schema emitter short-circuits on \`persistedAs: eventLog\` before it reads \`shape:\`, so ` +
-    `the aggregate persists as an event stream and the knob changes nothing (the generated ` +
-    `output is byte-identical without it).  Snapshot rehydration in a document/embedded shape ` +
-    `is not implemented yet.  Drop the \`shape:\` clause, or drop \`persistedAs: eventLog\` if ` +
-    `you meant document storage.`,
-
-  // ----------------------------------------------------------------------
-  // src/ir/validate/checks/structural-checks.ts
-  // ----------------------------------------------------------------------
   "loom.applier-on-non-event-sourced#ir": (p: { name: unknown }) =>
     `aggregate '${p.name}' declares apply(...) but is not event-sourced. ` +
     `Appliers fold events into state; they only apply to a 'persistedAs: eventLog' aggregate. ` +

@@ -60,27 +60,28 @@ function policyOf(ctx: EnrichedBoundedContextIR): RowScopePolicy {
 
 const SRC = `
 system R {
+  roles { auditor manager clerk lead admin }
   user { id: string  tenantId: string  role: string  dept: string? }
   tenancy by user.tenantId of Org
   subdomain S {
     context C {
-      aggregate Org with crudish { name: string }
-      aggregate Note with tenantOwned, auditable, softDeletable, crudish { body: string }
-      aggregate Doc with tenantOwned, crudish { title: string }
-      aggregate DocShare with tenantOwned, crudish { doc: Doc id  grantee: string }
-      aggregate Memo with tenantOwned, crudish { text: string }
-      aggregate Task with tenantOwned, crudish { done: bool }
-      aggregate Ledger with tenantOwned, crudish { total: int }
+      aggregate Org has crud { name: string }
+      aggregate Note is tenantOwned, auditable, softDeletable has crud { body: string }
+      aggregate Doc is tenantOwned has crud { title: string }
+      aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string }
+      aggregate Memo is tenantOwned has crud { text: string }
+      aggregate Task is tenantOwned has crud { done: bool }
+      aggregate Ledger is tenantOwned has crud { total: int }
       policy {
-        allow crossTenant on Ledger when currentUser.role == "auditor"
-        allow local on Note when currentUser.role == "manager"
-        allow own on Note when currentUser.role == "clerk"
+        allow crossTenant on Ledger when currentUser.role == auditor
+        allow local on Note when currentUser.role == manager
+        allow own on Note when currentUser.role == clerk
         allow on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
         allow crossTenant write on Doc as d where d.title == currentUser.tenantId
-        allow local on Task as t when currentUser.role == "lead" where t.done
+        allow local on Task as t when currentUser.role == lead where t.done
         deny write on Memo
       }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 }

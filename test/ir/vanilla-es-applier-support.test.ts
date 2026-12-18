@@ -35,7 +35,7 @@ function sys(platform: string, applierAdd: string, boxExtra = ""): string {
   return `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       valueObject Cost { amount: int  currency: string }
       event Placed { order: Order id, customer: string }
       event Boxed { order: Order id, label: string }
@@ -52,10 +52,9 @@ system Shop {
         apply(e: Placed) { customer := e.customer }
         apply(e: Boxed) { ${applierAdd} }
       }
-      repository Orders for Order
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   storage pg { type: postgres }
   resource orderLog { for: Orders, kind: eventLog, use: pg }
   deployable api { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [orderLog], serves: OrdersApi, port: 4000 }

@@ -50,7 +50,7 @@ const SRC = (audience: string) => `system S {
     oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID")${audience} }
   }
   subdomain M { context C {
-    aggregate Doc with crudish { title: string }
+    aggregate Doc has crud { title: string }
   } }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }

@@ -1,4 +1,4 @@
-// Regression: a macro ref-list argument (`with scaffold(subdomains: [Sales])`)
+// Regression: a macro ref-list argument (`has scaffold(subdomains: [Sales])`)
 // names a `subdomain` declared in a *sibling* file.  Those refs are resolved
 // by name during the pre-link expansion pass — they are NOT Langium
 // cross-references — so the default affected-doc computation never
@@ -56,7 +56,7 @@ describe("cross-file scaffold ref-list resolution", () => {
   }
 
   const SALES = `subdomain Sales {
-    context Orders { aggregate Order { name: string } repository Orders for Order {} }
+    context Orders { aggregate Order { name: string } }
   }`;
 
   it("clears the scaffold error once the sibling subdomain file is indexed", async () => {
@@ -64,7 +64,7 @@ describe("cross-file scaffold ref-list resolution", () => {
     // Host opens FIRST — its only link to Sales is the (untracked) macro arg.
     await open(
       "main.ddd",
-      `import "./sales.ddd"\nsystem S { }\nui Web with scaffold(subdomains: [Sales]) { }\n`,
+      `import "./sales.ddd"\nsystem S { }\nui Web has scaffold(subdomains: [Sales]) { }\n`,
     );
     expect(macroErrors("main.ddd")).toHaveLength(1);
 
@@ -75,7 +75,7 @@ describe("cross-file scaffold ref-list resolution", () => {
 
   it("keeps erroring on a genuinely unknown subdomain after unrelated edits", async () => {
     const { open, macroErrors } = harness();
-    await open("main.ddd", `system S { }\nui Web with scaffold(subdomains: [Typo]) { }\n`);
+    await open("main.ddd", `system S { }\nui Web has scaffold(subdomains: [Typo]) { }\n`);
     expect(macroErrors("main.ddd")).toHaveLength(1);
 
     // An unrelated sibling appears — the bogus ref must NOT be silently hidden.
@@ -88,7 +88,7 @@ describe("cross-file scaffold ref-list resolution", () => {
     await open("sales.ddd", SALES);
     await open(
       "main.ddd",
-      `import "./sales.ddd"\nsystem S { }\nui Web with scaffold(subdomains: [Sales]) { }\n`,
+      `import "./sales.ddd"\nsystem S { }\nui Web has scaffold(subdomains: [Sales]) { }\n`,
     );
     // Clean to start with — Sales resolves.
     expect(macroErrors("main.ddd")).toEqual([]);

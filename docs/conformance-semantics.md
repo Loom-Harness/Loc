@@ -426,7 +426,7 @@ the conforming backends, and the fix that established it.
   only — this is the **increment** path, and it is shape-dependent. The
   inherited-shape half above was found by the caller census's `update` drain
   (#2438) — the first callers ever put on `POST /api/<aggs>/{id}/update`, which
-  is the only route that mutates a `crudish` aggregate without a domain
+  is the only route that mutates a `crud` aggregate without a domain
   operation, and therefore the only one that reaches an inherited aggregate
   whose subtypes declare no operations at all. Tier: **behavioral**.
 
@@ -2061,7 +2061,7 @@ the conforming backends, and the fix that established it.
   deployable with no auth.
 - **Trigger.** `test/fixtures/corpus/field-mask.ddd` — `auth: required`,
   `user { id, role, permissions }`, an aggregate-wide `audited` aggregate;
-  create, the audited `promote`, the crudish update, then the history read as
+  create, the audited `promote`, the crud update, then the history read as
   the dev-stub principal, whose injected claims carry two keys the `user` block
   does not declare (`tenantId`, `orgId`). The auth-less null actor is
   `audit-history.ddd`'s golden.
@@ -2120,7 +2120,7 @@ the conforming backends, and the fix that established it.
 
 ### RS-47 · The generated `update` body is a JSON Merge Patch: an absent key keeps the stored value, `null` clears a `T?` field
 - **Guarantee.** The body of an aggregate's `update` operation that only assigns
-  each parameter to the same-named field (`with crudish` writes one) is a
+  each parameter to the same-named field (`has crud` writes one) is a
   [RFC 7396](https://www.rfc-editor.org/rfc/rfc7396) merge patch on every
   backend:
   - a key the body leaves out keeps the stored value;
@@ -2149,7 +2149,7 @@ the conforming backends, and the fix that established it.
 - **Trigger.** `test/fixtures/corpus/merge-patch-update.ddd`:
 
   ```ddd
-  aggregate Memo with crudish {
+  aggregate Memo has crud {
     title: string
     note: string?
     pages: int

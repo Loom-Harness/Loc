@@ -56,7 +56,7 @@
 // and `declaredFind` (3) the list/delete scenarios pass through — plus the
 // `unseedableAggregate` class (4), whose EXIT is a fixture change: `corpus/
 // scaffold-macros`' `Item` gained an author-declared `create`, because
-// `crudish(updateOnly: true)` suppresses the canonical create as well as the
+// `crud(updateOnly: true)` suppresses the canonical create as well as the
 // canonical destroy and `softDeletable` supplies neither, so the aggregate had
 // no api-mintable row and its soft-delete lifecycle had never run at runtime on
 // any backend.  (Seeding it instead does not work — see `unseededListRead`.)
@@ -207,7 +207,7 @@ export const R = {
   groupedEnumOrder:
     "unreachable: the group order of an enum key differs between the PGlite oracle and a deployed backend",
   /**
-   * UNREACHABLE — an aggregate the api cannot SEED.  `with crudish(updateOnly:
+   * UNREACHABLE — an aggregate the api cannot SEED.  `has crud(updateOnly:
    * true)` emits `update` but no canonical `create`, so no `POST /api/<aggs>`
    * route exists and no row can be minted through the api at all; every
    * id-taking route on it (`getById`, `update`, and the `softDelete`/`restore`
@@ -222,7 +222,7 @@ export const R = {
    *     generated entrypoints run at boot, so a seeded row would exist on four
    *     legs and be missing on the oracle (see `unseededListRead`).
    *   • give `Item` a create — taken.  It costs no coverage: what
-   *     `crudish(updateOnly:)` uniquely promises (emits `update`, suppresses
+   *     `crud(updateOnly:)` uniquely promises (emits `update`, suppresses
    *     create + destroy) is pinned at the AST level on its own inline fixture
    *     in `test/macro/crudish.test.ts`, which is a stronger statement than any
    *     route-level observation, and the corpus fixture is freed to prove the
@@ -231,12 +231,12 @@ export const R = {
    * see item 2 in the header.  Kept as a class because the shape recurs.
    */
   unseedableAggregate:
-    "unreachable: crudish(updateOnly:) emits no create route, so no row can be minted through the api",
+    "unreachable: crud(updateOnly:) emits no create route, so no row can be minted through the api",
   /**
    * UNREACHABLE — an id-taking route on an aggregate that declares NO create at
    * all.  The sibling of `unseedableAggregate` one step further out: there the
-   * create was SUPPRESSED by `crudish(updateOnly:)`; here the aggregate simply
-   * never asked for one (no `crudish`, no author-declared `create`), so
+   * create was SUPPRESSED by `crud(updateOnly:)`; here the aggregate simply
+   * never asked for one (no `crud`, no author-declared `create`), so
    * `deriveAggregateOperations` lists no `POST /api/<aggs>` and nothing can
    * mint a row through the api.  Every route that takes an `{id}` is therefore
    * undrivable, while the COLLECTION reads over the same empty table are fine
@@ -349,7 +349,7 @@ export const R = {
    * `experience_gathered.md` §59.
    *
    * FULLY DRAINED — no pin carries this reason.  Kept because the class recurs
-   * on the next `crudish` aggregate nothing deletes.
+   * on the next `crud` aggregate nothing deletes.
    *
    * The rule the 41 callers had to obey: delete an UNREFERENCED row.  A
    * cross-aggregate `X id` is emitted as a foreign key with ON DELETE RESTRICT,
@@ -426,7 +426,7 @@ export const R = {
   principalLessSubscriberCrash:
     "DRAINED (dispatch is deferred past the caller's transaction) — kept for recurrence",
   /**
-   * UN-AUTHORED — `crudish`'s canonical `update` (`POST /api/<aggs>/{id}/update`).
+   * UN-AUTHORED — `crud`'s canonical `update` (`POST /api/<aggs>/{id}/update`).
    * Reachable today (`api.<aggs>.update(id, { … })`), simply never written.
    * This is the exact route #2342 found carrying TWO contract bugs (a PATCH the
    * spec never advertised, and a 200-with-body against a declared 204) — found
@@ -437,7 +437,7 @@ export const R = {
    * three that remain are re-tagged `tenantRegistryRow` / `unseedableAggregate`
    * — they were never un-authored, and this drain is what showed it.  So NO PIN
    * carries this reason today; it is kept (like `create` below, also at zero)
-   * because the class recurs the moment a new fixture adds a `crudish`
+   * because the class recurs the moment a new fixture adds a `crud`
    * aggregate without a caller, and the census will name it here.
    */
   crudishUpdate: "un-authored: reachable as api.x.update(id, {…}) — the zero-caller route of #2342",

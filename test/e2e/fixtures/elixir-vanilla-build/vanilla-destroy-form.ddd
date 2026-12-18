@@ -3,17 +3,17 @@
 // `DestroyForm(of: Widget)` (delete `<.button>` + hoisted `destroy_widget`
 // handle_event + `~p"/widgets"` post-delete nav) plus the full field-primitive
 // set (Field/NumberField/PasswordField/MultilineField/SelectField/Toggle/Tabs).
-// `with crudish` gives Widget the canonical `destroy` action DestroyForm calls.
+// `has crud` gives Widget the canonical `destroy` action DestroyForm calls.
 system DestroyDemo {
   subdomain Catalog {
-    context Inventory with scaffoldHandlers {
-      aggregate Widget with crudish {
+    context Inventory has handlers {
+      aggregate Widget has crud {
         name: string
       }
     }
   }
 
-  api InventoryApi with scaffoldApi(of: Catalog)
+  api InventoryApi has routes(of: Catalog)
   storage primary { type: postgres }
   resource invState { for: Inventory, kind: state, use: primary }
 

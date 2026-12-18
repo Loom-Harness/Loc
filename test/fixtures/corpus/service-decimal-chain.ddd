@@ -11,7 +11,7 @@
 // 0.006999999999999999 when the last multiply is a double one.
 system ServiceDecimalChain {
   subdomain Insurance {
-    context Underwriting with scaffoldHandlers {
+    context Underwriting has handlers {
       domainService Rating {
         operation loadFactor(level: int): decimal {
           return 0.7
@@ -21,7 +21,7 @@ system ServiceDecimalChain {
         }
       }
 
-      aggregate Policy with crudish {
+      aggregate Policy has crud {
         base: decimal
         usage: decimal
         premium: decimal = 0
@@ -30,11 +30,10 @@ system ServiceDecimalChain {
           premium := Rating.premium(base, usage, level)
         }
       }
-      repository Policies for Policy { }
     }
   }
 
-  api InsuranceApi with scaffoldApi(of: Insurance)
+  api InsuranceApi has routes(of: Insurance)
   storage primary { type: postgres }
   resource underwritingState { for: Underwriting, kind: state, use: primary }
   deployable d {

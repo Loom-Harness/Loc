@@ -4,7 +4,7 @@
 // (wire DTO, domain factory) derives from.  It returns the FULL
 // client-suppliable set (`forCreateInput`: drops managed/token/internal,
 // keeps immutable/secret) INCLUDING optional fields — equivalent to a
-// crudish aggregate's `canonicalCreate.params`.  Optionality rides each
+// crud aggregate's `canonicalCreate.params`.  Optionality rides each
 // field's own type nullability into every backend's optionality
 // derivation, so an optional field (`description?`) appears in the create
 // request but is NOT required, and the create factory accepts (and
@@ -21,17 +21,16 @@ import { buildLoomModel, generateSystemFilesOnBackends } from "../_helpers/index
 const FIXTURE = `
 system Demo {
   subdomain Projects {
-    context Catalog with scaffoldHandlers {
-      aggregate Project with crudish {
+    context Catalog has handlers {
+      aggregate Project has crud {
         name: string
         description: string?
         externalId: guid?
         budget: decimal
       }
-      repository ProjectRepo for Project { }
     }
   }
-  api ProjectsApi with scaffoldApi(of: Projects)
+  api ProjectsApi has routes(of: Projects)
   deployable honoApi    { platform: node            contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 3000 }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }

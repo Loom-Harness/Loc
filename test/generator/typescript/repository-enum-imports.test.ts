@@ -21,7 +21,7 @@ describe("repository enum imports", () => {
 context C {
   enum Effect { Points, Require }
   valueObject Rule { key: string  effect: Effect }
-  aggregate Set with crudish { name: string  rules: Rule[] }
+  aggregate Set has crud { name: string  rules: Rule[] }
 }`);
     const repo = out.get("c/set.repository.ts") ?? "";
     expect(repo).toContain("as Effect");
@@ -38,7 +38,6 @@ context C {
     create open(kind: Kind) { emit Opened { account: id, kind: kind } }
     apply(e: Opened) { n := 1 }
   }
-  repository Accounts for Account { }
 }`);
     const repo = out.get("c/account.repository.ts") ?? "";
     expect(valueObjectsImport(repo)).toMatch(/\bKind\b/);

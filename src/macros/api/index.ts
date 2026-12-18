@@ -25,7 +25,7 @@ export type {
 } from "../../language/generated/ast.js";
 // Typed AST-node builders.  Most macro authors don't need these —
 // the named factories above produce already-tagged-and-wired
-// nodes.  Re-exported here for the few macros (e.g. `crudish`'s
+// nodes.  Re-exported here for the few macros (e.g. `crud`'s
 // type-cloning helper) that hand-build raw AST fragments and want
 // the structural-typing aid without resorting to `as-unknown-as`
 // casts.
@@ -60,9 +60,9 @@ export {
   aggregatesIn,
   apiReadFields,
   apiReadFieldsOf,
+  applyCapability,
   assignStmt,
   assignStmtPath,
-  asTenantStmt,
   builderCall,
   callChain,
   callStmt,
@@ -94,7 +94,6 @@ export {
   idRef,
   ifLetStmt,
   ignoring,
-  implementsCapabilityRef,
   invariant,
   letStmt,
   matchStmt,
@@ -130,6 +129,7 @@ export {
   singletonProjection,
   targetFields,
   thisRef,
+  withStmt,
   workflowCreate,
   workflowDecl,
   workflowsIn,

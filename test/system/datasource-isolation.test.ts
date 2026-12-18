@@ -17,7 +17,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     const files = await emit(`
       system Sys {
         subdomain M {
-          context C with scaffoldHandlers {
+          context C has handlers {
             aggregate Customer {
               name: string
               derived display: string = name
@@ -27,16 +27,15 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            repository Customers for Customer { }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customers.get(customerId)
+              let c = Customer.get(customerId)
               c.addCredit(amount)
             }
     }
           }
         }
-  api MApi with scaffoldApi(of: M)
+  api MApi has routes(of: M)
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: serializable
@@ -58,7 +57,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     const files = await emit(`
       system Sys {
         subdomain M {
-          context C with scaffoldHandlers {
+          context C has handlers {
             aggregate Customer {
               name: string
               derived display: string = name
@@ -68,16 +67,15 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            repository Customers for Customer { }
             workflow bumpCredit transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customers.get(customerId)
+              let c = Customer.get(customerId)
               c.addCredit(amount)
             }
     }
           }
         }
-  api MApi with scaffoldApi(of: M)
+  api MApi has routes(of: M)
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: serializable
@@ -99,7 +97,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     const files = await emit(`
       system Sys {
         subdomain M {
-          context C with scaffoldHandlers {
+          context C has handlers {
             aggregate Customer {
               name: string
               derived display: string = name
@@ -109,16 +107,15 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            repository Customers for Customer { }
             workflow bumpCredit {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customers.get(customerId)
+              let c = Customer.get(customerId)
               c.addCredit(amount)
             }
     }
           }
         }
-  api MApi with scaffoldApi(of: M)
+  api MApi has routes(of: M)
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: serializable
@@ -138,7 +135,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     const files = await emit(`
       system Sys {
         subdomain M {
-          context C with scaffoldHandlers {
+          context C has handlers {
             aggregate Customer {
               name: string
               derived display: string = name
@@ -148,17 +145,16 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            repository Customers for Customer { }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customers.get(customerId)
+              let c = Customer.get(customerId)
               c.addCredit(amount)
             }
     }
           }
         }
-        api CApi with scaffoldApi(of: M)
-        ui Admin with scaffold(subdomains: [M]) { }
+        api CApi has routes(of: M)
+        ui Admin has scaffold(subdomains: [M]) { }
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: repeatableRead
@@ -188,7 +184,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
     const files = await emit(`
       system Sys {
         subdomain M {
-          context C with scaffoldHandlers {
+          context C has handlers {
             aggregate Customer {
               name: string
               derived display: string = name
@@ -198,17 +194,16 @@ describe("resource isolationLevel — end-to-end emit", () => {
                 creditLimit := creditLimit + amount
               }
             }
-            repository Customers for Customer { }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customers.get(customerId)
+              let c = Customer.get(customerId)
               c.addCredit(amount)
             }
     }
           }
         }
-        api CApi with scaffoldApi(of: M)
-        ui Admin with scaffold(subdomains: [M]) { }
+        api CApi has routes(of: M)
+        ui Admin has scaffold(subdomains: [M]) { }
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg
@@ -234,7 +229,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
   const nodeModel = (platform: string, workflowHeader: string, dsIsolation = "serializable") => `
     system Sys {
       subdomain M {
-        context C with scaffoldHandlers {
+        context C has handlers {
           aggregate Customer {
             name: string
             creditLimit: decimal
@@ -243,16 +238,15 @@ describe("resource isolationLevel — end-to-end emit", () => {
               creditLimit := creditLimit + amount
             }
           }
-          repository Customers for Customer { }
           workflow ${workflowHeader} {
             create(customerId: Customer id, amount: decimal) {
-              let c = Customers.get(customerId)
+              let c = Customer.get(customerId)
               c.addCredit(amount)
             }
           }
         }
       }
-  api MApi with scaffoldApi(of: M)
+  api MApi has routes(of: M)
       storage pg { type: postgres }
       resource cState { for: C, kind: state, use: pg, isolationLevel: ${dsIsolation} }
       deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [cState], port: 3000 serves: MApi }

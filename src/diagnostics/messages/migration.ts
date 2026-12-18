@@ -218,7 +218,7 @@ export const messages = {
     capability: unknown;
     why: unknown;
   }) =>
-    `ADD COLUMN ${p.column} NOT NULL (no default) — contributed by \`with ${p.capability}\`. ${p.why} Declare what the existing rows hold in a migration block (\`migration "…" { <Agg>.<field> = <value> }\`), or add the capability before the table holds data.`,
+    `ADD COLUMN ${p.column} NOT NULL (no default) — contributed by \`is ${p.capability}\`. ${p.why} Declare what the existing rows hold in a migration block (\`migration "…" { <Agg>.<field> = <value> }\`), or add the capability before the table holds data.`,
   /** One line of `loom.migration-destructive` when a TABLE is dropped: a
    *  rename, or a move of the declaration to another context, reads as a
    *  drop + create to the diff, and the table step keeps the rows. */

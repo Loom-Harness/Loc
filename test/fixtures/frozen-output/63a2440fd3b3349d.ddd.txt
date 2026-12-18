@@ -3,16 +3,15 @@
     subdomain S {
       context C {
         valueObject Span { begin: string  end: string }
-        aggregate Circle shape: document, with crudish {
+        aggregate Circle has crud {
           member: string
           val: string
           span: Span
           plain: string
         }
-        repository Circles for Circle
       }
     }
-    ui W with scaffold(subdomains: [S]) {
+    ui W has scaffold(subdomains: [S]) {
       store Prefs {
         state { member: string = "" }
         action setMember(val: string) { member := val }
@@ -34,7 +33,7 @@
       }
     }
     storage primary { type: postgres }
-    resource s { for: C, kind: state, use: primary }
+    resource s { for: C, kind: state, use: primary, shape: { Circle: document } }
     deployable api { platform: node  contexts: [C]  dataSources: [s]  port: 3000  serves: none }
     deployable web { platform: feliz design: corporate  targets: api  ui: W  port: 3001 }
   }

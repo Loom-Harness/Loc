@@ -23,7 +23,6 @@ system S {
         entity Sticker { text: string }
         entity Line { sku: string }
       }
-      repository Orders for Order { }
     }
   }
 }`;

@@ -93,9 +93,9 @@ describe("entrySurface", () => {
     const gateway = (apps: string) => `
 system Gw {
   subdomain Catalog { context Catalog {
-    aggregate Product with crudish { sku: string }
+    aggregate Product has crud { sku: string }
   } }
-  ui Back with scaffold(subdomains: [Catalog]) { }
+  ui Back has scaffold(subdomains: [Catalog]) { }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: none }

@@ -26,17 +26,17 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 
 const DOMAIN = `
-    aggregate Snippet with crudish { title: string }
-    repository Snippets for Snippet { }`;
+    aggregate Snippet has crud { title: string }
+   `;
 
 /** One system, four frontends over one backend — so a single generate covers
  *  the whole parity claim. */
 function sys(homeBody: string): string {
   return `
 system CbDemo {
-  subdomain Docs { context Snippets with scaffoldHandlers {${DOMAIN}
+  subdomain Docs { context Snippets has handlers {${DOMAIN}
   } }
-  api SnippetsApi with scaffoldApi(of: Docs)
+  api SnippetsApi has routes(of: Docs)
 ${[
   ["WebApp", ""],
   ["WebVue", "framework: vue"],

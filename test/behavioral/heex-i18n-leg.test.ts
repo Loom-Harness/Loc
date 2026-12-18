@@ -49,7 +49,6 @@ describe("heex-i18n leg — the fixture it drives", () => {
     const shipped = Object.values(frCatalog());
     for (const sentence of [
       "Tarifs",
-      "Principal",
       "Recalculer",
       "Comment cette valeur a été calculée",
       "Règle",

@@ -30,8 +30,8 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (body: string, opts: { workflows?: string } = {}): string => `
   system Shop {
     subdomain Sales {
-      context Orders with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Orders has handlers {
+        aggregate Order has crud {
           code: string
           status: string
           operation ship() {
@@ -39,7 +39,6 @@ const sys = (body: string, opts: { workflows?: string } = {}): string => `
             emit OrderShipped { orderId: id, at: now() }
           }
         }
-        repository Orders for Order { }
         event OrderShipped { orderId: Order id, at: datetime }
         channel Lifecycle {
           carries: OrderShipped
@@ -62,7 +61,7 @@ const sys = (body: string, opts: { workflows?: string } = {}): string => `
         }
       }
     }
-    api OrdersApi with scaffoldApi(of: Sales)
+    api OrdersApi has routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Orders, kind: state, use: pg }
     deployable d {
@@ -321,20 +320,19 @@ describe("e2e workflow accessor — precedence", () => {
   const COLLIDING = `
   system Shop {
     subdomain Sales {
-      context Orders with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Orders has handlers {
+        aggregate Order has crud {
           code: string
           status: string
         }
-        repository OrderRepo for Order { }
-        workflow Orders {
+        workflow orders {
           orderId: Order id
           status: string
           create(orderId: Order id) { status := "Pending" }
         }
       }
     }
-    api OrdersApi with scaffoldApi(of: Sales)
+    api OrdersApi has routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Orders, kind: state, use: pg }
     deployable d {

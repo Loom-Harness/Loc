@@ -16,7 +16,7 @@ async function duplicateActionErrors(source: string): Promise<string[]> {
 
 const wrapPage = (decls: string) => `
   system Demo {
-    subdomain S { context C { aggregate Order { code: string } repository Orders for Order {} } }
+    subdomain S { context C { aggregate Order { code: string } } }
     ui Web {
       page P {
         route: "/p"
@@ -32,7 +32,7 @@ const wrapPage = (decls: string) => `
 
 const wrapComponent = (decls: string) => `
   system Demo {
-    subdomain S { context C { aggregate Order { code: string } repository Orders for Order {} } }
+    subdomain S { context C { aggregate Order { code: string } } }
     ui Web {
       component Counter() {
         state { n: int = 0 }

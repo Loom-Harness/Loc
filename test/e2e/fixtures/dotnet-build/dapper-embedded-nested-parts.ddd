@@ -10,11 +10,11 @@
 // Build under `dotnet build /warnaserror`.
 
 system DapperEmbeddedNestedParts {
-  api CartsApi with scaffoldApi(of: Sales)
+  api CartsApi has routes(of: Sales)
 
   subdomain Sales {
-    context Carts with scaffoldHandlers {
-      aggregate Cart shape: embedded with crudish {
+    context Carts has handlers {
+      aggregate Cart has crud {
         customer: string
         // single part-in-part chain: Cart -> Box -> Slip / Item
         contains boxes: Box[]
@@ -39,14 +39,13 @@ system DapperEmbeddedNestedParts {
         }
       }
 
-      repository Carts for Cart { }
       criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
     }
   }
 
   storage pg { type: postgres }
 
-  resource cartsState { for: Carts, kind: state, use: pg }
+  resource cartsState { for: Carts, kind: state, use: pg, shape: { Cart: embedded } }
 
   deployable api {
     platform: dotnet { persistence: dapper }

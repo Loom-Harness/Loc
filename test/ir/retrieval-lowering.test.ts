@@ -10,7 +10,6 @@ import { buildLoomModel } from "../_helpers/index.js";
 const SRC = `
   context Sales {
     aggregate Customer { active: bool  region: string  name: string }
-    repository Customers for Customer { }
 
     criterion ActiveCustomer of Customer = active
     criterion InRegion(rgn: string) of Customer = region == rgn
@@ -80,7 +79,6 @@ describe("lowering — zero-arg criterion called with parens is queryable", () =
   const PAREN_SRC = `
     context Sales {
       aggregate Product { price: decimal  name: string }
-      repository Products for Product { }
 
       criterion Cheap() of Product = price < 10
       criterion Named(n: string) of Product = name == n

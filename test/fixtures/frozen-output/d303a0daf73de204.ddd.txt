@@ -2,7 +2,7 @@
 system Broker {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         factor: decimal
         operation rate(newFactor: decimal) {
@@ -10,7 +10,6 @@ system Broker {
           emit OrderRated { order: id, factor: newFactor, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderRated { order: Order id, factor: decimal, at: datetime }
       channel Rates { carries: OrderRated  delivery: broadcast  retention: log  key: order }
       workflow notify {

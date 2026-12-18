@@ -1,6 +1,6 @@
 // -------------------------------------------------------------------------
 // UI lowering — ui blocks, pages, components, state
-// fields, menu blocks, and layouts.  Consumed by lowerContext / lowerProject
+// fields and frames.  Consumed by lowerContext / lowerProject
 // in ./lower.ts.
 // -------------------------------------------------------------------------
 
@@ -8,9 +8,6 @@ import type {
   ActionDecl,
   Component,
   FrameClause,
-  Layout,
-  LayoutNamedSlot,
-  MenuBlock,
   Page,
   StateBlock,
   StateField,
@@ -26,12 +23,8 @@ import type {
   DerivedIR,
   ExprIR,
   FrameIR,
-  LayoutIR,
-  MenuBlockIR,
-  MenuLinkIR,
   MenuMetaIR,
   PageIR,
-  PageLayoutIR,
   PageMetadataIR,
   PermissionDeclIR,
   RefetchTargetIR,
@@ -165,7 +158,7 @@ function lowerStoreLifetime(raw: string | undefined): StoreIR["lifetime"] {
 // Page metamodel lowering.
 //
 // Each `ui { ... }` SystemMember lowers to a `UiIR` carrying its
-// pages, components, scaffold directives, and an optional menu block
+// pages, components, scaffold directives and frames
 // in source order.  This layer is intentionally shallow:
 //   - Page bodies / component bodies / state init expressions lower
 //     through the existing expression engine (`lowerExpr`); type
@@ -177,37 +170,6 @@ function lowerStoreLifetime(raw: string | undefined): StoreIR["lifetime"] {
 //     uniqueness, deployable-references-existing-ui, scaffold target
 //     resolution, etc.
 // ---------------------------------------------------------------------------
-
-export function lowerLayout(layout: Layout): LayoutIR {
-  // Each non-main slot is lowered with an empty env — layouts have no
-  // params or state, and the validator rejects refs to anything other
-  // than walker-stdlib primitives + user components + helper imports.
-  const env: Env = { locals: new Map(), user: undefined, ui: true };
-  let header: ExprIR | undefined;
-  let sidebar: ExprIR | undefined;
-  let footer: ExprIR | undefined;
-  for (const slot of layout.slots) {
-    if (slot.$type === "LayoutMainSlot") {
-      // The `main` slot is the page-body sentinel.  No body to lower —
-      // the React generator emits `<Outlet />` at this position.
-      continue;
-    }
-    const named = slot as LayoutNamedSlot;
-    const body = lowerExpr(named.body, env);
-    switch (named.name) {
-      case "header":
-        header = body;
-        break;
-      case "sidebar":
-        sidebar = body;
-        break;
-      case "footer":
-        footer = body;
-        break;
-    }
-  }
-  return { name: layout.name, header, sidebar, footer };
-}
 
 export function lowerUi(
   ui: Ui,
@@ -224,7 +186,6 @@ export function lowerUi(
   const channelParams: UiChannelParamIR[] = [];
   const notifications: UiNotificationIR[] = [];
   const functions: UiFunctionIR[] = [];
-  let menu: MenuBlockIR | undefined;
   // Build the ui-wide store index up front so every page/component/store body
   // resolves a dotted `Cart.lines` / `Cart.clear()` ref during lowering (the
   // IR stays fully resolved).  Empty index ⇒ no stores declared.
@@ -331,10 +292,6 @@ export function lowerUi(
         returnType: lowerType(m.returnType, env),
         externPath: m.externPath,
       });
-    } else if (m.$type === "MenuBlock") {
-      // First menu block wins.  Validator flags a duplicate
-      // `menu { ... }` block at ui scope as an error.
-      if (!menu) menu = lowerMenuBlock(m);
     }
   }
   return {
@@ -343,7 +300,6 @@ export function lowerUi(
     pages,
     components,
     stores,
-    menu,
     apiParams,
     channelParams,
     notifications,
@@ -371,7 +327,6 @@ function lowerPage(
   let requires: ExprIR | undefined;
   let body: ExprIR | undefined;
   let menuMeta: MenuMetaIR | undefined;
-  let layout: PageLayoutIR | undefined;
   let description: string | undefined;
   let ogImage: string | undefined;
   let canonical: string | undefined;
@@ -432,25 +387,15 @@ function lowerPage(
     else if (prop.$type === "StateBlock") {
       for (const f of prop.fields) state.push(lowerStateField(f, env));
     } else if (prop.$type === "PageMenuMeta") {
-      // Last block wins — validator flags repeated menu
-      // metadata blocks on a single page.
+      // Only the scaffold macros synthesise it; the written spelling is refused
+      // (`loom.removed-menu`) and ignored here.
+      if (prop.legacySpelling) continue;
       menuMeta = {
         entries: prop.entries.map((e) => ({
           name: e.name,
           value: lowerExpr(e.value, env),
         })),
       };
-    } else if (prop.$type === "LayoutProp") {
-      // A bare `ID` value resolves to either the two reserved
-      // presets (`default` / `none`) or the name of a named `layout`
-      // SystemMember declared in the same system.  Validator gates
-      // the resolution — by lowering time, anything that's not a
-      // preset is treated as a named ref (the React generator
-      // partitions pages by ref name).
-      layout =
-        prop.value === "default" || prop.value === "none"
-          ? { kind: "preset", name: prop.value }
-          : { kind: "named", ref: prop.value };
     } else if (prop.$type === "DescriptionProp") {
       description = prop.value;
     } else if (prop.$type === "OgImageProp") {
@@ -480,7 +425,6 @@ function lowerPage(
     actions,
     body,
     menuMeta,
-    layout,
     metadata,
     origin: originFor(p),
   };
@@ -566,59 +510,5 @@ function lowerStateField(f: StateField, env: Env): StateFieldIR {
     name: f.name,
     type: lowerType(f.type),
     init: f.init ? lowerExpr(f.init, env) : undefined,
-  };
-}
-
-function lowerMenuBlock(m: MenuBlock): MenuBlockIR {
-  const env: Env = { locals: new Map(), user: undefined, ui: true };
-  return {
-    sections: m.sections.map((sec) => ({
-      label: sec.label,
-      links: sec.links.map((l): MenuLinkIR => {
-        // Page links use a real Langium cross-reference.
-        // Scaffold-synthesised pages are first-class AST nodes by
-        // link time, so `[Page:LooseName]` resolves through the
-        // standard linker.  We carry the resolved page's name into
-        // the IR for the menu emitter (which iterates `ui.pages` by
-        // name).  Unresolved refs surface as Langium linker errors,
-        // not silent shim misses.
-        const pageRef = l.page?.ref;
-        if (pageRef) {
-          // Capture the resolved page's route as the menu emitter's match key —
-          // role-named scaffold pages (`List`/`New`/`Detail`) share `name`
-          // across aggregates, so `Orders.List` and `Items.List` are told apart
-          // by route, not name.
-          const routeProp = pageRef.props.find((pp) => pp.$type === "RouteProp");
-          return {
-            kind: "page",
-            pageName: pageRef.name,
-            route: routeProp?.$type === "RouteProp" ? routeProp.value : undefined,
-            props: (l.props ?? []).map((p) => ({
-              name: p.name,
-              value: lowerExpr(p.value, env),
-            })),
-          };
-        }
-        if (l.page?.$refText) {
-          // Reference exists but didn't resolve — preserve the text
-          // for diagnostics.  The validator / Langium linker has
-          // already reported the unresolved reference.
-          return {
-            kind: "page",
-            pageName: l.page.$refText,
-            props: (l.props ?? []).map((p) => ({
-              name: p.name,
-              value: lowerExpr(p.value, env),
-            })),
-          };
-        }
-        // External link: `link "Docs" -> "https://..."`.
-        return {
-          kind: "external",
-          label: l.externalLabel ?? "",
-          url: l.externalUrl ?? "",
-        };
-      }),
-    })),
   };
 }

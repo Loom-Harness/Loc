@@ -20,17 +20,17 @@ the generated target (`tsc`, `dotnet build`, …) is the final gate.
 ## Rung 0 — scaffold everything
 
 ```ddd
-aggregate Task with crudish {
+aggregate Task has crud {
   title: string
   done: bool
 }
 
-ui WebApp with scaffold(subdomains: [Core]) { }
+ui WebApp has scaffold(subdomains: [Core]) { }
 ```
 
-`with scaffold(...)` synthesises the whole UI — a home dashboard, and a
+`has scaffold(...)` synthesises the whole UI — a home dashboard, and a
 List / New / Detail page per aggregate — with no page bodies written by hand.
-`with crudish` gives you `create` / `update` / `destroy` + `findAll` for free.
+`has crud` gives you `create` / `update` / `destroy` + `findAll` for free.
 This is the no-code rung: describe shape, get an app. See
 [`scaffold-macros.md`](scaffold-macros.md).
 
@@ -42,7 +42,7 @@ scaffold clause — it replaces the scaffolded page of the same name, and every
 sibling stays scaffolded:
 
 ```ddd
-ui WebApp with scaffold(subdomains: [Core]) {
+ui WebApp has scaffold(subdomains: [Core]) {
   area Tasks {
     page Detail(id: Task id) {
       route: "/tasks/:id"
@@ -89,10 +89,10 @@ the `loom_unfold_macro` agent tool.
 Unfolding is **one level at a time** and composable:
 
 ```
-with scaffold(subdomains: [Core])
-  ⟶ unfold ⟶  with scaffoldSubdomain(of: Core)   (+ Home/index pages as source)
-  ⟶ unfold ⟶  with scaffoldContext(of: Tasks)
-  ⟶ unfold ⟶  with scaffoldAggregate(of: Task)
+has scaffold(subdomains: [Core])
+  ⟶ unfold ⟶  has scaffoldSubdomain(of: Core)   (+ Home/index pages as source)
+  ⟶ unfold ⟶  has scaffoldContext(of: Tasks)
+  ⟶ unfold ⟶  has scaffoldAggregate(of: Task)
   ⟶ unfold ⟶  page List … / page New … / page Detail …   ← real, editable source
 ```
 
@@ -110,7 +110,7 @@ cannot serve.
 
 ## Rung 3 — fully hand-written, and multi-framework
 
-Drop `with scaffold` entirely and write every page from the closed page-primitive
+Drop `has scaffold` entirely and write every page from the closed page-primitive
 library (`Stack` / `Toolbar` / `QueryView` / `Table` / `CreateForm` /
 `OperationForm` / `match` / lambdas / reusable `component`s). No excuses: the
 primitives are framework-neutral, so the same pages render in every frontend

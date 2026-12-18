@@ -16,7 +16,6 @@ const wrap = (top: string, member: string): string => `
       customerName: string
       ${member}
     }
-    repository Orders for Order { }
   }
 `;
 

@@ -175,7 +175,7 @@ export function buildRepositoryFile(
   const findManyByIdsM = findManyByIdsMethod(agg, ctx, filterPred);
   const saveM = saveMethod(agg, ctx, emitTrace, foreign);
   // Hard delete — emitted only when the aggregate has a canonical `destroy`
-  // (declared or via `crudish`), so plain aggregates' repos are unchanged.
+  // (declared or via `crud`), so plain aggregates' repos are unchanged.
   const deleteM = canonicalDestroy(agg) ? deleteMethod(agg, ctx) : null;
   // Find queries — capability filter AND-ed into each read.
   const findMs = (repo?.finds ?? []).map((find) => findQueryMethod(agg, find, ctx, filterPred));

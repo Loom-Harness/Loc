@@ -1,16 +1,15 @@
 // A route answers `201 { "id": … }` when its api declares `httpStatus <Record>
 // -> 201` for the command record it sends and its handler's result is an
-// aggregate id.  `scaffoldApi` writes that line for each create it routes; a
+// aggregate id.  `routes` writes that line for each create it routes; a
 // hand-written route declares it by hand.  Each id reads back through the
 // derived `GET /orders/{id}`.
 system CreateHandlerAnswersCreated {
   subdomain Shop {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
       aggregate Order {
         code: string
         create(code: string) { }
       }
-      repository Orders for Order { }
 
       command Register { code: string }
       commandHandler RegisterHandler(cmd: Register): Order id {
@@ -20,7 +19,7 @@ system CreateHandlerAnswersCreated {
     }
   }
 
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi has routes(of: Shop) {
     httpStatus Register -> 201
     route POST "/register" send Sales.Register
   }

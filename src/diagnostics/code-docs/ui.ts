@@ -16,7 +16,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.frame-misplaced": "15-ui-pages-structure.md#frames",
   "loom.frame-banner-field": "15-ui-pages-structure.md#frames",
   "loom.frame-not-found-area": "15-ui-pages-structure.md#frames",
-  "loom.frame-layout": "15-ui-pages-structure.md#frames",
   "loom.frame-subframe-ui": "15-ui-pages-structure.md#sub-frames",
   "loom.frame-subframe-value": "15-ui-pages-structure.md#sub-frames",
   "loom.frame-subframe-with-frame": "15-ui-pages-structure.md#sub-frames",
@@ -37,17 +36,12 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/language/validators/ui.ts (M-T9.56 drain) -----------------------
   "loom.ui-page-duplicate": "15-ui-pages-structure.md#page--route-title-body",
-  "loom.ui-menu-duplicate": "15-ui-pages-structure.md#area--menu",
-  "loom.menu-link-property-unknown": "15-ui-pages-structure.md#area--menu",
   "loom.ui-api-param-duplicate": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-api-unknown": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-param-duplicate": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-function-duplicate": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-api-aggregate-unknown": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-api-operation-unknown": "15-ui-pages-structure.md#ui-block--deployable-binding",
-  "loom.layout-name-reserved": "15-ui-pages-structure.md#layout--named-app-frames",
-  "loom.layout-main-slot-missing": "15-ui-pages-structure.md#layout--named-app-frames",
-  "loom.layout-slot-duplicate": "15-ui-pages-structure.md#layout--named-app-frames",
 
   // --- src/language/validators/deployable.ts (M-T9.56 drain) ---------------
   "loom.ui-binding-unknown-param": "15-ui-pages-structure.md#ui-block--deployable-binding",

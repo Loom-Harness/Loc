@@ -32,24 +32,22 @@ const VARIANT_A = `
 system WorkflowCrossContext {
   subdomain Core {
     context Inventory {
-      aggregate Part with crudish {
+      aggregate Part has crud {
         stockLevel: int
         operation decrement(qty: int) {
           precondition stockLevel >= qty
           stockLevel := stockLevel - qty
         }
       }
-      repository Parts for Part { }
     }
     context Dispatch {
-      aggregate Ticket with crudish {
+      aggregate Ticket has crud {
         partId: Inventory.Part id
         note: string
       }
-      repository Tickets for Ticket { }
       workflow consume transactional {
         create(ticketId: Ticket id, partId: Inventory.Part id, qty: int) {
-          let part = Parts.get(partId)
+          let part = Part.get(partId)
           part.decrement(qty)
         }
       }
@@ -74,19 +72,17 @@ const VARIANT_B = `
 system CrossContextTest {
   subdomain Core {
     context Directory {
-      aggregate Technician with crudish { skills: string[] }
-      repository Technicians for Technician { }
+      aggregate Technician has crud { skills: string[] }
     }
     context Dispatch {
-      aggregate WorkOrder with crudish {
+      aggregate WorkOrder has crud {
         status: string
         operation assign() { status := "Assigned" }
       }
-      repository WorkOrders for WorkOrder { }
       workflow scheduleWorkOrder transactional {
         create(workOrderId: WorkOrder id, assignTo: Directory.Technician id) {
-          let tech = Technicians.get(assignTo)
-          let wo = WorkOrders.get(workOrderId)
+          let tech = Technician.get(assignTo)
+          let wo = WorkOrder.get(workOrderId)
           precondition tech.skills.count > 0
           wo.assign()
         }
@@ -107,17 +103,15 @@ const SAME_CONTEXT = `
 system SameContextTest {
   subdomain Core {
     context Dispatch {
-      aggregate Technician with crudish { skills: string[] }
-      repository Technicians for Technician { }
-      aggregate WorkOrder with crudish {
+      aggregate Technician has crud { skills: string[] }
+      aggregate WorkOrder has crud {
         status: string
         operation assign() { status := "Assigned" }
       }
-      repository WorkOrders for WorkOrder { }
       workflow scheduleWorkOrder transactional {
         create(workOrderId: WorkOrder id, assignTo: Technician id) {
-          let tech = Technicians.get(assignTo)
-          let wo = WorkOrders.get(workOrderId)
+          let tech = Technician.get(assignTo)
+          let wo = WorkOrder.get(workOrderId)
           precondition tech.skills.count > 0
           wo.assign()
         }
@@ -138,23 +132,21 @@ const IN_NAMED_CREATE = `
 system NamedCreateCrossContext {
   subdomain Core {
     context Directory {
-      aggregate Technician with crudish { skills: string[] }
-      repository Technicians for Technician { }
+      aggregate Technician has crud { skills: string[] }
     }
     context Dispatch {
-      aggregate WorkOrder with crudish {
+      aggregate WorkOrder has crud {
         status: string
         operation assign() { status := "Assigned" }
       }
-      repository WorkOrders for WorkOrder { }
       workflow scheduleWorkOrder {
         workOrderId: WorkOrder id
         create(workOrderId: WorkOrder id) {
-          let wo = WorkOrders.get(workOrderId)
+          let wo = WorkOrder.get(workOrderId)
           wo.assign()
         }
         create reassign(workOrderId: WorkOrder id, assignTo: Directory.Technician id) {
-          let tech = Technicians.get(assignTo)
+          let tech = Technician.get(assignTo)
           precondition tech.skills.count > 0
         }
       }

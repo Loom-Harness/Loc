@@ -1,6 +1,6 @@
 // A save a handler body runs inside a branch drains the saved aggregate's
 // provenance lineage into `provenance_records` in the same transaction, as the
-// aggregate's own operation route does.  The route `scaffoldApi` writes for a
+// aggregate's own operation route does.  The route `routes` writes for a
 // provenanced operation answering a union saves in the success arm of the
 // matched result, so that is where its lineage must be drained.
 //
@@ -13,9 +13,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system Depot {
   subdomain Ops {
-    context Yard with scaffoldHandlers {
+    context Yard has handlers {
       error NotFound { resource: string }
-      aggregate Parcel with crudish {
+      aggregate Parcel has crud {
         weight: int
         total: int provenanced
         operation retotal(n: int): int or NotFound {
@@ -24,10 +24,9 @@ system Depot {
           return total
         }
       }
-      repository Parcels for Parcel { }
     }
   }
-  api YardApi with scaffoldApi(of: Ops)
+  api YardApi has routes(of: Ops)
   storage primary { type: postgres }
   resource yardState { for: Yard, kind: state, use: primary }
   deployable d { platform: node contexts: [Yard] dataSources: [yardState] serves: YardApi port: 4000 }

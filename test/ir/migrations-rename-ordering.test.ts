@@ -14,12 +14,12 @@ import { recordChain } from "../_helpers/generate.js";
 // ---------------------------------------------------------------------------
 
 const V1 = `
-system Staffing { subdomain HR { context People with scaffoldHandlers {
+system Staffing { subdomain HR { context People has handlers {
   enum Grade { junior, senior }
   valueObject Address { street: string  city: string }
-  aggregate Employee with crudish { name: string  grade: Grade  home: Address?  tags: string[]?  unique (name) }
-  repository Employees for Employee { } } }
-  api HrApi with scaffoldApi(of: HR)  storage primary { type: postgres }
+  aggregate Employee has crud { name: string  grade: Grade  home: Address?  tags: string[]?  unique (name) }
+ } }
+  api HrApi has routes(of: HR)  storage primary { type: postgres }
   resource peopleState { for: People, kind: state, use: primary }
   deployable dpy { platform: python contexts: [People] dataSources: [peopleState] serves: HrApi port: 4002 } }
 `;
@@ -29,9 +29,9 @@ const renamed = (
   body = "name: string  grade: Grade  home: Address?  tags: string[]?  unique (name)",
 ) =>
   `${V1.replace(
-    "aggregate Employee with crudish { name: string  grade: Grade  home: Address?  tags: string[]?  unique (name) }",
-    `aggregate Staff with crudish { ${body} }`,
-  ).replace("repository Employees for Employee", "repository Staffs for Staff")}
+    "aggregate Employee has crud { name: string  grade: Grade  home: Address?  tags: string[]?  unique (name) }",
+    `aggregate Staff has crud { ${body} }`,
+  ).replace("", "")}
 migration "rename-emp" { Employee -> Staff }
 `;
 

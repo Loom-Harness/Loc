@@ -21,15 +21,14 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SYS = `
 system Shop {
-  subdomain Sales { context Orders with scaffoldHandlers {
+  subdomain Sales { context Orders has handlers {
     error Rejected { reason: string }
-    aggregate Order with crudish {
+    aggregate Order has crud {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }
-    repository Orders for Order { }
   } }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {
