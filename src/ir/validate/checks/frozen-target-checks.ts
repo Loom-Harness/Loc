@@ -54,7 +54,13 @@ import { resolveRoute, routeContext, routedStart } from "../../plan/route-handle
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
-import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  DeployableIR,
+  ExprIR,
+  SystemIR,
+  UiIR,
+} from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
@@ -62,7 +68,7 @@ import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
-import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { commandCreateEntryResult } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { guardedOpCalls } from "./exists-checks.js";
@@ -199,6 +205,27 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         origin: undefined,
       })),
   },
+  "call:actionArgs@page": {
+    label: "a page action called with arguments (`onClick: ship(row.id)`)",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      const scan = (what: string, body: ExprIR | undefined): void => {
+        if (!body) return;
+        walkExprDeep(body, (e) => {
+          if (e.kind === "action-ref" && e.callArgs) {
+            uses.push({
+              what: `${what} (\`${e.actionName}(…)\`)`,
+              source: ui.name,
+              origin: undefined,
+            });
+          }
+        });
+      };
+      for (const p of ui.pages) scan(`page ${p.name}`, p.body);
+      for (const c of ui.components) scan(`component ${c.name}`, c.body);
+      return uses;
+    },
+  },
   "effect:signOut@action": {
     label: "the `signOut()` effect",
     ui: (ui) =>
@@ -272,7 +299,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       for (const b of bodies) {
         for (const top of b.s) {
           walkWorkflowStmtsDeep(top, (st) => {
-            if (st.kind === "with-org")
+            if (st.kind === "with-org" || st.kind === "with-user")
               uses.push({ what: b.what, source: b.source, origin: b.origin });
           });
         }

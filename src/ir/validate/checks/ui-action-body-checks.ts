@@ -478,6 +478,27 @@ function checkActionPayload(
       if (action) flag("onSubmit", action, namedArg(call, "into") === undefined);
     }
   }
+  // `onClick: ship(row.id)` hands the action its arguments where a button stands; every other
+  // handler slot takes the action by name and receives its payload from the primitive.
+  for (const slot of ACTION_HANDLER_SLOTS) {
+    const arg = namedArg(call, slot);
+    if (arg?.kind !== "action-ref" || arg.callArgs === undefined) continue;
+    const action = ctx.actionsByName.get(arg.actionName);
+    const reason =
+      call.name !== "Button" || slot !== "onClick"
+        ? `\`${arg.actionName}(…)\` is called with arguments only as a \`Button\`'s \`onClick:\``
+        : action && action.params.length !== arg.callArgs.length
+          ? `action '${arg.actionName}' takes ${action.params.length} argument(s), the call gives ${arg.callArgs.length}`
+          : undefined;
+    if (reason) {
+      diags.push({
+        severity: "error",
+        code: "loom.action-payload-mismatch",
+        message: diagMessage("loom.action-payload-mismatch#call-arguments", { reason }),
+        source: ctx.where,
+      });
+    }
+  }
   // Table — `onRowClick:` supplies the clicked row.  Over-arity is the only
   // hard error (a nullary handler may legitimately ignore the row).
   if (call.name === "Table") {

@@ -122,7 +122,7 @@ export function navigate(to: string, opts?: Parameters<typeof goto>[1]): ReturnT
 }
 `;
 
-export function localeSwitcherImport(markup: string): string {
+function localeSwitcherImport(markup: string): string {
   return `${
     markup.includes("<LocaleSwitcher")
       ? `  import LocaleSwitcher from "$lib/components/LocaleSwitcher.svelte";\n`

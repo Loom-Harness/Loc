@@ -184,10 +184,6 @@ export const messages = {
     `theme 'colorScheme' must be one of ${p.known}; got '${p.value}'.`,
   "loom.page-property-duplicate": (p: { name: unknown; prop: unknown }) =>
     `Page '${p.name}' declares more than one '${p.prop}' property; keep just the first.`,
-  "loom.page-menu-key-unknown": (p: { key: unknown; name: unknown; known: unknown }) =>
-    `Unknown menu metadata key '${p.key}' on page '${p.name}'. Recognised keys: ${p.known}.`,
-  "loom.page-layout-unknown": (p: { layout: unknown; name: unknown; known: unknown }) =>
-    `Unknown layout '${p.layout}' on page '${p.name}'. Recognised: ${p.known}.`,
   "loom.store-lifetime-invalid": (p: {
     name: unknown;
     lifetime: unknown;
@@ -550,6 +546,7 @@ export const messages = {
     `which takes ${p.length} parameter(s) (${p.params}). ` +
     `\`Action\` renders a one-shot button that submits no parameters, so they would be silently dropped. ` +
     `Use \`OperationForm(of: ${p.aggName}, op: ${p.opName})\` — it renders the parameter inputs.`,
+  "loom.action-payload-mismatch#call-arguments": (p: { reason: unknown }) => `${p.reason}.`,
   "loom.action-payload-mismatch#supplies-a-payload-value": (p: {
     where: unknown;
     name: unknown;

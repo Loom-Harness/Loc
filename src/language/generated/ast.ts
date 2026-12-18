@@ -1947,12 +1947,14 @@ export function isLambda(item: unknown): item is Lambda {
 export interface Layout extends langium.AstNode {
     readonly $container: Model | System;
     readonly $type: 'Layout';
+    legacySpelling: boolean;
     name: string;
     slots: Array<LayoutSlot>;
 }
 
 export const Layout = {
     $type: 'Layout',
+    legacySpelling: 'legacySpelling',
     name: 'name',
     slots: 'slots'
 } as const;
@@ -2011,11 +2013,13 @@ export function isLayoutNamedSlot(item: unknown): item is LayoutNamedSlot {
 export interface LayoutProp extends langium.AstNode {
     readonly $container: Page;
     readonly $type: 'LayoutProp';
+    legacySpelling: boolean;
     value: LooseName;
 }
 
 export const LayoutProp = {
     $type: 'LayoutProp',
+    legacySpelling: 'legacySpelling',
     value: 'value'
 } as const;
 
@@ -2404,11 +2408,13 @@ export function isMemberSuffix(item: unknown): item is MemberSuffix {
 export interface MenuBlock extends langium.AstNode {
     readonly $container: Ui;
     readonly $type: 'MenuBlock';
+    legacySpelling: boolean;
     sections: Array<MenuSection>;
 }
 
 export const MenuBlock = {
     $type: 'MenuBlock',
+    legacySpelling: 'legacySpelling',
     sections: 'sections'
 } as const;
 
@@ -2837,11 +2843,13 @@ export interface PageMenuMeta extends langium.AstNode {
     readonly $container: Page;
     readonly $type: 'PageMenuMeta';
     entries: Array<MenuMetaEntry>;
+    legacySpelling: boolean;
 }
 
 export const PageMenuMeta = {
     $type: 'PageMenuMeta',
-    entries: 'entries'
+    entries: 'entries',
+    legacySpelling: 'legacySpelling'
 } as const;
 
 export function isPageMenuMeta(item: unknown): item is PageMenuMeta {
@@ -3127,6 +3135,23 @@ export const PrimitiveType = {
 
 export function isPrimitiveType(item: unknown): item is PrimitiveType {
     return reflection.isInstance(item, PrimitiveType.$type);
+}
+
+export interface PrincipalSetting extends langium.AstNode {
+    readonly $container: ServicePrincipal;
+    readonly $type: 'PrincipalSetting';
+    key: string;
+    value: NameRefIdent;
+}
+
+export const PrincipalSetting = {
+    $type: 'PrincipalSetting',
+    key: 'key',
+    value: 'value'
+} as const;
+
+export function isPrincipalSetting(item: unknown): item is PrincipalSetting {
+    return reflection.isInstance(item, PrincipalSetting.$type);
 }
 
 export interface Projection extends langium.AstNode {
@@ -3840,6 +3865,23 @@ export function isServiceConnectionSource(item: unknown): item is ServiceConnect
     return reflection.isInstance(item, ServiceConnectionSource.$type);
 }
 
+export interface ServicePrincipal extends langium.AstNode {
+    readonly $container: System;
+    readonly $type: 'ServicePrincipal';
+    name: string;
+    settings: Array<PrincipalSetting>;
+}
+
+export const ServicePrincipal = {
+    $type: 'ServicePrincipal',
+    name: 'name',
+    settings: 'settings'
+} as const;
+
+export function isServicePrincipal(item: unknown): item is ServicePrincipal {
+    return reflection.isInstance(item, ServicePrincipal.$type);
+}
+
 export type SessionMode = 'cookie' | 'jwt';
 
 export function isSessionMode(item: unknown): item is SessionMode {
@@ -4184,7 +4226,7 @@ export function isSystem(item: unknown): item is System {
     return reflection.isInstance(item, System.$type);
 }
 
-export type SystemMember = Api | AuthBlock | BoundedContext | Capability | ChannelSource | Deployable | FunctionDecl | I18nBlock | Layout | Resource | RolesBlock | Storage | Subdomain | TenancyDecl | TestE2E | ThemeBlock | TimerSource | Ui | UserBlock;
+export type SystemMember = Api | AuthBlock | BoundedContext | Capability | ChannelSource | Deployable | FunctionDecl | I18nBlock | Layout | Resource | RolesBlock | ServicePrincipal | Storage | Subdomain | TenancyDecl | TestE2E | ThemeBlock | TimerSource | Ui | UserBlock;
 
 export const SystemMember = {
     $type: 'SystemMember'
@@ -5159,6 +5201,7 @@ export type DddAstType = {
     PreconditionStmt: PreconditionStmt
     PrimitiveConversion: PrimitiveConversion
     PrimitiveType: PrimitiveType
+    PrincipalSetting: PrincipalSetting
     Projection: Projection
     ProjectionJoin: ProjectionJoin
     ProjectionMember: ProjectionMember
@@ -5193,6 +5236,7 @@ export type DddAstType = {
     SensitivityCatalogue: SensitivityCatalogue
     SensitivityClause: SensitivityClause
     ServiceConnectionSource: ServiceConnectionSource
+    ServicePrincipal: ServicePrincipal
     ShapeEntry: ShapeEntry
     SlotType: SlotType
     Solution: Solution
@@ -6738,6 +6782,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         Layout: {
             name: Layout.$type,
             properties: {
+                legacySpelling: {
+                    name: Layout.legacySpelling,
+                    defaultValue: false
+                },
                 name: {
                     name: Layout.name
                 },
@@ -6781,6 +6829,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         LayoutProp: {
             name: LayoutProp.$type,
             properties: {
+                legacySpelling: {
+                    name: LayoutProp.legacySpelling,
+                    defaultValue: false
+                },
                 value: {
                     name: LayoutProp.value
                 }
@@ -7043,6 +7095,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         MenuBlock: {
             name: MenuBlock.$type,
             properties: {
+                legacySpelling: {
+                    name: MenuBlock.legacySpelling,
+                    defaultValue: false
+                },
                 sections: {
                     name: MenuBlock.sections,
                     defaultValue: [],
@@ -7421,6 +7477,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: PageMenuMeta.entries,
                     defaultValue: [],
                     optional: true
+                },
+                legacySpelling: {
+                    name: PageMenuMeta.legacySpelling,
+                    defaultValue: false
                 }
             },
             superTypes: [PageProp.$type]
@@ -7654,6 +7714,18 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [BaseType.$type]
+        },
+        PrincipalSetting: {
+            name: PrincipalSetting.$type,
+            properties: {
+                key: {
+                    name: PrincipalSetting.key
+                },
+                value: {
+                    name: PrincipalSetting.value
+                }
+            },
+            superTypes: []
         },
         Projection: {
             name: Projection.$type,
@@ -8298,6 +8370,20 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [ConnectionSource.$type]
+        },
+        ServicePrincipal: {
+            name: ServicePrincipal.$type,
+            properties: {
+                name: {
+                    name: ServicePrincipal.name
+                },
+                settings: {
+                    name: ServicePrincipal.settings,
+                    defaultValue: [],
+                    optional: true
+                }
+            },
+            superTypes: [SystemMember.$type]
         },
         ShapeEntry: {
             name: ShapeEntry.$type,

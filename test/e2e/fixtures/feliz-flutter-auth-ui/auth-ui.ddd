@@ -19,7 +19,7 @@
 //      reads.
 //
 // Gates, one per site the frontends mirror:
-//   - menu:   "Public" ungated (control), "Admin" role == admin, "Super" role
+//   - nav:    "Public" ungated (control), "Admin" role == admin, "Super" role
 //             == superadmin — the dev-stub admin sees Admin and not Super;
 //   - page:   /admin and /super render their body or the Forbidden view;
 //   - action: the Approve button on a Job's page is shown to admin only, and
@@ -69,13 +69,6 @@ system Gatekeeper {
         data: j => Toolbar {
           Action { j.approve }
         }
-      }
-    }
-    menu {
-      section "Main" {
-        link Public,
-        link Admin,
-        link Super
       }
     }
   }
