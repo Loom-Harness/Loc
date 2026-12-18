@@ -378,6 +378,8 @@ function stepNode(id: string, s: WorkflowStmtIR): StepNode {
       return { id, decl: `${id}["${label(`send ${s.record}`)}"]` };
     case "with-org":
       return { id, decl: `${id}["${label("with organizationContext.org")}"]` };
+    case "with-user":
+      return { id, decl: `${id}["${label(`with currentUser = ${withUserName(s)}`)}"]` };
     default: {
       // CR1-f: the switch was already total by case count, which `tsc` enforced
       // only as "function lacks ending return".  The explicit never-check says
@@ -649,6 +651,8 @@ function sequenceMessages(s: WorkflowStmtIR): SeqLine[] {
       return [call(s.context, `${s.record}`)];
     case "with-org":
       return [note("with organizationContext.org"), ...s.body.flatMap(sequenceMessages)];
+    case "with-user":
+      return [note(`with currentUser = ${withUserName(s)}`), ...s.body.flatMap(sequenceMessages)];
     default: {
       // CR1-f — see `stepNode`.  Total by case count already; the never-check
       // makes that a stated invariant rather than an implicit one.
@@ -763,4 +767,9 @@ export function renderSequenceDiagram(sys: SystemIR): string {
 
 export function renderDeploymentDiagram(sys: SystemIR): string {
   return buildDeploymentDiagram(sys) + "\n";
+}
+
+/** The principal a `with currentUser = …` block names. */
+function withUserName(s: Extract<WorkflowStmtIR, { kind: "with-user" }>): string {
+  return s.principal.kind === "service" ? s.principal.name : "cause";
 }

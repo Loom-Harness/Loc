@@ -42,6 +42,7 @@ export function nestedSaveScopes(st: WorkflowStmtIR): SaveScope[] {
         ...st.arms.map((a) => ({ kind: "branch" as const, body: a.body, saves: a.savesInArm })),
         { kind: "branch", body: st.elseBody ?? [], saves: st.savesInElse },
       ];
+    case "with-user":
     case "with-org":
       return [{ kind: "branch", body: st.body, saves: st.savesInScope }];
     case "precondition":
