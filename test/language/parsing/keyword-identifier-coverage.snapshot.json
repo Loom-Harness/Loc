@@ -2474,6 +2474,16 @@
     "paramName",
     "stateField"
   ],
+  "version": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "views": [
     "fieldName",
     "fieldNameAfterField",
