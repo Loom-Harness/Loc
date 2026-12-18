@@ -197,6 +197,10 @@ export function printStructural(node: AstNode): string {
       return printI18nBlock(node as I18nBlock);
     case "UserBlock":
       return printUserBlock(node as UserBlock);
+    case "ServicePrincipal": {
+      const sp = node as import("../generated/ast.js").ServicePrincipal;
+      return `user ${sp.name} { ${sp.settings.map((st) => `${st.key}: ${st.value}`).join("  ")} }`;
+    }
     case "AuthBlock":
       return printAuthBlock(node as AuthBlock);
     case "TenancyDecl":

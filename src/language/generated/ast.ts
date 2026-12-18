@@ -3139,6 +3139,23 @@ export function isPrimitiveType(item: unknown): item is PrimitiveType {
     return reflection.isInstance(item, PrimitiveType.$type);
 }
 
+export interface PrincipalSetting extends langium.AstNode {
+    readonly $container: ServicePrincipal;
+    readonly $type: 'PrincipalSetting';
+    key: string;
+    value: NameRefIdent;
+}
+
+export const PrincipalSetting = {
+    $type: 'PrincipalSetting',
+    key: 'key',
+    value: 'value'
+} as const;
+
+export function isPrincipalSetting(item: unknown): item is PrincipalSetting {
+    return reflection.isInstance(item, PrincipalSetting.$type);
+}
+
 export interface Projection extends langium.AstNode {
     readonly $container: BoundedContext;
     readonly $type: 'Projection';
@@ -3852,6 +3869,23 @@ export function isServiceConnectionSource(item: unknown): item is ServiceConnect
     return reflection.isInstance(item, ServiceConnectionSource.$type);
 }
 
+export interface ServicePrincipal extends langium.AstNode {
+    readonly $container: System;
+    readonly $type: 'ServicePrincipal';
+    name: string;
+    settings: Array<PrincipalSetting>;
+}
+
+export const ServicePrincipal = {
+    $type: 'ServicePrincipal',
+    name: 'name',
+    settings: 'settings'
+} as const;
+
+export function isServicePrincipal(item: unknown): item is ServicePrincipal {
+    return reflection.isInstance(item, ServicePrincipal.$type);
+}
+
 export type SessionMode = 'cookie' | 'jwt';
 
 export function isSessionMode(item: unknown): item is SessionMode {
@@ -4196,7 +4230,7 @@ export function isSystem(item: unknown): item is System {
     return reflection.isInstance(item, System.$type);
 }
 
-export type SystemMember = Api | AuthBlock | BoundedContext | Capability | ChannelSource | Deployable | FunctionDecl | I18nBlock | Layout | Resource | RolesBlock | Storage | Subdomain | TenancyDecl | TestE2E | ThemeBlock | TimerSource | Ui | UserBlock;
+export type SystemMember = Api | AuthBlock | BoundedContext | Capability | ChannelSource | Deployable | FunctionDecl | I18nBlock | Layout | Resource | RolesBlock | ServicePrincipal | Storage | Subdomain | TenancyDecl | TestE2E | ThemeBlock | TimerSource | Ui | UserBlock;
 
 export const SystemMember = {
     $type: 'SystemMember'
@@ -5230,6 +5264,7 @@ export type DddAstType = {
     PreconditionStmt: PreconditionStmt
     PrimitiveConversion: PrimitiveConversion
     PrimitiveType: PrimitiveType
+    PrincipalSetting: PrincipalSetting
     Projection: Projection
     ProjectionJoin: ProjectionJoin
     ProjectionMember: ProjectionMember
@@ -5264,6 +5299,7 @@ export type DddAstType = {
     SensitivityCatalogue: SensitivityCatalogue
     SensitivityClause: SensitivityClause
     ServiceConnectionSource: ServiceConnectionSource
+    ServicePrincipal: ServicePrincipal
     ShapeEntry: ShapeEntry
     SlotType: SlotType
     Solution: Solution
@@ -7749,6 +7785,18 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: [BaseType.$type]
         },
+        PrincipalSetting: {
+            name: PrincipalSetting.$type,
+            properties: {
+                key: {
+                    name: PrincipalSetting.key
+                },
+                value: {
+                    name: PrincipalSetting.value
+                }
+            },
+            superTypes: []
+        },
         Projection: {
             name: Projection.$type,
             properties: {
@@ -8396,6 +8444,20 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [ConnectionSource.$type]
+        },
+        ServicePrincipal: {
+            name: ServicePrincipal.$type,
+            properties: {
+                name: {
+                    name: ServicePrincipal.name
+                },
+                settings: {
+                    name: ServicePrincipal.settings,
+                    defaultValue: [],
+                    optional: true
+                }
+            },
+            superTypes: [SystemMember.$type]
         },
         ShapeEntry: {
             name: ShapeEntry.$type,

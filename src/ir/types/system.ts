@@ -20,6 +20,9 @@ export interface SystemIR {
   /** The system's role catalogue (`roles { … }`): the roles a principal's
    *  `role` claim may hold.  Absent when the system declares none. */
   roles?: RoleDeclIR[];
+  /** The declared service principals (`user Janitor { role: janitor }`):
+   *  named non-human actors a body runs as through `with currentUser = X`. */
+  servicePrincipals?: ServicePrincipalIR[];
   /** Optional system-wide OIDC auth config.  Populated when the source
    *  declares an `auth { ... }` block at system scope.  Requires a
    *  `user { ... }` block (validator enforces).  Drives the generated
@@ -226,6 +229,15 @@ export interface ThemeIR {
  *  ordinary TypeIR — primitives, `X id`, enums, value-objects,
  *  optional `T?` — and contributes to the emitted User type plus
  *  the `currentUser` magic identifier's member-access surface. */
+/** A declared service principal.  It is a member of every tenant with
+ *  `role`, implied by the declaration; its id is derived from its name
+ *  (`servicePrincipalId`). */
+export interface ServicePrincipalIR {
+  name: string;
+  /** A catalogue role name. */
+  role: string;
+}
+
 /** One role of the system's `roles { }` catalogue. */
 export interface RoleDeclIR {
   /** The bare name (`clerk`) — also the runtime string of the `role` claim. */

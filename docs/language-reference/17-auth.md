@@ -925,6 +925,44 @@ Two diagnostics follow from the rule:
 - **`loom.reactor-gate-unsatisfiable`** (warning) — a reactor reaches a `requires` (its own, or the hoisted gate of an operation it calls) that reads `currentUser` and never mentions `currentUser.isSystem`. With every claim empty that gate refuses every event with 403. Add the disjunct, call an ungated operation, or move the check onto the command that emits the event.
 - **`loom.timer-tenant-read`** (error) — a reactor on a `timerSource` tick reads a `tenantOwned` aggregate. A tick has no originating request, so the system principal has no tenant and the read's tenant filter matches nothing. Make the cross-tenant read explicit — a `find` (or inline `Repo.all`) with `ignoring tenantOwned`.
 
+## Service principals
+
+`user Janitor { role: janitor }` declares a service principal: a named non-human actor. It is a member of every tenant with its catalogue role, implied by the declaration — no membership row is written and no tenant admin can remove it. Its id is derived from the system and principal names, so it is stable across boots and deployables; records name it `service:Janitor`.
+
+`with currentUser = Janitor { … }` runs a block as it, in any workflow or handler body: inside, `currentUser.role` is `janitor` and `currentUser.permissions` are that role's grants. `with currentUser = cause { … }` runs a block as the user whose request raised the event, with their membership role in the frame's tenant (a timer tick has no cause: the block's principal holds no role and no permission). Neither changes the operating tenant or `causedBy`, and neither is `isSystem`.
+
+```ddd
+roles { clerk grants [ordersRead]  janitor grants [ordersArchive] }
+user Janitor { role: janitor }
+
+commandHandler SweepAsJanitor(cmd: SweepJanitor): int {
+  with currentUser = Janitor {
+    let o = Order.get(cmd.order)
+    o.archive()          // requires currentUser.permissions.contains(ordersArchive)
+  }
+  return 1
+}
+```
+
+```ts
+await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (currentUser) => {
+  void currentUser;
+  const o = await orders.getById(cmd.order);
+  if (!((currentUser.permissions).includes("shop.ordersArchive"))) throw new ForbiddenError("…");
+  o.archive();
+  await orders.save(o);
+});
+```
+
+Every entry writes one structured `principal-override` log line (principal, site, `causedBy`).
+
+| Situation | Diagnostic |
+| --- | --- |
+| A setting other than `role`, a missing or repeated `role`, or two principals with one name | `loom.role-service-principal` |
+| The role is not in the catalogue | `loom.role-unknown` |
+| `with currentUser = X` where `X` is neither `cause` nor a declared principal | `loom.with-provider` |
+| `with currentUser` on a frozen backend | `loom.target-frozen-unsupported` |
+
 ## Tenancy — `tenancy using <Registry>`
 
 Multi-tenancy is the auth layer's data-partitioning half and shares its principal. A `tenancy using` block in the registry's subdomain names the registry, each backend deployable names the claim with `tenant: user.<claim>`, and each aggregate then declares an explicit stance:
@@ -966,7 +1004,7 @@ policy {
 
 ### The `with` statement
 
-`with organizationContext.org = <org id> { … }` runs its body in another org, in any workflow or handler body — a request frame included. Inside the block filters, stamps, gates, masks, nested calls and sends read the new org; the caller stays the caller (nothing becomes the system principal) and `causedBy` never changes. With a membership aggregate, `currentUser.role` inside the block is the caller's membership role in the named org, or absent when they are no member there. The value is an org id (`o.id` of a registry row, `o.tenantId` of a tenant-owned row, a string or an id field); `with currentUser = …` is refused until `user X` declarations exist.
+`with organizationContext.org = <org id> { … }` runs its body in another org, in any workflow or handler body — a request frame included. Inside the block filters, stamps, gates, masks, nested calls and sends read the new org; the caller stays the caller (nothing becomes the system principal) and `causedBy` never changes. With a membership aggregate, `currentUser.role` inside the block is the caller's membership role in the named org, or absent when they are no member there. The value is an org id (`o.id` of a registry row, `o.tenantId` of a tenant-owned row, a string or an id field). `with currentUser = …` runs a block as another principal ([Service principals](#service-principals)).
 
 ```ddd
 commandHandler RemindOrgHandler(cmd: RemindOrg): int {
@@ -987,7 +1025,7 @@ Every entry writes one structured `org-override` log line (provider, value, site
 
 | Situation | Diagnostic |
 | --- | --- |
-| `with` over a provider other than `organizationContext.org` (`currentUser` included) | `loom.with-provider` |
+| `with` over a provider other than `organizationContext.org` or `currentUser`, or `with currentUser =` a value that is neither `cause` nor a declared `user X` | `loom.with-provider` |
 | `with` outside a workflow or handler body | `loom.with-placement` |
 | `with organizationContext.org` in a system with no tenancy | `loom.with-org-without-tenancy` |
 | The value is not an org id | `loom.with-org-value` |

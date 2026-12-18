@@ -11,12 +11,15 @@
 //     admits it) and leaves an `AccessRecord` in the operating org.
 //   - A caller with an active membership in an org may switch into it whatever
 //     its home org: `bea` (home `B1`) is a member of `A1`; `lea` left `A1`.
+//   - `Janitor` is a service principal: `SweepAccount` relabels an account as
+//     it, and its entry names it `service:Janitor` with its role.
 //
 // Not a corpus `test e2e`: the pseudonym arm needs the `x-org-context` and
 // `x-access-reason` headers, which that vocabulary cannot send.
 system HistoryActors {
-  roles { admin }
+  roles { admin  janitor }
   user { id: string  tenantId: string  email: string?  staff: bool }
+  user Janitor { role: janitor }
 
   subdomain Core {
     tenancy using Org
@@ -34,7 +37,18 @@ system HistoryActors {
           name := to
         }
       }
-      aggregate Account audited is tenantOwned has crud { label: string }
+      aggregate Account audited is tenantOwned has crud {
+        label: string
+        operation relabel(to: string) { label := to }
+      }
+      command SweepAccount { account: Account id  label: string }
+      commandHandler SweepAsJanitor(cmd: SweepAccount): int {
+        with currentUser = Janitor {
+          let a = Account.get(cmd.account)
+          a.relabel(cmd.label)
+        }
+        return 1
+      }
       aggregate AccessRecord is tenantOwned, accessRecord { }
 
 
@@ -60,7 +74,9 @@ system HistoryActors {
       }
     }
   }
-  api PeopleApi has routes(of: Core)
+  api PeopleApi has routes(of: Core) {
+    route POST "/sweep-account" send People.SweepAccount
+  }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {
