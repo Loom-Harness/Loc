@@ -30,7 +30,6 @@ system Gatekeeper {
     page Public { route: "/public" body: Heading { "Public" } }
     page Admin { route: "/admin" requires currentUser.role == admin body: Heading { "Admin Area" } }
     page Super { route: "/super" requires currentUser.role == superadmin body: Heading { "Super Area" } }
-    menu { section "Main" { link Public, link Admin, link Super } }
   }
 
   deployable phoenixApp {

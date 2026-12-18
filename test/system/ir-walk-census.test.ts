@@ -27,7 +27,7 @@ import { LIVE_FENCES } from "../_helpers/live-fences.js";
 // call). Two shapes, both over a receiver whose static type is exactly
 // (or includes) `ExprIR` / `StmtIR` / `WorkflowStmtIR` — verified with the
 // real TypeScript checker, not a variable-name guess, so a switch over an
-// unrelated `.kind` field (`TypeIR.kind`, `AuthzFilterKind`, `PageLayoutIR`,
+// unrelated `.kind` field (`TypeIR.kind`, `AuthzFilterKind`, `LoadPlanIR`,
 // …) reusing a common receiver name (`e`, `s`, `node`, …) is never counted:
 //
 //   1. `switch (<recv>.kind) { … }`
@@ -1061,7 +1061,7 @@ describe("IR walk census — no hand-rolled switch/if-chain over ExprIR/StmtIR/W
   });
 
   it("never counts a switch on an unrelated `.kind` field sharing a receiver name", () => {
-    // `TypeIR.kind`, `AuthzFilterKind`, `PageLayoutIR.kind`, `LoadPlanIR.kind`
+    // `TypeIR.kind`, `AuthzFilterKind`, `FrameIR`, `LoadPlanIR.kind`
     // and friends all reuse the same common receiver names (`e`, `s`, `node`,
     // `t`) the naive `grep -E "switch \\((e|s|node)\\.kind\\)"` baseline this
     // packet started from cannot distinguish. The type-checked detector must

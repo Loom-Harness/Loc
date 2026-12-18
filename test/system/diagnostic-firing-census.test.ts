@@ -264,15 +264,13 @@ system S {
 }`;
 
 /** A `ui { … }` whose members ARE the defect, over a minimal module + api so
- *  an `api <P>: SubApi` parameter resolves.  `layouts` adds system-level
- *  `layout` declarations for the slot rules. */
-const uiMembers = (members: string, opts: { layouts?: string } = {}): string => `
+ *  an `api <P>: SubApi` parameter resolves. */
+const uiMembers = (members: string): string => `
 system S {
   subdomain Sub { context C has handlers {
     aggregate Thing has crud { name: string }
   } }
   api SubApi has routes(of: Sub)
-${opts.layouts ? `  ${opts.layouts}` : ""}
   ui WebApp {
     framework: react
     ${members}
@@ -2496,9 +2494,6 @@ system P {
 }`,
   "loom.frame-banner-field": uiMembers('frame: Frame { banner: { left: Text { "x" } } }'),
   "loom.frame-duplicate": uiMembers("frame: none  frame: none"),
-  "loom.frame-layout": uiMembers(
-    'frame: none  page P { route: "/p"  layout: none  body: Text { "p" } }',
-  ),
   "loom.frame-misplaced": uiMembers('page P { route: "/p"  body: Frame { } }'),
   "loom.frame-not-found-area": uiMembers(
     'area A { frame: Frame { notFound: Text { "x" } }  page P { route: "/p"  body: Text { "p" } } }',
@@ -2900,19 +2895,6 @@ system P {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable app { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
-  "loom.layout-main-slot-missing": uiMembers(
-    'page P { route: "/a"  body: Stack { Text { "x" } } }',
-    { layouts: 'layout NoMain { header { Text { "h" } } }' },
-  ),
-  // `layout <Name> { … }` — the reserved-name and slot-count rules.
-  "loom.layout-name-reserved": uiMembers('page P { route: "/a"  body: Stack { Text { "x" } } }', {
-    layouts: "layout default { main }",
-  }),
-  // Both slugs: the `main` slot counted on its own, and a named slot repeated.
-  "loom.layout-slot-duplicate": uiMembers('page P { route: "/a"  body: Stack { Text { "x" } } }', {
-    layouts:
-      'layout TwoMain { main  main }\n  layout Chrome { main  header { Text { "h" } }  header { Text { "i" } } }',
-  }),
   "loom.let-type-mismatch": orderOps('operation bad() { let n: int = "x" }'),
   // A locator matcher (`toHaveText` / `toHaveCount` / `toBeVisible`) reads a
   // DOM node, so its receiver has to be a field read on a row the test has on
@@ -3030,24 +3012,6 @@ system MemberBackstop {
     }
   } }
 }`,
-  "loom.menu-link-property-unknown": uiMembers(
-    'page P { route: "/a"  body: Stack { Text { "hi" } } }\n' +
-      '    menu { section "Main" { link P { bogusKey: "x" } } }',
-  ),
-
-  // A `menu` link naming a page that does not exist.  The linker already
-  // reports the bare unresolved reference; this check is the one that names
-  // what IS linkable — and a scaffolded page is named by ROLE inside a
-  // per-aggregate area (`Orders.List`), so the unqualified name an author
-  // reaches for is almost never the one that resolves.
-  "loom.menu-link-unresolved": uiPages(
-    " with scaffold(aggregates: [Order])",
-    `    menu {
-      section "Sales" {
-        link OrderList
-      }
-    }`,
-  ),
   "loom.migration-enum-value-form": `
 enum Status { Open, Closed }
 ${systemScope("")}
@@ -3409,13 +3373,6 @@ system S {
     port: 3001
   }
 }`,
-  "loom.page-layout-unknown": uiMembers(
-    'page P { route: "/a"  layout: Nonesuch  body: Stack { Text { "hi" } } }',
-  ),
-  "loom.page-menu-key-unknown": uiMembers(
-    'page P { route: "/a"  menu { bogus: "x" }  body: Stack { Text { "hi" } } }',
-  ),
-
   // `Stat(label, value)` is a fixed two-slot shape, not a children container —
   // a third positional is rendered by no design pack (A7's arity half).
   "loom.page-primitive-extra-children": `
@@ -4111,9 +4068,23 @@ system S {
     "system S { subdomain M { context C {\n" +
     "  aggregate Order {\n    implements softDeletable\n    code: string\n  }\n} } }",
 
+  // The dropped `layout` spelling still parses so the error lands on the keyword;
+  // the old spelling is the point of this fixture, so keep it as written.
+  "loom.removed-layout":
+    "system S {\n" +
+    "  layout Shell { main }\n" +
+    '  ui Web { page Home { route: "/"  layout: Shell  body: Text { "x" } } }\n}',
+
   "loom.removed-macro-name":
     "system S { subdomain M { context C {\n" +
     "  aggregate Order has crudish { code: string }\n} } }",
+
+  // The dropped `menu { }` spelling still parses so the error lands on the keyword;
+  // the old spelling is the point of this fixture, so keep it as written.
+  "loom.removed-menu":
+    "system S {\n" +
+    '  ui Web { page Home { route: "/"  body: Text { "x" } }\n' +
+    '    menu { section "Main" { link Home } } }\n}',
 
   // The `repository` declaration is the point of this fixture, so keep it as written.
   "loom.removed-repository":
@@ -5741,12 +5712,6 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: W { Sales: api } port: 3001 }
 }`,
-  "loom.ui-menu-duplicate": uiMembers(
-    'page P { route: "/a"  body: Stack { Text { "hi" } } }\n' +
-      '    menu { section "Main" { link P } }\n' +
-      '    menu { section "Other" { link P } }',
-  ),
-
   // A frontend deployable whose ui READS `currentUser` while the ui is not
   // served under auth (`auth: ui` absent) — arrived on `main` mid-PR, same as
   // the three above.

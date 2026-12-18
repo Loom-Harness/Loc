@@ -1947,12 +1947,14 @@ export function isLambda(item: unknown): item is Lambda {
 export interface Layout extends langium.AstNode {
     readonly $container: Model | System;
     readonly $type: 'Layout';
+    legacySpelling: boolean;
     name: string;
     slots: Array<LayoutSlot>;
 }
 
 export const Layout = {
     $type: 'Layout',
+    legacySpelling: 'legacySpelling',
     name: 'name',
     slots: 'slots'
 } as const;
@@ -2011,11 +2013,13 @@ export function isLayoutNamedSlot(item: unknown): item is LayoutNamedSlot {
 export interface LayoutProp extends langium.AstNode {
     readonly $container: Page;
     readonly $type: 'LayoutProp';
+    legacySpelling: boolean;
     value: LooseName;
 }
 
 export const LayoutProp = {
     $type: 'LayoutProp',
+    legacySpelling: 'legacySpelling',
     value: 'value'
 } as const;
 
@@ -2404,11 +2408,13 @@ export function isMemberSuffix(item: unknown): item is MemberSuffix {
 export interface MenuBlock extends langium.AstNode {
     readonly $container: Ui;
     readonly $type: 'MenuBlock';
+    legacySpelling: boolean;
     sections: Array<MenuSection>;
 }
 
 export const MenuBlock = {
     $type: 'MenuBlock',
+    legacySpelling: 'legacySpelling',
     sections: 'sections'
 } as const;
 
@@ -2837,11 +2843,13 @@ export interface PageMenuMeta extends langium.AstNode {
     readonly $container: Page;
     readonly $type: 'PageMenuMeta';
     entries: Array<MenuMetaEntry>;
+    legacySpelling: boolean;
 }
 
 export const PageMenuMeta = {
     $type: 'PageMenuMeta',
-    entries: 'entries'
+    entries: 'entries',
+    legacySpelling: 'legacySpelling'
 } as const;
 
 export function isPageMenuMeta(item: unknown): item is PageMenuMeta {
@@ -6738,6 +6746,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         Layout: {
             name: Layout.$type,
             properties: {
+                legacySpelling: {
+                    name: Layout.legacySpelling,
+                    defaultValue: false
+                },
                 name: {
                     name: Layout.name
                 },
@@ -6781,6 +6793,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         LayoutProp: {
             name: LayoutProp.$type,
             properties: {
+                legacySpelling: {
+                    name: LayoutProp.legacySpelling,
+                    defaultValue: false
+                },
                 value: {
                     name: LayoutProp.value
                 }
@@ -7043,6 +7059,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         MenuBlock: {
             name: MenuBlock.$type,
             properties: {
+                legacySpelling: {
+                    name: MenuBlock.legacySpelling,
+                    defaultValue: false
+                },
                 sections: {
                     name: MenuBlock.sections,
                     defaultValue: [],
@@ -7421,6 +7441,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: PageMenuMeta.entries,
                     defaultValue: [],
                     optional: true
+                },
+                legacySpelling: {
+                    name: PageMenuMeta.legacySpelling,
+                    defaultValue: false
                 }
             },
             superTypes: [PageProp.$type]
