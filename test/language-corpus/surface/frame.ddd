@@ -1,9 +1,8 @@
 // Surface fixture: the page frame and its SEO metadata — a ui `frame:` with an
 // area that replaces it, an area `subframe:`, a frame removed with `none`, a
-// named layout with a `sidebar` slot, a page's `description`, `ogImage` and
-// `canonical`, a deployable `favicon`, a ui `function … extern from`, a
-// context-qualified page link, the system `i18n` block, and an api `urlStyle`
-// with an `httpStatus` override.
+// page's `description`, `ogImage` and `canonical`, a deployable `favicon`, a ui
+// `function … extern from`, a context-qualified page link, the system `i18n`
+// block, and an api `urlStyle` with an `httpStatus` override.
 version 0
 
 system Shop {
@@ -15,9 +14,8 @@ system Shop {
       name: string
       create(name: string)
     }
-    repository Cards for Card
     queryHandler FindCard(name: string): Card {
-      if let c = Cards.find(name) {
+      if let c = Card.find(name) {
         return c
       } else {
         notFound "no such card"
@@ -29,12 +27,6 @@ system Shop {
     urlStyle: resource
     httpStatus OutOfStock -> 409
     route GET "/cards/{name}" -> Shelves.FindCard
-  }
-
-  layout Wide {
-    header { Text { "wide-header" } }
-    sidebar { Text { "wide-sidebar" } }
-    main
   }
 
   ui WebApp {
@@ -70,10 +62,6 @@ system Shop {
     }
   }
 
-  ui DocsApp {
-    page Guide { route: "/" title: "Guide" layout: Wide body: Text { "guide-body" } }
-  }
-
   storage primary { type: postgres }
   resource shelvesState { for: Shelves, kind: state, use: primary }
   deployable api {
@@ -90,12 +78,5 @@ system Shop {
     ui: WebApp
     port: 3001
     favicon: "./favicon.svg"
-  }
-  deployable docsApp {
-    platform: web
-    design: shadcn
-    targets: api
-    ui: DocsApp
-    port: 3002
   }
 }
