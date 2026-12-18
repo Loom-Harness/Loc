@@ -3,11 +3,11 @@
 
 import { registerMacro } from "../registry.js";
 import crud from "./crud.macro.js";
+import partnership from "./partnership/partnership.macro.js";
 import dashboard from "./scaffold/dashboard.macro.js";
 import getHandler from "./scaffold/getHandler.macro.js";
 import getRoute from "./scaffold/getRoute.macro.js";
 import handlers from "./scaffold/handlers.macro.js";
-import partnership from "./partnership/partnership.macro.js";
 import pagedHandler from "./scaffold/pagedHandler.macro.js";
 import pagedRoute from "./scaffold/pagedRoute.macro.js";
 import routes from "./scaffold/routes.macro.js";

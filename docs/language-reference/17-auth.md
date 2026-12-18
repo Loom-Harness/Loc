@@ -729,7 +729,7 @@ subdomain Ops {
   permissions { orgsLink }
   tenancy using Org { partnership using Partner(manage: orgsLink) }
   context Directory {
-    aggregate Org has crudish { name: string }
+    aggregate Org has crud { name: string }
     aggregate Partner is tenantOwned { note: string? }
   }
 }
