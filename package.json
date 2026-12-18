@@ -28,6 +28,7 @@
     "test:gen": "vitest run test/generator",
     "test:lang": "vitest run test/language",
     "test:ir": "vitest run test/ir test/system test/macro test/platform test/adapters",
+    "test:language-cut": "LOOM_LANGUAGE_CORPUS_CUT=1 vitest run test/system/language-version.test.ts",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage --testTimeout=90000",
     "test:e2e": "LOOM_E2E=1 vitest run test/e2e/e2e.test.ts",
