@@ -3506,6 +3506,45 @@ system S {
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
   deployable web { platform: reactt, targets: api, ui: WebApp, port: 3001 }
 }`,
+  // `partnership using` with no `tenancy by … of <Registry>`: there are no orgs to link.
+  "loom.partnership-no-tenancy": `
+system S {
+  user { id: string  permissions: string[] }
+  subdomain M {
+    permissions { manage }
+    tenancy using Org { partnership using Partner(manage: manage) }
+    context C { aggregate Org { name: string }  aggregate Partner { note: string? } }
+  }
+}`,
+  // `partnership` applied by hand instead of through the tenancy block.
+  "loom.partnership-not-bound": `
+system S {
+  user { id: string  tenantId: string  permissions: string[] }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    permissions { manage }
+    context C {
+      aggregate Org { name: string }
+      aggregate Partner is tenantOwned, has partnership(manage: manage) { note: string? }
+      policy { write Org requires currentUser.permissions.contains(permissions.manage) }
+    }
+  }
+}`,
+  // The bound aggregate is not tenant-owned: a partnership is a row in each org.
+  "loom.partnership-not-tenant-owned": `
+system S {
+  user { id: string  tenantId: string  permissions: string[] }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    permissions { manage }
+    tenancy using Org { partnership using Partner(manage: manage) }
+    context C {
+      aggregate Org { name: string }
+      aggregate Partner { note: string? }
+      policy { write Org requires currentUser.permissions.contains(permissions.manage) }
+    }
+  }
+}`,
   // Only a command or query record may name a field `id`.
   "loom.payload-id-field": `
 system S {
