@@ -51,6 +51,7 @@ function phaseOf(d: Diagnostic): JsonPhase {
   switch (dataCode(d)) {
     case "lexing-error":
     case "parsing-error":
+    case "loom.version-mismatch":
       return "parse";
     case "linking-error":
       return "scope-link";

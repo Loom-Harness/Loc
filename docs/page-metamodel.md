@@ -880,6 +880,28 @@ Anchor { "Orders", href: SalesApi.listOrdersByCustomer(customerId: c.id) }
 
 `href:` takes nothing else; a destination inside the app is `to:`.
 
+A write on a row the page lists is an action with a declared parameter. A `Button` hands the action
+its arguments with `onClick: ship(<expr>)`; the expression is read where the button stands, so a row
+binding is in scope. Any other handler slot takes an action by name and receives its payload from the
+primitive.
+
+```ddd
+action ship(id: Order id) {
+  match await SalesApi.shipOrder(id: id, carrier: "dhl") { Order o => { note := "shipped" } else => { note := "refused" } }
+}
+Table { rows: orders, Column { field: o => Button { "Ship", onClick: ship(o.id) } } }
+```
+
+```tsx
+const orderShipAt = useShipOrderAt();
+const ship = async (id: string) => { const result = await orderShipAt.mutateAsync({ id: id, input: { carrier: "dhl" } }); … };
+<Button onClick={() => ship(o.id)}>Ship</Button>
+```
+
+`use<Op><Agg>At()` takes no id where it is hoisted; the call names the record. It is emitted for each
+write a page calls with an explicit `id:`. An argument count that differs from the action's parameters,
+or arguments in another slot, is `loom.action-payload-mismatch`.
+
 A write that carries a `when` has a permission probe. `can SalesApi.shipOrder("o-1")` asks it, and a
 trigger gates on it explicitly:
 

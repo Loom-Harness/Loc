@@ -29,6 +29,7 @@ import type {
   Ui,
 } from "./generated/ast.js";
 import { checkBuiltinAggregateUses } from "./validators/builtin-aggregates.js";
+import { checkImportPlacement, checkLanguageVersion } from "./validators/file-statements.js";
 import {
   checkActionTypePosition,
   checkAmbiguousPartRefs,
@@ -217,6 +218,12 @@ export class DddValidator {
     // composition collisions show up alongside other validator
     // diagnostics rather than in a separate diagnostic pipeline.
     guard("macro-expansion", model, () => checkMacroExpansion(model, accept, this.services));
+    // File-level order: imports before declarations; `version N` once, first,
+    // and only in the root file.
+    guard("import-placement", model, () => checkImportPlacement(model, accept));
+    guard("language-version", model, () =>
+      checkLanguageVersion(model, accept, this.services.shared.workspace.LangiumDocuments),
+    );
     // Validate every `string.matches(regex)` call's
     // argument is a string literal that compiles as a RegExp.
     // Walks the entire AST so the rule applies in invariants,
