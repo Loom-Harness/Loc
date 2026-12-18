@@ -29,9 +29,9 @@ const sorted = (s: Iterable<string>) => [...s].sort();
 
 function systemSrc(uiFramework: string): string {
   return `system HostMix {
-  subdomain D { context Shop with scaffoldHandlers { aggregate Order { code: string } repository Orders for Order { } } }
-  ui WebApp with scaffold(subdomains: [D]) { framework: ${uiFramework} }
-  api A with scaffoldApi(of: D)
+  subdomain D { context Shop has handlers { aggregate Order { code: string } } }
+  ui WebApp has scaffold(subdomains: [D]) { framework: ${uiFramework} }
+  api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: A port: 8081 }

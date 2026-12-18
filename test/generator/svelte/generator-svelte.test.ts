@@ -12,9 +12,9 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Shop {
     subdomain Sales {
-        context Orders with scaffoldHandlers {
+        context Orders has handlers {
             enum OrderStatus { Draft, Confirmed, Cancelled }
-            aggregate Customer with crudish {
+            aggregate Customer has crud {
                 name: string
                 email: string
                 invariant name.length > 0
@@ -30,8 +30,6 @@ system Shop {
                 }
                 derived display: string = "Order"
             }
-            repository Customers for Customer
-            repository Orders for Order
             workflow placeOrder {
                 create(customerId: Customer id) {
                     let order = Order.create(
@@ -43,10 +41,10 @@ system Shop {
             }
         }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primarySql }
-    ui WebApp with scaffold(subdomains: [Sales]) {
+    ui WebApp has scaffold(subdomains: [Sales]) {
         framework: svelte
         api Sales: SalesApi
         page Welcome {
@@ -197,11 +195,10 @@ describe("svelte generator — project shape", () => {
     // `/* unsupported expr: id */ undefined`, so the byId read never fetched.
     const out = await generateSystemFiles(`
       system S {
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi has routes(of: Sales)
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has handlers {
             aggregate Item { name: string }
-            repository Items for Item
           }
         }
         ui WebApp {

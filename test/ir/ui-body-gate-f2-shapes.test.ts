@@ -29,15 +29,13 @@ async function probe(source: string): Promise<{ parseErr: string[]; f2: string[]
 const page = (binding: string, dep: string, body: string) => `
   system S {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales has handlers {
         aggregate Customer { name: string }
         aggregate Order { customerId: Customer id  tags: string[] }
-        repository Customers for Customer { }
-        repository Orders for Order { }
-        workflow placeOrder { create(orderId: Order id) { let o = Orders.get(orderId) } }
+        workflow placeOrder { create(orderId: Order id) { let o = Order.get(orderId) } }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     ui WebApp {
       ${binding}
       page X {
@@ -54,12 +52,11 @@ const page = (binding: string, dep: string, body: string) => `
 const form = (body: string) => `
   system S {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales has handlers {
         aggregate Order { customerId: string }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     ui WebApp {
       api Sales: SalesApi
       page X { route: "/new" body: ${body} }

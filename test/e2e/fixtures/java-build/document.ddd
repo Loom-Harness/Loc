@@ -1,7 +1,7 @@
 system DOC {
   subdomain D {
-    context Cms with scaffoldHandlers {
-      aggregate Article shape: document {
+    context Cms has handlers {
+      aggregate Article {
         title2: string
         viewCount: int
         contains sections: Section[]
@@ -11,17 +11,16 @@ system DOC {
         }
         operation bump() { viewCount := viewCount + 1 }
       }
-      repository Articles for Article { }
       criterion ArticlesPopular(min: int) of Article = this.viewCount >= min
       queryHandler ListPopular(min: int): Article paged {
-        let r = Articles.all(ArticlesPopular(min))
+        let r = Article.all(ArticlesPopular(min))
         return r
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
-  resource st { for: Cms, kind: state, use: primary }
+  resource st { for: Cms, kind: state, use: primary, shape: { Article: document } }
   deployable docApi {
     platform: java
     contexts: [Cms]

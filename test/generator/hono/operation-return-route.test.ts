@@ -25,6 +25,13 @@ async function routes(): Promise<string> {
   return nodeFile(files, "http/order.routes.ts")!;
 }
 
+// The operation route itself lives in the api's route file; the result-union
+// DTOs it declares are local there.
+async function apiRoutes(): Promise<string> {
+  const files = await generateBackendFiles(SRC, "node");
+  return nodeFile(files, "fixture-api/routes.ts")!;
+}
+
 describe("hono routes — exception-less operation returns (spike)", () => {
   it("emits the tagged-union response DTO for the operation return", async () => {
     const r = await routes();
@@ -33,17 +40,17 @@ describe("hono routes — exception-less operation returns (spike)", () => {
   });
 
   it("wires the union DTO as the operation route's 200 response schema", async () => {
-    const r = await routes();
+    const r = await apiRoutes();
     // M-FT.24: the 200 is the success arms only; the NotFound arm answers its
     // own 404, which declares ProblemDetails or NotFound's problem body.
     expect(r).toMatch(
       /200: \{ description: "OK", content: \{ "application\/json": \{ schema: OrderOrNotFoundSuccess \} \} \}/,
     );
     expect(r).toContain(
-      'export const OrderOrNotFoundSuccess = z.discriminatedUnion("type", [z.object({ type: z.literal("Order"),',
+      'const OrderOrNotFoundSuccess = z.discriminatedUnion("type", [z.object({ type: z.literal("Order"),',
     );
     expect(r).toContain(
-      'export const NotFoundProblem = ProblemDetails.extend({ resource: z.string() }).openapi("NotFoundProblem");',
+      'const NotFoundProblem = ProblemDetails.extend({ resource: z.string() }).openapi("NotFoundProblem");',
     );
     expect(r).toContain(
       '404: { description: "Not Found", content: { "application/problem+json": { schema: z.union([ProblemDetails, NotFoundProblem]) } } },',
@@ -51,26 +58,25 @@ describe("hono routes — exception-less operation returns (spike)", () => {
   });
 
   it("captures the operation result and translates an error variant to a ProblemDetails (A1 stdlib defaults)", async () => {
-    const r = await routes();
-    expect(r).toContain("const result = aggregate.reserve();");
-    expect(r).toContain('if (result.type === "NotFound") {');
+    const r = await apiRoutes();
+    expect(r).toContain("const handlerResult = await dispatchReserveOrderCommand(");
+    expect(r).toContain('if (handlerResult.type === "NotFound") {');
     // RFC-7807 problem+json with the stdlib-derived status / title / type URI
     // and the error payload's own fields riding along.
     expect(r).toContain('"content-type": "application/problem+json"');
-    expect(r).toMatch(/c\.json\(\{ \.\.\.result,[^}]*status: 404/);
+    expect(r).toMatch(/httpCtx\.json\(\{ \.\.\.handlerResult,[^}]*status: 404/);
     expect(r).toContain('type: "/errors/not-found"');
     expect(r).toContain('title: "Not Found"');
     // NotFound's stdlib default status is declared as a problem+json response.
     expect(r).toMatch(
-      /404: \{ description: "Not Found", content: \{ "application\/problem\+json": \{ schema: ProblemDetails \} \} \}/,
+      /404: \{ description: "Not Found", content: \{ "application\/problem\+json": \{ schema: z\.union\(\[ProblemDetails, NotFoundProblem\]\) \} \} \}/,
     );
   });
 
   it("returns the success variant as HTTP 200", async () => {
-    const r = await routes();
-    // The aggregate's own arm answers its projection read after the save.
+    const r = await apiRoutes();
     expect(r).toContain(
-      'return c.json((result.type === "Order" ? { type: "Order" as const, ...(repo.toWire(await repo.getById(aggregate.id)) as Record<string, unknown>) } : result) as unknown as z.infer<typeof OrderOrNotFoundSuccess>, 200);',
+      "return httpCtx.json(handlerResult as unknown as z.infer<typeof OrderOrNotFoundSuccess>, 200);",
     );
   });
 });

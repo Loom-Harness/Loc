@@ -1,5 +1,5 @@
-// `scaffoldHandlers` contract layer (M-T5.10).  Alongside the
-// commandHandler/queryHandler members it emits, `scaffoldHandlers` splices the
+// `handlers` contract layer (M-T5.10).  Alongside the
+// commandHandler/queryHandler members it emits, `handlers` splices the
 // literal `response` / `command` / `query` PayloadDecl records that describe the
 // API contract those handlers realise — so the contract is SOURCE-VISIBLE
 // (`unfold` ejects real `.ddd`) — and the handlers now CONSUME them: a handler
@@ -38,7 +38,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has handlers {
         aggregate Order {
           code: string
           status: string
@@ -61,10 +61,9 @@ const SRC = `
           operation cancel() { status := "cancelled" }
           destroy { }
         }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -84,7 +83,7 @@ function fieldNames(p: PayloadDecl): string[] {
   return p.fields.map((f) => f.name);
 }
 
-describe("scaffoldHandlers — contract records (M-T5.10 PR1)", () => {
+describe("handlers — contract records (M-T5.10 PR1)", () => {
   it("parses + validates the scaffolded form with contract records, no errors", async () => {
     const { errors } = await parseString(SRC);
     expect(errors).toEqual([]);
@@ -198,7 +197,7 @@ describe("apiReadFields — AST twin of forApiRead(wireShape) (PR2 byte-identity
   });
 });
 
-describe("scaffoldHandlers handlers CONSUME the contract records (byte-identical generation)", () => {
+describe("handlers handlers CONSUME the contract records (byte-identical generation)", () => {
   // The scaffolded form (auto-spliced records + record-param handlers, mounted
   // by hand-written routes) and the equivalent HAND-WRITTEN record-param
   // handlers (same records, written out)
@@ -207,15 +206,14 @@ describe("scaffoldHandlers handlers CONSUME the contract records (byte-identical
   const MACRO = `
     system Shop {
       subdomain Sales {
-        context Ordering with scaffoldHandlers {
+        context Ordering has handlers {
           aggregate Order {
             status: string
             operation cancel() { status := "cancelled" }
           }
-          repository Orders for Order { }
         }
       }
-      api SalesApi with scaffoldApi(of: Sales) {
+      api SalesApi has routes(of: Sales) {
         route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
         route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
         route GET  "/orders"             -> Ordering.ListOrders
@@ -233,23 +231,22 @@ describe("scaffoldHandlers handlers CONSUME the contract records (byte-identical
             status: string
             operation cancel() { status := "cancelled" }
           }
-          repository Orders for Order { }
           // Default-on versioning (M-T3.4) puts version on the read wire, so the
-          // hand-written record mirrors what scaffoldHandlers auto-splices (and
+          // hand-written record mirrors what handlers auto-splices (and
           // what the .NET read projection supplies as d.Version).
           response OrderResponse { status: string  rowVersion: int }
           query GetOrderByIdQuery { id: Order id }
           command CancelOrderCommand { id: Order id }
           queryHandler GetOrderById(query: GetOrderByIdQuery): OrderResponse {
-            let o = Orders.get(query.id)
+            let o = Order.get(query.id)
             return o
           }
           commandHandler CancelOrder(cmd: CancelOrderCommand) {
-            let o = Orders.get(cmd.id)
+            let o = Order.get(cmd.id)
             o.cancel()
           }
           queryHandler ListOrders(): Order paged {
-            let r = Orders.all()
+            let r = Order.all()
             return r
           }
         }

@@ -26,12 +26,11 @@ const timelineSystem = (frontend: string): string => `
   system TimelineDemo {
     subdomain Ordering {
       context Ordering {
-        aggregate Order audited with crudish {
+        aggregate Order audited has crud {
           reference: string
           quantity: int
           derived display: string = reference
         }
-        repository Orders for Order { }
       }
     }
     ui Web {

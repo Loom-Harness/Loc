@@ -580,7 +580,6 @@ aggregate Product {
   name: string
   tags: Tag id[]
 }
-repository Products for Product { }
 criterion ProductsTaggedWith(t: Tag id) of Product = tags.contains(t)
 ```
 

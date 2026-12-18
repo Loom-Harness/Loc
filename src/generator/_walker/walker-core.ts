@@ -86,6 +86,7 @@ import {
   type OpGateState,
   renderAccessSite,
   renderBoundMethodCall,
+  renderRouteLink,
 } from "./data-access.js";
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
 import { localizedModelText } from "./i18n-emit.js";
@@ -989,6 +990,12 @@ export interface OperationFormState extends FormStateBase {
    *  call or a quoted literal): the per-operation whole sentence
    *  (`chrome.operationSucceeded.<op>`), resolved where a WalkContext exists. */
   successMessage?: string;
+  /** `onResult:` arms, as statements the op module's submit handler runs: after the write
+   *  resolves (`onResultSuccessJs`, with the response in `result`), and when it fails with a
+   *  variant's problem body (`onResultCatchJs`, with the error in `e`).  Absent ⇒ the default
+   *  toast and close. */
+  onResultSuccessJs?: string;
+  onResultCatchJs?: string;
   /** The accessible name of the dialog's close icon, as a target-native VALUE
    *  expression (a `t(…)` call or a quoted literal) for an attribute/prop slot
    *  — never equal to the submit label (`opDialogChrome`).  Read only by the
@@ -1782,6 +1789,13 @@ const EMPTY_ROW_SET: ReadonlySet<string> = new Set<string>();
 export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
   const overridden = ctx.target.renderExprOverride?.(expr, ctx);
   if (overridden !== undefined) return overridden;
+  if (expr.kind === "call" && expr.callKind === "page-api-op" && expr.pageApiOp.kind === "route") {
+    return renderRouteLink(
+      expr,
+      (e) => emitExpr(e, ctx),
+      (from, name) => addPageImport(ctx, from, name),
+    );
+  }
   // A data read in expression position renders as its access site.
   const access = detectDataAccess(expr, ctx);
   if (access) {

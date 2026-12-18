@@ -20,18 +20,17 @@ const DEPLOYABLE: Record<ErrorCodePlatform, string> = {
 export const errorCodeSystem = (platform: ErrorCodePlatform, scaffold = true): string => `
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Sales has handlers {
+        aggregate Order has crud {
           sku: string
           qty: int
           invariant qtyPositive: qty > 0
           invariant skuShape: sku.length >= 3
         }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
-    ui Web ${scaffold ? "with scaffold(subdomains: [Sales]) " : ""}{
+    api SalesApi has routes(of: Sales)
+    ui Web ${scaffold ? "has scaffold(subdomains: [Sales]) " : ""}{
       ${platform === "feliz" || platform === "flutter" ? "" : `framework: ${platform}`}
       api Sales: SalesApi
       page Home { route: "/" body: ${scaffold ? `Heading { "Storefront" }` : "CreateForm { of: Order }"} }

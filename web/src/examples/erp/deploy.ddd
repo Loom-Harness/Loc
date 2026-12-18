@@ -13,19 +13,19 @@ storage bus     { type: kafka }
 resource salesState       { for: Sales,       kind: state, use: primary }
 resource inventoryState   { for: Inventory,   kind: state, use: primary }
 resource procurementState { for: Procurement, kind: state, use: primary }
-resource crmState         { for: Crm,         kind: state, use: primary }
-resource billingState     { for: Billing,     kind: state,    use: primary }
-resource ledgerState      { for: Ledger,      kind: state,    use: primary }
+resource crmState         { for: Crm,         kind: state, use: primary, inheritanceUsing: { Contact: sharedTable } }
+resource billingState     { for: Billing,     kind: state,    use: primary, shape: { Receipt: document, TagList: embedded } }
+resource ledgerState      { for: Ledger,      kind: state,    use: primary, inheritanceUsing: { Account: ownTable, CashAccount: ownTable, BankAccount: ownTable } }
 resource ledgerEvents     { for: Ledger,      kind: eventLog, use: primary }
 resource peopleState      { for: People,      kind: state,    use: primary }
 channelSource salesBus { for: SalesEvents, use: bus }
 
-// The React back-office: `with scaffold(...)` generates the full
+// The React back-office: `has scaffold(...)` generates the full
 // list/detail/new/operation/workflow/view page set for every aggregate
 // in the listed subdomains, and the hand-written Dashboard page below is
 // layered on top — custom pages coexist with the scaffolded ones, and
 // both draw on the shared top-level components from ui/components.ddd.
-ui BackOffice with scaffold(subdomains: [Sales, Inventory, Procurement, Crm]) {
+ui BackOffice has scaffold(subdomains: [Sales, Inventory, Procurement, Crm]) {
 
   page Dashboard {
     route: "/"

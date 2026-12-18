@@ -4,16 +4,14 @@ system PS {
   tenancy by user.tenantId of Org
   subdomain D {
     context Orgs {
-      aggregate Org with crudish { name: string  derived display: string = name }
-      repository Orgs for Org { }
+      aggregate Org has crud { name: string  derived display: string = name }
       policy { write Org requires currentUser.isSystem }
     }
     context Shop {
-      aggregate Thing with tenantOwned, auditable, crudish {
+      aggregate Thing is tenantOwned, auditable has crud {
         name: string
         derived display: string = name
       }
-      repository Things for Thing { }
     }
   }
   storage primary { type: postgres }

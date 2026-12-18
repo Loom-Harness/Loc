@@ -45,7 +45,7 @@ const AGGREGATE_NAMES = ["Order", "Product"];
 const HEAD = `
 system SourceMapDemo {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       valueObject Cost {
         amount: int
         currency: string
@@ -63,7 +63,6 @@ system SourceMapDemo {
           emit OrderPlaced { order: id }
         }
       }
-      repository Orders for Order { }
 
       aggregate Product {
         name: string
@@ -78,11 +77,10 @@ system SourceMapDemo {
         // asserted elsewhere, unaffected by the operation body's contents).
         operation discontinue() { precondition price > 0 }
       }
-      repository Products for Product { }
 
       workflow confirmOrder {
         create(orderId: Order id) {
-          let order = Orders.get(orderId)
+          let order = Order.get(orderId)
           order.confirm()
         }
       }
@@ -94,7 +92,7 @@ system SourceMapDemo {
       // copy of confirmOrder's body).
       workflow archiveOrder transactional {
         create(productId: Product id) {
-          let product = Products.get(productId)
+          let product = Product.get(productId)
           product.discontinue()
         }
       }
@@ -116,7 +114,7 @@ system SourceMapDemo {
         // this command create names the correlation field.
         create(orderId: Order id) { }
         on(o: OrderPlaced) by o.order {
-          let order = Orders.get(o.order)
+          let order = Order.get(o.order)
           order.confirm()
         }
       }
@@ -148,8 +146,8 @@ system SourceMapDemo {
 
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api SalesApi with scaffoldApi(of: Sales)
-  ui SalesUi with scaffold(subdomains: [Sales]) { }
+  api SalesApi has routes(of: Sales)
+  ui SalesUi has scaffold(subdomains: [Sales]) { }
 `;
 
 type Backend = "node" | "dotnet" | "python" | "java" | "elixir";
@@ -767,7 +765,7 @@ describe("debug/sourcemap.json", () => {
   // analogue of the aggregate op-body sub-regions above, riding the SAME
   // machinery (`statementSubRegions` + `SourceMapRecorder.fragment`) via the
   // shared `renderWorkflowStmtChunks` spine.  `confirmOrder`'s `create` body
-  // has 2 statements (`let order = Orders.get(orderId)` then
+  // has 2 statements (`let order = Order.get(orderId)` then
   // `order.confirm()`); both carry `origin` at lowering.
   //
   // Unlike the op-body case, three of the four covered backends (node,
@@ -888,7 +886,7 @@ describe("debug/sourcemap.json", () => {
 
     // Each statement region's origin resolves to a span whose text contains
     // that statement's own distinctive token, in source order.
-    const tokens = ["Orders.get(", "order.confirm"];
+    const tokens = ["Order.get(", "order.confirm"];
     stmtRegions.forEach((r, i) => {
       const resolved = wireSourceOf(r.origin);
       expect(resolved, `stmt region ${i} origin never resolves to a source span`).toBeDefined();
@@ -899,7 +897,7 @@ describe("debug/sourcemap.json", () => {
 
   // Milestone 12 (reactor-file recording) — the REACTOR-body analogue of the
   // Milestone 11 command-workflow-body case above.  `notifyPlaced`'s `on`
-  // reactor has 2 statements (`let order = Orders.get(o.order)` then
+  // reactor has 2 statements (`let order = Order.get(o.order)` then
   // `order.confirm()`), riding the SAME `renderWorkflowStmtChunks` +
   // `statementSubRegions` + `fragment()` machinery, now extended onto the
   // reactor/event-create dispatch files: .NET's per-subscription
@@ -1022,7 +1020,7 @@ describe("debug/sourcemap.json", () => {
 
     // Each statement region's origin resolves to a span whose text contains
     // that statement's own distinctive token, in source order.
-    const tokens = ["Orders.get(", "order.confirm"];
+    const tokens = ["Order.get(", "order.confirm"];
     stmtRegions.forEach((r, i) => {
       const resolved = wireSourceOf(r.origin);
       expect(resolved, `stmt region ${i} origin never resolves to a source span`).toBeDefined();
@@ -1080,7 +1078,7 @@ describe("debug/sourcemap.json", () => {
     // read `span.start`/`span.end` off a wire span that is a TUPLE: both were
     // `undefined`, so `String.slice` returned the whole source and every
     // `toContain` was vacuous (M-T9.50).
-    const tokens = ["Products.get(", "product.discontinue"];
+    const tokens = ["Product.get(", "product.discontinue"];
     stmtRegions.forEach((r, i) => {
       const resolved = wireSourceOf(r.origin);
       expect(resolved, `stmt region ${i} origin never resolves`).toBeDefined();

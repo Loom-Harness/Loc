@@ -368,7 +368,7 @@ function destroyDeleteArgs(agg: AggregateIR): string {
 
 /** Canonical hard-delete: `Destroy<Agg>Command(<Agg>Id Id)` + handler that
  * loads (404 if absent), then hard-deletes via the repo.  Mirrors the
- * operation-handler load→act→return shape; crudish's destroy is empty-bodied
+ * operation-handler load→act→return shape; crud's destroy is empty-bodied
  * so there's no domain `destroy()` method to invoke. */
 export function emitDestroyCommandAndHandler(
   agg: AggregateIR,

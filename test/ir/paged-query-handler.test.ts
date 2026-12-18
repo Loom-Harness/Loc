@@ -21,17 +21,16 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (platform = "node"): string => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order { code: string  region: string }
-      repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
       queryHandler ListInRegion(rgn: string): Order paged {
-        let r = Orders.all(InRegion(rgn))
+        let r = Order.all(InRegion(rgn))
         return r
       }
     }
   }
-  api A with scaffoldApi(of: Sales) { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
+  api A has routes(of: Sales) { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
@@ -98,24 +97,23 @@ describe("paged queryHandler — Hono emission", () => {
 // retrieval's `where`, ordered by its `sort:` — the declared order is the
 // route's default (`sort` defaults to `""`, which every paged find reads as
 // "the declared order, then `id`").
-const SYS_RETRIEVAL = (platform: string, aggHeader = "", extra = ""): string => `
+const SYS_RETRIEVAL = (platform: string, aggHeader = "", extra = "", layout = ""): string => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order${aggHeader} { code: string  region: string }
-      repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
       retrieval RegionByCode(rgn: string) of Order { where InRegion(rgn)  sort: [code desc] }
       queryHandler ListViaRetrieval(rgn: string): Order paged {
         ${extra}
-        let r = Orders.all(RegionByCode(rgn))
+        let r = Order.all(RegionByCode(rgn))
         return r
       }
     }
   }
-  api A with scaffoldApi(of: Sales) { route GET "/orders/via-retrieval" -> Orders.ListViaRetrieval }
+  api A has routes(of: Sales) { route GET "/orders/via-retrieval" -> Orders.ListViaRetrieval }
   storage pg { type: postgres }
-  resource s { for: Orders, kind: state, use: pg }
+  resource s { for: Orders, kind: state, use: pg${layout} }
   deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
 }`;
 
@@ -165,7 +163,7 @@ describe("paged queryHandler — body shape refusal (loom.paged-query-handler-sh
   });
 
   it("refuses a sorted retrieval over an aggregate that pages in memory", async () => {
-    const diags = await shapeDiags(SYS_RETRIEVAL("node", " shape: document"));
+    const diags = await shapeDiags(SYS_RETRIEVAL("node", "", "", ", shape: { Order: document }"));
     expect(diags.map((d) => d.severity)).toEqual(["error"]);
     expect(diags[0]!.message).toContain("pages retrieval 'RegionByCode'");
     expect(diags[0]!.message).toContain("not a single-table relational aggregate");

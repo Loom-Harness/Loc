@@ -30,7 +30,6 @@ const SRC = `
     payload Scored = int or Cost
 
     aggregate Product { name: string }
-    repository Products for Product {}
   }
 `;
 

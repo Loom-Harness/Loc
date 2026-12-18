@@ -88,8 +88,8 @@ describe("ddd new — scaffold matrix", () => {
 });
 
 describe("ddd new — the crud starter's named read is on the wire", () => {
-  // The starter's list read is a criterion + retrieval pair; `scaffoldPaged` +
-  // `scaffoldPagedApi` expose it as a paged GET on every backend.
+  // The starter's list read is a criterion + retrieval pair; `pagedHandler` +
+  // `pagedRoute` expose it as a paged GET on every backend.
   for (const platform of ["node", "dotnet", "elixir", "java", "python"] as const) {
     it(`${platform}: serves GET /tasks/projections/tasks_in_project`, async () => {
       const src = renderStarter({
@@ -99,8 +99,8 @@ describe("ddd new — the crud starter's named read is on the wire", () => {
         design: platform === "elixir" ? "coreComponents" : "mantine",
         invocation: "ddd",
       });
-      expect(src).toContain("scaffoldPaged(of: TasksInProject)");
-      expect(src).toContain("scaffoldPagedApi(of: TasksInProject)");
+      expect(src).toContain("pagedHandler(of: TasksInProject)");
+      expect(src).toContain("pagedRoute(of: TasksInProject)");
       const files = await generateSystemFiles(src);
       const routed = [...files.values()].some((c) =>
         c.includes("/tasks/projections/tasks_in_project"),

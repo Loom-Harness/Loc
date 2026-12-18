@@ -14,7 +14,7 @@ import { parseString } from "../_helpers/parse.js";
 const SYS = (consumer: string) => `
   system Shop {
     subdomain Sales {
-      context Shop with scaffoldHandlers {
+      context Shop has handlers {
         error NF { detail: string }
         aggregate A {
           code: string
@@ -23,7 +23,7 @@ const SYS = (consumer: string) => `
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource shopState { for: Shop, kind: state, use: pg }
     deployable api { platform: node, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none }

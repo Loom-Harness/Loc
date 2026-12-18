@@ -1,14 +1,14 @@
 # 11. Capabilities, filters & stamps
 
-A `capability` is a **pure typed mixin** — a named bundle of *fields* + a query `filter` + lifecycle `stamp`s + save-time `precondition`s that an aggregate (or every aggregate in a context) opts into with `with <Cap>` / `implements <Cap>`. The two building blocks are also usable directly on an aggregate or context: `filter <expr>` AND-s a predicate into every read of the host, and `stamp onCreate|onUpdate { … }` runs assignments at the persistence boundary. Five capabilities ship built in — `auditable`, `softDeletable`, `tenantOwned`, `tenantRegistry`, and `versioned` (applied to every aggregate by default) — alongside the `softDelete` / `softDeleteByDefault` / `crudish` operation macros. Reach for this chapter when you want a cross-cutting read rule, automatic audit/tenant stamping, or to bundle either into a reusable opt-in.
+A `capability` is a **pure typed mixin** — a named bundle of *fields* + a query `filter` + lifecycle `stamp`s + save-time `precondition`s that an aggregate (or every aggregate in a context) opts into with `is <Cap>` in its declaration header. The two building blocks are also usable directly on an aggregate or context: `filter <expr>` AND-s a predicate into every read of the host, and `stamp onCreate|onUpdate { … }` runs assignments at the persistence boundary. Five capabilities ship built in — `auditable`, `softDeletable`, `tenantOwned`, `tenantRegistry`, and `versioned` (applied to every aggregate by default) — alongside the `softDelete` / `softDeleteByDefault` / `crud` operation macros. Reach for this chapter when you want a cross-cutting read rule, automatic audit/tenant stamping, or to bundle either into a reusable opt-in.
 
-> **Grammar:** `Capability`, `CapabilityMember`, `FilterDecl`, `StampDecl`, `StampEvent`, `SavePrecondition`, `SavePreconditionEvent`, `ImplementsDecl`, `WithClause`, `SelfType` (`Self id`), `IgnoringClause` · **Validators:** `loom.unknown-capability`, `loom.unknown-macro`, `loom.capability-host-invalid`, `loom.self-outside-capability`, `loom.criterion-not-selectable`, `loom.context-filter-no-principal`, `loom.stamp-principal-without-auth`, `loom.stamp-on-event-sourced-invalid`, `loom.stamp-read-before-flush`, `loom.save-precondition-expr-invalid` / `-token-ambiguous` / `-unknown-error`, `loom.softdelete-field-collision`, `loom.version-field-collision`, `loom.filter-bypass-unknown-capability` / `-no-filter`, `loom.ignoring-clause-placement`, `loom.tenant-owned-without-tenancy` / `loom.tenant-owned-claim-type` / `loom.tenant-registry-without-tenancy`, `loom.audit-history-ungated` · **Docs:** [`../capabilities.md`](../capabilities.md), [`../tenancy.md`](../tenancy.md), [`../scaffold-macros.md`](../scaffold-macros.md)
+> **Grammar:** `Capability`, `CapabilityMember`, `FilterDecl`, `StampDecl`, `StampEvent`, `SavePrecondition`, `SavePreconditionEvent`, `DeclHeader`, `SelfType` (`Self id`), `IgnoringClause` · **Validators:** `loom.unknown-capability`, `loom.unknown-macro`, `loom.macro-word-mismatch`, `loom.removed-with-header`, `loom.removed-implements`, `loom.capability-host-invalid`, `loom.self-outside-capability`, `loom.criterion-not-selectable`, `loom.context-filter-no-principal`, `loom.stamp-principal-without-auth`, `loom.stamp-on-event-sourced-invalid`, `loom.stamp-read-before-flush`, `loom.save-precondition-expr-invalid` / `-token-ambiguous` / `-unknown-error`, `loom.softdelete-field-collision`, `loom.version-field-collision`, `loom.filter-bypass-unknown-capability` / `-no-filter`, `loom.ignoring-clause-placement`, `loom.tenant-owned-without-tenancy` / `loom.tenant-owned-claim-type` / `loom.tenant-registry-without-tenancy`, `loom.audit-history-ungated` · **Docs:** [`../capabilities.md`](../capabilities.md), [`../tenancy.md`](../tenancy.md), [`../scaffold-macros.md`](../scaffold-macros.md)
 
 A `capability` is a *pure* mixin: its body is only `Property` / `FilterDecl` / `StampDecl` — never operations or structure (those stay macros, §[Relationship to macros](#relationship-to-macros)). Applying it is a pre-link, AST→AST splice in the macro expander, so everything downstream (scope, lower, enrich, validate, codegen) sees the spliced members as if hand-written. All examples are generated from one scratch `system` (`user { id  tenantId }`, `auth: required`, a `Sales.Order` and an `Inventory.Item`) once per backend pin; output is excerpted.
 
 ## `capability` — a typed mixin
 
-`capability <Name> { <field>* filter <expr>? stamp <event> {…}* }` declares a reusable bundle. Resolution of a `with`/`implements <Name>` is by the expander's document-wide inventory (built-ins + every `capability` declaration in the workspace), **not** a Langium cross-reference — so a capability is globally visible by name.
+`capability <Name> { <field>* filter <expr>? stamp <event> {…}* }` declares a reusable bundle. Resolution of an `is <Name>` item is by the expander's document-wide inventory (built-ins + every `capability` declaration in the workspace), **not** a Langium cross-reference — so a capability is globally visible by name.
 
 ```ddd
 system Shop {
@@ -25,7 +25,7 @@ system Shop {
 
   subdomain D {
     context Sales {
-      aggregate Order with tenantScoped, crudish {  // gains the fields, the filter, AND the stamps
+      aggregate Order is tenantScoped has crud {  // gains the fields, the filter, AND the stamps
         subject: string
         total: decimal
       }
@@ -233,7 +233,7 @@ capability optimisticallyConcurrent {
   precondition onDelete persisted.rowVersion == rowVersion else ConcurrencyConflict
 }
 
-context Sales with optimisticallyConcurrent {
+context Sales is optimisticallyConcurrent {
   enum Status { Draft, Submitted }
   error AlreadySubmitted { }
   aggregate Order {
@@ -279,11 +279,11 @@ aggregate Order {
 }
 ```
 
-An observer appends a row with `X.create(…)` written as a statement of its own, with the same positional or named arguments as any factory call. The row is built by `X`'s factory (its defaults, create body and invariants run) and written by `X`'s repository on the observed save's transaction, after the observed write, so a refused row fails the command and rolls the write back with it. Only an aggregate that refuses every update and delete (`with appendOnly`) takes an appended row.
+An observer appends a row with `X.create(…)` written as a statement of its own, with the same positional or named arguments as any factory call. The row is built by `X`'s factory (its defaults, create body and invariants run) and written by `X`'s repository on the observed save's transaction, after the observed write, so a refused row fails the command and rolls the write back with it. Only an aggregate that refuses every update and delete (`is appendOnly`) takes an appended row.
 
 ```ddd
-aggregate Ledger with appendOnly { note: string  qty: int  create(note: string, qty: int) { } }
-aggregate Order with crudish {
+aggregate Ledger is appendOnly { note: string  qty: int  create(note: string, qty: int) { } }
+aggregate Order has crud {
   title: string
   qty: int
   observe onUpdate when qty != persisted.qty { Ledger.create(note: title, qty: qty) }
@@ -318,11 +318,11 @@ private async _writeAppended(rows: readonly Ledger[], pendingEvents: ReturnType<
 An observer also reads the invocation its write runs in. `command.name` is the entry invoked: the handler a route names, else `create`, `destroy`, the operation, the workflow, or `<Workflow>.<Event>` for a reactor. `command.id` is one uuid per invocation, shared by every row it writes, and `command.isPublic` is true for every entry (a request's caller, or the system principal an event runs as) and false for a write no entry makes, such as a first-boot seed. `currentUser.copy` is the copy of the caller as json ([the copy of the caller](../auth.md#the-copy-of-the-caller--principalcopy)), or null when no principal is bound. Neither name means anything outside an `observe` body: `command` is an unknown name there and `copy` is not a claim.
 
 ```ddd
-aggregate Trail with appendOnly {
+aggregate Trail is appendOnly {
   action: string  cmd: string  actor: json?
   create(action: string, cmd: string, actor: json?) { }
 }
-aggregate Order with crudish {
+aggregate Order has crud {
   title: string
   observe onCreate, onUpdate, onDelete when command.isPublic {
     Trail.create(action: command.name, cmd: command.id, actor: currentUser.copy)
@@ -361,21 +361,21 @@ Validation:
 
 ## `appendOnly` — rows written once
 
-`with appendOnly` is prelude source, `capability appendOnly { precondition onUpdate, onDelete false else Immutable }`: the row is written at create and never changed or deleted. The plan reads the constant `false` as a fact (no capability-name check), so a hand-written `precondition onUpdate false` behaves the same.
+`is appendOnly` is prelude source, `capability appendOnly { precondition onUpdate, onDelete false else Immutable }`: the row is written at create and never changed or deleted. The plan reads the constant `false` as a fact (no capability-name check), so a hand-written `precondition onUpdate false` behaves the same.
 
 ```ddd
-aggregate Ledger with appendOnly {
+aggregate Ledger is appendOnly {
   entry: string
   create(entry: string) { }
 }
 ```
 
-- An operation that assigns, adds to or removes from the aggregate's state, a `destroy`, and a workflow or handler `<Repo>.remove(…)` of it are compile errors → `loom.append-only-write`. `with crudish` synthesises an `update` operation and a destroy, so declare `create` by hand.
+- An operation that assigns, adds to or removes from the aggregate's state, a `destroy`, and a workflow or handler `<Repo>.remove(…)` of it are compile errors → `loom.append-only-write`. `has crud` synthesises an `update` operation and a destroy, so declare `create` by hand.
 - Code Loom did not write (an `extern` operation or handler body, a form-C skeleton route) that reaches the guarded save answers `Immutable` (409) at run time, and the row stands.
 
 ## `changeAudited` — every row change recorded
 
-`with changeAudited` is prelude source: three observers that append one built-in `AuditEntry` (kind `change`) per row a command writes, in that write's transaction, whichever operation, handler, workflow or reactor wrote it. A create records the new row as `after`, an update records `before` and `after`, a delete records the removed row as `before`. A read writes nothing and records nothing. `typeName(this)` is the host's aggregate name, resolved at compile time.
+`is changeAudited` is prelude source: three observers that append one built-in `AuditEntry` (kind `change`) per row a command writes, in that write's transaction, whichever operation, handler, workflow or reactor wrote it. A create records the new row as `after`, an update records `before` and `after`, a delete records the removed row as `before`. A read writes nothing and records nothing. `typeName(this)` is the host's aggregate name, resolved at compile time.
 
 ```ddd
 capability changeAudited {
@@ -396,7 +396,7 @@ capability changeAudited {
   }
 }
 
-aggregate Order with crudish, changeAudited { title: string }
+aggregate Order is changeAudited has crud { title: string }
 ```
 
 On node each observer returns the entry it appends, and the repository writes it on the save's transaction:
@@ -416,21 +416,23 @@ _observeOnUpdate(persisted: Order): AuditEntry[] {
 - `typeName(x)` over anything but an aggregate row → `loom.snapshot-operand`.
 - The frozen targets refuse an `observe` member, so they refuse `changeAudited` too (`loom.target-frozen-unsupported`).
 
-## `with <Cap>` / `implements <Cap>` — applying a capability
+## Declaration header
 
-`with` and `implements` are synonyms for applying a capability: the expander deep-clones the capability's members (fields + `filter` + `stamp` + `precondition onUpdate|onDelete`) into the host. They differ only in that `with` *also* drives macros, so a `with` clause can name a mix of capabilities and macros.
+One header after the declaration name lists what the declaration is made of: `is` names capabilities, `has` names macros (with their arguments). Items come in any order, either word may repeat, and a bare name after a comma continues the previous word. The formatter prints one canonical form — the `is` items first, then the `has` items, each word once.
 
 ```ddd
-aggregate Order with softDeletable, auditable { subject: string }
-// equivalent, capabilities only:
-aggregate Order { subject: string  implements softDeletable  implements auditable }
+aggregate Order is softDeletable, auditable has crud, softDelete { subject: string }
+// the same header, a word on every item (the formatter prints the form above):
+aggregate Order is softDeletable, auditable has crud, softDelete { subject: string }
 ```
 
-An `implements` naming no declared capability is `loom.unknown-capability`; a `with` naming neither a capability nor a macro is `loom.unknown-macro`. A capability may only be applied to an aggregate or a context — `ui W with tagged { }` is `loom.capability-host-invalid`.
+An `is` item applies a capability: the expander deep-clones its members (fields + `filter` + `stamp` + `precondition onUpdate|onDelete`) into the host. A `has` item runs a macro, and never changes a declaration outside its host (a context's aggregates are inside it); a macro that needs a capability on its host adds the `is` item itself, and `unfold` prints it in the header. An `event` header takes `is` items only.
+
+An `is` item naming no declared capability is `loom.unknown-capability`; a `has` item naming no macro is `loom.unknown-macro`; a macro after `is` or a capability after `has` is `loom.macro-word-mismatch`. A capability may only be applied to an aggregate or a context — `ui W is tagged { }` is `loom.capability-host-invalid`. The old `with` header and `implements <Cap>` are refused with `loom.removed-with-header` and `loom.removed-implements`.
 
 ## Propagation — context vs aggregate scope
 
-`filter` / `stamp` / `precondition onUpdate|onDelete` / `with` / `implements` are admissible at **both** aggregate and context scope. At context scope they fan out to every aggregate in the context (filters/stamps propagate at lowering, `src/ir/lower/lower-capabilities.ts`; capability application splices at expansion):
+`filter` / `stamp` / `precondition onUpdate|onDelete` / the `is` header item are admissible at **both** aggregate and context scope. At context scope they fan out to every aggregate in the context (filters/stamps propagate at lowering, `src/ir/lower/lower-capabilities.ts`; capability application splices at expansion):
 
 | Declaration | Applies to |
 |---|---|
@@ -438,7 +440,7 @@ An `implements` naming no declared capability is `loom.unknown-capability`; a `w
 | `stamp <event> {…}` at aggregate scope | that aggregate |
 | `precondition <event> <expr>` at aggregate scope | that aggregate |
 | `filter <expr>` / `stamp <event> {…}` / `precondition <event> <expr>` at **context** scope | every aggregate in the context |
-| `with <Cap>` / `implements <Cap>` at **context** scope | the capability is applied to every aggregate in the context |
+| `is <Cap>` at **context** scope | the capability is applied to every aggregate in the context |
 
 Inheritance does **not** propagate: an abstract base's capability contributes its columns to the subtypes, but the stamp / filter / tenancy stance stay on the aggregate that declared them ([chapter 8](08-inheritance-and-polymorphism.md#abstract-aggregate--the-base)).
 
@@ -450,7 +452,7 @@ A capability that needs to reference its own implementor uses `Self id`; the exp
 capability hierarchical {
   parent: Self id?           // becomes `parent: Order id?` when applied to Order
 }
-aggregate Order with hierarchical, crudish { subject: string }
+aggregate Order is hierarchical, has crud { subject: string }
 ```
 
 ```ts
@@ -476,14 +478,14 @@ Six capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — usa
 | Capability | Fields it contributes | Filter / stamps |
 |---|---|---|
 | **`auditable`** | `createdAt` / `updatedAt` (`managed datetime`), `createdBy` / `updatedBy` (`managed User id` — the principal-id type; prelude-only, a hand-written `User id` does not resolve, and the columns emit as `string`) | `stamp onCreate { createdAt := now()  createdBy := currentUser  updatedAt := now()  updatedBy := currentUser }`, `stamp onUpdate { updatedAt := now()  updatedBy := currentUser }` |
-| **`softDeletable`** | `isDeleted` (`internal bool`), `deletedAt` (`managed datetime?`) | `filter !this.isDeleted` — the `softDelete()` / `restore()` **operations** are the separate `softDelete` macro; compose `with softDeletable, softDelete`. A user field named `isDeleted` of another type is `loom.softdelete-field-collision` |
+| **`softDeletable`** | `isDeleted` (`internal bool`), `deletedAt` (`managed datetime?`) | `filter !this.isDeleted` — the `softDelete()` / `restore()` **operations** are the separate `softDelete` macro; compose `is softDeletable has softDelete`. A user field named `isDeleted` of another type is `loom.softdelete-field-collision` |
 | **`tenantOwned`** | `tenantId` (`internal string`) — the only column tenancy adds to a row | `stamp onCreate { tenantId := currentUser.<claim> }`, `filter this.tenantId == currentUser.<claim>` — the principal side is rebound to the system's `tenancy by user.<claim>` declaration in enrichment; without one it is `loom.tenant-owned-without-tenancy`, and a non-`string` claim is `loom.tenant-owned-claim-type` ([`../tenancy.md`](../tenancy.md)) |
 | **`tenantRegistry`** | none | none — marks the registry aggregate named by `tenancy by … of <Registry>`, a flat list of orgs; the registry is self-scoped, never `tenantOwned` (`loom.tenant-registry-without-tenancy` outside a `tenancy by` system) |
-| **`versioned`** | `rowVersion: int token = 1` (column `row_version`) | none — the optimistic-concurrency marker, echoed by the client on update (`If-Match`; a mismatch is a 409). **Applied by default** to every aggregate that is not `persistedAs: eventLog` (the event stream is its own concurrency control) — the expander splices it last, so an explicit `with versioned` is an idempotent no-op. `version` is an ordinary field name (plain data, any type); a user `rowVersion: int` is accepted as the counter (it is what `unfold` ejects); a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, is `loom.version-field-collision` |
+| **`versioned`** | `rowVersion: int token = 1` (column `row_version`) | none — the optimistic-concurrency marker, echoed by the client on update (`If-Match`; a mismatch is a 409). **Applied by default** to every aggregate that is not `persistedAs: eventLog` (the event stream is its own concurrency control) — the expander splices it last, so an explicit `is versioned` is an idempotent no-op. `version` is an ordinary field name (plain data, any type); a user `rowVersion: int` is accepted as the counter (it is what `unfold` ejects); a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, is `loom.version-field-collision` |
 
 ```ddd
 context Inventory {
-  aggregate Item with auditable, softDeletable, softDelete, versioned, crudish {   // `versioned` is redundant — it is on by default
+  aggregate Item is auditable, softDeletable, versioned has softDelete, crud {   // `versioned` is redundant — it is on by default
     name: string
   }
 }
@@ -589,11 +591,11 @@ public restore(): void {
 
 ## Relationship to macros
 
-A `capability` subsumes the field/filter/stamp surface; **operations and structure stay macros** — `softDelete` (the `softDelete()`/`restore()` ops), `softDeleteByDefault` (context-wide application), `crudish` (canonical `create(...)` / `destroy {}` plus an `update(...)`, built from the host's writable fields; `crudish(updateOnly: true)` leaves deletion to `softDelete`), and the `scaffold*` family. `crudish` builds its parameters from the host's fields minus three sets: fields another macro contributed (origin-tagged), fields a `stamp` assigns (`createdAt`, `touchedAt`), and fields whose access modifier keeps them off the payload (`managed`, `token`, `internal`; `update` also drops `immutable`) — so `auditable`'s columns, `softDeletable`'s `isDeleted`, `tenantOwned`'s `internal tenantId` and the default `version` token are all out. A plain field a user capability contributes is **in**: `tenantScoped`'s `tenantId: string` above lands in `create(input: { subject; total; tenantId; … })`. The aggregate-header `audited` modifier (an `audit_records` trail plus `GET /<aggs>/{id}/history`; under `denyByDefault` the history read inherits the list gate — `loom.audit-history-ungated`) is a sibling facility, not a capability — see [chapter 20](20-observability-provenance.md). See [`../scaffold-macros.md`](../scaffold-macros.md).
+A `capability` subsumes the field/filter/stamp surface; **operations and structure stay macros** — `softDelete` (the `softDelete()`/`restore()` ops), `softDeleteByDefault` (context-wide application), `crud` (canonical `create(...)` / `destroy {}` plus an `update(...)`, built from the host's writable fields; `crud(updateOnly: true)` leaves deletion to `softDelete`), and the `scaffold*` family. `crud` builds its parameters from the host's fields minus three sets: fields another macro contributed (origin-tagged), fields a `stamp` assigns (`createdAt`, `touchedAt`), and fields whose access modifier keeps them off the payload (`managed`, `token`, `internal`; `update` also drops `immutable`) — so `auditable`'s columns, `softDeletable`'s `isDeleted`, `tenantOwned`'s `internal tenantId` and the default `version` token are all out. A plain field a user capability contributes is **in**: `tenantScoped`'s `tenantId: string` above lands in `create(input: { subject; total; tenantId; … })`. The aggregate-header `audited` modifier (an `audit_records` trail plus `GET /<aggs>/{id}/history`; under `denyByDefault` the history read inherits the list gate — `loom.audit-history-ungated`) is a sibling facility, not a capability — see [chapter 20](20-observability-provenance.md). See [`../scaffold-macros.md`](../scaffold-macros.md).
 
 ## Validation rules
 
-- `implements <X>` naming no capability → `loom.unknown-capability`; `with <X>` naming neither a capability nor a macro → `loom.unknown-macro`; a capability on a `ui` / `api` host → `loom.capability-host-invalid`.
+- `is <X>` naming no capability → `loom.unknown-capability`; `has <X>` naming no macro → `loom.unknown-macro`; a macro after `is` (or a capability after `has`) → `loom.macro-word-mismatch`; a capability on a `ui` / `api` host → `loom.capability-host-invalid`.
 - A capability with no implementors is allowed (declared but unused).
 - A capability's `filter` / `stamp` body type-checks against **each** implementing aggregate — e.g. a `stamp onCreate { createdBy := currentUser }` requires every implementor to carry a `createdBy` field; a missing field is an IR-validation error. A `filter` outside the queryable subset → `loom.criterion-not-selectable`.
 - `Self id` outside a capability → `loom.self-outside-capability`.

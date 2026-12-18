@@ -91,12 +91,7 @@ import {
   renderFlutterI18nModule,
 } from "./i18n.js";
 import { collectBoundInputFields, uiUsesFileUpload } from "./inputs-emit.js";
-import {
-  type FlutterNavKind,
-  navAppBarArg,
-  navScaffoldLines,
-  renderFlutterNav,
-} from "./menu-emit.js";
+import { navScaffoldLines, renderFlutterNav } from "./menu-emit.js";
 import { renderFlutterModalRuntime } from "./modal-runtime.js";
 import { renderFlutterMoneyRuntime, usesMoney } from "./money-runtime.js";
 import { FLUTTER_NAV_MARKER, renderFlutterNavRuntime } from "./nav-runtime.js";
@@ -352,10 +347,9 @@ export function generateFlutterFromContract(
   const pageRoutes = new Map<string, string>(
     pages.map((p) => [p.name, p.route ?? `/${pageFileBase(p, nameCtx)}`]),
   );
-  // The navigation — one shared widget every page mounts: the explicit
-  // `menu { }` as a row under the app bar, else the derived default as a drawer.
+  // The navigation — one shared drawer widget every page mounts.
   const nav = renderFlutterNav(ui, nameCtx, authUi, i18nEnabled);
-  if (nav) out.set("lib/nav_menu.dart", nav.source);
+  if (nav) out.set("lib/nav_menu.dart", nav);
   const usedComponents = new Set<string>();
   const rendered = pages.map((page) => {
     const r = renderPage(page, ui as UiIR, pageModel, uiModel, {
@@ -366,7 +360,7 @@ export function generateFlutterFromContract(
       nameCtx,
       pageRoutes,
       credentialed: apiClient,
-      navMenu: nav?.kind,
+      navMenu: nav !== undefined,
       localeSwitcher: localeSwitchable,
     });
     for (const name of r.usedComponents) usedComponents.add(name);
@@ -839,9 +833,8 @@ function renderPage(
      *  — the page shell then imports the credentialed `api_client.dart` drop-in
      *  instead of `package:http/http.dart`. */
     credentialed: boolean;
-    /** The navigation every page mounts (`lib/nav_menu.dart`): the explicit
-     *  `menu { }` row under the app bar, or the derived default drawer. */
-    navMenu: FlutterNavKind | undefined;
+    /** The ui has a navigation drawer (`lib/nav_menu.dart`) every page mounts. */
+    navMenu: boolean;
     /** Two or more locales ship: every page's app bar carries the language
      *  picker. */
     localeSwitcher: boolean;
@@ -856,7 +849,7 @@ function renderPage(
     nameCtx,
     pageRoutes,
     credentialed,
-    navMenu: navKind,
+    navMenu,
     localeSwitcher,
   } = workflows;
   // Identity comes from the page's EMIT NAME, never its bare `page.name`.  The
@@ -868,11 +861,6 @@ function renderPage(
   // `info`, so the CI gate (`--no-fatal-infos`) stayed green on a frontend that
   // showed the wrong aggregate.
   const emitName = pageEmitName(page, nameCtx);
-  // A page mounted outside the app chrome (`layout: none`) has no drawer.
-  const navMenu =
-    navKind === "drawer" && page.layout?.kind === "preset" && page.layout.name === "none"
-      ? undefined
-      : navKind;
   const className = `${upperFirst(emitName)}Page`;
   const fileBase = `${pageFileBase(page, nameCtx)}_page`;
   // Fallback route for a page with no `route:` — area-qualified for the same
@@ -1127,7 +1115,7 @@ interface ConsumerBindings {
    *  bytes identical. */
   credentialed: boolean;
   /** The navigation this page mounts, if any. */
-  navMenu: FlutterNavKind | undefined;
+  navMenu: boolean;
   /** Two or more locales ship: the app bar carries the language picker. */
   localeSwitcher: boolean;
 }
@@ -1222,9 +1210,8 @@ function renderStatelessPage(
      *  FileUpload carry the credential (D-FLUTTER-BEARER).  False keeps the
      *  emitted bytes identical. */
     credentialed: boolean;
-    /** The navigation every page mounts (`lib/nav_menu.dart`): the explicit
-     *  `menu { }` row under the app bar, or the derived default drawer. */
-    navMenu: FlutterNavKind | undefined;
+    /** The ui has a navigation drawer (`lib/nav_menu.dart`) every page mounts. */
+    navMenu: boolean;
     /** Two or more locales ship: the app bar carries the language picker. */
     localeSwitcher: boolean;
   },
@@ -1283,7 +1270,7 @@ function renderStatelessPage(
     wrapPageTitle(
       [
         "    return Scaffold(",
-        `      appBar: AppBar(title: ${appBarTitle(page.name, opts.titleDart, opts.nameDart)}${appBarLocale(opts.localeSwitcher)}${navAppBarArg(opts.navMenu)}),`,
+        `      appBar: AppBar(title: ${appBarTitle(page.name, opts.titleDart, opts.nameDart)}${appBarLocale(opts.localeSwitcher)}),`,
         ...navScaffoldLines(opts.navMenu),
         "      body: SingleChildScrollView(",
         `        child: ${indentContinuation(bodyWidget, 8)},`,
@@ -1517,7 +1504,7 @@ function renderConsumerPage(
     wrapPageTitle(
       [
         "    return Scaffold(",
-        `      appBar: AppBar(title: ${appBarTitle(page.name, b.titleDart, b.nameDart)}${appBarLocale(b.localeSwitcher)}${navAppBarArg(b.navMenu)}),`,
+        `      appBar: AppBar(title: ${appBarTitle(page.name, b.titleDart, b.nameDart)}${appBarLocale(b.localeSwitcher)}),`,
         ...navScaffoldLines(b.navMenu),
         "      body: SingleChildScrollView(",
         `        child: ${guarded},`,

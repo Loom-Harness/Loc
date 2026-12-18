@@ -18,7 +18,6 @@ const wrap = (body: string): string => `
       tags: string[]
       ${body}
     }
-    repository Orders for Order { }
   }
 `;
 
@@ -232,10 +231,9 @@ describe("validation — A6 interpolation format suffix", () => {
       const { diagnostics } = await parseString(`
 system S {
   subdomain Core { context C {
-    aggregate Order with crudish { quantity: int  note: string }
-    repository Orders for Order { }
+    aggregate Order has crud { quantity: int  note: string }
     commandHandler Tag(o: Order id, n: int) {
-      let x = Orders.get(o)
+      let x = Order.get(o)
       let t = \`{n, number, ::integer-width/000000}\`
     }
     workflow Label {
@@ -260,8 +258,7 @@ system S {
       const { diagnostics, errors } = await parseString(`
 system S {
   subdomain Core { context C {
-    aggregate Order with crudish { quantity: int }
-    repository Orders for Order { }
+    aggregate Order has crud { quantity: int }
   } }
   ui Web {
     page Home(count: int) { route: "/:count"

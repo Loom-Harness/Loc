@@ -16,10 +16,9 @@ const SRC = (op: string) => `system S { subdomain D { context C {
     function isOpen(): bool = !shipped
     ${op}
   }
-  repository Orders for Order { }
   query Ask { id: Order id  carrier: string }
   queryHandler AskHandler(q: Ask): bool {
-    let o = Orders.get(q.id)
+    let o = Order.get(q.id)
     return can o.ship(q.carrier)
   }
 } } }`;

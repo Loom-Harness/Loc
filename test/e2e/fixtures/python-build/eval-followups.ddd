@@ -12,11 +12,11 @@ system PyEvalFollowups {
   user { id: string  role: string }
 
   subdomain Ops {
-    context Ops with scaffoldHandlers {
+    context Ops has handlers {
       valueObject Geo { lat: decimal  lng: decimal }
       valueObject Addr { line1: string  line2: string?  geo: Geo }
 
-      aggregate WorkOrder with crudish {
+      aggregate WorkOrder has crud {
         code: string
         contains lines: Line[]
         contains photos: Photo[]
@@ -27,20 +27,17 @@ system PyEvalFollowups {
         entity Photo { url: string }
         entity Note { text: string }
       }
-      repository WorkOrders for WorkOrder
 
-      aggregate Folder shape: document with crudish {
+      aggregate Folder has crud {
         title: string
         ownerUserId: string
       }
-      repository Folders for Folder
       criterion FoldersByTitle(t: string) of Folder = title == t
 
-      aggregate Memo shape: embedded with crudish {
+      aggregate Memo has crud {
         title: string
         archived: bool
       }
-      repository Memos for Memo
       criterion MemosByTitle(t: string) of Memo = title == t
 
       event Opened { account: Account id, owner: string }
@@ -68,7 +65,6 @@ system PyEvalFollowups {
           balance := balance + e.amount
         }
       }
-      repository Accounts for Account
       criterion AccountsByOwner(owner: string) of Account = this.owner == owner
 
       event OrderPlaced { order: WorkOrder id, at: datetime }
@@ -88,10 +84,10 @@ system PyEvalFollowups {
     }
   }
 
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has routes(of: Ops)
 
   storage pg { type: postgres }
-  resource opsState { for: Ops, kind: state, use: pg }
+  resource opsState { for: Ops, kind: state, use: pg, shape: { Folder: document, Memo: embedded } }
   resource opsLog { for: Ops, kind: eventLog, use: pg }
 
   deployable api {

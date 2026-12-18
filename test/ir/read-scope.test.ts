@@ -20,7 +20,7 @@ system Fleets {
   tenancy by user.tenantId of Org
   subdomain D {
     context Fleet {
-      abstract aggregate Vehicle inheritanceUsing: sharedTable with softDeletable, tenantOwned {
+      abstract aggregate Vehicle is softDeletable, tenantOwned {
         name: string
       }
       aggregate Car extends Vehicle {
@@ -28,19 +28,12 @@ system Fleets {
         filter this.seats > 0
       }
       aggregate Truck extends Vehicle { payload: int }
-      aggregate Org with crudish {
+      aggregate Org is tenantRegistry has crud {
         name: string
-        implements tenantRegistry
       }
-      aggregate Account with tenantOwned, crudish { label: string }
-      aggregate Entry with tenantOwned, crudish { label: string }
-      aggregate Secret with crudish { code: string }
-      repository Cars for Car { }
-      repository Trucks for Truck { }
-      repository Orgs for Org { }
-      repository Accounts for Account { }
-      repository Entries for Entry { }
-      repository Secrets for Secret { }
+      aggregate Account is tenantOwned has crud { label: string }
+      aggregate Entry is tenantOwned has crud { label: string }
+      aggregate Secret has crud { code: string }
       policy {
         allow local on Account
         deny on Secret
@@ -49,7 +42,7 @@ system Fleets {
     }
   }
   storage primary { type: postgres }
-  resource st { for: Fleet, kind: state, use: primary }
+  resource st { for: Fleet, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable } }
   deployable api { platform: node contexts: [Fleet] dataSources: [st] port: 3000 auth: required   serves: none
 }
 }`;
@@ -215,20 +208,16 @@ const POLY = `
 system Poly {
   subdomain D {
     context Fleet {
-      abstract aggregate Vehicle inheritanceUsing: sharedTable with softDeletable { name: string }
+      abstract aggregate Vehicle is softDeletable { name: string }
       aggregate Car extends Vehicle { seats: int  filter this.seats > 0 }
       aggregate Truck extends Vehicle { payload: int }
-      abstract aggregate Party inheritanceUsing: ownTable { name: string }
+      abstract aggregate Party { name: string }
       aggregate Person extends Party { age: int  filter this.age > 0 }
       aggregate Company extends Party { size: int }
-      repository Cars for Car { }
-      repository Trucks for Truck { }
-      repository People for Person { }
-      repository Companies for Company { }
     }
   }
   storage primary { type: postgres }
-  resource st { for: Fleet, kind: state, use: primary }
+  resource st { for: Fleet, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable, Party: ownTable } }
   deployable api { platform: node contexts: [Fleet] dataSources: [st] port: 3000   serves: none
 }
 }`;

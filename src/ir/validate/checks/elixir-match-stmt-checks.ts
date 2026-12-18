@@ -338,7 +338,7 @@ export function validateElixirMatchStatements(
             });
           }
         };
-        // The host is frozen: it emits no handler `scaffoldHandlers` wrote.
+        // The host is frozen: it emits no handler `handlers` wrote.
         const host = sys.deployables.find((d) => d.name === depName);
         const view =
           host && factsFor(host.platform)?.frozen ? withoutScaffoldedHandlers(ctx, sys.apis) : ctx;

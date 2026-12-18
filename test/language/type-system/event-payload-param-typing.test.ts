@@ -13,7 +13,6 @@ import { parseString } from "../../_helpers/index.js";
 
 const wrap = (members: string) => `system S { subdomain M { context C {
   aggregate Order { total: int }
-  repository Orders for Order { }
   event PaymentReceived { order: Order id, amount: int }
   command SettleOrder { order: Order id, note: string }
   ${members}

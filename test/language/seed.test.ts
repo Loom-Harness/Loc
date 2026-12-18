@@ -1,17 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { parseString } from "../_helpers/index.js";
 
-const wrap = (body: string) =>
+/** `layout` is a state binding's layout clause (`shape: { … }`), when the body
+ *  needs one. */
+const wrap = (body: string, layout?: string) =>
   `system S { subdomain M { context C {
     ${body}
-  }}}`;
+  }}${
+    layout
+      ? `
+  storage pg { type: postgres }
+  resource cState { for: C, kind: state, use: pg, ${layout} }`
+      : ""
+  }}`;
 
 describe("seed — parsing", () => {
   it("parses a named declarative seed dataset", async () => {
     const { errors } = await parseString(
       wrap(`
         aggregate Product { sku: string = "x" }
-        repository Products for Product { }
         seed demo {
           Product { sku: "DEMO-1" }
           Product { sku: "DEMO-2" }
@@ -25,7 +32,6 @@ describe("seed — parsing", () => {
     const { errors } = await parseString(
       wrap(`
         aggregate Product { sku: string = "x" }
-        repository Products for Product { }
         seed raw {
           Product { sku: "A" }
         }
@@ -40,7 +46,6 @@ describe("seed — validation (negative)", () => {
     const { errors } = await parseString(
       wrap(`
         aggregate Product { sku: string = "x" }
-        repository Products for Product { }
         seed demo {
           Product { sku: "A", sku: "B" }
         }
@@ -54,11 +59,9 @@ describe("seed — validation (negative)", () => {
       `system S { subdomain M {
         context Other {
           aggregate Widget { name: string = "x" }
-          repository Widgets for Widget { }
         }
         context Home {
           aggregate Thing { name: string = "x" }
-          repository Things for Thing { }
           seed demo {
             Widget { name: "nope" }
           }
@@ -74,10 +77,8 @@ describe("seed — validation (negative)", () => {
 describe("seed — raw explicit-id path", () => {
   const base = `
     enum St { Draft, Done }
-    aggregate Customer with crudish { name: string }
-    aggregate Order with crudish { customerId: Customer id status: St }
-    repository Customers for Customer { }
-    repository Orders for Order { }
+    aggregate Customer has crud { name: string }
+    aggregate Order has crud { customerId: Customer id status: St }
   `;
 
   it("parses a `raw` dataset with explicit id + literal FK columns", async () => {
@@ -107,8 +108,7 @@ describe("seed — raw explicit-id path", () => {
     const { errors } = await parseString(
       wrap(`
         valueObject Cost { amount: decimal  currency: string }
-        aggregate Product with crudish { price: Cost }
-        repository Products for Product { }
+        aggregate Product has crud { price: Cost }
         seed reference raw {
           Product { id: "p1", price: Cost { amount: 1.0, currency: "USD" } }
         }
@@ -127,8 +127,7 @@ describe("seed — raw explicit-id path", () => {
 
 describe("seed — dataset-name collision (F2-SEED-DATASET-NAME-COLLISION)", () => {
   const widget = `
-    aggregate Widget with crudish { name: string }
-    repository Widgets for Widget { }
+    aggregate Widget has crud { name: string }
   `;
 
   it("flags two datasets colliding under the PascalCase seeder name (default / Default)", async () => {
@@ -168,17 +167,20 @@ describe("seed — dataset-name collision (F2-SEED-DATASET-NAME-COLLISION)", () 
 
 describe("seed — raw × shape: document (F2-SEED-RAW-DOCUMENT)", () => {
   const article = `
-    aggregate Article shape: document, with crudish { title: string  viewCount: int }
-    repository Articles for Article { }
+    aggregate Article has crud { title: string  viewCount: int }
   `;
+  const document = "shape: { Article: document }";
 
   it("flags a raw row on a document-shaped aggregate (no per-field columns to INSERT into)", async () => {
     const { errors } = await parseString(
-      wrap(`${article}
+      wrap(
+        `${article}
         seed wired raw {
           Article { id: "11111111-1111-1111-1111-111111111111", title: "Anchor", viewCount: 4 }
         }
-      `),
+      `,
+        document,
+      ),
     );
     expect(
       errors.some((e) => /shape: document` aggregate is stored as \(id, data, version\)/.test(e)),
@@ -187,9 +189,12 @@ describe("seed — raw × shape: document (F2-SEED-RAW-DOCUMENT)", () => {
 
   it("leaves the DOMAIN path on a document aggregate alone — it is correct on every backend", async () => {
     const { errors } = await parseString(
-      wrap(`${article}
+      wrap(
+        `${article}
         seed demo { Article { title: "Anchor", viewCount: 4 } }
-      `),
+      `,
+        document,
+      ),
     );
     expect(errors).toEqual([]);
   });
@@ -206,7 +211,6 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
           create open(owner: string) { emit Opened { account: id, owner: owner } }
           apply(e: Opened) { owner := e.owner  balance := 0 }
         }
-        repository Accounts for Account { }
         seed default { Account { owner: "seeded-alice" } }
       `),
     );
@@ -222,7 +226,6 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
           create open(owner: string) { emit Opened { account: id, owner: owner } }
           apply(e: Opened) { owner := e.owner }
         }
-        repository Accounts for Account { }
         seed wired raw {
           Account { id: "11111111-1111-1111-1111-111111111111", owner: "seeded-alice" }
         }
@@ -241,7 +244,6 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
           owner: string
           apply(e: Opened) { owner := e.owner }
         }
-        repository Accounts for Account { }
         seed default { Account { owner: "seeded-alice" } }
       `),
     );
@@ -256,8 +258,7 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
     const { errors } = await parseString(
       wrap(`
         abstract aggregate Base { name: string }
-        aggregate Child extends Base with crudish { extra: int }
-        repository Children for Child { }
+        aggregate Child extends Base has crud { extra: int }
         seed default { Base { name: "x" } }
       `),
     );
@@ -270,9 +271,8 @@ describe("seed — tenantOwned domain path (F2-SEED-TENANT-NULL)", () => {
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Org
     subdomain M { context C {
-      aggregate Invoice with tenantOwned, crudish { label: string  amount: int }
-      aggregate Org with crudish { name: string }
-      repository Invoices for Invoice { }
+      aggregate Invoice is tenantOwned has crud { label: string  amount: int }
+      aggregate Org has crud { name: string }
       ${seedBlock}
     }}
   }`;

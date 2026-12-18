@@ -14,16 +14,14 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const model = (billingOn: string, dataSources: string) => `
 system P {
   subdomain D {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish { ref: string }
-      repository Orders for Order
+    context Sales has handlers {
+      aggregate Order has crud { ref: string }
     }
-    context Billing with scaffoldHandlers {
-      aggregate Bill with crudish { amt: int }
-      repository Bills for Bill
+    context Billing has handlers {
+      aggregate Bill has crud { amt: int }
     }
   }
-  api DApi with scaffoldApi(of: D)
+  api DApi has routes(of: D)
   storage main { type: postgres }
   storage ledger { type: postgres }
   resource ss { for: Sales, kind: state, use: main }
@@ -70,8 +68,8 @@ describe("loom.migration-context-changes-database", () => {
           "  resource ns { for: Notes, kind: state, use: ledger }\n  deployable shop",
         )
         .replace(
-          "    context Billing with scaffoldHandlers {",
-          "    context Notes with scaffoldHandlers {\n      aggregate Note with crudish { text: string }\n      repository Notes for Note\n    }\n    context Billing with scaffoldHandlers {",
+          "    context Billing has handlers {",
+          "    context Notes has handlers {\n      aggregate Note has crud { text: string }\n     \n    }\n    context Billing has handlers {",
         )
         .replace("contexts: [Sales, Billing]", "contexts: [Sales, Billing, Notes]"),
     );

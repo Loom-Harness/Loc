@@ -30,7 +30,6 @@ system Ledger {
         operation deposit(amount: int) { emit Deposited { account: id, amount: amount } }
         apply(e: Deposited) { balance := balance + e.amount }
       }
-      repository Accounts for Account { }
     }
   }
   storage pg { type: postgres }

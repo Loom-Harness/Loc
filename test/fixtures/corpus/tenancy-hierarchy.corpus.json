@@ -1,5 +1,5 @@
 {
-  "title": "flat tenancy registry — an ordinary `parent` field on `implements tenantRegistry` carries no access meaning (`policy` local / deny write)",
+  "title": "flat tenancy registry — an ordinary `parent` field on `is tenantRegistry` carries no access meaning (`policy` local / deny write)",
   "doc": "tenancy",
   "backends": "ALL",
   "apiCaller": {

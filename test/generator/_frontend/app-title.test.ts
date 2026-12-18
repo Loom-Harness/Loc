@@ -18,14 +18,13 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const DOMAIN = `
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Doc with crudish {
+      context C has handlers {
+        aggregate Doc has crud {
           name: string
         }
-        repository Docs for Doc { }
       }
     }
-    api DemoApi with scaffoldApi(of: S)`;
+    api DemoApi has routes(of: S)`;
 
 /** A scaffolded ui: its Home page declares no static `title:`, so the shell
  *  falls back — which is the case under test. */
@@ -33,7 +32,7 @@ const spa = (framework: string): string => {
   const selfHosted = framework === "feliz" || framework === "flutter";
   return `
   system Fable {${DOMAIN}
-    ui Web with scaffold(subdomains: [S]) {
+    ui Web has scaffold(subdomains: [S]) {
       ${selfHosted ? "" : `framework: ${framework}`}
       api Ops: DemoApi
     }

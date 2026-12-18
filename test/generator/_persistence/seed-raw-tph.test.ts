@@ -10,19 +10,18 @@ const source = (platform: string) => `
 system F7 {
   subdomain Core {
     context Books {
-      abstract aggregate Asset inheritanceUsing: sharedTable { label: string }
+      abstract aggregate Asset { label: string }
       aggregate Car extends Asset {
         wheels: int
         create(label: string, wheels: int) { label := label  wheels := wheels }
       }
-      repository Cars for Car { }
       seed fixtures raw {
         Car { id: "22222222-2222-2222-2222-222222222222", label: "c2", wheels: 3 }
       }
     }
   }
   storage primary { type: postgres }
-  resource s { for: Books, kind: state, use: primary }
+  resource s { for: Books, kind: state, use: primary, inheritanceUsing: { Asset: sharedTable } }
   deployable d { platform: ${platformSource(platform)} contexts: [Books] dataSources: [s] port: 4000  serves: none }
 }`;
 

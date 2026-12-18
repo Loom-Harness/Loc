@@ -23,11 +23,10 @@ describe("python generator — lifecycle stamps", () => {
     const loom = await buildLoomModel(`
       system PS {
         user { id: guid  name: string }
-        subdomain D { context Shop with scaffoldHandlers {
-          aggregate Order with auditable { code: string }
-          repository Orders for Order { }
+        subdomain D { context Shop has handlers {
+          aggregate Order is auditable { code: string }
         }}
-        api A with scaffoldApi(of: D)
+        api A has routes(of: D)
         storage primary { type: postgres }
         resource st { for: Shop, kind: state, use: primary }
         deployable api { platform: python, contexts: [Shop], dataSources: [st], serves: A, port: 8081 }
@@ -44,7 +43,7 @@ describe("python generator — lifecycle stamps", () => {
     const loom = await buildLoomModel(`
       system PS {
         user { id: guid  name: string }
-        subdomain D { context Shop with scaffoldHandlers {
+        subdomain D { context Shop has handlers {
           event OrderPlaced { order: Order id, code: string }
           aggregate Order persistedAs: eventLog {
             stamp onUpdate { code := "x" }
@@ -56,9 +55,8 @@ describe("python generator — lifecycle stamps", () => {
               code := e.code
             }
           }
-          repository Orders for Order { }
         }}
-        api A with scaffoldApi(of: D)
+        api A has routes(of: D)
         storage primary { type: postgres }
         resource elog { for: Shop, kind: eventLog, use: primary }
         deployable api { platform: python, contexts: [Shop], dataSources: [elog], serves: A, port: 8081, auth: required }

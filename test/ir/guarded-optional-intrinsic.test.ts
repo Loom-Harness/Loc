@@ -31,7 +31,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `
 system Notes {
   subdomain Core {
-    context Notes with scaffoldHandlers {
+    context Notes has handlers {
       aggregate Note {
         title: string
         note2: string?
@@ -40,10 +40,9 @@ system Notes {
         derived plainUpper: string = title.toUpper()
         derived plainTrim: string = title.trim()
       }
-      repository Notes for Note { }
     }
   }
-  api NotesApi with scaffoldApi(of: Core)
+  api NotesApi has routes(of: Core)
   storage pg { type: postgres }
   resource notesState { for: Notes, kind: state, use: pg }
   deployable nodeApi   { platform: node,   contexts: [Notes], dataSources: [notesState], serves: NotesApi, port: 3000 }
@@ -67,7 +66,6 @@ const NARROW_SRC = `
       note2: string?
       derived len: int = note2 != null ? note2.length : 0
     }
-    repository Notes for Note { }
   }
 `;
 

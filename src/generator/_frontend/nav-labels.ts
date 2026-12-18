@@ -1,14 +1,13 @@
 // ---------------------------------------------------------------------------
 // Sidebar nav LABEL tokens (M-T1.11 i18n; audit finding A13b).
 //
-// A `ui`'s explicit `menu { section "Sales" { link Orders { label: "All orders" } } }`
-// contributes `menu.section.<hash>` / `menu.link.<hash>` entries to
-// `contracts/messages.en.json` — the extraction pass has always written them
-// (`_walker/i18n-extract.ts`).  Nothing ever rendered them: `menu-emitter.ts`
-// handed the app shells a RAW string and every pack template spelled it
-// `{{label}}`, so a translator translated text the app showed in English at
-// every locale.  That is the same dead-key defect as an unrendered slot, seen
-// from the catalog side.
+// A scaffolded page's menu metadata (`section: "Sales"`, `label: "Orders"`)
+// contributes `page.<Page>.menu.section.<hash>` / `page.<Page>.menu.label.<hash>`
+// entries to `contracts/messages.en.json` (`_walker/i18n-extract.ts`).  Were the
+// app shells handed a RAW string, every pack template would spell it `{{label}}`,
+// and a translator would translate text the app shows in English at every
+// locale — the dead-key defect of an unrendered slot, seen from the catalog
+// side.
 //
 // The fix is at the VIEW-MODEL layer, not in the 15 pack templates' markup: each
 // nav entry carries its label ALREADY SPELLED for the target —

@@ -29,8 +29,8 @@
 //   * `drain`     — the MESSAGE-LESS precondition, the control: no `errors[]`.
 system DomainFloorMessages {
   subdomain Banking {
-    context Accounts with scaffoldHandlers {
-      aggregate Account with crudish {
+    context Accounts has handlers {
+      aggregate Account has crud {
         owner: string
         balance: int
         ceiling: int
@@ -57,11 +57,10 @@ system DomainFloorMessages {
         }
       }
 
-      repository Accounts for Account { }
     }
   }
 
-  api BankingApi with scaffoldApi(of: Banking)
+  api BankingApi has routes(of: Banking)
 
   storage primary { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: primary }
@@ -88,7 +87,7 @@ system DomainFloorMessages {
     let after = api.accounts.getById(acct)
     expect(after.balance).toBe(12)
 
-    // The rest of the crudish surface, so every derived route has a caller.
+    // The rest of the crud surface, so every derived route has a caller.
     api.accounts.drain(acct, { amount: 2 })
     api.accounts.overdraw(acct, { amount: 1 })
     let listed = api.accounts.all()

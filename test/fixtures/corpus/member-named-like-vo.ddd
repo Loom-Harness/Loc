@@ -21,19 +21,18 @@
 // route has a caller and the wire shape of the two same-named slots is pinned.
 system MemberNamedLikeVo {
   subdomain Claims {
-    context Claiming with scaffoldHandlers {
+    context Claiming has handlers {
       valueObject Amount { scale: int }
 
-      aggregate Claim with crudish {
+      aggregate Claim has crud {
         amount: decimal
         price: Amount
       }
 
-      repository Claims for Claim { }
     }
   }
 
-  api ClaimsApi with scaffoldApi(of: Claims)
+  api ClaimsApi has routes(of: Claims)
   storage primary { type: postgres }
   resource claimingState { for: Claiming, kind: state, use: primary }
 

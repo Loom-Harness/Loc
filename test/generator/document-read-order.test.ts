@@ -36,11 +36,10 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = `
 system DocReadOrder {
   subdomain C {
-    context C with scaffoldHandlers {
-      aggregate Thing shape: document, with crudish {
+    context C has handlers {
+      aggregate Thing has crud {
         title: string
       }
-      repository Things for Thing { }
 
       // The per-row arm over the document source: one row out per source row,
       // so the projection's row order IS the source read's order.
@@ -51,9 +50,9 @@ system DocReadOrder {
       }
     }
   }
-  api A with scaffoldApi(of: C)
+  api A has routes(of: C)
   storage primary { type: postgres }
-  resource st { for: C, kind: state, use: primary }
+  resource st { for: C, kind: state, use: primary, shape: { Thing: document } }
   deployable d {
     platform: __PLATFORM__
     contexts: [C]

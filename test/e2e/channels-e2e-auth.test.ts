@@ -34,8 +34,8 @@ const ENABLED = process.env.LOOM_CHANNELS_E2E_AUTH === "1";
 const FIXTURE = `
 system Acme {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         customerId: string
         status: string
         operation place() {
@@ -54,7 +54,6 @@ system Acme {
           emit OrderArchived { order: id, at: now() }
         }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id, at: datetime }
       published event OrderShipped { order: Order id, at: datetime }
       published event OrderArchived { order: Order id, at: datetime }
@@ -76,12 +75,11 @@ system Acme {
     }
   }
   subdomain Fulfilment {
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish {
+    context Shipping has handlers {
+      aggregate Shipment has crud {
         orderRef: Orders.Order id unchecked
         status: string
       }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
@@ -113,9 +111,9 @@ system Acme {
   channelSource lifecycleBus { for: Lifecycle, use: busRedis }
   channelSource handoffBus { for: Handoff, use: busRabbit }
   channelSource archiveBus { for: Archive, use: busKafka }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   deployable salesApi { platform: node contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus, handoffBus, archiveBus] port: 3000 }
-  api FulfilmentApi with scaffoldApi(of: Fulfilment)
+  api FulfilmentApi has routes(of: Fulfilment)
   deployable shipApi  { platform: node contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus, handoffBus, archiveBus] port: 3001 }
 }
 `;

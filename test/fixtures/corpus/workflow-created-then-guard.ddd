@@ -3,8 +3,8 @@
 // exit, so the failed run leaves nothing of what it created.
 system WorkflowCreatedThenGuard {
   subdomain Stock {
-    context Stock with scaffoldHandlers {
-      aggregate Bin with crudish {
+    context Stock has handlers {
+      aggregate Bin has crud {
         name: string
         stock: int
 
@@ -13,25 +13,23 @@ system WorkflowCreatedThenGuard {
           stock := stock - n
         }
       }
-      repository Bins for Bin { }
 
-      aggregate Receipt with crudish {
+      aggregate Receipt has crud {
         bin: Bin id
         left: int
       }
-      repository Receipts for Receipt { }
 
       workflow settle {
         create(b: Bin id, n: int) {
           let r = Receipt.create(bin: b, left: 0)
-          let x = Bins.get(b)
+          let x = Bin.get(b)
           x.take(n)
         }
       }
     }
   }
 
-  api StockApi with scaffoldApi(of: Stock)
+  api StockApi has routes(of: Stock)
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg }
   deployable d {

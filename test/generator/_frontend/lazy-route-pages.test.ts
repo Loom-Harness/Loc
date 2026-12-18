@@ -10,20 +10,19 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 //
 // A generated SPA must not ship one chunk holding every page: it grows with
 // each page the model adds, and vite warns past 500 kB on a three-aggregate
-// model.  So every ROUTED PAGE is a lazy module and only the shell (layouts,
-// NotFound, the synthetic Home on Angular) is eager:
+// model.  So every ROUTED PAGE is a lazy module and only the shell (NotFound,
+// the synthetic Home on Angular) is eager:
 //
-//   React    `const X = React.lazy(() => import("./pages/…"))`, each layout's
+//   React    `const X = React.lazy(() => import("./pages/…"))`, the shell's
 //            `<Outlet />` inside a `Suspense` whose fallback is the pack's own
 //            loader (`data-testid="route-loading"`), plus an outer one for the
-//            `layout: none` routes that mount outside every layout.
+//            routes that mount outside the shell.
 //   Vue      `component: () => import("./pages/….vue")`
 //   Angular  `loadComponent: () => import("./pages/….component").then(…)`
 //   Svelte   SvelteKit's filesystem router already splits per `+page.svelte`;
 //            pinned here so nothing starts importing pages into one module.
 //
-// The fixture covers all three React mount channels (in-shell scaffold pages,
-// a named layout, `layout: none`).
+// The fixture covers the in-shell scaffold pages and hand-written pages.
 // ---------------------------------------------------------------------------
 
 /** `frontend` is `framework: <fw>, design: …`: the framework goes on the ui,
@@ -32,23 +31,16 @@ const SRC = (frontend: string) => {
   const [, fw, rest] = /^framework: (\w+)(.*)$/.exec(frontend)!;
   return `
   system S {
-    subdomain Shop { context Cart with scaffoldHandlers {
-      aggregate Item with crudish { name: string  derived display: string = name }
-      aggregate Order with crudish { code: string  derived display: string = code }
-      repository Items for Item { }
-      repository Orders for Order { }
+    subdomain Shop { context Cart has handlers {
+      aggregate Item has crud { name: string  derived display: string = name }
+      aggregate Order has crud { code: string  derived display: string = code }
     } }
-    api ShopApi with scaffoldApi(of: Shop)
-    layout Marketing {
-      header { Heading { "Acme", level: 3 } }
-      main
-      footer { Text { "© Acme" } }
-    }
-    ui Web with scaffold(aggregates: [Item, Order]) {
+    api ShopApi has routes(of: Shop)
+    ui Web has scaffold(aggregates: [Item, Order]) {
       framework: ${fw}
       api Cart: ShopApi
-      page Landing { route: "/landing" layout: Marketing body: Stack { Heading { "Welcome" } } }
-      page Kiosk { route: "/kiosk" layout: none body: Heading { "Kiosk" } }
+      page Landing { route: "/landing" body: Stack { Heading { "Welcome" } } }
+      page Kiosk { route: "/kiosk" body: Heading { "Kiosk" } }
     }
     storage loomDb { type: postgres }
     resource cartState { for: Cart, kind: state, use: loomDb }
@@ -98,13 +90,13 @@ describe("route-level code splitting — React", () => {
       );
     }
 
-    // Each layout's outlet sits directly inside a Suspense (the default shell +
-    // the Marketing layout), and one more wraps <Routes> for `layout: none`.
+    // The shell's outlet sits directly inside a Suspense, and one more wraps
+    // <Routes> for the routes that mount outside the shell.
     const outlets = app.match(/<Outlet \/>/g) ?? [];
-    expect(outlets).toHaveLength(2);
+    expect(outlets).toHaveLength(1);
     expect(
       app.match(/<React\.Suspense fallback=\{<RouteLoading \/>\}>\n\s*<Outlet \/>/g),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
     expect(app).toMatch(/<React\.Suspense fallback=\{<RouteLoading \/>\}>\n\s*<Routes>/);
 
     // The fallback is the pack's own loader, findable by the smoke spec.
@@ -124,7 +116,7 @@ describe("route-level code splitting — Vue", () => {
     "shadcnVue@v1",
   ])("%s: every page route is a lazy component", async (pack) => {
     const router = (await webFiles(`framework: vue, design: "${pack}"`)).get("src/router.ts")!;
-    // Only the shell's NotFound and layouts are static imports.
+    // Only the shell's NotFound is a static import.
     const staticPages = [...router.matchAll(/^import \w+ from "(\.\/pages\/[^"]+)";$/gm)].map(
       (m) => m[1],
     );

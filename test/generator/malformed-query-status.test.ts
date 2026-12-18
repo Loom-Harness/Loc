@@ -61,12 +61,11 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const src = `
 system MQS {
   subdomain D {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish { name: string }
-      repository Orders for Order { }
+    context Sales has handlers {
+      aggregate Order has crud { name: string }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
   deployable d { platform: java, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }

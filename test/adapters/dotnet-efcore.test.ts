@@ -26,7 +26,6 @@ system Sys {
       aggregate Order {
         name: string
       }
-      repository Orders for Order { }
       criterion OrdersByName(name: string) of Order = this.name == name
     }
   }
@@ -127,7 +126,6 @@ describe("efcore PersistenceAdapter (real)", () => {
               }
               derived display: string = displayName
             }
-            repository Projects for Project { }
           }
         }
         storage primary { type: postgres }

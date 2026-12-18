@@ -36,7 +36,6 @@ const backendSys = (platform: string, body: string): string => `system S {
 ${body}
       }
     }
-    repository Tasks for Task {}
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
@@ -64,7 +63,6 @@ const returningSys = (platform: string): string => `system S {
         return count
       }
     }
-    repository Tasks for Task {}
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
@@ -107,7 +105,6 @@ const hostFor = (framework: string): string =>
 const uiSys = (framework: string, webPlatform: string, action: string): string => `system S {
   subdomain M { context C {
     aggregate Task { title: string }
-    repository Tasks for Task {}
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
@@ -146,7 +143,6 @@ describe("loom.if-stmt-page-body-unsupported", () => {
     const src = `system S {
   subdomain M { context C {
     aggregate Task { title: string }
-    repository Tasks for Task {}
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
@@ -185,7 +181,6 @@ describe("loom.if-stmt-page-body-unsupported", () => {
     const src = `system S {
   subdomain M { context C {
     aggregate Task { title: string }
-    repository Tasks for Task {}
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }

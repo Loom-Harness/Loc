@@ -24,14 +24,14 @@ import { platformSource } from "../fixtures/corpus/backends.js";
  *  void op (`touch()`) for the 204 contrast, hosted on `<platform>`. */
 const system = (platform: string): string => `
 system Shop {
-  subdomain Sales { context Shop with scaffoldHandlers {
-    aggregate Order with crudish {
+  subdomain Sales { context Shop has handlers {
+    aggregate Order has crud {
       code: string
       operation describe(): string { return code }
       operation touch() { code := code }
     }
   } }
-  api OApi with scaffoldApi(of: Sales)
+  api OApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] serves: OApi port: 4000 }
@@ -50,11 +50,13 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
 describe("scalar-return operations — 200-with-value across all five backends (BUG-003)", () => {
   it("Hono declares a 200 z.string() body and returns the value (not 204)", async () => {
     const files = await generateSystemFiles(system("node"));
-    const routes = fileEndingWith(files, "/order.routes.ts");
+    const routes = fileEndingWith(files, "o-api/routes.ts");
     // The describe route's 200 schema is the scalar's own zod, not `${Agg}Response`.
-    expect(routes).toMatch(/schema: z\.string\(\) \} \} \},/);
+    expect(routes).toMatch(
+      /200: \{ description: "OK", content: \{ "application\/json": \{ schema: z\.string\(\) \} \} \},/,
+    );
     expect(routes).not.toContain("schema: OrderResponse } } },\n      200"); // never the mistyped fallback
-    expect(routes).toContain("return c.json(result, 200);");
+    expect(routes).toContain("return httpCtx.json(__result as string, 200);");
   });
 
   it(".NET declares [ProducesResponseType(typeof(string), 200)] and returns Ok(result)", async () => {
