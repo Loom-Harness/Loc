@@ -171,6 +171,7 @@ function stmtAnswersNotFound(s: WorkflowStmtIR): boolean {
     case "instance-let":
     case "projection-let":
       return s.read.op === "one";
+    case "with-user":
     case "with-org":
     case "assign":
     case "domain-service-call":

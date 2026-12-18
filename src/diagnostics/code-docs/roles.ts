@@ -8,4 +8,5 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.role-grant-unknown": "17-auth.md#roles--the-role-catalogue",
   "loom.role-grant-ambiguous": "17-auth.md#roles--the-role-catalogue",
   "loom.role-unknown": "17-auth.md#roles--the-role-catalogue",
+  "loom.role-service-principal": "17-auth.md#service-principals",
 };

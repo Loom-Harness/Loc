@@ -7,8 +7,11 @@
 // the viewed row, and never written back.  A system with no membership
 // aggregate has no such lookup and its history keeps the copy as stored.
 //
-// Each actor of an entry resolves to one of three kinds, tried in this order:
+// Each actor of an entry resolves to one of four kinds, tried in this order:
 //
+//   service    the actor is a declared service principal (`user Janitor
+//              { role: janitor }`): it holds no membership row, so the entry
+//              names it `service:<Name>` with its declared role.
 //   member     the actor holds a membership in the viewed tenant, active or
 //              left (an erased one is blanked and counts as none), whatever
 //              their home org.  The entry shows its `name`, masked exactly as
@@ -37,10 +40,12 @@ import type { AggregateIR, BoundedContextIR, DeployableIR, SystemIR } from "../t
 import { type AccessRecordPlan, accessRecord } from "./access-record.js";
 import { auditRowTenant } from "./audit-snapshot.js";
 import { type MembershipRolePlan, membershipRole } from "./membership-role.js";
+import { type ServicePrincipalPlan, servicePrincipals } from "./service-principals.js";
 import type { ScopeTenant } from "./tenant-scope.js";
 
 /** The `kind` each resolved actor carries on the wire. */
 export const HISTORY_ACTOR_KINDS = {
+  service: "service",
   member: "member",
   pseudonym: "pseudonym",
   unknown: "unknown",
@@ -62,6 +67,8 @@ export interface HistoryActorPlan {
   readonly membership: MembershipRolePlan;
   /** The access-record aggregate the pseudonym's reason is read from. */
   readonly accessRecord: AccessRecordPlan | undefined;
+  /** The declared service principals, matched on the stored copy's id. */
+  readonly services: readonly ServicePrincipalPlan[];
 }
 
 /** The history-actor plan of `sys`, or `undefined` when it declares no
@@ -72,6 +79,7 @@ export function historyActor(sys: SystemIR): HistoryActorPlan | undefined {
   return {
     membership,
     accessRecord: accessRecord(sys),
+    services: servicePrincipals(sys),
   };
 }
 
@@ -83,6 +91,7 @@ export interface HistoryActorHosts {
   readonly membership: MembershipRolePlan;
   /** The access record's reasons are available. */
   readonly accessRecord: AccessRecordPlan | undefined;
+  readonly services: readonly ServicePrincipalPlan[];
 }
 
 export function historyActorHosts(
@@ -94,6 +103,7 @@ export function historyActorHosts(
   return {
     membership: plan.membership,
     accessRecord: ar && hostedContextNames.includes(ar.context.name) ? ar : undefined,
+    services: plan.services,
   };
 }
 
