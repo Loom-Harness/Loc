@@ -31,7 +31,7 @@
 // (detail rows) and the WRITE side (op-form group) of the same field.
 system OptFields {
   subdomain Core {
-    context Tracking has scaffoldHandlers {
+    context Tracking has handlers {
       valueObject Budget {
         amount: decimal
         currency: string
@@ -52,7 +52,7 @@ system OptFields {
         price: money
       }
 
-      aggregate Project has crudish {
+      aggregate Project has crud {
         name: string
         note: string?
         estimate: int?
@@ -73,7 +73,7 @@ system OptFields {
     }
   }
 
-  api TrackingApi has scaffoldApi(of: Core)
+  api TrackingApi has routes(of: Core)
 
   ui WebApp has scaffold(subdomains: [Core]) {
     framework: svelte

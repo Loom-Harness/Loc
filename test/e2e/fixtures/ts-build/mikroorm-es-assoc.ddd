@@ -3,8 +3,8 @@
 // from the stream (no pivot table — ES has no state table).  tsc-checked.
 system Roster {
   subdomain Core {
-    context Squads has scaffoldHandlers {
-      aggregate Player has crudish { name: string }
+    context Squads has handlers {
+      aggregate Player has crud { name: string }
       event Recruited { squad: Squad id, player: Player id }
       event Named { squad: Squad id, name: string }
       aggregate Squad persistedAs: eventLog {
@@ -21,7 +21,7 @@ system Roster {
   storage pg { type: postgres }
   resource squadLog { for: Squads, kind: eventLog, use: pg }
   resource playerState { for: Squads, kind: state, use: pg }
-  api CoreApi has scaffoldApi(of: Core)
+  api CoreApi has routes(of: Core)
   deployable api { platform: node { persistence: mikroorm }, contexts: [Squads], dataSources: [squadLog, playerState], port: 4000 
     serves: CoreApi
 }

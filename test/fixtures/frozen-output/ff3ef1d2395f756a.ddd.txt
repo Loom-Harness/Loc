@@ -30,10 +30,10 @@
 // ACCUMULATED values back off the folded row after each event.
 system FoldStatementsSys {
   subdomain Ledger {
-    context Ledger has scaffoldHandlers {
+    context Ledger has handlers {
       enum BoardStatus { Opened Closed }
 
-      aggregate Account has crudish {
+      aggregate Account has crud {
         owner: string
         status: string
         operation openIt() {
@@ -107,7 +107,7 @@ system FoldStatementsSys {
       }
     }
   }
-  api LedgerApi has scaffoldApi(of: Ledger) {
+  api LedgerApi has routes(of: Ledger) {
     route GET "/boards/{accountId}/entries" -> Ledger.BoardEntries
     route GET "/boards/{accountId}" -> Ledger.BoardRow
     route GET "/boards" -> Ledger.Boards

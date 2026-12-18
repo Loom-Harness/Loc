@@ -1,8 +1,8 @@
 
   system R {
-    api RA has scaffoldApi(of: S)
+    api RA has routes(of: S)
     subdomain S {
-      context Rules has scaffoldHandlers {
+      context Rules has handlers {
         aggregate AttributeDefinition { name: string }
         valueObject Condition { attribute: AttributeDefinition id?  label: string }
         valueObject Anchor { attribute: AttributeDefinition id? }

@@ -18,7 +18,7 @@ const CODE = "loom.workflow-load-array-unsupported";
 async function hits(body: string) {
   const { model, errors } = await parseString(`
     context Shop {
-      aggregate Item has crudish { sku: string  qty: int }
+      aggregate Item has crud { sku: string  qty: int }
       criterion Big(n: int) of Item = this.qty > n
       ${body}
     }

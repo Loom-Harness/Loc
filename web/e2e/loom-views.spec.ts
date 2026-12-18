@@ -134,7 +134,7 @@ test("hovering a declaration highlights the generated files it produced", async 
   const banner = page.getByTestId("correspondence-banner");
   await expect(banner).toBeVisible({ timeout: 15_000 });
   // The declaration the cursor points at — not the narrower operation the
-  // `crudish` token on the same line synthesises.
+  // `crud` token on the same line synthesises.
   await expect(banner).toHaveAttribute("data-construct", "Products.Product");
   // The acceptance bar: at least three generated files light up.  Acme
   // deploys this aggregate on `api` (.NET): its entity, id, repository,

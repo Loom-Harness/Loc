@@ -33,8 +33,8 @@ const ENABLED = process.env.LOOM_SAGA_REDELIVERY_E2E === "1";
 const fixture = (platform: string, crossContext: boolean): string => `
 system SagaRedelivery {
   subdomain Catalog {
-    context Catalog has scaffoldHandlers {
-      aggregate Product has crudish {
+    context Catalog has handlers {
+      aggregate Product has crud {
         sku: string
         operation record() {
           emit ProductLogged { product: id, at: now() }
@@ -47,13 +47,13 @@ ${crossContext ? "" : feedContext("      ")}    }
 ${
   crossContext
     ? `  subdomain Admin {
-    context AdminFeed has scaffoldHandlers {
+    context AdminFeed has handlers {
 ${feedContext("      ")}    }
   }
 `
     : ""
-}  api CatalogApi has scaffoldApi(of: Catalog)
-${crossContext ? "  api AdminApi has scaffoldApi(of: Admin)\n" : ""}  storage pg { type: postgres }
+}  api CatalogApi has routes(of: Catalog)
+${crossContext ? "  api AdminApi has routes(of: Admin)\n" : ""}  storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
 ${crossContext ? "  resource adminState { for: AdminFeed, kind: state, use: pg }\n" : ""}  deployable d {
     platform: ${platformSource(platform)}
@@ -69,7 +69,7 @@ ${crossContext ? "  resource adminState { for: AdminFeed, kind: state, use: pg }
  *  application — are both countable from outside. */
 function feedContext(indent: string): string {
   return [
-    "aggregate Note has crudish { text: string }",
+    "aggregate Note has crud { text: string }",
     "",
     "workflow Feed {",
     "  productId: Catalog.Product id",

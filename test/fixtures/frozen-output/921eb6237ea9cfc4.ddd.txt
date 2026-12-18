@@ -9,7 +9,7 @@
 // `field.missing` while the other four answer `problem.domain-floor`.)
 system ValueCollectionInvariants {
   subdomain Rules {
-    context Rules has scaffoldHandlers {
+    context Rules has handlers {
       enum Operator { Scale, Equals }
 
       valueObject Condition {
@@ -21,14 +21,14 @@ system ValueCollectionInvariants {
         invariant (lower ?? 0) >= 0 when op == Equals
       }
 
-      aggregate RuleSet has crudish {
+      aggregate RuleSet has crud {
         name: string
         conditions: Condition[]
       }
     }
   }
 
-  api RulesApi has scaffoldApi(of: Rules)
+  api RulesApi has routes(of: Rules)
   storage primary { type: postgres }
   resource rulesState { for: Rules, kind: state, use: primary }
   deployable d {

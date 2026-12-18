@@ -5,15 +5,15 @@ import { macroNameOf } from "../types/origin.js";
 // The live backends answer such a read through the reader the projection's own
 // derived route calls.  The frozen backends render no handler read of a
 // query-time projection and keep answering the slot through that derived route,
-// so the handlers and routes the `scaffoldHandlers` / `scaffoldApi` macros
+// so the handlers and routes the `handlers` / `routes` macros
 // write for these reads are dropped from what a frozen backend emits, while a
 // handler the author wrote is refused there
 // (`read:queryProjection@queryHandler`, `src/util/post-freeze-constructs.ts`).
 // A workflow's instance reads (`W.instances()`, `W.instance(k)`) are the same
 // case: the frozen backends render no handler read of a workflow's instances,
-// so the `List<W>Instances` / `Get<W>Instance` handlers `scaffoldHandlers`
+// so the `List<W>Instances` / `Get<W>Instance` handlers `handlers`
 // writes, the `<W>Instance` record they answer, their request record and the
-// routes `scaffoldApi` writes to them are dropped there too, and the workflow's
+// routes `routes` writes to them are dropped there too, and the workflow's
 // derived instance routes answer the slot.
 // This module is the one place that names those handlers and routes.
 

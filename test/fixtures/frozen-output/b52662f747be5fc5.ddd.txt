@@ -1,7 +1,7 @@
 
 system RtShop {
   subdomain Sales {
-    context Sales has scaffoldHandlers {
+    context Sales has handlers {
       aggregate Order {
         customerId: string
         status: string
@@ -10,7 +10,7 @@ system RtShop {
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   ui SalesAdmin {
     api Sales: SalesApi
     channel Live: Sales.Lifecycle

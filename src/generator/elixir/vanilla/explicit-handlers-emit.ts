@@ -1183,7 +1183,7 @@ export function emitExplicitRoutesController(
       json(conn, %{result | items: Enum.map(result.items, &serialize/1)})
 ${pagingElseArm("ProblemDetails", "    ")}
     end`;
-      // The handler's `requires` gates (`scaffoldPaged(requires:)` splices one)
+      // The handler's `requires` gates (`pagedHandler(requires:)` splices one)
       // — each a 403 ProblemDetails before the read: the gate's source in the
       // log, the constant detail and `problem.forbidden` on the wire, as on the
       // other four backends.

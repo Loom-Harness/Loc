@@ -21,12 +21,12 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const ABSENCE_SRC = `
   system S {
     subdomain Sales {
-      context Orders has scaffoldHandlers, scaffoldGet(of: ByCode) {
+      context Orders has handlers, getHandler(of: ByCode) {
         aggregate Order { code: string }
         criterion ByCode(code: string) of Order = this.code == code
       }
     }
-    api SalesApi has scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode) { }
+    api SalesApi has routes(of: Sales), getRoute(of: ByCode) { }
     storage pg { type: postgres }
     resource st { for: Orders, kind: state, use: pg }
     deployable api { platform: dotnet  contexts: [Orders]  dataSources: [st]  serves: SalesApi  port: 8080 }
@@ -47,7 +47,7 @@ function find(map: Map<string, string>, suffix: string): string {
 }
 
 describe("dotnet generator — single-row read absence 404 (RS-22/RS-27)", () => {
-  it("a scaffoldGet miss throws through the shared producer", async () => {
+  it("a getHandler miss throws through the shared producer", async () => {
     const map = await files();
     const routes = find(map, "Api/SalesApiRoutesController.cs");
     // Premise: the single-row route really is mounted, so the assertions below

@@ -1,9 +1,9 @@
 
 system Shop {
-  subdomain Sales { context Orders has scaffoldHandlers {
+  subdomain Sales { context Orders has handlers {
     aggregate Product { label: string }
   } }
-  api ShopApi has scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {

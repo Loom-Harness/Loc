@@ -11,7 +11,7 @@
 // (`mix compile`) — no dotnet-fable cost.
 system PhoenixEmbedFeliz {
   subdomain Catalog {
-    context Catalog has scaffoldHandlers {
+    context Catalog has handlers {
       aggregate Product {
         name: string
         derived display: string = name
@@ -24,7 +24,7 @@ system PhoenixEmbedFeliz {
     }
   }
 
-  api CatalogApi has scaffoldApi(of: Catalog)
+  api CatalogApi has routes(of: Catalog)
 
   ui Storefront {
     framework: feliz

@@ -9,22 +9,22 @@
 // find predicates.
 
 system DapperNet {
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
 
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       enum Status { Draft, Confirmed, Shipped }
 
-      aggregate Customer has crudish {
+      aggregate Customer has crud {
         name:   string
         active: bool
       }
 
-      aggregate Tag has crudish {
+      aggregate Tag has crud {
         label: string
       }
 
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customerId: Customer id
         status:     Status
         total:      Money

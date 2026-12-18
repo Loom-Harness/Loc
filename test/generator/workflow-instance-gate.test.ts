@@ -34,7 +34,7 @@ const system = (platform: string, gate: string) => `system Shop {
   roles { clerk supervisor }
   user { id: string role: string }
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order { code: string }
       workflow Fulfilment${gate} {
         orderId: Order id
@@ -47,7 +47,7 @@ const system = (platform: string, gate: string) => `system Shop {
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }

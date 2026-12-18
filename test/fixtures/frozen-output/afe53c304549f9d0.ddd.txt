@@ -31,18 +31,18 @@ system InheritanceBaseReads {
   }
 
   subdomain Fleet {
-    context Fleet has scaffoldHandlers {
+    context Fleet has handlers {
       // ── TPH ────────────────────────────────────────────────────────────
       abstract aggregate Vehicle is archivable {
         plate: string
       }
-      aggregate Car extends Vehicle has crudish {
+      aggregate Car extends Vehicle has crud {
         seats: int
         operation archive() {
           archived := true
         }
       }
-      aggregate Truck extends Vehicle has crudish {
+      aggregate Truck extends Vehicle has crud {
         payloadKg: int = 0
         operation archive() {
           archived := true
@@ -55,10 +55,10 @@ system InheritanceBaseReads {
       abstract aggregate Equipment is archivable {
         tag: string
       }
-      aggregate Crane extends Equipment has crudish {
+      aggregate Crane extends Equipment has crud {
         reachM: int
       }
-      aggregate Forklift extends Equipment has crudish {
+      aggregate Forklift extends Equipment has crud {
         liftKg: int = 0
         operation archive() {
           archived := true
@@ -75,19 +75,19 @@ system InheritanceBaseReads {
       abstract aggregate Crew is archivable {
         name: string
       }
-      aggregate Driver extends Crew has crudish {
+      aggregate Driver extends Crew has crud {
         licence: string
         operation archive() {
           archived := true
         }
       }
-      aggregate Dispatcher extends Crew has crudish {
+      aggregate Dispatcher extends Crew has crud {
         desk: int = 0
       }
     }
   }
 
-  api FleetApi has scaffoldApi(of: Fleet)
+  api FleetApi has routes(of: Fleet)
 
   storage pg { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: pg, inheritanceUsing: { Vehicle: sharedTable, Equipment: sharedTable, Crew: ownTable, Driver: ownTable, Dispatcher: ownTable } }

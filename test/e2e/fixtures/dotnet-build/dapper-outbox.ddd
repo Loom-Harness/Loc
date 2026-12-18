@@ -17,11 +17,11 @@
 // no EF AppDbContext and no NotImplementedException on the Dapper deployable.
 
 system DapperOutbox {
-  api FulfillmentApi has scaffoldApi(of: Fulfillment)
+  api FulfillmentApi has routes(of: Fulfillment)
 
   subdomain Fulfillment {
-    context Fulfillment has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Fulfillment has handlers {
+      aggregate Order has crud {
         customerId: string
         status: string
         operation place() {

@@ -49,8 +49,8 @@ const RANGE = JSON.stringify("Integer out of range");
 const src = (platform: string): string => `
 system S {
   subdomain D {
-    context C has scaffoldHandlers, scaffoldGet(of: ByQty) {
-      aggregate Order has crudish {
+    context C has handlers, getHandler(of: ByQty) {
+      aggregate Order has crud {
         qty: int
         big: long
         label: string
@@ -58,7 +58,7 @@ system S {
       criterion ByQty(qty: int) of Order = this.qty == qty
     }
   }
-  api A has scaffoldApi(of: D), scaffoldGetApi(of: ByQty)
+  api A has routes(of: D), getRoute(of: ByQty)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }

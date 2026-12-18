@@ -21,13 +21,13 @@
 system Sales {
 
   subdomain Sales {
-    context Sales has scaffoldHandlers {
+    context Sales has handlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer has crudish {
+      aggregate Customer has crud {
         name: string
         email: string
         externalRef: string
@@ -36,14 +36,14 @@ system Sales {
         derived display: string = name
       }
 
-      aggregate Product has crudish {
+      aggregate Product has crud {
         sku: string
         price: Money
         invariant sku.length > 0
         derived display: string = sku
       }
 
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -111,7 +111,7 @@ system Sales {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   deployable api {
     platform: __PLATFORM__
     contexts: [Sales]

@@ -24,7 +24,7 @@ system Acme {
     permissions: string[]
   }
   subdomain Sales {
-    context S has scaffoldHandlers {
+    context S has handlers {
       aggregate Order {
         name: string
         operation rename(newName: string) {
@@ -38,7 +38,7 @@ system Acme {
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource sState { for: S, kind: state, use: primarySql }
   deployable api {

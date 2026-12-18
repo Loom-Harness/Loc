@@ -1,7 +1,7 @@
 
 system Ops {
-  api A has scaffoldApi(of: S)
-  subdomain S { context C has scaffoldHandlers {
+  api A has routes(of: S)
+  subdomain S { context C has handlers {
     aggregate Order { name: string  total: int }
     workflow placeOrder transactional {
       create(customer: string, amount: int) {

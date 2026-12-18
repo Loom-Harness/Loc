@@ -9,13 +9,13 @@ import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 
 const NO_DISPLAY_SOURCE = `
   system Smoke {
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     subdomain Sales {
-      context Orders has scaffoldHandlers {
-        aggregate Customer has crudish {
+      context Orders has handlers {
+        aggregate Customer has crud {
           name: string
         }
-        aggregate Order has crudish {
+        aggregate Order has crud {
           customerId: Customer id
           note: string
         }

@@ -20,11 +20,11 @@ system SiblingReadPolicy {
   tenancy by user.tenantId of Org
 
   subdomain Sales {
-    context Accounts has scaffoldHandlers {
+    context Accounts has handlers {
       aggregate Org { name: string }
     }
 
-    context Customers has scaffoldHandlers {
+    context Customers has handlers {
       aggregate Customer is tenantOwned {
         name: string
         email: string mask unless currentUser.role == manager
@@ -44,7 +44,7 @@ system SiblingReadPolicy {
       }
     }
 
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order is tenantOwned {
         item: string
         customer: Customers.Customer id
@@ -80,7 +80,7 @@ system SiblingReadPolicy {
     }
   }
 
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
 
   storage pg { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: pg }

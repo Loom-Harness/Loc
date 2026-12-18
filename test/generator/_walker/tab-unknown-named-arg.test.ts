@@ -44,7 +44,7 @@ const HOST: Record<string, string> = {
 const sys = (framework: string, deployables: string) => `
 system TabArg {
   subdomain S {
-    context Ops has scaffoldHandlers {
+    context Ops has handlers {
       aggregate Item { name: string }
     }
   }
@@ -60,7 +60,7 @@ system TabArg {
       }
     }
   }
-  api OpsApi has scaffoldApi(of: S)
+  api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   ${deployables}

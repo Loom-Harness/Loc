@@ -6,12 +6,12 @@
 // nor an appended event (workflow.md § Reactor failures).
 system EsWorkflowBody {
   subdomain Billing {
-    context Billing has scaffoldHandlers {
+    context Billing has handlers {
       event OrderPlaced { order: Order id, note: string? }
       event Billed { order: Order id, amount: int }
       event Noted { order: Order id }
 
-      aggregate Order has crudish {
+      aggregate Order has crud {
         status: string
         total: int
         note: string?
@@ -57,7 +57,7 @@ system EsWorkflowBody {
     }
   }
 
-  api BillingApi has scaffoldApi(of: Billing)
+  api BillingApi has routes(of: Billing)
   storage pg { type: postgres }
   resource billingState { for: Billing, kind: state, use: pg }
   deployable d {

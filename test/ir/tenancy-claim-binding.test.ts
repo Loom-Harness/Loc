@@ -152,7 +152,7 @@ describe("tenancy claim binding — an incomplete `tenancy` declaration", () => 
   user { id: guid }
   tenancy by user.
   subdomain Core { context C {
-    aggregate Invoice is tenantOwned has crudish { number: string }
+    aggregate Invoice is tenantOwned has crud { number: string }
   } }
 }`;
     const r = await parseString(src, { validate: true });

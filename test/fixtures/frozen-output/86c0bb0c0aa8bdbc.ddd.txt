@@ -9,8 +9,8 @@
 // one, so no assertion depends on row order.
 system NullSafeFilters {
   subdomain Desk {
-    context Tickets has scaffoldHandlers {
-      aggregate Ticket has crudish {
+    context Tickets has handlers {
+      aggregate Ticket has crud {
         title: string
         memo: string?
         note: string?
@@ -41,7 +41,7 @@ system NullSafeFilters {
     }
   }
 
-  api TicketsApi has scaffoldApi(of: Desk) {
+  api TicketsApi has routes(of: Desk) {
     route GET "/tickets/memo-is-not/{q}" -> Tickets.ListMemoIsNot
     route GET "/tickets/priority-is-not/{p}" -> Tickets.ListPriorityIsNot
     route GET "/tickets/not-high" -> Tickets.ListNotHigh

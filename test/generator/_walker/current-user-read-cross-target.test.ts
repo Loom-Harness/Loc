@@ -21,7 +21,7 @@ system Cu {
   roles { admin }
   user { id: string  role: string }
   subdomain S { context C {
-    aggregate Note has crudish { body: string }
+    aggregate Note has crud { body: string }
     policy { read Note requires true }
   } }
   ui Web {

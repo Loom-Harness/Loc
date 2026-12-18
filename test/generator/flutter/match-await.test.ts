@@ -13,8 +13,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system Shop {
-  api A has scaffoldApi(of: S)
-  subdomain S { context C has scaffoldHandlers {
+  api A has routes(of: S)
+  subdomain S { context C has handlers {
     error Rejected { reason: string }
     aggregate Order {
       code: string  status: string

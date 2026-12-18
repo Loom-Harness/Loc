@@ -3,7 +3,7 @@
     subdomain S {
       context C {
         valueObject Span { begin: string  end: string }
-        aggregate Circle has crudish {
+        aggregate Circle has crud {
           member: string
           val: string
           span: Span

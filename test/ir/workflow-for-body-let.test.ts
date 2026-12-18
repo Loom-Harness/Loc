@@ -34,7 +34,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const sys = (platform: string) => `
 system X {
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       aggregate Part { sku: string  stockOnHand: int
         operation consume(qty: int) { precondition stockOnHand >= qty  stockOnHand := stockOnHand - qty } }
       aggregate Order { note: string }
@@ -48,7 +48,7 @@ system X {
       }
     }
   }
-  api SApi has scaffoldApi(of: S)
+  api SApi has routes(of: S)
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
   deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], port: 3000 serves: SApi }

@@ -8,7 +8,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
   system S {
-    subdomain D { context C has scaffoldHandlers {
+    subdomain D { context C has handlers {
       aggregate Order { total: int  operation place() { emit OrderPlaced { order: id } } }
       event OrderPlaced { order: Order id }
       event Paid { order: Order id }
@@ -24,7 +24,7 @@ const SRC = `
         select orderId = f.orderId, attempts = f.attempts
       }
     }}
-  api DApi has scaffoldApi(of: D)
+  api DApi has routes(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
     deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000 serves: DApi }

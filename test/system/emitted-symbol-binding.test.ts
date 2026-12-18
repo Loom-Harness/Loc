@@ -104,7 +104,7 @@ system BindNe {
 const MONEY_DEFAULT = `
 system BindMoney {
   context C {
-    aggregate Item has crudish {
+    aggregate Item has crud {
       label:  string
       weight: money = money("0.00")
       derived display: string = label
@@ -123,9 +123,9 @@ system BindMoney {
  *  now find in the body on its own). */
 const COMBINED = `
 system BindBoth {
-  context C has scaffoldPaged(of: OpenPage) {
+  context C has pagedHandler(of: OpenPage) {
     enum Status { Open, Closed }
-    aggregate Ticket has crudish {
+    aggregate Ticket has crud {
       status: Status
       fee: money = money("1.50")
       derived display: string = \`t {status}\`

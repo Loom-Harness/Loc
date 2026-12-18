@@ -1,12 +1,12 @@
 
 system Sales {
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   subdomain Sales {
-    context Sales has scaffoldHandlers {
+    context Sales has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Customer has crudish { name: string  derived display: string = name }
-      aggregate Product has crudish { sku: string  price: Cost  derived display: string = sku }
-      aggregate Order has crudish {
+      aggregate Customer has crud { name: string  derived display: string = name }
+      aggregate Product has crud { sku: string  price: Cost  derived display: string = sku }
+      aggregate Order has crud {
         customerId: Customer id
         contains lines: OrderLine[]
         function isMutable(): bool = true

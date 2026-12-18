@@ -179,7 +179,7 @@ describe("playground project loader (VFS-backed)", () => {
         import "./shared/money.ddd"
         system Tiny {
           subdomain M {
-            context Catalog has scaffoldHandlers {
+            context Catalog has handlers {
               aggregate Product {
                 sku: string
                 price: Cost
@@ -189,7 +189,7 @@ describe("playground project loader (VFS-backed)", () => {
           }
           storage pg { type: postgres }
           resource catalogState { for: Catalog, kind: state, use: pg }
-          api CatalogApi has scaffoldApi(of: M)
+          api CatalogApi has routes(of: M)
           deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: CatalogApi }
         }
       `,
@@ -245,7 +245,7 @@ describe("playground project loader (VFS-backed)", () => {
     // One worker, one Langium workspace, many generates: a file the user
     // deleted or renamed (or a single-file generate's document) must not stay
     // in global scope.  Two copies of the same declarations make the
-    // `has crudish` body bind `Cost` to the stale copy.
+    // `has crud` body bind `Cost` to the stale copy.
     const acme = readFileSync(resolve(__dirname, "../../web/src/examples/acme.ddd"), "utf8");
     const services = createDddServices(EmptyFileSystem);
     await loadProjectFromVfs(

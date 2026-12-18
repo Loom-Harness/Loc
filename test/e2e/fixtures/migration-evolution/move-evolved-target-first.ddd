@@ -6,7 +6,7 @@
 system MoveEvo {
   subdomain Archive {
     context B {
-      aggregate Note has crudish {
+      aggregate Note has crud {
         text: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -20,11 +20,11 @@ system MoveEvo {
     }
   }
   subdomain Notes {
-    context A has scaffoldHandlers {
-      aggregate Keep has crudish { name: string }
+    context A has handlers {
+      aggregate Keep has crud { name: string }
     }
   }
-  api NotesApi has scaffoldApi(of: Notes)
+  api NotesApi has routes(of: Notes)
   storage primary { type: postgres }
   resource aState { for: A, kind: state, use: primary }
   resource bState { for: B, kind: state, use: primary }

@@ -1,14 +1,14 @@
 
 system DivProbe {
   subdomain Ops {
-    context Ops has scaffoldHandlers {
+    context Ops has handlers {
 
       valueObject Slot {
         offset: long
         derived half: long = offset.divTrunc(2)
       }
 
-      aggregate Job has crudish {
+      aggregate Job has crud {
         seq: int
         big: long
         bay: Slot
@@ -31,7 +31,7 @@ system DivProbe {
     }
   }
 
-  api DivApi has scaffoldApi(of: Ops)
+  api DivApi has routes(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable svc {

@@ -10,17 +10,17 @@
 // dictionary-threaded `Map` signatures are the type-sensitive parts.
 
 system DapperNestedParts {
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
 
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       enum StickerKind { Fragile, Priority }
 
       valueObject Weight {
         grams: int
       }
 
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customer: string
         // single part-in-part chain: Order -> Shipment -> Label
         contains shipment: Shipment

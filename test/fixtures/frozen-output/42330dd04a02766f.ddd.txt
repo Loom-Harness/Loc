@@ -1,11 +1,11 @@
 
 system Shop {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Provider has crudish { name: string }
+    context Orders has handlers {
+      aggregate Provider has crud { name: string }
     }
   }
-  api ShopApi has scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ui App has scaffold(aggregates: [Provider]) { api Shop: ShopApi }

@@ -5,13 +5,13 @@
 // tsc-checked.
 system Wallet {
   subdomain Core {
-    context Methods has scaffoldHandlers {
+    context Methods has handlers {
       enum CardNetwork { Visa, Mastercard, Amex }
       abstract aggregate PaymentMethod {
         holderName: string
         last4: string
       }
-      aggregate CreditCard extends PaymentMethod has crudish {
+      aggregate CreditCard extends PaymentMethod has crud {
         network: CardNetwork
         contains charges: Charge[]
         entity Charge {
@@ -20,7 +20,7 @@ system Wallet {
         }
         entity Split { label: string }
       }
-      aggregate BankAccount extends PaymentMethod has crudish {
+      aggregate BankAccount extends PaymentMethod has crud {
         routingNumber: string
       }
       criterion CreditCardsByNetwork(network: CardNetwork) of CreditCard = this.network == network
@@ -28,7 +28,7 @@ system Wallet {
   }
   storage pg { type: postgres }
   resource s { for: Methods, kind: state, use: pg, inheritanceUsing: { PaymentMethod: sharedTable } }
-  api CoreApi has scaffoldApi(of: Core)
+  api CoreApi has routes(of: Core)
   deployable api { platform: node { persistence: mikroorm }, contexts: [Methods], dataSources: [s], port: 4000 
     serves: CoreApi
 }

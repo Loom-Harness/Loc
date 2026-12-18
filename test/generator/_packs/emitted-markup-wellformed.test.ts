@@ -35,9 +35,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
  *  asset-transform one). */
 const src = (frontend: string, design: string) => `
 system Wellformed {
-  subdomain S { context C has scaffoldHandlers {
+  subdomain S { context C has handlers {
     enum Visibility { Private, Public }
-    aggregate Product has crudish {
+    aggregate Product has crud {
       name: string
       price: money
       visibility: Visibility
@@ -52,7 +52,7 @@ system Wellformed {
       select visibility = p.visibility, productCount = count(), revenue = sum(p.price)
     }
   } }
-  api CApi has scaffoldApi(of: S)
+  api CApi has routes(of: S)
   ui W {
     framework: ${frontend}
     api C: CApi

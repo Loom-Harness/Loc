@@ -18,7 +18,7 @@ import { parseString } from "../_helpers/parse.js";
 const SYS = (handlers: string, routes: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering has scaffoldHandlers {
+      context Ordering has handlers {
         aggregate Order {
           code: string
           status: string
@@ -31,7 +31,7 @@ const SYS = (handlers: string, routes: string) => `
         ${handlers}
       }
     }
-    api SalesApi has scaffoldApi(of: Sales) {
+    api SalesApi has routes(of: Sales) {
       ${routes}
     }
     storage pg { type: postgres }

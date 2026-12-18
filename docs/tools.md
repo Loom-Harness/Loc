@@ -237,7 +237,7 @@ decides.  The set lives in `src/diagnostics/advisory.ts`:
 | Code | Advises on |
 |---|---|
 | `loom.index-suggestion` | a query-filtered column with no covering leading-column index |
-| `loom.crudish-hard-delete` | a `softDeletable` aggregate whose `crudish` destroy is a hard `DELETE` |
+| `loom.crud-hard-delete` | a `softDeletable` aggregate whose `crud` destroy is a hard `DELETE` |
 | `loom.aggregate-not-constructible` | an aggregate no code path can construct |
 | `loom.loop-gate-not-implied` | a loop over a list read calling a `when`-gated operation whose gate the read's predicate does not carry |
 
@@ -299,7 +299,7 @@ What is Loom in the Markdown; everything else is documentation:
 | Markdown | Becomes |
 | --- | --- |
 | A fenced code block tagged `loom` | Its content, verbatim. A block tagged `ddd` is prose, so docs keep that tag for snippets. |
-| A heading that starts with a code span opening with a block keyword: ``#### `aggregate Order has crudish` `` | `aggregate Order has crudish {`, closed by the next heading of the same or a higher level. Text after the span is prose, except on `requirement`, `solution` and `testCase`, where it is the `title`. |
+| A heading that starts with a code span opening with a block keyword: ``#### `aggregate Order has crud` `` | `aggregate Order has crud {`, closed by the next heading of the same or a higher level. Text after the span is prose, except on `requirement`, `solution` and `testCase`, where it is the `title`. |
 | Inside such a block, a list item that starts with a code span: ``- `quantity: int` — never negative`` | `quantity: int` |
 | Inside such a block, a table with a `Field` (or `Name`) column | The code spans of its `Field`, `Type`, `Modifiers` and `Default` columns as `field: Type modifiers = default`; other columns are prose. |
 | Front matter `system: Shop` and `imports:` (a list of paths) | `import "…"` lines, then `system Shop { }`. An import of a `.md` file is converted too and respelled to its `.ddd`. |

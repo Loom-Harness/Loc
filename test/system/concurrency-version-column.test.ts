@@ -15,14 +15,14 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const nodeSystem = (cap: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering has scaffoldHandlers {
+      context Ordering has handlers {
         aggregate Customer ${cap} {
           email: string
           name: string
         }
       }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {
@@ -38,7 +38,7 @@ const nodeSystem = (cap: string) => `
 const elixirSystem = (cap: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering has scaffoldHandlers {
+      context Ordering has handlers {
         aggregate Customer ${cap} {
           email: string
           name: string

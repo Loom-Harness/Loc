@@ -45,9 +45,9 @@ const WORKFLOW = `      workflow AutoCancel {
 const SOURCE = (platform: string) => `
 system GateProbe {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       enum St { Draft, Shipped, Cancelled }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         status: St
         operation place() {
@@ -67,7 +67,7 @@ system GateProbe {
 ${WORKFLOW}
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Orders, kind: state, use: primary }
   deployable api {

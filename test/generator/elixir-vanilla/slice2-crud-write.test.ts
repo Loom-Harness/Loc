@@ -19,14 +19,14 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const VANILLA_SOURCE = `
 system Tasks {
   subdomain Productivity {
-    context Tracker has scaffoldHandlers {
-      aggregate Task has crudish {
+    context Tracker has handlers {
+      aggregate Task has crud {
         title: string
         done: bool
       }
     }
   }
-  api TrackerApi has scaffoldApi(of: Productivity)
+  api TrackerApi has routes(of: Productivity)
   storage primary { type: postgres }
   resource trackerState { for: Tracker, kind: state, use: primary }
   deployable api {
@@ -65,12 +65,12 @@ describe("vanilla — Slice 2 CRUD write path + Changeset", () => {
     expect(cs).not.toContain("Ash.Changeset");
   });
 
-  it("emits per-action change_<op> helpers for create/destroy from crudish", async () => {
+  it("emits per-action change_<op> helpers for create/destroy from crud", async () => {
     const files = await generateSystemFiles(VANILLA_SOURCE);
     const cs = files.get([...files.keys()].find((k) => k.endsWith("/tracker/task_changeset.ex"))!)!;
     expect(cs).toContain("def change_create(attrs)");
     expect(cs).toContain("def change_destroy(struct)");
-    // Named OPERATIONS (crudish `update`, custom ops) no longer get a
+    // Named OPERATIONS (crud `update`, custom ops) no longer get a
     // `change_<op>` helper — their `<op>_<agg>` context fn renders the body and
     // put_changes the assigned columns; the dead helper cast op *params*, which
     // raised `unknown field` at runtime when a param wasn't a column.

@@ -21,14 +21,14 @@ system Sys {
   roles { agent }
   user { id: string role: string }
   subdomain S {
-    context Tickets has scaffoldHandlers {
-      aggregate Ticket audited has crudish { subject: string open: bool }
+    context Tickets has handlers {
+      aggregate Ticket audited has crud { subject: string open: bool }
       ${policy}
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api Api has scaffoldApi(of: S)
+  api Api has routes(of: S)
   deployable api { platform: node contexts: [Tickets] serves: Api dataSources: [st] port: 8080 auth: required }
 }
 `;
