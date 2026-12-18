@@ -207,10 +207,4 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
     step: "standing",
     note: "the locale cookie of a system the fixture names `LoomLanding`",
   },
-  {
-    name: "nav-ext-loom-docs",
-    group: "user",
-    step: "standing",
-    note: "derived from a name the fixture declares",
-  },
 ];

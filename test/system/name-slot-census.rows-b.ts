@@ -119,12 +119,10 @@ system Shop {
   },
 
   "MenuMetaEntry.name": {
-    resolves: "loom.page-menu-key-unknown",
-    fixture: fx(ui(page("menu { bogus: 1 }")), "bogus"),
+    free: "a menu-metadata key the scaffold macros set; the written `menu { }` spelling is refused whole by loom.removed-menu",
   },
   "MenuLinkProp.name": {
-    resolves: "loom.menu-link-property-unknown",
-    fixture: fx(ui(`${page("")}\n    menu { section "S" { link Home { bogus: 1 } } }`), "bogus"),
+    free: "a removed spelling: `menu { }` is refused whole by loom.removed-menu, its link properties are never resolved",
   },
   "RequirementProp.name": {
     resolves: "loom.requirement-property-unknown",
@@ -159,6 +157,40 @@ system S {
 system S {
   subdomain D {
     permissions { edit implies nope }
+    context C has handlers {
+      aggregate Thing has crud { name: string }
+    }
+  }
+}`,
+      "nope",
+    ),
+  },
+  "PrincipalSetting.key": {
+    resolves: "loom.role-service-principal",
+    fixture: fx(
+      `
+system S {
+  roles { janitor }
+  user { id: string  role: string }
+  user Janitor { shift: janitor }
+  subdomain D {
+    context C has handlers {
+      aggregate Thing has crud { name: string }
+    }
+  }
+}`,
+      "shift",
+    ),
+  },
+  "PrincipalSetting.value": {
+    resolves: "loom.role-unknown",
+    fixture: fx(
+      `
+system S {
+  roles { janitor }
+  user { id: string  role: string }
+  user Janitor { role: nope }
+  subdomain D {
     context C has handlers {
       aggregate Thing has crud { name: string }
     }

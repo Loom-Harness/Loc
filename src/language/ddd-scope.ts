@@ -245,7 +245,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
       if (!system) return super.getScope(context); // context-local fallback outside a system
       return this.createScopeForNodes(AstUtils.streamAllContents(system).filter(isEventDecl));
     }
-    // `menu { link Orders.List }` — a page link resolves within the enclosing
+    // `menu { link Orders.List }` (the refused legacy block) — a page link resolves within the enclosing
     // ui, by BOTH the page's bare name (`Home`, a unique top-level page) AND its
     // area-qualified dotted name (`Orders.List`, `Sales.Orders.List`).  The
     // qualifier is needed because the scaffold names every aggregate's pages by

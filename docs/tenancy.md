@@ -1303,10 +1303,11 @@ aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfi
 aggregate Account audited is tenantOwned has crud { label: string }
 ```
 
-Each actor resolves to one of three kinds, tried in this order:
+Each actor resolves to one of four kinds, tried in this order:
 
 | `kind` | When | Shown |
 |---|---|---|
+| `service` | the actor is a declared service principal (`user Janitor { role: janitor }`, [auth.md](auth.md#service-principals--user-x--role-r-)) | the stored copy plus `name: "service:Janitor"` and its declared `role` |
 | `member` | the actor holds a membership in the viewed tenant, active or left, whatever their home org | the stored copy plus `name`, masked as the membership's own read masks it for this caller (`mask unless <profileReaders>()`) |
 | `pseudonym` | no membership, and the actor's home org is not the viewed tenant (a support engineer admitted by a `crossTenant` rule) | `id` (opaque), `name: null`, `role: null`, `reason` (their access record for that UTC day, else null) |
 | `unknown` | anything else, an erased membership included | the stored copy plus `name: null` |

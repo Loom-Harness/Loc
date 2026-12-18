@@ -135,20 +135,16 @@ describe("i18n message extraction", () => {
     expect(Object.keys(cat)).toHaveLength(0);
   });
 
-  it("extracts the page title and menu chrome", async () => {
+  it("extracts the page title", async () => {
     const cat = await catalogOf(
       wrap(`page Home {
         route: "/"
         title: "Dashboard"
         body: Heading { "Hi" }
-      }
-      menu { section "Reports" { link Home } }`),
+      }`),
     );
-    const messages = Object.values(cat);
-    expect(messages).toContain("Dashboard");
-    expect(messages).toContain("Reports");
+    expect(Object.values(cat)).toContain("Dashboard");
     expect(Object.keys(cat).some((k) => k.startsWith("Web.page.Home.title."))).toBe(true);
-    expect(Object.keys(cat).some((k) => k.startsWith("Web.menu.section."))).toBe(true);
   });
 
   it("collectUiMessages is deterministic and pure", async () => {
