@@ -56,7 +56,7 @@ export function buildUiCatalog(
 ): Record<string, string> {
   const byKey = new Map<string, string>();
   // Same key ⇒ same content hash ⇒ same message; collapses repeats.
-  for (const { key, message } of collectUiMessages(ui, scope?.layouts)) byKey.set(key, message);
+  for (const { key, message } of collectUiMessages(ui)) byKey.set(key, message);
   if (byKey.size > 0) {
     for (const [key, message] of Object.entries(chromeMergedWhenEnabled(ui, scope)))
       byKey.set(key, message);
@@ -166,6 +166,68 @@ function localeIdent(locale: string): string {
  *  (unchanged output), a derived identifier otherwise. */
 function sourceIdent(source: string): string {
   return source === DEFAULT_SOURCE_LOCALE ? "en" : localeIdent(source);
+}
+
+/** `src/i18n.params.ts` — the model-dependent half of the React i18n kit
+ *  (`kit/react/src/i18n.ts`): the shipped locales, their catalogs, the tag
+ *  index and the storage names.  Every catalog is imported and registered
+ *  here, so what the translator wrote is what the app can resolve. */
+export function renderI18nParams(
+  namespace: string,
+  locales: readonly string[] = [],
+  source: string = DEFAULT_SOURCE_LOCALE,
+): string {
+  const entries = localeEntries(source, locales);
+  const extra = entries.slice(1).map((e) => e.tag);
+  const aliases = baseAliases(source, extra);
+  const src = sourceIdent(source);
+  const imports = extra
+    .map((l) => `import ${localeIdent(l)} from "./locales/${l}.json";\n`)
+    .join("");
+  const catalogLines = [
+    `  ${JSON.stringify(source)}: ${src},`,
+    ...extra.map((l) => `  ${JSON.stringify(l)}: ${localeIdent(l)},`),
+  ].join("\n");
+  const tagLines = [
+    ...entries.map((e) => `  [${JSON.stringify(e.tag.toLowerCase())}, ${JSON.stringify(e.tag)}],`),
+    ...Object.entries(aliases).map(
+      ([a, tag]) => `  [${JSON.stringify(a)}, ${JSON.stringify(tag)}],`,
+    ),
+  ].join("\n");
+  const localeLines = entries
+    .map(
+      (e) =>
+        `  { tag: ${JSON.stringify(e.tag)}, name: ${JSON.stringify(e.name)}, dir: ${JSON.stringify(e.dir)} },`,
+    )
+    .join("\n");
+  return `import ${src} from "./locales/${source}.json";
+${imports}
+/** A locale the app ships — its tag, its own name, and its direction. */
+export interface LocaleInfo {
+  tag: string;
+  name: string;
+  dir: "ltr" | "rtl";
+}
+
+export const SOURCE_LOCALE = ${JSON.stringify(source)};
+
+/** The shipped locales, source first. */
+export const LOCALES: readonly LocaleInfo[] = [
+${localeLines}
+];
+
+export const catalogs: Record<string, Record<string, string>> = {
+${catalogLines}
+};
+
+/** Lower-cased tag (or unique base-language alias) → the registered tag. */
+export const tagIndex = new Map<string, string>([
+${tagLines}
+]);
+
+export const LOCALE_STORAGE_KEY = ${JSON.stringify(localeStorageKey(namespace))};
+export const LOCALE_COOKIE = ${JSON.stringify(localeCookieName(namespace))};
+`;
 }
 
 /** `src/i18n.ts` — the locale model + `t(key, default, values?)` lookup and

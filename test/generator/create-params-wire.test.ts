@@ -26,7 +26,7 @@ const withPlatform = (p: string, ui = false) => {
   return src
     .replace(
       "  storage primary",
-      "  ui Front with scaffold(subdomains: [Care]) { }\n\n  storage primary",
+      "  ui Front has scaffold(subdomains: [Care]) { }\n\n  storage primary",
     )
     .replace(
       /\n}\s*$/,

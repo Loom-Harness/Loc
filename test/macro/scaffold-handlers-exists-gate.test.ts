@@ -1,4 +1,4 @@
-// `scaffoldHandlers` over an operation gated by a repository-reading `exists`:
+// `handlers` over an operation gated by a repository-reading `exists`:
 // no `can<Op><Agg>` permission-query handler is minted for it, because a handler
 // body answers from the row alone, which an `exists` gate does not.  The
 // derived `can_<op>` probe keeps serving it.
@@ -27,7 +27,7 @@ const names = async (src: string) => {
     .map((n) => (n as { name: string }).name);
 };
 
-describe("scaffoldHandlers over an exists-gated operation", () => {
+describe("handlers over an exists-gated operation", () => {
   it("mints no permission query for it", async () => {
     expect(GATED).not.toBe(BASE);
     expect(await names(GATED)).not.toContain("canBumpOrder");

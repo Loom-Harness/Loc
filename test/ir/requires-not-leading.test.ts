@@ -12,18 +12,18 @@ import { parseString } from "../_helpers/parse.js";
 async function fired(op: string): Promise<string[]> {
   const src = `
   system S {
+    roles { agent }
     user { id: guid  role: string }
-    subdomain M { context C with scaffoldHandlers {
+    subdomain M { context C has handlers {
       aggregate A {
         total: int
         create(total: int) { total := total }
         ${op}
       }
-      repository As for A { }
     } }
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
-    api Api with scaffoldApi(of: M)
+    api Api has routes(of: M)
     deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000, auth: required }
   }`;
   const { model } = await parseString(src, { validate: false });
@@ -36,7 +36,7 @@ describe("loom.requires-not-leading", () => {
   it("fires on a principal or parameter gate after another statement", async () => {
     expect(
       await fired(
-        `operation p(n: int) { total := total + 1\n requires currentUser.role == "agent" }`,
+        `operation p(n: int) { total := total + 1\n requires currentUser.role == agent }`,
       ),
     ).toHaveLength(1);
     expect(await fired(`operation p(n: int) { total := total + 1\n requires n > 0 }`)).toEqual([

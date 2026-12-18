@@ -36,7 +36,6 @@ describe("validator dispatcher wraps each themed family in the guard", () => {
         subdomain M {
           context C {
             aggregate A { name: string  derived display: string = name }
-            repository As for A { }
           }
         }
       }

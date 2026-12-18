@@ -18,11 +18,10 @@
 //   Phase 5  Button/Card variants, gradient headings — single rank, plain h1.
 //   Phase 6  Responsive Grid + Section anchors + Sticky — equal cols, no #anchors.
 //   Phase 7  Stdlib compound components (Hero/Footer/...)  — composed inline.
-//   Phase 8  Named `layout` SystemMember — only `default` and `none` available.
 //
-// Two pages so the chrome contrast stays visible side-by-side:
-//   /     — `layout: none`, the marketing landing (no AppShell chrome).
-//   /app  — default chrome — header + sidebar reappear.
+// Two pages:
+//   /     — the marketing landing.
+//   /app  — the in-app page.
 
 // ────────────────────────────────────────────────────────────────────
 // Marketing component library — top-level (`ModelMember`) components.
@@ -94,69 +93,35 @@ system LoomLanding {
     context Empty { }
   }
 
-  // ──────────────────────────────────────────────────────────────
-  // Named layout — Phase 8 SystemMember.  Pages with
-  // `layout: LandingFrame` are wrapped by the React Router
-  // layout-route this declares: header on top, page body in the
-  // <Outlet /> (the implicit `main` slot), footer on the bottom.
-  // ──────────────────────────────────────────────────────────────
-  layout LandingFrame {
-    header {
-      Sticky {
-        top: "0",
-        Container {
-          Group {
-            Heading { "Loom", level: 3 },
-            Group {
-              Anchor { "Vision",    to: "#vision" },
-              Anchor { "Pipeline",  to: "#pipeline" },
-              Anchor { "Platforms", to: "#platforms" },
-              Anchor { "CLI",       to: "#cli" },
-              // Button with `to:` lowers to `navigate(...)`.  The
-              // layouts-emitter sees the `usesNavigate` flag on the
-              // walked slot and injects `const navigate = useNavigate()`
-              // at the top of the wrapper function, so this works
-              // inside a layout slot now.
-              Button { "GitHub", to: "https://github.com/Loom-Harness/loc" }
-            }
-          },
-          size: "xl"
-        }
-      }
-    }
-    main
-    footer {
-      Container {
-        Group {
-          Text { "© 2026 Loom-Harness · All rights reserved" },
-          Group {
-            Anchor { "Language",      to: "https://github.com/Loom-Harness/loc/blob/main/docs/language.md" },
-            Anchor { "Generators",    to: "https://github.com/Loom-Harness/loc/blob/main/docs/generators.md" },
-            Anchor { "Architecture",  to: "https://github.com/Loom-Harness/loc/blob/main/docs/technical.md" },
-            Anchor { "Observability", to: "https://github.com/Loom-Harness/loc/blob/main/docs/observability.md" },
-            Anchor { "Tools",         to: "https://github.com/Loom-Harness/loc/blob/main/docs/tools.md" },
-            Anchor { "GitHub",        to: "https://github.com/Loom-Harness/loc" }
-          }
-        },
-        size: "xl"
-      }
-    }
-  }
-
   ui Landing {
 
     // ──────────────────────────────────────────────────────────────
-    // The landing page — wrapped by the `LandingFrame` named layout
-    // declared above (Phase 8).  The sticky nav + footer chrome is
-    // pulled OUT of the page body into the layout's slots; the page
-    // body now carries only the content sections.
+    // The landing page — the sticky nav and the footer are part of its
+    // body.
     // ──────────────────────────────────────────────────────────────
     page Home {
       route:  "/"
-      layout: LandingFrame
       title:  "Loom — a DSL that weaves Domain-Driven systems"
 
       body: Stack {
+
+        // ── Sticky nav ──────────────────────────────────────────
+        Sticky {
+          top: "0",
+          Container {
+            Group {
+              Heading { "Loom", level: 3 },
+              Group {
+                Anchor { "Vision",    to: "#vision" },
+                Anchor { "Pipeline",  to: "#pipeline" },
+                Anchor { "Platforms", to: "#platforms" },
+                Anchor { "CLI",       to: "#cli" },
+                Button { "GitHub", to: "https://github.com/Loom-Harness/loc" }
+              }
+            },
+            size: "xl"
+          }
+        },
 
         // ── Hero ────────────────────────────────────────────────
         // The real landing's hero is a two-column grid: copy on the
@@ -471,15 +436,26 @@ system LoomLanding {
           size: "xl"
         },
 
-        // (Footer was previously inline at the bottom of the body —
-        // Phase 8 moves it into the `LandingFrame` layout's footer
-        // slot, rendered automatically around every page that opts in.)
+        // ── Footer ──────────────────────────────────────────────
+        Container {
+          Group {
+            Text { "© 2026 Loom-Harness · All rights reserved" },
+            Group {
+              Anchor { "Language",      to: "https://github.com/Loom-Harness/loc/blob/main/docs/language.md" },
+              Anchor { "Generators",    to: "https://github.com/Loom-Harness/loc/blob/main/docs/generators.md" },
+              Anchor { "Architecture",  to: "https://github.com/Loom-Harness/loc/blob/main/docs/technical.md" },
+              Anchor { "Observability", to: "https://github.com/Loom-Harness/loc/blob/main/docs/observability.md" },
+              Anchor { "Tools",         to: "https://github.com/Loom-Harness/loc/blob/main/docs/tools.md" },
+              Anchor { "GitHub",        to: "https://github.com/Loom-Harness/loc" }
+            }
+          },
+          size: "xl"
+        }
       }
     }
 
     // ──────────────────────────────────────────────────────────────
-    // The in-app page — default chrome.  Header + sidebar reappear,
-    // so the contrast with the landing's `layout: none` is visible.
+    // The in-app page.
     // ──────────────────────────────────────────────────────────────
     page AppHome {
       route: "/app"
@@ -487,19 +463,11 @@ system LoomLanding {
 
       body: Stack {
         Heading { "You're in the app", level: 1 },
-        Text { "Notice the header up top and the navbar on the left?  This page uses the default layout (chrome on), so it picks up the AppShell wrapper the deployable's design pack emits." },
-        Text { "The landing page at \"/\" sets `layout: none` and mounts outside that wrapper — no chrome at all, just the page body." },
+        Text { "Notice the header up top and the navbar on the left?  This page is rendered inside the AppShell wrapper the deployable's design pack emits." },
         Anchor { "← Back to the landing", to: "/" }
       }
     }
 
-    // Sidebar — only the in-app page appears.  The landing intentionally
-    // stays out of the nav (it has no chrome to host a sidebar anyway).
-    menu {
-      section "Loom" {
-        link AppHome { label: "App home" }
-      }
-    }
   }
 
   // Hono backend — empty surface but required so the playground's

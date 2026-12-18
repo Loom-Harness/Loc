@@ -185,7 +185,7 @@ export function renderMikroEmbeddedRepository(
       ].join("\n")
     : `    await em.upsert(${row}, rootRow);`;
 
-  // Versioned optimistic-concurrency save (M-T3.4, default-on via `crudish`) —
+  // Versioned optimistic-concurrency save (M-T3.4, default-on via `crud`) —
   // the embedded analogue of the relational `versionedSaveLines` and the drizzle
   // embedded builder's guarded write.  `rootEntries` already carries `version:
   // aggregate.version` (a projected field); the guarded path drops it and stamps

@@ -182,7 +182,6 @@ describe("generics — monomorphization (P3b)", () => {
     const payloads = await payloadsOf(
       `system S { subdomain D { context C {
          aggregate Order { ref: string }
-         repository Orders for Order
        } } }`,
       "C",
     );

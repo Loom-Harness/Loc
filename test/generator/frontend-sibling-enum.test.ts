@@ -24,12 +24,10 @@ system R {
   subdomain S {
     context A {
       published enum Kind { Fire, Theft }
-      aggregate Pol with crudish { name: string  derived display: string = name }
-      repository Pols for Pol { }
+      aggregate Pol has crud { name: string  derived display: string = name }
     }
     context B {
-      aggregate Clm with crudish { kind: A.Kind  title: string  derived display: string = title }
-      repository Clms for Clm { }
+      aggregate Clm has crud { kind: A.Kind  title: string  derived display: string = title }
       workflow fileClm transactional {
         create(kind: A.Kind, title: string) {
           let c = Clm.create(kind: kind, title: title)
@@ -37,7 +35,7 @@ system R {
       }
     }
   }
-  ui W with scaffold(subdomains: [S]) { framework: ${fw} }
+  ui W has scaffold(subdomains: [S]) { framework: ${fw} }
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
   resource b { for: B, kind: state, use: primary }

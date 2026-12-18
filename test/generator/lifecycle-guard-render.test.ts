@@ -358,7 +358,6 @@ system P {
         function isEmpty(): bool { return quantity == 0 }
         create(code: string) { ${guard} }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

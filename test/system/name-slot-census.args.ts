@@ -2,192 +2,192 @@ import { type ArgRow, fx } from "./name-slot-census.rows.js";
 
 /** A macro rejects an argument its definition does not declare (`loom.macro-arg-unknown`); a capability silently drops one. */
 export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
-  crudish: {
+  crud: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with crudish(zzzNotAParam: 1) { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers { aggregate T has crud(zzzNotAParam: 1) { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
   scaffold: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with crudish { name: string } } } ui U with scaffold(aggregates: [T], zzzNotAParam: 1) { } }`,
+      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } } } ui U has scaffold(aggregates: [T], zzzNotAParam: 1) { } }`,
       "zzzNotAParam",
     ),
   },
   scaffoldAggregate: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with crudish { name: string } } } ui U with scaffoldAggregate(of: T, zzzNotAParam: 1) { } }`,
+      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } } } ui U has scaffoldAggregate(of: T, zzzNotAParam: 1) { } }`,
       "zzzNotAParam",
     ),
   },
-  scaffoldApi: {
+  routes: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with crudish { name: string } } } api A with scaffoldApi(of: D, zzzNotAParam: 1) }`,
+      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } } } api A has routes(of: D, zzzNotAParam: 1) }`,
       "zzzNotAParam",
     ),
   },
   scaffoldContext: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with crudish { name: string } } } ui U with scaffoldContext(of: C, zzzNotAParam: 1) { } }`,
+      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } } } ui U has scaffoldContext(of: C, zzzNotAParam: 1) { } }`,
       "zzzNotAParam",
     ),
   },
-  scaffoldDashboard: {
+  dashboard: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers, scaffoldDashboard(zzzNotAParam: 1) { aggregate T with crudish { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers, dashboard(zzzNotAParam: 1) { aggregate T has crud { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
   scaffoldDisclosures: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers, scaffoldDisclosures(of: T, zzzNotAParam: 1) { aggregate T with crudish { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers, scaffoldDisclosures(of: T, zzzNotAParam: 1) { aggregate T has crud { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
   scaffoldDisclosuresApi: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with crudish { name: string } } } api A with scaffoldDisclosuresApi(of: T, zzzNotAParam: 1) }`,
+      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } } } api A has scaffoldDisclosuresApi(of: T, zzzNotAParam: 1) }`,
       "zzzNotAParam",
     ),
   },
-  scaffoldGet: {
+  getHandler: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers, scaffoldGet(of: T, zzzNotAParam: 1) { aggregate T with crudish { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers, getHandler(of: T, zzzNotAParam: 1) { aggregate T has crud { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
-  scaffoldGetApi: {
+  getRoute: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with crudish { name: string } } } api A with scaffoldGetApi(of: T, zzzNotAParam: 1) }`,
+      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } } } api A has getRoute(of: T, zzzNotAParam: 1) }`,
       "zzzNotAParam",
     ),
   },
-  scaffoldHandlers: {
+  handlers: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers(zzzNotAParam: 1) { aggregate T with crudish { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers(zzzNotAParam: 1) { aggregate T has crud { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
-  scaffoldPaged: {
+  pagedHandler: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers, scaffoldPaged(of: InRegion, zzzNotAParam: 1) { aggregate T { region: string } repository Ts for T { } criterion InRegion(rgn: string) of T = region == rgn } } }`,
+      `system S { subdomain D { context C has handlers, pagedHandler(of: InRegion, zzzNotAParam: 1) { aggregate T { region: string } criterion InRegion(rgn: string) of T = region == rgn } } }`,
       "zzzNotAParam",
     ),
   },
-  scaffoldPagedApi: {
+  pagedRoute: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T { region: string } repository Ts for T { } criterion InRegion(rgn: string) of T = region == rgn } } api A with scaffoldApi(of: D), scaffoldPagedApi(of: InRegion, zzzNotAParam: 1) { } }`,
+      `system S { subdomain D { context C has handlers { aggregate T { region: string } criterion InRegion(rgn: string) of T = region == rgn } } api A has routes(of: D), pagedRoute(of: InRegion, zzzNotAParam: 1) { } }`,
       "zzzNotAParam",
     ),
   },
   scaffoldSubdomain: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with crudish { name: string } } } ui U with scaffoldSubdomain(of: D, zzzNotAParam: 1) { } }`,
+      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } } } ui U has scaffoldSubdomain(of: D, zzzNotAParam: 1) { } }`,
       "zzzNotAParam",
     ),
   },
   scaffoldWorkflow: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with crudish { name: string } workflow w { x: string } } } ui U with scaffoldWorkflow(of: w, zzzNotAParam: 1) { } }`,
+      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } workflow w { x: string } } } ui U has scaffoldWorkflow(of: w, zzzNotAParam: 1) { } }`,
       "zzzNotAParam",
     ),
   },
   shareable: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with shareable(zzzNotAParam: 1) { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers { aggregate T has shareable(zzzNotAParam: 1) { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
   softDelete: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with softDelete(zzzNotAParam: 1) { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers { aggregate T has softDelete(zzzNotAParam: 1) { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
   softDeleteByDefault: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers, softDeleteByDefault(zzzNotAParam: 1) { aggregate T with crudish { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers, softDeleteByDefault(zzzNotAParam: 1) { aggregate T has crud { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
   tenantMembership: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with tenantMembership(zzzNotAParam: 1) { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers { aggregate T has tenantMembership(zzzNotAParam: 1) { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
   auditable: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with auditable(zzzNotAParam: 1), crudish { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers { aggregate T is auditable(zzzNotAParam: 1) has crud { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
   softDeletable: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with softDeletable(zzzNotAParam: 1), crudish { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers { aggregate T is softDeletable(zzzNotAParam: 1) has crud { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
   appendOnly: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with appendOnly(zzzNotAParam: 1) { name: string } }  } }`,
+      `system S { subdomain D { context C has handlers { aggregate T is appendOnly(zzzNotAParam: 1) { name: string } }  } }`,
       "zzzNotAParam",
     ),
   },
   changeAudited: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C { aggregate T with changeAudited(zzzNotAParam: 1), crudish { name: string } response TResponse { name: string } } }  }`,
+      `system S { subdomain D { context C { aggregate T is changeAudited(zzzNotAParam: 1) has crud { name: string } response TResponse { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
   versioned: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate T with versioned(zzzNotAParam: 1), crudish { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers { aggregate T is versioned(zzzNotAParam: 1) has crud { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
   tenantOwned: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { user { id: guid  tenantId: string  role: string } tenancy by user.tenantId of Org subdomain M { context C { aggregate Org with crudish { name: string  implements tenantRegistry } aggregate Note with tenantOwned(zzzNotAParam: 1), crudish { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
+      `system S { user { id: guid  tenantId: string  role: string } tenancy by user.tenantId of Org subdomain M { context C { aggregate Org is tenantRegistry has crud { name: string } aggregate Note is tenantOwned(zzzNotAParam: 1) has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
       "zzzNotAParam",
     ),
   },
   tenantRegistry: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { user { id: guid  tenantId: string  role: string } tenancy by user.tenantId of Org subdomain M { context C { aggregate Org with crudish, tenantRegistry(zzzNotAParam: 1) { name: string } aggregate Note with tenantOwned, crudish { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
+      `system S { user { id: guid  tenantId: string  role: string } tenancy by user.tenantId of Org subdomain M { context C { aggregate Org is tenantRegistry(zzzNotAParam: 1) has crud { name: string } aggregate Note is tenantOwned has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
       "zzzNotAParam",
     ),
   },
   accessRecord: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { user { id: guid  tenantId: string  role: string } tenancy by user.tenantId of Org subdomain M { context C { aggregate Org with crudish { name: string  implements tenantRegistry } aggregate Note with tenantOwned, crudish { text: string } aggregate AccessLog with tenantOwned, accessRecord(zzzNotAParam: 1) { } policy { write Org requires currentUser.tenantId == "root" } } } }`,
+      `system S { user { id: guid  tenantId: string  role: string } tenancy by user.tenantId of Org subdomain M { context C { aggregate Org is tenantRegistry has crud { name: string } aggregate Note is tenantOwned has crud { text: string } aggregate AccessLog is tenantOwned, accessRecord(zzzNotAParam: 1) { } policy { write Org requires currentUser.tenantId == "root" } } } }`,
       "zzzNotAParam",
     ),
   },

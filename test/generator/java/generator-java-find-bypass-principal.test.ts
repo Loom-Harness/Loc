@@ -28,17 +28,17 @@ import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 /** The corpus fixture's relational `Order` reads, plus the same three read
  *  stances over its `shape: document` `Note`. */
 const SRC = corpusSourceFor("find-bypass", "java").replace(
-  "repository Notes for Note",
-  `repository Notes for Note
+  "      criterion NoteBody(b: string) of Note = this.body == b",
+  `
       criterion NoteBody(b: string) of Note = this.body == b
       queryHandler GetScopedNote(b: string): Note {
-        if let x = Notes.find(NoteBody(b)) { return x } else { notFound "not_found" }
+        if let x = Note.find(NoteBody(b)) { return x } else { notFound "not_found" }
       }
       queryHandler GetAnyTenantNote(b: string): Note {
-        if let x = Notes.find(NoteBody(b)) ignoring tenantOwned { return x } else { notFound "not_found" }
+        if let x = Note.find(NoteBody(b)) ignoring tenantOwned { return x } else { notFound "not_found" }
       }
       queryHandler GetUnfilteredNote(b: string): Note {
-        if let x = Notes.find(NoteBody(b)) ignoring * { return x } else { notFound "not_found" }
+        if let x = Note.find(NoteBody(b)) ignoring * { return x } else { notFound "not_found" }
       }`,
 );
 const ROOT = "d/src/main/java/com/loom/d/features";

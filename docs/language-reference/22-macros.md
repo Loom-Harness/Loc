@@ -1,36 +1,37 @@
-# 22. Macros & the `with` clause
+# 22. Macros & the `has` clause
 
-A macro is a compile-time `with <Macro>(...)` clause that splices AST into its host declaration **before** lowering — it expands to ordinary `.ddd` you could have written by hand. The most instructive "output" of a macro is therefore the **expanded source**, not the target language: every macro has a source-equivalent, and the `unfold` refactor ejects it verbatim. This chapter covers the `with` invocation and its argument forms, the thirteen stdlib macros, the built-in *capabilities* they compose with, the `defineMacro` authoring surface, the macro validation gates, and `unfold`.
+A macro is a compile-time `has <Macro>(...)` clause that splices AST into its host declaration **before** lowering — it expands to ordinary `.ddd` you could have written by hand. The most instructive "output" of a macro is therefore the **expanded source**, not the target language: every macro has a source-equivalent, and the `unfold` refactor ejects it verbatim. This chapter covers the `has` invocation and its argument forms, the thirteen stdlib macros, the built-in *capabilities* they compose with, the `defineMacro` authoring surface, the macro validation gates, and `unfold`.
 
-> **Grammar:** `WithClause`, `MacroCall`, `MacroArg`, `MacroArgName`, `MacroArgValue` · **Pipeline:** macro expansion is phase ② (AST→AST), before scope/link · **Validators:** `loom.unknown-macro`, `loom.macro-target-mismatch`, `loom.macro-arg-*`, `loom.macro-threw`, `loom.macro-escapes-host`, `loom.macro-non-ast-result`, `loom.capability-host-invalid` · **Source:** [`src/macros/`](../../src/macros/) · **Docs:** [`../scaffold-macros.md`](../scaffold-macros.md), [`../macro-api.md`](../macro-api.md)
+> **Grammar:** `DeclHeader`, `MacroCall`, `MacroArg`, `MacroArgName`, `MacroArgValue` · **Pipeline:** macro expansion is phase ② (AST→AST), before scope/link · **Validators:** `loom.unknown-macro`, `loom.macro-word-mismatch`, `loom.removed-with-header`, `loom.macro-target-mismatch`, `loom.macro-arg-*`, `loom.macro-threw`, `loom.macro-escapes-host`, `loom.macro-non-ast-result`, `loom.capability-host-invalid` · **Source:** [`src/macros/`](../../src/macros/) · **Docs:** [`../scaffold-macros.md`](../scaffold-macros.md), [`../macro-api.md`](../macro-api.md)
 
 Macros expand at AST phase ②, so a synthesised member is indistinguishable from a hand-written one by the time scope resolution, validation, lowering, and codegen run. That is why the examples below pair the **written** `.ddd` with its **expanded** `.ddd` (a `macro` tab group) — and, where the macro feeds backend output, one `backend` tab showing what the expansion ultimately emits.
 
-## The `with` clause
+## The declaration header
 
-`with` attaches one or more macro calls to a host declaration's head. It is admitted on exactly four hosts — `aggregate`, `context`, `ui`, and `api` — matching the four macro target kinds (`MacroTarget` in [`src/macros/api/define.ts`](../../src/macros/api/define.ts)). Multiple calls are comma-separated and applied left to right, so they compose:
+The header after a declaration's name carries two words: `is` names capabilities, `has` attaches macro calls. A macro is admitted on exactly four hosts — `aggregate`, `context`, `ui`, and `api` — matching the four macro target kinds (`MacroTarget` in [`src/macros/api/define.ts`](../../src/macros/api/define.ts)). Items are comma-separated and applied left to right, so they compose; either word may repeat, and a bare name after a comma continues the previous word:
 
 ```ddd
-aggregate Order with softDeletable, softDelete {   // capability, then macro
+aggregate Order is softDeletable has softDelete {   // capability, then macro
   reference: string
 }
 ```
 
 ```ebnf
-WithClause: 'with' calls+=MacroCall (',' calls+=MacroCall)*;
+DeclHeader: parts+=HeaderPart (','? parts+=HeaderPart)*;
+HeaderPart: ('is' | 'has') calls+=MacroCall (',' calls+=MacroCall)*;
 MacroCall:  name=ID ('(' (args+=MacroArg (',' args+=MacroArg)*)? ')')?;
 ```
 
-A bare name (`with crudish`) is the zero-arg form; the parentheses are optional. The same clause carries capability names (`softDeletable`) and macro names (`softDelete`) interchangeably — the expander resolves each against the macro registry first, then the capability inventory (the built-in prelude plus any `capability` declared in the workspace; see [Capabilities](11-capabilities-filters-stamps.md)). A capability is a pure *domain-state* mixin, so it is rejected on a `ui` or `api` host (`loom.capability-host-invalid`).
+A bare name (`has crud`) is the zero-arg form; the parentheses are optional. `has` resolves each name against the macro registry; `is` resolves it against the capability inventory (the built-in prelude plus any `capability` declared in the workspace; see [Capabilities](11-capabilities-filters-stamps.md)), and the wrong word is `loom.macro-word-mismatch`. A capability is a pure *domain-state* mixin, so it is rejected on a `ui` or `api` host (`loom.capability-host-invalid`). A `has` item never changes a declaration outside its host, and a macro that needs a capability on its host adds the `is` item itself, visible in `unfold`. The formatter prints the `is` items first, then the `has` items, each word once. The old `with` header is `loom.removed-with-header`.
 
 ## Argument forms
 
-A macro arg is `name: value`. The grammar admits five value shapes (`MacroArgValue`); the arg *name* is a `MacroArgName` — `LooseName` plus `requires` — so soft keywords like `aggregates:` / `contexts:` work as parameter names, and so does the gate parameter `crudish` / `softDelete` take (`with crudish(requires: <Policy>)`). `requires` is admissible in this position ONLY; it stays a hard keyword everywhere a statement or a header gate clause can start.
+A macro arg is `name: value`. The grammar admits five value shapes (`MacroArgValue`); the arg *name* is a `MacroArgName` — `LooseName` plus `requires` — so soft keywords like `aggregates:` / `contexts:` work as parameter names, and so does the gate parameter `crud` / `softDelete` take (`has crud(requires: <Policy>)`). `requires` is admissible in this position ONLY; it stays a hard keyword everywhere a statement or a header gate clause can start.
 
 | Form | Syntax | Example | Used by |
 |---|---|---|---|
 | string | `"…"` | `of: "Order"` | project-local macros |
-| bool | `true` / `false` | `updateOnly: true` | `crudish` |
+| bool | `true` / `false` | `updateOnly: true` | `crud` |
 | int | `42` | `depth: 2` | project-local macros |
 | ref | bare `ID` | `of: Sales` | `scaffoldSubdomain(of:)` |
 | ref-list | `[ID, ID, …]` | `subdomains: [Sales]` | `scaffold(subdomains:)` |
@@ -38,9 +39,9 @@ A macro arg is `name: value`. The grammar admits five value shapes (`MacroArgVal
 Ref / ref-list values are **bare identifiers**, not Langium cross-references — macro expansion runs before linking, so the expander resolves them against a document-wide inventory it builds itself (`MacroArgValue` in [`ddd.langium`](../../src/language/ddd.langium)). A macro declares each param's `kind` and, optionally, a `default`. A param is **optional** when it has a `default`, is a `refList` (it defaults to `[]`), or is a `ref` marked `optional`; anything else is required and its absence raises `loom.macro-arg-missing`. The stdlib only exercises bool / ref / ref-list; string and int are grammar-supported for project-local macros.
 
 ```ddd
-ui WebApp with scaffold(subdomains: [Sales], aggregates: [Product]) { }
+ui WebApp has scaffold(subdomains: [Sales], aggregates: [Product]) { }
 //                      └─ ref-list ───────┘  └─ ref-list ───────┘
-aggregate Order with crudish(updateOnly: true) { reference: string }
+aggregate Order has crud(updateOnly: true) { reference: string }
 //                           └─ bool ────────┘
 ```
 
@@ -50,16 +51,16 @@ Thirteen macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), regist
 
 | Macro | Target | Params | Emits |
 |---|---|---|---|
-| `crudish` | `aggregate` | `updateOnly: bool = false` | `update(...)` + canonical `create(...)` + `destroy {}` |
+| `crud` | `aggregate` | `updateOnly: bool = false` | `update(...)` + canonical `create(...)` + `destroy {}` |
 | `softDelete` | `aggregate` | — | `softDelete()` / `restore()` operations |
-| `softDeleteByDefault` | `context` | — | `implements softDeletable` + `with softDelete` on every child aggregate |
-| `scaffoldDashboard` | `context` | — | one singleton query-time `projection` per aggregate (row count + a sum per numeric/money field, and a per-day series when a date field exists) |
-| `scaffoldHandlers` | `context` | — | the contract records (`command`/`query`/`response`) + a `commandHandler`/`queryHandler` per operation, create, find and get-by-id read, a `can<Op><Agg>` permission query per operation whose gates read no parameter, and an unrouted `List<Aggs>` paged handler per single-table relational aggregate |
-| `scaffoldPaged` | `context` | `of: Criterion \| Retrieval`, `requires?: Policy` | a paged `queryHandler` over the read-only port (`Repo.all(<read>)`), optionally gated |
-| `scaffoldGet` | `context` | `of: Criterion \| Aggregate`, `key?: string`, `requires?: Policy` | a single-row `queryHandler` answering a criterion's first match or a unique key's row, 404 on a miss, optionally gated |
-| `scaffoldApi` | `api` | `of: Subdomain` | one `route` per handler `scaffoldHandlers` emits for the subdomain |
-| `scaffoldPagedApi` | `api` | `of: Criterion \| Retrieval` | the `GET …/projections/<read>` route binding to `scaffoldPaged`'s handler |
-| `scaffoldGetApi` | `api` | `of: Criterion \| Aggregate`, `key?: string` | the `GET /<aggs>/<read>` route binding to `scaffoldGet`'s handler — the URL a declared find of that name had |
+| `softDeleteByDefault` | `context` | — | `is softDeletable` + `has softDelete` on every child aggregate |
+| `dashboard` | `context` | — | one singleton query-time `projection` per aggregate (row count + a sum per numeric/money field, and a per-day series when a date field exists) |
+| `handlers` | `context` | — | the contract records (`command`/`query`/`response`) + a `commandHandler`/`queryHandler` per operation, create, find and get-by-id read, a `can<Op><Agg>` permission query per operation whose gates read no parameter, and an unrouted `List<Aggs>` paged handler per single-table relational aggregate |
+| `pagedHandler` | `context` | `of: Criterion \| Retrieval`, `requires?: Policy` | a paged `queryHandler` over the read-only port (`Repo.all(<read>)`), optionally gated |
+| `getHandler` | `context` | `of: Criterion \| Aggregate`, `key?: string`, `requires?: Policy` | a single-row `queryHandler` answering a criterion's first match or a unique key's row, 404 on a miss, optionally gated |
+| `routes` | `api` | `of: Subdomain` | one `route` per handler `handlers` emits for the subdomain |
+| `pagedRoute` | `api` | `of: Criterion \| Retrieval` | the `GET …/projections/<read>` route binding to `pagedHandler`'s handler |
+| `getRoute` | `api` | `of: Criterion \| Aggregate`, `key?: string` | the `GET /<aggs>/<read>` route binding to `getHandler`'s handler — the URL a declared find of that name had |
 | `scaffold` | `ui` | `subdomains:`, `contexts:`, `aggregates:`, `workflows:` (all ref-lists) | Home / WorkflowsIndex singletons + delegates to the composers below |
 | `scaffoldSubdomain` | `ui` | `of: Subdomain` | one `scaffoldContext` per context in the subdomain |
 | `scaffoldContext` | `ui` | `of: BoundedContext` | one `scaffoldAggregate` / `scaffoldWorkflow` per member |
@@ -68,11 +69,11 @@ Thirteen macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), regist
 
 `scaffoldView` is **gone** — it was removed with the `view` declaration (replaced by `projection`; see [Projections](10-repositories-and-queries.md#projection--the-read-model)).
 
-> **`auto-paged-table` is not a `with` macro.** [`stdlib/auto-paged-table.ts`](../../src/macros/stdlib/auto-paged-table.ts) is an **always-on** AST pass the expander runs after `with` expansion (`autoPagePagedTables(model)`, [`expander.ts`](../../src/macros/expander.ts)). It rewrites a hand-written `Table` over a paged read into the shape the scaffold emits — page `state`, `paged: true`, `serverPaged`, `totalPages` — because page state is a structural declaration the body walker cannot add. A `Table` that already carries `page:`/`serverPaged:`, a `QueryView` that already declares `paged:`, or a read that already passes arguments is left byte-identical.
+> **`auto-paged-table` is not a `has` macro.** [`stdlib/auto-paged-table.ts`](../../src/macros/stdlib/auto-paged-table.ts) is an **always-on** AST pass the expander runs after header expansion (`autoPagePagedTables(model)`, [`expander.ts`](../../src/macros/expander.ts)). It rewrites a hand-written `Table` over a paged read into the shape the scaffold emits — page `state`, `paged: true`, `serverPaged`, `totalPages` — because page state is a structural declaration the body walker cannot add. A `Table` that already carries `page:`/`serverPaged:`, a `QueryView` that already declares `paged:`, or a read that already passes arguments is left byte-identical.
 
 ## Macros vs. capabilities
 
-They ride the same `with` clause and are easy to conflate, but they are different mechanisms:
+They share the declaration header and are easy to conflate, but they are different mechanisms:
 
 | | Macro | Capability |
 |---|---|---|
@@ -81,7 +82,7 @@ They ride the same `with` clause and are easy to conflate, but they are differen
 | Hosts | aggregate / context / ui / api | aggregate / context only |
 | Takes args | yes | no |
 
-A capability takes no arguments, so `with auditable(by: x)` is `loom.macro-arg-unknown`. A macro wins a name it shares with a capability, so a `capability` named like a built-in macro (`capability crudish { … }`) would never apply and is `loom.capability-shadowed-by-macro`.
+A capability takes no arguments, so `is auditable(by: x)` is `loom.macro-arg-unknown`. A macro wins a name it shares with a capability, so a `capability` named like a built-in macro (`capability crud { … }`) would never apply and is `loom.capability-shadowed-by-macro`.
 
 Five capabilities ship built in ([`src/macros/prelude.ts`](../../src/macros/prelude.ts)); a workspace `capability` of the same name shadows the prelude one:
 
@@ -93,16 +94,16 @@ Five capabilities ship built in ([`src/macros/prelude.ts`](../../src/macros/prel
 | `tenantRegistry` | none — marks the flat tenant registry aggregate |
 | `versioned` | `version: int token = 1` — the optimistic-concurrency marker |
 
-## `crudish`
+## `crud`
 
-`with crudish` on an aggregate inspects the host's field list and emits a generated `update(...)` operation (one parameter per **writable update field**, body assigning each to its field), plus a canonical `create(...)` factory and a `destroy {}` terminator. "Writable update field" = a property whose access modifier admits external writes — `managed` / `token` / `internal` are dropped, `immutable` is dropped from `update` but kept by `create` (settable once, at creation), `secret` stays on both. Fields contributed by another capability/macro (e.g. `createdAt` from `auditable`) and any field targeted by a `stamp onCreate` / `stamp onUpdate` are skipped regardless of access.
+`has crud` on an aggregate inspects the host's field list and emits a generated `update(...)` operation (one parameter per **writable update field**, body assigning each to its field), plus a canonical `create(...)` factory and a `destroy {}` terminator. "Writable update field" = a property whose access modifier admits external writes — `managed` / `token` / `internal` are dropped, `immutable` is dropped from `update` but kept by `create` (settable once, at creation), `secret` stays on both. Fields contributed by another capability/macro (e.g. `createdAt` from `auditable`) and any field targeted by a `stamp onCreate` / `stamp onUpdate` are skipped regardless of access.
 
 Pass `updateOnly: true` to suppress `create`/`destroy` — for composing with a macro or capability that owns the create/delete lifecycle.
 
 ::: tabs macro
 == written
 ```ddd
-aggregate Product with crudish {
+aggregate Product has crud {
   name: string
   price: decimal
   sku: string immutable        // create-only: dropped from update
@@ -159,19 +160,19 @@ const UpdateProductRequest = z.object({
 
 ## `softDelete` / `softDeletable`
 
-Soft delete is split deliberately: the **state + read filter** ship as the built-in `capability softDeletable` (`isDeleted: bool`, `deletedAt: datetime?`, and `filter !this.isDeleted`); the `softDelete` **macro** adds only the two **operations**. A capability is a pure mixin, so compose them — `with softDeletable, softDelete`.
+Soft delete is split deliberately: the **state + read filter** ship as the built-in `capability softDeletable` (`isDeleted: bool`, `deletedAt: datetime?`, and `filter !this.isDeleted`); the `softDelete` **macro** adds only the two **operations**. A capability is a pure mixin, so compose them — `is softDeletable, has softDelete`.
 
 ::: tabs macro
 == written
 ```ddd
 context Sales {
-  aggregate Order with softDeletable, softDelete { reference: string }
+  aggregate Order is softDeletable has softDelete { reference: string }
 }
 ```
 == expanded (unfolding `softDelete` only)
 ```ddd
 context Sales {
-  aggregate Order with softDeletable {   // the capability stays — unfold ejects one call
+  aggregate Order is softDeletable {   // the capability stays — unfold ejects one call
     reference: string
 
     operation softDelete() {
@@ -212,23 +213,19 @@ public restore(): void   { this._isDeleted = false; this._deletedAt = null; }
 
 ### `softDeleteByDefault`
 
-`softDeleteByDefault` is the **context-level** convenience: it applies `implements softDeletable` to the context (fanning the state + filter to every aggregate) and invokes `softDelete` on each child aggregate. Unfolding it one level shows that fan-out as explicit per-aggregate clauses:
+`softDeleteByDefault` is the **context-level** convenience: it applies `is softDeletable` to the context (fanning the state + filter to every aggregate) and invokes `softDelete` on each child aggregate. Unfolding it one level shows that fan-out as explicit per-aggregate clauses:
 
 ::: tabs macro
 == written
 ```ddd
-context Billing with softDeleteByDefault {
+context Billing has softDeleteByDefault {
   aggregate Invoice { number: string }
-  repository Invoices for Invoice { }
 }
 ```
 == expanded (one unfold level)
 ```ddd
-context Billing {
-  aggregate Invoice with softDelete { number: string }   // ← ops added per child
-  repository Invoices for Invoice { }
-
-  implements softDeletable                               // ← fans capability to every aggregate
+context Billing is softDeletable {   // ← fans the capability to every aggregate
+  aggregate Invoice has softDelete { number: string }   // ← ops added per child
 }
 ```
 ::: end
@@ -242,11 +239,11 @@ Unfold is **one level only** — `scaffold(subdomains: [Sales])` does not flatte
 ::: tabs macro
 == written
 ```ddd
-ui WebApp with scaffold(subdomains: [Sales]) { }
+ui WebApp has scaffold(subdomains: [Sales]) { }
 ```
 == expanded (one unfold level)
 ```ddd
-ui WebApp with scaffoldSubdomain(of: Sales) {
+ui WebApp has scaffoldSubdomain(of: Sales) {
   page Home {                                  // ← singleton, emitted directly
     route: "/"
     body: Stack(
@@ -260,15 +257,12 @@ ui WebApp with scaffoldSubdomain(of: Sales) {
       ),
       testid: "home"
     )
-    menu {
-      hidden: true
-    }
   }
 }
 ```
 ::: end
 
-The WorkflowsIndex singleton appears only when at least one command-surfaced workflow exists, and Home's KPI row grows a `Stat` tile per aggregate whose context also carries `scaffoldDashboard`.
+The WorkflowsIndex singleton appears only when at least one command-surfaced workflow exists, and Home's KPI row grows a `Stat` tile per aggregate whose context also carries `dashboard`.
 
 Generating the full system materialises the leaf pages — a Home plus per-aggregate `list` / `new` / `detail` (a `detail`-only pair when the aggregate has no create):
 
@@ -300,18 +294,17 @@ The synthesised pages carry their **full** walker-stdlib body (not a placeholder
 
 The same "one macro emits, its pair binds to it" split covers the handler and route layers, so a route can never target a handler the macro didn't emit.
 
-`scaffoldHandlers` (target `context`) emits the API contract records first, then the handlers that realise it:
+`handlers` (target `context`) emits the API contract records first, then the handlers that realise it:
 
 ::: tabs macro
 == written
 ```ddd
-context Catalog with scaffoldHandlers {
+context Catalog has handlers {
   aggregate Product {
     name: string
     price: money
     operation rename(newName: string) { name := newName }
   }
-  repository Products for Product { }
 }
 ```
 == expanded
@@ -350,9 +343,9 @@ An operation whose result is an expected failure (`T or E`, a union with an `err
 ::: tabs macro
 == written
 ```ddd
-context Sales with scaffoldHandlers {
+context Sales has handlers {
   error Unsettled { code: string }
-  aggregate Order with crudish {
+  aggregate Order has crud {
     code: string
     paid: int
     operation close(): Order or Unsettled {
@@ -361,7 +354,6 @@ context Sales with scaffoldHandlers {
       return this
     }
   }
-  repository OrderRepo for Order { }
 }
 ```
 == expanded
@@ -394,19 +386,18 @@ if (handlerResult.type === "Unsettled") throw __rollback;   // 409 problem+json,
 ```
 ::: end
 
-An operation with a `when` guard whose gates read no parameter gets a **permission query**: a `queryHandler can<Op><Agg>` that answers whether the operation would run now, through [`can`](05-expressions.md#can--the-permission-query), as the record `payload CanResult { allowed: bool }`. The record is spliced once per context that has one, unless the context declares its own `CanResult`. `scaffoldApi` sends its record `Can<Op><Agg>Query { id }` at `GET /<aggs>/{id}/can_<op>`, the slot a UI asks before it enables the operation's button. An operation whose gate reads a parameter has no permission query, since there is nothing to ask before its arguments exist: its button stays enabled and its submit answers 403 or 409 itself.
+An operation with a `when` guard whose gates read no parameter gets a **permission query**: a `queryHandler can<Op><Agg>` that answers whether the operation would run now, through [`can`](05-expressions.md#can--the-permission-query), as the record `payload CanResult { allowed: bool }`. The record is spliced once per context that has one, unless the context declares its own `CanResult`. `routes` sends its record `Can<Op><Agg>Query { id }` at `GET /<aggs>/{id}/can_<op>`, the slot a UI asks before it enables the operation's button. An operation whose gate reads a parameter has no permission query, since there is nothing to ask before its arguments exist: its button stays enabled and its submit answers 403 or 409 itself.
 
 ::: tabs macro
 == written
 ```ddd
-context Support with scaffoldHandlers {
+context Support has handlers {
   aggregate Ticket {
     owner: string
     closed: bool managed = false
     operation close() when !closed { closed := true }
     operation reassign(to: string) requires to != owner when !closed { owner := to }
   }
-  repository Tickets for Ticket { }
 }
 ```
 == expanded
@@ -419,7 +410,7 @@ queryHandler canCloseTicket(query: CanCloseTicketQuery): CanResult {
   let o = Tickets.get(query.id)
   return CanResult { allowed: can o.close() }
 }
-// on the api, from scaffoldApi:
+// on the api, from routes:
 route GET "/tickets/{id}/can_close" send Support.CanCloseTicketQuery
 // `reassign` reads `to` in a gate: no permission query
 ```
@@ -432,14 +423,13 @@ return httpCtx.json(({ allowed: ((!o.closed)) }) as unknown, 200);
 ```
 ::: end
 
-`scaffoldPaged(of: <Criterion | Retrieval>)` (target `context`) is the ergonomic paged read — one `queryHandler` over the read-only port, and the way a named read reaches the wire (a `criterion` / `retrieval` has no route of its own). The macro reads its argument's kind:
+`pagedHandler(of: <Criterion | Retrieval>)` (target `context`) is the ergonomic paged read — one `queryHandler` over the read-only port, and the way a named read reaches the wire (a `criterion` / `retrieval` has no route of its own). The macro reads its argument's kind:
 
 ::: tabs macro
 == written
 ```ddd
-context Catalog with scaffoldPaged(of: Named) {
+context Catalog has pagedHandler(of: Named) {
   aggregate Product { name: string  price: money }
-  repository Products for Product { }
   criterion Named(needle: string) of Product = this.name == needle
 }
 ```
@@ -453,19 +443,18 @@ queryHandler ListProductByNamed(query: ListProductByNamedQuery): Product paged {
 ```
 ::: end
 
-Over a `retrieval`, the retrieval's `where` filters the page and its `sort:` is the page's default order. `requires: <Policy>` names a parameterless function-form `policy` and becomes the handler's first statement (a handler has no header gate), the same rule as `crudish(requires:)`. Under `denyByDefault` an ungated scaffolded route is refused like any other ungated handler (`loom.default-deny-ungated`):
+Over a `retrieval`, the retrieval's `where` filters the page and its `sort:` is the page's default order. `requires: <Policy>` names a parameterless function-form `policy` and becomes the handler's first statement (a handler has no header gate), the same rule as `crud(requires:)`. Under `denyByDefault` an ungated scaffolded route is refused like any other ungated handler (`loom.default-deny-ungated`):
 
 ::: tabs macro
 == written
 ```ddd
-context Catalog with scaffoldPaged(of: Cheapest, requires: Staff) {
+context Catalog has pagedHandler(of: Cheapest, requires: Staff) {
   aggregate Product { name: string  price: money }
-  repository Products for Product { }
-  policy Staff(): bool = currentUser.role == "staff"
+  policy Staff(): bool = currentUser.role == staff
   criterion Named(needle: string) of Product = this.name == needle
   retrieval Cheapest(needle: string) of Product { where Named(needle)  sort: [price asc] }
 }
-api CatalogApi with scaffoldApi(of: Sales), scaffoldPagedApi(of: Cheapest) { }
+api CatalogApi has routes(of: Sales), pagedRoute(of: Cheapest) { }
 ```
 == expanded
 ```ddd
@@ -497,23 +486,22 @@ const orderBy = Object.hasOwn(sortColumns, sort)
 ```
 ::: end
 
-`scaffoldApi(of: <Subdomain>)` and `scaffoldPagedApi(of: <Criterion | Retrieval>)` are the matching **`api`-target** macros — they emit the `route`s (POST for writes, GET for reads; `/projections/<read>` for the paged one) that bind to those handlers. Both `send` each handler's record (`route POST "/products/{id}/rename" send Catalog.RenameProductCommand`, `route GET "/products/projections/cheapest" send Catalog.ListProductByCheapestQuery`):
+`routes(of: <Subdomain>)` and `pagedRoute(of: <Criterion | Retrieval>)` are the matching **`api`-target** macros — they emit the `route`s (POST for writes, GET for reads; `/projections/<read>` for the paged one) that bind to those handlers. Both `send` each handler's record (`route POST "/products/{id}/rename" send Catalog.RenameProductCommand`, `route GET "/products/projections/cheapest" send Catalog.ListProductByCheapestQuery`):
 
 ```ddd
 subdomain Sales {
-  context Catalog with scaffoldHandlers {      // emits the handlers …
+  context Catalog has handlers {      // emits the handlers …
     aggregate Product { name: string }
-    repository Products for Product { }
   }
 }
-api SalesApi with scaffoldApi(of: Sales)   // … and this emits the routes onto them
+api SalesApi has routes(of: Sales)   // … and this emits the routes onto them
 ```
 
-The routes spell the derived surface's contract: the path parameter is `{id}` (`GET /products/{id}`, `POST /products/{id}/rename`, `GET /products/{id}/can_<op>`) and the get-by-id read is `GetProductById`, so its operationId is `getProductById`, the same as under `api SalesApi with scaffoldApi(of: Sales)`. Each handler declares that `id` parameter, which shadows the implicit entity id inside its body.
+The routes spell the derived surface's contract: the path parameter is `{id}` (`GET /products/{id}`, `POST /products/{id}/rename`, `GET /products/{id}/can_<op>`) and the get-by-id read is `GetProductById`, so its operationId is `getProductById`, the same as under `api SalesApi has routes(of: Sales)`. Each handler declares that `id` parameter, which shadows the implicit entity id inside its body.
 
-Both macros serve exactly the same aggregates (one shared predicate) and both expand after every aggregate-level `with` clause, so members spliced by `with crudish` (`create` / `update` / canonical `destroy`) get handlers and routes. An aggregate with no `repository` in the context cannot be loaded by id, so neither macro emits for it; when it declares a write surface (an operation, a `create`, a `destroy`, or the ones `with crudish` supplies) `scaffoldHandlers` raises the warning `loom.scaffold-aggregate-unserved`, naming the aggregate and the `repository <Plural> for <Agg> { }` that would serve it. A repository-less aggregate is legitimate (e.g. a tenant registry the API never exposes), so it is a warning, not an error.
+Both macros serve exactly the same aggregates (one shared predicate) and both expand after every aggregate-level header, so members spliced by `has crud` (`create` / `update` / canonical `destroy`) get handlers and routes. Every concrete aggregate is served.
 
-`scaffoldDashboard` (target `context`) emits one singleton query-time `projection` per aggregate — `<Agg>Totals` (a row count plus a sum per numeric/money field, aggregated in SQL) and, when the aggregate carries a date field, a per-day `<Agg>Series`. Aggregates it cannot aggregate over a real table (abstract bases, `persistedAs: eventLog` streams, `shape: document` blobs) are skipped. The ui-side `scaffold` derives the same projection names from [`_dashboard-shared.ts`](../../src/macros/stdlib/scaffold/_dashboard-shared.ts), so a Home `Stat` tile can only bind a projection this macro emitted:
+`dashboard` (target `context`) emits one singleton query-time `projection` per aggregate — `<Agg>Totals` (a row count plus a sum per numeric/money field, aggregated in SQL) and, when the aggregate carries a date field, a per-day `<Agg>Series`. Aggregates it cannot aggregate over a real table (abstract bases, `persistedAs: eventLog` streams, `shape: document` blobs) are skipped. The ui-side `scaffold` derives the same projection names from [`_dashboard-shared.ts`](../../src/macros/stdlib/scaffold/_dashboard-shared.ts), so a Home `Stat` tile can only bind a projection this macro emitted:
 
 ::: tabs backend
 == node
@@ -529,40 +517,39 @@ const ProductTotalsResponse = ProductTotalsRow.openapi("ProductTotalsResponse");
 
 ## Audit — the built-in `capability auditable`
 
-> **Not a macro.** `audit` / `auditable` no longer exist as `with` macros. Audit ships as the built-in `capability auditable` — apply it via the capability surface (`implements "auditable"`), not a `with` clause.
+> **Not a macro.** `audit` / `auditable` no longer exist as macros. Audit ships as the built-in `capability auditable` — apply it with `is auditable`, not a `has` item.
 
-The capability adds the four canonical fields (`createdAt`, `updatedAt`, `createdBy: User id`, `updatedBy: User id`, all `managed`) and the context-level `onCreate` / `onUpdate` stamping rules (`createdAt := now()`, `createdBy := currentUser`, etc.). Fields + the `implements` opt-in are per-aggregate; the stamp rules are a context-level concern, so they live in the capability, not on each aggregate. See [Capabilities](11-capabilities-filters-stamps.md).
+The capability adds the four canonical fields (`createdAt`, `updatedAt`, `createdBy: User id`, `updatedBy: User id`, all `managed`) and the context-level `onCreate` / `onUpdate` stamping rules (`createdAt := now()`, `createdBy := currentUser`, etc.). Fields + the `is` opt-in are per-aggregate; the stamp rules are a context-level concern, so they live in the capability, not on each aggregate. See [Capabilities](11-capabilities-filters-stamps.md).
 
 ## Validation gates
 
-Every macro diagnostic is raised by the expander in phase ②, so it points at your `with` clause, not at synthesised source:
+Every macro diagnostic is raised by the expander in phase ②, so it points at your header item, not at synthesised source:
 
 | Code | Fires when |
 |---|---|
 | `loom.unknown-macro` | the name is neither a registered macro nor a capability (the message lists the available macros); a second form covers a macro that `invokeMacro`s an unknown child |
-| `loom.macro-target-mismatch` | `with scaffold` on an aggregate — the macro's `target` ≠ the host kind |
+| `loom.macro-target-mismatch` | `has scaffold` on an aggregate — the macro's `target` ≠ the host kind |
 | `loom.macro-arg-unknown` | an arg name the macro doesn't declare (the message lists the declared params) |
 | `loom.macro-arg-duplicate` | the same arg name twice in one call |
 | `loom.macro-arg-missing` | a required param omitted (no `default`, not a `refList`, not an `optional` ref) |
-| `loom.macro-arg-kind-mismatch` | `crudish(updateOnly: "yes")` — value shape ≠ declared `kind` |
+| `loom.macro-arg-kind-mismatch` | `crud(updateOnly: "yes")` — value shape ≠ declared `kind` |
 | `loom.macro-arg-unresolved-ref` | a ref / ref-list element naming a declaration that doesn't exist |
 | `loom.macro-threw` | the `expand` function threw (two forms: direct, and invoked-from-parent) |
 | `loom.macro-non-ast-result` | `expand` returned something that isn't an AST member or capability node |
 | `loom.macro-escapes-host` | an emitted node targets a destination outside the host's subtree — a macro may only modify its host or its descendants |
-| `loom.capability-host-invalid` | a capability name in a `with` clause on a `ui` or `api` host |
-| `loom.scaffold-aggregate-unserved` | warning — `scaffoldHandlers` on a context holding a repository-less aggregate that declares operations / `create` / `destroy` (e.g. `with crudish`); neither scaffold macro emits for it |
-| `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `scaffoldHandlers` would generate (`ShipOrder`, `ShipOrderCommand`, `OrderResponse`, `ListOrders`, `canShipOrder`, `CanResult`, …); the message names both declarations. The scaffold emits nothing under that name and `scaffoldApi` emits no route to it, so rename the authored declaration |
+| `loom.capability-host-invalid` | a capability name in an `is` item on a `ui` or `api` host |
+| `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `ShipOrderCommand`, `OrderResponse`, `ListOrders`, `canShipOrder`, `CanResult`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
 | `loom.scaffold-unexpanded` | an unresolved scaffold primitive survives into IR validation |
 
 ```ddd
-aggregate A with scaffold { name: string }
+aggregate A has scaffold { name: string }
 // error: Macro 'scaffold' targets 'ui' but was invoked on a 'aggregate'.  [loom.macro-target-mismatch]
 
-aggregate A with crudish(foo: true) { name: string }
-// error: Unknown argument 'foo' for macro 'crudish'.  Declared parameters: updateOnly.
+aggregate A has crud(foo: true) { name: string }
+// error: Unknown argument 'foo' for macro 'crud'.  Declared parameters: updateOnly.
 //                                                          [loom.macro-arg-unknown]
 
-ui W with scaffoldAggregate(of: Nope) { }
+ui W has scaffoldAggregate(of: Nope) { }
 // error: Macro 'scaffoldAggregate' requires argument 'of' (kind=ref).   [loom.macro-arg-missing]
 // error: Argument 'of' to macro 'scaffoldAggregate' references unknown Aggregate 'Nope'.
 //                                                          [loom.macro-arg-unresolved-ref]
@@ -570,10 +557,10 @@ ui W with scaffoldAggregate(of: Nope) { }
 
 ### Errors inside synthesised code
 
-Code a macro synthesises is checked like code you wrote. A check that fails inside it has no source text of its own to point at, so it is reported on the macro's name in the `with` clause that produced it, keeps its own code, and names the macro (`loom.macro-synthesised` is the attribution's wording, not a separate diagnostic):
+Code a macro synthesises is checked like code you wrote. A check that fails inside it has no source text of its own to point at, so it is reported on the macro's name in the header item that produced it, keeps its own code, and names the macro (`loom.macro-synthesised` is the attribution's wording, not a separate diagnostic):
 
 ```ddd
-aggregate Lease with crudish, withLateFees(ratePct: 7) {   // withLateFees assigns a string to a money field
+aggregate Lease has crud, withLateFees(ratePct: 7) {   // withLateFees assigns a string to a money field
   monthlyRent: money
 }
 // 4:37 error: Cannot assign 'string' to 'money' (in code synthesised by 'withLateFees')
@@ -594,12 +581,12 @@ projection Counts { status: string  n: int
 
 ## Authoring a macro (`defineMacro`)
 
-A macro is a TypeScript module that default-exports a `defineMacro({ … })` call. It declares a `name`, a `target` host kind, optional typed `params`, and an `expand({ target, args, invokeMacro })` function returning the AST fragments to splice in. The host AST node is `target`; inspect it (its field list, members) and return members built **only** from the factories in [`src/macros/api/`](../../src/macros/api/) — those tag each node with origin metadata so validator diagnostics on synthesised members resolve back to the user's `with` clause.
+A macro is a TypeScript module that default-exports a `defineMacro({ … })` call. It declares a `name`, a `target` host kind, optional typed `params`, and an `expand({ target, args, invokeMacro })` function returning the AST fragments to splice in. The host AST node is `target`; inspect it (its field list, members) and return members built **only** from the factories in [`src/macros/api/`](../../src/macros/api/) — those tag each node with origin metadata so validator diagnostics on synthesised members resolve back to the user's header item.
 
 ```ts
 // the shape every stdlib + project-local macro follows
 export default defineMacro({
-  name: "crudish",
+  name: "crud",
   target: "aggregate",                       // "aggregate" | "context" | "ui" | "api"
   apiVersion: 1,
   params: { updateOnly: { kind: "bool", default: false } },
@@ -618,19 +605,19 @@ The API exposes typed AST factories (`operation`, `param`, `primType`, `boolLit`
 
 ## `unfold` — eject the expanded source
 
-`unfold` rewrites a `with X(...)` clause into its expanded `.ddd` in place, proving macros are demonstrably sugar. It is reachable as the LSP code action (VS Code "Unfold macro 'X'") and as the transport-neutral toolkit call `unfoldMacro(source, macro, on)` ([`src/api/refactor.ts`](../../src/api/refactor.ts), exposed as the `loom_unfold_macro` agent tool) — it **returns** edits, it does not apply them. There is no dedicated `ddd unfold` CLI subcommand.
+`unfold` rewrites a `has X(...)` item into its expanded `.ddd` in place, proving macros are demonstrably sugar. It is reachable as the LSP code action (VS Code "Unfold macro 'X'") and as the transport-neutral toolkit call `unfoldMacro(source, macro, on)` ([`src/api/refactor.ts`](../../src/api/refactor.ts), exposed as the `loom_unfold_macro` agent tool) — it **returns** edits, it does not apply them. There is no dedicated `ddd unfold` CLI subcommand.
 
-It is **one level only**: a composer's `invokeMacro(child, { target })` calls are *not* executed — each becomes a `with <child>(...)` clause on its target (the explicit fan-out you saw under `scaffold` and `softDeleteByDefault`), and you drill further by unfolding those children. The macro's directly-returned nodes are printed through the structural printer ([`src/language/print/`](../../src/language/print/)) and inserted before the host's closing `}`, and the host's `with` clause is rewritten atomically (the unfolded call removed, any new `with child` entries spliced in, the whole clause stripped if it ends up empty). The printer's round-trip guarantee means unfolded output re-parses to a working program.
+It is **one level only**: a composer's `invokeMacro(child, { target })` calls are *not* executed — each becomes a `has <child>(...)` item on its target (the explicit fan-out you saw under `scaffold` and `softDeleteByDefault`), and you drill further by unfolding those children. The macro's directly-returned nodes are printed through the structural printer ([`src/language/print/`](../../src/language/print/)) and inserted before the host's closing `}`, and the host's header is rewritten atomically (the unfolded call removed, any new `has child` or `is capability` items spliced in, the whole header stripped if it ends up empty). The printer's round-trip guarantee means unfolded output re-parses to a working program.
 
-A `ui`-target macro also offers **per-page** unfolds — "Unfold page 'Orders / Detail'" ejects one scaffolded page as source and leaves its siblings generated, relying on the same override-by-name merge an explicit `page <Name>` uses. That variant is insert-only: the `with` clause is not rewritten.
+A `ui`-target macro also offers **per-page** unfolds — "Unfold page 'Orders / Detail'" ejects one scaffolded page as source and leaves its siblings generated, relying on the same override-by-name merge an explicit `page <Name>` uses. That variant is insert-only: the header is not rewritten.
 
 ```ddd
-// before — cursor on `crudish`, run "Unfold macro 'crudish'"
-aggregate Product with crudish { name: string  price: decimal }
+// before — cursor on `crud`, run "Unfold macro 'crud'"
+aggregate Product has crud { name: string  price: decimal }
 ```
 ↓
 ```ddd
-// after — the with clause is gone, the operations are now plain source
+// after — the header is gone, the operations are now plain source
 aggregate Product {
   name: string
   price: decimal
@@ -649,13 +636,13 @@ aggregate Product {
 }
 ```
 
-> **Two limits.** Unfold resolves the host kind from the AST node and only handles `aggregate` / `ui` / `context` — the two `api`-target macros (`scaffoldApi`, `scaffoldPagedApi`) offer no code action. And because unfold re-runs `expand` against the **already-expanded** document, a macro that skips work it sees present (`scaffoldDashboard`'s "this projection already exists" guard) ejects nothing; read its source-equivalent from [`../scaffold-macros.md`](../scaffold-macros.md) instead.
+> **Two limits.** Unfold resolves the host kind from the AST node and only handles `aggregate` / `ui` / `context` — the two `api`-target macros (`routes`, `pagedRoute`) offer no code action. And because unfold re-runs `expand` against the **already-expanded** document, a macro that skips work it sees present (`dashboard`'s "this projection already exists" guard) ejects nothing; read its source-equivalent from [`../scaffold-macros.md`](../scaffold-macros.md) instead.
 
 ## Cross-references
 
-- [Capabilities](11-capabilities-filters-stamps.md) — the `filter` / `stamp` / `implements` surface the built-in `auditable` / `softDeletable` capabilities and the `softDelete` macro build on.
+- [Capabilities](11-capabilities-filters-stamps.md) — the `filter` / `stamp` / `is` surface the built-in `auditable` / `softDeletable` capabilities and the `softDelete` macro build on.
 - [UI pages](15-ui-pages-structure.md) — the page DSL the scaffold macros emit.
-- [Repositories & queries](10-repositories-and-queries.md) — the `projection` read model `scaffoldDashboard` emits, the `criterion` the paged scaffolds take, and the `ignoring` bypass.
+- [Repositories & queries](10-repositories-and-queries.md) — the `projection` read model `dashboard` emits, the `criterion` the paged scaffolds take, and the `ignoring` bypass.
 - [`../scaffold-macros.md`](../scaffold-macros.md) — the authoritative stdlib reference.
 - [`../macro-api.md`](../macro-api.md) — the `defineMacro` authoring surface and full factory catalogue.
 - [`../technical.md`](../technical.md) — phase ② macro expansion relative to scope/link and lowering.

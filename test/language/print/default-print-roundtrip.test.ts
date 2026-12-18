@@ -41,7 +41,6 @@ describe("property default — printer round-trip", () => {
   aggregate A {
     count: int = 0
   }
-  repository As for A { }
 }`;
     const ctx = (parseRawResult(src).value as Model).members[0]!;
     expect(printStructural(ctx)).toContain("count: int = 0");
@@ -54,7 +53,6 @@ describe("property default — printer round-trip", () => {
   aggregate A {
     label: string = "untitled"
   }
-  repository As for A { }
 }`;
     const ctx = (parseRawResult(src).value as Model).members[0]!;
     expect(printStructural(ctx)).toContain(`label: string = "untitled"`);
@@ -67,7 +65,6 @@ describe("property default — printer round-trip", () => {
   aggregate A {
     qty: int immutable = 1 check qty >= 0
   }
-  repository As for A { }
 }`;
     const ctx = (parseRawResult(src).value as Model).members[0]!;
     expect(printStructural(ctx)).toContain("qty: int immutable = 1 check qty >= 0");

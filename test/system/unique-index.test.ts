@@ -11,12 +11,11 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const nodeSystem = (agg: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has handlers {
         ${agg}
-        repository Customers for Customer { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {
@@ -59,7 +58,7 @@ describe("unique (...) → Postgres unique index DDL", () => {
   it("makes the index PARTIAL under softDeletable (re-create after soft-delete)", async () => {
     const files = await generateSystemFiles(
       nodeSystem(
-        `aggregate Customer with softDeletable, softDelete { email: string  unique (email) }`,
+        `aggregate Customer is softDeletable has softDelete { email: string  unique (email) }`,
       ),
     );
     expect(sqlOf(files)).toMatch(
@@ -79,9 +78,8 @@ describe("unique (...) → Postgres unique index DDL", () => {
 const elixirSystem = (agg: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has handlers {
         ${agg}
-        repository Customers for Customer { }
       }
     }
     storage loomDb { type: postgres }
@@ -99,7 +97,7 @@ describe("unique (...) → Ecto unique index", () => {
   it("emits a named unique index, partial under softDeletable", async () => {
     const files = await generateSystemFiles(
       elixirSystem(
-        `aggregate Customer with softDeletable, softDelete { email: string  unique (email) }`,
+        `aggregate Customer is softDeletable has softDelete { email: string  unique (email) }`,
       ),
     );
     const migration = [...files.entries()].find(

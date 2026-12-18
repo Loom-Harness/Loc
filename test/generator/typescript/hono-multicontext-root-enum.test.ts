@@ -34,7 +34,6 @@ system Sys {
         total: Cost
         cur: CurrencyCode
       }
-      repository Orders for Order {}
     }
   }
   subdomain Billing {
@@ -43,7 +42,6 @@ system Sys {
         total: Cost
         cur: CurrencyCode
       }
-      repository Invoices for Invoice {}
     }
   }
   storage primary { type: postgres }

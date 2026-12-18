@@ -31,15 +31,13 @@ system R {
   user { id: guid  tenantId: string }
   ${tenancy ? "tenancy by user.tenantId of Org" : ""}
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       event Paid { acct: Acct id, amount: int }
-      aggregate Org with crudish { name: string }
-      aggregate Acct with ${tenancy ? "tenantOwned, " : ""}crudish {
+      aggregate Org has crud { name: string }
+      aggregate Acct ${tenancy ? "is tenantOwned " : ""}has crud {
         owner: string
         operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
       }
-      repository Accts for Acct { }
-      repository Orgs for Org { }
       channel Ev { carries: Paid }
       projection Totals keyed by acct {
         acct: Acct id
@@ -49,7 +47,7 @@ system R {
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
@@ -68,11 +66,10 @@ system F3 {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with tenantOwned, softDeletable, crudish { code: string  total: int }
-      repository Orders for Order { }
+    context Orders has handlers {
+      aggregate Order is tenantOwned, softDeletable has crud { code: string  total: int }
     }
-    context Reports with scaffoldHandlers {
+    context Reports has handlers {
       projection Volume {
         n: int
         from Order as o
@@ -80,12 +77,12 @@ system F3 {
         select n = count()
       }
     }
-    context Accounts with scaffoldHandlers {
-      aggregate Organization with crudish { name: string }
+    context Accounts has handlers {
+      aggregate Organization has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource oState { for: Orders, kind: state, use: primary }
   resource aState { for: Accounts, kind: state, use: primary }

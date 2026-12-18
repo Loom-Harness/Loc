@@ -32,12 +32,11 @@ async function pageFor(framework: string, body: string): Promise<string> {
   const files = await generateSystemFiles(`
     system Demo {
       subdomain S {
-        context C with scaffoldHandlers {
+        context C has handlers {
           aggregate Item { name: string }
-          repository Items for Item { }
         }
       }
-      api Api with scaffoldApi(of: S)
+      api Api has routes(of: S)
       ui Web {
         framework: ${framework}
         api C: Api

@@ -36,15 +36,15 @@
 // is `null`.
 system DatetimeWire {
   subdomain Scheduling {
-    context Booking with scaffoldHandlers {
-      aggregate Venue with softDeletable, softDelete, crudish {
+    context Booking has handlers {
+      aggregate Venue is softDeletable has softDelete, crud {
         name: string
         openedAt: datetime
         capacity: int
         fee: decimal
       }
 
-      aggregate Slot with crudish {
+      aggregate Slot has crud {
         label: string
         startsAt: datetime
         venueId: Venue id
@@ -54,8 +54,6 @@ system DatetimeWire {
         }
       }
 
-      repository Venues for Venue { }
-      repository Slots for Slot { }
 
       // A datetime INSIDE a value object — collection and single.  Python's
       // value-object wire model is shared by request and response, so it
@@ -65,12 +63,11 @@ system DatetimeWire {
         label: string
         until: datetime?
       }
-      aggregate Roster with crudish {
+      aggregate Roster has crud {
         name: string
         windows: Window[]
         main: Window?
       }
-      repository Rosters for Roster { }
 
       projection SlotBoard {
         slotId: Slot id
@@ -93,7 +90,7 @@ system DatetimeWire {
     }
   }
 
-  api BookingApi with scaffoldApi(of: Scheduling)
+  api BookingApi has routes(of: Scheduling)
 
   storage primary { type: postgres }
   resource bookingState { for: Booking, kind: state, use: primary }

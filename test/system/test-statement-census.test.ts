@@ -49,9 +49,9 @@ function source(backend: Backend, tier: Tier, stmts: readonly number[]): string 
   const at = (t: Tier): string => (tier === t ? tests(stmts, "        ") : "");
   return `
 system S {
-  api TA with scaffoldApi(of: P)
+  api TA has routes(of: P)
   subdomain P {
-    context T with scaffoldHandlers {
+    context T has handlers {
       event Pinged { n: int }
       valueObject Qty {
         n: int
@@ -62,11 +62,10 @@ ${at("value-object")}
         operation twice(n: int): int { return n * 2 }
 ${at("domain-service")}
       }
-      aggregate Task with crudish {
+      aggregate Task has crud {
         title: string
 ${at("aggregate")}
       }
-      repository Tasks for Task { }
 ${at("context")}
     }
   }

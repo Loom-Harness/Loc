@@ -440,15 +440,14 @@ describe("pack-render reachability — static", () => {
  *  observed the fall-through it exists to bound. */
 const FORM_HEAVY = (framework: string, design: string) => `
 system Shop {
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has handlers {
       enum Status { draft, placed }
       valueObject Address { street: string  city: string }
       valueObject LineItem { sku: string  qty: int }
       aggregate Customer { name: string  derived display: string = name }
-      repository Customers for Customer { }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         reference: string
         qty: int
         rate: decimal
@@ -461,7 +460,6 @@ system Shop {
         items: LineItem[]
         doc: File
       }
-      repository Orders for Order { }
       workflow PlaceOrder {
         ref: string
         create(
@@ -482,7 +480,7 @@ system Shop {
   storage blobs { type: localDisk }
   resource ordState { for: Ordering, kind: state, use: db }
   resource ordFiles { for: Ordering, kind: objectStore, use: blobs }
-  ui WebApp with scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales]) {
     framework: ${framework}
     api Shop: ShopApi
     page Board {

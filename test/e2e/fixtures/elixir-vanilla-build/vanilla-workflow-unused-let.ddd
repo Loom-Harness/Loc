@@ -20,12 +20,11 @@
 // variable (a hard `** (CompileError)`, not a warning).
 system Catalog {
   subdomain Core {
-    context Shop with scaffoldHandlers {
+    context Shop has handlers {
       event Resolved { label: string }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customerId: string
       }
-      repository Orders for Order
       criterion Locate(ref: string) of Order = this.customerId == ref
       retrieval ByCustomer(ref: string) of Order {
         where this.customerId == ref
@@ -33,14 +32,14 @@ system Catalog {
 
       workflow resolveUnused {
         create(ref: string) {
-          let outcome = Orders.find(Locate(ref))
+          let outcome = Order.find(Locate(ref))
           let label = outcome != null ? outcome.customerId : "missing"
         }
       }
 
       workflow resolveUsed {
         create(ref: string) {
-          let outcome = Orders.find(Locate(ref))
+          let outcome = Order.find(Locate(ref))
           let label = outcome != null ? outcome.customerId : "missing"
           emit Resolved { label: label }
         }
@@ -50,7 +49,7 @@ system Catalog {
       // bind (the create below is) — so it lowers to `{:ok, _probe} <- …`.
       workflow discardUnreadReads {
         create(ref: string, id: Order id) {
-          let probe = Orders.get(id)
+          let probe = Order.get(id)
           let placed = Order.create(customerId: ref)
           emit Resolved { label: ref }
         }
@@ -60,7 +59,7 @@ system Catalog {
       // bind — `extra` is created for its side effect and never read.
       workflow discardUnreadRetrieval {
         create(ref: string) {
-          let rows = Orders.all(ByCustomer(ref))
+          let rows = Order.all(ByCustomer(ref))
           let extra = Order.create(customerId: ref)
           let kept = Order.create(customerId: ref)
         }
@@ -71,20 +70,20 @@ system Catalog {
       // workflow returns (and reference an undefined variable).
       workflow keepsResultBind {
         create(id: Order id) {
-          let only = Orders.get(id)
+          let only = Order.get(id)
         }
       }
 
       // Explicit handler: `label`'s only reader is the `return`, which is not a
       // statement.  It must stay bare.
       queryHandler DescribeOrder(ref: string): string {
-        let found = Orders.find(Locate(ref))
+        let found = Order.find(Locate(ref))
         let label = found != null ? found.customerId : "missing"
         return label
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Core) {
+  api CatalogApi has routes(of: Core) {
     route GET "/orders/describe" -> Shop.DescribeOrder
   }
   storage pg { type: postgres }

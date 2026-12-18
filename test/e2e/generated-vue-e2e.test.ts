@@ -15,9 +15,8 @@ import { installPlaywrightChromium } from "./support/playwright-install.js";
 //
 // The `generated-vue-build` gate compiles the Vue project (vue-tsc +
 // vite build) but never RUNS it — so a runtime-only regression (a broken
-// root mount, a nav link that resolves wrong, a named layout that
-// compiles but renders empty, a router restructured into nested routes
-// that don't match) would slip through.  This boots the built bundle with
+// root mount, a nav link that resolves wrong, a router whose
+// routes don't match) would slip through.  This boots the built bundle with
 // `vite preview` and runs the SPA's own emitted Playwright smoke spec
 // (`e2e/smoke.spec.ts`) against it — every param-less page navigates and
 // loads.  Pure client-side: the smoke checks routing + the SPA shell, no

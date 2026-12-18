@@ -1,15 +1,15 @@
 
 system Storefront {
+  roles { admin }
   user { id: string  role: string }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has handlers {
       aggregate Product {
         name: string
         active: bool
-        operation activate() { requires currentUser.role == "admin" active := true }
+        operation activate() { requires currentUser.role == admin active := true }
       }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }

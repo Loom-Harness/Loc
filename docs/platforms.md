@@ -67,7 +67,7 @@ deployable renders whichever static-bundle framework its ui names
 (D-WEB-PLATFORM).
 
 ```ddd
-ui Shop with scaffold(subdomains: [Sales]) {
+ui Shop has scaffold(subdomains: [Sales]) {
   framework: vue
 }
 deployable shop { platform: web, targets: api, ui: Shop, design: vuetify }

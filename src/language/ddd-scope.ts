@@ -18,8 +18,10 @@ import { apiCoveredSubdomain } from "./api-subdomain.js";
 import { builtinDocumentOf, builtinsFor } from "./builtin-libraries.js";
 import {
   type Aggregate,
+  type Api,
   type EntityPart,
   isAggregate,
+  isApi,
   isArea,
   isBoundedContext,
   isChannel,
@@ -243,7 +245,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
       if (!system) return super.getScope(context); // context-local fallback outside a system
       return this.createScopeForNodes(AstUtils.streamAllContents(system).filter(isEventDecl));
     }
-    // `menu { link Orders.List }` — a page link resolves within the enclosing
+    // `menu { link Orders.List }` (the refused legacy block) — a page link resolves within the enclosing
     // ui, by BOTH the page's bare name (`Home`, a unique top-level page) AND its
     // area-qualified dotted name (`Orders.List`, `Sales.Orders.List`).  The
     // qualifier is needed because the scaffold names every aggregate's pages by
@@ -587,20 +589,28 @@ function workflowCreateResultOwner(namedType: AstNode | undefined): AstNode | un
 }
 
 /** Every payload/error decl reachable through a UI's `api X: Y` handles — each
- *  `UiApiParam` resolves to its `Api`, whose `scaffoldApi(of: <Subdomain>)` subdomain contains
+ *  `UiApiParam` resolves to its `Api`, whose `routes(of: <Subdomain>)` subdomain contains
  *  the bounded contexts whose context-local `error`/`payload` types a `match
  *  await` arm in this UI may name.  Used to widen the union-variant arm scope
  *  without exporting context payloads globally (they must not leak across
  *  contexts — see `collectExportedSymbols`). */
 function uiBoundContextPayloads(ui: Ui): PayloadDecl[] {
   const out: PayloadDecl[] = [];
+  const apis: Api[] = [];
   for (const m of ui.members) {
     if (m.$type !== "UiApiParam") continue;
     const api = (m as UiApiParam).apiRef?.ref;
-    const subdomain = api ? apiCoveredSubdomain(api) : undefined;
+    if (api) apis.push(api);
+  }
+  // A page that names an api directly (`SalesApi.shipOrder`, `onResult: r => match r { … }`)
+  // reaches every api of its system.
+  const system = AstUtils.getContainerOfType(ui, isSystem);
+  for (const m of system?.members ?? []) if (isApi(m) && !apis.includes(m)) apis.push(m);
+  for (const api of apis) {
+    const subdomain = apiCoveredSubdomain(api);
     if (!subdomain) continue;
     for (const node of AstUtils.streamAllContents(subdomain)) {
-      if (isPayloadDecl(node)) out.push(node);
+      if (isPayloadDecl(node) && !out.includes(node)) out.push(node);
     }
   }
   return out;

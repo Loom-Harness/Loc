@@ -44,7 +44,6 @@ const NODE = (decl: string, field: string) => `system M {
   subdomain S { context C {
     ${decl}
     aggregate Appt { label: string  skill: ${field}  note: string?  derived display: string = label }
-    repository Appts for Appt { }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
   deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
@@ -94,7 +93,6 @@ describe("an enum's value set reaches the schema", () => {
       subdomain S { context C {
         ${ENUM3}
         aggregate Appt { label: string  skill: Skill?  derived display: string = label }
-        repository Appts for Appt { }
       } }
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }
       deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
@@ -114,7 +112,6 @@ describe("an enum's value set reaches the schema", () => {
         enum Country { nl, be }
         valueObject Address { line1: string  country: Country }
         aggregate Appt { label: string  shipTo: Address  derived display: string = label }
-        repository Appts for Appt { }
       } }
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }
       deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none
@@ -321,7 +318,6 @@ describe("loom.migration-enum-narrowed on an unchecked column", () => {
   subdomain S { context C {
     ${decl}
     aggregate Appt { label: string  tags: Skill[] }
-    repository Appts for Appt { }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
   deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
@@ -336,7 +332,6 @@ describe("loom.migration-enum-narrowed on an unchecked column", () => {
       last: Skill
       on(e: Booked) { appt := e.appt  last := e.skill }
     }
-    repository Appts for Appt { }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
   deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }

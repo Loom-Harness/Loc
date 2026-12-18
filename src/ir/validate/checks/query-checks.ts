@@ -147,7 +147,7 @@ export function validateQueryableWheres(ctx: BoundedContextIR, diags: LoomDiagno
   // the backend threads the request principal in (row-level
   // soft-delete / tenancy filters are the motivating case).  Unlike a find,
   // a capability filter also admits a column-free principal term
-  // (`currentUser.role == "agent"`, see `principalTerm`): it is the only
+  // (`currentUser.role == agent`, see `principalTerm`): it is the only
   // place a per-role row split can be written, and it covers the
   // synthesised by-id read that no `requires` can reach.
   // The `tenantOwned` slot is compiler-built: the floor, or the composite of

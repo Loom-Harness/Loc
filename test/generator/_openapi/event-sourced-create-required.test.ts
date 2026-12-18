@@ -21,7 +21,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const source = (platform: string) => `
 system L {
   subdomain S {
-    context Ledger with scaffoldHandlers {
+    context Ledger has handlers {
       aggregate Account persistedAs: eventLog {
         owner: string
         balance: int
@@ -34,10 +34,9 @@ system L {
         }
       }
       event AccountOpened { accountRef: Account id, owner: string }
-      repository Accounts for Account { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   storage db { type: postgres }
   resource log { for: Ledger, kind: eventLog, use: db }
   deployable api { platform: ${platformSource(platform)} contexts: [Ledger] dataSources: [log] serves: A port: 3000 }

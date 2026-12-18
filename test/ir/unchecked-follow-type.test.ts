@@ -7,13 +7,12 @@ import { parseString } from "../_helpers/index.js";
 const src = (mod: string) => `
 system S {
   subdomain D {
-    context Catalog { aggregate Product { name: string } repository Products for Product { } }
+    context Catalog { aggregate Product { name: string } }
     context Ordering {
       aggregate Order {
         product: Catalog.Product id${mod}
         derived label: string = product.name
       }
-      repository Orders for Order { }
     }
   }
 }`;
