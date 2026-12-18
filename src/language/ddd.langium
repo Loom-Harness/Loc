@@ -418,6 +418,9 @@ Deployable:
             // channel's broker transport (producer and/or consumer side —
             // derived from hosted contexts, not declared).
           | ('channels' ':' '[' channelRefs+=[ChannelSource:LooseName] (',' channelRefs+=[ChannelSource:LooseName])* ','? ']' ','?)
+            // The origins a route's redirect may point at beyond the
+            // deployable's own, which is always allowed: `"https://host[:port]"`.
+          | ('origins' ':' '[' (origins+=STRING (',' origins+=STRING)* ','?)? ']' ','?)
             // The web deployables a `gateway` serves behind one front door, each
             // under its base path.
           | ('gathers' ':' '[' gathers+=GatheredPart (',' gathers+=GatheredPart)* ','? ']' ','?)
@@ -752,13 +755,34 @@ ApiStatus:
 Route:
     'route' method=HttpMethod path=STRING
     ( '->' target=HandlerRef
-    | 'send' sends=RecordRef ('{' (binds+=RouteBind (','? binds+=RouteBind)* ','?)? '}')? );
+    | 'send' sends=RecordRef ('{' (binds+=RouteBind (','? binds+=RouteBind)* ','?)? '}')?
+        ('reply' '{' (replies+=ReplyBind (','? replies+=ReplyBind)* ','?)? '}')? );
 
 RecordRef:
     context=[BoundedContext:ID] '.' record=ID;
 
+// A request source: `raw body`, or a named one — `header "…"`, `query "…"`,
+// `path "…"` (a placeholder of the route path), `form "…"` (a field of a
+// urlencoded or multipart body) or `part "…"` (a part of a multipart body).
+// The name is the wire name, which may differ from the field's.
 RouteBind:
-    field=PropertyName ':' (rawBody?='raw' 'body' | 'header' header=STRING);
+    field=PropertyName ':' (rawBody?='raw' 'body' | source=RouteBindSource wire=STRING);
+
+RouteBindSource returns string:
+    'header' | 'query' | 'path' | 'form' | 'part';
+
+// The words the route binding and reply blocks add: still an enum value, an
+// operation or a named create, where a domain often uses them.
+RouteWord returns string:
+    'path' | 'form' | 'part' | 'reply' | 'attachment' | 'origins';
+
+// The wire form of a route's answer, mirroring the request block: a field of
+// the handler's result record is the whole body (`raw body "<media type>"`),
+// a response header (`header "…"`), or the attachment's file name
+// (`attachment`).  The fields it does not bind ride a JSON body, unless a
+// field is the raw body.
+ReplyBind:
+    field=PropertyName ':' (rawBody?='raw' 'body' mediaType=STRING | 'header' header=STRING | attachment?='attachment');
 
 HttpMethod returns string:
     'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -1212,7 +1236,7 @@ EnumDecl:
 // and Dart), so they stay admissible as value names; so is `published`, the
 // declaration prefix, which is a common status value.
 EnumValue:
-    name=(ID | 'step' | 'undo' | 'final' | 'published' | 'bytes' | 'unchecked' | 'using' | 'is' | 'has');
+    name=(ID | 'step' | 'undo' | 'final' | 'published' | 'bytes' | 'unchecked' | 'using' | 'is' | 'has' | RouteWord);
 
 ValueObject:
     (published?='published')? (legacySpelling?='valueobject' | 'valueObject') name=ID '{'
@@ -1856,7 +1880,7 @@ WorkflowMember:
 // event-triggered starter has no caller to answer, so it may not declare one
 // (`loom.workflow-return-no-caller`).
 WorkflowCreateDecl:
-    CallableLeadModifiers 'create' (name=ID)?
+    CallableLeadModifiers 'create' (name=(ID | RouteWord))?
         '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? CallableSigModifiers
         ('by' correlation=CorrelationExpr)?
@@ -2343,7 +2367,7 @@ FunctionDecl:
 // `{ allowed }`.  Distinct from `requires` (auth, 403) and `precondition`
 // (argument validation inside the body, 400).
 Operation:
-    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final' | 'bytes' | 'unchecked' | 'using' | 'is' | 'has') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final' | 'bytes' | 'unchecked' | 'using' | 'is' | 'has' | RouteWord) '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         body+=Statement*
     '}';
@@ -2358,7 +2382,7 @@ Operation:
 // creator.  Lowers to an `OperationIR` with `kind: "create"`; never
 // joins `agg.operations` (which stays mutate-only).
 Create:
-    CallableLeadModifiers 'create' (name=ID)? '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'create' (name=(ID | RouteWord))? '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         CallableSigModifiers CallableGates ('{'
         body+=Statement*
     '}')?;
@@ -2447,7 +2471,7 @@ CommonSoftKeywords returns string:
 // repository `all(…)` sort slot on `PostfixSuffix`, never an ordinary named
 // argument whose value is a list (`[code]` would parse both ways).
 SoftKeywordsExceptSort returns string:
-      'abstract' | 'action' | 'against' | 'aggregates' | 'allow' | 'angular' | 'app' | 'apps' | 'at'
+      'abstract' | 'action' | 'against' | 'aggregates' | 'allow' | 'angular' | 'app' | 'apps' | 'at' | 'attachment'
       | 'api' | 'area' | 'asc' | 'audience' | 'audited' | 'auth' | 'bind'
       | 'body' | 'bytes' | 'broadcast' | 'by' | 'cache' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel'
       | 'channels' | 'channelSource' | 'check' | 'claims' | 'clientId' | 'clientSecret'
@@ -2457,17 +2481,17 @@ SoftKeywordsExceptSort returns string:
       | 'design' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir'
       | 'embedded' | 'enforcement' | 'entitles' | 'env' | 'ephemeral' | 'error' | 'event'
       | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
-      | 'flutter' | 'footer' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus'
+      | 'flutter' | 'footer' | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus'
       | 'i18n' | 'immutable' | 'implements' | 'implies' | 'index' | 'inheritanceUsing' | 'instance'
       | 'internal' | 'is' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyed'
       | 'keyPrefix' | 'kind' | 'label' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
       | 'mailer' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
       | 'modules' | 'money' | 'node' | 'none' | 'objectStore' | 'observe' | 'of' | 'ogImage' | 'oidc'
-      | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent'
-      | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'phoenixLiveView' | 'platform' | 'plural' | 'policy'
+      | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'origins' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent'
+      | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'phoenixLiveView' | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'queue' | 'raw' | 'react' | 'readCommitted'
-      | 'readonly' | 'readUncommitted' | 'relational' | 'repeatableRead' | 'replica'
+      | 'readonly' | 'readUncommitted' | 'relational' | 'repeatableRead' | 'replica' | 'reply'
       | 'required' | 'requirement' | 'resource' | 'response' | 'retain' | 'retention'
       | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select'
       | 'send' | 'sensitive' | 'sensitivity' | 'serializable' | 'serves' | 'service' | 'sessions' | 'share'

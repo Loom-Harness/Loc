@@ -211,6 +211,10 @@ export interface DeployableIR extends Sourced {
    *  declares no `tenant:` (the plan fact `tenantSourceOf` then falls back to
    *  the system's tenancy claim). */
   tenant?: TenantSourceIR;
+  /** The origins (`https://host[:port]`) a route's redirect may point at
+   *  beyond the deployable's own, which is always allowed.  Empty: own origin
+   *  only. */
+  origins: string[];
   /** HTTP port the deployable's web server listens on. */
   port: number;
   /** Backend deployable this frontend talks to.  Set only on a frontend;

@@ -246,6 +246,7 @@ import {
   apisServedBy,
   RAW_BODY_TOO_LARGE,
   RAW_BODY_TOO_LARGE_CODE,
+  REDIRECT_NOT_ALLOWED_CODE,
   routeTakesRawBody,
 } from "../../../ir/util/routed-handler.js";
 import { hasValueObjectInvariants } from "../../../ir/util/value-object-invariants.js";
@@ -592,6 +593,8 @@ export function problemDetailsTs(
   routeTypes: readonly (readonly [string, string])[] = [],
   /** A served `send` route binds a field to the raw body (`readRawBody`). */
   rawBody = false,
+  /** A served route has a `reply { … }` block (`replyWith`). */
+  reply = false,
 ): string {
   // The codes whose body carries `params.type` (`wireParams`).
   const typedCodes = WIRE_REJECTION_CLASSES.filter((cls) => wireParams(cls).includes("type")).map(
@@ -986,8 +989,74 @@ export const emptyBodyAsEmptyObject: MiddlewareHandler = async (c, next) => {
   }
   await next();
 };
-${rawBody ? RAW_BODY_TS : ""}`;
+${rawBody ? RAW_BODY_TS : ""}${reply ? REPLY_TS : ""}`;
 }
+
+/** The answer of a route with a \`reply { … }\` block: the result record laid on
+ *  the response by its reply plan (\`routeReplyPlan\`).  A header-bound field
+ *  absent from the record sends no header.  The attachment's file name is
+ *  quoted with the characters a quoted string cannot carry replaced, and also
+ *  sent percent-encoded (RFC 6266). */
+const REPLY_TS = `
+/** A same-origin path, or an absolute URL on the request's origin or a
+ *  declared one.  A scheme-relative \`//host\` is another origin. */
+function redirectAllowed(c: Context, target: string, origins: string[]): boolean {
+  if (target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\\\")) return true;
+  let url: URL;
+  try {
+    url = new URL(target);
+  } catch {
+    return false;
+  }
+  return url.origin === new URL(c.req.url).origin || origins.includes(url.origin);
+}
+
+export function replyWith(
+  c: Context,
+  value: Record<string, unknown>,
+  status: number,
+  spec: {
+    raw?: { field: string; mediaType: string; bytes: boolean };
+    headers: [field: string, header: string][];
+    attachment?: string;
+    /** A redirect: the origins its Location may name beyond the request's own. */
+    redirect?: { origins: string[] };
+  },
+): Response {
+  const headers: Record<string, string> = {};
+  const rest: Record<string, unknown> = { ...value };
+  for (const [field, header] of spec.headers) {
+    const v = value[field];
+    if (v != null) headers[header] = String(v);
+    delete rest[field];
+  }
+  if (spec.attachment) {
+    const name = String(value[spec.attachment] ?? "");
+    headers["content-disposition"] = \`attachment; filename="\${name.replace(/["\\\\\\r\\n]/g, "_")}"; filename*=UTF-8''\${encodeURIComponent(name)}\`;
+    delete rest[spec.attachment];
+  }
+  if (spec.redirect) {
+    // A Location outside the allowed origins is an open redirect: refused.
+    if (!redirectAllowed(c, headers["location"] ?? "", spec.redirect.origins)) {
+      c.get("log")?.error({ event: "redirect_not_allowed", status: ${wireStatus("internal")} });
+      return c.body(
+        JSON.stringify({ type: "about:blank", title: ${JSON.stringify(wireTitle("internal"))}, status: ${wireStatus("internal")}, detail: ${JSON.stringify(wireFixedDetail("internal"))}, instance: c.req.path, code: ${JSON.stringify(REDIRECT_NOT_ALLOWED_CODE)} }),
+        ${wireStatus("internal")},
+        { "content-type": "application/problem+json" },
+      );
+    }
+    return c.body(null, status as never, headers);
+  }
+  if (spec.raw) {
+    const body = value[spec.raw.field];
+    headers["content-type"] = spec.raw.bytes ? spec.raw.mediaType : \`\${spec.raw.mediaType}; charset=utf-8\`;
+    const bytes =
+      body instanceof Uint8Array ? body : spec.raw.bytes ? Uint8Array.from(Buffer.from(String(body ?? ""), "base64")) : String(body ?? "");
+    return c.body(bytes as never, status as never, headers);
+  }
+  return c.json(rest, status as never, headers);
+}
+`;
 
 /** The raw-body reader of a route whose binding block binds the body to a
  *  `bytes(max: N)` field.  It reads at most `max` bytes and stops there with
@@ -1028,6 +1097,22 @@ export async function readRawBody(c: Context, max: number): Promise<Uint8Array> 
   }
   return body;
 }
+
+/** A multipart part's bytes, read up to \`max\`; a larger file answers
+ *  ${RAW_BODY_TOO_LARGE}.  A text part is its UTF-8 bytes. */
+export async function readPart(part: unknown, max: number): Promise<Uint8Array> {
+  // A file part arrives as a file object (\`size\`, \`arrayBuffer()\`).
+  const file = part as { size?: number; arrayBuffer?: () => Promise<ArrayBuffer> };
+  const bytes =
+    typeof file.arrayBuffer === "function"
+      ? (file.size ?? 0) > max
+        ? undefined
+        : new Uint8Array(await file.arrayBuffer())
+      : new TextEncoder().encode(String(part));
+  if (bytes === undefined || bytes.byteLength > max)
+    throw new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The part is larger than \${max} bytes.\` });
+  return bytes;
+}
 `;
 
 /** Provenance lineage types — emitted only when the model declares at
@@ -1049,7 +1134,15 @@ export interface ProvLineage {
 }
 `;
 
-/** Does a route this deployable serves bind a field to the raw body? */
+/** Does a route this deployable serves have a `reply { … }` block? */
+function servesReply(system: { deployable: DeployableIR; sys: SystemIR }): boolean {
+  return apisServedBy(system.deployable, system.sys.apis).some((api) =>
+    api.routes.some((r) => r.binding.kind === "send" && r.binding.reply.length > 0),
+  );
+}
+
+/** Does a route this deployable serves read bytes off the body (a raw body or
+ *  a multipart part)? */
 function servesRawBody(system: { deployable: DeployableIR; sys: SystemIR }): boolean {
   return apisServedBy(system.deployable, system.sys.apis).some((api) =>
     api.routes.some(routeTakesRawBody),
@@ -1285,6 +1378,7 @@ export function generateTypeScriptForContexts(
       emitDomainFloorCodes,
       aggregateRouteTypes(contexts),
       servesRawBody(system),
+      servesReply(system),
     ),
   );
   if (emitProvenance) out.set(NODE_FILES.provenance, PROVENANCE_TS);

@@ -1634,6 +1634,21 @@ system S {
   resource st { for: Vault, kind: state, use: pg }
   deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required }
 }`,
+  // A deployable origin with a path.
+  "loom.deployable-origin": `
+system S {
+  subdomain M { context C {
+    aggregate P { name: string }
+    query Q { a: string }
+    queryHandler OnQ(q: Q): string { return q.a }
+  } }
+  api A {
+    route GET "/q" send C.Q
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A origins: ["https://x.example/path"] port: 8080 }
+}`,
   "loom.deployable-shares-context": `
 system P {
   subdomain D {
@@ -4538,6 +4553,21 @@ system S {
     "    } }\n" +
     "}",
 
+  // A reply block on a route whose handler returns no declared record.
+  "loom.route-reply": `
+system S {
+  subdomain M { context C {
+    aggregate P { name: string }
+    query Q { a: string }
+    queryHandler OnQ(q: Q): string { return q.a }
+  } }
+  api A {
+    route GET "/q" send C.Q reply { a: raw body "text/plain" }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
+}`,
   // A binding block names a field the record does not declare.
   "loom.route-send-binding": `
 system S {

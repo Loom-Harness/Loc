@@ -142,6 +142,10 @@ export type PostFreezeConstruct =
    *  "X-Signature" }`): the route reads the bound fields off the raw body and
    *  the headers (`routedParamSource`, `src/ir/util/routed-handler.ts`). */
   | "binding:send@route"
+  /** A route's `reply { … }` block (`{ content: raw body "text/csv", name:
+   *  attachment }`): the route writes result-record fields to the raw body, the
+   *  response headers and the attachment's file name. */
+  | "reply:route@api"
   /** A `bytes(max: N)` field on a request record: the request door reads it
    *  as a raw body or a base64 JSON string and refuses one over its maximum. */
   | "type:bytes@record"
@@ -211,6 +215,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "read:queryProjection@queryHandler",
   "effect:signOut@action",
   "binding:send@route",
+  "reply:route@api",
   "type:bytes@record",
   "ref:unchecked@aggregate",
   "send:workflowStart@workflow",

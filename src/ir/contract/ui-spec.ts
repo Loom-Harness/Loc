@@ -167,6 +167,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
           name: keep,
           location: keep,
           type: typeRule,
+          wire: keep,
         }),
       ),
       errorStatuses: keep,

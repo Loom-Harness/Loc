@@ -703,6 +703,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           }
         ]
@@ -846,7 +847,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -4489,7 +4491,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -4608,6 +4611,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -4630,6 +4634,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -4774,7 +4779,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -4893,6 +4899,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -4915,6 +4922,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -5059,7 +5067,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -5178,6 +5187,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -5200,6 +5210,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -5344,7 +5355,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -5463,6 +5475,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -5485,6 +5498,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -5629,7 +5643,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -5748,6 +5763,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -5770,6 +5786,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -5888,6 +5905,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -6005,6 +6023,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -6122,6 +6141,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -6239,6 +6259,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -6356,6 +6377,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -6473,6 +6495,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -6590,6 +6613,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
