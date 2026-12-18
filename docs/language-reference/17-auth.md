@@ -684,6 +684,8 @@ if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(I
 ```
 ::: end
 
+`shareable(partners: P)` limits org grantees to partners of the sharer's org, where `P` is the aggregate the tenancy block's `partnership using` entry binds ([partnership](#partnership-between-orgs--partnership-using)). The share's `create` adds `requires granteeKind != ShareGranteeKind.Org || exists P as l where l.other == org` (403). `XGranteeIsMe`'s org arm adds `exists P as l where l.other == s.tenantId`, so an org share counts only while the reader's org holds a partner row naming the sharer's org. After an unlink the row closes and the share row stays; a re-link opens it again. A row's `tenantId` compares with a `<Registry> id` as text, as `organizationContext.org` does.
+
 | Situation | Diagnostic |
 | --- | --- |
 | `shareable` in a system with no `tenancy by … of <Registry>` | `loom.shareable-no-tenancy` |
@@ -694,6 +696,7 @@ if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(I
 | `shareable` on an event-sourced or `shape: document` aggregate (its share rules quantify with `exists`) | `loom.exists-unsupported` |
 | `shareable` on an aggregate in an inheritance hierarchy | `loom.policy-scope-inheritance-unsupported` |
 | `is shareable`, or `has shareable` on a context | `loom.unknown-capability` / `loom.macro-target-mismatch` |
+| `shareable(partners: P)` where no `partnership using P` binds `P` | `loom.share-partners-not-partnership` |
 
 ### Membership — `tenantMembership`
 
