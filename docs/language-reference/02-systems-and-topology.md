@@ -854,9 +854,9 @@ return { ...row, tenantId: currentUser.operatingOrg };
 
 ### The access reason and the access record
 
-A switch to an org other than the caller's home org needs an `x-access-reason` header (400 without one) and writes an `accessRecord` row, per actor, reason and UTC day, in the operating org. A system whose registry has a `crossTenant` rung or `crossTenant` read row rule declares that aggregate (`loom.access-record-required`); it is `tenantOwned` (`loom.access-record-not-tenant-owned`) and lives in the registry's context (`loom.access-record-wrong-context`). The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
+A switch to an org other than the caller's home org needs an `x-access-reason` header (400 without one) and writes an `accessRecord` row, per actor, reason and UTC day, in the operating org. A system whose registry has a read rung (`allow on <Registry> when …`) declares that aggregate (`loom.access-record-required`); it is `tenantOwned` (`loom.access-record-not-tenant-owned`) and lives in the registry's context (`loom.access-record-wrong-context`). The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
 
 ```ddd
 aggregate AccessRecord is tenantOwned, accessRecord { }
-policy { allow crossTenant on Org when currentUser.role == support }
+policy { allow on Org when currentUser.role == support }
 ```

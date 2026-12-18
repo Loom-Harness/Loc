@@ -672,8 +672,8 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ...(x.origin ? { origin: x.origin } : {}),
       })),
   },
-  "policy:crossTenantRung@context": {
-    label: "a `crossTenant` rung (`allow crossTenant on X when …`)",
+  "policy:registryRung@context": {
+    label: "the registry rung (`allow on <Registry> when …`)",
     backend: (ctx) =>
       [...(ctx.policyReadLevels ?? []), ...(ctx.policyWriteLevels ?? [])]
         .filter((l) => l.level === "crossTenant")

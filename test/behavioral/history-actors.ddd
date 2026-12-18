@@ -69,7 +69,7 @@ system HistoryActors {
 
       policy {
         write Org requires currentUser.tenantId == "root"
-        allow crossTenant on Org when currentUser.staff == true
+        allow on Org when currentUser.staff == true
         read AccessRecord requires currentUser.role == admin
       }
     }

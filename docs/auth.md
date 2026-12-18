@@ -1097,17 +1097,17 @@ write = the same, over the write rules
   (`requires exists X for write as x where x.id == …`), or it is
   `loom.share-create-ungated`. Otherwise a read grantee could write itself a
   write share.
-- **Cross-tenant rules** — `allow crossTenant [read|write] on X as x where …` —
-  reach rows outside the floor, still through the caller's reach. Every
-  alternative ties the row to the caller's tenancy data: a column compared with
-  the tenancy claim or `organizationContext.org`, or a share record. A role or a
-  user id alone never decides cross-tenant reach
-  (`loom.policy-cross-tenant-unanchored`).
-- **The cross-tenant rung** — `allow crossTenant on X when <cond>` — shows the
-  callers `<cond>` admits every tenant's rows of `X` (a `tenantOwned`
-  aggregate, the tenant registry, or a tenant-scoped folded projection). The
-  `when` is required (`loom.cross-tenant-rung-ungated`); the rung only
-  widens and opens reads only. See [`tenancy.md`](tenancy.md#the-policy--block--levels-row-rules-and-deny).
+- **The registry rung** — `allow [write] on <Registry> when <cond>` — lets the
+  callers `<cond>` admits read (with `write`, change) every org's registry row,
+  and so switch into any org. It is valid on the `is tenantRegistry` aggregate
+  only (`loom.policy-rung-not-registry`); the `when` is required
+  (`loom.cross-tenant-rung-ungated`), and the rung only widens. A share record
+  and the rung are the only ways a rule widens access across orgs: a row rule
+  that opens another org's rows by a field of the row is
+  `loom.policy-cross-tenant-unanchored`, and the word `crossTenant` after
+  `allow` is `loom.removed-cross-tenant`. A handler that must read every org's
+  rows says so in code, `X.all(C) ignoring tenantOwned`, behind a permission.
+  See [`tenancy.md`](tenancy.md#the-policy--block--levels-row-rules-and-deny).
 
 A named policy function called inside a `where` (on the row, or on an `X id` it
 dereferences with `exists`) is inlined into the query predicate:

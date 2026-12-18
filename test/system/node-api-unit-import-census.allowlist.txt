@@ -249,13 +249,6 @@ cross-database-send.ddd shop/shop-api/order.routes.ts repository sales/order.rep
 cross-database-send.ddd shop/shop-api/routes.ts host-schema host/schema
 cross-database-send.ddd shop/shop-api/routes.ts repository billing/bill.repository
 cross-database-send.ddd shop/shop-api/routes.ts repository sales/order.repository
-cross-tenant-rung.ddd d/sales-api/account.routes.ts repository sales/account.repository
-cross-tenant-rung.ddd d/sales-api/customer.routes.ts repository sales/customer.repository
-cross-tenant-rung.ddd d/sales-api/org.routes.ts repository sales/org.repository
-cross-tenant-rung.ddd d/sales-api/routes.ts host-schema host/schema
-cross-tenant-rung.ddd d/sales-api/routes.ts repository sales/account.repository
-cross-tenant-rung.ddd d/sales-api/routes.ts repository sales/customer.repository
-cross-tenant-rung.ddd d/sales-api/routes.ts repository sales/org.repository
 date-calendar.ddd d/terms-api/routes.ts host-schema host/schema
 date-calendar.ddd d/terms-api/routes.ts repository terms/term.repository
 date-calendar.ddd d/terms-api/term.routes.ts repository terms/term.repository
@@ -886,6 +879,13 @@ referenced-delete-scaffolded.ddd d/library-api/rack.routes.ts repository stacks/
 referenced-delete-scaffolded.ddd d/library-api/routes.ts host-schema host/schema
 referenced-delete-scaffolded.ddd d/library-api/routes.ts repository stacks/book.repository
 referenced-delete-scaffolded.ddd d/library-api/routes.ts repository stacks/rack.repository
+registry-rung.ddd d/sales-api/accessRecord.routes.ts repository sales/accessRecord.repository
+registry-rung.ddd d/sales-api/customer.routes.ts repository sales/customer.repository
+registry-rung.ddd d/sales-api/org.routes.ts repository sales/org.repository
+registry-rung.ddd d/sales-api/routes.ts host-schema host/schema
+registry-rung.ddd d/sales-api/routes.ts repository sales/accessRecord.repository
+registry-rung.ddd d/sales-api/routes.ts repository sales/customer.repository
+registry-rung.ddd d/sales-api/routes.ts repository sales/org.repository
 reserved-words.ddd d/sales-api/routes.ts host-schema host/schema
 reserved-words.ddd d/sales-api/routes.ts repository orders/ticket.repository
 reserved-words.ddd d/sales-api/ticket.routes.ts repository orders/ticket.repository

@@ -69,7 +69,7 @@ export const messages = {
     `registry '${p.registry}': resolving an org through another deployable is not supported.  Host the ` +
     `registry's context here, or take the org from the token claim.`,
   "loom.cross-tenant-rung-ungated": (p: { source: unknown }) =>
-    `\`${p.source}\`: a \`crossTenant\` rung shows every tenant's rows to the callers it admits, so it ` +
+    `\`${p.source}\`: the registry rung lets the callers it admits into every org, so it ` +
     `must say which callers: add \`when <condition on currentUser>\`.`,
   "loom.tenantless-tenant-work#create": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and creates a '${p.what}' ` +
@@ -202,7 +202,7 @@ export const messages = {
   // `accessRecord` — src/ir/validate/checks/access-record-checks.ts
   // ----------------------------------------------------------------------
   "loom.access-record-required": (p: { registry: unknown }) =>
-    `the tenancy registry '${p.registry}' has a \`crossTenant\` read rule (a rung or a row rule), so a caller it admits may switch the ` +
+    `the tenancy registry '${p.registry}' has a read rung (\`allow on ${p.registry} when …\`), so a caller it admits may switch the ` +
     `operating org to an org other than its home org, and no aggregate records those switches.  ` +
     `Declare one: \`aggregate AccessRecord is tenantOwned, accessRecord { }\`, with a \`policy { read AccessRecord ` +
     `requires … }\` that names who may read it.`,

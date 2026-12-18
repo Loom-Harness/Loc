@@ -14,7 +14,7 @@ system S {
   subdomain M {
     tenancy using Org
     context C {
-      aggregate Org has crud { name: string  steward: string? }
+      aggregate Org is tenantRegistry has crud { name: string  steward: string? }
       aggregate Doc is tenantOwned has crud { title: string  reader: string }
       ${members}
       policy { ${policy} }
@@ -123,44 +123,33 @@ describe("write shares guard their record's create (row 699)", () => {
   });
 });
 
-describe("crossTenant rules (row 314)", () => {
-  it("admits a column compared with the tenancy claim", async () => {
-    expect(
-      await errors("", "allow crossTenant read on Doc as d where d.reader == currentUser.tenantId"),
-    ).toEqual([]);
-    expect(
-      // A row rule on the registry lets a caller switch into a foreign org, so
-      // the system records the switch (`loom.access-record-required`).
-      await errors(
-        "aggregate AccessRecord is tenantOwned, accessRecord { }",
-        "allow crossTenant on Org as o where o.steward == currentUser.tenantId",
-      ),
-    ).toEqual([]);
+describe("widening is a share record or the registry rung (rows 997, 1004)", () => {
+  it("refuses a field-based row rule, on tenant data and on the registry", async () => {
+    const doc = await errors("", "allow read on Doc as d where d.reader == currentUser.tenantId");
+    expect(doc).toHaveLength(1);
+    expect(doc[0]).toMatch(
+      /^loom.policy-cross-tenant-unanchored .*without an `exists` over a share record/,
+    );
+    const org = await errors(
+      "aggregate AccessRecord is tenantOwned, accessRecord { }",
+      "allow read on Org as o where o.steward == currentUser.tenantId",
+    );
+    expect(org).toHaveLength(1);
+    expect(org[0]).toMatch(/^loom.policy-cross-tenant-unanchored .*the registry rung/);
   });
 
-  it("admits a share record", async () => {
-    expect(
-      await errors(
-        SHARE,
-        `allow crossTenant read on Doc as d where ${SHARED} && s.grantee == currentUser.tenantId`,
-      ),
-    ).toEqual([]);
-  });
-
-  it("refuses a rule the identity provider alone decides", async () => {
+  it("refuses the removed `crossTenant` word on a policy rule", async () => {
     const e = await errors(
-      "",
-      "allow crossTenant read on Doc as d where d.reader == currentUser.role",
+      SHARE,
+      `allow crossTenant read on Doc as d where ${SHARED} && s.grantee == currentUser.tenantId`,
     );
     expect(e).toHaveLength(1);
-    expect(e[0]).toMatch(/^loom.policy-cross-tenant-unanchored .*compares no tenancy data/);
+    expect(e[0]).toMatch(/^loom.removed-cross-tenant .*a share record/);
   });
 
-  it("refuses an alternative with no anchor beside one with", async () => {
-    const e = await errors(
-      "",
-      `allow crossTenant read on Doc as d where d.reader == currentUser.tenantId || d.title == "public"`,
-    );
-    expect(e[0]).toMatch(/compares no tenancy data/);
+  it("refuses a rung on anything but the tenant registry", async () => {
+    const e = await errors("", "allow on Doc when currentUser.role == admin");
+    expect(e).toHaveLength(1);
+    expect(e[0]).toMatch(/^loom.policy-rung-not-registry .*'Doc' is not the `is tenantRegistry`/);
   });
 });

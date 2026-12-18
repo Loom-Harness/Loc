@@ -596,11 +596,11 @@ export async function assertOrgContextGate(
   pg: Postgres,
   bootLog: () => string,
 ): Promise<void> {
-  async function createOrg(name: string, steward?: string): Promise<string> {
+  async function createOrg(name: string): Promise<string> {
     const r = await fetch(`${base}/api/orgs`, {
       method: "POST",
       headers: { "content-type": "application/json" }, // claim-less signup
-      body: JSON.stringify({ name, ...(steward ? { steward } : {}) }),
+      body: JSON.stringify({ name }),
     });
     expect(r.status, await r.clone().text()).toBe(201);
     return ((await r.json()) as { id: string }).id;
@@ -689,15 +689,21 @@ export async function assertOrgContextGate(
   expect(noteRefused.status).toBe(403);
 
   // === (2b) A FOREIGN org the caller can read on the registry is admitted:
-  // the registry row rule (`steward == currentUser.tenantId`) puts S in A's
-  // registry read scope, so A may act in S.  The write is stamped with S, is
-  // read back under the switch and by S itself, and never shows in A's own
-  // org.  Z, which names no steward, stays refused (2).  S is not A's home
-  // org, so the switch needs a reason and leaves an access record: without
-  // one it is 400 with no write. ===
-  const orgS = await createOrg("S", orgA);
-  const intoS = { ...actingAs(orgA, orgS), "x-access-reason": "stewardship" };
-  const unreasoned = await create(actingAs(orgA, orgS), "unreasoned-s");
+  // the registry rung (`allow on Org when currentUser.role == steward`) puts
+  // every org in a steward's registry read scope, so a steward from A may act
+  // in S.  The write is stamped with S, is read back under the switch and by
+  // S itself, and never shows in A's own org.  A caller from A without the
+  // role stays refused (2).  S is not the steward's home org, so the switch
+  // needs a reason and leaves an access record: without one it is 400 with
+  // no write. ===
+  const orgS = await createOrg("S");
+  const stewardId = crypto.randomUUID();
+  const stewardIn = (org: string): Record<string, string> => ({
+    ...principal(orgA, "steward", stewardId),
+    [ORG_CONTEXT_HEADER]: org,
+  });
+  const intoS = { ...stewardIn(orgS), "x-access-reason": "stewardship" };
+  const unreasoned = await create(stewardIn(orgS), "unreasoned-s");
   expect(unreasoned.status, unreasoned.body).toBe(400);
   expect(rowCount("unreasoned-s")).toBe("0");
   const switched = await create(intoS, "switched-s");
@@ -706,7 +712,11 @@ export async function assertOrgContextGate(
   expect(await labels(intoS)).toContain("switched-s");
   expect(await labels(actingAs(orgS))).toContain("switched-s");
   expect(await labels(actingAs(orgA))).not.toContain("switched-s");
-  // The steward relation is one-way: S cannot act in A.
+  // The rung admits the role, not the org: a caller from A without it cannot
+  // act in S, and S cannot act in A.
+  const plain = await create(actingAs(orgA, orgS), "plain-s");
+  expect(plain.status, plain.body).toBe(403);
+  expect(rowCount("plain-s")).toBe("0");
   const reverse = await create(actingAs(orgS, orgA), "reverse-s");
   expect(reverse.status, reverse.body).toBe(403);
   expect(rowCount("reverse-s")).toBe("0");

@@ -16,6 +16,7 @@ import {
   isMenuBlock,
   isPageMenuMeta,
   isPayloadDecl,
+  isPolicyReadRule,
   isRepository,
   isResource,
   isRetrieval,
@@ -114,6 +115,18 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         property: "crossTenant",
         code: "loom.removed-cross-tenant",
       });
+    }
+    // …and from policy rules: cross-org reach is a share record or the
+    // registry rung, both spelled without it.
+    if (isPolicyReadRule(node) && node.crossTenant) {
+      accept(
+        "error",
+        diagMessage("loom.removed-cross-tenant#policy", {
+          target: node.target,
+          verb: node.verb === "write" ? "write " : "",
+        }),
+        { node, property: "crossTenant", code: "loom.removed-cross-tenant" },
+      );
     }
     if (isWorkflow(node) && node.legacyEventSourced) {
       accept("error", diagMessage("loom.removed-event-sourced", {}), {
