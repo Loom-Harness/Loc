@@ -13,13 +13,12 @@ const SRC = `
       name: string
       operation deactivate() { active := false }
     }
-    repository Customers for Customer { }
     criterion InRegion(rgn: string) of Customer = region == rgn
     retrieval ByRegion(rgn: string) of Customer { where InRegion(rgn) sort: [name asc] }
 
     workflow deactivateRegion {
       create(rgn: string) {
-      let matched = Customers.all(ByRegion(rgn), page: { offset: 0, limit: 100 })
+      let matched = Customer.all(ByRegion(rgn), page: { offset: 0, limit: 100 })
       for c in matched {
         c.deactivate()
       }

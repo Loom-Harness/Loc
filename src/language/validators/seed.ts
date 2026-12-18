@@ -17,6 +17,7 @@ import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { CAPABILITIES_TAG } from "../../util/capability-tag.js";
 import { snake, upperFirst } from "../../util/naming.js";
+import { declaredShapeOf } from "../binding-layout.js";
 import type { Aggregate, BoundedContext, Model, Seed } from "../generated/ast.js";
 import {
   isBoundedContext,
@@ -158,7 +159,7 @@ function checkSeed(seed: Seed, accept: ValidationAcceptor): void {
       // so the raise takes the whole application down.  The DOMAIN path is
       // correct for a document aggregate (verified on all five), so this rejects
       // only the `raw` crossing and names the working alternative.
-      if (seed.raw && rowAgg.shape === "document") {
+      if (seed.raw && declaredShapeOf(rowAgg) === "document") {
         accept("error", diagMessage("loom.seed-raw-document-shape", { name: rowAgg.name }), {
           node: row,
           property: "aggregate",

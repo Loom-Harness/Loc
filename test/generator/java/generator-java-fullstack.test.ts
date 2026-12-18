@@ -66,7 +66,7 @@ describe("java generator — embedded-SPA fullstack mount", () => {
 
   it("a standalone java deployable still serves /api routes and emits no SPA files", async () => {
     const standalone = SRC.replace("    ui: Admin\n", "").replace(
-      "  ui Admin with scaffold(subdomains: [D]) { }\n",
+      "  ui Admin has scaffold(subdomains: [D]) { }\n",
       "",
     );
     const files_ = await generateSystemFiles(standalone);

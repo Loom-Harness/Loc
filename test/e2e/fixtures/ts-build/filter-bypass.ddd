@@ -6,23 +6,22 @@
 // check under strict tsc.  `softDeletable` is the built-in prelude capability
 // (adds `isDeleted`/`deletedAt` + a `!this.isDeleted` read filter).
 context Shop {
-  aggregate Order with softDeletable {
+  aggregate Order is softDeletable {
     total: int
   }
 
-  repository Orders for Order
   criterion OrdersRecent of Order = this.total > 0
   criterion OrdersNormal of Order = this.total > 0
 
   queryHandler GetAnyOrder(): Order {
-    if let x = Orders.find(OrdersRecent()) ignoring * {
+    if let x = Order.find(OrdersRecent()) ignoring * {
       return x
     } else {
       notFound "not_found"
     }
   }
   queryHandler GetUndeletedOrder(): Order {
-    if let x = Orders.find(OrdersNormal()) ignoring softDeletable {
+    if let x = Order.find(OrdersNormal()) ignoring softDeletable {
       return x
     } else {
       notFound "not_found"

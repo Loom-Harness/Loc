@@ -9,6 +9,7 @@ import { parseString } from "../../_helpers/parse.js";
 
 const ctx = (body: string) => `
   system Shop {
+    roles { admin root }
     user { id: string  role: string  permissions: string[] }
     subdomain Sales {
       permissions { approve, manage }
@@ -18,7 +19,6 @@ const ctx = (body: string) => `
           amount: money
           status: OrderStatus
         }
-        repository Orders for Order { }
         ${body}
       }
     }
@@ -94,10 +94,11 @@ describe("validator — named policy functions", () => {
 describe("validator — a policy function called from another context", () => {
   const twoContexts = (call: string, localDecl = "") => `
     system Shop {
+      roles { admin root }
       user { id: string  role: string }
       subdomain Sales {
         context Orders {
-          policy IsAdmin(): bool = currentUser.role == "admin"
+          policy IsAdmin(): bool = currentUser.role == admin
           aggregate Order { n: int  operation bump() requires IsAdmin() { n := n + 1 } }
         }
         context Billing {
@@ -143,7 +144,7 @@ describe("validator — a policy function called from another context", () => {
 
   it("is silent when the calling context declares its own policy of that name", async () => {
     const { errors } = await parseString(
-      twoContexts("IsAdmin()", `policy IsAdmin(): bool = currentUser.role == "root"`),
+      twoContexts("IsAdmin()", `policy IsAdmin(): bool = currentUser.role == root`),
     );
     expect(errors).toEqual([]);
   });

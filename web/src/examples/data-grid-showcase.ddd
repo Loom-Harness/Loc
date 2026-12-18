@@ -12,7 +12,7 @@
 // `string[]` state field a sibling reads.
 system GridDemo {
     subdomain Sales {
-        context Orders with scaffoldHandlers {
+        context Orders has handlers {
             enum Tier { Bronze, Silver, Gold }
 
             aggregate Customer {
@@ -22,11 +22,10 @@ system GridDemo {
                 signedUpAt: datetime
             }
 
-            repository Customers for Customer { }
         }
     }
 
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
 

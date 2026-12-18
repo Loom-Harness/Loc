@@ -14,19 +14,18 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SRC = `
   context Sales {
     aggregate Customer { active: bool  region: string  name: string }
-    repository Customers for Customer { }
     criterion CustomersActiveInRegion(r: string) of Customer = ActiveCustomer && InRegion(r)
     criterion ActiveCustomer of Customer = active == true
     criterion InRegion(rgn: string) of Customer = region == rgn
     retrieval ByRegion(rgn: string) of Customer { where InRegion(rgn) sort: [name asc] }
     queryHandler GetActive(): Customer {
-      if let x = Customers.find(ActiveCustomer()) { return x } else { notFound "not_found" }
+      if let x = Customer.find(ActiveCustomer()) { return x } else { notFound "not_found" }
     }
     queryHandler GetInRegion(r: string): Customer {
-      if let x = Customers.find(InRegion(r)) { return x } else { notFound "not_found" }
+      if let x = Customer.find(InRegion(r)) { return x } else { notFound "not_found" }
     }
     queryHandler ListActiveInRegion(r: string): Customer[] {
-      let x = Customers.all(CustomersActiveInRegion(r))
+      let x = Customer.all(CustomersActiveInRegion(r))
       return x
     }
   }

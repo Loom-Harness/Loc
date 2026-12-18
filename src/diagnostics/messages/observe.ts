@@ -19,7 +19,7 @@ export const messages = {
   "loom.observe-body-effect#create": (p: { aggregate: unknown; target: unknown }) =>
     `${p.aggregate}: an \`observe\` body creates a '${p.target}' row only as a statement of its own (\`${p.target}.create(…)\`), which appends the row; it cannot bind or read the row it creates.`,
   "loom.observe-body-effect#append-mutable": (p: { aggregate: unknown; target: unknown }) =>
-    `${p.aggregate}: an \`observe\` body may only append to an append-only aggregate, one that refuses every update and delete (\`with appendOnly\`); '${p.target}' accepts them.`,
+    `${p.aggregate}: an \`observe\` body may only append to an append-only aggregate, one that refuses every update and delete (\`is appendOnly\`); '${p.target}' accepts them.`,
   "loom.observe-body-effect#append-observed": (p: { aggregate: unknown; target: unknown }) =>
     `${p.aggregate}: an \`observe\` body may not append to '${p.target}', which has observers of its own: an appended row runs no observer.`,
   "loom.observe-audited": (p: { aggregate: unknown; action: unknown }) =>

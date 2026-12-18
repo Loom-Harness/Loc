@@ -9,16 +9,15 @@ import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpe
 const FIXTURE = `
 system VA {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       valueObject Cost { amount: decimal currency: string }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         name: string
         charges: Cost[]
       }
-      repository Orders for Order { }
     }
   }
-  api SApi with scaffoldApi(of: S)
+  api SApi has routes(of: S)
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
@@ -133,17 +132,16 @@ describe("value-object collection — migration (relational child table, all bac
 const OPT_FIXTURE = `
 system VB {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       valueObject Cost { amount: decimal currency: string }
-      aggregate Bill with crudish {
+      aggregate Bill has crud {
         name: string
         note: string?
         surcharges: Cost[]?
       }
-      repository Bills for Bill { }
     }
   }
-  api SApi with scaffoldApi(of: S)
+  api SApi has routes(of: S)
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 }

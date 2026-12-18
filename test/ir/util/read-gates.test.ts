@@ -65,7 +65,7 @@ describe("listReadGate — the gate three backends were not reading", () => {
   });
 
   it("returns the AUTHOR's gate when they declared their own `find all()`", () => {
-    // `repository Orders for Order { find all(): Order[] requires currentUser.role == "admin" }`
+    // ` { find all(): Order[] requires currentUser.role == "admin" }`
     // — the shape that was served wide open on java/python/elixir.
     const g = gateExpr("admin-only");
     expect(listReadGate(repo([find("all", g)]))).toBe(g);

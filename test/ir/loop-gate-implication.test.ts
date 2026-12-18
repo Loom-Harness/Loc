@@ -17,13 +17,12 @@ const sys = (members: string) => `
 system S {
   subdomain D { context C {
     enum Status { Open, Resolved, Closed }
-    aggregate Ticket with crudish {
+    aggregate Ticket has crud {
       status: Status immutable
       age: int
       operation close() when status == Resolved { status := Closed }
       operation bump() { age := age + 1 }
     }
-    repository Tickets for Ticket
     criterion Stale() of Ticket = this.age > 30
     criterion StaleResolved() of Ticket = this.age > 30 && this.status == Resolved
     retrieval ResolvedOld() of Ticket { where this.status == Resolved && this.age > 90 }
@@ -46,7 +45,7 @@ async function hits(source: string): Promise<string[]> {
 
 const handler = (read: string, loopBody = "t.close()") => `
     commandHandler Sweep(): int {
-      let ts = Tickets.all(${read})
+      let ts = Ticket.all(${read})
       for t in ts { ${loopBody} }
       return 0
     }`;
@@ -63,7 +62,7 @@ describe("loom.loop-gate-not-implied", () => {
   it("fires in a workflow body over a paged read", async () => {
     const msgs = await hits(
       sys(`workflow W { create(n: int) {
-        let ts = Tickets.all(Stale(), page: { offset: n, limit: 10 })
+        let ts = Ticket.all(Stale(), page: { offset: n, limit: 10 })
         for t in ts { t.close() }
       } }`),
     );

@@ -42,14 +42,13 @@ const UI = `
     }`;
 
 const DOMAIN = `
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         customerId: string
         priority: int
       }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }

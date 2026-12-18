@@ -32,7 +32,7 @@ function system(platform: string): string {
   return `
 system S {
   subdomain Sales {
-    context Selling with scaffoldHandlers {
+    context Selling has handlers {
       valueObject Cost { amount: money  currency: string  invariant amount >= 0.0 }
       aggregate Order {
         customer: string
@@ -54,10 +54,9 @@ system S {
           expect(o.status).toBe("confirmed")
         }
       }
-      repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Selling, kind: state, use: pg }
   deployable d {

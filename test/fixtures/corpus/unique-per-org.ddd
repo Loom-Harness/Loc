@@ -6,25 +6,26 @@
 // The deployable platform is substituted per leg.
 system UniquePerOrg {
   user { id: string  tenantId: string  role: string }
+  roles { admin }
 
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Stock with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Stock has handlers {
+      aggregate Org has crud {
         name: string
       }
-      aggregate Item with tenantOwned, crudish {
+      aggregate Item is tenantOwned has crud {
         sku: string
         serial: string
         unique (sku)
         unique (serial) ignoring tenantOwned
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
-  api StockApi with scaffoldApi(of: Core)
+  api StockApi has routes(of: Core)
   storage primary { type: postgres }
   resource stockState { for: Stock, kind: state, use: primary }
   deployable d {

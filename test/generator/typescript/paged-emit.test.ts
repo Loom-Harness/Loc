@@ -14,10 +14,9 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SRC = `
   context Inventory {
     aggregate Warehouse { code: string  region: string }
-    repository Warehouses for Warehouse
     criterion InRegion(region: string) of Warehouse = this.region == region
     queryHandler ListInRegion(region: string): Warehouse paged {
-      let r = Warehouses.all(InRegion(region))
+      let r = Warehouse.all(InRegion(region))
       return r
     }
   }

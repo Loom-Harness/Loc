@@ -1,7 +1,7 @@
 
 system L {
   subdomain Core {
-    context Accounts with scaffoldHandlers, scaffoldPaged(of: AccountsByOwner) {
+    context Accounts has handlers, pagedHandler(of: AccountsByOwner) {
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
       aggregate Account persistedAs: eventLog {
@@ -15,15 +15,14 @@ system L {
         apply(e: Opened) { owner := e.owner  balance := 0 }
         apply(e: Deposited) { balance := balance + e.amount }
       }
-      repository Accounts for Account
       criterion AccountsByOwner(owner: string) of Account = this.owner == owner
       queryHandler ListByOwner(owner: string): Account[] {
-        let r = Accounts.all(AccountsByOwner(owner))
+        let r = Account.all(AccountsByOwner(owner))
         return r
       }
     }
   }
-  api A with scaffoldApi(of: Core), scaffoldPagedApi(of: AccountsByOwner)
+  api A has routes(of: Core), pagedRoute(of: AccountsByOwner)
   storage pg { type: postgres }
   resource evtLog { for: Accounts, kind: eventLog, use: pg }
   deployable api {

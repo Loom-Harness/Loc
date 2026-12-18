@@ -1,23 +1,23 @@
 system Fixture {
+  roles { manager }
   user { name: string  role: string }
   subdomain Fixture {
 
-  context Sales with scaffoldHandlers {
+  context Sales has handlers {
     aggregate Customer {
       active: bool
       region: string
       name: string
     }
-    repository Customers for Customer { }
     criterion ActiveCustomer of Customer = active
     criterion InRegion(rgn: string) of Customer = region == rgn
     criterion Matchy of Customer = name.matches("x")
     criterion Mine(owner: string) of Customer = currentUser.name == owner
-    criterion IsManager of bool = currentUser.role == "manager"
+    criterion IsManager of bool = currentUser.role == manager
   }
 
   }
-  api FixtureApi with scaffoldApi(of: Fixture)
+  api FixtureApi has routes(of: Fixture)
   storage pg { type: postgres }
   resource SalesState { for: Sales, kind: state, use: pg }
   deployable app {

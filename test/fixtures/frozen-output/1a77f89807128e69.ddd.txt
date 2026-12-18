@@ -30,18 +30,17 @@
 // The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
 system SeedValues {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
+    context Catalog has handlers {
       enum Tier { Free, Pro }
       // Deliberately NOT named `Widget`: this is a separate system, and reusing
       // the sibling's aggregate names would make the two fixtures' emitted
       // projects (and their census cases) easy to confuse.
-      aggregate Part with crudish {
+      aggregate Part has crud {
         name: string
         size: int
         tier: Tier
         invariant size >= 0
       }
-      repository Parts for Part { }
 
       // The seed LITERAL coercions (PROMOTED from the per-backend
       // `*-seed.test.ts` string copies, M-T9.42).  A seed row is written as
@@ -58,13 +57,12 @@ system SeedValues {
         line2: string?
         city: string
       }
-      aggregate Meetup with crudish {
+      aggregate Meetup has crud {
         title: string
         startsAt: datetime
         endsAt: datetime?
         venue: Venue
       }
-      repository Meetups for Meetup { }
       // `default` always runs at first boot; the other two are opt-in via
       // SEED_DATA, and asserting their ABSENCE is what proves the dataset gate
       // rather than just the insert.
@@ -76,8 +74,7 @@ system SeedValues {
       // A raw row names only the columns it declares, so an embedded root's
       // optimistic-concurrency counter must come from its column DEFAULT —
       // without one the INSERT violates NOT NULL and the stack never boots.
-      aggregate Rack shape: embedded, with crudish { label: string }
-      repository Racks for Rack { }
+      aggregate Rack has crud { label: string }
       seed default raw {
         Rack { id: "44444444-4444-4444-8444-444444444444", label: "Top" }
       }
@@ -87,9 +84,9 @@ system SeedValues {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has routes(of: Catalog)
   storage primary { type: postgres }
-  resource catalogState { for: Catalog, kind: state, use: primary }
+  resource catalogState { for: Catalog, kind: state, use: primary, shape: { Rack: embedded } }
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Catalog]

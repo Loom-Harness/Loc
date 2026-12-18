@@ -9,18 +9,17 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const src = (body: string): string => `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         customerId: string
         status: string
       }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  ui WebApp with scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales]) {
     api Sales: SalesApi
   }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }

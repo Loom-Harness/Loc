@@ -116,7 +116,7 @@ export const PY_FILES = {
   dbSchema: "app/platform/db/schema.py",
   dbAudit: "app/platform/db/audit.py",
   dbProvenance: "app/platform/db/provenance.py",
-  dbSteps: "app/platform/db/steps.py",
+  dbSavepoint: "app/platform/db/savepoint.py",
   httpInit: "app/platform/http/__init__.py",
   httpProblem: "app/platform/http/problem.py",
   httpSecurityHeaders: "app/platform/http/security_headers.py",

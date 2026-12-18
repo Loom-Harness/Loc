@@ -24,12 +24,12 @@ system Shop {
     context Orders {
       event Bumped { by: int }
       aggregate Audit { note: string }
-      aggregate Ledger with appendOnly {
+      aggregate Ledger is appendOnly {
         note: string
         qty: int
         create(note: string, qty: int) { }
       }
-      aggregate Watched with appendOnly {
+      aggregate Watched is appendOnly {
         note: string
         observe onCreate { emit Bumped { by: 1 } }
       }
@@ -40,10 +40,6 @@ system Shop {
         create(name: string, qty: int) { }
         operation bump() { qty := qty + 1 }
       }
-      repository Orders for Order
-      repository Audits for Audit
-      repository Ledgers for Ledger
-      repository Watcheds for Watched
     }
   }
   storage pg { type: postgres }
@@ -194,9 +190,9 @@ describe("observe checks", () => {
   });
 
   it("refuses an audited action on a changeAudited aggregate", async () => {
-    const audited = await codes({ aggHeader: "audited with changeAudited", observe: "" });
+    const audited = await codes({ aggHeader: "audited is changeAudited", observe: "" });
     expect(audited).toContain("loom.observe-audited");
-    expect(await codes({ aggHeader: "with changeAudited", observe: "" })).not.toContain(
+    expect(await codes({ aggHeader: "is changeAudited", observe: "" })).not.toContain(
       "loom.observe-audited",
     );
   });

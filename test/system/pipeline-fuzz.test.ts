@@ -140,7 +140,7 @@ describe("pipeline fuzz — a crash on a valid model is always a bug", () => {
     // repo keeps finding. Sample the seed range and assert each shape appears.
     const corpus = Array.from({ length: SEEDS }, (_, i) => genModel(i + 1)).join("\n");
     for (const shape of [
-      "with crudish",
+      "has crud",
       "contains lines:",
       "memo: string?",
       "derived display:",

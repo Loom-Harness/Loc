@@ -20,7 +20,7 @@ name: Tenancy isolation (runtime e2e)
 #
 # The elixir leg joined once the vanilla Phoenix router create-route parity bug
 # was fixed: the tenancy fixture's aggregates are BARE (`with tenantOwned` /
-# `crossTenant` / bare registry — no `with crudish`), so the router wired no
+# `crossTenant` / bare registry — no `with crud`), so the router wired no
 # `POST /<plural>` for them (it gated the create route on explicit `creates`
 # while the controller emitted the `create` action — and the OpenAPI spec
 # documented it — by constructibility).  `POST /api/invoices` 404'd on a

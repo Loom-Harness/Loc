@@ -14,17 +14,15 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SRC = `
 system Tj {
   subdomain Registry {
-    context Parties with scaffoldHandlers {
-      aggregate Tag with crudish { label: string }
-      abstract aggregate Party inheritanceUsing: sharedTable { name: string }
-      aggregate Customer extends Party with crudish { tags: Tag id[] }
-      repository Customers for Customer { }
-      repository Tags for Tag { }
+    context Parties has handlers {
+      aggregate Tag has crud { label: string }
+      abstract aggregate Party { name: string }
+      aggregate Customer extends Party has crud { tags: Tag id[] }
     }
   }
-  api A with scaffoldApi(of: Registry)
+  api A has routes(of: Registry)
   storage pg { type: postgres }
-  resource s { for: Parties, kind: state, use: pg }
+  resource s { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
   deployable d {
     platform: dotnet
     contexts: [Parties]

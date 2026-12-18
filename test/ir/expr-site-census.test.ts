@@ -10,7 +10,7 @@ import { declarationExprSites, exprSites, siteId } from "../_helpers/expr-sites.
 // the check whose name claims the whole surface, reached 2,316 of the 3,609
 // expressions in five examples before it was migrated onto the enumeration —
 // missing every find filter, criterion, retrieval, domain service, handler,
-// seed value, test, component, store, action and named layout.
+// seed value, test, component, store, action and frame.
 //
 // `test/_helpers/expr-sites.ts` computes the answer from `loom-ir.ts` itself.
 // This file is that computation's own gate.  It deliberately does NOT pin the

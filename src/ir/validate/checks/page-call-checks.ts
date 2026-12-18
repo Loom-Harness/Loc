@@ -10,7 +10,8 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
-import { callParameters, pageCallsOf } from "../../plan/page-calls.js";
+import { formResultSitesOf } from "../../plan/form-result.js";
+import { callParameters, pageCallsOf, pageLinksOf } from "../../plan/page-calls.js";
 import type { SystemIR } from "../../types/loom-ir.js";
 import { apisServedBy } from "../../util/routed-handler.js";
 import { walkStmtsDeep } from "../../util/walk.js";
@@ -25,6 +26,29 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
     diags.push(d);
   };
   for (const ui of sys.uis) {
+    for (const f of formResultSitesOf(ui)) {
+      const bad = !f.bareOperand
+        ? "`onResult:` belongs to an `OperationForm` that names an api operation (`OperationForm { SalesApi.shipOrder, onResult: … }`)"
+        : !f.plan
+          ? "`onResult:` is `r => match r { <Variant> v => <effect> }`"
+          : [
+                ...f.plan.arms.filter((a) => !a.effect).map((a) => `the arm for ${a.variant}`),
+                ...(f.plan.otherwise && !f.plan.otherwise.effect ? ["the `else` arm"] : []),
+              ].length > 0
+            ? `a form arm is \`toast(<text>)\`; ${[
+                ...f.plan.arms.filter((a) => !a.effect).map((a) => `the arm for ${a.variant}`),
+                ...(f.plan.otherwise && !f.plan.otherwise.effect ? ["the `else` arm"] : []),
+              ].join(", ")} is neither`
+            : undefined;
+      if (bad) {
+        once({
+          severity: "error",
+          code: "loom.api-call-argument",
+          message: diagMessage("loom.api-call-argument#onresult", { site: f.site, reason: bad }),
+          source: `${ui.name}/${f.site}`,
+        });
+      }
+    }
     const calls = pageCallsOf(ui, sys);
     for (const c of calls) {
       if (c.unroutedProbe) {
@@ -68,6 +92,19 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
             source: `${ui.name}/${c.site}`,
           });
         }
+        continue;
+      }
+      if (op.kind === "route" && (!c.linkOperand || op.method !== "GET")) {
+        once({
+          severity: "error",
+          code: "loom.api-call-argument",
+          message: diagMessage("loom.api-call-argument#route", {
+            site: c.site,
+            api: c.api,
+            operation: c.operation,
+          }),
+          source: `${ui.name}/${c.site}`,
+        });
         continue;
       }
       const spec = callParameters(op, sys);
@@ -144,6 +181,21 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
           });
         }
       }
+    }
+    for (const l of pageLinksOf(ui, sys)) {
+      if (
+        l.href.kind === "call" &&
+        l.href.callKind === "page-api-op" &&
+        l.href.pageApiOp.kind === "route"
+      ) {
+        continue;
+      }
+      once({
+        severity: "error",
+        code: "loom.api-call-argument",
+        message: diagMessage("loom.api-call-argument#href", { site: l.site }),
+        source: `${ui.name}/${l.site}`,
+      });
     }
     // Reach: the apis the ui's backend serves.
     const reachable = calls.filter((c) => c.resolved);

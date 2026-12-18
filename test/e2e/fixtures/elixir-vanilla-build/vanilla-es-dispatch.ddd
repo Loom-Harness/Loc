@@ -9,7 +9,7 @@
 // saga loads the (event-sourced) order and runs `fulfill`, appending Fulfilled.
 system Sales {
   subdomain Core {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       event OrderPlaced { order: Order id, at: datetime }
       event Fulfilled { order: Order id }
 
@@ -22,7 +22,6 @@ system Sales {
         apply(e: OrderPlaced) { status := "placed" }
         apply(e: Fulfilled) { status := "fulfilled" }
       }
-      repository Orders for Order { }
 
       channel Lifecycle {
         carries: [OrderPlaced, Fulfilled]
@@ -35,13 +34,13 @@ system Sales {
         attempts: int
 
         create(p: OrderPlaced) by p.order {
-          let o = Orders.get(p.order)
+          let o = Order.get(p.order)
           o.fulfill()
         }
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Core)
+  api SalesApi has routes(of: Core)
   storage pg { type: postgres }
   resource ordersLog { for: Orders, kind: eventLog, use: pg }
   deployable api {

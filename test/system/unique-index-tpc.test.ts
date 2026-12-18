@@ -20,22 +20,20 @@ const PLATFORMS = ["node", "dotnet", "java", "python", "elixir"] as const;
 const system = (platform: string, layout = "ownTable", extra = "") => `
 system Crm {
   subdomain Crm {
-    context Parties with scaffoldHandlers {
-      abstract aggregate Party inheritanceUsing: ${layout} {
+    context Parties has handlers {
+      abstract aggregate Party {
         name: string
         email: string
         unique (email)
       }
-      aggregate Customer extends Party inheritanceUsing: ${layout} { creditLimit: decimal }
-      aggregate Supplier extends Party inheritanceUsing: ${layout} { rating: int }
-      repository Customers for Customer { }
-      repository Suppliers for Supplier { }
+      aggregate Customer extends Party { creditLimit: decimal }
+      aggregate Supplier extends Party { rating: int }
       ${extra}
     }
   }
-  api CrmApi with scaffoldApi(of: Crm)
+  api CrmApi has routes(of: Crm)
   storage pg { type: postgres }
-  resource partiesState { for: Parties, kind: state, use: pg }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: ${layout}, Customer: ${layout}, Supplier: ${layout} } }
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Parties]
@@ -99,10 +97,10 @@ describe("TPC base `unique (…)` → a per-concrete unique index", () => {
     // delegating polymorphic reader); a by-key lookup lives on the concrete,
     // over the key the base declares (inherited tuples count).
     const src = system("node").replace(
-      "repository Customers for Customer { }",
-      "repository Customers for Customer { }\n" +
+      "    context Parties has handlers {",
+      "    context Parties has handlers {\n" +
         "      queryHandler CustomerByEmail(e: string): Customer {\n" +
-        "        let c = Customers.getBy(email: e)\n" +
+        "        let c = Customer.getBy(email: e)\n" +
         "        return c\n" +
         "      }",
     );
@@ -126,7 +124,7 @@ describe("loom.unique-tpc-not-hierarchy-wide", () => {
     expect(hits).toHaveLength(1);
     expect(hits[0]!.severity).toBe("warning");
     expect(hits[0]!.message).toContain("customers, suppliers");
-    expect(hits[0]!.message).toContain("inheritanceUsing: sharedTable");
+    expect(hits[0]!.message).toContain("inheritanceUsing: { Party: sharedTable }");
   });
 
   it("is silent under TPH — one shared table, one hierarchy-wide index", async () => {
@@ -140,8 +138,8 @@ describe("loom.unique-tpc-not-hierarchy-wide", () => {
       .replace("email: string\n", "email: string\n        addr: Addr\n")
       .replace("unique (email)", "unique (addr)")
       .replace(
-        "context Parties with scaffoldHandlers {",
-        "context Parties with scaffoldHandlers {\n      valueObject Addr { street: string }",
+        "context Parties has handlers {",
+        "context Parties has handlers {\n      valueObject Addr { street: string }",
       );
     expect((await codes(src)).filter((c) => c === "loom.unique-valueobject-field")).toHaveLength(1);
   });

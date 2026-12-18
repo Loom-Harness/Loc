@@ -17,7 +17,7 @@
 // breach answers through.
 system VoInBody {
   subdomain Shop {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       valueObject Qty {
         value: int
         invariant quantityPositive: value > 0
@@ -26,7 +26,7 @@ system VoInBody {
         text: string
         invariant text.length > 0
       }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         qty: Qty
         label: Label
@@ -40,16 +40,15 @@ system VoInBody {
           label := Label { text: t }
         }
       }
-      repository Orders for Order { }
       workflow bump {
         create(orderId: Order id, n: int) {
-          let o = Orders.get(orderId)
+          let o = Order.get(orderId)
           o.resize(n)
         }
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource orderState { for: Orders, kind: state, use: primary }
   deployable d {

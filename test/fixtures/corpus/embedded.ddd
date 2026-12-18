@@ -1,8 +1,8 @@
 // shape: embedded: queryable root row, containments fold into jsonb columns.
 system EmbSys {
   subdomain Shop {
-    context Shop with scaffoldHandlers {
-      aggregate Order shape: embedded, with crudish {
+    context Shop has handlers {
+      aggregate Order has crud {
         customer: string
         total: money
         contains lines: LineItem[]
@@ -10,21 +10,20 @@ system EmbSys {
         operation addLine(sku: string, qty: int) { lines += LineItem { sku: sku, qty: qty } }
         operation retotal(amount: money) { total := amount }
       }
-      repository Orders for Order { }
       criterion OrdersByCustomer(name: string) of Order = this.customer == name
       // PAGED: a non-relational repository serves a criterion read through the
       // synthesised paged find; an unpaged `run` has no repository method there.
       queryHandler ListOrdersByCustomer(name: string): Order paged {
-        let r = Orders.all(OrdersByCustomer(name))
+        let r = Order.all(OrdersByCustomer(name))
         return r
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi has routes(of: Shop) {
     route GET "/orders/by_customer/{name}" -> Shop.ListOrdersByCustomer
   }
   storage primary { type: postgres }
-  resource shopState { for: Shop, kind: state, use: primary }
+  resource shopState { for: Shop, kind: state, use: primary, shape: { Order: embedded } }
   deployable d {
     platform: __PLATFORM__
     contexts: [Shop]
@@ -59,7 +58,7 @@ system EmbSys {
     expect(byCustomer.items.length).toBe(1)
 
     // The last uncalled op on this aggregate: `retotal` writes the `money`
-    // root column through an OPERATION route rather than the crudish update,
+    // root column through an OPERATION route rather than the crud update,
     // so the decimal round-trip is proven on both write paths.
     api.orders.retotal(o, { amount: "7.25" })
     let retotalled = api.orders.getById(o)

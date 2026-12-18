@@ -31,9 +31,8 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/g
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYSTEM = (platform: string) => `system DayKey {
-  subdomain Sales { context Orders with scaffoldHandlers {
+  subdomain Sales { context Orders has handlers {
     aggregate Order { code: string  placedAt: datetime  total: money }
-    repository Orders for Order { }
     projection DailyRevenue {
       day: datetime
       orders: int
@@ -43,7 +42,7 @@ const SYSTEM = (platform: string) => `system DayKey {
       select day = o.placedAt.startOfDay(), orders = count(), revenue = sum(o.total)
     }
   } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }
@@ -78,15 +77,14 @@ describe("elixir — computed date grouping key", () => {
  *  stay byte-identical to the pre-transform emission. */
 async function buildPlainKey(): Promise<Map<string, string>> {
   return generateSystemFiles(`system Plain {
-  subdomain Sales { context Orders with scaffoldHandlers {
+  subdomain Sales { context Orders has handlers {
     aggregate Order { code: string  placedAt: datetime  total: money }
-    repository Orders for Order { }
     projection ByCode { code: string  orders: int
       from Order as o
       group by o.code
       select code = o.code, orders = count() }
   } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
   deployable api { platform: elixir design: coreComponents contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }

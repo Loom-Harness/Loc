@@ -25,12 +25,10 @@ import {
  *  `objectStore` / `queue` / `api` / `mailer`, which the pre-registry validator
  *  never knew — naming the subset keeps the record EXHAUSTIVE over what this
  *  file claims to transcribe, instead of silently partial over what it does not. */
-type LegacyKind = Extract<DataSourceKind, "state" | "snapshot" | "replica" | "cache" | "eventLog">;
+type LegacyKind = Extract<DataSourceKind, "state" | "cache" | "eventLog">;
 
 const LEGACY: Record<LegacyKind, string[]> = {
   state: ["postgres", "mysql", "sqlite", "inMemory"],
-  snapshot: ["postgres", "mysql", "sqlite", "inMemory"],
-  replica: ["postgres", "mysql", "sqlite"],
   cache: ["redis", "inMemory"],
   eventLog: ["postgres", "mysql", "sqlite", "inMemory", "kafka"],
 };
@@ -73,12 +71,6 @@ describe("sourceType registry — matrix equivalence", () => {
         expect(supportsSurfaceKind(sourceType, kind)).toBe(LEGACY[kind].includes(sourceType));
       }
     }
-  });
-
-  it("inMemory backs state/snapshot but not replica", () => {
-    expect(supportsSurfaceKind("inMemory", "state")).toBe(true);
-    expect(supportsSurfaceKind("inMemory", "snapshot")).toBe(true);
-    expect(supportsSurfaceKind("inMemory", "replica")).toBe(false);
   });
 
   it("search/analytics stores bind to no kind today", () => {

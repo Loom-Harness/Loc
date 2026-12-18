@@ -1,15 +1,13 @@
 
 system S {
   subdomain D {
-    context C with scaffoldHandlers, scaffoldGet(of: ByMinBalance), scaffoldGet(of: BySeq),
-                   scaffoldGet(of: ByRate), scaffoldGet(of: ByHolder) {
-      aggregate Account with crudish {
+    context C has handlers, getHandler(of: ByMinBalance), getHandler(of: BySeq), getHandler(of: ByRate), getHandler(of: ByHolder) {
+      aggregate Account has crud {
         holder: string
         balance: int
         seq: long
         rate: decimal
       }
-      repository Accounts for Account
       criterion ByMinBalance(min: int) of Account = this.balance >= min
       criterion BySeq(lowest: long) of Account = this.seq >= lowest
       criterion ByRate(floor: decimal) of Account = this.rate >= floor
@@ -24,13 +22,12 @@ system S {
       // same params off its own template, which is how the .NET `NoNulChar`
       // using went missing on one of two call sites.
       queryHandler ListRicher(floor: int): Account paged {
-        let r = Accounts.all(Richer(floor))
+        let r = Account.all(Richer(floor))
         return r
       }
     }
   }
-  api A with scaffoldApi(of: D), scaffoldGetApi(of: ByMinBalance), scaffoldGetApi(of: BySeq),
-           scaffoldGetApi(of: ByRate), scaffoldGetApi(of: ByHolder) {
+  api A has routes(of: D), getRoute(of: ByMinBalance), getRoute(of: BySeq), getRoute(of: ByRate), getRoute(of: ByHolder) {
     route GET "/richer" -> C.ListRicher
   }
   storage pg { type: postgres }

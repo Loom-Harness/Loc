@@ -19,14 +19,12 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SYSTEM = `
 system TwoReads {
   subdomain Core {
-    context Shop with scaffoldHandlers {
-      aggregate Customer with crudish { name: string  derived display: string = name }
-      aggregate Order with crudish { code: string  derived display: string = code }
-      repository Customers for Customer { }
-      repository Orders for Order { }
+    context Shop has handlers {
+      aggregate Customer has crud { name: string  derived display: string = name }
+      aggregate Order has crud { code: string  derived display: string = code }
     }
   }
-  api ShopApi with scaffoldApi(of: Core)
+  api ShopApi has routes(of: Core)
   ui Web {
     api S: ShopApi
     page Both {

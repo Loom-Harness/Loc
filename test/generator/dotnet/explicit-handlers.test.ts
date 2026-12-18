@@ -13,7 +13,7 @@
 //   • the `extern` scaffold-once impl: `extern-handlers` proves the routed
 //     handler fails loudly, but a 500 cannot tell the stub's throw from any
 //     other server error, so the delegation stays pinned here;
-//   • scaffolded record-param flattening: a `scaffoldApi` create answers a
+//   • scaffolded record-param flattening: a `routes` create answers a
 //     bare id where the derived create answered `{ id }` (#4299), so no
 //     `test e2e` block can hold the row it creates;
 //   • the paged route's `page`/`pageSize`/`sort`/`dir` binding and bounds — a
@@ -35,14 +35,13 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
 const EXTERN_SRC = `
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has handlers {
       aggregate Order { code: string }
-      repository Orders for Order { }
       commandHandler PlaceOrder(code: string): Order id extern;
       queryHandler GetQuote(orderId: Order id): string extern;
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     route POST "/orders" -> Ordering.PlaceOrder
     route GET  "/orders/{orderId}/quote" -> Ordering.GetQuote
   }
@@ -91,18 +90,17 @@ describe(".NET — extern commandHandler / queryHandler", () => {
 const SCAFFOLD_SRC = `
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has handlers {
       aggregate Order {
         code: string
         status: string
         create(code: string, status: string) { }
         operation setNote(note: string) { status := note }
       }
-      repository Orders for Order { }
       criterion OrdersByStatus(status: string) of Order = this.status == status
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     httpStatus CreateOrderCommand -> 201
     route GET "/orders/{id}" send Ordering.GetOrderByIdQuery
     route POST "/orders" send Ordering.CreateOrderCommand
@@ -154,17 +152,16 @@ describe("dotnet — scaffolded handlers consume command/query record params", (
 const PAGED_SRC = `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order { code: string  region: string }
-      repository Orders for Order { }
       criterion InRegion(rgn: string) of Order = region == rgn
       queryHandler ListInRegion(rgn: string): Order paged {
-        let r = Orders.all(InRegion(rgn))
+        let r = Order.all(InRegion(rgn))
         return r
       }
     }
   }
-  api A with scaffoldApi(of: Sales) { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
+  api A has routes(of: Sales) { route GET "/orders/projections/in_region" -> Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: dotnet, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
@@ -198,13 +195,13 @@ const routedReadSrc = (field: string, auth = false) => `
 system S {
   ${auth ? "user { id: string  permissions: string[] }" : ""}
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
-      aggregate Order with crudish { code: string  ${field} }
-      repository Orders for Order
+    permissions { unmask }
+    context Orders has handlers, getHandler(of: ByCode) {
+      aggregate Order has crud { code: string  ${field} }
       criterion ByCode(code: string) of Order = this.code == code
     }
   }
-  api A with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode)
+  api A has routes(of: Sales), getRoute(of: ByCode)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d {
@@ -226,10 +223,7 @@ describe("dotnet — routed read controller imports what its projection names", 
   it("a masked field's RequestContext read brings in Domain.Common", async () => {
     const ctrl = fileEndingWith(
       await generateSystemFiles(
-        routedReadSrc(
-          'secret: string mask unless currentUser.permissions.contains("orders.unmask")',
-          true,
-        ),
+        routedReadSrc("secret: string mask unless currentUser.permissions.contains(unmask)", true),
       ),
       "Api/ARoutesController.cs",
     );

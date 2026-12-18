@@ -21,12 +21,11 @@
 // Flutter renderers produce for a chain through a null link.
 system VanillaRealtimeToast {
   subdomain Shipping {
-    context Fulfillment with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Fulfillment has handlers {
+      aggregate Order has crud {
         customerId: string
         status: string
       }
-      repository Orders for Order { }
 
       event OrderPlaced { order: Order id, at: datetime }
 
@@ -38,7 +37,7 @@ system VanillaRealtimeToast {
     }
   }
 
-  api FulfillmentApi with scaffoldApi(of: Shipping)
+  api FulfillmentApi has routes(of: Shipping)
   storage primary { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
 

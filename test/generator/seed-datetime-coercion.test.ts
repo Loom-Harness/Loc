@@ -13,18 +13,17 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string, port: number): string => `
   system S {
     subdomain Core {
-      context Catalog with scaffoldHandlers {
+      context Catalog has handlers {
         aggregate Project {
           name: string
           startedAt: datetime
         }
-        repository Projects for Project {}
         seed default {
           Project { name: "Alpha", startedAt: "2024-01-01T00:00:00Z" }
         }
       }
     }
-    api A with scaffoldApi(of: Core)
+    api A has routes(of: Core)
     storage pg { type: postgres }
     resource catalogState { for: Catalog, kind: state, use: pg }
     deployable svc { platform: ${platformSource(platform)}  contexts: [Catalog]  serves: A  dataSources: [catalogState]  port: ${port} }

@@ -8,8 +8,8 @@
   "apiCaller": {
     "//": "The projection reads are not lifted to derived operations; the registry's reads are unreachable for the harness principal.",
     "uncalled": {
-      "getOrgById": "tenantRegistryRow",
-      "allOrg": "tenantRegistryRow"
+      "route:GET /api/orgs/{id}": "getById",
+      "route:GET /api/orgs": "autoFindAll"
     },
     "unattributed": [
       "api.orderCard.list (no such aggregate)"
@@ -33,7 +33,9 @@
     "explicitHandler GET /api/vaults/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/customers": "sharedTenancyIdentity",
     "explicitHandler GET /api/orders": "sharedTenancyIdentity",
-    "explicitHandler GET /api/vaults": "sharedTenancyIdentity"
+    "explicitHandler GET /api/vaults": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity"
   },
   "behavioural": {
     "xfail": {

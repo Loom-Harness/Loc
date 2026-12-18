@@ -8,28 +8,28 @@
 // `email`).  Each such unit must bind one `User` per meaning, or that
 // backend's build fails.
 system PrincipalNamedAggregate {
+  roles { admin }
   user { id: guid  role: string }
   subdomain Accounts {
-    context Accounts with scaffoldHandlers {
+    context Accounts has handlers {
       stamp onCreate { stampedRole := currentUser.role + ":" + email }
-      aggregate User with crudish {
+      aggregate User has crud {
         email: string
         role: string immutable
-        note: string mask unless currentUser.role == "admin"
+        note: string mask unless currentUser.role == admin
         promotedBy: string? immutable
         stampedRole: string managed
         operation promote() {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           role := "admin"
           promotedBy := currentUser.role
         }
       }
-      repository Users for User { }
     }
   }
   storage primary { type: postgres }
   resource accountState { for: Accounts, kind: state, use: primary }
-  api AccountsApi with scaffoldApi(of: Accounts)
+  api AccountsApi has routes(of: Accounts)
   deployable d {
     platform: __PLATFORM__
     contexts: [Accounts]

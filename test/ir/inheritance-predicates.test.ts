@@ -18,8 +18,8 @@ import { buildHostedModel, responseRows } from "../_helpers/index.js";
 // consults — so the owning table name and `kind` discriminator value are
 // derived identically on Hono, .NET, and Phoenix. This pins that contract.
 
-async function poolFor(src: string) {
-  const model = await buildHostedModel(src);
+async function poolFor(src: string, layout = "") {
+  const model = await buildHostedModel(src, layout);
   const ctx = allContexts(model).find((c) => c.name === "Reg")!;
   const byName = (n: string) => ctx.aggregates.find((a) => a.name === n)!;
   return { pool: ctx.aggregates, byName, model };
@@ -29,7 +29,7 @@ describe("inheritance predicates — TPH (sharedTable)", () => {
   it("derives base/concrete/table-owner/discriminator identically", async () => {
     const { pool, byName } = await poolFor(`
       context Reg {
-        abstract aggregate Party inheritanceUsing: sharedTable { name: string }
+        abstract aggregate Party { name: string }
         aggregate Customer extends Party { creditLimit: decimal }
         aggregate Vendor extends Party { rating: int }
       }
@@ -56,12 +56,15 @@ describe("inheritance predicates — TPH (sharedTable)", () => {
 
 describe("inheritance predicates — TPC (ownTable)", () => {
   it("recognises a per-concrete (table-per-class) hierarchy", async () => {
-    const { pool, byName } = await poolFor(`
+    const { pool, byName } = await poolFor(
+      `
       context Reg {
-        abstract aggregate Party inheritanceUsing: ownTable { name: string }
+        abstract aggregate Party { name: string }
         aggregate Customer extends Party { creditLimit: decimal }
       }
-    `);
+    `,
+      "inheritanceUsing: { Party: ownTable }",
+    );
     const party = byName("Party");
     const customer = byName("Customer");
 

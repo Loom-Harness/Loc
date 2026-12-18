@@ -1,12 +1,11 @@
 system S {
   subdomain C {
-    context C with scaffoldHandlers {
+    context C has handlers {
       valueObject Cost { amount: decimal  currency: string }
       aggregate Order {
         status: string
         operation place() { status := "Placed"  emit OrderPlaced { order: id, at: now() } }
       }
-      repository Orders for Order {}
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
       workflow Billing {
@@ -18,7 +17,7 @@ system S {
       }
     }
   }
-  api A with scaffoldApi(of: C)
+  api A has routes(of: C)
   storage pg { type: postgres }
   resource sagaState { for: C, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents  contexts: [C]  dataSources: [sagaState]  serves: A  port: 4000 }

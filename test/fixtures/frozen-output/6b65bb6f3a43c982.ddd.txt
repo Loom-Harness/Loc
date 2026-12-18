@@ -17,7 +17,7 @@
 // call is checked against the contract at compile time).
 system CreateContract {
   subdomain Care {
-    context Scheduling with scaffoldHandlers {
+    context Scheduling has handlers {
       enum AppointmentStatus { Requested, Confirmed, Cancelled, Completed }
 
       valueObject Fee {
@@ -65,11 +65,10 @@ system CreateContract {
         }
       }
 
-      repository Appointments for Appointment { }
     }
   }
 
-  api SchedulingApi with scaffoldApi(of: Care)
+  api SchedulingApi has routes(of: Care)
   storage primary { type: postgres }
   resource schedulingState { for: Scheduling, kind: state, use: primary }
 

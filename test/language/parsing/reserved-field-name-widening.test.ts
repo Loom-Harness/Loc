@@ -125,7 +125,7 @@ const SYSTEM_SYNTAX = `context C {
   command PlaceCmd { code: string }
   commandHandler place(cmd: PlaceCmd) { }
 }
-api OrdApi with scaffoldApi(of: C) {
+api OrdApi has routes(of: C) {
   route POST "/place" -> C.place
 }
 system S {
@@ -146,7 +146,10 @@ system S {
   deployable web { platform: web, targets: api, ui: Web, port: 3001 }
 }`;
 
-/** Batch 4's sample: the declaration heads of the words that were held hard
+/** (Parser-only samples: the `repository … for` heads still parse, and the AST snapshot
+ *  pins them; `loom.removed-repository` is a validator refusal these never reach.)
+ *
+ *  Batch 4's sample: the declaration heads of the words that were held hard
  *  only because a generated backend broke on them — `import`, `system`,
  *  `enum`, `abstract aggregate … extends`, `repository … for`, and the
  *  `platform: web` value. */
@@ -271,7 +274,7 @@ system S {
   command PlaceCmd { code: string }
   commandHandler place(cmd: PlaceCmd) { }
 }
-api OrdApi with scaffoldApi(of: C) {
+api OrdApi has routes(of: C) {
   route POST "/place" -> C.place
 }
 ui U {
@@ -317,8 +320,8 @@ system S {
     // The system-wide claim shape, and the `tenancy by user.<claim>` clause
     // that reads through it.
     hard: `context C {
-  aggregate Org with tenantRegistry, crudish { name: string  derived display: string = name }
-  aggregate Doc with tenantOwned, crudish { title: string }
+  aggregate Org is tenantRegistry has crud { name: string  derived display: string = name }
+  aggregate Doc is tenantOwned has crud { title: string }
   repository Orgs for Org { }
   repository Docs for Doc { }
 }

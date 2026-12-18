@@ -1,20 +1,20 @@
 {
   "//": "Gate for D-REPO-KEY-LOOKUP (docs/decisions).",
-  "title": "tenancy claim not named `tenantId` — the declared claim binds the tenantOwned stamp/filter",
+  "title": "tenancy claim not named `tenantId` \u2014 the declared claim binds the tenantOwned stamp/filter",
   "doc": "tenancy",
   "backends": "ALL",
   "apiCaller": {
     "//": "Same registry class, under the `orgId` claim.",
     "uncalled": {
-      "createOrganization": "tenantRegistryRow",
-      "getOrganizationById": "tenantRegistryRow",
-      "destroyOrganization": "tenantRegistryRow",
-      "updateOrganization": "tenantRegistryRow",
-      "allOrganization": "tenantRegistryRow"
+      "route:GET /api/organizations/{id}": "getById",
+      "route:POST /api/organizations": "create",
+      "route:POST /api/organizations/{id}/update": "crudishUpdate",
+      "route:DELETE /api/organizations/{id}": "destroy",
+      "route:GET /api/organizations": "autoFindAll"
     }
   },
   "authzGate": {
-    "//": "── the tenancy cluster ────────────────────────────────────────────────── Three fixtures, one cause: every route of a `tenantOwned` aggregate (and of the registry itself) is narrowed by a predicate keyed on the tenancy claim both harness identities hold.  A refusal here is a statement about two TENANTS, which is `tenancy-e2e`'s two-principal shape, not this tier's.",
+    "//": "\u2500\u2500 the tenancy cluster \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 Three fixtures, one cause: every route of a `tenantOwned` aggregate (and of the registry itself) is narrowed by a predicate keyed on the tenancy claim both harness identities hold.  A refusal here is a statement about two TENANTS, which is `tenancy-e2e`'s two-principal shape, not this tier's.",
     "create POST /api/invoices": "sharedTenancyIdentity",
     "create POST /api/organizations": "sharedTenancyIdentity",
     "destroy DELETE /api/organizations/{id}": "sharedTenancyIdentity",
@@ -23,11 +23,15 @@
     "find GET /api/organizations": "sharedTenancyIdentity",
     "getById GET /api/organizations/{id}": "sharedTenancyIdentity",
     "operation POST /api/organizations/{id}/update": "sharedTenancyIdentity",
-    "explicitHandler GET /api/invoices": "sharedTenancyIdentity"
+    "explicitHandler GET /api/invoices": "sharedTenancyIdentity",
+    "explicitHandler GET /api/organizations/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/organizations/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/organizations/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/organizations": "sharedTenancyIdentity"
   },
   "authzLadder": {
     "//": [
-      "The tenant floor keyed on a claim NOT named `tenantId` (`orgId`) — the cross-tenant principal varies both, so the refusal is the floor's.",
+      "The tenant floor keyed on a claim NOT named `tenantId` (`orgId`) \u2014 the cross-tenant principal varies both, so the refusal is the floor's.",
       "The natural-key read names `number` alone; the floor supplies the tenant column, so another tenant's lookup of the same number misses."
     ],
     "seed": {
@@ -39,7 +43,7 @@
     },
     "gated": [
       {
-        "label": "orgId floor — a foreign tenant's by-id read",
+        "label": "orgId floor \u2014 a foreign tenant's by-id read",
         "method": "GET",
         "path": "/api/invoices/{id}",
         "arms": {
@@ -50,7 +54,7 @@
         }
       },
       {
-        "label": "orgId floor — a foreign tenant's update",
+        "label": "orgId floor \u2014 a foreign tenant's update",
         "seed": {
           "path": "/api/invoices",
           "body": {
@@ -72,7 +76,7 @@
         }
       },
       {
-        "label": "orgId floor — a foreign tenant's destroy",
+        "label": "orgId floor \u2014 a foreign tenant's destroy",
         "seed": {
           "path": "/api/invoices",
           "body": {
@@ -91,7 +95,7 @@
         }
       },
       {
-        "label": "orgId floor — a foreign tenant's natural-key read",
+        "label": "orgId floor \u2014 a foreign tenant's natural-key read",
         "method": "GET",
         "path": "/api/invoices/amount?n=LADDER-1",
         "arms": {
@@ -107,6 +111,6 @@
       "unauthorized": 200,
       "authorized": 200
     },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
   }
 }

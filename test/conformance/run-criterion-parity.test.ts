@@ -21,24 +21,23 @@ function system(platform: string, ui: boolean): string {
   return `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       enum Status { Draft, Cancelled }
       aggregate Order { code: string  status: Status  region: string }
-      repository Orders for Order { }
       criterion ActiveOrder of Order = status != Cancelled
       criterion InRegion(rgn: string) of Order = region == rgn
       command C { region: string }
       workflow W {
         create(c: C) {
-          let active = Orders.all(ActiveOrder, page: { offset: 0, limit: 50 })
-          let regional = Orders.all(InRegion(c.region), page: { offset: 0, limit: 50 })
+          let active = Order.all(ActiveOrder, page: { offset: 0, limit: 50 })
+          let regional = Order.all(InRegion(c.region), page: { offset: 0, limit: 50 })
           for o in active { }
         }
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
-  ${ui ? "ui A with scaffold(subdomains: [Sales]) { }" : ""}
+  api OrdersApi has routes(of: Sales)
+  ${ui ? "ui A has scaffold(subdomains: [Sales]) { }" : ""}
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d {
