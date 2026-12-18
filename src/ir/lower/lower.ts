@@ -149,6 +149,8 @@ import type {
   RoleDeclIR,
   RouteBindIR,
   RouteIR,
+  RouteNamedSource,
+  RouteReplyIR,
   SeedIR,
   SeedRowIR,
   ServicePrincipalIR,
@@ -679,7 +681,15 @@ function lowerRoute(r: Route): RouteIR {
         (b): RouteBindIR =>
           b.rawBody
             ? { field: b.field, source: "raw-body" }
-            : { field: b.field, source: "header", header: b.header ?? "" },
+            : { field: b.field, source: b.source as RouteNamedSource, wire: b.wire ?? "" },
+      ),
+      reply: r.replies.map(
+        (b): RouteReplyIR =>
+          b.rawBody
+            ? { field: b.field, target: "raw-body", mediaType: b.mediaType ?? "" }
+            : b.attachment
+              ? { field: b.field, target: "attachment" }
+              : { field: b.field, target: "header", header: b.header ?? "" },
       ),
     },
   };

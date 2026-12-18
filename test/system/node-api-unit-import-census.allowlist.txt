@@ -913,6 +913,12 @@ returning-op-invariants.ddd d/stock-api/routes.ts repository counters/counter.re
 role-grants-token.ddd d/grants-api/order.routes.ts repository sales/order.repository
 role-grants-token.ddd d/grants-api/routes.ts host-schema host/schema
 role-grants-token.ddd d/grants-api/routes.ts repository sales/order.repository
+route-redirect.ddd d/links-api/link.routes.ts repository links/link.repository
+route-redirect.ddd d/links-api/routes.ts host-schema host/schema
+route-reply.ddd d/sales-api/order.routes.ts repository sales/order.repository
+route-reply.ddd d/sales-api/routes.ts host-schema host/schema
+route-sources.ddd d/legacy-api/note.routes.ts repository legacy/note.repository
+route-sources.ddd d/legacy-api/routes.ts host-schema host/schema
 rule-params-scalar.ddd d/desk-api/booking.routes.ts repository reservations/booking.repository
 rule-params-scalar.ddd d/desk-api/routes.ts host-schema host/schema
 rule-params-scalar.ddd d/desk-api/routes.ts repository reservations/booking.repository

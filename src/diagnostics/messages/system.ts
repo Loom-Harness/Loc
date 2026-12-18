@@ -16,7 +16,6 @@ export const segments = [
   "targets",
   "serves",
   "api",
-  "route",
   "subdomain",
   "hosted",
   "config",
@@ -73,6 +72,13 @@ export const messages = {
     `${p.site} calls \`${p.api}.${p.operation}(…)\` without '${p.arg}', a required parameter of that operation.`,
   "loom.api-call-argument#route": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} uses the route \`${p.api}.${p.operation}\` outside an \`Anchor { href: … }\`; only a GET one is a link.`,
+  "loom.api-call-argument#route-unlinkable": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    fields: unknown;
+  }) =>
+    `${p.site} links to \`${p.api}.${p.operation}\`, but the route reads '${p.fields}' from outside its path and query string, which a link cannot send.  Bind those fields with \`path "…"\` or \`query "…"\`.`,
   "loom.api-call-argument#href": (p: { site: unknown }) =>
     `${p.site} gives an \`Anchor\` an \`href:\` that is no api route; \`href:\` takes \`<Api>.<route>(…)\`, \`to:\` an in-app path.`,
   "loom.api-call-unrouted-probe": (p: { site: unknown; api: unknown; operation: unknown }) =>
@@ -363,61 +369,6 @@ export const messages = {
     plural: boolean;
   }) =>
     `Api '${p.first}', served by deployable '${p.name}', declares ${p.plural ? "routes" : "route"} ${p.labels} more than once, but a deployable mounts each method and path once. Remove the repeated ${p.plural ? "routes" : "route"}.`,
-  "loom.route-send-record": (p: { label: unknown; record: unknown; context: unknown }) =>
-    `route '${p.label}' sends '${p.context}.${p.record}', but '${p.context}' declares no \`command\` or \`query\` record named '${p.record}'.`,
-  "loom.route-send-placeholder": (p: { label: unknown; record: unknown; placeholder: unknown }) =>
-    `route '${p.label}' sends '${p.record}', but its path placeholder '{${p.placeholder}}' names no field of '${p.record}'. A path placeholder binds the record field of the same name.`,
-  "loom.route-send-binding#unknown-field": (p: {
-    label: unknown;
-    record: unknown;
-    field: unknown;
-  }) => `route '${p.label}' binds '${p.field}', which is not a field of '${p.record}'.`,
-  "loom.route-send-binding#raw-body-twice": (p: { label: unknown; record: unknown }) =>
-    `route '${p.label}' binds the raw body to more than one field of '${p.record}'; a request has one body.`,
-  "loom.route-send-binding#path-field": (p: { label: unknown; field: unknown }) =>
-    `route '${p.label}' binds '${p.field}' in its binding block, but its path placeholder '{${p.field}}' binds it too. Bind each field once.`,
-  "loom.route-send-binding#raw-body-type": (p: {
-    label: unknown;
-    record: unknown;
-    field: unknown;
-  }) =>
-    `route '${p.label}' binds the raw body to '${p.record}.${p.field}', which is not a byte string. Declare it \`${p.field}: bytes(max: N)\` — the maximum is the largest body the route reads.`,
-  "loom.route-send-binding#header-type": (p: {
-    label: unknown;
-    record: unknown;
-    field: unknown;
-    header: unknown;
-  }) =>
-    `route '${p.label}' binds header "${p.header}" to '${p.record}.${p.field}', which is not a \`string\`. A header is text: declare the field \`string\` (or \`string?\` when the header may be absent).`,
-  "loom.route-send-binding#raw-body-method": (p: { label: unknown; method: unknown }) =>
-    `route '${p.label}' binds the raw body, but a ${p.method} request carries no body. Use POST, PUT or PATCH.`,
-  "loom.route-send-binding#raw-body-json-field": (p: {
-    label: unknown;
-    record: unknown;
-    fields: unknown;
-  }) =>
-    `route '${p.label}' binds the raw body, so the request body is those bytes, not JSON — but '${p.record}' field '${p.fields}' would ride a JSON body. Bind it to a header or a path placeholder.`,
-  "loom.route-send-handler#none": (p: { label: unknown; record: unknown; kind: unknown }) =>
-    `route '${p.label}' sends '${p.record}', but no ${p.kind === "query" ? "queryHandler" : "commandHandler"} takes '${p.record}' as its only parameter. Declare its one handler.`,
-  "loom.route-send-handler#several": (p: { label: unknown; record: unknown; handlers: unknown }) =>
-    `route '${p.label}' sends '${p.record}', which '${p.handlers}' all catch. A record has exactly one handler.`,
-  "loom.route-handler-unresolved#api-route-targets-context": (p: {
-    name: unknown;
-    label: unknown;
-    context: unknown;
-  }) =>
-    `api '${p.name}': route '${p.label}' targets context '${p.context}', ` +
-    `which is not a bounded context in this model.`,
-  "loom.route-handler-unresolved#api-route-targets-but-context": (p: {
-    name: unknown;
-    label: unknown;
-    context: unknown;
-    handler: unknown;
-  }) =>
-    `api '${p.name}': route '${p.label}' targets '${p.context}.${p.handler}', ` +
-    `but context '${p.context}' has no commandHandler or queryHandler ` +
-    `named '${p.handler}'.`,
-
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
   // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a
@@ -572,9 +523,18 @@ export const messages = {
     code: unknown;
     created: unknown;
   }) =>
-    `api '${p.name}' declares 'httpStatus ${p.record} -> ${p.code}' for the command record '${p.record}' that one of its routes sends. A route's success status can only be ${p.created} (Created); every other route answers 200, or 204 without a result body. Write 'httpStatus ${p.record} -> ${p.created}' or drop the line.`,
+    `api '${p.name}' declares 'httpStatus ${p.record} -> ${p.code}' for the record '${p.record}' that one of its routes sends. A route's success status can only be ${p.created} (Created) or a redirect (301, 302, 303, 307, 308) whose reply names a \`header "Location"\`; every other route answers 200, or 204 without a result body. Write 'httpStatus ${p.record} -> ${p.created}' or drop the line.`,
+  "loom.api-status-command-code#redirect-location": (p: {
+    name: unknown;
+    record: unknown;
+    code: unknown;
+    label: unknown;
+  }) =>
+    `api '${p.name}' declares 'httpStatus ${p.record} -> ${p.code}', a redirect, but route '${p.label}' sends '${p.record}' with no \`header "Location"\` in its reply. A redirect names its target: bind a result field to it (\`reply { url: header "Location" }\`).`,
+  "loom.deployable-origin": (p: { name: unknown; origin: unknown }) =>
+    `deployable '${p.name}' lists origin "${p.origin}", which is not an origin. Write the scheme and host, and the port if any, with no path: "https://shop.example".`,
   "loom.api-status-unknown": (p: { name: unknown; record: unknown }) =>
-    `api '${p.name}' declares 'httpStatus ${p.record} -> …', but '${p.record}' is neither an error record this api can return nor a command record one of its routes sends. Name an 'error' record (or a stdlib error such as NotFound) to set its status, or the command record of a route ('route POST "/x" send Ctx.${p.record}') to declare 201.`,
+    `api '${p.name}' declares 'httpStatus ${p.record} -> …', but '${p.record}' is neither an error record this api can return nor a record one of its routes sends. Name an 'error' record (or a stdlib error such as NotFound) to set its status, or the command record of a route ('route POST "/x" send Ctx.${p.record}') to declare 201.`,
 
   // --- the M-T9.56 drain of `ddd-validator.ts` ----------------------------
   "loom.api-from-removed": (p: { name: unknown; sub: unknown }) =>

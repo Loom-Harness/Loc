@@ -200,6 +200,10 @@ export interface DeployableIR extends Sourced {
    *  side is derived from the hosted contexts).  Empty ⇒ the channel's
    *  events reach this deployable only via in-process dispatch. */
   channelSourceNames: string[];
+  /** The origins (`https://host[:port]`) a route's redirect may point at
+   *  beyond the deployable's own, which is always allowed.  Empty: own origin
+   *  only. */
+  origins: string[];
   /** HTTP port the deployable's web server listens on. */
   port: number;
   /** Backend deployable this frontend talks to.  Set only on a frontend;

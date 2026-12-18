@@ -58,9 +58,10 @@ import { projectionReadShape } from "../../ir/util/projection-read.js";
 import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import {
   type RoutedParamSource,
-  routeBindOf,
   routedParamBindings,
   routedParamSource,
+  routedWireName,
+  routeFormBody,
 } from "../../ir/util/routed-handler.js";
 import { reasonPhrase, wireStatus } from "../../ir/util/wire-policy.js";
 import {
@@ -383,11 +384,16 @@ function routedHandlerRoute(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
 ): string[] {
-  const slots: { name: string; type: TypeIR; source: RoutedParamSource }[] = [];
+  const slots: { name: string; type: TypeIR; source: RoutedParamSource; wire: string }[] = [];
   for (const p of h.params) {
     const rec = requestRecordFor(p.type, ctx);
     const add = (name: string, type: TypeIR): void => {
-      slots.push({ name, type, source: routedParamSource(name, route, false) });
+      slots.push({
+        name,
+        type,
+        source: routedParamSource(name, route, false),
+        wire: routedWireName(name, route) ?? name,
+      });
     };
     if (rec) for (const f of rec.fields) add(f.name, f.type);
     else add(p.name, p.type);
@@ -398,11 +404,11 @@ function routedHandlerRoute(
   const req: string[] = [];
   if (pathSlots.length > 0)
     req.push(
-      `params: z.object({ ${pathSlots.map((s) => `${s.name}: ${pathParamZod(s.type, ctx)}`).join(", ")} })`,
+      `params: z.object({ ${pathSlots.map((s) => `${JSON.stringify(s.wire)}: ${pathParamZod(s.type, ctx)}`).join(", ")} })`,
     );
   if (querySlots.length > 0)
     req.push(
-      `query: z.object({ ${querySlots.map((s) => `${s.name}: ${pathParamZod(s.type, ctx)}`).join(", ")} })`,
+      `query: z.object({ ${querySlots.map((s) => `${JSON.stringify(s.wire)}: ${pathParamZod(s.type, ctx)}`).join(", ")} })`,
     );
   if (bodySlots.length > 0) {
     req.push(
@@ -413,12 +419,18 @@ function routedHandlerRoute(
   // bytes of any media type.
   const headerSlots = slots.filter((s) => s.source === "header");
   if (headerSlots.length > 0) {
-    const key = (name: string): string => {
-      const b = routeBindOf(route, name);
-      return (b?.source === "header" ? b.header : name).toLowerCase();
-    };
     req.push(
-      `headers: z.object({ ${headerSlots.map((s) => `${JSON.stringify(key(s.name))}: z.string()${s.type.kind === "optional" ? ".optional()" : ""}`).join(", ")} })`,
+      `headers: z.object({ ${headerSlots.map((s) => `${JSON.stringify(s.wire.toLowerCase())}: z.string()${s.type.kind === "optional" ? ".optional()" : ""}`).join(", ")} })`,
+    );
+  }
+  // A form body: its fields as text, a part as a file.
+  const formBody = routeFormBody(route);
+  if (formBody) {
+    const parts = slots.filter((s) => s.source === "form" || s.source === "part");
+    const media =
+      formBody === "multipart" ? "multipart/form-data" : "application/x-www-form-urlencoded";
+    req.push(
+      `body: { content: { "${media}": { schema: z.object({ ${parts.map((s) => `${JSON.stringify(s.wire)}: ${s.source === "part" ? `z.any().openapi({ type: "string", format: "binary" })` : pathParamZod(s.type, ctx)}`).join(", ")} }) } }, required: true }`,
     );
   }
   if (slots.some((s) => s.source === "raw-body")) {

@@ -91,6 +91,7 @@ export function lowerDeployable(d: Deployable): DeployableIR {
     contextNames,
     dataSourceNames,
     channelSourceNames,
+    origins: [...d.origins],
     port: d.port ?? defaultPortFor(platform, uiFramework),
     targetName: d.targets?.ref?.name,
     auth,
