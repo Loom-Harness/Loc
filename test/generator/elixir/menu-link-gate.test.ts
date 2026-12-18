@@ -28,8 +28,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 
 /** Auth (or no-auth) Phoenix LiveView app with two pages — one gated by a
- *  currentUser-only `requires`, one ungated — plus an explicit menu so both
- *  are sidebar links. */
+ *  currentUser-only `requires`, one ungated — both sidebar links. */
 function system(opts: { auth: boolean; gate?: string }): string {
   const authBits = opts.auth ? `  user { id: string  role: string }\n` : "";
   const deployAuth = opts.auth ? "    auth: required\n" : "";
@@ -45,12 +44,6 @@ ${authBits}  subdomain Sales {
   ui Web {
     page Admin { route: "/admin" ${gateClause} body: Stack { Heading("Admin", level: 1) } }
     page Public { route: "/public" body: Stack { Heading("Public", level: 1) } }
-    menu {
-      section "Main" {
-        link Admin
-        link Public
-      }
-    }
   }
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
@@ -75,7 +68,7 @@ async function sidebar(opts: { auth: boolean; gate?: string }): Promise<string> 
   return src!;
 }
 
-describe("phoenix sidebar — menu-link gate", () => {
+describe("phoenix sidebar — link gate", () => {
   it("leaves an ungated page's link unwrapped", async () => {
     const src = await sidebar({ auth: true });
     // Only ONE `if` wrapper (Admin); Public is not gated.

@@ -197,6 +197,10 @@ export function printStructural(node: AstNode): string {
       return printI18nBlock(node as I18nBlock);
     case "UserBlock":
       return printUserBlock(node as UserBlock);
+    case "ServicePrincipal": {
+      const sp = node as import("../generated/ast.js").ServicePrincipal;
+      return `user ${sp.name} { ${sp.settings.map((st) => `${st.key}: ${st.value}`).join("  ")} }`;
+    }
     case "AuthBlock":
       return printAuthBlock(node as AuthBlock);
     case "TenancyDecl":
@@ -640,7 +644,10 @@ function printUiNotification(node: import("../generated/ast.js").UiNotification)
 
 function printPage(node: Page): string {
   const params = node.params.length > 0 ? `(${node.params.map(printParameter).join(", ")})` : "";
-  return block(`page ${node.name}${params}`, () => node.props.map(printPageProp));
+  // The menu metadata the scaffold macros synthesise has no source spelling
+  // (`menu { … }` is a removed form), so an ejected page carries none.
+  const written = node.props.filter((p) => !(p.$type === "PageMenuMeta" && !p.legacySpelling));
+  return block(`page ${node.name}${params}`, () => written.map(printPageProp));
 }
 
 function printPageProp(node: PageProp): string {

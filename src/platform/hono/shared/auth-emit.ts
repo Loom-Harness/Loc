@@ -21,6 +21,11 @@ import {
 } from "../../../ir/plan/effective-permissions.js";
 import { membershipAdmitsSwitch, membershipRole } from "../../../ir/plan/membership-role.js";
 import { principalCopy } from "../../../ir/plan/principal-copy.js";
+import {
+  type ServicePrincipalPlan,
+  servicePrincipals,
+  usesWithUser,
+} from "../../../ir/plan/service-principals.js";
 import type {
   AuthIR,
   AuthValueIR,
@@ -42,6 +47,7 @@ import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
   ORG_CONTEXT_HEADER,
+  PRINCIPAL_ROLE,
 } from "../../../util/principal.js";
 import {
   RETURN_ORIGINS_ENV,
@@ -117,6 +123,7 @@ export function emitAuthFiles(
       recordsAccess,
       membershipAdmitsSwitch(sys, hostedContextNames) !== undefined,
       effectivePermissions(sys),
+      { list: servicePrincipals(sys), used: usesWithUser(sys) },
     ),
   );
   out.set(authFile("openapi-security"), renderOpenApiSecurity(!!oidc, plan.gate));
@@ -529,6 +536,7 @@ function renderMiddleware(
   recordsAccess: boolean,
   admitsMember: boolean,
   grants: EffectivePermissionsPlan | undefined,
+  principals: PrincipalsSeam,
 ): string {
   const orgContext = plan.gate;
   const host = !!plan.registry;
@@ -973,7 +981,7 @@ export async function actAsUser(claims: UserClaims): Promise<void> {
       : ""
   }
 }
-${renderSystemPrincipal(user, tenantClaim, plan, grants)}`;
+${renderSystemPrincipal(user, tenantClaim, plan, grants, principals)}`;
 }
 
 /** The role-grants module section (`effectivePermissions`): the catalogue's
@@ -1030,6 +1038,7 @@ function renderSystemPrincipal(
   tenantClaim: string | undefined,
   plan: OrgContextPlan,
   grants: EffectivePermissionsPlan | undefined,
+  principals: PrincipalsSeam,
 ): string {
   const orgContext = plan.gate;
   const idField = actorIdField(user);
@@ -1162,7 +1171,9 @@ function renderSystemPrincipal(
     `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${orgContext ? ", operatingOrg: target" : ""} };`,
     ...(idField
       ? [
-          "    if (orgRoleLookup !== null) {",
+          principals.list.length > 0
+            ? `    if (orgRoleLookup !== null && !Object.hasOwn(SERVICE_PRINCIPALS, String(user.${idField}))) {`
+            : "    if (orgRoleLookup !== null) {",
           `      (next as { role?: string | null }).role = await orgRoleLookup(String(user.${idField}), target);`,
           ...(grants?.source === "membership"
             ? ["      applyRolePermissions(next, (next as { role?: string | null }).role ?? null);"]
@@ -1178,6 +1189,7 @@ function renderSystemPrincipal(
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
     "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
     "}",
+    ...renderRunAsPrincipal(user, grants, principals),
     "",
     "/** Run `fn` with the event origin of a tenant-owned ROW: the outbox capture,",
     " *  the channel envelope and a tenant-scoped fold read the ambient origin, so",
@@ -1806,4 +1818,92 @@ function stubValueForType(t: TypeIR): string {
 
 function snakeToCamel(name: string): string {
   return name.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+}
+
+/** The service principals the middleware module carries, and whether a body
+ *  runs a `with currentUser = …` frame. */
+interface PrincipalsSeam {
+  readonly list: readonly ServicePrincipalPlan[];
+  readonly used: boolean;
+}
+
+/** `runAsPrincipal` — the runtime of `with currentUser = Janitor | cause`.
+ *  Emitted only when a body uses it or the system declares a service
+ *  principal, so every other project is unchanged. */
+function renderRunAsPrincipal(
+  user: UserIR,
+  grants: EffectivePermissionsPlan | undefined,
+  principals: PrincipalsSeam,
+): string[] {
+  if (!principals.used && principals.list.length === 0) return [];
+  const idField = actorIdField(user);
+  const hasRole = user.fields.some((f) => f.name === PRINCIPAL_ROLE);
+  const setId = idField
+    ? `    (next as unknown as Record<string, unknown>)["${snakeToCamel(idField)}"] = id;`
+    : "    void id;";
+  const setRole =
+    hasRole || grants?.source === "membership"
+      ? "    (next as { role?: string | null }).role = role;"
+      : "";
+  const grant =
+    grants === undefined
+      ? ""
+      : grants.source === "membership"
+        ? "    applyRolePermissions(next, role);"
+        : "    addTokenRoleGrants(next);";
+  const table = Object.fromEntries(
+    principals.list.map((p) => [p.id, { name: p.name, role: p.role }]),
+  );
+  return [
+    "",
+    "/** The declared service principals by id: each one's name and the catalogue",
+    " *  role it holds in every tenant (implied, no membership row). */",
+    `const SERVICE_PRINCIPALS: Readonly<Record<string, { name: string; role: string }>> = ${JSON.stringify(table)};`,
+    "",
+    "/** `with currentUser = Janitor | cause { … }`: run `fn` as another",
+    " *  principal.  A service principal acts with its role's grants in the frame's",
+    " *  tenant; `cause` is the user whose request raised the event, with their",
+    " *  membership role there (no claims beyond the id: the token is gone).  The",
+    " *  operating tenant and `causedBy` do not change.  With no cause (a timer",
+    " *  tick) the frame's principal has no id, role or permission, so every gate",
+    " *  but an `isSystem` one refuses it. */",
+    "export async function runAsPrincipal<T>(",
+    '  principal: { service: string } | "cause",',
+    "  entry: { site: string },",
+    "  fn: (currentUser: User) => Promise<T>,",
+    "): Promise<T> {",
+    "  const ctx = requestContext();",
+    "  const origin = currentEventOrigin();",
+    "  const next: User = { ...systemPrincipalFor(origin), isSystem: false };",
+    "  let id: string | null = null;",
+    "  let role: string | null = null;",
+    '  if (principal === "cause") {',
+    "    id = origin?.causedBy ?? null;",
+    "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null) role = await orgRoleLookup(id, origin.tenant);",
+    "  } else {",
+    "    const found = Object.entries(SERVICE_PRINCIPALS).find(([, p]) => p.name === principal.service);",
+    "    if (found !== undefined) [id, role] = [found[0], found[1].role];",
+    "  }",
+    setId,
+    ...(setRole ? [setRole] : []),
+    ...(grant ? [grant] : []),
+    "  (ctx?.log ?? baseLogger).info(",
+    '    { event: "principal-override", principal: principal === "cause" ? "cause" : `service:${principal.service}`, site: entry.site, causedBy: origin?.causedBy ?? null },',
+    '    "principal override",',
+    "  );",
+    "  const frame = ctx ?? {",
+    "    correlationId: randomUUID(),",
+    "    currentUser: next,",
+    "    actorId: id,",
+    '    locale: "en",',
+    "    startedAt: Date.now(),",
+    "    scopeId: randomUUID(),",
+    "    parentId: null,",
+    '    traceId: "",',
+    '    spanId: "",',
+    "    log: baseLogger,",
+    "  };",
+    "  return requestContextStore.run({ ...frame, currentUser: next, actorId: id }, () => fn(next));",
+    "}",
+  ];
 }

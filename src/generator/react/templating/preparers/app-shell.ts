@@ -116,11 +116,9 @@ export function prepareAppShellVM(
   aggregates: readonly AppShellAggregate[],
   workflows: readonly { readonly name: string }[],
   systemName: string,
-  /** When the deployable's `ui:` block declares an explicit
-   *  `menu { … }`, the caller derives `navSections` from that block
-   *  (via `deriveSidebarFromUi`) and passes them here.  When
-   *  undefined the default hardcoded grouping (Aggregates / Workflows)
-   *  is used. */
+  /** The caller derives `navSections` (via `deriveSidebarFromUi`) and passes
+   *  them here.  When undefined the default hardcoded grouping (Aggregates /
+   *  Workflows) is used. */
   sidebarOverride?: NavSectionVM[],
   /** Explicit pages with non-conventional names emit
    *  at `src/pages/<name-snake>.tsx`.  The caller hands their
@@ -134,38 +132,29 @@ export function prepareAppShellVM(
    *  dangling reference (explicit-page-only uis emit no Home file).
    *  Default true is the safe assumption for callers without a ui. */
   hasScaffoldHome: boolean = true,
-  /** Explicit pages with `layout: none` — mounted OUTSIDE the
+  /** Pages under `frame: none` — mounted OUTSIDE the
    *  AppShell chrome as sibling routes to the layout-route.
    *  Imports go into the shared `imports` channel so each component
    *  appears once regardless of which shell branch routes it.
    *  Phoenix LiveView ignores this channel today. */
   outOfShellRoutes?: ExtraPageRoute[],
-  /** step 2: pre-built named-layout VMs from `layouts-emitter.ts`.
-   *  Each entry already has its slot JSX walked + its route bucket
-   *  populated.  The preparer flattens the per-entry routes into
-   *  `RouteVM[]` and threads the VM list into `AppShellVM.namedLayouts`
-   *  for the template to iterate. */
+  /** One entry per area `frame:`, with its markup walked and its route bucket
+   *  populated.  The preparer flattens the per-entry routes into `RouteVM[]`
+   *  and threads the VM list into `AppShellVM.namedLayouts` for the template
+   *  to iterate. */
   namedLayouts?: ReadonlyArray<{
     name: string;
-    hasHeader: boolean;
-    headerJsx: string;
-    hasSidebar: boolean;
-    sidebarJsx: string;
-    hasFooter: boolean;
-    footerJsx: string;
     usesNavigate: boolean;
-    /** Any slot renders a gated `NavLink`: the wrapper binds `currentUser`. */
+    /** The frame renders a gated `NavLink`: the wrapper binds `currentUser`. */
     usesCurrentUser?: boolean;
     routes: ExtraPageRoute[];
-    /** An area's `frame:` markup: the layout renders it in place of the
-     *  header/sidebar/footer slots. */
+    /** The area's `frame:` markup. */
     frameJsx?: string;
     /** The route tree of the area's sub-frames, mounted inside the layout route. */
     subframesJsx?: string;
   }>,
-  /** step 2: extra imports the named-layout JSX needs.
-   *  Already deduped by the layouts-emitter; the preparer appends
-   *  them to the shared `imports` list. */
+  /** Extra imports the frame JSX needs; the preparer appends them to the shared
+   *  `imports` list. */
   layoutImports?: ReadonlyArray<{ specifier: string; from: string }>,
   /** Observable workflows (workflow-instance-visibility.md) — those whose
    *  scaffold synthesised read-only instance pages.  Each gets a list route
@@ -322,7 +311,7 @@ export function prepareAppShellVM(
     });
   }
 
-  // Pages with `layout: none` — same import shape as the in-shell
+  // Pages under `frame: none` — same import shape as the in-shell
   // extras, routed via a separate channel that the template emits
   // OUTSIDE the AppShell layout-route.  Imports live in the
   // shared list so each component module is imported exactly
@@ -341,21 +330,14 @@ export function prepareAppShellVM(
   // one section, omitted entirely when its entry list is empty.
   const navSections = defaultNavSections(aggregates, workflows, uiPages, authUi);
 
-  // step 2 — flatten the pre-walked named-layout VMs into
-  // the AppShellVM channel + extend the import list.  Routes inside
-  // a named layout are routed via `<Route element={<NameLayout />}>
-  // <Route .../>… </Route>` in the template; the page-component
-  // imports for those routes are appended to the shared `imports`
-  // list (so e.g. `<Home />` resolves regardless of which channel
+  // Flatten the pre-walked area-frame VMs into the AppShellVM channel + extend
+  // the import list.  Routes inside an area frame are routed via
+  // `<Route element={<NameLayout />}> <Route .../>… </Route>` in the template;
+  // the page-component imports for those routes are appended to the shared
+  // `imports` list (so e.g. `<Home />` resolves regardless of which channel
   // routes it).
   const namedLayoutsVM = (namedLayouts ?? []).map((nl) => ({
     name: nl.name,
-    hasHeader: nl.hasHeader,
-    headerJsx: nl.headerJsx,
-    hasSidebar: nl.hasSidebar,
-    sidebarJsx: nl.sidebarJsx,
-    hasFooter: nl.hasFooter,
-    footerJsx: nl.footerJsx,
     usesNavigate: nl.usesNavigate,
     usesCurrentUser: nl.usesCurrentUser,
     frameJsx: nl.frameJsx,

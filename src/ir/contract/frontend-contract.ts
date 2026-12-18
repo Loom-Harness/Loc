@@ -2,7 +2,7 @@
 // that a frontend target emits from on its own — the resolved UI plus the wire
 // surface the generated client sees, and nothing of the domain behind it.
 //
-// Two halves.  The UI half is the system's `ui`s, root components and layouts,
+// Two halves.  The UI half is the system's `ui`s and root components,
 // copied through the allowlist in `ui-spec.ts`.  The wire half is the exposed
 // API: the operations of every context the system serves (`exposedContexts`),
 // the response record of each exposed aggregate and part, the declared
@@ -39,7 +39,6 @@ import type {
   EventIR,
   ExprIR,
   FieldIR,
-  LayoutIR,
   MessageIR,
   PayloadIR,
   RouteBindingIR,
@@ -71,7 +70,7 @@ import {
   workflowRunPath,
 } from "../util/workflow-command-route.js";
 import { drop, keep, list, type Rule, record, union } from "./allowlist.js";
-import { componentRule, exprRule, layoutRule, messageRule, typeRule, uiRule } from "./ui-spec.js";
+import { componentRule, exprRule, messageRule, typeRule, uiRule } from "./ui-spec.js";
 
 /** Bumped on any change a consumer must react to. */
 const FRONTEND_CONTRACT_VERSION = 1;
@@ -83,7 +82,6 @@ export interface FrontendContract {
     uis: UiIR[];
     /** Root-level components, visible to every ui. */
     components: ComponentIR[];
-    layouts: LayoutIR[];
     /** The `currentUser` claim shape page expressions read. */
     user?: { fields: ContractField[]; registry?: string };
   };
@@ -632,7 +630,6 @@ export function buildFrontendContract(
       components: model.components.map((c) =>
         as<ComponentIR>(componentRule, c, `${at}.component ${c.name}`),
       ),
-      layouts: sys.layouts.map((l) => as<LayoutIR>(layoutRule, l, `${at}.layout ${l.name}`)),
       ...(sys.user
         ? {
             user: {

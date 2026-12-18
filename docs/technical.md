@@ -936,8 +936,8 @@ fails generation on a binding site it does not recognise.
 | `form-helpers.ts` | Form seeding and `Controller` need over the shared form model: `formSeedTs` (a form's `defaultValues` from its `FormSpec` — record prefill, declared default, or the kind's zero), `needsController`, the `X id` picker targets. |
 | `pages-emitter.ts` | Page shell: wraps the walker's body TSX with `useForm`/mutation-hook/`useParams`/import declarations the body recorded on the walk context. |
 | `page-objects-builder.ts` / `walker-page-objects.ts` | Per-aggregate Playwright page-object class — keyed off the `data-testid` strings every primitive threads through (`testid:` named arg). |
-| `layouts-emitter.ts` | Per-layout shell (`<Outlet/>` wrappers, header/footer, sidebar slots). |
-| `menu-emitter.ts` | Sidebar / nav menu from `menu:` declarations + scaffold defaults. |
+| `frames-emitter.ts` | The `frame:` / `subframe:` clauses: the ui's shell and each area's layout route. |
+| `menu-emitter.ts` | The default shell's sidebar from the scaffold defaults and the custom pages. |
 | `walker/tsx-target.ts` | `WalkerTarget` implementation for TSX — state read/write, navigation, API call lowering, `match` rendering.  Imported by `body-walker.ts`. |
 | `walker/import-lines.ts` / `page-shell.ts` / `data-grid-child.ts` / `shared/` | Walker helpers — deduped import lines, page-shell wrapping, data-grid child rendering, shared argument helpers. The per-aggregate API module and the workflow and projection modules come from the shared `src/generator/_frontend/` emitters (`api-module.ts`, `workflows-module.ts`, `projections-module.ts`). |
 | `templating/` | Procedural TSX assembly helpers shared across the walker. |
