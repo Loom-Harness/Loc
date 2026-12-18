@@ -135,6 +135,13 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
+  partnership: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { user { id: string  tenantId: string } tenancy by user.tenantId of Org subdomain D { tenancy using Org { partnership using T(manage: m, zzzNotAParam: 1) } context C has handlers { aggregate Org { name: string } aggregate T is tenantOwned { name: string } } permissions { m } }  }`,
+      "zzzNotAParam",
+    ),
+  },
   tenantMembership: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(

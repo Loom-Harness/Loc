@@ -304,11 +304,8 @@ export const messages = {
   "loom.unknown-page-element#computed-callee":
     `a call in a rendered slot has a computed callee — the thing being called is ` +
     `an expression, not a name the walker can resolve, so the frontend renders nothing ` +
-    `for it and in a text slot the content is silently DROPPED. The usual cause is ` +
-    `calling a page \`action\` with arguments: an action is referenced BY NAME in an ` +
-    `event slot (\`onClick: save\`) and takes its payload from the primitive, never ` +
-    `\`onClick: save(x)\`. Pass the value through page \`state\` or the primitive's own ` +
-    `props instead.`,
+    `for it and in a text slot the content is silently DROPPED. Call the callee by its ` +
+    `name: a primitive, a component, or a page \`action\` on a \`Button\`'s \`onClick:\`.`,
   "loom.unresolved-page-ref": (p: { where: unknown; name: unknown }) =>
     `\`${p.name}\` in a rendered slot names no route parameter, \`state\` field, ` +
     `\`derived\` binding, enclosing lambda parameter, or store field, so the frontend has ` +
@@ -453,6 +450,8 @@ export const messages = {
   // SET, so the reply is the nearest legal spelling plus a sample of the set.
   "loom.import-not-found": (p: { path: unknown; resolved: unknown }) =>
     `import "${p.path}" names no file: nothing exists at ${p.resolved}.`,
+  "loom.import-misplaced": () =>
+    "An 'import' comes before every declaration of the file.  Move it up, under the 'version' line.",
   "loom.parse-error#unexpected-token": (p: {
     found: unknown;
     suggestion: unknown;

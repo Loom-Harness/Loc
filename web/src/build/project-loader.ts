@@ -2,6 +2,7 @@ import type { LangiumDocument } from "langium";
 import { URI } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
 import { isModel, type Model } from "../../../src/language/generated/ast.js";
+import { mismatchedLanguageVersion } from "../../../src/language/language-version.js";
 import type { Vfs, VfsPath } from "../vfs/types.js";
 
 /**
@@ -67,7 +68,10 @@ export async function loadProjectFromVfs(
     const doc = docs.createDocument(uri, text) as LangiumDocument<Model>;
     const model = doc.parseResult?.value;
 
-    if (model && isModel(model)) {
+    // A file written for another language version is reported by its
+    // `loom.version-mismatch` alone; its imports are not followed (the CLI
+    // loader does the same).
+    if (model && isModel(model) && !mismatchedLanguageVersion(text)) {
       const dir = posixDirname(absPath);
       for (const imp of model.imports ?? []) {
         const rawPath = imp.path;

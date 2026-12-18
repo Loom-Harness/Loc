@@ -94,6 +94,10 @@ export type PostFreezeConstruct =
    *  the quantified aggregate's repository (`guardedOpCalls`,
    *  `src/ir/validate/checks/exists-checks.ts`). */
   | "call:guardedOp@body"
+  /** `exists <Agg>` over an aggregate of another context on the same database:
+   *  the subquery and the in-app gate read that context's rows inside its read
+   *  scope (`src/ir/validate/checks/exists-checks.ts`). */
+  | "expr:existsCrossContext@query"
   /** A `crossTenant` rung (`allow crossTenant [write] on X when …`): the
    *  callers its `when` admits reach every tenant's rows, an arm of the row
    *  scope that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
@@ -157,6 +161,10 @@ export type PostFreezeConstruct =
    *  resolved against the api's routed operations and rendered through the
    *  operation's hooks. */
   | "call:apiOperation@page"
+  /** A page action called with arguments where a control stands
+   *  (`onClick: ship(row.id)`): the control hands the action its payload at
+   *  render time. */
+  | "call:actionArgs@page"
   /** An `X id unchecked` field of an aggregate or part: the reference is
    *  stored as given — no admission probe, no foreign key — and following it
    *  yields `X?` (`src/ir/plan/ref-scope.ts`). */
@@ -188,6 +196,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "expr:moneyDisplay@ui",
   "call:createAction@eventLog",
   "call:guardedOp@body",
+  "expr:existsCrossContext@query",
   "policy:crossTenantRung@context",
   "read:membershipRole@principal",
   "read:roleGrants@principal",
@@ -204,6 +213,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "expr:snapshot@body",
   "member:observe@aggregate",
   "call:apiOperation@page",
+  "call:actionArgs@page",
   "storage:severalDatabases@deployable",
   "key:ignoringTenant@unique",
 ];

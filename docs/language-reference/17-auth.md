@@ -713,6 +713,54 @@ An active membership also admits the operating-org switch: a caller whose `x-org
 | `tenantMembership` on an aggregate that is not `tenantOwned` | `loom.tenant-membership-not-tenant-owned` |
 | `tenantMembership` without `profileReaders` | `loom.tenant-membership-no-readers` |
 
+### Partnership between orgs — `partnership using`
+
+`partnership using P(manage: M)` in the tenancy block (`tenancy using <Registry> { … }`) makes the author's aggregate `P` the partnership between orgs, so that sharing and events can cross between two partner orgs. `M` is a declared permission (`permissions { orgsLink }`); only a caller holding it in the token makes or ends a partnership. A partnership is two plain tenant-owned `P` rows, one in each org, and the two orgs are partners only while both rows exist. The entry applies the `partnership` macro to `P`; it writes these declarations into and beside `P` (`unfold` ejects them as editable source, and an authored declaration of the same name wins):
+
+- into `P`: `other: <Registry> id`, a `create(other)` that begins `requires currentUser.permissions.contains(permissions.M)` (403) and raises `PLinked { partner, other }`, and a `destroy` with the same gate;
+- `event PLinked` / `event PUnlinked { partner: P id  other: <Registry> id }`, `repository Ps` and `criterion PTo(o)` (`other == o`);
+- `command LinkP { a, b }` and `commandHandler LinkPHandler`, which writes a row in `a` naming `b` and a row in `b` naming `a`, each inside `with organizationContext.org = … { }`, in one transaction;
+- `command UnlinkP { a, b }` and `commandHandler UnlinkPHandler`, which deletes both rows the same way and raises `PUnlinked` for each.
+
+`P` is `tenantOwned`, and the fields the author adds to it are optional or defaulted: a link writes `other` only. Each org reads its own partners through the ordinary tenant floor. A seed links two orgs by writing both rows as `raw` rows. The author routes the two commands from an `api`. Each `with` block runs in a request frame, so it is an ordinary override: it warns (`loom.with-org-override`) and writes an `org-override` log line.
+
+```ddd
+subdomain Ops {
+  permissions { orgsLink }
+  tenancy using Org { partnership using Partner(manage: orgsLink) }
+  context Directory {
+    aggregate Org has crud { name: string }
+    aggregate Partner is tenantOwned { note: string? }
+  }
+}
+api Admin {
+  route POST "/partners/link" send Directory.LinkPartner
+  route POST "/partners/unlink" send Directory.UnlinkPartner
+}
+```
+
+::: tabs backend
+== node
+```ts
+// <ctx>/dispatch.ts — dispatchLinkPartner: both rows in one transaction
+const __response = await db.transaction(async (tx) => {
+  await runInOrg(cmd.a, { site: "Directory" }, async (currentUser) => {
+    if (!((currentUser.permissions).includes("ops.orgsLink"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.orgsLink)");
+    const ab = Partner.create({ other: cmd.b });
+    await partners.save(ab);
+  });
+  await runInOrg(cmd.b, { site: "Directory" }, async (currentUser) => { /* the row in b naming a */ });
+});
+```
+::: end
+
+| Situation | Diagnostic |
+| --- | --- |
+| `partnership using` in a system with no `tenancy by … of <Registry>` | `loom.partnership-no-tenancy` |
+| `partnership(…)` written by hand, not through the tenancy block | `loom.partnership-not-bound` |
+| the bound aggregate is not `tenantOwned` | `loom.partnership-not-tenant-owned` |
+| `manage:` names no declared permission | `loom.macro-arg-unresolved-ref` |
+
 ### `read` — who may read an aggregate
 
 The same block holds each aggregate's **read gate**: one `read <Aggregate> requires <expr>` line that covers every read of it — the list `GET /<plural>`, the by-id `GET /<plural>/{id}`, each repository find's route, the audit history read, the scaffolded List page, and every `queryHandler` / `commandHandler` whose body reads the aggregate (a hand-written routed handler gets the gate as a leading `requires`, so it answers the same 403 as the derived routes; a handler reading several gated aggregates carries one gate per aggregate, in first-read order). It is evaluated **before** the load (403, so `/{id}` answers the same for an existing and a missing id — no existence oracle) and may read only `currentUser` and constants. An exposure gate (`pagedHandler(requires:)`, a route / handler `requires`) still ANDs on top. A repository `find` carries no `requires` of its own.
