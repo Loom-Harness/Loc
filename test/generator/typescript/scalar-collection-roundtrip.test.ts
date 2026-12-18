@@ -20,8 +20,8 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SOURCE = `
 system M {
   subdomain S {
-    context C has scaffoldHandlers {
-      aggregate Cart has crudish {
+    context C has handlers {
+      aggregate Cart has crud {
         prices: money[]
         rates: decimal[]
         counts: int[]
@@ -30,7 +30,7 @@ system M {
       }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

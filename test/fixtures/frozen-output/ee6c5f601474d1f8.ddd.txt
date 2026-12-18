@@ -1,7 +1,7 @@
 
 system Ops {
-  api A has scaffoldApi(of: S)
-  subdomain S { context C has scaffoldHandlers {
+  api A has routes(of: S)
+  subdomain S { context C has handlers {
     aggregate Order {
       note: string
       derived display: string = note

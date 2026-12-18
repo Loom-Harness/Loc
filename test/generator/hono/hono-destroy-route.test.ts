@@ -6,16 +6,16 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 //
 // The Hono backend emits a `DELETE /{id}` route + a repo `delete(id)` method
 // ONLY when the aggregate has a canonical (unnamed) destroy in the IR —
-// declared, or contributed by the `crudish` macro.  Aggregates without one
+// declared, or contributed by the `crud` macro.  Aggregates without one
 // keep their existing route/repo files byte-for-byte (no DELETE), so this is
 // purely additive.  See routes-builder.ts + repository-builder.ts.
 // ---------------------------------------------------------------------------
 
 const FIXTURE = `system AcmeDel {
   subdomain Ops {
-    context Ops has scaffoldHandlers {
-      // crudish injects a canonical create + destroy + update.
-      aggregate Widget has crudish {
+    context Ops has handlers {
+      // crud injects a canonical create + destroy + update.
+      aggregate Widget has crud {
         label: string
         size: int
       }
@@ -25,7 +25,7 @@ const FIXTURE = `system AcmeDel {
       }
     }
   }
-  api OpsApi has scaffoldApi(of: Ops)
+  api OpsApi has routes(of: Ops)
   storage pg { type: postgres }
   resource opsState { for: Ops, kind: state, use: pg }
   deployable opsApi {
@@ -48,7 +48,7 @@ function find(files: Map<string, string>, re: RegExp): string {
 }
 
 describe("Hono canonical-destroy → DELETE route", () => {
-  it("emits a DELETE /{id} route for the crudish (lifecycle-bearing) aggregate", async () => {
+  it("emits a DELETE /{id} route for the crud (lifecycle-bearing) aggregate", async () => {
     const files = await build();
     const routes = find(files, /ops-api\/routes\.ts$/);
     const dispatch = find(files, /ops\/dispatch\.ts$/);
@@ -70,7 +70,7 @@ describe("Hono canonical-destroy → DELETE route", () => {
     expect(dispatch).toContain('throw new ReferencedInUseError("Widget")');
   });
 
-  it("emits an `async delete(id)` method on the crudish aggregate's repository", async () => {
+  it("emits an `async delete(id)` method on the crud aggregate's repository", async () => {
     const files = await build();
     const repo = find(files, /widget\.repository\.ts$/i);
     expect(repo).toContain("async delete(id: Ids.WidgetId): Promise<void>");

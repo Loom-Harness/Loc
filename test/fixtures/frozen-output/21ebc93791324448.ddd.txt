@@ -8,7 +8,7 @@
 // block gates the runtime half of the scaffold's contract.
 system ExternHandlerSys {
   subdomain Sales {
-    context Sales has scaffoldHandlers {
+    context Sales has handlers {
       aggregate Order {
         customerId: string
         status: string
@@ -17,7 +17,7 @@ system ExternHandlerSys {
       queryHandler   GetQuote(sku: string): string extern;
     }
   }
-  api SalesApi has scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     route POST "/orders"        -> Sales.PlaceOrder
     route GET  "/quotes/{sku}"  -> Sales.GetQuote
   }

@@ -29,10 +29,10 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platformDecl: string, authLine = ", auth: required") => `
   system PS {
     user { id: guid  name: string }
-    subdomain D { context Shop has scaffoldHandlers {
+    subdomain D { context Shop has handlers {
       aggregate Order is auditable { code: string }
     }}
-    api A has scaffoldApi(of: D)
+    api A has routes(of: D)
     storage primary { type: postgres }
     resource st { for: Shop, kind: state, use: primary }
     deployable api { platform: ${platformSource(platformDecl)}, contexts: [Shop], dataSources: [st], serves: A, port: 8081${authLine} }
@@ -104,7 +104,7 @@ describe("lifecycle-stamp backend support gate", () => {
     system T {
       user { id: guid  tenantId: string }
       tenancy by user.tenantId of Org
-      subdomain S { context C has scaffoldHandlers {
+      subdomain S { context C has handlers {
         event Opened is tenantOwned { ledger: Ledger id }
         aggregate Ledger persistedAs: eventLog is tenantOwned {
           opened: bool
@@ -112,10 +112,10 @@ describe("lifecycle-stamp backend support gate", () => {
           create open() { emit Opened { ledger: id } }
           apply(e: Opened) { opened := true }
         }
-        aggregate Org has crudish { name: string }
+        aggregate Org has crud { name: string }
         policy { write Org requires currentUser.isSystem }
       }}
-      api A has scaffoldApi(of: S)
+      api A has routes(of: S)
       storage pg { type: postgres }
       resource st { for: C, kind: eventLog, use: pg }
       resource st2 { for: C, kind: state, use: pg }
@@ -154,10 +154,10 @@ describe("lifecycle-stamp backend support gate", () => {
   it("a stamp-free aggregate on node is clean", async () => {
     const loom = await buildLoomModel(`
       system PS {
-        subdomain D { context Shop has scaffoldHandlers {
+        subdomain D { context Shop has handlers {
           aggregate Order { code: string }
         }}
-        api A has scaffoldApi(of: D)
+        api A has routes(of: D)
         storage primary { type: postgres }
         resource st { for: Shop, kind: state, use: primary }
         deployable api { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 8081 }

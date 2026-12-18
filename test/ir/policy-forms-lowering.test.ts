@@ -18,9 +18,9 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C has scaffoldHandlers {
-      aggregate Org has crudish { name: string }
-      aggregate Doc is tenantOwned, auditable has crudish { title: string  open: bool }
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned, auditable has crud { title: string  open: bool }
       policy { ${policy} }${founded ? "\n      policy { write Org requires currentUser.role == admin }" : ""}
     }
   }
@@ -98,7 +98,7 @@ system S {
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C has scaffoldHandlers {
+    context C has handlers {
       aggregate Org { name: string }
       aggregate Doc is tenantOwned {
         title: string
@@ -108,7 +108,7 @@ system S {
       policy { read Doc requires true  read Org requires true  ${policy} }
     }
   }
-  api Api has scaffoldApi(of: M)
+  api Api has routes(of: M)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }

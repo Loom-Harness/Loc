@@ -133,7 +133,7 @@ export function candidates(spec: ModelSpec): ModelSpec[] {
     if (a.part !== null) push(mapAgg(spec, i, (x) => ({ ...x, part: null })));
     if (a.invariant !== null) push(mapAgg(spec, i, (x) => ({ ...x, invariant: null })));
     if (a.derived !== null) push(mapAgg(spec, i, (x) => ({ ...x, derived: null })));
-    if (!a.crudish) push(mapAgg(spec, i, (x) => ({ ...x, crudish: true, createField: null })));
+    if (!a.crud) push(mapAgg(spec, i, (x) => ({ ...x, crud: true, createField: null })));
   }
   for (let v = 0; v < spec.vos.length; v++) {
     const vo = spec.vos[v] as ModelSpec["vos"][number];

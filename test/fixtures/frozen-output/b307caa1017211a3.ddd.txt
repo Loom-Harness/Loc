@@ -2,18 +2,18 @@ system X {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       event Opened is tenantOwned { ledger: Ledger id }
       aggregate Ledger persistedAs: eventLog {
         opened: bool
         create open() { emit Opened { ledger: id } }
         apply(e: Opened) { opened := true }
       }
-      aggregate Org has crudish { name: string }
+      aggregate Org has crud { name: string }
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: eventLog, use: pg }
   resource st2 { for: C, kind: state, use: pg }

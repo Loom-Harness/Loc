@@ -1,6 +1,6 @@
-// Canonical CRUD lifecycle via `crudish`.
+// Canonical CRUD lifecycle via `crud`.
 //
-// `crudish` injects an `update(...)` operation plus a canonical (unnamed)
+// `crud` injects an `update(...)` operation plus a canonical (unnamed)
 // `create(...)` and `destroy { }`.  This example exists so the generated
 // hard-delete paths — Hono `DELETE /{id}` + repo `delete()`, .NET
 // `[HttpDelete]` + `Destroy<Agg>Command` + repo `DeleteAsync` — get real
@@ -8,9 +8,9 @@
 // Every other example leaves lifecycle implicit, so they never exercise the
 // canonical-destroy emission.
 subdomain Lifecycle {
-context Lifecycle has scaffoldHandlers {
+context Lifecycle has handlers {
 
-  aggregate Article has crudish {
+  aggregate Article has crud {
     headline: string check headlineIsRequired: headline.trim().length > 0
     // `immutable` — settable at creation (kept on the create surface) but
     // excluded from the update surface; exercises the writableCreateFields
@@ -19,7 +19,7 @@ context Lifecycle has scaffoldHandlers {
     content: string
   }
 
-  aggregate Tag has crudish {
+  aggregate Tag has crud {
     label: string check labelIsRequired: label.trim().length > 0
   }
 
@@ -41,6 +41,6 @@ context Lifecycle has scaffoldHandlers {
 system Lifecycle {
   storage db { type: postgres }
   resource lifecycleState { for: Lifecycle, kind: state, use: db }
-  api LifecycleApi has scaffoldApi(of: Lifecycle)
+  api LifecycleApi has routes(of: Lifecycle)
   deployable lifecycle { platform: node, contexts: [Lifecycle], dataSources: [lifecycleState], serves: LifecycleApi }
 }

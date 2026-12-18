@@ -18,14 +18,14 @@ system S {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain D {
-    context Billing with scaffoldHandlers {
-      aggregate Invoice with tenantOwned, crudish { number: string }
+    context Billing with handlers {
+      aggregate Invoice with tenantOwned, crud { number: string }
       event InvoiceIssued is tenantOwned { invoice: Invoice id }
       repository Invoices for Invoice { }
     }
-    context Catalog with scaffoldHandlers {
+    context Catalog with handlers {
       valueObject Origin { invoice: Invoice id? }
-      aggregate Plan with crudish {
+      aggregate Plan with crud {
         code: string
         lines: Invoice id[]
         origin: Origin?
@@ -34,12 +34,12 @@ system S {
       event PlanRepriced { plan: Plan id  cause: Invoice id? }
       repository Plans for Plan { }
     }
-    context Directory with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
+    context Directory with handlers {
+      aggregate Org with crud { name: string }
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api Api with scaffoldApi(of: D)
+  api Api with routes(of: D)
   storage pg { type: postgres }
   resource b { for: Billing, kind: state, use: pg }
   resource c { for: Catalog, kind: state, use: pg }
@@ -92,7 +92,7 @@ describe("shared contexts", () => {
 
   it("without tenancy there are none, and the contract says nothing", async () => {
     const plain = SRC.replace("tenancy by user.tenantId of Org", "")
-      .replace("with tenantOwned, crudish", "with crudish")
+      .replace("with tenantOwned, crud", "with crud")
       .replace("aggregate Plan", "aggregate Plan");
     const { sys, loom } = await load(plain);
     expect(sharedContexts(sys)).toEqual([]);

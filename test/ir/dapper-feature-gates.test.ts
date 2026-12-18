@@ -42,12 +42,12 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (
   platformClause: string,
   body: string,
-  aggHeader = "aggregate Order has crudish",
+  aggHeader = "aggregate Order has crud",
   layout = "",
 ): string => `
 system Shop {
   subdomain Orders {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       ${aggHeader} {
         code: string
         total: money
@@ -55,7 +55,7 @@ system Shop {
 ${body}
     }
   }
-  api A has scaffoldApi(of: Orders)
+  api A has routes(of: Orders)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg${layout} }
   deployable d {
@@ -132,14 +132,7 @@ describe("`persistence: dapper` — query-time projections emit; the column-less
   // way out the old message offered, and it never worked.
   it("routes the column-less refusal through the universal gate, not this adapter", async () => {
     const codesFor = async (clause: string) =>
-      (
-        await diagsFor(
-          clause,
-          AGGREGATION_PROJECTION,
-          "aggregate Order has crudish",
-          DOCUMENT_ORDER,
-        )
-      )
+      (await diagsFor(clause, AGGREGATION_PROJECTION, "aggregate Order has crud", DOCUMENT_ORDER))
         .filter((d) => d.severity === "error")
         .map((d) => d.code);
     const onDapper = await codesFor("dotnet { persistence: dapper }");
@@ -159,7 +152,7 @@ describe("`persistence: dapper` — query-time projections emit; the column-less
       await diagsFor(
         "dotnet { persistence: dapper }",
         PER_ROW_PROJECTION,
-        "aggregate Order has crudish",
+        "aggregate Order has crud",
         DOCUMENT_ORDER,
       )
     ).filter((d) => d.severity === "error");

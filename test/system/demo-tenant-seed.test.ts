@@ -22,14 +22,14 @@ system Billing {
   tenancy by user.orgId of Org
   subdomain Money {
     permissions { manageOrgs }
-    context Invoicing has scaffoldHandlers {
+    context Invoicing has handlers {
       aggregate Org { name: string  seats: int  active: bool }
       aggregate Invoice is tenantOwned { number: string }
     }
   }
   storage primary { type: postgres }
   resource invState { for: Invoicing, kind: state, use: primary }
-  api MoneyApi has scaffoldApi(of: Money)
+  api MoneyApi has routes(of: Money)
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Invoicing]

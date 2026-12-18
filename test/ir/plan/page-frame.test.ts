@@ -9,10 +9,10 @@ import { parseValid } from "../../_helpers/parse.js";
 
 const sys = (members: string) => `
 system S {
-  subdomain Sub { context C has scaffoldHandlers {
-    aggregate Thing has crudish { name: string }
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
   } }
-  api SubApi has scaffoldApi(of: Sub)
+  api SubApi has routes(of: Sub)
   ui WebApp {
     framework: react
     ${members}

@@ -32,12 +32,12 @@ system Billder {
       aggregate Invoice { number: string  amountDue: decimal }
     }
     context Accounts {
-      // The registry — named in `of`, no tenancy marker.  `has crudish` is not
+      // The registry — named in `of`, no tenancy marker.  `has crud` is not
       // decoration: the signup bootstrap two sections down turns on `POST
       // /organizations` existing, and an aggregate with no `create` emits a
       // read-only API.  `tenancy-owned.ddd` — the fixture that pins the
       // bootstrap end-to-end — declares it the same way.
-      aggregate Organization has crudish { name: string }
+      aggregate Organization has crud { name: string }
     }
   }
   // deployables need `auth: required` — the filter/stamp read the principal
@@ -142,7 +142,7 @@ subdomain Core {
     partnership using Partner(manage: orgsLink)
   }
   context People {
-    aggregate Org has crudish { name: string }
+    aggregate Org has crud { name: string }
     aggregate Member is tenantOwned { }
   }
 }
@@ -316,7 +316,7 @@ clause is an error on an aggregate that is not tenant-owned
 once, with no second `tenant_id`.
 
 ```ddd
-aggregate Item with tenantOwned, crudish {
+aggregate Item with tenantOwned, crud {
   sku: string
   serial: string
   unique (sku)                            // per org
@@ -428,9 +428,9 @@ tenant's row is refused **exactly as an id naming no row at all** — same statu
 same problem body — so the refusal reveals nothing about other tenants' rows.
 
 ```ddd
-aggregate Invoice is tenantOwned has crudish { number: string }
-aggregate Plan has crudish { code: string }
-aggregate Payment is tenantOwned has crudish {
+aggregate Invoice is tenantOwned has crud { number: string }
+aggregate Plan has crud { code: string }
+aggregate Payment is tenantOwned has crud {
   invoice: Invoice id      // probed: must be readable by the caller
   plan: Plan id?           // shared: any existing plan (the FK decides)
   operation relink(to: Invoice id) { invoice := to }
@@ -467,7 +467,7 @@ foreign key with `ON DELETE RESTRICT`, see
 
 ```ddd
 context Orders {
-  aggregate Order is tenantOwned has crudish {
+  aggregate Order is tenantOwned has crud {
     customer: Customers.Customer id   // probed: Customer's gate, then its scope
   }
 }
@@ -599,7 +599,7 @@ rows no tenant command owns. Under `tenancy by`, a fold over tenant events
   `tenant_id = currentUser.<claim>`.
 
 ```ddd
-aggregate Acct is tenantOwned has crudish {
+aggregate Acct is tenantOwned has crud {
   owner: string
   operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
 }
@@ -674,7 +674,7 @@ the shared contexts after `OK`, and the reference OpenAPI document of a
 deployable hosting one lists them under `x-shared-contexts`.
 
 ```ddd
-aggregate Plan has crudish {                // shared: no tenantOwned
+aggregate Plan has crud {                // shared: no tenantOwned
   code: string
   owner: Invoice id            // error: loom.tenancy-orgless-ref
   operation note() { emit PlanNoted { plan: this.id } }
@@ -735,7 +735,7 @@ access meaning, and a parent org does not see its child orgs' rows.
 ```ddd
 tenancy by user.tenantId of Organization
 
-aggregate Organization is tenantRegistry has crudish {
+aggregate Organization is tenantRegistry has crud {
   name: string
 }
 ```
@@ -802,8 +802,8 @@ The rung is rendered on `platform: node`; the frozen backends refuse it
 
 ```ddd
 context Books {
-  aggregate Memo is tenantOwned has crudish { label: string }
-  aggregate Note is tenantOwned has crudish { label: string  hits: int }
+  aggregate Memo is tenantOwned has crud { label: string }
+  aggregate Note is tenantOwned has crud { label: string  hits: int }
   // …
   policy {
     allow local on Memo       // the floor, spelled out
@@ -852,8 +852,8 @@ shared row, so a read grantee cannot write itself a write share:
 
 ```ddd
 context Catalog {
-  aggregate Category is tenantOwned has crudish { name: string }
-  aggregate CategoryShare is tenantOwned has crudish(updateOnly: true) {
+  aggregate Category is tenantOwned has crud { name: string }
+  aggregate CategoryShare is tenantOwned has crud(updateOnly: true) {
     category: Category id
     grantee: string
     write: bool
@@ -865,8 +865,8 @@ context Catalog {
     }
     destroy { }
   }
-  aggregate Product is tenantOwned has crudish { name: string  category: Category id }
-  aggregate Note is tenantOwned, auditable has crudish { body: string }
+  aggregate Product is tenantOwned has crud { name: string  category: Category id }
+  aggregate Note is tenantOwned, auditable has crud { body: string }
 
   policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
   policy SharedWithMe(p: Product): bool =
@@ -1013,10 +1013,10 @@ system OrgContext {
 
   subdomain Core {
     context Books {
-      aggregate Account is tenantOwned has crudish {   // filter + stamp: organizationContext.org
+      aggregate Account is tenantOwned has crud {   // filter + stamp: organizationContext.org
         label: string
       }
-      aggregate Org is tenantRegistry has crudish {
+      aggregate Org is tenantRegistry has crud {
         name: string
       }
     }
@@ -1119,7 +1119,7 @@ capability `accessRecord` (`loom.access-record-required`), is `tenantOwned`
 registry is hosted.
 
 ```ddd
-aggregate Org is tenantRegistry has crudish { name: string }
+aggregate Org is tenantRegistry has crud { name: string }
 aggregate AccessRecord is tenantOwned, accessRecord { }
 policy {
   allow crossTenant on Org when currentUser.role == support
@@ -1194,7 +1194,7 @@ entry.
 
 ```ddd
 aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) { }
-aggregate Account audited is tenantOwned has crudish { label: string }
+aggregate Account audited is tenantOwned has crud { label: string }
 ```
 
 Each actor resolves to one of three kinds, tried in this order:

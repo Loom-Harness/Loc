@@ -149,7 +149,7 @@ describe("redis broker transport (M-T4.4 slice 2)", () => {
 system Bare {
   subdomain S {
     context C {
-      aggregate Item has crudish { name: string }
+      aggregate Item has crud { name: string }
     }
   }
   storage primary { type: postgres }

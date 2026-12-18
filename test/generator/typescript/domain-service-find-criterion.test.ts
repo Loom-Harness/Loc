@@ -8,14 +8,14 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
 system D {
-  subdomain S { context Accounts has scaffoldHandlers {
-    aggregate Account has crudish { holder: string }
+  subdomain S { context Accounts has handlers {
+    aggregate Account has crud { holder: string }
     criterion ByHolder(holder: string) of Account = this.holder == holder
     domainService Registration {
       operation isHolderFree(holder: string): bool { return Account.find(ByHolder(holder)) == null }
     }
   } }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Accounts, kind: state, use: pg }
   deployable n { platform: node, contexts: [Accounts], dataSources: [st], serves: A, port: 5001 }

@@ -21,7 +21,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (body: string): string => `
 system S {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       enum Status { Draft, Cancelled }
       aggregate Order { code: string  status: Status  region: string }
       criterion ActiveOrder of Order = status != Cancelled
@@ -31,7 +31,7 @@ system S {
       workflow W { create(c: C) { ${body} } }
     }
   }
-  api A has scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }

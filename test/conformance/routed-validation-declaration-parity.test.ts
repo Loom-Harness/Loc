@@ -1,5 +1,5 @@
 // Cross-backend parity for the WIRE-VALIDATION 422 on a routed handler's route
-// (`route <M> "<path>" -> Ctx.Handler`, and the `scaffoldGetApi` / `scaffoldGet`
+// (`route <M> "<path>" -> Ctx.Handler`, and the `getRoute` / `getHandler`
 // routes, which are routed handlers).
 //
 // A routed route parses every request part it binds — a typed `{path}` token, a
@@ -37,7 +37,7 @@ const FAMILIES = [...new Set(defaultBuiltInBackends().map((b) => b.manifest.fami
 const SRC = `
 system RoutedDecl {
   subdomain RS {
-    context R has scaffoldHandlers {
+    context R has handlers {
       aggregate Customer {
         email: string
         create(email: string) { }
@@ -69,7 +69,7 @@ system RoutedDecl {
       }
     }
   }
-  api RApi has scaffoldApi(of: RS) {
+  api RApi has routes(of: RS) {
     route GET "/wallets/by_owner/{owner}" -> R.ListWalletsByOwner
     route GET "/wallets/by_label" -> R.ListWalletsByLabel
     route GET "/wallets/any" -> R.ListAnyWallets

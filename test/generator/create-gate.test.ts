@@ -2,7 +2,7 @@
 //
 // After Stage 4 the implicit hard-coded create is gone: a backend emits a
 // create surface (route + request DTO + factory/command) only when the
-// aggregate declares one — explicit `create(...)` or via `crudish`, which
+// aggregate declares one — explicit `create(...)` or via `crud`, which
 // lowering records as `canonicalCreate` (`hasCreate`).  An aggregate with
 // neither is not constructible over HTTP and emits no create; it is reached
 // only through its own operations.  Gated on every backend (Hono + .NET here;
@@ -12,7 +12,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 
-// `Product` is crudish (constructible).  `Ledger` is non-constructible
+// `Product` is crud (constructible).  `Ledger` is non-constructible
 // under the Stage-4 invariant gate: its invariant (`balance >= 0`)
 // references a `managed` field that isn't in the create input, so it can't
 // be satisfied by a plain create — Ledger is built only via its `adjust`
@@ -21,8 +21,8 @@ import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 const FIXTURE = `
 system Demo {
   subdomain Shop {
-    context Catalog has scaffoldHandlers {
-      aggregate Product has crudish {
+    context Catalog has handlers {
+      aggregate Product has crud {
         sku: string
         price: decimal
       }
@@ -34,7 +34,7 @@ system Demo {
       }
     }
   }
-  api ShopApi has scaffoldApi(of: Shop)
+  api ShopApi has routes(of: Shop)
   storage primarySql { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primarySql }
   deployable honoApi   { platform: node   contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
@@ -59,7 +59,7 @@ describe("create gate — non-constructible aggregates emit no create", () => {
     const dispatch = findFile(files, /catalog\/dispatch\.ts$/)!;
     const product = wire + dispatch + findFile(files, /product\.routes\.ts$/i)!;
     const ledger = wire + dispatch + (findFile(files, /ledger\.routes\.ts$/i) ?? "");
-    // Product (crudish) carries the create surface.
+    // Product (crud) carries the create surface.
     expect(product).toMatch(/CreateProductRequest/);
     expect(product).toMatch(/Product\.create\(/);
     // Ledger has no create route, DTO, response or factory call — only its

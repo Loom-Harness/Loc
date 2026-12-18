@@ -18,17 +18,17 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 const system = (call: string, frontend = "react") => `
 system S {
   subdomain Notes {
-    context NotesCtx has scaffoldHandlers {
-      aggregate Note has crudish { title: string }
+    context NotesCtx has handlers {
+      aggregate Note has crud { title: string }
     }
   }
   subdomain Tasks {
-    context TasksCtx has scaffoldHandlers {
-      aggregate Task has crudish { name: string }
+    context TasksCtx has handlers {
+      aggregate Task has crud { name: string }
     }
   }
-  api NotesApi has scaffoldApi(of: Notes)
-  api TasksApi has scaffoldApi(of: Tasks)
+  api NotesApi has routes(of: Notes)
+  api TasksApi has routes(of: Tasks)
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   resource tasksState { for: TasksCtx, kind: state, use: db }
@@ -125,14 +125,14 @@ describe("an api operation named as an OperationForm operand", () => {
   const form = (body: string) => `
 system S {
   subdomain Sales {
-    context SalesCtx has scaffoldHandlers {
-      aggregate Order has crudish {
+    context SalesCtx has handlers {
+      aggregate Order has crud {
         status: string
         operation ship(carrier: string) { status := carrier }
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
@@ -171,15 +171,15 @@ describe("an explicit permission probe on an api write", () => {
   const page = (cond: string, frontend = "react") => `
 system S {
   subdomain Sales {
-    context SalesCtx has scaffoldHandlers {
-      aggregate Order has crudish {
+    context SalesCtx has handlers {
+      aggregate Order has crud {
         status: string
         operation ship(carrier: string) when status == "new" { status := carrier }
         operation note(text: string) { status := text }
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
@@ -218,9 +218,9 @@ describe("an OperationForm's onResult arms", () => {
   const form = (formArgs: string) => `
 system S {
   subdomain Sales {
-    context SalesCtx has scaffoldHandlers {
+    context SalesCtx has handlers {
       error Rejected { reason: string }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         status: string
         operation ship(carrier: string): Order or Rejected {
           status := carrier
@@ -229,7 +229,7 @@ system S {
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
@@ -274,8 +274,8 @@ describe("an explicit api route a page links to", () => {
   const model = (body: string, frontend = "react") =>
     `system S {
   subdomain Sales {
-    context SalesCtx has scaffoldHandlers {
-      aggregate Order has crudish { customerId: string }
+    context SalesCtx has handlers {
+      aggregate Order has crud { customerId: string }
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       queryHandler ListOrdersByCustomer(customerId: string): Order[] {
         let r = Order.all(OrdersByCustomer(customerId))
@@ -283,7 +283,7 @@ describe("an explicit api route a page links to", () => {
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     route GET "/orders/by_customer/{customerId}" -> SalesCtx.ListOrdersByCustomer
   }
   storage db { type: postgres }

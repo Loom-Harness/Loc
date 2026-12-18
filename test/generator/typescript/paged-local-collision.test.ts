@@ -41,8 +41,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = (persistence: string) => `
 system PagedLocals {
   subdomain S {
-    context C has scaffoldHandlers {
-      aggregate Order has crudish {
+    context C has handlers {
+      aggregate Order has crud {
         code: string  region: string  offset: int  total: int  totalPages: int  items: int
       }
       criterion OrderPlain(region: string) of Order = this.region == region
@@ -56,7 +56,7 @@ system PagedLocals {
       criterion OrderRun(query: int, result: int, rootRows: int, rootIds: int, page: int) of Order = this.items == query && this.total == result && this.offset == rootRows && this.totalPages == rootIds && this.items == page
       queryHandler RunOrder(query: int, result: int, rootRows: int, rootIds: int, page: int): Order[] { let r = Order.all(OrderRun(query, result, rootRows, rootIds, page))  return r }
       queryHandler OneOrder(query: int, result: int, rootRows: int, rootIds: int, page: int): Order? { let r = Order.find(OrderRun(query, result, rootRows, rootIds, page))  return r }
-      aggregate Basket has crudish {
+      aggregate Basket has crud {
         n: int
         contains lines: BasketLine[]
         entity BasketLine { sku: string }
@@ -67,12 +67,12 @@ system PagedLocals {
       queryHandler PageBasket(query: int, result: int, rootRows: int, rootIds: int): Basket paged { let r = Basket.all(BasketPaged(query, result, rootRows, rootIds))  return r }
       criterion OrderBySort(sortable: string, sortField: string, orderBy: string, total: int, items: int) of Order = this.code == sortable && this.region == sortField && this.total == total
       queryHandler PageOrderBySort(sortable: string, sortField: string, orderBy: string, total: int, items: int): Order paged { let r = Order.all(OrderBySort(sortable, sortField, orderBy, total, items))  return r }
-      aggregate Doc has crudish { total: int  offset: int }
+      aggregate Doc has crud { total: int  offset: int }
       criterion DocByTotal(total: int, offset: int, totalPages: int, items: int, matched: int) of Doc = this.total == total && this.offset == offset
       queryHandler PageDocByTotal(total: int, offset: int, totalPages: int, items: int, matched: int): Doc paged { let r = Doc.all(DocByTotal(total, offset, totalPages, items, matched))  return r }
       criterion DocRun(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int) of Doc = this.total == query && this.offset == result && this.total == rootRows && this.total == rootIds && this.total == page && this.total == rows
       queryHandler RunDoc(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int): Doc[] { let r = Doc.all(DocRun(query, result, rootRows, rootIds, page, rows))  return r }
-      aggregate Emb has crudish {
+      aggregate Emb has crud {
         total: int  offset: int
         contains lines: Line[]
         entity Line { sku: string }
@@ -94,7 +94,7 @@ system PagedLocals {
       queryHandler RunAccount(query: int, result: int, rootRows: int, rootIds: int, page: int, rows: int, all: int): Account[] { let r = Account.all(AccountRun(query, result, rootRows, rootIds, page, rows, all))  return r }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }
   resource lg { for: C, kind: eventLog, use: pg }

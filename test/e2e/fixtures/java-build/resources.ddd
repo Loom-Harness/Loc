@@ -1,7 +1,7 @@
 system RC {
   subdomain D {
-    context Sales has scaffoldHandlers {
-      aggregate Order has crudish { name: string }
+    context Sales has handlers {
+      aggregate Order has crud { name: string }
       workflow archive {
         create(name: string) {
           let prev = salesFiles.get("orders/" + name)
@@ -12,7 +12,7 @@ system RC {
       }
     }
   }
-  api A has scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   storage files { type: s3, config: { bucket: "app-files" } }
   storage jobs { type: rabbitmq }

@@ -93,7 +93,7 @@ The first subtype that shares the table brings the discriminator, and the
 migration chain adds it; dropping the last one drops it again:
 
 ```ddd
-aggregate Lathe extends Asset has crudish { spindles: int }
+aggregate Lathe extends Asset has crud { spindles: int }
 ```
 
 ```sql
@@ -287,8 +287,8 @@ abstract aggregate Party {
   email: string
   unique (email)
 }
-aggregate Customer extends Party has crudish { creditLimit: decimal }
-aggregate Supplier extends Party has crudish { rating: int }
+aggregate Customer extends Party has crud { creditLimit: decimal }
+aggregate Supplier extends Party has crud { rating: int }
 // resource … { …, inheritanceUsing: { Party: ownTable, Customer: ownTable, Supplier: ownTable } }
 ```
 ```sql
@@ -318,8 +318,8 @@ with it (`<table>_<kind>_<cols>_uq`):
 
 ```ddd
 abstract aggregate Machine { serial: string  unique (serial) }   // layout sharedTable
-aggregate Lathe extends Machine has crudish { model: string  unique (model) }
-aggregate Press extends Machine has crudish { model: string }
+aggregate Lathe extends Machine has crud { model: string  unique (model) }
+aggregate Press extends Machine has crud { model: string }
 ```
 ```sql
 CREATE UNIQUE INDEX "machines_serial_uq" ON "floor"."machines" ("serial");

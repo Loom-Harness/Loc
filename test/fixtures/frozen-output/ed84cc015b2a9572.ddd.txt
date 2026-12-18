@@ -32,7 +32,7 @@
 // the same names; `label` is the control.
 system PythonReservedWords {
   subdomain Sales {
-    context Things has scaffoldHandlers {
+    context Things has handlers {
       // An enum whose VALUE is a python keyword: a `StrEnum` member cannot be
       // named `lambda`, the wire value and the stored column must still be.
       enum Mode { lambda, plain }
@@ -42,7 +42,7 @@ system PythonReservedWords {
         label: string
       }
 
-      aggregate Thing has crudish {
+      aggregate Thing has crud {
         def: string
         lambda: int
         pass: bool
@@ -72,7 +72,7 @@ system PythonReservedWords {
     }
   }
 
-  api SalesApi has scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     route GET "/things/by_def/{def}/{elif}" -> Things.ListThingsByDef
   }
   storage pg { type: postgres }

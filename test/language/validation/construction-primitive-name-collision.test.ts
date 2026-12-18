@@ -24,7 +24,7 @@ system Demo {
   subdomain S {
     context C {
       valueObject ${name} { amount: decimal  currency: string }
-      aggregate T has crudish {
+      aggregate T has crud {
         m: ${name}
         operation o() { m := ${ctor} }
       }
@@ -48,7 +48,7 @@ system Demo {
   subdomain S {
     context C {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate T has crudish { price: decimal }
+      aggregate T has crud { price: decimal }
     }
   }
   ui WebApp {

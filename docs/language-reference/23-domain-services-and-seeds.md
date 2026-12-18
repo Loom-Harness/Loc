@@ -18,7 +18,7 @@ Every tab below is from one five-deployable generation (node / dotnet / python /
 
 ```ddd
 context Accounts {
-  aggregate Account has crudish {
+  aggregate Account has crud {
     holder: string
     balance: Money
     operation withdraw(amount: Money) { balance := balance - amount }

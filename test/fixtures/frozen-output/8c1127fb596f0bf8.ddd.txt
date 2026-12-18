@@ -39,7 +39,7 @@
 //             money op param as the raw JSON string.
 system MoneyNullable {
   subdomain Billing {
-    context Billing has scaffoldHandlers {
+    context Billing has handlers {
       aggregate Invoice {
         subtotal: money
         fee: money?
@@ -184,7 +184,7 @@ system MoneyNullable {
     }
   }
 
-  api BillingApi has scaffoldApi(of: Billing) {
+  api BillingApi has routes(of: Billing) {
     route GET "/ledgers/over/{min}" -> Billing.ListLedgersOver
   }
   storage primary { type: postgres }

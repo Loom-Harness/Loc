@@ -178,11 +178,11 @@ function source(platform: string, finds: string): string {
   return `
     system S {
       user { id: guid  name: string  isAdmin: bool }
-      api OrdersApi has scaffoldApi(of: M)
+      api OrdersApi has routes(of: M)
       subdomain M {
-        context C has scaffoldHandlers {
+        context C has handlers {
           valueObject Flags { active: bool  label: string }
-          aggregate Order has crudish {
+          aggregate Order has crud {
             code:  string
             qty:   int
             live:  bool

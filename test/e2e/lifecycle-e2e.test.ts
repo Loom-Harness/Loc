@@ -113,8 +113,8 @@ function fixture(cell: Cell, v2: boolean): string {
   return `
 system Lifecycle {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         customerId: string
         status: string${v2 ? "\n        priority: int?" : ""}
         operation place() {
@@ -129,8 +129,8 @@ system Lifecycle {
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       channel Pings { carries: OrderPinged  delivery: broadcast  retention: ephemeral }
     }
-    context Shipping has scaffoldHandlers {
-      aggregate Shipment has crudish {
+    context Shipping has handlers {
+      aggregate Shipment has crud {
         orderRef: Orders.Order id${cell.backend === "node" ? " unchecked" : ""}
         status: string
       }
@@ -169,7 +169,7 @@ system Lifecycle {
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   channelSource pingBus { for: Pings, use: cache }
   timerSource sweep { for: SweepTick, every: 2s }
-  api A has scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Orders, Shipping]
@@ -646,12 +646,12 @@ system Gate {
     enforcement: opt
     oidc { issuer: env("OIDC_ISSUER") clientId: "gate" audience: env("OIDC_AUDIENCE") }
   }
-  subdomain M { context C has scaffoldHandlers {
-    aggregate Doc has crudish { title: string }
+  subdomain M { context C has handlers {
+    aggregate Doc has crud { title: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api GateApi has scaffoldApi(of: M)
+  api GateApi has routes(of: M)
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [C]

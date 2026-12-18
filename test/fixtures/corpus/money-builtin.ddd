@@ -9,7 +9,7 @@
 // carries this fixture's golden.
 system MoneyBuiltin {
   subdomain Shop {
-    context Shop has scaffoldHandlers {
+    context Shop has handlers {
       aggregate Product {
         name: string
         price: Money
@@ -42,7 +42,7 @@ system MoneyBuiltin {
     }
   }
 
-  api ShopApi has scaffoldApi(of: Shop) { }
+  api ShopApi has routes(of: Shop) { }
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable d {

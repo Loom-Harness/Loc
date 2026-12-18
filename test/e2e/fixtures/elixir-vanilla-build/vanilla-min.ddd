@@ -5,14 +5,14 @@
 // OpenAPI parity with the same `.ddd` under `foundation: vanilla`.
 system Tasks {
   subdomain Productivity {
-    context Tracker has scaffoldHandlers {
-      aggregate Task has crudish {
+    context Tracker has handlers {
+      aggregate Task has crud {
         title: string
         done: bool
       }
     }
   }
-  api TrackerApi has scaffoldApi(of: Productivity)
+  api TrackerApi has routes(of: Productivity)
   storage primary { type: postgres }
   resource trackerState { for: Tracker, kind: state, use: primary }
   deployable api {

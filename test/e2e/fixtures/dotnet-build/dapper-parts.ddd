@@ -6,13 +6,13 @@
 // replaced on save, and cascade-deleted.  Build under `dotnet build /warnaserror`.
 
 system DapperParts {
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
 
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       enum LineKind { Physical, Digital }
 
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customer: string
         placedAt: datetime
         contains lineItems: LineItem[]

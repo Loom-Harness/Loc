@@ -356,17 +356,17 @@ capability tenantOwned { archived: bool }
     expect(unfolded).not.toMatch(/tenantId/);
   });
 
-  it("unfolds `scaffoldPaged(of: <retrieval>, requires: <Policy>)` into the gated handler", async () => {
+  it("unfolds `pagedHandler(of: <retrieval>, requires: <Policy>)` into the gated handler", async () => {
     const source = `
-context Sales has scaffoldPaged(of: TopInRegion, requires: Staff) {
+context Sales has pagedHandler(of: TopInRegion, requires: Staff) {
   aggregate Order { region: string  rank: int }
   policy Staff(): bool = true
   criterion InRegion(rgn: string) of Order = region == rgn
   retrieval TopInRegion(rgn: string) of Order { where InRegion(rgn)  sort: [rank desc] }
 }
 `;
-    const unfolded = await unfold(source, "scaffoldPaged");
-    expect(unfolded).not.toContain("scaffoldPaged");
+    const unfolded = await unfold(source, "pagedHandler");
+    expect(unfolded).not.toContain("pagedHandler");
     expect(unfolded).toMatch(
       /queryHandler ListOrderByTopInRegion\(query: ListOrderByTopInRegionQuery\): Order paged \{\s*requires Staff\(\)\s*let r = Orders\.all\(TopInRegion\(query\.rgn\)\)\s*return r\s*\}/,
     );
@@ -374,16 +374,16 @@ context Sales has scaffoldPaged(of: TopInRegion, requires: Staff) {
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
 
-  it("unfolds `scaffoldGet(of: <criterion>, requires: <Policy>)` into the guarded single-row handler", async () => {
+  it("unfolds `getHandler(of: <criterion>, requires: <Policy>)` into the guarded single-row handler", async () => {
     const source = `
-context Shop has scaffoldGet(of: ByCode, requires: Staff) {
+context Shop has getHandler(of: ByCode, requires: Staff) {
   aggregate Order { code: string }
   policy Staff(): bool = true
   criterion ByCode(code: string) of Order = this.code == code
 }
 `;
-    const unfolded = await unfold(source, "scaffoldGet");
-    expect(unfolded).not.toContain("scaffoldGet");
+    const unfolded = await unfold(source, "getHandler");
+    expect(unfolded).not.toContain("getHandler");
     expect(unfolded).toMatch(
       /query GetOrderByCodeQuery \{\s*code: string\s*\}\s*queryHandler GetOrderByCode\(query: GetOrderByCodeQuery\): Order \{\s*requires Staff\(\)\s*if let x = Orders\.find\(ByCode\(query\.code\)\) \{\s*return x\s*\} else \{\s*notFound "not_found"\s*\}\s*\}/,
     );
@@ -391,17 +391,17 @@ context Shop has scaffoldGet(of: ByCode, requires: Staff) {
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
 
-  it("unfolds `scaffoldGet(of: <Aggregate>, key: …)` into a `getBy` read", async () => {
+  it("unfolds `getHandler(of: <Aggregate>, key: …)` into a `getBy` read", async () => {
     const source = `
-context Shop has scaffoldGet(of: Item, key: "sku") {
+context Shop has getHandler(of: Item, key: "sku") {
   aggregate Item {
     sku: string
     unique (sku)
   }
 }
 `;
-    const unfolded = await unfold(source, "scaffoldGet");
-    expect(unfolded).not.toContain("scaffoldGet");
+    const unfolded = await unfold(source, "getHandler");
+    expect(unfolded).not.toContain("getHandler");
     expect(unfolded).toMatch(
       /query GetItemBySkuQuery \{\s*sku: string\s*\}\s*queryHandler GetItemBySku\(query: GetItemBySkuQuery\): Item \{\s*let x = Items\.getBy\(sku: query\.sku\)\s*return x\s*\}/,
     );
@@ -417,8 +417,8 @@ system S {
   tenancy by user.tenantId of Org
   subdomain M {
     context C {
-      aggregate Org is tenantRegistry has crudish { name: string }
-      aggregate Doc is tenantOwned has shareable, crudish {
+      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Doc is tenantOwned has shareable, crud {
         title: string
       }
       policy { allow share on Doc when currentUser.role == manager }
@@ -448,7 +448,7 @@ system S {
       "policy DocSharedWithMe(x: Doc): bool = exists DocShare as s where",
       "allow read on DocShare as s where DocGranteeIsMe(s)",
       "allow write on Doc as x where",
-      "aggregate Doc is tenantOwned has shareable, crudish {",
+      "aggregate Doc is tenantOwned has shareable, crud {",
     ])
       expect(out).toContain(line);
     // `ShareGranteeKind` is the stdlib's, so the unfold prints no enum for it.

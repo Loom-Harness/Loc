@@ -21,13 +21,13 @@ function sys(shape: string): string {
   return `
   system S {
     subdomain D { context C {
-      aggregate Order has crudish {
+      aggregate Order has crud {
         total: int
         tags: Tag id[]
         contains lines: Line[]
         entity Line { sku: string  qty: int }
       }
-      aggregate Tag has crudish { label: string }
+      aggregate Tag has crud { label: string }
     }}
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary${shape ? `, shape: { Order: ${shape} }` : ""} }
@@ -45,7 +45,7 @@ function sys(shape: string): string {
  *  in which the outbox tier is emitted at all. */
 const DURABLE_CHANNEL_SYS = `
   system CS {
-    subdomain Sales { context Orders has scaffoldHandlers {
+    subdomain Sales { context Orders has handlers {
       aggregate Order {
         status: string
         operation place() {
@@ -57,7 +57,7 @@ const DURABLE_CHANNEL_SYS = `
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
     }}
-    api OrdersApi has scaffoldApi(of: Sales)
+    api OrdersApi has routes(of: Sales)
     storage pg { type: postgres }
     storage bus { type: rabbitmq }
     resource ordersState { for: Orders, kind: state, use: pg }

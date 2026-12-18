@@ -21,18 +21,18 @@
 system Sharing {
   user { id: guid  role: string }
   subdomain Catalog {
-    context Shop has scaffoldHandlers {
-      aggregate Category has crudish {
+    context Shop has handlers {
+      aggregate Category has crud {
         name: string
       }
-      aggregate CategoryShare has crudish {
+      aggregate CategoryShare has crud {
         category: Category id
         grantee: guid
         revoked: bool
         // The quantified aggregate's own scope: a revoked share grants nothing.
         filter !this.revoked
       }
-      aggregate Product has crudish {
+      aggregate Product has crud {
         name: string
         category: Category id
         // THE POLICY POSITION — products follow their category's shares.
@@ -67,7 +67,7 @@ system Sharing {
           requires exists Seal as z where z.category == this.category
         }
       }
-      aggregate Seal has crudish {
+      aggregate Seal has crud {
         category: Category id
       }
       policy {
@@ -82,7 +82,7 @@ system Sharing {
       }
     }
   }
-  api ShopApi has scaffoldApi(of: Catalog) {
+  api ShopApi has routes(of: Catalog) {
     route GET "/products/shared_with/{g}" -> Shop.ListSharedWith
   }
   storage primary { type: postgres }

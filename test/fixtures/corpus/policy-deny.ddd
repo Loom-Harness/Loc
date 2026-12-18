@@ -21,7 +21,7 @@
 // the always-false fragment into the wrong query site (or into every site) is
 // visible as a diff against it rather than as uniform silence.
 //
-// Both denied aggregates are `has crudish` so the update/destroy command loads
+// Both denied aggregates are `has crud` so the update/destroy command loads
 // — the `writeScopeFilter` seam — are actually emitted; a deny fixture without
 // them would compile the read half only.
 //
@@ -43,15 +43,15 @@ system PolicyDeny {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Vault has scaffoldHandlers {
+    context Vault has handlers {
       payload Settled { amt: int }
       payload Shortfall { need: int }
       // READ-denied — invisible to every caller, mutations 404.
-      aggregate Secret is tenantOwned has crudish {
+      aggregate Secret is tenantOwned has crud {
         code: string
       }
       // WRITE-denied — reads stay open, mutations match no row.
-      aggregate Account is tenantOwned has crudish {
+      aggregate Account is tenantOwned has crud {
         balance: int
         // Returning operations are commands: they load through the write
         // scope, so a write-denied aggregate refuses them like `update`.
@@ -67,7 +67,7 @@ system PolicyDeny {
       // Deny is not restricted to tenant-owned aggregates, and this standalone
       // shape is the one most likely to leave a now-unused principal parameter
       // or import behind under `--warnings-as-errors`.
-      aggregate Note has crudish {
+      aggregate Note has crud {
         // DELIBERATELY named `text` — do not "tidy" this to `body`.  The Python
         // schema emitter narrowed its imports with a `\btext\b` scan over the
         // emitted module, and `text` is the one lowercase SQLAlchemy helper in
@@ -77,11 +77,11 @@ system PolicyDeny {
         text: string
       }
       // Control — no deny rule, so both seams stay unfiltered here.
-      aggregate Ledger is tenantOwned has crudish {
+      aggregate Ledger is tenantOwned has crud {
         label: string
       }
       // The tenant registry (`tenancy by … of Org`), named-and-verified.
-      aggregate Org has crudish {
+      aggregate Org has crud {
         name: string
       }
 
@@ -103,7 +103,7 @@ system PolicyDeny {
     }
   }
 
-  api VaultApi has scaffoldApi(of: Core) {
+  api VaultApi has routes(of: Core) {
     route GET "/secrets/by_code/{c}" -> Vault.ListSecretsByCode
   }
   storage primary { type: postgres }

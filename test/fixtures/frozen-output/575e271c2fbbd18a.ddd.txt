@@ -10,7 +10,7 @@
 // aggregation inherits it; elixir was correct too).
 //
 // With `softDeletable` alone the same leak is a plain WRONG NUMBER with no auth
-// involved: the aggregation counts rows `findAll` excludes.  `scaffoldDashboard`
+// involved: the aggregation counts rows `findAll` excludes.  `dashboard`
 // emits exactly this shape, so a scaffolded dashboard on a multi-tenant system
 // showed GLOBAL totals.
 //
@@ -37,7 +37,7 @@
 // Draining it needed a fixture change, and the fixture change IS the finding:
 // `softDeletable` is a pure mixin (fields + filter, no operation), so with the
 // capability alone nothing could ever set `isDeleted` through the api and the
-// conjunct was unobservable at runtime — `crudish`'s `destroy` is a hard delete,
+// conjunct was unobservable at runtime — `crud`'s `destroy` is a hard delete,
 // which moves every count equally whether the predicate is emitted or not.  The
 // `softDelete` MACRO had to join it, exactly as `scaffold-macros`' `Item` (#2468).
 //
@@ -54,7 +54,7 @@ system ProjectionAggFilters {
   tenancy by user.tenantId of Organization
 
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       enum OrderStatus { Draft Confirmed Cancelled }
 
       // `softDelete` (the MACRO) joins the capability deliberately.  A
@@ -62,10 +62,10 @@ system ProjectionAggFilters {
       // field and the read filter and NO OPERATION — so with the capability
       // alone nothing can ever set `isDeleted` through the api, and the
       // not-deleted conjunct this fixture exists to test is UNOBSERVABLE at
-      // runtime: `crudish`'s `destroy` is a hard delete, which removes the row
+      // runtime: `crud`'s `destroy` is a hard delete, which removes the row
       // and moves every count equally whether the predicate is emitted or not.
       // Same shape, same fix, same reason as `scaffold-macros`' `Item` (#2468).
-      aggregate Order is tenantOwned, softDeletable has softDelete, crudish {
+      aggregate Order is tenantOwned, softDeletable has softDelete, crud {
         code: string
         total: money
         lineCount: int
@@ -118,8 +118,8 @@ system ProjectionAggFilters {
         select total = count()
       }
     }
-    context Accounts has scaffoldHandlers {
-      aggregate Organization has crudish {
+    context Accounts has handlers {
+      aggregate Organization has crud {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
@@ -127,7 +127,7 @@ system ProjectionAggFilters {
     }
   }
 
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
 
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
@@ -274,7 +274,7 @@ system ProjectionAggFilters {
     expect(listed.items.length).toBe(2)
     expect(listed.total).toBe(2)
 
-    // HARD delete, for contrast: `crudish`'s `destroy` removes the row, so even
+    // HARD delete, for contrast: `crud`'s `destroy` removes the row, so even
     // the `ignoring softDeletable` read loses it.  That is the distinction the
     // soft-delete assertions above rest on — one hides a row that is still
     // there, the other takes it away.

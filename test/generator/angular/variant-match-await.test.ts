@@ -17,9 +17,9 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const STAGE2 = `
   error Failed { reason: string }
   system Shop {
-    api SalesApi has scaffoldApi(of: Sales) { httpStatus Failed -> 422 }
+    api SalesApi has routes(of: Sales) { httpStatus Failed -> 422 }
     subdomain Sales {
-      context Ordering has scaffoldHandlers {
+      context Ordering has handlers {
         aggregate Order {
           code: string
           operation placeOrder(): Order or Failed {

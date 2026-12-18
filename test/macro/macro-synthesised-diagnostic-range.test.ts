@@ -47,7 +47,7 @@ if (!lookupMacro(MACRO)) registerMacro(definition);
 const SOURCE = `system M {
   subdomain S {
     context C {
-      aggregate Lease has crudish, ${MACRO}(ratePct: 7) {
+      aggregate Lease has crud, ${MACRO}(ratePct: 7) {
         monthlyRent: money
       }
     }

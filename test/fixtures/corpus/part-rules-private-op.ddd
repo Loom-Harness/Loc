@@ -41,9 +41,9 @@
 // `mix compile --warnings-as-errors` being the one the private-op call broke.
 system PartRulesPrivateOp {
   subdomain Core {
-    context Billing has scaffoldHandlers {
-      // NOT `has crudish`, and the reason is a java defect this fixture found
-      // and does not own: `crudish` + a relational entity part emits an
+    context Billing has handlers {
+      // NOT `has crud`, and the reason is a java defect this fixture found
+      // and does not own: `crud` + a relational entity part emits an
       // `UpdateInvoiceRequest(… List<LineResponse> lines)` against an
       // `Invoice.update(String, List<Line>)`, so `javac` rejects the generated
       // project ("incompatible types: List<LineResponse> cannot be converted to
@@ -109,7 +109,7 @@ system PartRulesPrivateOp {
     }
   }
 
-  api BillingApi has scaffoldApi(of: Core)
+  api BillingApi has routes(of: Core)
 
   storage pg { type: postgres }
   resource billingState { for: Billing, kind: state, use: pg }

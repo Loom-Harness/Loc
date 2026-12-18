@@ -12,10 +12,10 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = (design: string) => `
 system Docs {
-  api DocsApi has scaffoldApi(of: Media)
+  api DocsApi has routes(of: Media)
   subdomain Media {
-    context Documents has scaffoldHandlers {
-      aggregate Attachment has crudish {
+    context Documents has handlers {
+      aggregate Attachment has crud {
         title: string
         attachment: File
       }

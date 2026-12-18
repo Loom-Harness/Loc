@@ -1,9 +1,9 @@
 
 system MoneyUi {
-  subdomain S { context Ops has scaffoldHandlers {
+  subdomain S { context Ops has handlers {
     aggregate Product { name: string  price: money }
     } }
-  api OpsApi has scaffoldApi(of: S)
+  api OpsApi has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   ui App {

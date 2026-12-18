@@ -4,7 +4,7 @@
 // context gives it the context's domain code and persistence, and nothing on
 // the wire: its derived create / read / operation / destroy / history routes
 // are mounted for a context only when a served api covers the context's
-// subdomain (`api X has scaffoldApi(of: S)`, or an api whose routes dispatch into S).  A
+// subdomain (`api X has routes(of: S)`, or an api whose routes dispatch into S).  A
 // context no served api covers mounts no derived route at all.
 //
 // The slots an explicit `route` occupies yield the derived route on them, so a

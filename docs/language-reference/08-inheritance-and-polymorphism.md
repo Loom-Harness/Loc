@@ -90,10 +90,10 @@ end
 `aggregate <X> extends <Base>` is a concrete subtype. `<Base>` must be an `abstract aggregate` in the **same context** (`loom.extends-non-abstract`, `loom.extends-self`; a longer loop is `loom.extends-cycle`). The subtype gets an ordinary repository, routes, and DTO; the enrichment pass merges its `wireShape` as **`id` → base fields (declaration order) → own fields → `version`**, so every backend's DTO for a subtype is the same shape. A like-named own field shadows the base field (the own declaration simply wins — no override semantics).
 
 ```ddd
-aggregate Customer extends Party has crudish {
+aggregate Customer extends Party has crud {
   creditLimit: decimal
 }
-aggregate Supplier extends Party has crudish {
+aggregate Supplier extends Party has crud {
   rating: int
 }
 ```
@@ -409,7 +409,7 @@ end
 A `<Base> id` cross-aggregate reference is an FK to the base. Under **TPH** the shared table carries a single identity, so the FK target is unambiguous and the reference is allowed:
 
 ```ddd
-aggregate Order has crudish { payer: Party id }   // Party is sharedTable
+aggregate Order has crud { payer: Party id }   // Party is sharedTable
 ```
 
 ```sql

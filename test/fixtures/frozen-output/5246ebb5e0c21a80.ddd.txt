@@ -1,6 +1,6 @@
 system Fixture {
   subdomain Fixture {
-context Orders has scaffoldHandlers {
+context Orders has handlers {
   enum OrderStatus { Placed Shipped }
   event OrderPlaced  { order: Order id, customer: Customer id }
   event OrderShipped { order: Order id }
@@ -20,7 +20,7 @@ context Orders has scaffoldHandlers {
   }
 }
   }
-  api FixtureApi has scaffoldApi(of: Fixture)
+  api FixtureApi has routes(of: Fixture)
   storage pg { type: postgres }
   resource OrdersState { for: Orders, kind: state, use: pg }
   deployable app {

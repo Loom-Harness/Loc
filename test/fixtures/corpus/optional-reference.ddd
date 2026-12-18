@@ -32,13 +32,13 @@
 // (`/locations/<id>` from a Cargo page), which is the emission that broke.
 system Freight {
   subdomain Ops {
-    context Booking has scaffoldHandlers {
-      aggregate Location has crudish {
+    context Booking has handlers {
+      aggregate Location has crud {
         name: string
         derived display: string = name
       }
 
-      aggregate Cargo has crudish {
+      aggregate Cargo has crud {
         code: string
         // The whole point of the fixture.
         lastKnownLocation: Location id?
@@ -47,7 +47,7 @@ system Freight {
       }
     }
   }
-  api BookingApi has scaffoldApi(of: Ops)
+  api BookingApi has routes(of: Ops)
   storage primary { type: postgres }
   resource bookingState { for: Booking, kind: state, use: primary }
   deployable d {

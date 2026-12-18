@@ -33,8 +33,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string): string => `
 system HRC {
   subdomain D {
-    context Sales has scaffoldHandlers {
-      aggregate Order has crudish { name: string }
+    context Sales has handlers {
+      aggregate Order has crud { name: string }
       criterion OrdersByName(name: string) of Order = this.name == name
       commandHandler ArchiveOrder(name: string): int {
         let matches = Order.all(OrdersByName(name))
@@ -50,7 +50,7 @@ system HRC {
       }
     }
   }
-  api A has scaffoldApi(of: D) {
+  api A has routes(of: D) {
     route POST "/archive/{name}" -> Sales.ArchiveOrder
     route GET  "/archive/{name}" -> Sales.PeekArchive
   }
@@ -100,8 +100,8 @@ describe("a resource-op in a commandHandler / queryHandler body reaches its clie
     const plain = `
 system Plain {
   subdomain D {
-    context Sales has scaffoldHandlers {
-      aggregate Order has crudish { name: string }
+    context Sales has handlers {
+      aggregate Order has crud { name: string }
       criterion OrdersByName(name: string) of Order = this.name == name
       queryHandler Count(name: string): int {
         let matches = Order.all(OrdersByName(name))
@@ -109,7 +109,7 @@ system Plain {
       }
     }
   }
-  api A has scaffoldApi(of: D) { route GET "/count/{name}" -> Sales.Count }
+  api A has routes(of: D) { route GET "/count/{name}" -> Sales.Count }
   storage pg { type: postgres }
   storage files { type: s3, config: { bucket: "b" } }
   resource salesState { for: Sales, kind: state, use: pg }

@@ -19,4 +19,5 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.removed-with-header": "11-capabilities-filters-stamps.md#declaration-header",
   "loom.removed-cross-tenant": "../tenancy.md#an-events-org-and-shared-data",
   "loom.removed-implements": "11-capabilities-filters-stamps.md#declaration-header",
+  "loom.removed-macro-name": "../scaffold-macros.md#crud",
 };

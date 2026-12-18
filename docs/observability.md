@@ -95,7 +95,7 @@ The full list lives in `src/generator/_obs/log-events.ts`. Highlights:
 `aggregate_created`, `operation_invoked`, `event_dispatched`,
 `workflow_started`, `workflow_completed`.
 
-A route served by an explicit handler (`scaffoldHandlers` + `scaffoldApi`, or a
+A route served by an explicit handler (`handlers` + `routes`, or a
 hand-written handler) announces the domain operations its body performs exactly
 as a derived route does, decided by the statements alone
 (`src/ir/plan/handler-observation.ts`): `let o = Agg.create(…)` logs

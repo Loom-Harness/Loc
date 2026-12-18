@@ -62,7 +62,7 @@ These cover a single language feature each.  Each one is self-contained.
 | [`capabilities.md`](capabilities.md) | `filter`, `stamp`, the `is` header — cross-aggregate behaviours like soft-delete, audit, tenant-ownership, and optimistic concurrency (`versioned`). |
 | [`tenancy.md`](tenancy.md) | Multi-tenancy — `tenancy by user.<claim> of <Registry>`, `has multitenancy`, the `tenantOwned` capability, and tenant data vs shared data. |
 | [`domain-services.md`](domain-services.md) | `domainService` — stateless cross-aggregate pure calculators, the no-infra contract, and per-backend emission. |
-| [`scaffold-macros.md`](scaffold-macros.md) | The `scaffold`, `crudish`, and `softDelete` macros — what they expand to (auditing is the `auditable` capability). |
+| [`scaffold-macros.md`](scaffold-macros.md) | The `scaffold`, `crud`, and `softDelete` macros — what they expand to (auditing is the `auditable` capability). |
 | [`stdlib.md`](stdlib.md) | The standard library — Layer-0 scalar intrinsics, collection operations, and the ambient prelude. Generated from the registries. |
 | [`promises.md`](promises.md) | The promise register — the guarantees generated code makes (P-1 … P-10), the conformance probes that prove each, and the unproved ones behind expiring fences. Generated from `src/ir/plan/promises.ts`. |
 | [`i18n.md`](i18n.md) | Translating a generated app — what is translated, key families, the `locales/` tree, the `ddd i18n` workflow, runtime locale, and per-target support (CLI reference: [`tools.md`](tools.md#i18n-translator-workflow-ddd-i18n)). |

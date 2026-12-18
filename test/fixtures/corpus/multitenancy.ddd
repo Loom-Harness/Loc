@@ -14,20 +14,20 @@ system Multitenancy {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Directory has scaffoldHandlers {
-      aggregate Org has crudish {
+    context Directory has handlers {
+      aggregate Org has crud {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.role == admin }
     }
-    context Billing has scaffoldHandlers, multitenancy {
-      aggregate Invoice has crudish {
+    context Billing has handlers, multitenancy {
+      aggregate Invoice has crud {
         number: string
       }
     }
-    context Catalog has scaffoldHandlers {
-      aggregate Plan has crudish {
+    context Catalog has handlers {
+      aggregate Plan has crud {
         code: string
         operation publish() {
           emit PlanPublished { plan: this.id }
@@ -45,7 +45,7 @@ system Multitenancy {
       }
     }
   }
-  api CoreApi has scaffoldApi(of: Core)
+  api CoreApi has routes(of: Core)
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }

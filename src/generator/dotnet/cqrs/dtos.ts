@@ -64,7 +64,7 @@ export function emitResponseDtos(
     params: aggregateResponseParams(agg, ctx),
   });
   // Create-response (the new id) only when the aggregate exposes a REST
-  // create surface (an explicit / crudish canonical create, or an ES
+  // create surface (an explicit / crud canonical create, or an ES
   // creation event) — the SAME gate as the Create command / controller
   // action, so the response DTO is never orphaned — or when a handler's route
   // answers `{ id }` with it.

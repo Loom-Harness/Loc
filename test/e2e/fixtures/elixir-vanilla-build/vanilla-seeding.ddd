@@ -4,10 +4,10 @@
 // `mix compile --warnings-as-errors`.
 system Seeding {
   subdomain Catalog {
-    context Catalog has scaffoldHandlers {
+    context Catalog has handlers {
       enum Tier { Free, Pro }
 
-      aggregate Widget has crudish {
+      aggregate Widget has crud {
         name: string
         size: int
         tier: Tier
@@ -32,7 +32,7 @@ system Seeding {
     }
   }
 
-  api CatalogApi has scaffoldApi(of: Catalog)
+  api CatalogApi has routes(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
 

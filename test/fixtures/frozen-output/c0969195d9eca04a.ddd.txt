@@ -1,7 +1,7 @@
 
 system MoneyApp {
   subdomain S {
-    context Ops has scaffoldHandlers {
+    context Ops has handlers {
       aggregate Product {
         name: string
         price: money
@@ -10,7 +10,7 @@ system MoneyApp {
       }
     }
   }
-  api OpsApi has scaffoldApi(of: S)
+  api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   ui App {

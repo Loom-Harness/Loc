@@ -108,13 +108,13 @@ describe("`unique (…) ignoring tenantOwned` on a frozen target", () => {
       user { id: guid  tenantId: string }
       tenancy by user.tenantId of Org
       subdomain S {
-        context C has scaffoldHandlers {
-          aggregate Org has crudish { name: string }
-          aggregate Item is tenantOwned has crudish { serial: string  unique (serial) ignoring tenantOwned }
+        context C has handlers {
+          aggregate Org has crud { name: string }
+          aggregate Item is tenantOwned has crud { serial: string  unique (serial) ignoring tenantOwned }
           policy { write Org requires currentUser.isSystem }
         }
       }
-      api Api has scaffoldApi(of: S)
+      api Api has routes(of: S)
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
       deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: Api, port: 3000, auth: required }

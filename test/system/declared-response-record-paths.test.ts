@@ -2,9 +2,9 @@
 // declared `<Agg>Response` record instead of the derived wire shape.
 //
 // Every exposed context carries the record (the implicit `api X from <Sub>` /
-// deployable `contexts:` form splices it, as `has scaffoldHandlers` does), so
+// deployable `contexts:` form splices it, as `has handlers` does), so
 // both shapes are checked in the form the fixture is written in AND with
-// `scaffoldHandlers` applied explicitly:
+// `handlers` applied explicitly:
 //
 //   field-mask.ddd         `mask unless` fields.  A record field cannot carry the
 //                          predicate, so the masked field must stay nullable on
@@ -33,7 +33,7 @@ function fixture(file: string, platform: Platform, withHandlers: boolean): strin
   return src.replace(
     /^(\s*context\s+\w+)(\s+with\s+[^{]*?)?\s*\{/gm,
     (_m, head: string, clause?: string) =>
-      clause ? `${head}${clause}, scaffoldHandlers {` : `${head} has scaffoldHandlers {`,
+      clause ? `${head}${clause}, handlers {` : `${head} has handlers {`,
   );
 }
 
@@ -60,7 +60,7 @@ const MASKED_NULLABLE: Record<Platform, (all: string) => void> = {
 describe("declared <Agg>Response record paths", () => {
   for (const platform of PLATFORMS) {
     for (const withHandlers of [false, true]) {
-      const form = withHandlers ? "has scaffoldHandlers" : "as written";
+      const form = withHandlers ? "has handlers" : "as written";
       it(`masked fields stay nullable on ${platform} (${form})`, async () => {
         const files = await generateSystemFiles(fixture("field-mask.ddd", platform, withHandlers));
         const all = [...files.values()].join("\n");

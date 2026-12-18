@@ -1,9 +1,9 @@
 
 system Files {
-  api FApi has scaffoldApi(of: S)
+  api FApi has routes(of: S)
   subdomain S {
-    context Ctx has scaffoldHandlers {
-      aggregate Doc has crudish {
+    context Ctx has handlers {
+      aggregate Doc has crud {
         name: string
         blob: File
         thumb: File?

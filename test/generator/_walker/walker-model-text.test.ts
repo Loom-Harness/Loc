@@ -14,11 +14,11 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SYSTEM = (pages: string) => `
 system Shop {
-  api ShopApi has scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
   subdomain Catalog {
-    context Cat has scaffoldHandlers {
+    context Cat has handlers {
       enum Status { Draft, InReview }
-      aggregate Product has crudish { name: string  status: Status }
+      aggregate Product has crud { name: string  status: Status }
     }
   }
   storage db { type: postgres }

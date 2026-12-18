@@ -16,9 +16,9 @@
 // guarded by `!= null` or an `if let`.
 system OptionalLet {
   subdomain D {
-    context Sales has scaffoldHandlers {
-      aggregate Customer has crudish { email: string  name: string }
-      aggregate Order has crudish {
+    context Sales has handlers {
+      aggregate Customer has crud { email: string  name: string }
+      aggregate Order has crud {
         code: string
         qty: int
         unique (code)
@@ -26,7 +26,7 @@ system OptionalLet {
         operation ping() { emit Pinged { order: id, code: code } }
       }
       event Pinged { order: Order id  code: string }
-      aggregate Product has crudish {
+      aggregate Product has crud {
         sku: string
         price: int
         unique (sku)
@@ -89,7 +89,7 @@ system OptionalLet {
       }
     }
   }
-  api A has scaffoldApi(of: D) {
+  api A has routes(of: D) {
     route GET  "/customers/{e}/name" -> Sales.CustomerName
     route GET  "/orders/{oid}/qty" -> Sales.OrderQty
     route GET  "/products/{sku}/exists" -> Sales.HasProduct

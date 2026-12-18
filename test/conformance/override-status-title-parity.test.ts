@@ -69,7 +69,7 @@ const SOURCE = (platform: string, apiBody: string) => `
 system TitleCensus {
   user { id: string  level: int }
   subdomain S {
-    context S has scaffoldHandlers, scaffoldGet(of: Named) {
+    context S has handlers, getHandler(of: Named) {
       aggregate Item {
         name: string
         qty: int
@@ -83,7 +83,7 @@ system TitleCensus {
       policy { read Item requires currentUser.level > 2 }
     }
   }
-  api A has scaffoldApi(of: S), scaffoldGetApi(of: Named) ${apiBody}
+  api A has routes(of: S), getRoute(of: Named) ${apiBody}
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }
   deployable api {
