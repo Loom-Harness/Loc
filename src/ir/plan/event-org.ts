@@ -1,7 +1,7 @@
 // An event's org, and which data is org-less (docs/tenancy.md → "Tenant-less
 // bodies"; docs/target-language.md §8 Tenancy).
 //
-// Under `tenancy by`, an event is a TENANT event: it carries an org, the
+// Under a tenancy, an event is a TENANT event: it carries an org, the
 // tenant of the row it is raised on, else the raiser's.  An event declared
 // `crossTenant` carries none.  Without tenancy no event carries an org.  This
 // one fact (`eventOrg`, beside the aggregate stances in

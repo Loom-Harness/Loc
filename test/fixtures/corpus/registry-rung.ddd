@@ -15,9 +15,8 @@ system RegistryRung {
   roles { admin agent clerk support }
   user { id: string  tenantId: string  role: string  permissions: string[] }
 
-  tenancy by user.tenantId of Org
-
   subdomain Ops {
+    tenancy using Org
     permissions { manage }
     context Sales has handlers {
       aggregate Org is tenantRegistry has crud {
@@ -61,6 +60,7 @@ system RegistryRung {
     serves: SalesApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "support reads every org's registry row; a clerk reads none" against d {

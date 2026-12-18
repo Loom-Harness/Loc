@@ -35,6 +35,11 @@ describe("transactional outbox emission (retention: log)", () => {
     expect(wf).toContain("export function createOutboxDispatcher(");
     expect(wf).toContain("if (rows.length > 0) await db.insert(schema.outbox).values(rows);");
     expect(wf).toContain("export function startOutboxRelay(");
+    // The relay's schedule is kit source, copied verbatim into the project.
+    expect(files.get("platform/outbox/relay-loop.ts")).toBe(
+      fs.readFileSync(path.join(root, "kit/node/platform/outbox/relay-loop.ts"), "utf8"),
+    );
+    expect(wf).toContain("return startRelayLoop(drain, intervalMs);");
     expect(wf).toContain("where d.dispatched_at is null and d.dead_at is null");
     expect(wf).toContain('event: "event_dead_lettered"');
     // A poll failure is logged and retried next tick, never an unhandled

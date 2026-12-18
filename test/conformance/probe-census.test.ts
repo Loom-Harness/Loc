@@ -93,8 +93,16 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  Ten are tenant-links-sharing's `DocShare` surface, as `shareable`'s are: its
  *  create and revoke gates read rows through `exists` and its grantee
  *  invariants admit no value the planner derives; that fixture's `test e2e`
- *  drives the share through a link, an unlink and a re-link. */
-const NOT_PROBED_CEILING = 180;
+ *  drives the share through a link, an unlink and a re-link.
+ *  Six are tenant-membership's `DocShare` surface likewise: its create also
+ *  reads the grantee's membership row through `exists`, and that fixture's
+ *  `test e2e` drives both arms.  Thirty-four
+ *  are the two `tenant: header` / `tenant: path` fixtures' (tenant-source,
+ *  tenant-source-path): their probe principals carry a tenant claim, but the
+ *  deployable names its org by header or path and has no home org, so the planner
+ *  has no way to enter the org a probe needs until the probes read each
+ *  deployable's source from the contract. */
+const NOT_PROBED_CEILING = 220;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
@@ -141,7 +149,7 @@ describe("probe census over the corpus", async () => {
       };
       const node =
         meta.backends === "ALL" || (Array.isArray(meta.backends) && meta.backends.includes("node"));
-      return node && /\bauth\s*:\s*required|\btenancy by\b|mask unless/.test(text);
+      return node && /\bauth\s*:\s*required|\btenancy using\b|mask unless/.test(text);
     });
   const reached = new Set<RuleKind>();
   const disagreements = new Set<string>();

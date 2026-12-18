@@ -245,8 +245,8 @@ context Sales has softDeleteByDefault {
 system D {
   roles { manager }
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context Sales {
       aggregate Invoice is tenantOwned {
         number: string
@@ -414,8 +414,8 @@ context Shop has getHandler(of: Item, key: "sku") {
 system S {
   roles { manager }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C {
       aggregate Org is tenantRegistry has crud { name: string }
       aggregate Doc is tenantOwned has shareable, crud {
@@ -440,7 +440,6 @@ system S {
     const out = applyEdits(source, act.edit?.changes?.[first.document.textDocument.uri] ?? []);
     for (const line of [
       "aggregate DocShare is tenantOwned {",
-      "granteeKind: ShareGranteeKind",
       "operation revoke()",
       "event DocShared",
       "event DocUnshared",
@@ -451,7 +450,8 @@ system S {
       "aggregate Doc is tenantOwned has shareable, crud {",
     ])
       expect(out).toContain(line);
-    // `ShareGranteeKind` is the stdlib's, so the unfold prints no enum for it.
+    // A plain share names one person: no grantee kind, no org (D4).
+    expect(out).not.toContain("granteeKind");
     expect(out).not.toContain("enum ShareGranteeKind");
     // The ejected source is ordinary Loom: it validates clean, and a second
     // unfold finds nothing left to eject.

@@ -51,8 +51,8 @@ function sources(dir: string): string[] {
 const MODEL = (membership: boolean) => `
 system S {
   user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     sensitivity { pii }
     context C has handlers {
       aggregate Org has crud { name: string }
@@ -69,7 +69,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   api A has routes(of: M)
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }
 }
 `;
 

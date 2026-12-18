@@ -44,8 +44,7 @@ system S {
   roles { admin }
   user { id: guid  orgId: string  role: string }
   auth { enforcement: ${opts.enforcement ?? "opt"}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  tenancy by user.orgId of Org
-  subdomain Ops { context Work has handlers {
+  subdomain Ops { tenancy using Org context Work has handlers {
     aggregate Org has crud { name: string }
     aggregate WorkOrder is tenantOwned${opts.caps ?? ""}, crud { ref: string  amount: money }
     criterion ByRef(ref: string) of WorkOrder = this.ref == ref
@@ -63,7 +62,7 @@ system S {
   api Api has routes(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
-  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.orgId }
 }`;
 }
 
@@ -124,8 +123,7 @@ system S {
   roles { admin }
   user { id: guid  orgId: string }
   auth { enforcement: opt  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  tenancy by user.orgId of Org
-  subdomain Ops { context Work has handlers {
+  subdomain Ops { tenancy using Org context Work has handlers {
     aggregate Org has crud { name: string }
     aggregate Catalog is softDeletable has crud { sku: string }
     criterion CatalogsBySku(sku: string) of Catalog = this.sku == sku
@@ -134,7 +132,7 @@ system S {
   api Api has routes(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
-  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.orgId }
 }`);
     expect(errors).toEqual([]);
     expect(bypass).toEqual([]);

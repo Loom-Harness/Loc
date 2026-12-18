@@ -515,41 +515,6 @@
             "loads": []
           }
         ]
-      },
-      {
-        "$type": "System",
-        "name": "S",
-        "members": [
-          {
-            "$type": "UserBlock",
-            "fields": [
-              {
-                "$type": "UserField",
-                "name": "tenantId",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "PrimitiveType",
-                    "name": "string"
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                }
-              }
-            ]
-          },
-          {
-            "$type": "TenancyDecl",
-            "claim": {
-              "$ref": "tenantId"
-            },
-            "registry": {
-              "$ref": "Order"
-            }
-          }
-        ]
       }
     ],
     "imports": [],
@@ -738,6 +703,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           }
         ]
@@ -881,7 +847,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -1050,147 +1017,6 @@
     "$type": "Model",
     "members": [
       {
-        "$type": "BoundedContext",
-        "name": "C",
-        "members": [
-          {
-            "$type": "Aggregate",
-            "name": "Org",
-            "header": {
-              "$type": "DeclHeader",
-              "items": [
-                {
-                  "$type": "HeaderItem",
-                  "word": "is",
-                  "call": {
-                    "$type": "MacroCall",
-                    "name": "tenantRegistry",
-                    "args": []
-                  },
-                  "legacyWith": false
-                },
-                {
-                  "$type": "HeaderItem",
-                  "word": "has",
-                  "call": {
-                    "$type": "MacroCall",
-                    "name": "crud",
-                    "args": []
-                  },
-                  "legacyWith": false
-                }
-              ]
-            },
-            "members": [
-              {
-                "$type": "Property",
-                "name": "name",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "PrimitiveType",
-                    "name": "string"
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                },
-                "provenanced": false,
-                "unchecked": false
-              },
-              {
-                "$type": "DerivedProp",
-                "name": "display",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "PrimitiveType",
-                    "name": "string"
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                },
-                "expr": {
-                  "$type": "NameRef",
-                  "name": "name"
-                }
-              }
-            ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Aggregate",
-            "name": "Doc",
-            "header": {
-              "$type": "DeclHeader",
-              "items": [
-                {
-                  "$type": "HeaderItem",
-                  "word": "is",
-                  "call": {
-                    "$type": "MacroCall",
-                    "name": "tenantOwned",
-                    "args": []
-                  },
-                  "legacyWith": false
-                },
-                {
-                  "$type": "HeaderItem",
-                  "word": "has",
-                  "call": {
-                    "$type": "MacroCall",
-                    "name": "crud",
-                    "args": []
-                  },
-                  "legacyWith": false
-                }
-              ]
-            },
-            "members": [
-              {
-                "$type": "Property",
-                "name": "title",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "PrimitiveType",
-                    "name": "string"
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                },
-                "provenanced": false,
-                "unchecked": false
-              }
-            ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orgs",
-            "aggregate": {
-              "$ref": "Org"
-            }
-          },
-          {
-            "$type": "Repository",
-            "name": "Docs",
-            "aggregate": {
-              "$ref": "Doc"
-            }
-          }
-        ]
-      },
-      {
         "$type": "System",
         "name": "S",
         "members": [
@@ -1230,13 +1056,188 @@
             ]
           },
           {
-            "$type": "TenancyDecl",
-            "claim": {
-              "$ref": "orgId"
+            "$type": "Subdomain",
+            "name": "M",
+            "tenancies": [
+              {
+                "$type": "TenancyBlock",
+                "registry": {
+                  "$ref": "Org"
+                },
+                "entries": []
+              }
+            ],
+            "contexts": [
+              {
+                "$type": "BoundedContext",
+                "name": "C",
+                "members": [
+                  {
+                    "$type": "Aggregate",
+                    "name": "Org",
+                    "header": {
+                      "$type": "DeclHeader",
+                      "items": [
+                        {
+                          "$type": "HeaderItem",
+                          "word": "is",
+                          "call": {
+                            "$type": "MacroCall",
+                            "name": "tenantRegistry",
+                            "args": []
+                          },
+                          "legacyWith": false
+                        },
+                        {
+                          "$type": "HeaderItem",
+                          "word": "has",
+                          "call": {
+                            "$type": "MacroCall",
+                            "name": "crud",
+                            "args": []
+                          },
+                          "legacyWith": false
+                        }
+                      ]
+                    },
+                    "members": [
+                      {
+                        "$type": "Property",
+                        "name": "name",
+                        "type": {
+                          "$type": "TypeRef",
+                          "base": {
+                            "$type": "PrimitiveType",
+                            "name": "string"
+                          },
+                          "alternatives": [],
+                          "array": false,
+                          "ctors": [],
+                          "optional": false
+                        },
+                        "provenanced": false,
+                        "unchecked": false
+                      },
+                      {
+                        "$type": "DerivedProp",
+                        "name": "display",
+                        "type": {
+                          "$type": "TypeRef",
+                          "base": {
+                            "$type": "PrimitiveType",
+                            "name": "string"
+                          },
+                          "alternatives": [],
+                          "array": false,
+                          "ctors": [],
+                          "optional": false
+                        },
+                        "expr": {
+                          "$type": "NameRef",
+                          "name": "name"
+                        }
+                      }
+                    ],
+                    "audited": false,
+                    "crossTenant": false,
+                    "isAbstract": false
+                  },
+                  {
+                    "$type": "Aggregate",
+                    "name": "Doc",
+                    "header": {
+                      "$type": "DeclHeader",
+                      "items": [
+                        {
+                          "$type": "HeaderItem",
+                          "word": "is",
+                          "call": {
+                            "$type": "MacroCall",
+                            "name": "tenantOwned",
+                            "args": []
+                          },
+                          "legacyWith": false
+                        },
+                        {
+                          "$type": "HeaderItem",
+                          "word": "has",
+                          "call": {
+                            "$type": "MacroCall",
+                            "name": "crud",
+                            "args": []
+                          },
+                          "legacyWith": false
+                        }
+                      ]
+                    },
+                    "members": [
+                      {
+                        "$type": "Property",
+                        "name": "title",
+                        "type": {
+                          "$type": "TypeRef",
+                          "base": {
+                            "$type": "PrimitiveType",
+                            "name": "string"
+                          },
+                          "alternatives": [],
+                          "array": false,
+                          "ctors": [],
+                          "optional": false
+                        },
+                        "provenanced": false,
+                        "unchecked": false
+                      }
+                    ],
+                    "audited": false,
+                    "crossTenant": false,
+                    "isAbstract": false
+                  },
+                  {
+                    "$type": "Repository",
+                    "name": "Orgs",
+                    "aggregate": {
+                      "$ref": "Org"
+                    }
+                  },
+                  {
+                    "$type": "Repository",
+                    "name": "Docs",
+                    "aggregate": {
+                      "$ref": "Doc"
+                    }
+                  }
+                ]
+              }
+            ],
+            "permissions": [],
+            "sensitivity": []
+          },
+          {
+            "$type": "Deployable",
+            "name": "d",
+            "platform": "node",
+            "contextRefs": [
+              {
+                "$ref": "C"
+              }
+            ],
+            "port": 3000,
+            "auth": "required",
+            "tenant": {
+              "$type": "TenantSource",
+              "claim": {
+                "$ref": "orgId"
+              }
             },
-            "registry": {
-              "$ref": "Org"
-            }
+            "servesNone": true,
+            "apps": [],
+            "channelRefs": [],
+            "dataSourceRefs": [],
+            "gathers": [],
+            "hosts": [],
+            "origins": [],
+            "serves": []
           }
         ]
       }
@@ -4491,7 +4492,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -4610,6 +4612,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -4632,6 +4635,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -4776,7 +4780,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -4895,6 +4900,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -4917,6 +4923,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -5061,7 +5068,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -5180,6 +5188,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -5202,6 +5211,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -5346,7 +5356,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -5465,6 +5476,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -5487,6 +5499,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -5631,7 +5644,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -5750,6 +5764,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -5772,6 +5787,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -5890,6 +5906,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -6007,6 +6024,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -6124,6 +6142,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -6241,6 +6260,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -6358,6 +6378,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -6475,6 +6496,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
@@ -6592,6 +6614,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }

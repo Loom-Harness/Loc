@@ -610,6 +610,8 @@ export interface SeedIR {
 export interface SeedRowIR {
   /** Target aggregate name. */
   aggregate: string;
+  /** The row's label (`Org acme { … }`), when it carries one. */
+  label?: string;
   /** Field initialisers, fully-resolved to `ExprIR`. */
   fields: { name: string; value: ExprIR }[];
 }

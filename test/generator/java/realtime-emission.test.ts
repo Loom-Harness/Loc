@@ -123,8 +123,8 @@ describe("realtime SSE wire — Java (delivery: broadcast)", () => {
 const TENANT_SYSTEM = `
 system TenantShop {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Core {
+    tenancy using Organization
     context Fulfillment has handlers {
       aggregate Order is tenantOwned has crud { status: string }
       aggregate Plan has crud { title: string }
@@ -148,6 +148,7 @@ system TenantShop {
     serves: FulfillmentApi
     port: 8080
     auth: required
+    tenant: user.tenantId
   }
 }
 `;

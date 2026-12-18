@@ -57,7 +57,7 @@ export type ShareProof =
   | { ok: false; failure: ShareProofFailure };
 
 /** The proof for one row rule of `ctx`.  `tenancyClaim` is the system's
- *  tenancy claim field (`tenancy by user.<claim>`). */
+ *  tenancy claim field (`tenant: user.<claim>`). */
 export function shareProof(
   rule: PolicyRowRuleIR,
   ctx: BoundedContextIR,

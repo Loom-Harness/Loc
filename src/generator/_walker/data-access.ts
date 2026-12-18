@@ -293,15 +293,19 @@ export function renderRouteLink(
     return i >= 0 ? emit(call.args[i]!) : undefined;
   };
   const rel = op.path.slice(API_BASE_PATH.length);
-  const path = rel.replace(/\{([^}]+)\}/g, (_m, name: string) => {
-    const v = argOf(name);
+  // A placeholder and a query parameter carry their wire names; the call
+  // names the record's fields.
+  const fieldOfWire = (wire: string): string =>
+    op.params.find((p) => p.location === "path" && p.wire === wire)?.name ?? wire;
+  const path = rel.replace(/\{([^}]+)\}/g, (_m, wire: string) => {
+    const v = argOf(fieldOfWire(wire));
     return `\${encodeURIComponent(String(${v ?? '""'}))}`;
   });
   const query = op.params
     .filter((p) => p.location === "query")
     .flatMap((p) => {
       const v = argOf(p.name);
-      return v === undefined ? [] : [`${JSON.stringify(p.name)}: String(${v})`];
+      return v === undefined ? [] : [`${JSON.stringify(p.wire)}: String(${v})`];
     });
   const search = query.length > 0 ? `?\${new URLSearchParams({ ${query.join(", ")} })}` : "";
   return `\`\${API_BASE_URL}${path}${search}\``;

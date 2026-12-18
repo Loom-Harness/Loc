@@ -138,7 +138,7 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
   partnership: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { user { id: string  tenantId: string } tenancy by user.tenantId of Org subdomain D { tenancy using Org { partnership using T(manage: m, zzzNotAParam: 1) } context C has handlers { aggregate Org { name: string } aggregate T is tenantOwned { name: string } } permissions { m } }  }`,
+      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org { partnership using T(manage: m, zzzNotAParam: 1) } context C has handlers { aggregate Org { name: string } aggregate T is tenantOwned { name: string } } permissions { m } }  }`,
       "zzzNotAParam",
     ),
   },
@@ -187,21 +187,21 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
   tenantOwned: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { user { id: guid  tenantId: string  role: string } tenancy by user.tenantId of Org subdomain M { context C { aggregate Org is tenantRegistry has crud { name: string } aggregate Note is tenantOwned(zzzNotAParam: 1) has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
+      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is tenantRegistry has crud { name: string } aggregate Note is tenantOwned(zzzNotAParam: 1) has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
       "zzzNotAParam",
     ),
   },
   tenantRegistry: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { user { id: guid  tenantId: string  role: string } tenancy by user.tenantId of Org subdomain M { context C { aggregate Org is tenantRegistry(zzzNotAParam: 1) has crud { name: string } aggregate Note is tenantOwned has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
+      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is tenantRegistry(zzzNotAParam: 1) has crud { name: string } aggregate Note is tenantOwned has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
       "zzzNotAParam",
     ),
   },
   accessRecord: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { user { id: guid  tenantId: string  role: string } tenancy by user.tenantId of Org subdomain M { context C { aggregate Org is tenantRegistry has crud { name: string } aggregate Note is tenantOwned has crud { text: string } aggregate AccessLog is tenantOwned, accessRecord(zzzNotAParam: 1) { } policy { write Org requires currentUser.tenantId == "root" } } } }`,
+      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is tenantRegistry has crud { name: string } aggregate Note is tenantOwned has crud { text: string } aggregate AccessLog is tenantOwned, accessRecord(zzzNotAParam: 1) { } policy { write Org requires currentUser.tenantId == "root" } } } }`,
       "zzzNotAParam",
     ),
   },

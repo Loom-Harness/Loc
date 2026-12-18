@@ -1379,7 +1379,10 @@ export function handlerRef(contextName: string, handlerName: string): HandlerRef
  * delimiters); the printer re-quotes on emission. */
 export function route(method: HttpMethod, path: string, target: HandlerRef): Route {
   const origin = currentOrigin();
-  const node: Route = tag(mkRoute({ $type: "Route", method, path, target, binds: [] }), origin);
+  const node: Route = tag(
+    mkRoute({ $type: "Route", method, path, target, binds: [], replies: [] }),
+    origin,
+  );
   setContainer(target, node, "target");
   return node;
 }
@@ -1403,7 +1406,10 @@ export function sendRoute(
     }),
     origin,
   );
-  const node: Route = tag(mkRoute({ $type: "Route", method, path, sends, binds: [] }), origin);
+  const node: Route = tag(
+    mkRoute({ $type: "Route", method, path, sends, binds: [], replies: [] }),
+    origin,
+  );
   setContainer(sends, node, "sends");
   return node;
 }

@@ -21,9 +21,8 @@ system PolicyReadBeforeWrite {
   roles { agent clerk }
   user { id: string  role: string  tenantId: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Direct has handlers {
       aggregate Org has crud {
         name: string
@@ -71,6 +70,7 @@ system PolicyReadBeforeWrite {
     serves: [DirectApi, HandledApi]
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "a caller the read gate refuses is refused every write of the row, before the write gates" against d {

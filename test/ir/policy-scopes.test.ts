@@ -13,8 +13,8 @@ const system = (policy: string, extra = "") => `
 system S {
   roles { clerk }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C {
       aggregate Org is tenantRegistry has crud { name: string }
       aggregate Doc is tenantOwned, auditable has crud { title: string  owner: string }
@@ -23,6 +23,9 @@ system S {
       policy { ${policy} }
     }
   }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 auth: required tenant: user.tenantId serves: none }
 }`;
 
 async function doc(policy: string): Promise<AggregateIR> {

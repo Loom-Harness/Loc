@@ -13,8 +13,8 @@ const system = (policy: string) => `
 system S {
   roles { manager }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C {
       aggregate Org is tenantRegistry has crud { name: string }
       aggregate Doc is tenantOwned has shareable, crud { title: string }
@@ -38,9 +38,12 @@ describe("allow share on X", () => {
   it("unfolds the share aggregate with a create and a revoke", async () => {
     const s = await share("");
     expect(s.capabilities).toContain("tenantOwned");
+    // A plain share names one person: no grantee kind and no org (D4).
     expect(s.fields.map((f) => f.name)).toEqual(
-      expect.arrayContaining(["doc", "granteeKind", "org", "user", "write", "revoked"]),
+      expect.arrayContaining(["doc", "user", "write", "revoked"]),
     );
+    expect(s.fields.map((f) => f.name)).not.toEqual(expect.arrayContaining(["granteeKind"]));
+    expect(s.fields.map((f) => f.name)).not.toEqual(expect.arrayContaining(["org"]));
     expect(s.operations.map((o) => o.name)).toContain("revoke");
   });
 

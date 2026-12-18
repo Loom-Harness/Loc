@@ -11,8 +11,8 @@ const system = (members: string, policy: string) => `
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C {
       aggregate Org is tenantRegistry has crud { name: string  steward: string? }
       aggregate Doc is tenantOwned has crud { title: string  reader: string }
@@ -21,6 +21,9 @@ system S {
       policy { write Org requires currentUser.role == admin }
     }
   }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 auth: required tenant: user.tenantId serves: none }
 }`;
 
 const SHARE =

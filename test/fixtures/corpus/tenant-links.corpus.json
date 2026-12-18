@@ -1,5 +1,5 @@
 {
-  "title": "`partnership using Partner(manage: P)` \u2014 an admin links and unlinks two orgs, a row in each; each org reads its own partners",
+  "title": "`partnership using Partner(manage: P)` — an admin links and unlinks two orgs, a row in each; each org reads its own partners; an event raised in another org passes only between partners and reacts there",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -18,7 +18,11 @@
       "getPartnerById": "getById",
       "createOrg": "tenantRegistryRow",
       "destroyOrg": "tenantRegistryRow",
-      "updateOrg": "tenantRegistryRow"
+      "updateOrg": "tenantRegistryRow",
+      "createNotice": "create",
+      "getNoticeById": "getById",
+      "destroyNotice": "destroy",
+      "updateNotice": "crudishUpdate"
     }
   },
   "authzLadder": {
@@ -62,7 +66,12 @@
     "explicitHandler POST /api/partners/unlink": "sharedTenancyIdentity",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
-    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity"
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "create POST /api/notices": "sharedTenancyIdentity",
+    "getById GET /api/notices/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/notices/{id}": "sharedTenancyIdentity",
+    "operation POST /api/notices/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/notices": "sharedTenancyIdentity"
   },
   "typing": {
     "unknown{no-rule}": {

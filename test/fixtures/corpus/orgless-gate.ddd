@@ -10,9 +10,8 @@ system OrglessGate {
   roles { admin }
   user { id: string  tenantId: string  role: string  permissions: string[] }
 
-  tenancy by user.tenantId of Org
-
   subdomain Ops {
+    tenancy using Org
     permissions { manage }
     context Catalog has handlers {
       aggregate Org has crud {
@@ -49,6 +48,7 @@ system OrglessGate {
     serves: CoreApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "a gate on shared data reads permissions, not the role in an org" against d {

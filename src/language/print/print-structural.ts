@@ -536,12 +536,23 @@ function printApi(node: Api): string {
     }
     const sends = r.sends!;
     const binds = r.binds.map(
-      (b) => `${b.field}: ${b.rawBody ? "raw body" : `header ${JSON.stringify(b.header ?? "")}`}`,
+      (b) =>
+        `${b.field}: ${b.rawBody ? "raw body" : `${b.source} ${JSON.stringify(b.wire ?? "")}`}`,
+    );
+    const replies = r.replies.map(
+      (b) =>
+        `${b.field}: ${
+          b.rawBody
+            ? `raw body ${JSON.stringify(b.mediaType ?? "")}`
+            : b.attachment
+              ? "attachment"
+              : `header ${JSON.stringify(b.header ?? "")}`
+        }`,
     );
     items.push(
       `route ${r.method} ${JSON.stringify(r.path)} send ${sends.context.$refText}.${sends.record}${
         binds.length > 0 ? ` { ${binds.join(", ")} }` : ""
-      }`,
+      }${replies.length > 0 ? ` reply { ${replies.join(", ")} }` : ""}`,
     );
   }
   return items.length === 0 ? head : block(head, () => items);
@@ -564,6 +575,9 @@ function printDeployable(node: Deployable): string {
   }
   if (node.channelRefs.length > 0) {
     items.push(`channels: [${node.channelRefs.map((r) => r.$refText).join(", ")}]`);
+  }
+  if (node.origins.length > 0) {
+    items.push(`origins: [${node.origins.map((o) => JSON.stringify(o)).join(", ")}]`);
   }
   if (node.gathers.length > 0) {
     const parts = node.gathers.map((g) => `${g.deployable.$refText} at ${quote(g.path)}`);
@@ -590,6 +604,9 @@ function printDeployable(node: Deployable): string {
   }
   if (node.port !== undefined) items.push(`port: ${node.port}`);
   if (node.auth) items.push(`auth: ${node.auth}`);
+  if (node.tenant?.claim) items.push(`tenant: user.${node.tenant.claim.$refText}`);
+  else if (node.tenant?.via)
+    items.push(`tenant: ${node.tenant.via} ${JSON.stringify(node.tenant.name ?? "")}`);
   if (node.design) items.push(`design: ${enumOrString(node.design, DESIGN_BAREWORDS)}`);
   return block(`deployable ${node.name}`, () => items);
 }
@@ -810,7 +827,9 @@ function printSeed(node: import("../generated/ast.js").Seed): string {
   const dataset = node.dataset ? ` ${node.dataset}` : "";
   const raw = node.raw ? " raw" : "";
   return block(`seed${dataset}${raw}`, () =>
-    node.rows.map((r) => `${r.aggregate.$refText} ${printExpr(r.value)}`),
+    node.rows.map(
+      (r) => `${r.aggregate.$refText}${r.label ? ` ${r.label}` : ""} ${printExpr(r.value)}`,
+    ),
   );
 }
 

@@ -166,13 +166,16 @@ export interface ExpandContext<P extends ParamSpec, T extends MacroTarget> {
 
 /** Workspace facts available to `expand` through `ExpandContext.facts`. */
 export interface MacroFacts {
-  /** The `tenancy by … of <Registry>` aggregate's written name. */
+  /** The `tenancy using <Registry>` aggregate's written name. */
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type. */
   userIdType?: TypeRef;
   /** The aggregate the tenancy block's `partnership using` entry binds: its
    *  rows link orgs. */
   partnership?: string;
+  /** The membership aggregate (the membership macro's host): one person's membership of
+   *  one org, with its `<H>Status` status enum. */
+  membership?: string;
 }
 
 /** A macro registered with the compiler.  Stdlib ships these

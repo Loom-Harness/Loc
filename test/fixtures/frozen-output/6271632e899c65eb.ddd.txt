@@ -9,9 +9,9 @@
 system TenancyRegistrySplit {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
 
   subdomain Net {
+    tenancy using Org
     context Orgs has handlers {
       aggregate Org is tenantRegistry has crud {
         name: string
@@ -38,6 +38,7 @@ system TenancyRegistrySplit {
     dataSources: [orgState]
     serves: NetApi
     auth: required
+    tenant: user.tenantId
     port: 3000
   }
   deployable catalog {
@@ -46,6 +47,7 @@ system TenancyRegistrySplit {
     dataSources: [catalogState]
     serves: ShopApi
     auth: required
+    tenant: user.tenantId
     port: 3001
   }
 }

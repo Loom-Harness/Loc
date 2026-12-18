@@ -7,6 +7,7 @@ import { validateAnonymousRoutes } from "./checks/anonymous-route-checks.js";
 import {
   validateApiHttpStatuses,
   validateApplicationHandlers,
+  validateDeployableOrigins,
   validateRoutes,
   validateServedApiContexts,
   validateServedRouteDuplicates,
@@ -173,6 +174,7 @@ import {
   validateContextIntegrationTests,
   validateTestStatementVocabulary,
 } from "./checks/test-checks.js";
+import { validateTestOrgContexts } from "./checks/test-org-context-checks.js";
 import { validateTestPrincipals } from "./checks/test-principal-checks.js";
 import { validateTestThrowShapes } from "./checks/test-throw-checks.js";
 import { validateThemeTokens } from "./checks/theme-token-checks.js";
@@ -275,6 +277,7 @@ export function validateLoomModel(
   validateEventChannelAmbiguous([...allContexts(loom)], diags);
   // The `as { … }` test principals, against each system's `user { … }` block.
   validateTestPrincipals(loom, diags);
+  validateTestOrgContexts(loom, diags);
   validateTestThrowShapes(loom, diags);
   for (const sys of loom.systems) {
     validateSystem(sys, diags);
@@ -567,6 +570,7 @@ export function validateLoomModel(
   // system-level, their targets cross-context).
   validateRoutes(loom, diags);
   validateApiHttpStatuses(loom, diags);
+  validateDeployableOrigins(loom, diags);
   validateWorkflowSends(loom, diags);
   validateVariantMatch(loom, diags);
   // A find's `X or NotFound` / `X option` (and an `or`-returning operation's

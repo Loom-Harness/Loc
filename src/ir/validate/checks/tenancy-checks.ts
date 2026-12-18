@@ -1,11 +1,12 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
+import { backendPlatformNames } from "../../../platform/metadata.js";
 import { foldEventOrgs, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
 import { orglessTenantRefs } from "../../plan/event-org.js";
 import type { ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { lifecycleGates } from "../../util/op-gates.js";
-import { contextReadsOrgContext } from "../../util/org-context.js";
+import { contextReadsOrgContext, registryContextName } from "../../util/org-context.js";
 import {
   classifyTenantStance,
   hasTenantOwned,
@@ -21,7 +22,7 @@ import { validateRefScopes } from "./ref-scope-checks.js";
 // ---------------------------------------------------------------------------
 // Tenancy checks (tenancy.md).
 //
-// The AST-level tenancy rule (duplicate `tenancy by`) lives in
+// The AST-level tenancy rules (the `tenancy using` block) live in
 // `src/language/validators/tenancy.ts`; claim / registry existence is the
 // LINKER's job (both bindings are real cross-references — an
 // unknown name is a parse-level "Could not resolve reference …", not the
@@ -29,11 +30,11 @@ import { validateRefScopes } from "./ref-scope-checks.js";
 // This leaf owns everything that needs the merged, fully-lowered model:
 //
 //   - `loom.tenant-owned-without-tenancy` (error — `tenantOwned` stamps and
-//     filters by a claim no `tenancy by` declaration names);
+//     filters by a claim no tenancy names);
 //   - `loom.tenancy-registry-marked` — the registry carrying `tenantOwned`
 //     (written, or applied by a `has multitenancy` context): each registry
 //     row is an org, not tenant data.
-// An aggregate that carries no `tenantOwned` under `tenancy by` is shared
+// An aggregate that carries no `tenantOwned` under a tenancy is shared
 // data; it needs no marker.
 //
 // Stance is DERIVED per aggregate via `classifyTenantStance`
@@ -46,7 +47,7 @@ function typeName(t: TypeIR): string {
 }
 
 /** Structural checks for the `tenantRegistry` marker capability (tenancy.md):
- *  it is opted into only under a `tenancy by` system, exactly one aggregate
+ *  it is opted into only under a system with a tenancy, exactly one aggregate
  *  carries it, and that aggregate is the `of <Registry>` target. */
 function validateTenantRegistry(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const registries: { ctx: string; agg: string }[] = [];
@@ -59,7 +60,7 @@ function validateTenantRegistry(sys: SystemIR, diags: LoomDiagnostic[]): void {
   }
   if (registries.length === 0) return;
 
-  // The tree has no meaning without the `tenancy by` declaration that names
+  // The tree has no meaning without a tenancy that names
   // the registry — fail-closed.
   if (!sys.tenancy) {
     for (const r of registries) {
@@ -406,7 +407,7 @@ function validateOrgContextGate(sys: SystemIR, diags: LoomDiagnostic[]): void {
   }
 }
 
-/** A folded (`on(e: …)`) projection under `tenancy by` whose folded events
+/** A folded (`on(e: …)`) projection under a tenancy whose folded events
  *  come from BOTH `crossTenant` aggregates and tenant-scoped producers is
  *  refused: a scoped fold row is keyed and read by the event's tenant, and a
  *  `crossTenant` event carries none, so its fold would land under whichever
@@ -531,7 +532,108 @@ function validateRootCreateGated(sys: SystemIR, diags: LoomDiagnostic[]): void {
   }
 }
 
+/** The per-deployable `tenant:` source: a header or path source needs
+ *  `auth: required`, a claim source names the system's tenancy claim, the
+ *  clause needs a tenancy to name an org of, and an org named by header or
+ *  path resolves against the registry, so the deployable hosts it. */
+/** A backend deployable that hosts a tenant-stamped aggregate or the registry
+ *  serves tenant data, so it must say how a request names its org. */
+function hostsTenantData(sys: SystemIR, d: SystemIR["deployables"][number]): boolean {
+  if (!backendPlatformNames().includes(d.platform)) return false;
+  const hosted = new Set(d.contextNames);
+  for (const sd of sys.subdomains)
+    for (const ctx of sd.contexts) {
+      if (!hosted.has(ctx.name)) continue;
+      for (const agg of ctx.aggregates) {
+        const stance = classifyTenantStance(agg, sys);
+        if (stance === "tenantOwned" || stance === "registry") return true;
+      }
+    }
+  return false;
+}
+
+function validateTenantSources(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const claimSources = sys.deployables.flatMap((d) =>
+    d.tenant?.kind === "claim" ? [{ name: d.name, claim: d.tenant.claim }] : [],
+  );
+  for (const d of sys.deployables) {
+    const t = d.tenant;
+    const source = `${sys.name}/${d.name}`;
+    if (!t) {
+      if (sys.tenancy && hostsTenantData(sys, d)) {
+        diags.push({
+          severity: "error",
+          code: "loom.tenancy-tenant-missing",
+          message: diagMessage("loom.tenancy-tenant-missing", {
+            deployable: d.name,
+            claim: sys.tenancy.claimField || "tenantId",
+          }),
+          source,
+        });
+      }
+      continue;
+    }
+    if (!sys.tenancy) {
+      diags.push({
+        severity: "error",
+        code: "loom.tenancy-source-no-tenancy",
+        message: diagMessage("loom.tenancy-source-no-tenancy", { deployable: d.name }),
+        source,
+      });
+      continue;
+    }
+    if (!backendPlatformNames().includes(d.platform)) {
+      diags.push({
+        severity: "error",
+        code: "loom.tenancy-source-frontend",
+        message: diagMessage("loom.tenancy-source-frontend", { deployable: d.name }),
+        source,
+      });
+      continue;
+    }
+    if (t.kind === "claim") {
+      // The tenancy reads one claim: the first claim-source deployable's.
+      const first = claimSources[0];
+      if (first && first.name !== d.name && first.claim !== t.claim)
+        diags.push({
+          severity: "error",
+          code: "loom.tenancy-claim-disagreement",
+          message: diagMessage("loom.tenancy-claim-disagreement", {
+            deployable: d.name,
+            claim: t.claim,
+            first: first.name,
+            firstClaim: first.claim,
+          }),
+          source,
+        });
+      continue;
+    }
+    if (!d.auth?.required)
+      diags.push({
+        severity: "error",
+        code: "loom.tenancy-source-needs-auth",
+        message: diagMessage("loom.tenancy-source-needs-auth", {
+          deployable: d.name,
+          source: `${t.kind} \`${t.name}\``,
+        }),
+        source,
+      });
+    const regCtx = registryContextName(sys);
+    if (regCtx && !d.contextNames.includes(regCtx))
+      diags.push({
+        severity: "error",
+        code: "loom.tenancy-registry-remote-unsupported",
+        message: diagMessage("loom.tenancy-registry-remote-unsupported", {
+          deployable: d.name,
+          registry: sys.tenancy.registryName,
+        }),
+        source,
+      });
+  }
+}
+
 export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  validateTenantSources(sys, diags);
   validateRootCreateGated(sys, diags);
   validateOrgContextGate(sys, diags);
   validateTenantRegistry(sys, diags);
@@ -613,7 +715,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
       for (const agg of ctx.aggregates) {
         const owned = hasTenantOwned(agg);
         if (!tenancy) {
-          // `tenantOwned` only means something under a `tenancy by` system.
+          // `tenantOwned` only means something under a system with a tenancy.
           if (owned) {
             diags.push({
               severity: "error",
@@ -688,7 +790,7 @@ function validateUniqueIgnoring(sys: SystemIR, diags: LoomDiagnostic[]): void {
 /** The tenant registry must be constructible, or the system can never onboard
  *  its first tenant.
  *
- *  `tenancy by user.<claim> of <Registry>` makes the registry's id the tenant
+ *  `tenancy using <Registry>` makes the registry's id the tenant
  *  identity — a principal's claim IS a registry row's id.  So the signup loop
  *  is: create a registry row, issue a token whose claim is that row's id, read
  *  it back.  An aggregate with no `create` emits a read-only API, which breaks

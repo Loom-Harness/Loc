@@ -1,7 +1,8 @@
-# Multi-tenancy — `tenancy by`, `has multitenancy`, `tenantOwned`
+# Multi-tenancy — `tenancy using`, `has multitenancy`, `tenantOwned`
 
-First-class B2B tenant isolation. One system-level declaration names the
-tenant claim and the tenant registry; a context that `has multitenancy`
+First-class B2B tenant isolation. One `tenancy using <Registry>` block names
+the tenant registry and each backend deployable's `tenant:` clause names how a
+request carries its org; a context that `has multitenancy`
 holds tenant data, every other context holds data every org shares, and the
 toolchain applies the read scope to every generated tenant query — the "forgot the filter on one query" cross-tenant leak
 becomes a compile error instead of an incident.
@@ -22,9 +23,8 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 system Billder {
   user { id: guid  email: string  tenantId: string }
 
-  tenancy by user.tenantId of Organization      // claim + registry, one line
-
   subdomain Billing {
+    tenancy using Organization                  // the registry
     context Catalog {                              // shared data: no marker
       aggregate Plan { code: string  monthlyPrice: decimal }
     }
@@ -32,7 +32,7 @@ system Billder {
       aggregate Invoice { number: string  amountDue: decimal }
     }
     context Accounts {
-      // The registry — named in `of`, no tenancy marker.  `has crud` is not
+      // The registry — named by `tenancy using`, no tenancy marker.  `has crud` is not
       // decoration: the signup bootstrap two sections down turns on `POST
       // /organizations` existing, and an aggregate with no `create` emits a
       // read-only API.  `tenancy-owned.ddd` — the fixture that pins the
@@ -40,14 +40,39 @@ system Billder {
       aggregate Organization has crud { name: string }
     }
   }
-  // deployables need `auth: required` — the filter/stamp read the principal
+  deployable api {
+    platform: node  contexts: [Catalog, Invoicing, Accounts]  port: 3000
+    auth: required                // the filter/stamp read the principal
+    tenant: user.tenantId         // the claim that carries the caller's org
+    serves: none
+  }
 }
 ```
 
-- **`tenancy by user.<claim> of <Registry>`** — a `system` member (peer of
-  `user {}` / `auth {}`). Names the user-shape field that carries the tenant id
-  and the one aggregate that is the tenant registry. At most one per system;
-  the claim field must exist on `user {}`; the registry must exist.
+- **`tenancy using <Registry>`** — a block in the subdomain that declares the
+  registry aggregate (see [The tenancy block](#the-tenancy-block)). Its
+  presence makes the system a tenant system.
+- **`tenant:`** — a `deployable` clause saying how a request names its org:
+  `tenant: user.tenantId` (the token claim), `tenant: header
+  "x-tenant"` or `tenant: path "org"` (`GET /<org id>/api/notes`; the value is
+  the org id). A header or path value only names the org: it passes the same
+  switch gate as `x-org-context` (membership, share record, registry rung), so
+  the deployable needs `auth: required` and hosts the registry
+  (`loom.tenancy-registry-remote-unsupported` otherwise). Such a deployable has
+  no home org and `x-org-context` is not used on it; a path source serves
+  org-less routes outside the `/<org id>` prefix. The contract records the
+  source as `x-tenant-source`, and `in { org: acme }` in a `test e2e` (`acme`
+  is the label of a registry `seed` row, `Org acme { id: …, name: "Acme" }`) sends the org the way the target
+  deployable's source says. Header and path sources render on the reference
+  pair (node) and are refused on frozen targets
+  (`loom.target-frozen-unsupported`). A backend deployable that serves
+  tenant data (hosts a `tenantOwned` aggregate or the registry) and declares
+  no `tenant:` is refused (`loom.tenancy-tenant-missing`). The system's **tenant claim** is the one
+  its deployables' `tenant: user.<claim>` clauses name — it must exist on
+  `user {}`, and two deployables naming different claims is
+  `loom.tenancy-claim-disagreement`. A system whose deployables all use a
+  header or path source has no claim; `tenantOwned` then stamps
+  `organizationContext.org`.
 - **`context X has multitenancy`** — makes the context tenant data: it applies
   `is tenantOwned` to every aggregate and every event the context declares, so
   each aggregate gains the `tenantId` field, its stamp and the tenant floor, and
@@ -82,9 +107,9 @@ system Billder {
   **The two `tenantId`s are different things.** The one on the row is the
   COLUMN this capability provides — always spelled `tenantId`, not the
   author's to rename. The one it is compared against is the **declared
-  claim**, whatever `tenancy by user.<claim>` named. They coincide in the
-  examples here only because those declare the claim as `tenantId`. Under
-  `tenancy by user.orgId`, node emits
+  claim**, whatever the deployables' `tenant: user.<claim>` names. They
+  coincide in the examples here only because those declare the claim as
+  `tenantId`. Under `tenant: user.orgId`, node emits
   `eq(t.tenantId, requireCurrentUser().orgId)` and stamps
   `tenantId: currentUser.orgId`. The capability itself cannot see the
   declaration (a prelude definition has no system in scope), so enrichment
@@ -154,8 +179,13 @@ subdomain Core {
   partnership surface on `Partner`. `unfold` shows what each one adds.
 - The block lives in the subdomain that declares the registry
   (`loom.tenancy-block-registry-elsewhere`), at most once per subdomain
-  (`loom.tenancy-block-duplicate`), and names the registry of the system's
-  `tenancy by … of <Registry>` (`loom.tenancy-block-registry-mismatch`).
+  (`loom.tenancy-block-duplicate`); the aggregate it names is the system's
+  tenant registry.
+- The claim is not part of the block: each backend deployable names it with
+  `tenant: user.<claim>` (see [Surface](#surface)). The system-level line
+  `tenancy by user.<claim> of <Registry>` is refused with
+  `loom.removed-tenancy-by`, whose message spells the block and the
+  `tenant:` clause it stands for.
 - Each kind appears at most once (`loom.tenancy-entry-duplicate`), the kinds
   are `membership` and `partnership` (`loom.tenancy-entry-kind`), and an entry
   binds a declared aggregate (`loom.tenancy-entry-unknown-aggregate`).
@@ -163,7 +193,7 @@ subdomain Core {
 ## The registry: derived self-scope + claim-less bootstrap
 
 `tenantId ≡ <Registry>.id` is a **derived type link**:
-from the `tenancy by` declaration alone, every read of the registry is scoped
+from the `tenancy using` block alone, every read of the registry is scoped
 to the caller's own org. You never write this filter — enrichment appends it
 to the registry's capability filters, so it rides the exact pipeline
 `tenantOwned`'s predicate uses:
@@ -316,7 +346,7 @@ clause is an error on an aggregate that is not tenant-owned
 once, with no second `tenant_id`.
 
 ```ddd
-aggregate Item with tenantOwned, crud {
+aggregate Item is tenantOwned has crud {
   sku: string
   serial: string
   unique (sku)                            // per org
@@ -337,12 +367,12 @@ tenant-led one created.
 
 ## Tenant data and shared data (the safety story)
 
-Under a system with `tenancy by`, each aggregate is one of three things:
+In a tenant system (one with a `tenancy using` block), each aggregate is one of three things:
 
 - **tenant data** — it carries `tenantOwned`, written `is tenantOwned` or
   applied by its context's `has multitenancy`. Every read is scoped to the
   caller's org and every create stamps it;
-- **the registry** — the aggregate named in `of`; each row is an org;
+- **the registry** — the aggregate the `tenancy using` block names; each row is an org;
 - **shared data** — every other aggregate. Every org reads it.
 
 The tenant fields only ever come from a capability the model names: a context's
@@ -351,9 +381,11 @@ The tenant fields only ever come from a capability the model names: a context's
 
 | Code | Fires when | Severity |
 |---|---|---|
-| linking error (`Could not resolve reference …`) | `user.<claim>` not on the `user {}` shape, or `of` names a non-existent aggregate — both bindings are real cross-references (navigation / rename / find-refs work) | error |
-| `loom.tenancy-duplicate` | more than one `tenancy by` | error |
-| `loom.tenant-owned-without-tenancy` | `is tenantOwned` but no `tenancy by` | error |
+| linking error (`Could not resolve reference …`) | `tenant: user.<claim>` names a field not on the `user {}` shape, or `tenancy using` names a non-existent aggregate — both bindings are real cross-references (navigation / rename / find-refs work) | error |
+| `loom.tenancy-claim-disagreement` | two deployables name different claims in `tenant: user.<claim>` | error |
+| `loom.tenancy-tenant-missing` | a backend deployable serves tenant data (a `tenantOwned` aggregate or the registry) but declares no `tenant:` | error |
+| `loom.removed-tenancy-by` | the system-level line `tenancy by user.<claim> of <Registry>` — write the `tenancy using` block and `tenant: user.<claim>` | error |
+| `loom.tenant-owned-without-tenancy` | `is tenantOwned` but no `tenancy using` block | error |
 | `loom.tenancy-registry-marked` | the registry carries `tenantOwned` — written on it, or applied by a `has multitenancy` context; move it to a context of its own | error |
 | `loom.removed-cross-tenant` | an aggregate or event header, or a policy rule, carries the word `crossTenant`; drop it — data outside a `has multitenancy` context is shared, and a policy rule widens across orgs only through a share record or the registry rung | error |
 | `loom.tenancy-claim-type-mismatch` | the claim's type can't bind against the registry's `ids` type (see the id-vs-claim rule above) | error |
@@ -372,7 +404,7 @@ tenant-owned — the column, the stamp that fills it and the filter that scopes
 reads by it — with no marker of its own. A subtype of a shared base is shared
 unless it carries `tenantOwned` itself.
 
-Nothing is ever injected by the distant `tenancy by` line: the capability the
+Nothing is ever injected by the distant `tenancy using` block: the capability the
 context or the aggregate *wrote* carries the fields (unfoldable, reviewable).
 
 ## What each backend emits
@@ -380,8 +412,8 @@ context or the aggregate *wrote* carries the fields (unfoldable, reviewable).
 The filter and stamp ride the standard capability-filter/stamp pipeline —
 tenancy adds **no bespoke backend code**:
 
-The principal-side spellings below assume the common `tenancy by
-user.tenantId` declaration; under any other claim name the `currentUser.…`
+The principal-side spellings below assume the common `tenant:
+user.tenantId` claim; under any other claim name the `currentUser.…`
 half follows the declaration while the row column stays `tenantId`.
 
 | Backend | Read scope | Create stamp (`tenantId`) |
@@ -449,7 +481,7 @@ off the referenced aggregate (D-REF-ADMISSION):
 | Target | Scope | At write time |
 |---|---|---|
 | `tenantOwned`, table beside the row | `row-tenant` | probed under the target's read scope |
-| shared data, or no `tenancy by` | `global` | the foreign key alone |
+| shared data, or no tenancy | `global` | the foreign key alone |
 | the registry | `global` | the foreign key alone — a row may name another org (a share's grantee) |
 | `tenantOwned` in another context the deployable cannot reach | `unresolvable` | no check is possible: `loom.tenancy-ref-unresolvable` is an error under `enforcement: denyByDefault`, a warning under `opt` |
 
@@ -578,7 +610,7 @@ event-log schema, where `Repo.prepare_query/3` applies it).  node's
 ## Folded projections — rows carry the event's tenant
 
 A folded projection (`projection P keyed by k { on(e: Ev) { … } }`) writes
-rows no tenant command owns. Under `tenancy by`, a fold over tenant events
+rows no tenant command owns. In a tenant system, a fold over tenant events
 (see [An event's org and shared data](#an-events-org-and-shared-data)) is
 **tenant-scoped**:
 
@@ -640,7 +672,7 @@ and Dapper), `python`, `java` and `elixir` render it.
 
 ## An event's org and shared data
 
-Under `tenancy by` an event carries an org — the tenant of the row it is raised
+In a tenant system an event carries an org — the tenant of the row it is raised
 on, else the raiser's — when it carries `tenantOwned`: written
 `event X is tenantOwned { … }`, or applied to every event of a
 `has multitenancy` context. Every other event is **shared** (org-less): it
@@ -733,17 +765,20 @@ wants a hierarchy of orgs keeps an ordinary field on the registry; it has no
 access meaning, and a parent org does not see its child orgs' rows.
 
 ```ddd
-tenancy by user.tenantId of Organization
-
-aggregate Organization is tenantRegistry has crud {
-  name: string
+subdomain Accounts {
+  tenancy using Organization
+  context Orgs {
+    aggregate Organization is tenantRegistry has crud {
+      name: string
+    }
+  }
 }
 ```
 
 Structural verification (`src/ir/validate/checks/tenancy-checks.ts`): only under
-a `tenancy by` system (`loom.tenant-registry-without-tenancy`), **exactly one**
-aggregate (`loom.tenancy-registry-duplicate`), and it must be the `of <Registry>`
-target (`loom.tenancy-registry-not-target`). Rows carry `tenantId` only.
+a tenant system (`loom.tenant-registry-without-tenancy`), **exactly one**
+aggregate (`loom.tenancy-registry-duplicate`), and it must be the aggregate
+`tenancy using` names (`loom.tenancy-registry-not-target`). Rows carry `tenantId` only.
 
 ## Partnership between orgs
 
@@ -791,12 +826,48 @@ subdomain Ops {
   `tenantOwned` (`loom.partnership-not-tenant-owned`), and the system declares
   a tenancy (`loom.partnership-no-tenancy`).
 
+### Events between partner orgs
+
+An `emit` inside `with organizationContext.org = x { … }` raises its event in
+org `x` on behalf of the org the block was entered from. When the two orgs
+differ, the emit crosses orgs, and it passes only while they are partners:
+`x` holds a partner row naming the sending org, as the rows stand inside the
+emitting transaction. Between orgs that are not partners the emit is refused
+(403) and the body's work rolls back. A block entered from no org (a timer
+tick, a `crossTenant` reaction) sends from no org, so nothing is checked.
+
+The event keeps the org it was raised in: its delivery row, its reactions and
+its channel envelope run in `x`, although the block has closed by the time the
+body's events are recorded and dispatched.
+
+```ddd
+event Pinged { text: string }
+command Ping { to: Org id, text: string }
+commandHandler PingHandler(cmd: Ping): int {
+  with organizationContext.org = cmd.to {
+    emit Pinged { text: cmd.text }     // 403 unless `cmd.to` is a partner of the caller's org
+  }
+  return 1
+}
+workflow Notify {
+  on(e: Pinged) { let n = Notice.create(text: e.text) }   // runs in `cmd.to`
+}
+```
+
+The partnership's own `PartnerLinked` and `PartnerUnlinked` events are exempt:
+they record the link itself, raised by an admin who holds the link
+permission, and an unlink raises its notice after the rows that related the
+orgs are gone.
+
 ### Sharing between partner orgs
 
 `with shareable(partners: Partner)` lets a row be shared with an org that is a
 partner of the sharer's org, where `Partner` is the aggregate the tenancy
-block's `partnership using` entry binds. A plain `shareable` adds no
-partnership check.
+block's `partnership using` entry binds. A plain `shareable` shares with people
+of the row's org only: its share has no grantee kind and no org, and a person
+share counts only while the grantee operates in the row's org.
+With `tenantMembership`, a person grantee must be an active member of the
+sharing org, or the share is refused (403).
 
 ```ddd
 subdomain Ops {
@@ -1101,9 +1172,8 @@ names the home org.
 ```ddd
 system OrgContext {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Books {
       aggregate Account is tenantOwned has crud {   // filter + stamp: organizationContext.org
         label: string
@@ -1113,7 +1183,7 @@ system OrgContext {
       }
     }
   }
-  // … an `auth: required` deployable hosting Books
+  // … an `auth: required`, `tenant: user.tenantId` deployable hosting Books
 }
 ```
 

@@ -112,8 +112,8 @@ function tenantSys(backendPlatform: string): string {
   return `
 system TenantRt {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Core {
+    tenancy using Organization
     context Fulfillment has handlers {
       aggregate Order is tenantOwned has crud { status: string }
       event OrderPlaced is tenantOwned { order: Order id, at: datetime }
@@ -132,7 +132,7 @@ system TenantRt {
     contexts: [Fulfillment, Accounts]${dataSources}
     serves: FulfillmentApi
     port: 3000
-    auth: required
+    auth: required tenant: user.tenantId
   }
 }
 `;
@@ -163,8 +163,8 @@ describe("realtime rooms parity (`loom.realtime-tenant-broadcast` retired)", () 
 const CLASSIFY_SYS = `
 system Classify {
   user { id: guid  orgId: string }
-  tenancy by user.orgId of Organization
   subdomain Core {
+    tenancy using Organization
     context Billing has handlers {
       aggregate Invoice is tenantOwned has crud {
         number: string
@@ -203,6 +203,7 @@ system Classify {
     serves: BillingApi
     port: 3000
     auth: required
+    tenant: user.orgId
   }
 }
 `;

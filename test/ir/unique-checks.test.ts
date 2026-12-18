@@ -61,8 +61,8 @@ describe("loom.unique-ignoring-invalid", () => {
   const sys = (agg: string) => `
     system Billder {
       user { id: guid  tenantId: string }
-      tenancy by user.tenantId of Organization
       subdomain Billing {
+        tenancy using Organization
         context Accounts {
           aggregate Organization { name: string }
           ${agg}
@@ -106,8 +106,8 @@ describe("`unique (…) ignoring tenantOwned` on a frozen target", () => {
   const sys = (platform: string) => `
     system Stock {
       user { id: guid  tenantId: string }
-      tenancy by user.tenantId of Org
       subdomain S {
+        tenancy using Org
         context C has handlers {
           aggregate Org has crud { name: string }
           aggregate Item is tenantOwned has crud { serial: string  unique (serial) ignoring tenantOwned }
@@ -117,7 +117,7 @@ describe("`unique (…) ignoring tenantOwned` on a frozen target", () => {
       api Api has routes(of: S)
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
-      deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: Api, port: 3000, auth: required }
+      deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: Api, port: 3000, auth: required, tenant: user.tenantId }
     }`;
   const frozen = async (platform: string) => {
     const { model } = await parseString(sys(platform), { validate: false });

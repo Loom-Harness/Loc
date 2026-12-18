@@ -62,8 +62,9 @@ describe("fold tenancy — verdicts", async () => {
     ]);
   });
 
-  it("without `tenancy by` a fold is unscoped", async () => {
-    const plain = FIXTURE.replace("tenancy by user.tenantId of Org", "")
+  it("without a tenancy a fold is unscoped", async () => {
+    const plain = FIXTURE.replace("tenancy using Org", "")
+      .replace("tenant: user.tenantId", "")
       .replaceAll("is tenantOwned has crud", "has crud")
       .replace("is tenantOwned {", "{")
       .replaceAll(" crossTenant ", " ");

@@ -11,8 +11,8 @@
 system EsTenancy {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has handlers {
       event Opened is tenantOwned { ledger: Ledger id, owner: string }
       event Deposited is tenantOwned { ledger: Ledger id, amount: int }
@@ -70,5 +70,6 @@ system EsTenancy {
     serves: MainApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }

@@ -55,7 +55,8 @@ describe("route … send <Ctx>.<Record>", () => {
       kind: "send",
       context: "Ordering",
       record: "ShipOrder",
-      binds: [{ field: "carrier", source: "header", header: "X-Carrier" }],
+      binds: [{ field: "carrier", source: "header", wire: "X-Carrier" }],
+      reply: [],
     });
   });
 });

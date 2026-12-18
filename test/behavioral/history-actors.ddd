@@ -21,9 +21,8 @@ system HistoryActors {
   user { id: string  tenantId: string  email: string?  staff: bool }
   user Janitor { role: janitor }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     sensitivity { pii }
     context People has handlers {
       aggregate Org is tenantRegistry {
@@ -87,5 +86,6 @@ system HistoryActors {
     serves: PeopleApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }

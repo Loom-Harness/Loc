@@ -398,8 +398,8 @@ system W {
 system W {
   roles { hr agent manager admin }
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has handlers {
       aggregate Ledger is tenantOwned has crud {
         label: string
@@ -421,7 +421,7 @@ system W {
   api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   // A shareable state aggregate: its share aggregate, grantee rules and gate.
@@ -429,8 +429,8 @@ system W {
 system W {
   roles { manager admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has handlers {
       aggregate Org is tenantRegistry has crud { name: string }
       aggregate Doc is tenantOwned has shareable, crud { title: string }
@@ -441,7 +441,7 @@ system W {
   api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   // An event-sourced aggregate whose stream carries its tenant.
@@ -449,8 +449,8 @@ system W {
 system W {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has handlers {
       event Opened is tenantOwned { ledger: Ledger id }
       aggregate Ledger persistedAs: eventLog is tenantOwned {
@@ -466,7 +466,7 @@ system W {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource es { for: Main, kind: eventLog, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   // The deployable wires the cache, so its by-id read is cached.
@@ -512,8 +512,8 @@ system Bk {
 system W {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context A has handlers {
       aggregate Org is tenantRegistry has crud { name: string }
       aggregate Doc is tenantOwned has shareable, crud { title: string }
@@ -529,8 +529,8 @@ system W {
   }
   storage pg { type: postgres }
   resource a { for: A, kind: state, use: pg }
-  deployable da { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], serves: none port: 3000, auth: required }
-  deployable d { platform: ${platformSource(platform)}, contexts: [B], serves: none port: 3001, auth: required }
+  deployable da { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], serves: none port: 3000, auth: required, tenant: user.tenantId }
+  deployable d { platform: ${platformSource(platform)}, contexts: [B], serves: none port: 3001, auth: required, tenant: user.tenantId }
 }
 `,
   "call:auth-required-api@resource": (platform) => `
@@ -580,8 +580,8 @@ system T {
 system R {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has handlers {
       aggregate Org has crud { name: string }
       aggregate Invoice is tenantOwned has crud { number: string }
@@ -592,7 +592,7 @@ system R {
   api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   // The same reference held in a jsonb document.
@@ -600,8 +600,8 @@ system R {
 system R {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has handlers {
       aggregate Org has crud { name: string }
       aggregate Invoice is tenantOwned has crud { number: string }
@@ -612,7 +612,7 @@ system R {
   api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg, shape: { Payment: document } }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   "derived:reads-masked-field@aggregate": (platform) => `

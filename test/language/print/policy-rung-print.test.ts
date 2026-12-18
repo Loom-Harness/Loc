@@ -17,8 +17,7 @@ const SRC = `
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
-  subdomain D { context C {
+  subdomain D { tenancy using Org context C {
     aggregate Org is tenantRegistry has crud { name: string }
     aggregate Doc is tenantOwned has crud { title: string }
     policy {
