@@ -129,6 +129,37 @@ system Billder {
   **derived self-scope filter** (below). Who may read or edit
   organizations beyond that is authorization's job.
 
+## The tenancy block
+
+The subdomain that owns the registry declares the system's tenancy in one
+block. Each tenancy-wide binding of a runtime concept to an author's aggregate
+is a `using` entry in it:
+
+```ddd
+subdomain Core {
+  tenancy using Org {
+    membership using Member(profileReaders: MemberProfileReader)
+    partnership using Partner(manage: orgsLink)
+  }
+  context People {
+    aggregate Org has crudish { name: string }
+    aggregate Member is tenantOwned { }
+  }
+}
+```
+
+- An entry applies its kind's macro to the aggregate it names, with the
+  entry's arguments: `membership using Member(…)` is the membership surface
+  (`tenantMembership`) on `Member`, and `partnership using Partner(…)` the
+  partnership surface on `Partner`. `unfold` shows what each one adds.
+- The block lives in the subdomain that declares the registry
+  (`loom.tenancy-block-registry-elsewhere`), at most once per subdomain
+  (`loom.tenancy-block-duplicate`), and names the registry of the system's
+  `tenancy by … of <Registry>` (`loom.tenancy-block-registry-mismatch`).
+- Each kind appears at most once (`loom.tenancy-entry-duplicate`), the kinds
+  are `membership` and `partnership` (`loom.tenancy-entry-kind`), and an entry
+  binds a declared aggregate (`loom.tenancy-entry-unknown-aggregate`).
+
 ## The registry: derived self-scope + claim-less bootstrap
 
 `tenantId ≡ <Registry>.id` is a **derived type link**:
@@ -942,20 +973,17 @@ workflow remind {
   create(e: PlanRepriced) by e.plan {
     let owing = Invoices.all(Owing) ignoring tenantOwned
     for o in owing {
-      as tenant o { let reminder = Reminder.create(invoice: o.id, note: "repriced") }
+      with organizationContext.org = o.tenantId { let reminder = Reminder.create(invoice: o.number, note: "repriced") }
     }
   }
 }
 ```
 
-Inside `as tenant o { … }` the body runs as the system principal of `o`'s
-tenant — a registry row is its own tenant, a tenant-owned row carries its
-`tenantId` (`loom.tenant-scope-row` otherwise) — and what it creates or changes
-is saved at the block's end, in that tenant. A body that has a tenant takes no
-scope block (`loom.tenant-scope-outside-tenantless`). On node:
+Inside `with organizationContext.org = o.tenantId { … }` the body runs in `o`'s org — `o.id` for a registry row, `o.tenantId` for a tenant-owned row — and what it creates or changes is saved at the block's end, in that org. A tenant-less body already runs as the system principal, so the block gives it an org and audits the entry. On node:
 
 ```ts
-await runAsEventOrigin({ tenant: String(o.tenantId), causedBy: currentEventOrigin()?.causedBy ?? null }, async () => {
+await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
+  void currentUser;
   const reminder = Reminder.create(…);
   await reminders.save(reminder);
 });

@@ -75,7 +75,7 @@ const HAND = `
         create(e: MemberUserErased) by e.erasure {
           let rows = Member.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
           for m in rows {
-            as tenant m { m.erase() }
+            with organizationContext.org = m.tenantId { m.erase() }
           }
         }
       }`;

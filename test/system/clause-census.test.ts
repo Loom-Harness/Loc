@@ -99,6 +99,8 @@ function censusByFile(): Map<string, Map<string, number>> {
 // §82 shape. Entries leave by gaining a fixture, not by being deleted.
 // ---------------------------------------------------------------------------
 const UNAUTHORED_CLAUSES: Record<string, string> = {
+  // The removed `as tenant o { … }` spelling parses only to be refused.
+  AsTenantStmt: "`as tenant o { … }` is a removed spelling, refused by `loom.removed-as-tenant`",
   // `Area` LEFT this register, the way an entry is supposed to: it gained a
   // fixture, not a deletion. `web/src/examples/dashboard-system.ddd` now
   // hand-authors `area Ops { page Dashboard … area Billing { page Invoices … } }`
@@ -118,6 +120,10 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   // one string (`crudish(updateOnly: true)`, `scaffoldGet(of: X, key: "k")`), so
   // the int arm of `MacroArgValue` has never been parsed from a fixture.
   MacroArgInt: "no fixture passes an INT macro argument (`has m(n: 2)`)",
+  // The tenancy block binds nothing a corpus fixture renders until an entry
+  // kind has an emitted binding (the partnership entry).
+  TenancyBlock: "no corpus fixture writes `tenancy using X { … }` yet",
+  TenancyEntry: "no corpus fixture writes a `tenancy using` entry yet",
   ImplementsDecl:
     "the removed `implements <Cap>` member still parses so it can be refused (`loom.removed-implements`); no corpus fixture writes one",
   Repository:

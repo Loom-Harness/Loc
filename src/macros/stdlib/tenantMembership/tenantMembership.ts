@@ -28,7 +28,7 @@
 //     author routes it from an api, `route GET "/…" -> Ctx.ListMyHs`
 //   workflow HEraseEverywhere — on HUserErased, reads every membership of that
 //     user across tenants (`ignoring tenantOwned`) and runs `erase()` on each
-//     inside `as tenant m { … }`, the row's own tenant
+//     inside `with organizationContext.org = m.tenantId { … }`, the row's own tenant
 //
 // The policy `P` is the author's and is not emitted.  Every member is an
 // ordinary declaration: a same-named authored one wins (override-by-name), and
@@ -42,7 +42,6 @@ import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../
 import {
   aggregate,
   assignStmt,
-  asTenantStmt,
   binaryExpr,
   callExpr,
   callStmt,
@@ -75,6 +74,7 @@ import {
   returnStmt,
   selfId,
   stringLit,
+  withStmt,
   workflowCreate,
   workflowDecl,
 } from "../../api/index.js";
@@ -278,7 +278,11 @@ export default defineMacro({
                 "tenantOwned",
               ),
             ),
-            forStmt("m", nameRef("rows"), [asTenantStmt(nameRef("m"), [callStmt(["m", "erase"])])]),
+            forStmt("m", nameRef("rows"), [
+              withStmt("organizationContext.org", memberAccess(nameRef("m"), "tenantId"), [
+                callStmt(["m", "erase"]),
+              ]),
+            ]),
           ],
           { correlation: memberAccess(nameRef("e"), "erasure") },
         ),

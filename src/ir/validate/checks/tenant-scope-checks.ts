@@ -1,20 +1,15 @@
-// Tenant-less bodies, the tenant scope block and where `crossTenant` events go
+// Tenant-less bodies, their `with` blocks and where `crossTenant` events go
 // (`docs/tenancy.md` → "Tenant-less bodies"; the facts are
 // `src/ir/plan/tenant-scope.ts`).
 //
 //   loom.tenantless-tenant-work     a tenant-less body does tenant work outside
-//                                   an `as tenant o { … }` block: creates a
+//                                   a `with organizationContext.org = … { … }` block: creates a
 //                                   tenant-owned row (`#create`), raises a tenant
 //                                   event (`#emit`), sends (`#send`), or — in a
 //                                   reaction to a `crossTenant` event — reads a
 //                                   tenant-owned aggregate without `ignoring
 //                                   tenantOwned` (`#read`; a timer's read is
 //                                   `loom.timer-tenant-read`)
-//   loom.tenant-scope-outside-tenantless
-//                                   `as tenant` in a body that has a tenant
-//   loom.tenant-scope-row           `as tenant o` over a row that names no tenant
-//   loom.tenant-scope-without-tenancy
-//                                   `as tenant` in a system with no `tenancy by`
 //   loom.cross-tenant-event-raised  a `crossTenant` event raised outside the
 //                                   platform places: its timer, a `crossTenant`
 //                                   aggregate, a reaction to a `crossTenant`
@@ -24,7 +19,6 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import {
   isCrossTenantEvent,
-  scopeTenant,
   type TenantlessBody,
   tenantlessBodies,
 } from "../../plan/tenant-scope.js";
@@ -40,15 +34,11 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 
 export function validateTenantScopes(sys: SystemIR, diags: LoomDiagnostic[]): void {
   checkUiListeners(sys, diags);
-  if (!sys.tenancy) {
-    checkScopesWithoutTenancy(sys, diags);
-    return;
-  }
+  if (!sys.tenancy) return;
   for (const sub of sys.subdomains) {
     for (const ctx of sub.contexts) {
       const tenantless = tenantlessBodies(ctx, sys);
       for (const body of tenantless) checkTenantlessBody(body, ctx, sys, diags);
-      checkScopesOutsideTenantless(ctx, tenantless, diags);
       checkCrossTenantRaises(ctx, sys, tenantless, diags);
     }
   }
@@ -64,8 +54,7 @@ function eachStmt(
   for (const s of stmts) {
     visit(s, scoped);
     walkWorkflowStmtChildren(s, {
-      workflowStmt: (child) =>
-        eachStmt([child], visit, scoped || s.kind === "as-tenant" || s.kind === "with-org"),
+      workflowStmt: (child) => eachStmt([child], visit, scoped || s.kind === "with-org"),
     });
   }
 }
@@ -91,10 +80,7 @@ function checkTenantlessBody(
     return agg !== undefined && hasTenantOwned(agg);
   };
   eachStmt(body.statements, (s, scoped) => {
-    if (s.kind === "as-tenant") {
-      checkScopeRow(s, ctx, source, body.workflow.origin, diags);
-      return;
-    }
+    if (s.kind === "with-org") return;
     if (scoped) return;
     switch (s.kind) {
       case "factory-let":
@@ -154,7 +140,6 @@ function checkTenantlessBody(
       case "if":
       case "not-found":
       case "variant-match":
-      case "with-org":
         return;
       default: {
         const _exhaustive: never = s;
@@ -168,82 +153,6 @@ function checkTenantlessBody(
 function readIgnoresTenant(s: Extract<WorkflowStmtIR, { kind: "repo-let" | "repo-run" }>): boolean {
   const stance = s.kind === "repo-run" ? s : (s.key ?? s.bypassRead);
   return !!stance?.bypassAll || (stance?.bypassCaps ?? []).includes(TENANT_OWNED_CAPABILITY);
-}
-
-function checkScopeRow(
-  s: Extract<WorkflowStmtIR, { kind: "as-tenant" }>,
-  ctx: BoundedContextIR,
-  source: string,
-  origin: BoundedContextIR["origin"],
-  diags: LoomDiagnostic[],
-): void {
-  const agg = ctx.aggregates.find((a) => a.name === s.rowAggregate);
-  if (scopeTenant(agg)) return;
-  diags.push({
-    severity: "error",
-    code: "loom.tenant-scope-row",
-    message: diagMessage("loom.tenant-scope-row", { aggregate: s.rowAggregate }),
-    source,
-    origin,
-  });
-}
-
-/** Without `tenancy by` there is no tenant to run as. */
-function checkScopesWithoutTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  for (const sub of sys.subdomains) {
-    for (const ctx of sub.contexts) {
-      for (const wf of ctx.workflows ?? []) {
-        const bodies = [
-          ...wf.creates.map((c) => c.statements),
-          ...(wf.subscriptions ?? []).map((on) => on.statements),
-        ];
-        for (const statements of bodies) {
-          eachStmt(statements, (s) => {
-            if (s.kind !== "as-tenant") return;
-            diags.push({
-              severity: "error",
-              code: "loom.tenant-scope-without-tenancy",
-              message: diagMessage("loom.tenant-scope-without-tenancy", { system: sys.name }),
-              source: `${ctx.name}/${wf.name}`,
-              origin: wf.origin,
-            });
-          });
-        }
-      }
-    }
-  }
-}
-
-/** `as tenant` belongs to tenant-less bodies only: a body that has a tenant
- *  already runs in it. */
-function checkScopesOutsideTenantless(
-  ctx: BoundedContextIR,
-  tenantless: readonly TenantlessBody[],
-  diags: LoomDiagnostic[],
-): void {
-  const free = new Set(tenantless.map((b) => b.statements));
-  for (const wf of ctx.workflows ?? []) {
-    const bodies = [
-      ...wf.creates.map((c) => ({ label: `${wf.name}.create`, statements: c.statements })),
-      ...(wf.subscriptions ?? []).map((on) => ({
-        label: `${wf.name}.on(${on.event})`,
-        statements: on.statements,
-      })),
-    ];
-    for (const b of bodies) {
-      if (free.has(b.statements)) continue;
-      eachStmt(b.statements, (s) => {
-        if (s.kind !== "as-tenant") return;
-        diags.push({
-          severity: "error",
-          code: "loom.tenant-scope-outside-tenantless",
-          message: diagMessage("loom.tenant-scope-outside-tenantless", { body: b.label }),
-          source: `${ctx.name}/${wf.name}`,
-          origin: wf.origin,
-        });
-      });
-    }
-  }
 }
 
 /** A `crossTenant` event is raised only in platform places: its timer (which

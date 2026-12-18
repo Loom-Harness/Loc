@@ -22,7 +22,6 @@ import {
   isAggregate,
   isApply,
   isAssignOrCallStmt,
-  isAsTenantStmt,
   isBoundedContext,
   isCallSuffix,
   isEmitStmt,
@@ -957,28 +956,6 @@ function lowerWorkflowStatementInner(
       saveResolver,
     );
     return { stmt: null, pre: body.statements, envAfter: body.envAfter };
-  }
-  if (isAsTenantStmt(stmt)) {
-    const row = lowerExpr(stmt.row, env);
-    const rowType = passType(stmt.row, env);
-    const body = lowerWorkflowStatements(
-      stmt.body,
-      env,
-      aggsByName,
-      reposByName,
-      repoForAgg,
-      saveResolver,
-    );
-    return {
-      stmt: {
-        kind: "as-tenant",
-        row,
-        rowAggregate: rowType.kind === "entity" ? rowType.name : "Unknown",
-        body: body.statements,
-        savesInScope: computeSaves(body.statements, repoForAgg, undefined, saveResolver),
-      },
-      envAfter: env,
-    };
   }
   if (isWithStmt(stmt)) {
     // Only `organizationContext.org` lowers; the AST validator refuses every
