@@ -1,6 +1,6 @@
 // The policy read gate on a single-row read route, Hono (D-AUTH-OIDC /
 // default-deny).  A `policy { read T requires <expr> }` over a
-// `scaffoldGet(of: <Criterion>)` read emits an in-handler 403 gate at the top
+// `getHandler(of: <Criterion>)` read emits an in-handler 403 gate at the top
 // of the GET /<plural>/<read> route — the read-side twin of the view gate —
 // evaluated against the request's currentUser before the query runs.  An
 // ungated aggregate's read emits no gate.
@@ -11,17 +11,17 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 function sys(readClause: string): string {
   return `
   system Sys {
+    roles { agent }
     user { id: string role: string }
     subdomain S {
-      context Tickets with scaffoldHandlers, scaffoldGet(of: BySubject) {
+      context Tickets has handlers, getHandler(of: BySubject) {
         aggregate Ticket { subject: string open: bool }
-        repository Tickets for Ticket
         criterion BySubject(s: string) of Ticket = this.subject == s${readClause ? `\n        policy { read Ticket ${readClause}}` : ""}
       }
     }
     storage primary { type: postgres }
     resource st { for: Tickets, kind: state, use: primary }
-    api Api with scaffoldApi(of: S), scaffoldGetApi(of: BySubject)
+    api Api has routes(of: S), getRoute(of: BySubject)
     deployable api { platform: node  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
   }
 `;
@@ -49,7 +49,7 @@ async function routesFile(readClause: string): Promise<string> {
 
 describe("Hono single-row read requires gate", () => {
   it("emits the 403 gate before the query", async () => {
-    const rf = await routesFile('requires currentUser.role == "agent" ');
+    const rf = await routesFile("requires currentUser.role == agent ");
     expect(rf).toContain(
       'if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: read Ticket requires currentUser.role == \\"agent\\"");',
     );
@@ -59,12 +59,12 @@ describe("Hono single-row read requires gate", () => {
     expect(queryIdx).toBeGreaterThan(gateIdx);
   });
 
-  // A routed queryHandler's `requires currentUser…` gate (the one `scaffoldGet`
+  // A routed queryHandler's `requires currentUser…` gate (the one `getHandler`
   // splices, or a hand-written one) reads `currentUser`, so the route hands the
   // request's user to the dispatcher, which binds it as the user type before
   // the gate reads it — or the project does not type-check.
   it("binds currentUser from the request before the gate reads it", async () => {
-    const rf = await routesFile('requires currentUser.role == "agent" ');
+    const rf = await routesFile("requires currentUser.role == agent ");
     expect(rf).toContain(
       'const currentUser = __currentUser as import("../platform/auth/user-types").User;',
     );

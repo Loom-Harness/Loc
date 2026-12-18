@@ -16,7 +16,7 @@ field" case is *parameterization*, not a contract). Provision is local +
 unfoldable (not magic); provided members are non-overridable by default. Lowers
 to the existing per-aggregate `contextFilters`/`contextStamps` IR ⇒
 **byte-identical migration**. Subsumes the `audit`/`softDelete` field+filter+stamp
-macros; `crudish`/`scaffold*` stay macros (operations/structure). Open: emission
+macros; `crud`/`scaffold*` stay macros (operations/structure). Open: emission
 deduplication when a capability is reused (`typed-capabilities.md` OQ#1).
 
 **Affects.** `typed-capabilities.md` (canonical); `../capabilities.md` (evolves

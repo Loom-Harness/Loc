@@ -43,6 +43,14 @@ export const messages = {
     `Reserved 'derived ${p.name}' is only allowed on aggregates, not value objects.`,
 
   // ----------------------------------------------------------------------
+  // src/language/validators/reserved-names.ts
+  // ----------------------------------------------------------------------
+  // The repository contract verbs are the aggregate's static read surface, so a
+  // callable of the same name would shadow `Order.get(id)`.
+  "loom.reserved-aggregate-verb": (p: { name: unknown; aggregate: unknown }) =>
+    `'${p.name}' is a read on the aggregate itself (\`${p.aggregate}.${p.name}(…)\`), so an operation or \`create\` cannot take it. Rename it.`,
+
+  // ----------------------------------------------------------------------
   // src/language/validators/reserved-type-names.ts
   // ----------------------------------------------------------------------
   "loom.reserved-type-name": (p: { keyword: unknown; name: unknown; binders: unknown }) =>

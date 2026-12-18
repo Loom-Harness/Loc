@@ -78,7 +78,6 @@ import {
   isReadAfter,
   isWorkflowSelfType,
   lookupOp,
-  namesBound,
   refsRead,
   requiredStateFields,
   sendPrincipal,
@@ -89,7 +88,6 @@ import {
 } from "../../../ir/plan/index.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
 import { valueObjectParams } from "../../../ir/plan/value-object-params.js";
-import { STEP_PROBLEM_MEMBER } from "../../../ir/plan/workflow-steps.js";
 import { isScalarVariant } from "../../../ir/stdlib/unions.js";
 import {
   type AggregateIR,
@@ -210,13 +208,12 @@ import {
   instancesReaderName,
 } from "./workflow-instances-emit.js";
 import {
-  bodySteps,
-  contextsHoldSteps,
-  type ElixirStepRendering,
+  type ElixirSendRendering,
+  hasSend,
   type SentRecordResolver,
+  sendsModule,
   sentRecordLiteral,
-  stepsModule,
-} from "./workflow-steps.js";
+} from "./workflow-sends.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -464,8 +461,8 @@ export interface LowerBodyOptions {
    *  where the body creates it, so a guard that fails first leaves nothing.  A
    *  workflow command sets it; a handler or reactor runs in one transaction. */
   deferCreates?: boolean;
-  /** How the body's `send` and `step` render; absent on a body that holds none. */
-  steps?: ElixirStepRendering;
+  /** How the body's `send` renders; absent on a body that holds none. */
+  sends?: ElixirSendRendering;
   /** Announces a domain operation the body performs (`observedOperation`):
    *  the steps the log and metric catalogs ask for, chained where the plan
    *  places them.  Present on a handler body. */
@@ -484,12 +481,12 @@ export function lowerStatements(
   ctx?: BoundedContextIR,
   opts: LowerBodyOptions = {},
 ): BodyLine[] {
-  const { trailing = [], ownResult = false, saves = [], sys, deferCreates = false, steps } = opts;
+  const { trailing = [], ownResult = false, saves = [], sys, deferCreates = false, sends } = opts;
   const plan = elixirSavePlan(stmts, saves, ctx, sys);
   const chunks = lowerWorkflowPipeline(
     stmts,
     {
-      ...elixirWorkflowTarget(contextModule, renderCtx, ctx, plan, steps),
+      ...elixirWorkflowTarget(contextModule, renderCtx, ctx, plan, sends),
       ...(opts.observe ? { observe: opts.observe } : {}),
       ...(opts.audit ? { audit: opts.audit } : {}),
     },
@@ -665,8 +662,8 @@ export function elixirWorkflowTarget(
   renderCtx: RenderCtx,
   ctx?: BoundedContextIR,
   plan: ElixirSavePlan = NO_SAVE_PLAN,
-  /** How the body's `send` and `step` render; absent on a body that holds none. */
-  steps?: ElixirStepRendering,
+  /** How the body's `send` renders; absent on a body that holds none. */
+  sends?: ElixirSendRendering,
 ): WorkflowPipelineTarget {
   const expr = (e: ExprIR): string => renderExpr(e, renderCtx);
   const withSaves = (body: PipelineBody, saves: readonly SaveEntry[]): PipelineStep[] => [
@@ -1274,19 +1271,17 @@ export function elixirWorkflowTarget(
     },
 
     // `send R { … }` → the record's handler, run inside the transaction the
-    // enclosing scope holds (`WorkflowSteps.join/1`).  A send outside a `step`
-    // block is a step of its own: it opens its own transaction when the plan
-    // says it commits alone.  A `T or E` result binds the value a `match`
-    // reads.
+    // body holds (`WorkflowSends.join/1`).  A `T or E` result binds the value a
+    // `match` reads.
     send: (st, scope) => {
-      const cx = stepRendering(steps, st.kind);
+      const cx = sendRendering(sends);
       const sent = cx.records(st.context, st.record);
       if (!sent) {
         throw new Error(
           `workflow send of ${st.context}.${st.record}: the record has no request record (its one catcher is a workflow create or a paged handler)`,
         );
       }
-      const mod = stepsModule(cx.appModule);
+      const mod = sendsModule(cx.appModule);
       const user = cx.bindsUser ? ", current_user" : "";
       const delivered = `${mod}.join(fn -> ${sent.bus}.join({:${sent.tag}, ${sentRecordLiteral(st, sent, expr)}}${user}) end)`;
       const answer = st.result?.type.kind === "union" ? `${mod}.variant(${delivered})` : delivered;
@@ -1294,90 +1289,17 @@ export function elixirWorkflowTarget(
         ? tupleBind(st.result.name, scope)
         : { pattern: "_", bindName: undefined };
       const bound = bindName ? { bindName } : {};
-      const unit = cx.plan.get(st);
-      // A send inside a block joins the block's transaction.
-      if (!unit) return [{ kind: "clause", text: `{:ok, ${pattern}} <- ${answer}`, ...bound }];
-      const own = unit.mode === "own-commit";
-      const run = own ? `${mod}.transaction(fn -> ${answer} end)` : answer;
-      return [
-        {
-          kind: "clause",
-          text: `{:ok, ${pattern}} <- ${mod}.step(${JSON.stringify(cx.workflow)}, ${JSON.stringify(unit.name)}, ${own}, false, fn -> ${run} end)`,
-          ...bound,
-        },
-      ];
-    },
-
-    // `step n { … }` → one clause whose body is a nested chain: inside
-    // `WorkflowSteps.transaction/1` when the plan says the block commits on its
-    // own, inside the enclosing transaction when it joins.  A step is not a
-    // scope: the names its body binds (or rebinds) and that something after it
-    // reads — the statements after it, or its `undo` body — are threaded out.
-    // A step with `undo` registers it once the step has committed.
-    step: (st, scope, body, undo) => {
-      const cx = stepRendering(steps, st.kind);
-      const unit = cx.plan.get(st);
-      if (!unit) throw new Error(`workflow step '${st.name}' has no entry in the step plan`);
-      const mod = stepsModule(cx.appModule);
-      const own = unit.mode === "own-commit";
-      const after = [...(undo?.stmts ?? []), ...scope.rest];
-      const rebound = new Set(
-        body.steps.flatMap((s) => [
-          ...((s.kind === "clause" || s.kind === "let") && s.bindName ? [s.bindName] : []),
-          ...(s.kind === "clause" ? (s.rebinds ?? []) : []),
-        ]),
-      );
-      const kept = [...new Set([...body.carried, ...namesBound([body.stmts])])]
-        .filter((name) => rebound.has(N.binding(name)))
-        .filter(
-          (name) =>
-            scope.carried.has(name) ||
-            plan.savedNames.has(name) ||
-            isReadAfter(name, after, scope.trailing),
-        );
-      const idents = kept.flatMap((name) => threadedIdents(name, plan));
-      const ok = kept.length > 0 ? `{:ok, {${idents.join(", ")}}}` : "{:ok, nil}";
-      const out = kept.length > 0 ? `{${idents.join(", ")}}` : "_";
-      const chain = assembleChain(body.steps, ok);
-      const run = own ? [`${mod}.transaction(fn ->`, ...chain.map((l) => `  ${l}`), "end)"] : chain;
-      const text = [
-        `{:ok, ${out}} <- ${mod}.step(${JSON.stringify(cx.workflow)}, ${JSON.stringify(st.name)}, ${own}, true, fn ->`,
-        ...run.map((l) => `    ${l}`),
-        `   end)`,
-      ].join("\n");
-      const step: PipelineStep = {
-        kind: "clause",
-        text,
-        ...(idents.length > 0 ? { rebinds: idents } : {}),
-      };
-      if (!own || !undo) return [step];
-      const compensation = assembleChain(undo.steps, "{:ok, nil}").map((l) => `      ${l}`);
-      return [
-        step,
-        {
-          kind: "clause",
-          text: [
-            `:ok <- ${mod}.undo(${JSON.stringify(st.name)}, fn ->`,
-            `    ${mod}.transaction(fn ->`,
-            ...compensation,
-            `    end)`,
-            `   end)`,
-          ].join("\n"),
-        },
-      ];
+      return [{ kind: "clause", text: `{:ok, ${pattern}} <- ${answer}`, ...bound }];
     },
   };
 }
 
-/** The step rendering of a body that holds a `send` or `step`. */
-function stepRendering(
-  steps: ElixirStepRendering | undefined,
-  kind: "send" | "step",
-): ElixirStepRendering {
-  if (!steps) {
-    throw new Error(`workflow \`${kind}\` reached a body that was given no step plan`);
+/** The send rendering of a body that holds a `send`. */
+function sendRendering(sends: ElixirSendRendering | undefined): ElixirSendRendering {
+  if (!sends) {
+    throw new Error("workflow `send` reached a body that was given no send rendering");
   }
-  return steps;
+  return sends;
 }
 
 /** A statement `match` as the lines of one block answering `{:ok, _}` or the
@@ -1914,16 +1836,15 @@ function renderWorkflowModule(
   // (`ownResult`), and its refs count as reads so the binds it names keep their
   // real names (`trailing`) — the explicit-handler path's exact contract.
   const result = commandCreateResult(wf);
-  // The body's `send` and `step` leaves read the plan; a body that holds none
-  // renders without one.  A command body sends as its caller.
-  const stepPlan = bodySteps(wf, wf.statements ?? [], transactional);
-  const steps: ElixirStepRendering | undefined = stepPlan && {
-    workflow: wf.name,
-    appModule,
-    plan: stepPlan.plan,
-    records: records ?? (() => undefined),
-    bindsUser: sendPrincipal({ reaction: false }) === "caller",
-  };
+  // The body's `send` leaf reads the rendering; a body that holds none renders
+  // without one.  A command body sends as its caller.
+  const sends: ElixirSendRendering | undefined = hasSend(wf.statements ?? [])
+    ? {
+        appModule,
+        records: records ?? (() => undefined),
+        bindsUser: sendPrincipal({ reaction: false }) === "caller",
+      }
+    : undefined;
   const lines = lowerStatements(
     wf.statements ?? [],
     contextModuleFq,
@@ -1936,9 +1857,9 @@ function renderWorkflowModule(
           saves: wf.savesAtExit,
           sys,
           deferCreates: true,
-          steps,
+          sends,
         }
-      : { saves: wf.savesAtExit, sys, deferCreates: true, steps },
+      : { saves: wf.savesAtExit, sys, deferCreates: true, sends },
   );
   // Load-or-allocate + persist, mirroring `renderPersistedBody`'s create arm.
   // `loom_state` keeps the row AS LOADED so the trailing changeset carries the
@@ -2054,11 +1975,6 @@ function renderWorkflowModule(
   // Rewrite the body's fully-qualified context module to the `Context`
   // alias to keep the rendered Elixir tidy and avoid long-line warnings.
   const aliasedBody = hasContextCall ? body.replaceAll(contextModuleFq, "Context") : body;
-  // A body with a step that commits on its own and has an `undo` runs on an undo
-  // stack: a failure after the step ran its undos, newest first.
-  const undoableBody = stepPlan?.hasUndo
-    ? `    ${stepsModule(appModule)}.undoable(${JSON.stringify(wf.name)}, fn ->\n${aliasedBody}\n    end)`
-    : aliasedBody;
   // M13 — one `fragment()` anchor per statement, independent of position
   // (assembleBody's with-clause/emit bucketing REORDERS statements relative
   // to source order, so a single cursor-walked fragment can't be used — see
@@ -2279,7 +2195,7 @@ function renderWorkflowModule(
     paramDestructure +
     moneyGuardOpen +
     statePrelude +
-    undoableBody +
+    aliasedBody +
     moneyGuardClose;
 
   const transactionalDoc = transactional
@@ -2443,32 +2359,6 @@ function renderWorkflowsController(
     .join("\n\n");
 
   const ctxList = groups.map((g) => N.type(g.ctx.name)).join(", ");
-  // A failure inside a named `step` block answers the underlying problem
-  // unchanged, plus the name of the step as the `step` member.
-  const stepFailedResponder = contextsHoldSteps(
-    groups.map((g) => g.ctx),
-    true,
-  )
-    ? `
-  def respond(conn, {:error, {:step_failed, step, reason}}) do
-    conn
-    |> Plug.Conn.register_before_send(&put_step(&1, step))
-    |> respond({:error, reason})
-  end
-`
-    : "";
-  const stepFailedHelper = stepFailedResponder
-    ? `
-  defp put_step(conn, step) do
-    with "application/problem+json" <> _ <- List.first(Plug.Conn.get_resp_header(conn, "content-type")),
-         {:ok, %{} = problem} <- Jason.decode(IO.iodata_to_binary(conn.resp_body)) do
-      %{conn | resp_body: Jason.encode!(Map.put(problem, ${JSON.stringify(STEP_PROBLEM_MEMBER)}, step))}
-    else
-      _ -> conn
-    end
-  end
-`
-    : "";
   // `create(…): T` — the value crosses the wire UNWRAPPED (an id is its uuid
   // string), the same JSON token the other four backends answer.  Every other
   // result falls through to the shared `respond` (its error arms).  Emitted
@@ -2557,7 +2447,7 @@ ${actions}
 
   def respond(conn, {:error, %Ecto.Changeset{} = changeset}),
     do: ProblemDetails.validation_error_response(conn, changeset)
-${stepFailedResponder}
+
 ${respondErrorTail(
   "respond",
   "  ",
@@ -2566,7 +2456,7 @@ ${respondErrorTail(
   true,
   groups.some((g) => g.workflows.some(workflowLoadsById)),
   groups.some((g) => aggregatesNeedConcurrency(g.ctx.aggregates)),
-)}${resultResponder}${entryResponder}${stepFailedHelper}
+)}${resultResponder}${entryResponder}
 end
 `;
 }

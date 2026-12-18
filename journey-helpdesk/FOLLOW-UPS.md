@@ -82,7 +82,7 @@ Relates to M-T2.1 (rename intent: the G2-then-rename sequence is how the helpdes
 aggregate Ticket {
   subject: string
   contains comments: Comment[]
-  entity Comment { body: string  internal: bool mask unless currentUser.role == "agent" }
+  entity Comment { body: string  internal: bool mask unless currentUser.role == agent }
 }
 ```
 
@@ -106,7 +106,7 @@ Never fix one backend only. Value-object fields (`structural.ts:896`) raise the 
 **Slice 2 is new surface; design it first.** The helpdesk wants to hide *whole elements*, keyed on a sibling field of the element: comments where `internal` is true. A field mask cannot say that. The workaround of moving notes into their own aggregate leaks through `GET /internal_notes/{id}` instead (M-T3.19). A sketch:
 
 ```ddd
-contains comments: Comment[] visible when !internal || currentUser.role == "agent"
+contains comments: Comment[] visible when !internal || currentUser.role == agent
 ```
 
 Target output: the containment serializer filters the elements before mapping them.

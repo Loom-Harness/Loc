@@ -12,7 +12,7 @@
 // forces (numeric aggregates come back as strings; an empty table returns NULL).
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       enum OrderStatus { Draft, Confirmed, Cancelled }
       aggregate Order {
         code: string
@@ -21,7 +21,6 @@ system Shop {
         status: OrderStatus
         derived display: string = code
       }
-      repository Orders for Order { }
       criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
 
       projection SalesTotals {
@@ -37,7 +36,7 @@ system Shop {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 

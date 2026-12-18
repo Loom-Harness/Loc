@@ -1,7 +1,7 @@
 // Finding F-018 — a principal whose tenancy claim is MISSING must be refused on
 // the write path, on every backend, not handed a 500.
 //
-// The shape of the defect: `with tenantOwned` under `tenancy by user.tenantId`
+// The shape of the defect: `is tenantOwned` under `tenancy by user.tenantId`
 // gives an aggregate a NOT NULL `tenant_id` column and an `onCreate` stamp that
 // fills it from `currentUser.tenantId`.  A token omitting that claim is routine
 // (an IdP emits a tenant claim only for users who have a tenant).  Reads then
@@ -28,8 +28,8 @@ system Multi {
 
   subdomain S {
     context C {
-      aggregate Org with crudish { name: string }
-      aggregate Widget with tenantOwned, crudish { label: string }
+      aggregate Org has crud { name: string }
+      aggregate Widget is tenantOwned has crud { label: string }
       policy { write Org requires currentUser.isSystem }
     }
   }

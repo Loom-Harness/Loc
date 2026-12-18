@@ -20,12 +20,12 @@ silently picked one meaning.
   for breaking language changes: a hard cutover with every model in the
   repository rewritten). A
   list read is a `criterion` (or a `retrieval` when it needs a `sort:`), read
-  with `Repo.all(<it>(args))` and put on the wire with `scaffoldPaged(of: …)` +
-  `scaffoldPagedApi(of: …)` or a routed `queryHandler`.
+  with `Repo.all(<it>(args))` and put on the wire with `pagedHandler(of: …)` +
+  `pagedRoute(of: …)` or a routed `queryHandler`.
 - Two finds stay legal: a single-row find (`T` / `T?` and the single-row
   carriers), and a declared `find all(): T[] / T paged`. Read gates live in
   `policy { read X requires … }` (D-READ-GATE-IN-POLICY), not on a find. The finds the compiler synthesises
-  in enrichment (auto-`findAll`, the paged find behind `scaffoldPaged`,
+  in enrichment (auto-`findAll`, the paged find behind `pagedHandler`,
   projection sources, `findAllBy<Criterion>`) are not author-declared and are
   unaffected.
 - Every list find in the repository's models is rewritten to a

@@ -19,8 +19,8 @@ system DocTenancy {
   user { id: guid  tenantId: string }
 
   subdomain Cms {
-    context Cms with scaffoldHandlers {
-      aggregate Article shape: document {
+    context Cms has handlers {
+      aggregate Article {
         tenantId: string
         title: string
         viewCount: int
@@ -36,14 +36,13 @@ system DocTenancy {
         }
         operation bump() { viewCount := viewCount + 1 }
       }
-      repository Articles for Article
       criterion ArticlesPopular(min: int) of Article = this.viewCount >= min
     }
   }
 
-  api CmsApi with scaffoldApi(of: Cms)
+  api CmsApi has routes(of: Cms)
   storage primary { type: postgres }
-  resource cmsState { for: Cms, kind: state, use: primary }
+  resource cmsState { for: Cms, kind: state, use: primary, shape: { Article: document } }
   deployable api {
     platform: python
     contexts: [Cms]

@@ -88,7 +88,7 @@ describe("a declaration in the wrong scope says where it belongs", () => {
 
   describe("context-level declarations inside an aggregate", () => {
     for (const [word, decl] of [
-      ["repository", "repository Tasks for Task { }"],
+      ["repository", "repository Tasks for Task"],
       ["enum", "enum Color { Red }"],
       ["retrieval", "retrieval Open of Task = done"],
     ] as const) {
@@ -203,7 +203,7 @@ describe("the keyword → scope table is derived from the grammar", () => {
     ["api", ["top", "system"]],
     ["auth", ["top", "system"]],
     ["user", ["top", "system"]],
-    ["tenancy", ["system"]],
+    ["tenancy", ["system", "subdomain"]],
     ["context", ["top", "system", "subdomain"]],
     ["permissions", ["subdomain"]],
     ["operation", ["aggregate"]],

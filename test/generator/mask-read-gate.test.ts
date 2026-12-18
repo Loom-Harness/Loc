@@ -9,23 +9,23 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string) => `
 system S {
+  roles { hr }
   user { id: guid  role: string }
   subdomain Sub {
-    context C with scaffoldHandlers {
-      aggregate Driver with crudish { name: string  ssn: string mask unless currentUser.role == "hr" }
-      repository Drivers for Driver
+    context C has handlers {
+      aggregate Driver has crud { name: string  ssn: string mask unless currentUser.role == hr }
       criterion BySsn(s: string) of Driver = this.ssn == s
       queryHandler GetDriverBySsn(s: string): Driver {
-        if let d = Drivers.find(BySsn(s)) { return d } else { notFound }
+        if let d = Driver.find(BySsn(s)) { return d } else { notFound }
       }
       workflow CheckSsn {
         create(s: string) {
-          let d = Drivers.find(BySsn(s))
+          let d = Driver.find(BySsn(s))
         }
       }
     }
   }
-  api A with scaffoldApi(of: Sub) {
+  api A has routes(of: Sub) {
     route GET "/drivers/by_ssn/{s}" -> C.GetDriverBySsn
   }
   storage pg { type: postgres }

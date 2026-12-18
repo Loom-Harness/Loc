@@ -88,7 +88,6 @@ function checkBody(
         checkBody(st.thenBody, new Set(scope), report);
         checkBody(st.elseBody ?? [], new Set(scope), report);
         break;
-      case "as-tenant":
       case "with-org":
         // The block narrows no binding; its body sees the enclosing scope.
         checkBody(st.body, new Set(scope), report);
@@ -107,10 +106,6 @@ function checkBody(
       case "domain-service-call":
       case "send":
         bindResult(st.result);
-        break;
-      case "step":
-        checkBody(st.body, scope, report);
-        if (st.compensation.kind === "undo") checkBody(st.compensation.body, scope, report);
         break;
       case "precondition":
       case "requires":

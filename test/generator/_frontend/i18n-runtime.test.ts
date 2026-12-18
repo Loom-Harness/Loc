@@ -42,27 +42,20 @@ import { buildLoomModel, generateSystemFiles } from "../../_helpers/index.js";
 
 const DOMAIN = `
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Doc with crudish { name: string }
-        repository Docs for Doc { }
+      context C has handlers {
+        aggregate Doc has crud { name: string }
       }
     }
-    api DemoApi with scaffoldApi(of: S)`;
+    api DemoApi has routes(of: S)`;
 
 /** A ui with BOTH halves of the drift class in play: authored page strings
- *  (which turn i18n on), an explicit `menu { section … }` block (whose labels
- *  are keyed at the menu-emitter site), and a chrome primitive (`Loader`,
+ *  (which turn i18n on), a titled page (whose nav label is keyed at the
+ *  menu-emitter site), and a chrome primitive (`Loader`,
  *  keyed used-only through `CHROME_BY_PRIMITIVE`).  The app-shell chrome then
  *  merges in under the already-enabled gate. */
 const UI_ON = `
     ui Web {
       api Ops: DemoApi
-      menu {
-        section "Sales" {
-          link Home { label: "All orders" }
-          link "Docs" -> "https://example.com/docs"
-        }
-      }
       page Home {
         route: "/"
         title: "Welcome"
@@ -121,7 +114,7 @@ async function uiOf(source: string): Promise<UiIR> {
 // --- the pin: the two halves agree as SETS ---------------------------------
 
 describe("i18n key agreement — every emitted t() key exists in the app's own catalog", () => {
-  it("react/mantine: shell + page + menu keys are all catalog entries", async () => {
+  it("react/mantine: shell + page + nav keys are all catalog entries", async () => {
     const files = await generateSystemFiles(spa(UI_ON));
     const catalog = catalogOf(files);
     const used = emittedKeys(files);
@@ -138,10 +131,9 @@ describe("i18n key agreement — every emitted t() key exists in the app's own c
     ).toEqual([]);
 
     // Guard against a vacuous pass: the fixture must actually exercise all
-    // four keying SITES, or the intersection above proves nothing.
+    // three keying SITES, or the intersection above proves nothing.
     expect([...used].some((k) => k.startsWith("Web.page.Home."))).toBe(true);
-    expect([...used].some((k) => k.startsWith("Web.menu.section."))).toBe(true);
-    expect([...used].some((k) => k.startsWith("Web.menu.link."))).toBe(true);
+    expect([...used].some((k) => k.startsWith("Web.page.Home.title."))).toBe(true);
     expect([...used].some((k) => k.startsWith("chrome."))).toBe(true);
   });
 
@@ -156,7 +148,7 @@ describe("i18n key agreement — every emitted t() key exists in the app's own c
     const used = emittedKeys(files);
     const missing = [...used].filter((k) => !(k in catalog)).sort();
     expect(missing, `unresolvable t() keys on ${framework}`).toEqual([]);
-    expect([...used].some((k) => k.startsWith("Web.menu.section."))).toBe(true);
+    expect([...used].some((k) => k.startsWith("Web.page.Home.title."))).toBe(true);
   });
 
   it("the app-shell chrome the shell RENDERS is in the catalog with the same English", async () => {

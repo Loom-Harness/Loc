@@ -6,30 +6,28 @@
 // discriminator-literal INSERT, threading the shared `<Base>Id`.  Build under
 // `dotnet build /warnaserror`.
 system DapperTph {
-  api PartiesApi with scaffoldApi(of: Registry)
+  api PartiesApi has routes(of: Registry)
 
   subdomain Registry {
-    context Parties with scaffoldHandlers {
-      abstract aggregate Party inheritanceUsing: sharedTable {
+    context Parties has handlers {
+      abstract aggregate Party {
         name:  string
         email: string
       }
-      aggregate Customer extends Party with crudish {
+      aggregate Customer extends Party has crud {
         creditLimit: int
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
-      aggregate Vendor extends Party with crudish {
+      aggregate Vendor extends Party has crud {
         rating: int
         active: bool
       }
-      repository Customers for Customer { }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
-      repository Vendors for Vendor { }
     }
   }
 
   storage pg { type: postgres }
-  resource partiesState { for: Parties, kind: state, use: pg }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 
   deployable api {
     platform: dotnet { persistence: dapper }

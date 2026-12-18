@@ -48,18 +48,17 @@ async function emit(src: string): Promise<Map<string, string>> {
  *  shapes in one system, so one emit covers the whole surface. */
 const sys = (persistence: string) => `
 system M {
-  api A with scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         total: money
         lineCount: int
         placedAt: datetime
         status: OrderStatus
       }
-      repository Orders for Order { }
 
       projection SalesTotals {
         orders: int
@@ -104,10 +103,10 @@ system M {
  *  folded read-model Row instead of the saga-state one). */
 const wfSourced = (persistence: string, filtered = true) => `
 system M {
-  api A with scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -115,7 +114,6 @@ system M {
           emit OrderPlaced { orderRef: id, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id, at: datetime }
       channel Live { carries: OrderPlaced  delivery: queue  retention: ephemeral }
       workflow Fulfillment {
@@ -318,17 +316,15 @@ describe("a projection filter outside the adapter's subset is refused, not dropp
   // both adapters, and the adapter code on neither.
   const unlowerableFilter = (persistence: string) => `
 system M {
-  api A with scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Tag with crudish { label: string }
-      aggregate Order with crudish {
+    context Orders has handlers {
+      aggregate Tag has crud { label: string }
+      aggregate Order has crud {
         owner: string
         total: money
         tags: Tag id[]
       }
-      repository Orders for Order { }
-      repository Tags for Tag { }
       projection MyTotals {
         orders: int
         from Order as o
@@ -386,16 +382,14 @@ system M {
     // silent 500 instead of an honest error.
     const files = await emit(`
 system M2 {
-  api A with scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Tag with crudish { label: string }
-      aggregate Order with crudish { owner: string  tags: Tag id[] }
-      repository Tags for Tag { }
-      repository Orders for Order { }
+    context Orders has handlers {
+      aggregate Tag has crud { label: string }
+      aggregate Order has crud { owner: string  tags: Tag id[] }
       criterion OrdersTagged(t: Tag id) of Order = this.tags.contains(t)
       queryHandler ListOrdersTagged(t: Tag id): Order[] {
-        let r = Orders.all(OrdersTagged(t))
+        let r = Order.all(OrdersTagged(t))
         return r
       }
     }

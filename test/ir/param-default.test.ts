@@ -24,7 +24,6 @@ system S {
         status: string
         ${op}
       }
-      repository Shipments for Shipment { }
     }
   }
 }

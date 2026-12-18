@@ -172,7 +172,7 @@ function uiDrawsSessionView(sys: EnrichedSystemIR, ui: UiIR): boolean {
 export function buildMessageCatalog(sys: EnrichedSystemIR): Record<string, string> {
   const byKey = new Map<string, string>();
   for (const ui of sys.uis) {
-    for (const { key, message } of collectUiMessages(ui, sys.layouts)) {
+    for (const { key, message } of collectUiMessages(ui)) {
       // Same key ⇒ same content hash ⇒ same message; last-writer-wins is a
       // no-op that also collapses the same string used at many call sites.
       byKey.set(key, message);

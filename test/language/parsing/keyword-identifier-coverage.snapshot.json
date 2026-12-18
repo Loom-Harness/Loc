@@ -894,6 +894,16 @@
     "paramName",
     "stateField"
   ],
+  "grants": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "group": [
     "fieldName",
     "fieldNameAfterField",
@@ -905,6 +915,16 @@
     "stateField"
   ],
   "guid": [],
+  "has": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "header": [
     "fieldName",
     "fieldNameAfterField",
@@ -1043,6 +1063,16 @@
     "stateField"
   ],
   "invariant": [],
+  "is": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "isolationLevel": [
     "fieldName",
     "fieldNameAfterField",
@@ -1843,6 +1873,16 @@
     "stateField"
   ],
   "return": [],
+  "roles": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "route": [
     "fieldName",
     "fieldNameAfterField",
@@ -2355,6 +2395,16 @@
     "stateField"
   ],
   "user": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
+  "using": [
     "fieldName",
     "fieldNameAfterField",
     "lValue",

@@ -7,34 +7,32 @@
 // `dotnet build /warnaserror`.
 
 system DapperTpc {
-  api PartyApi with scaffoldApi(of: Registry)
+  api PartyApi has routes(of: Registry)
 
   subdomain Registry {
-    context Parties with scaffoldHandlers {
+    context Parties has handlers {
       // Abstract TPC base — owns no table; its fields merge into each concrete.
-      abstract aggregate Party inheritanceUsing: ownTable {
+      abstract aggregate Party {
         name:  string
         email: string
       }
 
-      aggregate Customer extends Party with crudish {
+      aggregate Customer extends Party has crud {
         creditLimit: int
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
 
-      aggregate Vendor extends Party with crudish {
+      aggregate Vendor extends Party has crud {
         rating: int
       }
 
-      repository Customers for Customer { }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
-      repository Vendors for Vendor { }
     }
   }
 
   storage pg { type: postgres }
 
-  resource partiesState { for: Parties, kind: state, use: pg }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: ownTable } }
 
   deployable api {
     platform: dotnet { persistence: dapper }

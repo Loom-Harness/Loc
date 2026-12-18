@@ -1,4 +1,4 @@
-// `scaffoldHandlers` over an operation whose result is an expected failure
+// `handlers` over an operation whose result is an expected failure
 // (`T or E`): the minted commandHandler declares the operation's result and
 // answers it from a terminal statement `match` — one `return` per variant — so
 // the error reaches the wire at its mapped status and rolls the command back,
@@ -36,13 +36,13 @@ async function handler(src: string, name: string): Promise<string> {
 
 const squash = (s: string) => s.replace(/\s+/g, " ").trim();
 
-describe("scaffoldHandlers over an operation answering `T or E`", () => {
+describe("handlers over an operation answering `T or E`", () => {
   it("declares the result and returns every variant from its own arm", async () => {
     const settle = squash(await handler(SOURCE, "SettleOrder"));
     expect(settle).toContain(
       "commandHandler SettleOrder(cmd: SettleOrderCommand): int or Unsettled",
     );
-    expect(settle).toContain("let o = OrderRepo.get(cmd.id)");
+    expect(settle).toContain("let o = Orders.get(cmd.id)");
     expect(settle).toContain("let r = o.settle()");
     expect(settle).toContain("match r { int v => { return v } Unsettled v => { return v } }");
 

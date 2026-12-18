@@ -8,7 +8,7 @@ Everything below was generated from one scratch system (`system Shop` — one `O
 
 ## `system`
 
-`'system' name=ID '{' members* '}'` — the top-level deployment grouping. Its member vocabulary (`SystemMember`) is: `subdomain`, `context`, `deployable`, `storage`, `resource`, `channelSource`, `timerSource`, `api`, `ui`, `layout`, `theme`, `i18n`, `user`, `auth`, `tenancy by …`, `capability`, a top-level `function`, and `test e2e`. Most of these are *also* admissible at file top level and fold into the project's single `system`; the exceptions that only parse **inside** `system { … }` are `tenancy by …` (see [Tenancy](#tenancy-by-userclaim-of-registry)) and `timerSource`.
+`'system' name=ID '{' members* '}'` — the top-level deployment grouping. Its member vocabulary (`SystemMember`) is: `subdomain`, `context`, `deployable`, `storage`, `resource`, `channelSource`, `timerSource`, `api`, `ui`, `theme`, `i18n`, `user`, `auth`, `tenancy by …`, `capability`, a top-level `function`, and `test e2e`. Most of these are *also* admissible at file top level and fold into the project's single `system`; the exceptions that only parse **inside** `system { … }` are `tenancy by …` (see [Tenancy](#tenancy-by-userclaim-of-registry)) and `timerSource`.
 
 ```ddd
 system Shop {
@@ -31,7 +31,7 @@ No generated tab: `system` is a container; its members emit, it does not.
 
 ```
 Subdomain:      'subdomain' name=ID '{' (contexts | permissions)* '}'
-BoundedContext: 'context' name=ID withClause? '{' members* '}'
+BoundedContext: 'context' name=ID header=DeclHeader? '{' members* '}'
 ```
 
 A `subdomain` is a **logical grouping** with no code of its own — it clusters `context`s (and an optional `permissions { … }` catalogue, [Auth](17-auth.md)). A `context` is the **bounded context**: it owns the domain declarations and is the unit a deployable hosts and an api derives from.
@@ -64,11 +64,11 @@ Inside a context, a declaration of **another** context is written with its conte
 ```ddd
 subdomain Sales {
   context Customers {
-    aggregate Customer with crudish { name: string }
+    aggregate Customer has crud { name: string }
     published event CustomerJoined { customer: Customer id }
   }
   context Orders {
-    aggregate Order with crudish { customer: Customers.Customer id  total: int }
+    aggregate Order has crud { customer: Customers.Customer id  total: int }
     projection OrdersWithName {
       total: int
       name: string
@@ -104,7 +104,7 @@ subdomain Sales {
     published enum Priority { Low, High }
     enum Stage { Draft, Placed }                       // internal
     published event OrderPlaced { order: Order id  priority: Priority }
-    aggregate Order with crudish { priority: Priority  stage: Stage }
+    aggregate Order has crud { priority: Priority  stage: Stage }
   }
   context Shipping {
     projection Queue keyed by order {
@@ -486,7 +486,7 @@ Framework: 'react' | 'svelte' | 'vue' | 'angular' | 'feliz' | 'flutter' | 'phoen
 The frontend-only platforms are `web`, `feliz` and `flutter`. `web` is the static-bundle SPA: it renders the framework its bound ui names — `react` (the default when the ui states none), `vue`, `svelte` or `angular` — so the framework is chosen once, on the `ui`, never on the deployable. Frontends own no server logic or database; a frontend deployable **`targets:` a backend** and renders pages against that backend's wire shape. Every frontend deployable must mount a `ui:` (or `hosts:`) — one without is rejected with `loom.web-deployable-missing-ui` / `loom.feliz-deployable-missing-ui` / `loom.flutter-deployable-missing-ui`.
 
 ```ddd
-ui Admin with scaffold(subdomains: [Sales]) {
+ui Admin has scaffold(subdomains: [Sales]) {
   framework: vue            // the ui picks the framework
 }
 
@@ -788,7 +788,7 @@ The calls are admitted only in page and component bodies (`loom.model-text-outsi
 TenancyDecl: 'tenancy' 'by' 'user' '.' claim=[UserField] 'of' registry=[Aggregate];
 ```
 
-A system-level declaration (a `SystemMember` **only** — it does not parse at file top level) naming which `user { … }` claim partitions the data and which aggregate is the tenant registry. Both halves are real cross-references: the claim resolves against the system's `user { … }` fields, the registry against the aggregates. At most one per system (`loom.tenancy-duplicate`); the claim must be a `string` (`loom.tenant-owned-claim-type`). Per-aggregate participation is then declared on each aggregate — `with tenantOwned` (stamped + filtered), `with tenantRegistry` (the flat registry), or the `crossTenant` header marker (shared reference data that opts out) — and every aggregate in a tenant system must take an explicit stance (`loom.tenancy-stance-unmarked`).
+A system-level declaration (a `SystemMember` **only** — it does not parse at file top level) naming which `user { … }` claim partitions the data and which aggregate is the tenant registry. Both halves are real cross-references: the claim resolves against the system's `user { … }` fields, the registry against the aggregates. At most one per system (`loom.tenancy-duplicate`); the claim must be a `string` (`loom.tenant-owned-claim-type`). Per-aggregate participation is then declared on each aggregate — `is tenantOwned` (stamped + filtered), `is tenantRegistry` (the flat registry), or the `crossTenant` header marker (shared reference data that opts out) — and every aggregate in a tenant system must take an explicit stance (`loom.tenancy-stance-unmarked`).
 
 ```ddd
 system Shop {
@@ -796,8 +796,8 @@ system Shop {
   tenancy by user.tenantId of Org
   subdomain Sales {
     context Orders {
-      aggregate Org with tenantRegistry { name: string }
-      aggregate Order with tenantOwned  { reference: string }
+      aggregate Org is tenantRegistry { name: string }
+      aggregate Order is tenantOwned  { reference: string }
       aggregate Plan crossTenant        { name: string }
       // repositories …
     }
@@ -829,7 +829,7 @@ Backend code may read one member:
 The `tenantOwned` filter and stamp anchor on `organizationContext.org`; `currentUser` is never rewritten by a switch.
 
 ```ddd
-aggregate Account with tenantOwned, crudish {     // filter + stamp: organizationContext.org
+aggregate Account is tenantOwned has crud {     // filter + stamp: organizationContext.org
   label: string
 }
 ```
@@ -853,6 +853,6 @@ return { ...row, tenantId: currentUser.operatingOrg };
 A switch to an org other than the caller's home org needs an `x-access-reason` header (400 without one) and writes an `accessRecord` row, per actor, reason and UTC day, in the operating org. A system whose registry has a `crossTenant` rung or `crossTenant` read row rule declares that aggregate (`loom.access-record-required`); it is `tenantOwned` (`loom.access-record-not-tenant-owned`) and lives in the registry's context (`loom.access-record-wrong-context`). The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
 
 ```ddd
-aggregate AccessRecord with tenantOwned, accessRecord { }
-policy { allow crossTenant on Org when currentUser.role == "support" }
+aggregate AccessRecord is tenantOwned, accessRecord { }
+policy { allow crossTenant on Org when currentUser.role == support }
 ```

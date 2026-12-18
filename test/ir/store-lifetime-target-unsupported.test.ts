@@ -51,13 +51,12 @@ const CODE = "loom.store-lifetime-target-unsupported";
 const wrap = (framework: string, platform: string, lifetime: string, cells = "count: int = 0") => `
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       valueObject Cost { amount: int  currency: string }
       aggregate Customer { name: string }
-      repository Customers for Customer { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     framework: ${framework}
     api C: A

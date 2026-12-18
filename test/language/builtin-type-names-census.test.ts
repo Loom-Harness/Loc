@@ -88,8 +88,8 @@ describe("built-in type names census", () => {
         tenancy by user.tenantId of Org
         subdomain M {
           context C {
-            aggregate Org { name: string  implements tenantRegistry }
-            aggregate Row with tenantOwned, shareable {
+            aggregate Org is tenantRegistry { name: string }
+            aggregate Row is tenantOwned has shareable {
               text: string
               operation read() { let r = text.toInt() }
             }

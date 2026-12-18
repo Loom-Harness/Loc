@@ -7,7 +7,7 @@
 // declares a `user { }` block (see dotnet-stamping.test.ts, which asserts
 // exactly that and passes).
 //
-// `aggregate X with auditable` is the same stamp, injected by a prelude
+// `aggregate X is auditable` is the same stamp, injected by a prelude
 // capability, in a system that declares NO user block.  That spelling used to
 // take a different path: `resolveNameRef` returned `refKind: "unknown"` when
 // `env.user` was absent, `exprUsesCurrentUser()` tests for `"current-user"`,
@@ -27,17 +27,16 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BACKENDS = ["node", "dotnet", "java", "python", "elixir"] as const;
 
-/** `with auditable` — the capability contributes `createdBy := currentUser`.
+/** `is auditable` — the capability contributes `createdBy := currentUser`.
  *  No `user { }` block and no `auth:` clause anywhere. */
 const noAuth = (platform: string): string => `
 system X {
   subdomain S {
     context C {
-      aggregate Foo with crudish, auditable {
+      aggregate Foo is auditable has crud {
         name: string
         derived display: string = name
       }
-      repository Foos for Foo { }
     }
   }
   storage p { type: postgres }
@@ -53,7 +52,7 @@ const withAuth = (platform: string): string =>
     .replace("port: 4000", "auth: required, port: 4000");
 
 describe("F-046 — a capability-injected principal stamp reaches the gate", () => {
-  it.each(BACKENDS)("%s refuses `with auditable` when the deployable has no auth", async (p) => {
+  it.each(BACKENDS)("%s refuses `is auditable` when the deployable has no auth", async (p) => {
     const diags = validateLoomModel(await buildLoomModel(noAuth(p)));
     const hits = diags.filter((d) => d.code === "loom.stamp-principal-without-auth");
     expect(
@@ -101,12 +100,11 @@ describe("F-046 — a capability-injected principal stamp reaches the gate", () 
 system X {
   subdomain S {
     context C {
-      aggregate Foo with crudish {
+      aggregate Foo has crud {
         name: string
         derived display: string = name
         operation rename(currentUser: string) { name := currentUser }
       }
-      repository Foos for Foo { }
     }
   }
   storage p { type: postgres }

@@ -123,7 +123,6 @@ describe("ddd parse — a money literal prints no parser-generator output", () =
           derived scaled: money = money(rate)
           operation bump() { subtotal := subtotal + money("1.25") }
         }
-        repository Invoices for Invoice { }
       }
     `);
     const { stderr, status } = parse(file);
@@ -143,7 +142,6 @@ describe("ddd parse — both `money(` forms still parse and lower", () => {
         aggregate Foo {
           derived total: money = money("10.50")
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -158,7 +156,6 @@ describe("ddd parse — both `money(` forms still parse and lower", () => {
           rate: decimal
           derived asMoney: money = money(rate)
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -173,7 +170,6 @@ describe("ddd parse — both `money(` forms still parse and lower", () => {
           subtotal: money
           operation bump() { subtotal := subtotal + money("1.25") }
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -202,7 +198,6 @@ describe("ddd parse — both `money(` forms still parse and lower", () => {
           derived conv: money = money(rate)
           operation setIt(m: string) { money := m }
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -217,7 +212,6 @@ describe("ddd parse — both `money(` forms still parse and lower", () => {
         aggregate Foo {
           derived floor: money = money("ten bucks")
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.some((e) => e.includes("is not a decimal amount"))).toBe(true);
@@ -232,7 +226,6 @@ describe("ddd parse — both `money(` forms still parse and lower", () => {
           derived c: money = money("+10.5000")
           derived d: money = money(".5")
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);

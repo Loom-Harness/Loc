@@ -16,7 +16,7 @@ system Conduit {
   }
 
   subdomain Social {
-    context Blog with scaffoldHandlers, scaffoldPaged(of: RecentTagged, requires: Anyone), scaffoldPaged(of: RecentByAuthor, requires: Anyone), scaffoldPaged(of: RecentFavoritedBy, requires: Anyone), scaffoldPaged(of: Feed, requires: SignedIn), scaffoldPaged(of: Thread, requires: Anyone) {
+    context Blog has handlers, pagedHandler(of: RecentTagged, requires: Anyone), pagedHandler(of: RecentByAuthor, requires: Anyone), pagedHandler(of: RecentFavoritedBy, requires: Anyone), pagedHandler(of: Feed, requires: SignedIn), pagedHandler(of: Thread, requires: Anyone) {
 
       policy Anyone(): bool = true
       policy SignedIn(): bool = currentUser.id != ""
@@ -24,7 +24,7 @@ system Conduit {
       // The public face of a signed-in person. Credentials and e-mail live in
       // the identity provider; `createdBy` (auditable) is the owner, and
       // `unique (createdBy)` keeps it to one profile per person.
-      aggregate Profile with auditable {
+      aggregate Profile is auditable {
         username: string
         bio: string?
         image: string?
@@ -40,22 +40,20 @@ system Conduit {
           image := image
         }
       }
-      repository Profiles for Profile { }
 
-      aggregate Follow with auditable {
+      aggregate Follow is auditable {
         followee: Profile id
         unique (createdBy, followee)
         create(followee: Profile id) { }
         destroy { requires createdBy == currentUser.id }
       }
-      repository Follows for Follow { }
 
       // Ownership: `allow write own` composes with the tenant floor and is
       // refused on a non-tenant aggregate, and the context `write X requires`
       // gate reads only the caller — so each owned member carries
-      // `requires createdBy == currentUser.id` by hand, and `crudish`
+      // `requires createdBy == currentUser.id` by hand, and `crud`
       // (whose `requires:` takes a parameterless policy) cannot carry it.
-      aggregate Article with auditable {
+      aggregate Article is auditable {
         slug: string
         title: string
         description: string
@@ -79,11 +77,10 @@ system Conduit {
         }
         destroy { requires createdBy == currentUser.id }
       }
-      repository Articles for Article { }
 
       // A tag on an article is its own row: `string[]` membership is not
       // queryable and a `string[]` cannot be grouped, a row can.
-      aggregate Tagging with auditable {
+      aggregate Tagging is auditable {
         article: Article id
         tag: string
         unique (article, tag)
@@ -94,17 +91,15 @@ system Conduit {
         }
         destroy { requires createdBy == currentUser.id }
       }
-      repository Taggings for Tagging { }
 
-      aggregate Favorite with auditable {
+      aggregate Favorite is auditable {
         article: Article id
         unique (createdBy, article)
         create(article: Article id) { }
         destroy { requires createdBy == currentUser.id }
       }
-      repository Favorites for Favorite { }
 
-      aggregate Comment with auditable {
+      aggregate Comment is auditable {
         article: Article id
         author: Profile id
         body: string
@@ -115,7 +110,6 @@ system Conduit {
         }
         destroy { requires createdBy == currentUser.id }
       }
-      repository Comments for Comment { }
 
       // ---- Reads --------------------------------------------------------------
       criterion Tagged(t: string) of Article =
@@ -170,7 +164,7 @@ system Conduit {
   storage primary { type: postgres }
   resource blogState { for: Blog, kind: state, use: primary }
 
-  api ConduitApi with scaffoldApi(of: Social), scaffoldPagedApi(of: RecentTagged), scaffoldPagedApi(of: RecentByAuthor), scaffoldPagedApi(of: RecentFavoritedBy), scaffoldPagedApi(of: Feed), scaffoldPagedApi(of: Thread) { }
+  api ConduitApi has routes(of: Social), pagedRoute(of: RecentTagged), pagedRoute(of: RecentByAuthor), pagedRoute(of: RecentFavoritedBy), pagedRoute(of: Feed), pagedRoute(of: Thread) { }
 
   deployable api {
     platform: node
@@ -181,7 +175,7 @@ system Conduit {
     auth: required
   }
 
-  ui ConduitWeb with scaffold(subdomains: [Social]) { }
+  ui ConduitWeb has scaffold(subdomains: [Social]) { }
   deployable web {
     platform: web
     targets: api

@@ -21,12 +21,11 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/g
 const VALID = `
   system S {
     subdomain M {
-      context C with scaffoldHandlers {
+      context C has handlers {
         aggregate Order { code: string }
-        repository Orders for Order { }
       }
     }
-    api A with scaffoldApi(of: M)
+    api A has routes(of: M)
     storage db { type: postgres }
     resource cState { for: C, kind: state, use: db }
     deployable api { platform: node, contexts: [C], dataSources: [cState], serves: A, port: 3000 }
@@ -50,9 +49,7 @@ describe("generateSystemFiles — the fixture gate", () => {
   it("refuses an AST-validation error (phase ④), naming the phase", async () => {
     // `from` takes a Subdomain; naming a context is an AST-level link failure.
     await expect(
-      generateSystemFiles(
-        VALID.replace("api A with scaffoldApi(of: M)", "api A with scaffoldApi(of: Nope)"),
-      ),
+      generateSystemFiles(VALID.replace("api A has routes(of: M)", "api A has routes(of: Nope)")),
     ).rejects.toThrow(/phase ④/);
   });
 
@@ -72,11 +69,11 @@ describe("generateSystemFiles — the fixture gate", () => {
     // A second, structurally unrelated code — so the gate is shown to carry
     // `validateLoomModel`'s verdict generally, not one special-cased check.
     const withInlineEffect = VALID.replace(
-      "    api A with scaffoldApi(of: M)",
+      "    api A has routes(of: M)",
       `    ui W {
       page P { route: "/p"  state { n: int = 0 }  body: Button { "+", onClick: e => { n := n + 1 } } }
     }
-    api A with scaffoldApi(of: M)`,
+    api A has routes(of: M)`,
     ).replace(
       "port: 3000 }",
       "port: 3000 }\n    deployable web { platform: web design: mantine, targets: api, ui: W, port: 3001 }",

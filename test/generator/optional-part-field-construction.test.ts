@@ -39,7 +39,6 @@ const SOURCE = (platform: "node" | "python") => `
     subdomain S {
       context C {
         aggregate Tag { label: string  derived display: string = label }
-        repository Tags for Tag { }
         aggregate Note {
           title: string
           derived display: string = title
@@ -52,7 +51,6 @@ const SOURCE = (platform: "node" | "python") => `
             tag: Tag id?
           }
         }
-        repository Notes for Note { }
       }
     }
     storage primary { type: postgres }

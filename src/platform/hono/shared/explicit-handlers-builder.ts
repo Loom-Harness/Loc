@@ -228,7 +228,7 @@ import {
   readPortResolver,
   renderExprWithParams,
 } from "./workflow-builder.js";
-import type { SentRecord } from "./workflow-steps-builder.js";
+import type { SentRecord } from "./workflow-send-builder.js";
 
 // Response-boundary read masking (`mask unless`) for explicit handler routes —
 // the `httpCtx` twin of routes-builder's `maskUserBind`/`wireResp`.
@@ -502,7 +502,7 @@ function emitPagedRunHandler(
     }
     paramExprs.set(b.param.name, local);
   }
-  // The handler's `requires` gates (`scaffoldPaged(requires:)` splices one) —
+  // The handler's `requires` gates (`pagedHandler(requires:)` splices one) —
   // a 403 before the read, rendered through the shared workflow stmt target.
   const gates = pagedRunGates(h);
   if (pagedRunGatesUseCurrentUser(h)) {
@@ -963,7 +963,7 @@ function emitRouteHandler(
     }
     paramExprs.set(m.name, DOMAIN_NAMES.ts.binding(m.name));
   }
-  // A body that reads `currentUser` (a `requires` gate — `scaffoldGet` splices
+  // A body that reads `currentUser` (a `requires` gate — `getHandler` splices
   // the aggregate's read gate in — or an expression) needs it bound, exactly as
   // the workflow and aggregate routes bind it.
   if (

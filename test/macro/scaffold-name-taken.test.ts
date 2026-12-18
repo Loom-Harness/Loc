@@ -1,6 +1,6 @@
-// A name `scaffoldHandlers` would generate that an authored declaration holds
+// A name `handlers` would generate that an authored declaration holds
 // is an error naming both declarations — never a silent skip.  The scaffold
-// emits nothing under the contested name, and `scaffoldApi` emits no route to
+// emits nothing under the contested name, and `routes` emits no route to
 // it, so the authored declaration keeps its name and the rest of the surface
 // is intact.
 
@@ -12,13 +12,12 @@ import { parseString } from "../_helpers/parse.js";
 const model = (authored: string): string => `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has handlers {
         aggregate Order { status: string  operation ship() { status := "shipped" } }
-        repository Orders for Order { }
         ${authored}
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -41,7 +40,7 @@ describe("loom.scaffold-name-taken", () => {
     const { errors } = await parseString(
       model(`
         command Dispatch { id: Order id }
-        commandHandler ShipOrder(cmd: Dispatch) { let o = Orders.get(cmd.id)  o.ship() }`),
+        commandHandler ShipOrder(cmd: Dispatch) { let o = Order.get(cmd.id)  o.ship() }`),
     );
     expect(taken(errors).join("\n")).toContain("commandHandler 'ShipOrder'");
   });

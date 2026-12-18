@@ -14,7 +14,7 @@
 // both exercise the emit.
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has handlers {
       aggregate Order {
         total: int = 0
         status: string = "open"
@@ -58,10 +58,9 @@ system Shop {
           expect(o.bonus(5)).toBe(15)
         }
       }
-      repository Orders for Order { }
     }
   }
-  api OrderingApi with scaffoldApi(of: Sales)
+  api OrderingApi has routes(of: Sales)
   storage pg { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: pg }
   deployable api {

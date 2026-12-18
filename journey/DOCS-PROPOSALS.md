@@ -13,9 +13,9 @@ file is kept as the rationale record.
 
 ## Tier 1 — doc-rot (factually wrong; fix directly)
 
-### DR1 — `crudish` "create/delete deferred" — **DONE** (`b0bc9ca`)
-`docs/scaffold-macros.md` claimed *"`create` and `delete` are deferred… `crudish`
-only emits `update`."* Verified false: `crudish` emits `create(...)`,
+### DR1 — `crud` "create/delete deferred" — **DONE** (`b0bc9ca`)
+`docs/scaffold-macros.md` claimed *"`create` and `delete` are deferred… `crud`
+only emits `update`."* Verified false: `crud` emits `create(...)`,
 `update(...)`, and `destroy {}` today. Fixed: prose, the source-equivalent block
 (which also carried a no-longer-parsing `this.` update lvalue), the per-surface
 field rule, the `updateOnly` flag, and the summary bullet.
@@ -113,7 +113,7 @@ and fix it at the source instead of documenting the wart.
 
 ### META — "Graduating from no-code: the customization gradient"
 The journey's central proof has no home in the docs: the smooth path from
-`with scaffold(…)` (everything) → **override-by-name** (one bespoke page, rest
+`has scaffold(…)` (everything) → **override-by-name** (one bespoke page, rest
 scaffolded) → **unfold** (materialise a scaffolded body and edit it) → fully
 hand-written pages → the *same* `ui` served to multiple frontend frameworks. Each
 piece is now documented in isolation; nothing walks the whole gradient end to end,
@@ -129,7 +129,7 @@ link as the long-form companion.
 
 ## What shipped (final)
 
-- **DR1** — `docs/scaffold-macros.md` crudish create/update/destroy (`b0bc9ca`).
+- **DR1** — `docs/scaffold-macros.md` crud create/update/destroy (`b0bc9ca`).
 - **DR2** — `web/src/examples/auth-capabilities.ddd` header corrected: all five
   backends compile the capability query filters today.
 - **DC1** — `docs/scaffold-macros.md` "Overriding a scaffolded page" (`b0bc9ca`).

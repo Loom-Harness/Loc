@@ -839,22 +839,27 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "withClause": {
-          "$type": "WithClause",
-          "calls": [
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
             {
-              "$type": "MacroCall",
-              "name": "scaffoldApi",
-              "args": [
-                {
-                  "$type": "MacroArg",
-                  "name": "of",
-                  "value": {
-                    "$type": "MacroArgRef",
-                    "ref": "C"
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "routes",
+                "args": [
+                  {
+                    "$type": "MacroArg",
+                    "name": "of",
+                    "value": {
+                      "$type": "MacroArgRef",
+                      "ref": "C"
+                    }
                   }
-                }
-              ]
+                ]
+              },
+              "legacyWith": false
             }
           ]
         },
@@ -1023,7 +1028,9 @@
               }
             ],
             "config": [],
-            "readonly": false
+            "layouts": [],
+            "readonly": false,
+            "shapes": []
           }
         ]
       }
@@ -1040,18 +1047,28 @@
           {
             "$type": "Aggregate",
             "name": "Org",
-            "withClause": {
-              "$type": "WithClause",
-              "calls": [
+            "header": {
+              "$type": "DeclHeader",
+              "items": [
                 {
-                  "$type": "MacroCall",
-                  "name": "tenantRegistry",
-                  "args": []
+                  "$type": "HeaderItem",
+                  "word": "is",
+                  "call": {
+                    "$type": "MacroCall",
+                    "name": "tenantRegistry",
+                    "args": []
+                  },
+                  "legacyWith": false
                 },
                 {
-                  "$type": "MacroCall",
-                  "name": "crudish",
-                  "args": []
+                  "$type": "HeaderItem",
+                  "word": "has",
+                  "call": {
+                    "$type": "MacroCall",
+                    "name": "crud",
+                    "args": []
+                  },
+                  "legacyWith": false
                 }
               ]
             },
@@ -1100,18 +1117,28 @@
           {
             "$type": "Aggregate",
             "name": "Doc",
-            "withClause": {
-              "$type": "WithClause",
-              "calls": [
+            "header": {
+              "$type": "DeclHeader",
+              "items": [
                 {
-                  "$type": "MacroCall",
-                  "name": "tenantOwned",
-                  "args": []
+                  "$type": "HeaderItem",
+                  "word": "is",
+                  "call": {
+                    "$type": "MacroCall",
+                    "name": "tenantOwned",
+                    "args": []
+                  },
+                  "legacyWith": false
                 },
                 {
-                  "$type": "MacroCall",
-                  "name": "crudish",
-                  "args": []
+                  "$type": "HeaderItem",
+                  "word": "has",
+                  "call": {
+                    "$type": "MacroCall",
+                    "name": "crud",
+                    "args": []
+                  },
+                  "legacyWith": false
                 }
               ]
             },
@@ -1282,6 +1309,7 @@
           },
           {
             "$type": "MenuBlock",
+            "legacySpelling": true,
             "sections": [
               {
                 "$type": "MenuSection",
@@ -4408,22 +4436,27 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "withClause": {
-          "$type": "WithClause",
-          "calls": [
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
             {
-              "$type": "MacroCall",
-              "name": "scaffoldApi",
-              "args": [
-                {
-                  "$type": "MacroArg",
-                  "name": "of",
-                  "value": {
-                    "$type": "MacroArgRef",
-                    "ref": "C"
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "routes",
+                "args": [
+                  {
+                    "$type": "MacroArg",
+                    "name": "of",
+                    "value": {
+                      "$type": "MacroArgRef",
+                      "ref": "C"
+                    }
                   }
-                }
-              ]
+                ]
+              },
+              "legacyWith": false
             }
           ]
         },
@@ -4460,6 +4493,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -4686,22 +4720,27 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "withClause": {
-          "$type": "WithClause",
-          "calls": [
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
             {
-              "$type": "MacroCall",
-              "name": "scaffoldApi",
-              "args": [
-                {
-                  "$type": "MacroArg",
-                  "name": "of",
-                  "value": {
-                    "$type": "MacroArgRef",
-                    "ref": "C"
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "routes",
+                "args": [
+                  {
+                    "$type": "MacroArg",
+                    "name": "of",
+                    "value": {
+                      "$type": "MacroArgRef",
+                      "ref": "C"
+                    }
                   }
-                }
-              ]
+                ]
+              },
+              "legacyWith": false
             }
           ]
         },
@@ -4738,6 +4777,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -4964,22 +5004,27 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "withClause": {
-          "$type": "WithClause",
-          "calls": [
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
             {
-              "$type": "MacroCall",
-              "name": "scaffoldApi",
-              "args": [
-                {
-                  "$type": "MacroArg",
-                  "name": "of",
-                  "value": {
-                    "$type": "MacroArgRef",
-                    "ref": "C"
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "routes",
+                "args": [
+                  {
+                    "$type": "MacroArg",
+                    "name": "of",
+                    "value": {
+                      "$type": "MacroArgRef",
+                      "ref": "C"
+                    }
                   }
-                }
-              ]
+                ]
+              },
+              "legacyWith": false
             }
           ]
         },
@@ -5016,6 +5061,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -5242,22 +5288,27 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "withClause": {
-          "$type": "WithClause",
-          "calls": [
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
             {
-              "$type": "MacroCall",
-              "name": "scaffoldApi",
-              "args": [
-                {
-                  "$type": "MacroArg",
-                  "name": "of",
-                  "value": {
-                    "$type": "MacroArgRef",
-                    "ref": "C"
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "routes",
+                "args": [
+                  {
+                    "$type": "MacroArg",
+                    "name": "of",
+                    "value": {
+                      "$type": "MacroArgRef",
+                      "ref": "C"
+                    }
                   }
-                }
-              ]
+                ]
+              },
+              "legacyWith": false
             }
           ]
         },
@@ -5294,6 +5345,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -5520,22 +5572,27 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "withClause": {
-          "$type": "WithClause",
-          "calls": [
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
             {
-              "$type": "MacroCall",
-              "name": "scaffoldApi",
-              "args": [
-                {
-                  "$type": "MacroArg",
-                  "name": "of",
-                  "value": {
-                    "$type": "MacroArgRef",
-                    "ref": "C"
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "routes",
+                "args": [
+                  {
+                    "$type": "MacroArg",
+                    "name": "of",
+                    "value": {
+                      "$type": "MacroArgRef",
+                      "ref": "C"
+                    }
                   }
-                }
-              ]
+                ]
+              },
+              "legacyWith": false
             }
           ]
         },
@@ -5572,6 +5629,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {

@@ -49,7 +49,7 @@ function enumRuleValues(rule: string): string[] {
 function aggregateHeaderFlags(): string[] {
   const start = grammar.search(/^Aggregate:/m);
   if (start < 0) throw new Error("ddd.langium has no `Aggregate:` rule");
-  const header = grammar.slice(start, grammar.indexOf("withClause=", start));
+  const header = grammar.slice(start, grammar.indexOf("header=DeclHeader?", start));
   return [...header.matchAll(/(\w+)\?='(\w+)'/g)].map((f) => f[2]).filter((f) => f !== "abstract");
 }
 

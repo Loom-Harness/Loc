@@ -10,7 +10,7 @@
 // fallback.
 system NullableLoad {
   subdomain D {
-    context Shop with scaffoldHandlers, scaffoldGet(of: ByCode) {
+    context Shop has handlers, getHandler(of: ByCode) {
       aggregate Order {
         code: string
         status: string
@@ -23,13 +23,11 @@ system NullableLoad {
         text: string
         create(text: string) { text := text }
       }
-      repository Orders for Order { }
       criterion ByCode(c: string) of Order = this.code == c
-      repository Notes for Note { }
 
       workflow Labeller {
         create(c: string) {
-          let o = Orders.find(ByCode(c))
+          let o = Order.find(ByCode(c))
           let text = o != null ? o.status : "missing"
           let n = Note.create(text: text)
         }
@@ -37,13 +35,13 @@ system NullableLoad {
 
       domainService Lookup {
         operation status(c: string): string {
-          let o = Orders.find(ByCode(c))
+          let o = Order.find(ByCode(c))
           return o != null ? o.status : "missing"
         }
       }
 
       queryHandler CodeStatus(c: string): string {
-        let o = Orders.find(ByCode(c))
+        let o = Order.find(ByCode(c))
         return o != null ? o.status : "missing"
       }
       queryHandler ServiceStatus(c: string): string {
@@ -52,7 +50,7 @@ system NullableLoad {
       }
     }
   }
-  api A with scaffoldApi(of: D), scaffoldGetApi(of: ByCode) {
+  api A has routes(of: D), getRoute(of: ByCode) {
     route GET "/status/{c}" -> Shop.CodeStatus
     route GET "/service-status/{c}" -> Shop.ServiceStatus
   }

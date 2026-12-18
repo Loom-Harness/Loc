@@ -3,7 +3,7 @@
 //
 // RUNTIME + COMPILE (wave C3 packet 3a, M-T9.13).  The register entry named
 // the blocker exactly ("give `Order` a create, then drive the PRECONDITIONS
-// gating the user handler"), so `Order` gained `crudish`.  What the block at
+// gating the user handler"), so `Order` gained `crud`.  What the block at
 // the bottom proves is the half of `extern` the generator owns: every
 // precondition is evaluated BEFORE control reaches the user handler, so a
 // refused call answers 422 and never reaches the scaffold.  The handler bodies
@@ -12,10 +12,10 @@
 // feature.  The non-extern `cancel` is the control.
 system ExternSys {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
       enum OrderStatus { Draft, Confirmed, Cancelled }
       event OrderConfirmed { order: Order id, at: datetime }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customerId: string
         status: OrderStatus
         riskScore: int
@@ -30,21 +30,20 @@ system ExternSys {
         operation flag(score: int) extern { precondition riskFlagCannotNegative: score >= 0 }
         operation cancel() { precondition isMutable()  status := OrderStatus.Cancelled }
       }
-      repository Orders for Order { }
 
       // An extern op called from a workflow runs on the loaded row, which the
       // body saves once: `confirm` sees the `cancel` before it and refuses
       // before the hook, and the cancel is not written.
       workflow cancelThenConfirm {
         create(o: Order id) {
-          let x = Orders.get(o)
+          let x = Order.get(o)
           x.cancel()
           x.confirm()
         }
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
   deployable d {
@@ -78,7 +77,7 @@ system ExternSys {
     expect(api.orders.getById(risky).status).toBe("Draft")
     expect(api.orders.getById(risky).riskScore).toBe(90)
 
-    // The crudish routes, so every derived route has a caller.
+    // The crud routes, so every derived route has a caller.
     api.orders.update(risky, { customerId: "c-1", status: "Draft", riskScore: 70 })
     expect(api.orders.getById(risky).riskScore).toBe(70)
     expect(api.orders.all().total).toBe(2)

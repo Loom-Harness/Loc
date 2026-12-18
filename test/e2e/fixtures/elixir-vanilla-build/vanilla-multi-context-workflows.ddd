@@ -7,12 +7,11 @@
 // `mix compile --warnings-as-errors`.
 system VanillaMultiCtxWf {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order {
         code: string
         active: bool
       }
-      repository Orders for Order { }
       workflow placeOrder {
         create(code: string) {
           precondition code.length > 0
@@ -22,11 +21,10 @@ system VanillaMultiCtxWf {
     }
   }
   subdomain Delivery {
-    context Shipments with scaffoldHandlers {
+    context Shipments has handlers {
       aggregate Shipment {
         tracking: string
       }
-      repository Shipments for Shipment { }
       workflow scheduleShipment {
         create(tracking: string) {
           precondition tracking.length > 0
@@ -35,8 +33,8 @@ system VanillaMultiCtxWf {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
-  api DeliveryApi with scaffoldApi(of: Delivery)
+  api SalesApi has routes(of: Sales)
+  api DeliveryApi has routes(of: Delivery)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   resource shipmentsState { for: Shipments, kind: state, use: pg }

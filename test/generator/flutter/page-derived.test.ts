@@ -16,10 +16,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const PRELUDE = `
 system S {
-  api A with scaffoldApi(of: D)
-  subdomain D { context C with scaffoldHandlers {
+  api A has routes(of: D)
+  subdomain D { context C has handlers {
     aggregate Item { name: string }
-    repository Items for Item {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

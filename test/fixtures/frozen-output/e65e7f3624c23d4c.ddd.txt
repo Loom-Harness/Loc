@@ -1,22 +1,21 @@
 system Fixture {
   subdomain Fixture {
 
-  context Sales with scaffoldHandlers {
+  context Sales has handlers {
     aggregate Customer { active: bool  region: string  name: string  unique (name) }
     criterion InRegion(rgn: string) of Customer = region == rgn
-    repository Customers for Customer
     queryHandler firstInRegion(rgn: string): Customer? {
-      let c = Customers.find(InRegion(rgn))
+      let c = Customer.find(InRegion(rgn))
       return c
     }
     queryHandler byName(name: string): Customer? {
-      let c = Customers.findBy(name: name)
+      let c = Customer.findBy(name: name)
       return c
     }
   }
 
   }
-  api FixtureApi with scaffoldApi(of: Fixture)
+  api FixtureApi has routes(of: Fixture)
   storage pg { type: postgres }
   resource SalesState { for: Sales, kind: state, use: pg }
   deployable app {

@@ -3,27 +3,26 @@
 // body, built in the handler, on every backend.
 system HandlerBuiltRecord {
   subdomain Desk {
-    context Support with scaffoldHandlers {
+    context Support has handlers {
       payload TicketBadge { label: string  open: bool }
       response TicketSummary { title: string  words: int }
-      aggregate Ticket with crudish {
+      aggregate Ticket has crud {
         title: string
         open: bool = true
       }
-      repository Tickets for Ticket { }
 
       queryHandler BadgeOf(id: Ticket id): TicketBadge {
-        let t = Tickets.get(id)
+        let t = Ticket.get(id)
         return TicketBadge { label: "#" + t.title, open: t.open }
       }
       queryHandler SummaryOf(id: Ticket id): TicketSummary {
-        let t = Tickets.get(id)
+        let t = Ticket.get(id)
         return TicketSummary { title: t.title, words: 2 }
       }
     }
   }
 
-  api DeskApi with scaffoldApi(of: Desk) {
+  api DeskApi has routes(of: Desk) {
     route GET "/tickets/{id}/badge" -> Support.BadgeOf
     route GET "/tickets/{id}/summary" -> Support.SummaryOf
   }

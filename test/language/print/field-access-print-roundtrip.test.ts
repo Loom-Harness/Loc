@@ -34,7 +34,6 @@ describe("field access — printer round-trip", () => {
   aggregate A {
     payload: string ${modifier}
   }
-  repository As for A { }
 }`;
     const orig = parseRawResult(src);
     expect(orig.parserErrors).toEqual([]);
@@ -62,7 +61,6 @@ describe("field access — printer round-trip", () => {
   aggregate A {
     payload: int token
   }
-  repository As for A { }
 }`;
     const orig = parseRawResult(src);
     expect(orig.parserErrors).toEqual([]);

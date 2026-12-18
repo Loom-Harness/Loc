@@ -5,7 +5,7 @@
 // A `storage` names the Postgres server a database lives on, not the
 // database: two deployables bound to one storage share a server and keep
 // separate databases.  A `needsDb` deployable has one database per distinct
-// Postgres storage among its `state`, `snapshot` and `eventLog` bindings, in
+// Postgres storage among its `state` and `eventLog` bindings, in
 // `dataSources:` order, and always at least one:
 //
 //   - the first is named after the deployable (`orders_svc`), and is the one
@@ -39,11 +39,7 @@ type Topology = Pick<SystemIR, "deployables">;
 type Bindings = Pick<SystemIR, "dataSources" | "storages">;
 
 /** The resource kinds whose rows live in a deployable's database. */
-export const DATABASE_RESOURCE_KINDS: ReadonlySet<string> = new Set([
-  "state",
-  "snapshot",
-  "eventLog",
-]);
+export const DATABASE_RESOURCE_KINDS: ReadonlySet<string> = new Set(["state", "eventLog"]);
 
 /** One database of a deployable. */
 export interface DatabaseBinding {

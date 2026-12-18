@@ -23,7 +23,7 @@ system MyMeetings {
   }
 
   subdomain Meetings {
-    context Meetings with scaffoldHandlers {
+    context Meetings has handlers {
       enum ProposalStatus { InVerification, Accepted }
       enum GroupMemberRole { Organizer, Member }
       published enum AttendeeRole { Host, Attendee }
@@ -122,7 +122,7 @@ system MyMeetings {
       // ---------------------------------------------------------------- Member
       // Upstream: created from UserAccess' NewUserRegistered.  With OIDC there is
       // no registration event; a member profile is created by the user.
-      aggregate Member with auditable {
+      aggregate Member is auditable {
         login: string
         email: string
         firstName: string
@@ -135,7 +135,7 @@ system MyMeetings {
       }
 
       // ------------------------------------------------- MeetingGroupProposal
-      aggregate MeetingGroupProposal with auditable {
+      aggregate MeetingGroupProposal is auditable {
         name: string
         description: string
         location: GroupLocation
@@ -163,7 +163,7 @@ system MyMeetings {
       // Upstream holds the members as parts.  Every other aggregate asks "is the
       // caller an (organizing) member?", and a gate can only ask that of a row
       // (`exists` does not look into parts), so a membership is its own aggregate.
-      aggregate MeetingGroup with auditable {
+      aggregate MeetingGroup is auditable {
         proposal: MeetingGroupProposal id immutable
         name: string
         description: string
@@ -192,7 +192,7 @@ system MyMeetings {
       // One row per (group, member): a leave flips it, a re-join reactivates it.
       // MeetingGroupMemberCannotBeAddedTwiceRule is the unique index plus the
       // `when !isActive` gate on rejoin.
-      aggregate MeetingGroupMember with auditable {
+      aggregate MeetingGroupMember is auditable {
         group: MeetingGroup id immutable
         member: Member id immutable
         role: GroupMemberRole managed = Member
@@ -225,7 +225,7 @@ system MyMeetings {
       }
 
       // -------------------------------------------------------------- Meeting
-      aggregate Meeting with auditable, versioned {
+      aggregate Meeting is auditable, versioned {
         meetingGroup: MeetingGroup id immutable
         title: string immutable
         term: MeetingTerm immutable
@@ -522,7 +522,7 @@ system MyMeetings {
       }
 
       // ------------------------------------------------------- MeetingComment
-      aggregate MeetingComment with auditable {
+      aggregate MeetingComment is auditable {
         meeting: Meeting id immutable
         author: Member id immutable
         inReplyTo: MeetingComment id? immutable
@@ -607,15 +607,6 @@ system MyMeetings {
         }
       }
 
-      repository Members for Member { }
-      repository MeetingGroupProposals for MeetingGroupProposal { }
-      repository MeetingGroups for MeetingGroup { }
-      repository MeetingGroupMembers for MeetingGroupMember { }
-      repository Meetings for Meeting { }
-      repository CommentingConfigurations for MeetingCommentingConfiguration { }
-      repository MeetingComments for MeetingComment { }
-      repository CommentLikes for MeetingMemberCommentLike { }
-      repository MemberSubscriptions for MemberSubscription { }
 
       criterion Membership(g: MeetingGroup id, m: Member id) of MeetingGroupMember = this.group == g && this.member == m
       criterion ActiveMembership(g: MeetingGroup id, m: Member id) of MeetingGroupMember = this.group == g && this.member == m && this.isActive
@@ -628,8 +619,8 @@ system MyMeetings {
       // JoinToGroup: first join creates the membership row, a later one reactivates it.
       workflow joinMeetingGroup {
         create(group: MeetingGroup id) {
-          let g = MeetingGroups.get(group)
-          if let x = MeetingGroupMembers.find(Membership(group, currentUser.memberId)) {
+          let g = MeetingGroup.get(group)
+          if let x = MeetingGroupMember.find(Membership(group, currentUser.memberId)) {
             x.rejoin()
           } else {
             let n = MeetingGroupMember.create(group: group, member: currentUser.memberId)
@@ -643,7 +634,7 @@ system MyMeetings {
       workflow AcceptProposal {
         proposal: MeetingGroupProposal id
         create(e: Administration.MeetingGroupProposalAccepted) by e.proposal {
-          let p = MeetingGroupProposals.get(e.proposal)
+          let p = MeetingGroupProposal.get(e.proposal)
           p.accept()
           let g = MeetingGroup.create(proposal: p.id, name: p.name, description: p.description, location: p.location, creator: p.proposalMember)
           let gm = MeetingGroupMember.create(group: g.id, member: p.proposalMember)
@@ -658,10 +649,10 @@ system MyMeetings {
       workflow createMeeting {
         create(meetingGroup: MeetingGroup id, title: string, term: MeetingTerm, description: string,
                location: MeetingLocation, limits: MeetingLimits, rsvpTerm: Term, eventFee: Money?): Meeting id {
-          let g = MeetingGroups.get(meetingGroup)
+          let g = MeetingGroup.get(meetingGroup)
           precondition meetingCanBeOrganizedOnlyByPayedGroup: g.isPaid()
           // MeetingHostMustBeAMeetingGroupMemberRule, creator case.
-          let me = MeetingGroupMembers.find(ActiveMembership(meetingGroup, currentUser.memberId))
+          let me = MeetingGroupMember.find(ActiveMembership(meetingGroup, currentUser.memberId))
           precondition meetingHostMustBeAMeetingGroupMember: me != null
           let m = Meeting.create(meetingGroup: meetingGroup, title: title, term: term, description: description,
                                  location: location, limits: limits, rsvpTerm: rsvpTerm, eventFee: eventFee, creator: currentUser.memberId)
@@ -675,7 +666,7 @@ system MyMeetings {
       // Payments -> Meetings: upsert the member's subscription copy.
       workflow SubscriptionExpiryChanged {
         on(e: Payments.SubscriptionExpirationDateChanged) {
-          if let s = MemberSubscriptions.find(SubscriptionOf(e.member)) {
+          if let s = MemberSubscription.find(SubscriptionOf(e.member)) {
             s.changeExpirationDate(e.expirationDate)
           } else {
             let n = MemberSubscription.create(member: e.member, expirationDate: e.expirationDate)
@@ -687,9 +678,9 @@ system MyMeetings {
       // the new payment date.
       workflow PropagateSubscriptionToGroups {
         on(e: MemberSubscriptionExpirationDateChanged) {
-          let roles = MeetingGroupMembers.all(OrganizerRoles(e.member), page: { offset: 0, limit: 1000 })
+          let roles = MeetingGroupMember.all(OrganizerRoles(e.member), page: { offset: 0, limit: 1000 })
           for r in roles {
-            let g = MeetingGroups.get(r.group)
+            let g = MeetingGroup.get(r.group)
             g.setExpirationDate(e.expirationDate)
           }
         }
@@ -698,7 +689,7 @@ system MyMeetings {
       // Payments -> Meetings: MeetingFeePaid marks the attendee's fee as paid.
       workflow MeetingFeePaidHere {
         on(e: Payments.MeetingFeePaid) {
-          let m = Meetings.get(e.meeting)
+          let m = Meeting.get(e.meeting)
           m.markAttendeeFeeAsPayed(e.member)
         }
       }
@@ -707,7 +698,7 @@ system MyMeetings {
 
   subdomain Administration {
     permissions { proposalsVerify }
-    context Administration with scaffoldHandlers {
+    context Administration has handlers {
       enum AdminProposalStatus { ToVerify, Verified, Rejected }
       enum DecisionCode { NoDecision, Accept, Reject }
 
@@ -761,7 +752,6 @@ system MyMeetings {
           emit MeetingGroupProposalRejected { proposal: proposal }
         }
       }
-      repository AdminProposals for AdminMeetingGroupProposal { }
 
       workflow RequestVerification {
         proposal: Meetings.MeetingGroupProposal id
@@ -775,7 +765,7 @@ system MyMeetings {
 
   subdomain Payments {
     permissions { priceListManage }
-    context Payments with scaffoldHandlers {
+    context Payments has handlers {
       enum SubscriptionPeriod { Month, HalfYear }
       enum SubscriptionStatus { Active, Expired }
       enum PriceListItemCategory { New, Renewal }
@@ -933,12 +923,6 @@ system MyMeetings {
         }
       }
 
-      repository Payers for Payer { }
-      repository PriceListItems for PriceListItem { }
-      repository SubscriptionPayments for SubscriptionPayment { }
-      repository SubscriptionRenewalPayments for SubscriptionRenewalPayment { }
-      repository Subscriptions for Subscription { }
-      repository MeetingFees for MeetingFee { }
       criterion PayerOf(m: Meetings.Member id) of Payer = this.member == m
 
       workflow RegisterPayer {
@@ -951,10 +935,10 @@ system MyMeetings {
       // then PriceOfferMustMatchPriceInPriceListRule.
       workflow buySubscription {
         create(period: SubscriptionPeriod, countryCode: string, priceOffer: Money): SubscriptionPayment id {
-          let payer = Payers.find(PayerOf(currentUser.memberId))
+          let payer = Payer.find(PayerOf(currentUser.memberId))
           precondition payerMustExist: payer != null
           // Exactly one active item must match (upstream counts the matches).
-          let items = PriceListItems.all(ActivePrice(countryCode, period, New), page: { offset: 0, limit: 2 })
+          let items = PriceListItem.all(ActivePrice(countryCode, period, New), page: { offset: 0, limit: 2 })
           precondition priceForSubscriptionMustBeDefined: items.count == 1
           precondition priceOfferMustMatchPriceInPriceList: items.first.price == priceOffer
           let sp = SubscriptionPayment.create(payer: payer.id, period: period, countryCode: countryCode, value: priceOffer)
@@ -964,10 +948,10 @@ system MyMeetings {
 
       workflow buySubscriptionRenewal {
         create(subscription: Subscription id, period: SubscriptionPeriod, countryCode: string, priceOffer: Money): SubscriptionRenewalPayment id {
-          let payer = Payers.find(PayerOf(currentUser.memberId))
+          let payer = Payer.find(PayerOf(currentUser.memberId))
           precondition payerMustExist: payer != null
           // Exactly one active item must match (upstream counts the matches).
-          let items = PriceListItems.all(ActivePrice(countryCode, period, Renewal), page: { offset: 0, limit: 2 })
+          let items = PriceListItem.all(ActivePrice(countryCode, period, Renewal), page: { offset: 0, limit: 2 })
           precondition renewalPriceMustBeDefined: items.count == 1
           precondition renewalPriceOfferMustMatchPriceInPriceList: items.first.price == priceOffer
           let rp = SubscriptionRenewalPayment.create(payer: payer.id, subscription: subscription, period: period, countryCode: countryCode, value: priceOffer)
@@ -978,7 +962,7 @@ system MyMeetings {
       // SubscriptionPaymentPaid -> CreateSubscription.
       workflow StartSubscription {
         on(e: SubscriptionPaymentPaid) {
-          let sp = SubscriptionPayments.get(e.payment)
+          let sp = SubscriptionPayment.get(e.payment)
           let s = Subscription.create(payer: sp.payer, countryCode: sp.countryCode)
           s.start(sp.period)
         }
@@ -986,8 +970,8 @@ system MyMeetings {
 
       workflow RenewSubscription {
         on(e: SubscriptionRenewalPaymentPaid) {
-          let rp = SubscriptionRenewalPayments.get(e.payment)
-          let s = Subscriptions.get(rp.subscription)
+          let rp = SubscriptionRenewalPayment.get(e.payment)
+          let s = Subscription.get(rp.subscription)
           s.renew(rp.period)
         }
       }
@@ -996,7 +980,7 @@ system MyMeetings {
       workflow ChargeMeetingFee {
         on(e: Meetings.MeetingAttendeeAdded) {
           if e.fee != null {
-            if let p = Payers.find(PayerOf(e.attendee)) {
+            if let p = Payer.find(PayerOf(e.attendee)) {
               let mf = MeetingFee.create(payer: p.id, meeting: e.meeting, value: e.fee)
             }
           }
@@ -1005,8 +989,8 @@ system MyMeetings {
 
       workflow PublishMeetingFeePaid {
         on(e: MeetingFeePaidHere) {
-          let mf = MeetingFees.get(e.fee)
-          let p = Payers.get(mf.payer)
+          let mf = MeetingFee.get(e.fee)
+          let p = Payer.get(mf.payer)
           emit MeetingFeePaid { meeting: mf.meeting, member: p.member }
         }
       }
@@ -1015,20 +999,20 @@ system MyMeetings {
       // expiry as an integration event.
       workflow PublishSubscriptionExpiry {
         on(e: SubscriptionCreated) {
-          let p = Payers.get(e.payer)
+          let p = Payer.get(e.payer)
           emit SubscriptionExpirationDateChanged { member: p.member, expirationDate: e.expirationDate }
         }
         on(e: SubscriptionRenewed) {
-          let p = Payers.get(e.payer)
+          let p = Payer.get(e.payer)
           emit SubscriptionExpirationDateChanged { member: p.member, expirationDate: e.expirationDate }
         }
       }
     }
   }
 
-  api MeetingsApi with scaffoldApi(of: Meetings)
-  api AdministrationApi with scaffoldApi(of: Administration)
-  api PaymentsApi with scaffoldApi(of: Payments)
+  api MeetingsApi has routes(of: Meetings)
+  api AdministrationApi has routes(of: Administration)
+  api PaymentsApi has routes(of: Payments)
 
   storage primary { type: postgres }
   resource meetingsState { for: Meetings, kind: state, use: primary }
@@ -1044,7 +1028,7 @@ system MyMeetings {
     auth: required
   }
 
-  ui WebApp with scaffold(subdomains: [Meetings, Administration, Payments]) { }
+  ui WebApp has scaffold(subdomains: [Meetings, Administration, Payments]) { }
 
   deployable web {
     platform: web

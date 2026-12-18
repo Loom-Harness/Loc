@@ -420,9 +420,8 @@ dispatch calls it, preserving your implementation across regenerations.
 
 ```ddd
 subdomain Sales {
-  context Ordering with scaffoldHandlers {
+  context Ordering has handlers {
     aggregate Order { code: string }
-    repository Orders for Order { }
 
     // The signature is the contract; the impl is yours.  The body, when
     // there is one, holds only the `requires` gates checked before it runs.
@@ -431,7 +430,7 @@ subdomain Sales {
   }
 }
 
-api SalesApi with scaffoldApi(of: Sales) {
+api SalesApi has routes(of: Sales) {
   route POST "/orders"       -> Ordering.PlaceOrder
   route GET  "/quotes/{sku}" -> Ordering.GetQuote
 }

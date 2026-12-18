@@ -1,5 +1,5 @@
 // Host-language rendering of a capability-filter PRINCIPAL TERM
-// (`currentUser.role == "agent"`, see `src/ir/util/principal-term.ts`).
+// (`currentUser.role == agent`, see `src/ir/util/principal-term.ts`).
 //
 // Every backend evaluates the term against the request principal in its own
 // language and then turns the boolean into a constant query predicate; this

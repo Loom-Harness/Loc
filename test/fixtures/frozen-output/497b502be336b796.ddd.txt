@@ -15,19 +15,19 @@
 // every backend, with real registry org ids as tenancy claims.  The deployable
 // platform is substituted per leg (node/python/java/dotnet/elixir).
 system Sharing {
+  roles { manager admin }
   user { id: string  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Catalog with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Catalog has handlers {
+      aggregate Org is tenantRegistry has crud {
         name: string
-        implements tenantRegistry
       }
-      aggregate Category with tenantOwned, auditable, shareable, softDeletable, softDelete, crudish {
+      aggregate Category is tenantOwned, auditable, softDeletable has shareable, softDelete, crud {
         name: string
-        secret: string? mask unless currentUser.role == "manager"
+        secret: string? mask unless currentUser.role == manager
         operation rename(to: string) {
           name := to
           emit CategoryRenamed { category: id, name: to }
@@ -49,17 +49,15 @@ system Sharing {
       // CategoryGranteeIsMe / CategorySharedWithMe and the CategorySharing
       // read/write rules; who may share is this rule.
       policy {
-        allow share on Category when currentUser.role == "manager"
-        allow write own on Category when currentUser.role == "manager"
+        allow share on Category when currentUser.role == manager
+        allow write own on Category when currentUser.role == manager
       }
-      repository Categories for Category { }
-      repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" || currentUser.role == "manager" }
+      policy { write Org requires currentUser.role == admin || currentUser.role == manager }
     }
   }
 
-  api CatalogApi with scaffoldApi(of: Core)
+  api CatalogApi has routes(of: Core)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {
