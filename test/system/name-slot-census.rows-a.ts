@@ -1,11 +1,10 @@
 import { fx, projectFx, type SlotRow } from "./name-slot-census.rows.js";
 
-/** A system whose one context carries `ctx` beside a crudish `Thing`; `members` sit at system scope. */
+/** A system whose one context carries `ctx` beside a crud `Thing`; `members` sit at system scope. */
 const sys = (members: string, ctx = ""): string => `
 system S {
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Thing with crudish { name: string }
-    repository Things for Thing
+  subdomain D { context C has handlers {
+    aggregate Thing has crud { name: string }
 ${ctx}
   } }
 ${members}
@@ -28,11 +27,10 @@ const authWith = (clauses: string, provider = "google"): string =>
 /** A ui whose members are the defect. */
 const uiWith = (members: string): string => `
 system S {
-  subdomain Sub { context C with scaffoldHandlers {
-    aggregate Thing with crudish { name: string }
-    repository Things for Thing
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
   } }
-  api SubApi with scaffoldApi(of: Sub)
+  api SubApi has routes(of: Sub)
   ui WebApp {
     framework: react
     ${members}
@@ -45,21 +43,20 @@ const ops = (body: string): string =>
     "",
     `    valueObject Tag { label: string }
     event Bumped { by: int  note: string }
-    aggregate Order with crudish {
+    aggregate Order has crud {
       total: int
       tag: Tag?
       function f(a: int): int = a
       ${body}
     }
-    repository Orders for Order`,
+   `,
   );
 
 const softDeletableSource = (proj: string, tail = ""): string => `
 system S {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Order with softDeletable { status: string }
-    repository Orders for Order { }
+  subdomain D { context C has handlers {
+    aggregate Order is softDeletable { status: string }
     ${proj}
   }}
 ${tail}
@@ -68,10 +65,7 @@ ${tail}
 export const ROWS_A: Record<string, SlotRow> = {
   "ApiStatus.error": {
     resolves: "loom.api-status-unknown",
-    fixture: fx(
-      deployed(`  api A with scaffoldApi(of: D) { httpStatus Nothing -> 418 }`),
-      "Nothing",
-    ),
+    fixture: fx(deployed(`  api A has routes(of: D) { httpStatus Nothing -> 418 }`), "Nothing"),
   },
   "Apply.param": { binds: "the event binder of an `apply(e: Event)` handler, scoped to its body" },
   "AuthBlock.provider": {
@@ -99,8 +93,7 @@ export const ROWS_A: Record<string, SlotRow> = {
     fixture: fx(
       sys(
         "",
-        `    aggregate Order with crudish { total: int  operation close(n: int) { total := n } }
-    repository Orders for Order
+        `    aggregate Order has crud { total: int  operation close(n: int) { total := n } }
     domainService S { operation f(o: Order): bool { return can o.open(1) } }`,
       ),
       "open",
@@ -180,10 +173,7 @@ export const ROWS_A: Record<string, SlotRow> = {
   "GatheredPart.path": { free: "the URL mount path a gateway serves a web deployable under" },
   "HandlerRef.handler": {
     resolves: "loom.route-handler-unresolved",
-    fixture: fx(
-      deployed(`  api A with scaffoldApi(of: D) { route POST "/x" -> C.Ghost }`),
-      "Ghost",
-    ),
+    fixture: fx(deployed(`  api A has routes(of: D) { route POST "/x" -> C.Ghost }`), "Ghost"),
   },
   "I18nBlock.source": {
     resolves: "loom.i18n-source-invalid",
@@ -201,7 +191,7 @@ export const ROWS_A: Record<string, SlotRow> = {
   "ImplementsDecl.cap": {
     resolves: "loom.unknown-capability",
     fixture: fx(
-      `system S { subdomain D { context C with scaffoldHandlers { aggregate Thing with crudish { name: string  implements Ghost }  repository Things for Thing } } }`,
+      `system S { subdomain D { context C has handlers { aggregate Thing is Ghost has crud { name: string } } } }`,
       "Ghost",
     ),
   },

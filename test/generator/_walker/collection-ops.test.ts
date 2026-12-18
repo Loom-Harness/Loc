@@ -71,12 +71,11 @@ async function page(expr: string, framework: Framework): Promise<string> {
   const files = await generateSystemFiles(`
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       aggregate Customer { name: string  tier: int }
-      repository Customers for Customer { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     framework: ${framework}
     api C: A
@@ -301,12 +300,11 @@ describe("collection ops on the Feliz MVU update path", () => {
     const files = await generateSystemFiles(`
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       aggregate Customer { name: string }
-      repository Customers for Customer { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     framework: feliz
     api C: A
@@ -356,12 +354,11 @@ describe("collection ops in a component body, not just a page", () => {
     const files = await generateSystemFiles(`
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       aggregate Customer { name: string  tier: int }
-      repository Customers for Customer { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     framework: react
     api C: A

@@ -9,8 +9,8 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const system = (pageBody: string): string => `
 system S {
-  subdomain Shop { context Cart with scaffoldHandlers { aggregate Item { name: string } repository Items for Item { } } }
-  api ShopApi with scaffoldApi(of: Shop)
+  subdomain Shop { context Cart has handlers { aggregate Item { name: string } } }
+  api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource cartState { for: Cart, kind: state, use: primary }
   layout Marketing {

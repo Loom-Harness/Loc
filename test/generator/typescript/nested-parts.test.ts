@@ -21,7 +21,6 @@ const SRC = `
       }
       entity Label { zpl: string }
     }
-    repository Orders for Order { }
     criterion OrdersByCode(code: string) of Order = this.code == code
   }
 `;
@@ -75,7 +74,6 @@ describe("typescript generator — part-in-part containment", () => {
           entity Shipment { carrier: string  contains labels: Label[] }
           entity Label { zpl: string }
         }
-        repository Orders for Order { }
       }
     `,
       "node",

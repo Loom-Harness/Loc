@@ -1,7 +1,7 @@
 // Origin spine — Phase 0 of https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/source-map-debug-kickoff.md.  Asserts
 // every listed structural IR node carries a real `.ddd` source span at
 // lowering, that scaffolded (macro-synthesized) pages carry a macro chain
-// pointing at the `with scaffold(...)` call site, that the origin survives
+// pointing at the `has scaffold(...)` call site, that the origin survives
 // enrichment, and that `resolveToSource` walks the chain correctly.
 
 import { describe, expect, it } from "vitest";
@@ -25,7 +25,6 @@ const SOURCE = `
           total: Cost
           operation confirm() {}
         }
-        repository Orders for Order { }
       }
     }
     deployable Api { platform: node  contexts: [Orders]   serves: none
@@ -67,14 +66,10 @@ describe("origin spine — source capture at lowering", () => {
       expect(SOURCE.slice(op.origin.span.start, op.origin.span.end)).toContain("confirm");
     }
 
-    // RepositoryIR
+    // RepositoryIR — synthesized per aggregate, so there is no declaration to span
     const repo = ctx.repositories.find((r) => r.name === "Orders")!;
-    expect(repo.origin?.kind).toBe("source");
-    if (repo.origin?.kind === "source") {
-      expect(SOURCE.slice(repo.origin.span.start, repo.origin.span.end)).toContain(
-        "repository Orders",
-      );
-    }
+    expect(repo.aggregateName).toBe("Order");
+    expect(repo.origin?.kind).not.toBe("source");
 
     // ValueObjectIR
     const vo = ctx.valueObjects.find((v) => v.name === "Cost")!;
@@ -123,7 +118,6 @@ describe("statement origins", () => {
               return tag
             }
           }
-          repository Orders for Order { }
         }
       }
       deployable Api { platform: node  contexts: [Orders]   serves: none
@@ -176,7 +170,6 @@ describe("statement origins", () => {
       aggregate Order {
         tag: string
       }
-      repository Orders for Order { }
       workflow TagFlow {
         create() {
           let picked = "alpha"
@@ -229,7 +222,6 @@ describe("expression origins", () => {
               return total
             }
           }
-          repository Orders for Order { }
         }
       }
       deployable Api { platform: node  contexts: [Orders]   serves: none
@@ -300,12 +292,11 @@ describe("origin spine — macro-synthesized pages", () => {
       subdomain Sales {
         context Orders {
           aggregate Order { subject: string }
-          repository Orders for Order { }
         }
       }
       deployable Api { platform: node  contexts: [Orders]   serves: none
 }
-      ui App with scaffold(subdomains: [Sales]) { }
+      ui App has scaffold(subdomains: [Sales]) { }
     }
   `;
 

@@ -23,7 +23,6 @@ describe("literal promotion — IR carries the elaborated kind", () => {
         aggregate Foo {
           derived total: long = 9999999999
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -45,7 +44,6 @@ describe("literal promotion — IR carries the elaborated kind", () => {
         aggregate Foo {
           derived rate: decimal = 5
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -67,7 +65,6 @@ describe("literal promotion — IR carries the elaborated kind", () => {
         aggregate Foo {
           derived n: int = 5
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -86,7 +83,6 @@ describe("literal promotion in binary expressions — operand-typed anchor", () 
           count: long
           derived bumped: long = count + 5
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -105,7 +101,6 @@ describe("literal promotion in binary expressions — operand-typed anchor", () 
           rate: decimal
           derived shifted: decimal = 5 + rate
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -127,7 +122,6 @@ describe("literal promotion in binary expressions — operand-typed anchor", () 
           n: int
           derived sum: long = count + n
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -144,7 +138,6 @@ describe("literal promotion — narrowing is NOT admitted", () => {
         aggregate Foo {
           derived n: int = 5.0
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(
@@ -158,7 +151,6 @@ describe("literal promotion — narrowing is NOT admitted", () => {
         aggregate Foo {
           derived n: long = 5.0
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(
@@ -179,7 +171,6 @@ describe("A1 — int/int division widens to decimal (declared `int` no longer ty
           b: int
           derived bad: int = a / b
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(

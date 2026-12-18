@@ -2,9 +2,9 @@
 // predicate before mutating and auto-exposes a GET can-query companion.
 system WhenShop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       enum OrderStatus { Draft, Shipped, Cancelled }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         status: OrderStatus
         // The gate is a named `function`, not an inline predicate, and that is
@@ -24,10 +24,9 @@ system WhenShop {
           status := OrderStatus.Cancelled
         }
       }
-      repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable d {
@@ -49,7 +48,7 @@ system WhenShop {
     expect(api.orders.cancel(shipped)).toThrow(409)
 
     // The canonical `update` (`POST /api/orders/{id}/update`, 204 + empty body)
-    // is UNGATED — `when` guards `cancel`, not the crudish write path — so the
+    // is UNGATED — `when` guards `cancel`, not the crud write path — so the
     // same row a gated command was refused for is still writable.  That is the
     // half of the gate no assertion reached: a backend that widened the `when`
     // predicate onto every command would fail HERE, not on the 409 above.

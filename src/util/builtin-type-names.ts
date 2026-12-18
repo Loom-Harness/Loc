@@ -30,7 +30,7 @@ export const BUILTIN_TYPE_KEYWORDS = ["File", "AuditEntry", "bytes"] as const;
 export const PARSE_DECLARATION_NAMES = ["ParseTarget", "ParseFailure", "TextParser"] as const;
 
 /** The grantee-kind enum every `<X>Share` aggregate's `granteeKind` field is
- *  typed by — seen by a context holding an aggregate `with shareable`. */
+ *  typed by — seen by a context holding an aggregate `has shareable`. */
 export const SHARE_GRANTEE_KIND = "ShareGranteeKind";
 
 /** `ShareGranteeKind`'s values: an org, an org and every org below it, or one

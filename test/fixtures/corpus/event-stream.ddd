@@ -19,10 +19,11 @@
 // ungated, and `Issued.pin` (kept in no state field) answers null to a caller
 // without `manage` — the ladder reads it with both principals.
 system EventStream {
+  roles { agent }
   user { id: string  role: string  permissions: string[] }
   subdomain Ops {
     permissions { manage }
-    context Banking with scaffoldHandlers {
+    context Banking has handlers {
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
       event Withdrawn { account: Account id, amount: int }
@@ -42,8 +43,7 @@ system EventStream {
         apply(e: Deposited) { balance := balance + e.amount }
         apply(e: Withdrawn) { balance := balance - e.amount }
       }
-      repository Accounts for Account
-      policy { read Account requires currentUser.role == "agent" }
+      policy { read Account requires currentUser.role == agent }
 
       event Issued { card: Card id, label: string, pin: string mask unless currentUser.permissions.contains(permissions.manage) }
       aggregate Card persistedAs: eventLog {
@@ -51,10 +51,9 @@ system EventStream {
         create issue(label: string, pin: string) { emit Issued { card: id, label: label, pin: pin } }
         apply(e: Issued) { label := e.label }
       }
-      repository Cards for Card
     }
   }
-  api BankingApi with scaffoldApi(of: Ops)
+  api BankingApi has routes(of: Ops)
   storage pg { type: postgres }
   resource bankingLog { for: Banking, kind: eventLog, use: pg }
   deployable d {

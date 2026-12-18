@@ -43,10 +43,9 @@ describe("menu emitter", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
-        ui WebApp with scaffold(aggregates: [Order]) { }
+        ui WebApp has scaffold(aggregates: [Order]) { }
       }
     `);
     const sidebar = deriveSidebarFromUi(uiOf(loom, "WebApp"), nameCtxOf(loom));
@@ -59,10 +58,9 @@ describe("menu emitter", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
-        ui WebApp with scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order]) {
           menu {
             section "Sales" {
               link List,
@@ -93,9 +91,9 @@ describe("menu emitter", () => {
     const loom = await buildLoom(`
       system S {
         subdomain M {
-          context C { aggregate Order { x: int } repository Orders for Order { } }
+          context C { aggregate Order { x: int } }
         }
-        ui WebApp with scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order]) {
           menu {
             section "Sales" {
               link List { label: "All Orders" }
@@ -156,13 +154,12 @@ describe("menu emitter", () => {
         subdomain Sales {
           context Orders {
             aggregate Order { x: int }
-            repository Orders for Order { }
             workflow placeOrder {
       create() { let o = Order.create() }
     }
           }
         }
-        ui WebApp with scaffold(subdomains: [Sales]) {
+        ui WebApp has scaffold(subdomains: [Sales]) {
           menu {
             section "Mixed" {
               link List,
@@ -211,10 +208,9 @@ describe("menu emitter", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
-        ui WebApp with scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order]) {
           page Board {
             route: "/board"
             title: "Board"
@@ -251,10 +247,9 @@ describe("menu emitter", () => {
           subdomain M {
             context C {
               aggregate Order { x: int }
-              repository Orders for Order { }
             }
           }
-          ui WebApp with scaffold(aggregates: [Order]) {
+          ui WebApp has scaffold(aggregates: [Order]) {
             page Board {
               route: "/board"
               body: Stack { Heading { "Board" } }
@@ -275,10 +270,9 @@ describe("menu emitter", () => {
           subdomain M {
             context C {
               aggregate Order { x: int }
-              repository Orders for Order { }
             }
           }
-          ui WebApp with scaffold(aggregates: [Order]) {
+          ui WebApp has scaffold(aggregates: [Order]) {
             page Board {
               route: "/board"
               menu { section: "Aggregates", label: "Board" }
@@ -298,10 +292,9 @@ describe("menu emitter", () => {
           subdomain M {
             context C {
               aggregate Order { x: int }
-              repository Orders for Order { }
             }
           }
-          ui WebApp with scaffold(aggregates: [Order]) {
+          ui WebApp has scaffold(aggregates: [Order]) {
             menu { section "Only" { link Orders.List } }
           }
         }
@@ -347,10 +340,9 @@ describe("menu emitter", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
           }
         }
-        ui WebApp with scaffold(aggregates: [Order]) { }
+        ui WebApp has scaffold(aggregates: [Order]) { }
       }
     `);
     expect(deriveSidebarFromUi(uiOf(loom, "WebApp"), nameCtxOf(loom))).toBeUndefined();
@@ -363,11 +355,9 @@ describe("menu emitter", () => {
           context C {
             aggregate Order { x: int }
             aggregate Item { x: int }
-            repository Orders for Order { }
-            repository Items for Item { }
           }
         }
-        ui WebApp with scaffold(aggregates: [Order, Item]) {
+        ui WebApp has scaffold(aggregates: [Order, Item]) {
           menu {
             section "Main" {
               link Items.List,

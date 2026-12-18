@@ -24,7 +24,7 @@ import { javaFile } from "../_helpers/java-layout.js";
 const SRC = `
 system WhenImports {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order {
         code: string
         owner: string
@@ -32,10 +32,9 @@ system WhenImports {
           owner := "locked"
         }
       }
-      repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable javaApi {

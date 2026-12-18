@@ -52,7 +52,6 @@ describe("tenancy by — SystemMember grammar", () => {
         subdomain Billing {
           context Accounts {
             aggregate Organization { name: string }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -81,7 +80,6 @@ describe("tenancy by — SystemMember grammar", () => {
         tenancy by user.orgId of Org
         subdomain M { context C {
           aggregate Org { name: string }
-          repository Orgs for Org { }
         }}
       }
     `);
@@ -98,7 +96,6 @@ describe("crossTenant — aggregate header flag grammar", () => {
       system D {
         subdomain M { context C {
           aggregate Plan crossTenant { code: string }
-          repository Plans for Plan { }
         }}
       }
     `);
@@ -107,19 +104,18 @@ describe("crossTenant — aggregate header flag grammar", () => {
     expect(plan.crossTenant).toBe(true);
   });
 
-  it("parses crossTenant before a with-clause (`crossTenant with …`)", async () => {
+  it("parses crossTenant before a header (`crossTenant is …`)", async () => {
     const { model, errors } = await parseString(`
       system D {
         subdomain M { context C {
-          aggregate Invoice crossTenant with auditable { number: string }
-          repository Invoices for Invoice { }
+          aggregate Invoice crossTenant is auditable { number: string }
         }}
       }
     `);
     expect(errors).toEqual([]);
     const invoice = aggByName(systemOf(model), "Invoice");
     expect(invoice.crossTenant).toBe(true);
-    expect(invoice.withClause?.calls?.[0]?.name).toBe("auditable");
+    expect(invoice.header?.items[0]?.call.name).toBe("auditable");
   });
 
   it("stays absent (falsy) on an unmarked aggregate", async () => {
@@ -127,7 +123,6 @@ describe("crossTenant — aggregate header flag grammar", () => {
       system D {
         subdomain M { context C {
           aggregate Order { subject: string }
-          repository Orders for Order { }
         }}
       }
     `);
@@ -146,8 +141,6 @@ describe("tenancy surface — structural printer roundtrip", () => {
           context Catalog {
             aggregate Plan crossTenant { code: string }
             aggregate Organization { name: string }
-            repository Plans for Plan { }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -179,7 +172,6 @@ describe("tenancy / crossTenant stay legal as ordinary identifiers (soft keyword
             derived hasTenancy: bool = this.tenancy != ""
             derived isCross: bool = this.crossTenant
           }
-          repository Orders for Order { }
         }}
       }
     `);
@@ -196,7 +188,6 @@ describe("tenancy / crossTenant stay legal as ordinary identifiers (soft keyword
               subject := tenancy
             }
           }
-          repository Orders for Order { }
         }}
       }
     `);

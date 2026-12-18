@@ -29,7 +29,6 @@ describe("sensitivity — printer round-trip", () => {
   aggregate A {
     payload: string sensitive(pii)
   }
-  repository As for A { }
 }`;
     const orig = parseRawResult(src);
     expect(orig.parserErrors).toEqual([]);
@@ -53,7 +52,6 @@ describe("sensitivity — printer round-trip", () => {
   aggregate A {
     payload: string sensitive(pii, phi, regulated)
   }
-  repository As for A { }
 }`;
     const orig = parseRawResult(src);
     expect(orig.parserErrors).toEqual([]);
@@ -79,7 +77,6 @@ describe("sensitivity — printer round-trip", () => {
   aggregate A {
     label: string provenanced sensitive(pii) immutable
   }
-  repository As for A { }
 }`;
     const orig = parseRawResult(src);
     expect(orig.parserErrors).toEqual([]);

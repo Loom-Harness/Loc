@@ -10,8 +10,19 @@ import type { MessageEntry } from "./_shared.js";
 export const segments = ["removed"] as const;
 
 export const messages = {
+  "loom.removed-as-tenant": () =>
+    "`as tenant o { … }` is spelled `with organizationContext.org = o.tenantId { … }` " +
+    "(`o.id` for a registry row).",
+  "loom.removed-resource-kind": (p: { kind: unknown }) =>
+    `\`kind: ${p.kind}\` is not a resource kind: no backend realizes it. Drop the resource, or bind the context's data with \`kind: state\` (relational) or \`kind: eventLog\`.`,
+  "loom.removed-resource-knob": (p: { knob: unknown }) =>
+    p.knob === "ttl"
+      ? "`ttl` takes a duration with a unit (`ttl: 60s`, `5m`, `1h`, `1d`), not a bare number."
+      : `\`${p.knob}\` is not a resource knob: it configured the dropped \`snapshot\` kind. Remove it.`,
   "loom.removed-union-bar": () =>
     "A union of payloads is spelled with `or`: write `payload Result = Ok or Failed`, not `Ok | Failed`.",
+  "loom.removed-repository": (p: { name: string }) =>
+    `There is no \`repository\` declaration: an aggregate is read through its own name. Delete \`repository ${p.name} for …\` and write \`Order.get(id)\`, \`Order.all()\`, \`Order.getBy(code: c)\`.`,
   "loom.removed-valueobject": () => "`valueobject` is spelled `valueObject` (capital O).",
   "loom.removed-backfill-equals": () =>
     "A migration backfill is assigned with `:=`: write `Order.status := <expr>`, not `Order.status = <expr>`.",
@@ -19,4 +30,22 @@ export const messages = {
     "A workflow is event-sourced with `persistedAs: eventLog` (as an aggregate is), not `eventSourced`.",
   "loom.removed-retrieval-where-colon": () =>
     "A retrieval's `where` takes no colon: write `where <expr>`, not `where: <expr>`.",
+  "loom.removed-aggregate-layout-header": (p: { clause: unknown; value: unknown }) =>
+    `\`${p.clause}: ${p.value}\` is no longer written on an aggregate header: storage layout is declared ` +
+    `per aggregate on the context's \`resource\` binding, as \`${p.clause}: { <Aggregate>: ${p.value} }\`. ` +
+    "Run `node scripts/codemod-binding-layout.mjs <files…>` to move every header clause onto its binding.",
+  "loom.removed-binding-shape-scalar": (p: { value: unknown }) =>
+    `A binding's \`shape:\` names the aggregates it applies to: write \`shape: { <Aggregate>: ${p.value} }\`, ` +
+    "not a bare shape for the whole context. " +
+    "Run `node scripts/codemod-binding-layout.mjs <files…>` to rewrite it.",
+  "loom.removed-string-role": (p: { name: unknown }) =>
+    `A role is named bare, not as a string: write \`${p.name}\` (declared in \`roles { … }\`), not \`"${p.name}"\`.`,
+  "loom.removed-string-permission": (p: { name: unknown }) =>
+    `A permission is named bare, not as a string: write \`${p.name}\` (declared in \`permissions { … }\`, or \`Sub.permissions.${p.name}\` from another subdomain), not \`"${p.name}"\`.`,
+  "loom.removed-with-header": () =>
+    "A declaration header has no `with`: name capabilities after `is` and macros after `has`, e.g. `aggregate Note is tenantOwned has crud { … }`. An event's header takes `is` items only.",
+  "loom.removed-implements": (p: { cap: unknown }) =>
+    `\`implements\` is removed: write \`is ${p.cap}\` in the declaration header (\`aggregate Order is ${p.cap} { … }\`).`,
+  "loom.removed-macro-name": (p: { name: unknown; replacement: unknown }) =>
+    `The macro '${p.name}' is spelled '${p.replacement}'.`,
 } as const satisfies Record<string, MessageEntry>;

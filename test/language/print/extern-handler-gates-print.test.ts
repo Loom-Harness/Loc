@@ -16,7 +16,6 @@ const SRC = `system S {
   subdomain M {
     context C {
       aggregate Order { code: string }
-      repository Orders for Order { }
       commandHandler Place(code: string): Order id extern { requires code != "" }
       queryHandler Quote(code: string): string extern { requires true }
       commandHandler Plain(code: string): Order id extern;

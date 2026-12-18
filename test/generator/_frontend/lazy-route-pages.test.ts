@@ -32,19 +32,17 @@ const SRC = (frontend: string) => {
   const [, fw, rest] = /^framework: (\w+)(.*)$/.exec(frontend)!;
   return `
   system S {
-    subdomain Shop { context Cart with scaffoldHandlers {
-      aggregate Item with crudish { name: string  derived display: string = name }
-      aggregate Order with crudish { code: string  derived display: string = code }
-      repository Items for Item { }
-      repository Orders for Order { }
+    subdomain Shop { context Cart has handlers {
+      aggregate Item has crud { name: string  derived display: string = name }
+      aggregate Order has crud { code: string  derived display: string = code }
     } }
-    api ShopApi with scaffoldApi(of: Shop)
+    api ShopApi has routes(of: Shop)
     layout Marketing {
       header { Heading { "Acme", level: 3 } }
       main
       footer { Text { "© Acme" } }
     }
-    ui Web with scaffold(aggregates: [Item, Order]) {
+    ui Web has scaffold(aggregates: [Item, Order]) {
       framework: ${fw}
       api Cart: ShopApi
       page Landing { route: "/landing" layout: Marketing body: Stack { Heading { "Welcome" } } }

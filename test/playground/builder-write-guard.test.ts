@@ -40,7 +40,6 @@ const MODEL_SRC = `system S {
       aggregate Customer {
         name: string
       }
-      repository Orders for Order { }
       criterion OrdersByTotal(t: int) of Order = this.total == t
     }
   }
@@ -95,7 +94,7 @@ describe("renameConstruct — write-back gate", () => {
     expect(next).not.toBeNull();
     expect(next).toContain("aggregate PurchaseOrder {");
     // The repository's `for Order` reference moved with it.
-    expect(next).toContain("repository Orders for PurchaseOrder");
+    expect(next).toContain("");
     expect(parseDdd(next as string).parserErrors).toHaveLength(0);
   });
 

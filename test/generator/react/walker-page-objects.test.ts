@@ -110,12 +110,11 @@ describe("walker-side e2e page-object emitter", () => {
       system S {
         subdomain M {
           context C {
-            aggregate Order with crudish {
+            aggregate Order has crud {
               customerId: string
               derived display: string = customerId
               quantity:   int
             }
-            repository Orders for Order { }
           }
         }
         ui WebApp {
@@ -144,11 +143,10 @@ describe("walker-side e2e page-object emitter", () => {
       system S {
         subdomain M {
           context C {
-            aggregate Order with crudish {
+            aggregate Order has crud {
               customerId: string
               derived display: string = customerId
             }
-            repository Orders for Order { }
           }
         }
         ui WebApp {
@@ -177,14 +175,13 @@ describe("walker-side e2e page-object emitter", () => {
       system S {
         subdomain M {
           context C {
-            aggregate Order with crudish {
+            aggregate Order has crud {
               customerId: string
               derived display: string = customerId
             }
-            repository Orders for Order { }
           }
         }
-        ui WebApp with scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order]) {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }

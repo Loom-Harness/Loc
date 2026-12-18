@@ -22,6 +22,7 @@
 
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { ExprIR } from "../../ir/types/loom-ir.js";
+import { API_BASE_PATH } from "../../util/api-base.js";
 import { type DetectedApiCall, tryDetectApiHook } from "./api-hook-detector.js";
 import type { DataBinding } from "./target.js";
 import type { WalkContext } from "./walker-core.js";
@@ -265,4 +266,34 @@ export interface OpGateState {
   /** Target-native string expression for the disabled trigger's accessible
    *  reason (`chrome.opNotAllowed`, translated when the UI is). */
   reasonExpr: string;
+}
+
+/** The URL of an explicit api route a page links to (`SalesApi.exportOrders(since: d)`): the api
+ *  base the bundle fetches against, the route's path with each `{name}` filled from its argument,
+ *  and the query arguments the call passes. */
+export function renderRouteLink(
+  call: Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>,
+  emit: (e: ExprIR) => string,
+  addImport: (from: string, name: string) => void,
+): string {
+  const op = call.pageApiOp;
+  addImport("../api/config", "API_BASE_URL");
+  const names = call.argNames ?? [];
+  const argOf = (name: string): string | undefined => {
+    const i = names.indexOf(name);
+    return i >= 0 ? emit(call.args[i]!) : undefined;
+  };
+  const rel = op.path.slice(API_BASE_PATH.length);
+  const path = rel.replace(/\{([^}]+)\}/g, (_m, name: string) => {
+    const v = argOf(name);
+    return `\${encodeURIComponent(String(${v ?? '""'}))}`;
+  });
+  const query = op.params
+    .filter((p) => p.location === "query")
+    .flatMap((p) => {
+      const v = argOf(p.name);
+      return v === undefined ? [] : [`${JSON.stringify(p.name)}: String(${v})`];
+    });
+  const search = query.length > 0 ? `?\${new URLSearchParams({ ${query.join(", ")} })}` : "";
+  return `\`\${API_BASE_URL}${path}${search}\``;
 }

@@ -54,11 +54,10 @@ describe("single typing pass", () => {
 
   it("types repository reads by verb, findById as optional", async () => {
     const src = ctx(`aggregate O { n: int }
-      repository Os for O { }
-      workflow W { create(id: O id) { let a = Os.find(id)  let b = Os.get(id)  let c = Os.all() } }`);
-    expect(await typeOfText(src, "Os.find(id)")).toBe("rec:O?");
-    expect(await typeOfText(src, "Os.get(id)")).toBe("rec:O");
-    expect(await typeOfText(src, "Os.all()")).toBe("[rec:O]");
+      workflow W { create(id: O id) { let a = O.find(id)  let b = O.get(id)  let c = O.all() } }`);
+    expect(await typeOfText(src, "O.find(id)")).toBe("rec:O?");
+    expect(await typeOfText(src, "O.get(id)")).toBe("rec:O");
+    expect(await typeOfText(src, "O.all()")).toBe("[rec:O]");
   });
 
   it("binds a collection-op lambda parameter to the element type", async () => {
@@ -69,10 +68,9 @@ describe("single typing pass", () => {
 
   it("threads lets only forward, and scopes if-let bindings to the then-branch", async () => {
     const src = ctx(`aggregate O { n: int }
-      repository Os for O { }
       workflow W { create(id: O id) {
-        let o = Os.find(id)
-        if let found = Os.find(id) { let k = found.n }
+        let o = O.find(id)
+        if let found = O.find(id) { let k = found.n }
       } }`);
     expect(await typeOfText(src, "found.n")).toBe("p:int");
   });

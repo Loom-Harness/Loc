@@ -164,12 +164,12 @@ export function validateStampSupport(sys: SystemIR, diags: LoomDiagnostic[]): vo
 // and it is the one that EMITS.
 //
 // Measured on `main` before adding this, from ordinary Loom (an `operation`
-// carrying `requires currentUser.role == "editor"`, on a deployable with no
+// carrying `requires currentUser.role == editor`, on a deployable with no
 // `auth:` and no system `user {}`):
 //
 //   node    if (!(currentUser.role === "editor")) throw new ForbiddenError(…)
 //           → tsc: error TS2304: Cannot find name 'currentUser'
-//   python  if not (currentUser.role == "editor"):        ← `publish_doc` binds no such name
+//   python  if not (currentUser.role == editor):        ← `publish_doc` binds no such name
 //   .NET    if (!(currentUser.Role == "editor"))          ← the handler holds only `_repo`
 //   java    if (!(Objects.equals(currentUser.role(), …))) ← likewise in the service
 //

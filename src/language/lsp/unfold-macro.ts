@@ -36,21 +36,24 @@ import { area } from "../../macros/api/ui-factories.js";
 import { resolveMacroArgs } from "../../macros/expander.js";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import { lookupMacro } from "../../macros/registry.js";
+import { renderHeader, wordedCalls } from "../decl-header.js";
 import {
   type Aggregate,
   type Area,
   type BoundedContext,
   type Capability,
+  type DeclHeader,
+  type HeaderItem,
   isAggregate,
   isBoundedContext,
   isCapability,
+  isImplementsDecl,
   isTenancyDecl,
   isUserBlock,
   type MacroCall,
   type Model,
   type Page,
   type Ui,
-  type WithClause,
 } from "../generated/ast.js";
 import { atColumn, joinDecls, printStructural } from "../print/index.js";
 
@@ -170,61 +173,67 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
     }
   }
 
+  // A capability application the macro emitted (`applyCapability`) is an `is`
+  // item of the destination's header, not a body member.
+  const additionsByTarget = new Map<object, HeaderEntry[]>();
+  const addItem = (target: object, item: HeaderEntry): void => {
+    const list = additionsByTarget.get(target) ?? [];
+    list.push(item);
+    additionsByTarget.set(target, list);
+  };
+  for (const [dest, nodes] of byDest) {
+    const members = nodes.filter((n) => !isImplementsDecl(n));
+    for (const n of nodes)
+      if (isImplementsDecl(n) && n.cap) addItem(dest, { word: "is", text: n.cap });
+    if (members.length === 0) byDest.delete(dest);
+    else byDest.set(dest, members);
+  }
+
   const edits: TextEdit[] = [];
   for (const [dest, nodes] of byDest) {
     const insertEdit = buildInsertEdit(document, dest, nodes);
     if (insertEdit) edits.push(insertEdit);
   }
 
-  // Group recorded invocations by target so all `with`-clause
-  // additions to the same target produce a single comma-separated
-  // edit (rather than colliding zero-width inserts at the same
-  // offset).
-  const invocationsByTarget = new Map<object, InvocationRecord[]>();
+  // Group the header additions by target so every addition to the same
+  // target produces a single edit (rather than colliding zero-width inserts
+  // at the same offset).
   for (const r of invocations) {
-    const list = invocationsByTarget.get(r.target) ?? [];
-    list.push(r);
-    invocationsByTarget.set(r.target, list);
+    addItem(r.target, { word: "has", text: renderMacroCallSyntax(r.childName, r.args) });
   }
 
-  // Host-clause edit: rewrite the host's `with X, Y, Z` clause
-  // atomically as (existing calls minus the one being unfolded)
-  // plus (new entries from invocations targeting host).  Doing this
-  // as one replace avoids the comma-collision bug that would happen
-  // if we appended `, child` and then separately removed the macro
-  // call when it was the sole call in the clause.
-  // A marker macro keeps its `with`: the host's capability tag is what
+  // Host-header edit: rewrite the host's header atomically as (existing
+  // items minus the one being unfolded) plus (new items targeting host).
+  // Doing this as one replace avoids the comma-collision bug that would
+  // happen if we appended `, child` and then separately removed the macro
+  // call when it was the sole item in the header.
+  // A marker macro keeps its `has`: the host's capability tag is what
   // downstream gates key on, and the authored members win over a re-expansion
   // by name.  With nothing left to eject there is nothing to offer.
   if (macro.marker) {
     if (edits.length === 0) return undefined;
-    const recs = invocationsByTarget.get(host) ?? [];
-    const edit = recs.length > 0 ? buildWithClauseInsertEdit(document, host, recs) : undefined;
+    const added = additionsByTarget.get(host) ?? [];
+    const edit = added.length > 0 ? buildHeaderEdit(document, host, undefined, added) : undefined;
     if (edit) edits.push(edit);
   } else {
-    const hostClauseEdit = buildHostClauseRewriteEdit(
-      document,
-      host,
-      call,
-      invocationsByTarget.get(host) ?? [],
-    );
-    if (hostClauseEdit) edits.push(hostClauseEdit);
+    const hostHeaderEdit = buildHeaderEdit(document, host, call, additionsByTarget.get(host) ?? []);
+    if (hostHeaderEdit) edits.push(hostHeaderEdit);
   }
 
-  // Non-host targets (e.g. child aggregates for `softDeleteByDefault`)
-  // get their `with child` added via the simpler append path — they
-  // aren't entangled with the call-removal logic above.
-  for (const [target, recs] of invocationsByTarget) {
+  // Non-host targets (e.g. child aggregates for `softDeleteByDefault`) get
+  // their header items added via the simpler path — they aren't entangled
+  // with the call-removal logic above.
+  for (const [target, added] of additionsByTarget) {
     if (target === host) continue;
-    const edit = buildWithClauseInsertEdit(document, target, recs);
+    const edit = buildHeaderEdit(document, target, undefined, added);
     if (edit) edits.push(edit);
   }
 
   return { title: `Unfold macro '${call.name}'`, edits };
 }
 
-/** Unfold a typed-capability application (`with tenantOwned` /
- * `with auditable` — typed-capabilities.md) into its member source: the
+/** Unfold a typed-capability application (`is tenantOwned` /
+ * `is auditable` — typed-capabilities.md) into its member source: the
  * capability's fields / filter / stamp members are printed into the
  * implementing aggregate's body and the name is removed from the `with`
  * clause.  Mirrors the expander's `expandCapability` semantics:
@@ -246,8 +255,8 @@ export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldR
  * and a read's `ignoring <cap>` clause is keyed on it.  Unfolding drops the tag,
  * so a document that names the capability in an `ignoring` clause is refused —
  * the unfolded source would fail `loom.filter-bypass-unknown-capability`.
- * (`implements <cap>` is a synonym of `with <cap>`, not a marker: it re-applies
- * the capability, so it cannot stand in for the tag.) */
+ * (an `is <cap>` application re-applies the capability, so it cannot stand in
+ * for the tag.) */
 function unfoldCapability(
   document: LangiumDocument,
   call: MacroCall,
@@ -271,7 +280,7 @@ function unfoldCapability(
     if (insertEdit) edits.push(insertEdit);
   }
   if (edits.length === 0) return undefined;
-  const clauseEdit = buildHostClauseRewriteEdit(document, host, call, []);
+  const clauseEdit = buildHeaderEdit(document, host, call, []);
   if (clauseEdit) edits.push(clauseEdit);
   return { title: `Unfold capability '${call.name}'`, edits };
 }
@@ -319,9 +328,9 @@ interface InvocationRecord {
 // ---------------------------------------------------------------------------
 
 function findCallHost(call: MacroCall): Aggregate | Ui | BoundedContext | undefined {
-  const withClause = call.$container as WithClause | undefined;
-  const host = withClause?.$container as Aggregate | Ui | BoundedContext | undefined;
-  return host;
+  const item = call.$container as HeaderItem | undefined;
+  const header = item?.$container as DeclHeader | undefined;
+  return header?.$container as Aggregate | Ui | BoundedContext | undefined;
 }
 
 function hostKindOf(
@@ -511,115 +520,74 @@ function precedingMember(text: string, offset: number): "{" | "one-line" | "mult
   return text[i] === "}" ? "multi-line" : "one-line";
 }
 
-/** Replace the host's existing `with` clause atomically with the
- * post-unfold composition: (other calls in the clause, preserved
- * verbatim) + (new entries from invocations targeting host).  If
- * the result is empty (no other calls, no host invocations), the
- * whole clause is removed (including its leading whitespace). */
-function buildHostClauseRewriteEdit(
-  document: LangiumDocument,
-  host: Aggregate | Ui | BoundedContext,
-  callBeingUnfolded: MacroCall,
-  hostInvocations: InvocationRecord[],
-): TextEdit | undefined {
-  const withClause = callBeingUnfolded.$container as WithClause;
-  const wcCst = (
-    withClause as {
-      $cstNode?: {
-        range: {
-          start: { line: number; character: number };
-          end: { line: number; character: number };
-        };
-      };
-    }
-  ).$cstNode;
-  if (!wcCst) return undefined;
-  const text = document.textDocument.getText();
-
-  // Preserve other existing call source verbatim — keeps any
-  // user-formatted args intact across the rewrite.
-  const otherCallTexts: string[] = [];
-  for (const c of withClause.calls ?? []) {
-    if (c === callBeingUnfolded) continue;
-    const cCst = (
-      c as {
-        $cstNode?: {
-          range: {
-            start: { line: number; character: number };
-            end: { line: number; character: number };
-          };
-        };
-      }
-    ).$cstNode;
-    if (!cCst) continue;
-    const startOff = document.textDocument.offsetAt(cCst.range.start);
-    const endOff = document.textDocument.offsetAt(cCst.range.end);
-    otherCallTexts.push(text.slice(startOff, endOff));
-  }
-  const newCallTexts = hostInvocations.map((r) => renderMacroCallSyntax(r.childName, r.args));
-  const allCalls = [...otherCallTexts, ...newCallTexts];
-
-  if (allCalls.length === 0) {
-    // Whole `with X` becomes empty — strip the clause along with its
-    // leading whitespace (matches the existing removal behavior).
-    const startOff = document.textDocument.offsetAt(wcCst.range.start);
-    let trimStart = startOff;
-    while (trimStart > 0 && (text[trimStart - 1] === " " || text[trimStart - 1] === "\t")) {
-      trimStart--;
-    }
-    return {
-      range: {
-        start: document.textDocument.positionAt(trimStart),
-        end: wcCst.range.end,
-      },
-      newText: "",
-    };
-  }
-  void host;
-  return {
-    range: { start: wcCst.range.start, end: wcCst.range.end },
-    newText: `with ${allCalls.join(", ")}`,
-  };
+/** One item of a declaration header as source text, under the word it is
+ *  written with. */
+interface HeaderEntry {
+  word: "is" | "has";
+  text: string;
 }
 
-/** Build a TextEdit that adds (or extends) a `with <child>, ...`
- * clause on `target`'s declaration head, one entry per recording.
- *
- *   - No existing clause: insert ` with A, B` just before the `{`.
- *   - Existing clause with N calls: append `, A, B` after the last
- *     call.
- *
- * Returns undefined if the target's CST node can't be located. */
-function buildWithClauseInsertEdit(
+/** Rewrite `target`'s header atomically: its existing items (source text kept
+ * verbatim, so user-formatted args survive) minus `removed`, plus `added`,
+ * printed in the canonical form — one `is` list, then one `has` list.  A header
+ * left empty is removed along with its leading whitespace; a target with no
+ * header gets one inserted before its body's `{`. */
+function buildHeaderEdit(
   document: LangiumDocument,
   target: object,
-  records: InvocationRecord[],
+  removed: MacroCall | undefined,
+  added: HeaderEntry[],
 ): TextEdit | undefined {
-  const callsSyntax = records.map((r) => renderMacroCallSyntax(r.childName, r.args)).join(", ");
-  const existing = (target as { withClause?: WithClause }).withClause;
-  if (existing && (existing.calls ?? []).length > 0) {
-    const calls = existing.calls ?? [];
-    const lastCall = calls[calls.length - 1]!;
-    const lastCst = (
-      lastCall as { $cstNode?: { range: { end: { line: number; character: number } } } }
-    ).$cstNode;
-    if (!lastCst) return undefined;
-    return {
-      range: { start: lastCst.range.end, end: lastCst.range.end },
-      newText: `, ${callsSyntax}`,
-    };
+  const text = document.textDocument.getText();
+  const header = (target as { header?: DeclHeader }).header;
+  const items: HeaderEntry[] = [];
+  for (const { word, call: c } of wordedCalls(header)) {
+    if (c === removed) continue;
+    const cst = (c as { $cstNode?: { offset: number; end: number } }).$cstNode;
+    if (!cst) continue;
+    items.push({
+      word: word === "with" ? (lookupMacro(c.name) ? "has" : "is") : word,
+      text: text.slice(cst.offset, cst.end),
+    });
   }
+  items.push(...added);
+  const render = (): string => renderHeader(items);
+  const headerCst = (
+    header as
+      | {
+          $cstNode?: {
+            range: {
+              start: { line: number; character: number };
+              end: { line: number; character: number };
+            };
+          };
+        }
+      | undefined
+  )?.$cstNode;
+  if (header && headerCst) {
+    if (items.length === 0) {
+      // Strip the header along with its leading whitespace.
+      const startOff = document.textDocument.offsetAt(headerCst.range.start);
+      let trimStart = startOff;
+      while (trimStart > 0 && (text[trimStart - 1] === " " || text[trimStart - 1] === "\t")) {
+        trimStart--;
+      }
+      return {
+        range: { start: document.textDocument.positionAt(trimStart), end: headerCst.range.end },
+        newText: "",
+      };
+    }
+    return { range: headerCst.range, newText: render() };
+  }
+  if (items.length === 0) return undefined;
   const cst = (target as { $cstNode?: { range: { start: { line: number; character: number } } } })
     .$cstNode;
   if (!cst) return undefined;
-  // Find the `{` that opens this target's body; the `with` clause
-  // goes immediately before it.  Walk forward from the target's
-  // start until we hit `{`, then back over any trailing whitespace.
-  const text = document.textDocument.getText();
+  // The header goes immediately before the `{` that opens the body: walk
+  // forward from the target's start to it, then back over trailing whitespace.
   const startOffset = document.textDocument.offsetAt(cst.range.start);
-  let braceOffset = startOffset;
-  while (braceOffset < text.length && text[braceOffset] !== "{") braceOffset++;
-  if (text[braceOffset] !== "{") return undefined;
+  const braceOffset = findBodyBrace(text, startOffset);
+  if (braceOffset < 0) return undefined;
   let insertOffset = braceOffset;
   while (
     insertOffset > startOffset &&
@@ -628,10 +596,7 @@ function buildWithClauseInsertEdit(
     insertOffset--;
   }
   const insertPos = document.textDocument.positionAt(insertOffset);
-  return {
-    range: { start: insertPos, end: insertPos },
-    newText: ` with ${callsSyntax}`,
-  };
+  return { range: { start: insertPos, end: insertPos }, newText: ` ${render()}` };
 }
 
 /** Render a macro call back to source syntax: `name` for no args,
@@ -675,7 +640,7 @@ function indent(text: string, prefix: string): string {
 // Per-page unfold — eject ONE scaffolded page's body as
 // `.ddd` source while its siblings stay under the macro.
 //
-// Whole-`ui` unfold (above) removes the `with scaffold(...)` clause and ejects
+// Whole-`ui` unfold (above) removes the `has scaffold(...)` clause and ejects
 // every page.  Per-page unfold is the finer grain: for a `ui`-target macro
 // call it enumerates the pages the macro *fully* produces (executing the
 // `invokeMacro` composition all the way to the leaf page-builders, unlike the

@@ -15,12 +15,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const CO_HOSTED = (writerPlatform: string, readerPlatform: string, bindingExtras = ""): string => `
 system Adp3 {
   subdomain S {
-    context Alpha with scaffoldHandlers {
+    context Alpha has handlers {
       aggregate A { label: string }
-      repository As for A { }
     }
   }
-  api AlphaApi with scaffoldApi(of: S)
+  api AlphaApi has routes(of: S)
   storage primary { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: primary${bindingExtras} }
   deployable writer {
@@ -44,12 +43,11 @@ system Adp3 {
 const LONE = (platform: string, bindingExtras: string): string => `
 system Adp3b {
   subdomain S {
-    context Alpha with scaffoldHandlers {
+    context Alpha has handlers {
       aggregate A { label: string }
-      repository As for A { }
     }
   }
-  api AlphaApi with scaffoldApi(of: S)
+  api AlphaApi has routes(of: S)
   storage primary { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: primary${bindingExtras} }
   deployable reader {

@@ -24,8 +24,7 @@ const shop = (fields: string) => `system Shop {
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none }
   subdomain Selling { context Sales {
-    aggregate Order with crudish { ${fields} }
-    repository Orders for Order { }
+    aggregate Order has crud { ${fields} }
   } }
 }
 `;

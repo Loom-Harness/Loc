@@ -10,17 +10,17 @@
 // dictionary-threaded `Map` signatures are the type-sensitive parts.
 
 system DapperNestedParts {
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
 
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       enum StickerKind { Fragile, Priority }
 
       valueObject Weight {
         grams: int
       }
 
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customer: string
         // single part-in-part chain: Order -> Shipment -> Label
         contains shipment: Shipment
@@ -43,7 +43,6 @@ system DapperNestedParts {
         entity Coupon { code: string }
       }
 
-      repository Orders for Order { }
       criterion OrdersByCustomer(customer: string) of Order = this.customer == customer
     }
   }

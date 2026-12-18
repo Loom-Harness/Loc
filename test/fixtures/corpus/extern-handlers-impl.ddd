@@ -10,7 +10,7 @@
 // nothing.
 system ExternHandlerImplSys {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
       // Rows are written only by the hand-written `PlaceOrder` body.
       aggregate Order {
         customerId: string
@@ -21,7 +21,6 @@ system ExternHandlerImplSys {
           requires carrier != "none"
         }
       }
-      repository Orders for Order { }
       // The impl saves an order for any caller, so a 403 that leaves the table
       // unchanged shows the gate ran before it.
       commandHandler PlaceOrder(customerId: string): Order id extern { requires customerId != "blocked" }
@@ -35,7 +34,7 @@ system ExternHandlerImplSys {
       commandHandler Hold(cmd: HoldOrder): Order id or OutOfStock extern;
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     httpStatus OutOfStock -> 409
     route POST "/orders"        -> Sales.PlaceOrder
     route GET  "/quotes/{sku}"  -> Sales.GetQuote

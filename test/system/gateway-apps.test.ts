@@ -16,10 +16,10 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const model = (apps: string): string => `
 system Gw {
   subdomain Catalog { context Catalog {
-    aggregate Product with crudish { sku: string }
+    aggregate Product has crud { sku: string }
   } }
-  ui Back with scaffold(subdomains: [Catalog]) { }
-  ui Ops with scaffold(subdomains: [Catalog]) { }
+  ui Back has scaffold(subdomains: [Catalog]) { }
+  ui Ops has scaffold(subdomains: [Catalog]) { }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: none }
@@ -122,9 +122,9 @@ describe("gateway apps — `Apps {}` in a React layout", () => {
     // Booted by the gateway sign-in e2e, whose back office lists the apps in a
     // layout.
     const src = model("").replace(
-      "  ui Back with scaffold(subdomains: [Catalog]) { }",
+      "  ui Back has scaffold(subdomains: [Catalog]) { }",
       `  layout Shell { header { Apps {} } main }
-  ui Back with scaffold(subdomains: [Catalog]) {
+  ui Back has scaffold(subdomains: [Catalog]) {
     page Launcher { route: "/apps" title: "Apps" layout: Shell body: Text { "Apps" } }
   }`,
     );

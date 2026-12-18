@@ -1,4 +1,4 @@
-// `scaffoldHandlers` over a query-time projection whose parameters the query
+// `handlers` over a query-time projection whose parameters the query
 // string carries as one scalar (ruling 947): every kind the derived projection
 // route checks (`queryParamCheck`) — decimal, money, date, datetime, guid, an
 // enum, an optional `T?` — takes a `<Handler>Query` record, so the read is
@@ -17,11 +17,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const BASE = readFileSync("test/fixtures/corpus/projection-params.ddd", "utf8")
   .replace("__PLATFORM__", platformSource("node"))
-  .replace("context Runs {", "context Runs with scaffoldHandlers {")
-  .replace(
-    "api RunsApi with scaffoldApi(of: Matching)",
-    "api RunsApi with scaffoldApi(of: Matching)",
-  );
+  .replace("context Runs {", "context Runs has handlers {")
+  .replace("api RunsApi has routes(of: Matching)", "api RunsApi has routes(of: Matching)");
 
 // `Qualifying` as the fixture declares it names fields and a non-aggregate
 // `select`: the route answers rows while a body read of it is one row, so no
@@ -58,7 +55,7 @@ const declared = async (src: string) => {
   };
 };
 
-describe("scaffoldHandlers over a parameterised query-time projection", () => {
+describe("handlers over a parameterised query-time projection", () => {
   it("reads one with decimal, bool and date parameters", async () => {
     expect(SHORTHAND).not.toBe(BASE);
     const { handlers, records, codes } = await declared(SHORTHAND);

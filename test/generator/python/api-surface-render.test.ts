@@ -28,24 +28,24 @@ import { pyFile } from "../../_helpers/python-layout.js";
  *  the plain optional find (the two-arms landmine), so both must be held. */
 const SOURCE = `
 system P {
+  roles { admin }
   subdomain D {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       error Missing { resource: string }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
-      repository Orders for Order { }
       criterion OrdersByRef(ref: string) of Order = this.code == ref
       criterion OrdersByCode(code: string) of Order = this.code == code
-      policy { read Order requires currentUser.role == "admin" }
+      policy { read Order requires currentUser.role == admin }
     }
   }
   user { id: string  role: string }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  api DApi with scaffoldApi(of: D)
+  api DApi has routes(of: D)
   deployable d {
     platform: python
     contexts: [Orders]

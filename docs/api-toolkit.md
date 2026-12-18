@@ -83,7 +83,7 @@ interface JsonDiagnostic {
 ```
 
 An **advisory** diagnostic — a code in `src/diagnostics/advisory.ts`
-(`loom.index-suggestion`, `loom.crudish-hard-delete`,
+(`loom.index-suggestion`, `loom.crud-hard-delete`,
 `loom.aggregate-not-constructible`, `loom.loop-gate-not-implied`) — keeps
 `severity: "warning"` but carries `advisory: true` and is counted in
 `summary.suggestions`, never `summary.warnings`.  It never affects `ok`.  The
@@ -126,7 +126,6 @@ system Shop {
       aggregate Order {
         total: int
       }
-      repository Orders for Order { }
     }
   }
   // … storage / resource / deployable …

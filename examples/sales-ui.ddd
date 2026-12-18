@@ -5,7 +5,7 @@
 // shell).  The page surface is documented in docs/page-metamodel.md.
 //
 // Shown:
-//   1. `with scaffold(...)`   — List / New / Detail pages for aggregates,
+//   1. `has scaffold(...)`   — List / New / Detail pages for aggregates,
 //                               plus a Form page for the placeOrder workflow
 //   2. `component`            — a typed region tree with instance actions
 //   3. a query page           — QueryView over a repository read
@@ -17,26 +17,26 @@
 system SalesAdminApp {
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer with crudish {
+      aggregate Customer has crud {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
         derived display: string = name
       }
 
-      aggregate Product with crudish {
+      aggregate Product has crud {
         sku: string check skuIsRequired: sku.trim().length > 0
         price: Money
         derived display: string = sku
       }
 
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -65,13 +65,10 @@ system SalesAdminApp {
         }
       }
 
-      repository Customers for Customer { }
-      repository Products for Product { }
-      repository Orders for Order { }
 
       workflow placeOrder {
         create(customerId: Customer id, placedAt: datetime) {
-          let customer = Customers.get(customerId)
+          let customer = Customer.get(customerId)
           let order = Order.create(
             customerId: customerId,
             status: Draft,
@@ -82,9 +79,9 @@ system SalesAdminApp {
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
 
-  ui SalesAdmin with scaffold(aggregates: [Customer, Product], workflows: [placeOrder]) {
+  ui SalesAdmin has scaffold(aggregates: [Customer, Product], workflows: [placeOrder]) {
     api Sales: SalesApi
 
     // ── 2. Reusable component ──────────────────────────────────────

@@ -20,9 +20,9 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.duplicate-resource": "14-apis-storage-resources-channels.md#resource",
 
   // --- src/language/validators/structural.ts (M-T9.56 drain) --------------
-  "loom.scaffold-aggregate-unserved": "22-macros.md#scaffold-family--application--transport",
   "loom.scaffold-name-taken": "22-macros.md#scaffold-family--application--transport",
   "loom.macro-synthesised": "22-macros.md#errors-inside-synthesised-code",
+  "loom.macro-word-mismatch": "11-capabilities-filters-stamps.md#declaration-header",
   "loom.duplicate-entity-part": "03-domain-modeling.md#entity-parts--contains",
   "loom.duplicate-derived": "07-invariants-derived-functions.md#reserved-display-and-inspect",
 
@@ -41,7 +41,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.unresolved-lvalue-head": "06-behavior-and-statements.md#assignment-----",
   "loom.duplicate-let": "06-behavior-and-statements.md#let--emit",
   "loom.unresolved-type": "04-type-system.md#every-value-has-a-type",
-  "loom.duplicate-repository": "10-repositories-and-queries.md#repository--the-read-contract",
+  "loom.duplicate-repository": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
 
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   "loom.duplicate-permission": "17-auth.md#permissions--a-typed-catalogue-with-implies",

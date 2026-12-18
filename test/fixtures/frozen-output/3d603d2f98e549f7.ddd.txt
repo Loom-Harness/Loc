@@ -1,18 +1,17 @@
 
   system Shop {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Sales has handlers {
+        aggregate Order has crud {
           sku: string
           qty: int
           invariant qtyPositive: qty > 0
           invariant skuShape: sku.length >= 3
         }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
-    ui Web with scaffold(subdomains: [Sales]) {
+    api SalesApi has routes(of: Sales)
+    ui Web has scaffold(subdomains: [Sales]) {
       framework: angular
       api Sales: SalesApi
       page Home { route: "/" body: Heading { "Storefront" } }

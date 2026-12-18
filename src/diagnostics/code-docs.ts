@@ -34,6 +34,7 @@ import { anchors as page } from "./code-docs/page.js";
 import { anchors as persistence } from "./code-docs/persistence.js";
 import { anchors as projection } from "./code-docs/projection.js";
 import { anchors as removed } from "./code-docs/removed.js";
+import { anchors as roles } from "./code-docs/roles.js";
 import { anchors as snapshot } from "./code-docs/snapshot.js";
 import { anchors as system } from "./code-docs/system.js";
 import { anchors as tenancy } from "./code-docs/tenancy.js";
@@ -75,6 +76,7 @@ export const CODE_DOCS_FAMILIES = {
   "append-only": appendOnly,
   observe,
   removed,
+  roles,
   timer,
   eventing,
   auth,
@@ -115,6 +117,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...observe,
   ...appendOnly,
   ...removed,
+  ...roles,
   ...timer,
   ...eventing,
   ...auth,

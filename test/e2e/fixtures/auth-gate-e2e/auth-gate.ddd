@@ -7,6 +7,7 @@
 //   - "Super"  : role == "superadmin" → hidden from the dev-stub admin
 // plus an Action button gated to "admin".  Drives test/e2e/auth-gate-ui-e2e.
 system Gatekeeper {
+  roles { admin superadmin }
   user { id: string  role: string }
 
   auth {
@@ -16,16 +17,15 @@ system Gatekeeper {
   }
 
   subdomain Ops {
-    context Work with scaffoldHandlers {
+    context Work has handlers {
       aggregate Job {
         title: string
         status: string
         operation approve() {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           status := "approved"
         }
       }
-      repository Jobs for Job
       // Every read of Job is intentionally public (denyByDefault).
       policy { read Job requires true }
     }
@@ -34,7 +34,7 @@ system Gatekeeper {
   storage primary { type: postgres }
   resource jobState { for: Work, kind: state, use: primary }
 
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has routes(of: Ops)
   deployable api {
     platform: node
     contexts: [Work]
@@ -48,8 +48,8 @@ system Gatekeeper {
     framework: svelte
     api Ops: OpsApi
     page Public { route: "/public" body: Heading { "Public" } }
-    page Admin { route: "/admin" requires currentUser.role == "admin" body: Heading { "Admin Area" } }
-    page Super { route: "/super" requires currentUser.role == "superadmin" body: Heading { "Super Area" } }
+    page Admin { route: "/admin" requires currentUser.role == admin body: Heading { "Admin Area" } }
+    page Super { route: "/super" requires currentUser.role == superadmin body: Heading { "Super Area" } }
     page Job {
       route: "/jobs/:id"
       body: QueryView {

@@ -1,7 +1,7 @@
 
 system PR {
   subdomain D {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
       error CouponExpired { code: string }
       aggregate Cart {
         subtotal: money
@@ -9,7 +9,6 @@ system PR {
           let total = Pricing.quote(this)
         }
       }
-      repository Carts for Cart { }
 
       domainService Pricing {
         operation quote(cart: Cart): money {
@@ -22,7 +21,7 @@ system PR {
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable pricingApi {

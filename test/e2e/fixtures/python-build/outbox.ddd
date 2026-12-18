@@ -9,7 +9,7 @@
 // but durable.
 system OutboxSys {
   subdomain Fulfillment {
-    context Fulfillment with scaffoldHandlers {
+    context Fulfillment has handlers {
       aggregate Order {
         customerId: string
         status: string
@@ -20,14 +20,12 @@ system OutboxSys {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order { }
 
       aggregate Shipment {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }
       }
-      repository Shipments for Shipment { }
 
       event OrderPlaced { order: Order id, at: datetime }
       event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
@@ -50,14 +48,14 @@ system OutboxSys {
 
         // Continuation: routes to the started instance by order; marks shipment.
         on(s: ShipmentRequested) by s.order {
-          let ship = Shipments.get(s.shipment)
+          let ship = Shipment.get(s.shipment)
           ship.markTracked()
         }
       }
     }
   }
 
-  api FulfillmentApi with scaffoldApi(of: Fulfillment)
+  api FulfillmentApi has routes(of: Fulfillment)
 
   storage pg { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: pg }

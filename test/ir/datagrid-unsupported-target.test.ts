@@ -57,12 +57,11 @@ const topologyFor = (framework: string): { resource: string; deployables: string
 const sys = (framework: string): string => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Customer { name: string  tier: int }
-      repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
 ${topologyFor(framework).resource}
   ui WebApp {
@@ -83,12 +82,11 @@ ${topologyFor(framework).deployables}
 const sysWithGridInComponent = (framework: string): string => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Customer { name: string  tier: int }
-      repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   ui WebApp {
     framework: ${framework}
@@ -109,12 +107,11 @@ system S {
 const sysWithTwoHostedUis = `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Customer { name: string  tier: int }
-      repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   ui UiA {
     framework: flutter

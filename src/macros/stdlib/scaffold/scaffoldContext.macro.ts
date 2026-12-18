@@ -4,8 +4,8 @@ import { aggregatesIn, defineMacro, workflowsIn } from "../../api/index.js";
 /** Composer: invokes `scaffoldAggregate` / `scaffoldWorkflow`
  * for each member of one bounded context.
  *
- * Unfolding `with scaffoldContext(of: Sales)` produces one
- * `with scaffoldAggregate(of: <Agg>)` per aggregate, plus the
+ * Unfolding `has scaffoldContext(of: Sales)` produces one
+ * `has scaffoldAggregate(of: <Agg>)` per aggregate, plus the
  * workflow leaves.  The user can then drill into a single
  * aggregate's scaffold without touching the others. */
 export default defineMacro({

@@ -28,7 +28,6 @@ const PRELUDE = `
           status: string
           operation cancel() { status := "cancelled" }
         }
-        repository Orders for Order { }
         response OrderResponse { status: string  version: int }
         query GetOrderQuery { orderId: Order id }
         command CancelOrderCommand { reason: string }
@@ -48,11 +47,11 @@ ${members}
 
 const HANDLERS = `
         queryHandler GetOrder(query: GetOrderQuery): OrderResponse {
-          let o = Orders.get(query.orderId)
+          let o = Order.get(query.orderId)
           return o
         }
         commandHandler CancelOrder(cmd: CancelOrderCommand): OrderResponse {
-          let o = Orders.get(cmd.reason)
+          let o = Order.get(cmd.reason)
           o.cancel()
           return o
         }
@@ -127,7 +126,7 @@ describe("handler contract scope — the neighbouring positions still refuse", (
     [
       "a repository find param",
       "GetOrderQuery",
-      `repository Bad3 for Order { }
+      `
 criterion OrdersByQ(q: GetOrderQuery) of Order = this.status == "x"`,
     ],
     [

@@ -34,7 +34,7 @@ const USER_AUTH = `
   }`;
 
 // `enforcement: opt` — the fixtures pin auth wiring, not per-member gates, and
-// `crudish` members carry no `requires` (denyByDefault would refuse them).
+// `crud` members carry no `requires` (denyByDefault would refuse them).
 const OIDC_BLOCK = `
   auth {
     enforcement: opt
@@ -46,17 +46,16 @@ const OIDC_BLOCK = `
 function source(opts: { oidc: boolean }): string {
   return `system Helpdesk {${USER_AUTH}${opts.oidc ? OIDC_BLOCK : ""}
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tickets has handlers {
+      aggregate Ticket has crud {
         subject: string
         open: bool
       }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has routes(of: Support)
   deployable api {
     platform: elixir
     design: coreComponents
@@ -74,17 +73,16 @@ function source(opts: { oidc: boolean }): string {
 function sourceWithUi(opts: { oidc: boolean }): string {
   return `system Helpdesk {${USER_AUTH}${opts.oidc ? OIDC_BLOCK : ""}
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tickets has handlers {
+      aggregate Ticket has crud {
         subject: string
         open: bool
       }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has routes(of: Support)
   ui WebApp {
     api Support: SupportApi
     page Home { route: "/" body: Heading { "Home" } }

@@ -20,7 +20,6 @@ const SRC = `
         status := Cancelled
       }
     }
-    repository Orders for Order { }
   }
 `;
 
@@ -48,7 +47,6 @@ describe("when gate — language validators", () => {
           total: int
           operation pay(amount: int) when amount > 0 { total := amount }
         }
-        repository Orders for Order { }
       }
     `);
     expect(errors.some((e) => /references parameter 'amount'/.test(e))).toBe(true);
@@ -61,7 +59,6 @@ describe("when gate — language validators", () => {
           note: string
           operation touch() when this.note { note := "x" }
         }
-        repository Orders for Order { }
       }
     `);
     expect(errors.some((e) => /'when' must be of type 'bool'/.test(e))).toBe(true);

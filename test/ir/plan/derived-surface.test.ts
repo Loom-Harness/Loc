@@ -14,19 +14,17 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish { code: string }
-      repository Orders for Order { }
+    context Ordering has handlers {
+      aggregate Order has crud { code: string }
     }
   }
   subdomain Fulfilment {
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish { carrier: string }
-      repository Shipments for Shipment { }
+    context Shipping has handlers {
+      aggregate Shipment has crud { carrier: string }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
-  api ShippingApi with scaffoldApi(of: Fulfilment)
+  api SalesApi has routes(of: Sales)
+  api ShippingApi has routes(of: Fulfilment)
   storage pg { type: postgres }
   resource orderState { for: Ordering, kind: state, use: pg }
   resource shipState { for: Shipping, kind: state, use: pg }
@@ -36,7 +34,7 @@ system Shop {
 }
 `;
 
-// Both deployables are frozen dotnet backends: they serve a `scaffoldApi` api
+// Both deployables are frozen dotnet backends: they serve a `routes` api
 // through its derived surface, so the system is read as they see it.
 async function system(): Promise<SystemIR> {
   const sys = (await buildLoomModel(SRC)).systems[0]! as unknown as SystemIR;

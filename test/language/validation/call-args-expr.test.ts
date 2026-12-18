@@ -13,7 +13,7 @@ const sys = (members: string) => `
 system Demo {
   subdomain S {
     context C {
-      aggregate Order with crudish {
+      aggregate Order has crud {
         qty: int
         rate: decimal
         function fee(x: int): int = x * 2

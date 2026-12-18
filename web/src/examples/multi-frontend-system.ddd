@@ -29,8 +29,8 @@ system MultiFrontend {
   }
 
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Catalog has handlers {
+      aggregate Product has crud {
         sku: string check skuIsTooLong: sku.length <= 64
         name: string check nameIsRequired: name.trim().length > 0
         invariant skuIsRequired: sku.trim().length > 0
@@ -43,7 +43,7 @@ system MultiFrontend {
     main
   }
 
-  ui Backoffice with scaffold(subdomains: [Catalog]) {
+  ui Backoffice has scaffold(subdomains: [Catalog]) {
     page Launcher {
       route: "/apps"
       title: "Apps"
@@ -52,7 +52,7 @@ system MultiFrontend {
     }
   }
 
-  ui Ops with scaffold(subdomains: [Catalog]) {
+  ui Ops has scaffold(subdomains: [Catalog]) {
     framework: angular
     page Launcher {
       route: "/apps"
@@ -61,18 +61,18 @@ system MultiFrontend {
     }
   }
 
-  ui Shop with scaffold(subdomains: [Catalog]) {
+  ui Shop has scaffold(subdomains: [Catalog]) {
     framework: vue
   }
 
-  ui Kiosk with scaffold(subdomains: [Catalog]) {
+  ui Kiosk has scaffold(subdomains: [Catalog]) {
     framework: svelte
   }
 
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
 
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has routes(of: Catalog)
   deployable admin {
     platform: node
     contexts: [Catalog]

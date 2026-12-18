@@ -27,23 +27,22 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 const backend = `
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  api CApi with scaffoldApi(of: S)
+  api CApi has routes(of: S)
   deployable api { platform: node, contexts: [C], dataSources: [r], serves: CApi, port: 3000 }
 `;
 
 const model = (framework: string) => `
 system OccDemo {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Doc with crudish, versioned {
+    context C has handlers {
+      aggregate Doc is versioned has crud {
         title: string
         body: string
       }
-      repository Docs for Doc { }
     }
   }
 ${backend}
-  ui Web with scaffold(subdomains: [S]) {
+  ui Web has scaffold(subdomains: [S]) {
     framework: ${framework}
     api S: CApi
   }
@@ -170,16 +169,15 @@ describe("If-Match: the generated client sends the precondition it promises", ()
 const selfHosted = (platform: "feliz" | "flutter") => `
 system OccDemo {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Doc with crudish, versioned {
+    context C has handlers {
+      aggregate Doc is versioned has crud {
         title: string
         body: string
       }
-      repository Docs for Doc { }
     }
   }
 ${backend}
-  ui Web with scaffold(subdomains: [S]) { }
+  ui Web has scaffold(subdomains: [S]) { }
   deployable web { platform: ${platform}${designClauseFor(platform)}, targets: api, ui: Web, port: 3001 }
 }
 `;

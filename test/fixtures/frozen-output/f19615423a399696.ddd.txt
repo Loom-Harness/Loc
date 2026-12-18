@@ -1,14 +1,15 @@
 // Simple (dev-stub) auth (auth.md): a `user` shape + `requires`-guarded
 // operation without an external OIDC provider.
 system SimpleAuth {
+  roles { agent auditor }
   user { id: guid  role: string }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tickets has handlers {
+      aggregate Ticket has crud {
         subject: string
         open: bool
         operation close() {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           open := false
         }
         // Gate order (docs/auth.md → "Gate order"): the row-independent
@@ -17,7 +18,7 @@ system SimpleAuth {
         // its version, or its state.  Its `can_reopen` probe runs the same
         // gate.
         operation reopen() when !open {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
           open := true
         }
         // A gate that calls one of the aggregate's own functions reads the
@@ -37,26 +38,23 @@ system SimpleAuth {
           open := false
         }
       }
-      repository Tickets for Ticket { }
 
       // The generic `update` carries a gate too: the second-identity ladder
       // (`AUTHZ_LADDERS`) must see it refused for a non-agent principal, on
       // the generic route as on the named `close()` above.  Two spellings of
       // the same gate: a hand-written header `requires`, and the
-      // `crudish(requires: …)` policy.
-      policy AgentOnly(): bool = currentUser.role == "agent"
+      // `crud(requires: …)` policy.
+      policy AgentOnly(): bool = currentUser.role == agent
       aggregate Memo {
         body: string
-        operation update(body: string) requires currentUser.role == "agent" {
+        operation update(body: string) requires currentUser.role == agent {
           body := body
         }
         create(body: string) { body := body }
       }
-      repository Memos for Memo { }
-      aggregate Note with crudish(requires: AgentOnly) {
+      aggregate Note has crud(requires: AgentOnly) {
         text: string
       }
-      repository Notes for Note { }
 
       // A merge-patch `update` whose `requires` reads a parameter: the gate
       // reads the MERGED value (RS-47), so a body that omits `amount` is
@@ -71,26 +69,24 @@ system SimpleAuth {
         }
         create(label: string, amount: int) { label := label  amount := amount }
       }
-      repository Budgets for Budget { }
 
       // A merge-patch `update` with a `mask unless` write gate: the gate runs
       // after the SCOPED load, so a missing id and a row outside the read
       // scope (soft-deleted) answer 404 before it; a visible row answers its
       // 403.  No harness principal is an auditor.
-      aggregate Vault with crudish(updateOnly: true), softDeletable, softDelete {
+      aggregate Vault is softDeletable has crud(updateOnly: true), softDelete {
         label: string
-        secret: string mask unless currentUser.role == "auditor"
+        secret: string mask unless currentUser.role == auditor
         create(label: string, secret: string) {
           label := label
           secret := secret
         }
       }
-      repository Vaults for Vault { }
     }
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has routes(of: Support)
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Tickets]
@@ -102,7 +98,7 @@ system SimpleAuth {
 
   // The behavioural harness authenticates as the canonical principal
   // (`role: "agent"`; see cases.mjs DEV_CLAIMS).  `close()` is guarded by
-  // `requires currentUser.role == "agent"`, so it must SUCCEED for this
+  // `requires currentUser.role == agent`, so it must SUCCEED for this
   // principal — a backend that fails to resolve `currentUser` from the
   // dev-stub claims (or mis-evaluates the guard) rejects the op and the
   // read still shows `open == true`.

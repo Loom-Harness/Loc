@@ -1,28 +1,28 @@
 // shape: a delete is a write on an existing row, so it first passes the row's
 // read gate (docs/auth.md -> "Gate order") and then `policy { write Order … }`.
-// The route `scaffoldApi` writes into the `scaffoldHandlers` destroy body
+// The route `routes` writes into the `handlers` destroy body
 // answers as the aggregate's own destroy route: a caller who may write but not
 // read is refused (403) with the by-id read's sentence, and so is a caller who
 // may read but not write; the row stays.  An `agent` may do both, so the
 // authorization ladder's principal reaches every route and its `visitor`
 // reaches none.
 system DeleteWriteGateScaffolded {
+  roles { agent auditor manager }
   user { id: string  role: string }
 
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         code: string
       }
-      repository Orders for Order { }
       policy {
-        read Order requires currentUser.role == "agent" || currentUser.role == "auditor"
-        write Order requires currentUser.role == "agent" || currentUser.role == "manager"
+        read Order requires currentUser.role == agent || currentUser.role == auditor
+        write Order requires currentUser.role == agent || currentUser.role == manager
       }
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource orderState { for: Orders, kind: state, use: primary }
   deployable d {

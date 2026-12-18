@@ -1,11 +1,11 @@
-// `scaffoldDashboard` must survive its own aggregation gate.
+// `dashboard` must survive its own aggregation gate.
 //
 // Regression for a MAIN-BREAKING defect: `loom.projection-aggregate-arg-not-
 // columnar` (added with the grouped read model, M-T4.2) required an
 // aggregation argument to be a member access rooted at `this`.  A PARSED
 // `sum(o.total)` lowers to exactly that — but a MACRO-BUILT one does not, so
-// the gate rejected `scaffoldDashboard`'s own emitted projection and EVERY
-// `with scaffoldDashboard` context stopped generating (`ddd generate system`
+// the gate rejected `dashboard`'s own emitted projection and EVERY
+// `has dashboard` context stopped generating (`ddd generate system`
 // exited non-zero).  The macro's output was fine all along; the emitters
 // render it correctly — verified against the pre-gate commit, which emitted
 // `sum(schema.orders.total)`.
@@ -28,12 +28,11 @@ import { parseString } from "../_helpers/parse.js";
 
 const SRC = `system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldDashboard {
+    context Orders has handlers, dashboard {
       aggregate Order { code: string  total: money  lineCount: int }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
   deployable api { platform: node contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }
@@ -45,7 +44,7 @@ async function analyse() {
   return { loom, diags: validateLoomModel(loom) };
 }
 
-describe("scaffoldDashboard survives the aggregation gate", () => {
+describe("dashboard survives the aggregation gate", () => {
   it("actually expands — the macro emitted its totals projection", async () => {
     // Guards the test itself: if the macro stopped expanding in this harness
     // the diagnostic assertion below would pass vacuously.

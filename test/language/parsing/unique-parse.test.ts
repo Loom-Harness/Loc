@@ -26,7 +26,6 @@ const wrap = (agg: string) => `
     subdomain Sales {
       context Ordering {
         ${agg}
-        repository Customers for Customer { }
       }
     }
   }

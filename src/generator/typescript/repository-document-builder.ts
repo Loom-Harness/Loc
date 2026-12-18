@@ -107,7 +107,7 @@ export function buildDocumentRepositoryFile(
   // `save` grows the optimistic-concurrency overload + a `delete` method under
   // the SAME gates the relational builder + routes-builder use, so a document
   // aggregate with a reachable `destroy` / a `versioned` capability (e.g. via
-  // `crudish`) compiles: the routes call `repo.delete(id)` and
+  // `crud`) compiles: the routes call `repo.delete(id)` and
   // `repo.save(agg, expectedVersion)` regardless of saving shape.
   const versioned = rowVersionGuarded(agg);
   // Lifecycle stamps land on the doc payload at INSERT — see the save()

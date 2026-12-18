@@ -495,17 +495,17 @@ export const messages = {
     `lambda binding (\`row\`), or a positional argument; it deletes the record the page's ` +
     `\`:id\` route param names, so no record is passed in.  Found ${p.shape}.  Spell it ` +
     `\`DestroyForm { of: <Aggregate> }\` over an aggregate that carries a canonical destroy — ` +
-    `one declared \`with crudish\`, or one with an explicit \`destroy { }\` member.`,
+    `one declared \`has crud\`, or one with an explicit \`destroy { }\` member.`,
   "loom.destroy-form-of-unresolved#unresolved": (p: { name: unknown }) =>
     `\`DestroyForm { of: ${p.name} }\` names no declared aggregate.  \`of:\` takes the aggregate ` +
     `TYPE, not a record instance or a lambda binding — a \`QueryView\`/\`Table\` row binding ` +
     `spelled here resolves to nothing the frontends can delete, and every one of them drops ` +
     `the form for a comment.  Name a declared aggregate that carries a canonical destroy — ` +
-    `one declared \`with crudish\`, or one with an explicit \`destroy { }\` member.`,
+    `one declared \`has crud\`, or one with an explicit \`destroy { }\` member.`,
   "loom.destroy-form-of-unresolved#no-canonical-destroy": (p: { name: unknown }) =>
     `\`DestroyForm { of: ${p.name} }\` submits the aggregate's CANONICAL destroy, and ` +
     `\`${p.name}\` declares none — so the form has nothing to call.  Two spellings give it ` +
-    `one: \`aggregate ${p.name} with crudish { … }\`, or an explicit \`destroy { }\` member on ` +
+    `one: \`aggregate ${p.name} has crud { … }\`, or an explicit \`destroy { }\` member on ` +
     `\`${p.name}\`.  (\`of:\` names the aggregate TYPE, never a record instance or a lambda ` +
     `binding — the record comes from the page's \`:id\` route param.)`,
   "loom.datagrid-selection-not-state": (p: { where: unknown; where2: unknown; label: unknown }) =>

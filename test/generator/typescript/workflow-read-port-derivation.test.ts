@@ -58,43 +58,38 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
   system Sys {
    subdomain Banking {
-    context Banking with scaffoldHandlers {
-    aggregate Account with crudish {
+    context Banking has handlers {
+    aggregate Account has crud {
       holder: string
       archived: bool
     }
     criterion Archived of Account = this.archived
-    repository Accounts for Account { }
     criterion AccountsByHolder(holder: string) of Account = this.holder == holder
 
     aggregate Blocklist { holder: string }
-    repository Blocklists for Blocklist { }
     criterion BlocklistsByHolder(holder: string) of Blocklist = this.holder == holder
 
     aggregate Quota { holder: string }
-    repository Quotas for Quota { }
     criterion QuotasByHolder(holder: string) of Quota = this.holder == holder
 
     aggregate Region { holder: string }
-    repository Regions for Region { }
     criterion RegionsByHolder(holder: string) of Region = this.holder == holder
 
     aggregate Ledger { holder: string }
-    repository Ledgers for Ledger { }
     criterion LedgersByHolder(holder: string) of Ledger = this.holder == holder
 
     domainService Screening {
       operation notBlocked(holder: string): bool {
-        return Blocklists.find(BlocklistsByHolder(holder)) == null
+        return Blocklist.find(BlocklistsByHolder(holder)) == null
       }
       operation hasQuota(holder: string): bool {
-        return Quotas.find(QuotasByHolder(holder)) == null
+        return Quota.find(QuotasByHolder(holder)) == null
       }
       operation inRegion(holder: string): bool {
-        return Regions.find(RegionsByHolder(holder)) == null
+        return Region.find(RegionsByHolder(holder)) == null
       }
       operation isReconciled(holder: string): bool {
-        return Ledgers.find(LedgersByHolder(holder)) == null
+        return Ledger.find(LedgersByHolder(holder)) == null
       }
     }
 
@@ -134,7 +129,7 @@ const SRC = `
     // migration onto walk.ts had to preserve.
     workflow IfLetBranch transactional {
       create(holder: string) {
-        if let stale = Accounts.find(Archived) {
+        if let stale = Account.find(Archived) {
           precondition Screening.isReconciled(holder)
           stale.update(holder, false)
         }
@@ -143,7 +138,7 @@ const SRC = `
     }
     }
    }
-  api BankingApi with scaffoldApi(of: Banking)
+  api BankingApi has routes(of: Banking)
    storage primary { type: postgres }
    resource bankingState { for: Banking, kind: state, use: primary }
    deployable api { platform: node

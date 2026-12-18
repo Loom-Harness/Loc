@@ -11,8 +11,8 @@
 // LiveView gate navigates home), so it has no Phoenix probe.
 system Ledgerfront {
   subdomain Billing {
-    context Invoicing with scaffoldHandlers {
-      aggregate Invoice with crudish {
+    context Invoicing has handlers {
+      aggregate Invoice has crud {
         label: string
         amount: money
         issuedOn: date
@@ -21,11 +21,10 @@ system Ledgerfront {
           total := 42
         }
       }
-      repository Invoices for Invoice { }
     }
   }
 
-  api BillingApi with scaffoldApi(of: Billing)
+  api BillingApi has routes(of: Billing)
 
   storage primary { type: postgres }
   resource invoiceState { for: Invoicing, kind: state, use: primary }

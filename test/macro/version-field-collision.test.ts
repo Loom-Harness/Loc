@@ -21,15 +21,14 @@ import { parseString } from "../_helpers/index.js";
 const system = (field: string) => `
 system Probe {
   subdomain Ops {
-    context Ops with scaffoldHandlers {
-      aggregate Release with crudish {
+    context Ops has handlers {
+      aggregate Release has crud {
         ${field}
         notes: string
       }
-      repository Releases for Release { }
     }
   }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has routes(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable svc {
@@ -94,13 +93,12 @@ describe("loom.version-field-collision — a field on the counter's member or co
           ${field}
           name: string
         }
-        repository Releases for Release { }
       } }
     }
   `;
 
   it("refuses it when the capability was asked for by name — once, not twice", async () => {
-    const { errors } = await parseString(src("rowVersion: string", "with crudish, versioned"));
+    const { errors } = await parseString(src("rowVersion: string", "has crud, is versioned"));
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(/field 'rowVersion' on aggregate 'Release' collides/);
   });
@@ -108,12 +106,11 @@ describe("loom.version-field-collision — a field on the counter's member or co
   it("refuses it through a context-level application too", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain Sub { context Ops with versioned {
-          aggregate Release with crudish {
+        subdomain Sub { context Ops is versioned {
+          aggregate Release has crud {
             rowVersion: string
             name: string
           }
-          repository Releases for Release { }
         } }
       }
     `);
@@ -127,7 +124,7 @@ describe("loom.version-field-collision — a field on the counter's member or co
     expect(sql).toContain(`"row_version" INTEGER NOT NULL DEFAULT 1`);
     const repo = files.get("svc/ops/release.repository.ts") ?? "";
     expect(repo).toContain("rowVersion: expected + 1");
-    const { errors } = await parseString(src("rowVersion: int", "with crudish, versioned"));
+    const { errors } = await parseString(src("rowVersion: int", "has crud, is versioned"));
     expect(errors).toEqual([]);
   });
 

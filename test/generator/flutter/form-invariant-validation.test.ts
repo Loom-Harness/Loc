@@ -25,9 +25,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system Inv {
-  api A with scaffoldApi(of: D)
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Ticket with crudish {
+  api A has routes(of: D)
+  subdomain D { context C has handlers {
+    aggregate Ticket has crud {
       title: string
       code: string
       priority: int
@@ -45,7 +45,6 @@ system Inv {
         priority := newPriority
       }
     }
-    repository Tickets for Ticket {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

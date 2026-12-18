@@ -19,14 +19,12 @@ const sys = (body: string) => `
 system S {
   subdomain D { context Shop {
     error NotFound { resource: string }
-    aggregate Order with crudish {
+    aggregate Order has crud {
       code: string
       operation touch() { code := code }
       operation locate(): Order or NotFound { return NotFound { resource: "Order" } }
     }
-    aggregate Note with crudish { text: string }
-    repository Orders for Order { }
-    repository Notes for Note { }
+    aggregate Note has crud { text: string }
 ${body}
   } }
 }`;
@@ -43,7 +41,7 @@ describe("loom.union-read-undiscriminated", () => {
     const msgs = await flagged(`
     workflow label {
       create(code: string, id: Order id) {
-        let o = Orders.get(id)
+        let o = Order.get(id)
         o.touch()
         let n = Note.create(text: o.code)
       }

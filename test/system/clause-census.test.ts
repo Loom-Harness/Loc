@@ -18,7 +18,7 @@
 //
 // WHAT IT MEASURES, precisely: the surface fixtures AUTHOR, from a raw parse —
 // not the surface the pipeline eventually sees. A macro-expanded model contains
-// far more (every `with scaffold(...)` synthesizes pages, areas and menus), and
+// far more (every `has scaffold(...)` synthesizes pages, areas and menus), and
 // that is the point: a clause reachable ONLY through expansion has no
 // hand-written witness, so the emit path a human would take is unexercised.
 //
@@ -99,6 +99,8 @@ function censusByFile(): Map<string, Map<string, number>> {
 // §82 shape. Entries leave by gaining a fixture, not by being deleted.
 // ---------------------------------------------------------------------------
 const UNAUTHORED_CLAUSES: Record<string, string> = {
+  // The removed `as tenant o { … }` spelling parses only to be refused.
+  AsTenantStmt: "`as tenant o { … }` is a removed spelling, refused by `loom.removed-as-tenant`",
   // `Area` LEFT this register, the way an entry is supposed to: it gained a
   // fixture, not a deletion. `web/src/examples/dashboard-system.ddd` now
   // hand-authors `area Ops { page Dashboard … area Billing { page Invoices … } }`
@@ -115,15 +117,26 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   // `test/generator/page-emit-identity.test.ts` + `test/ir/ui-page-identity-gate.test.ts`.
   //
   // Macro arguments of int kind. The stdlib macros in use take bools, refs and
-  // one string (`crudish(updateOnly: true)`, `scaffoldGet(of: X, key: "k")`), so
+  // one string (`crud(updateOnly: true)`, `getHandler(of: X, key: "k")`), so
   // the int arm of `MacroArgValue` has never been parsed from a fixture.
-  MacroArgInt: "no fixture passes an INT macro argument (`with m(n: 2)`)",
+  MacroArgInt: "no fixture passes an INT macro argument (`has m(n: 2)`)",
+  // The tenancy block binds nothing a corpus fixture renders until an entry
+  // kind has an emitted binding (the partnership entry).
+  TenancyBlock: "no corpus fixture writes `tenancy using X { … }` yet",
+  TenancyEntry: "no corpus fixture writes a `tenancy using` entry yet",
+  ImplementsDecl:
+    "the removed `implements <Cap>` member still parses so it can be refused (`loom.removed-implements`); no corpus fixture writes one",
+  Repository:
+    "the removed `repository` declaration still parses so it can be refused (`loom.removed-repository`); no corpus fixture writes one",
   // A storage `connection:` clause parses but no backend reads it, so every
   // authored form is refused (`loom.reserved-not-emitted`, an error).
   EnvConnectionSource: "storage `connection: env(…)` is reserved and not emitted",
   LiteralConnectionSource: "storage `connection: literal(…)` is reserved and not emitted",
   SecretConnectionSource: "storage `connection: secret(…)` is reserved and not emitted",
   ServiceConnectionSource: "storage `connection: service(…)` is reserved and not emitted",
+  // Workflow steps come in a later language version: every authored form is
+  // refused (`loom.workflow-steps-later-version`, an error).
+  StepStmt: "workflow `step`, `undo` and `final` are refused as a later language version",
 };
 
 describe("clause census — what the corpus authors, and what it never does", () => {

@@ -13,18 +13,17 @@
 // recursion is exercised rather than a single hop.
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering has handlers {
+      aggregate Order has crud {
         qty: int
         unitPrice: int
         derived subtotal: int = qty * unitPrice
         derived withTax: int = subtotal + subtotal
         derived label: string = "n=" + withTax
       }
-      repository Orders for Order { }
     }
   }
-  api OrderingApi with scaffoldApi(of: Sales)
+  api OrderingApi has routes(of: Sales)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable api {

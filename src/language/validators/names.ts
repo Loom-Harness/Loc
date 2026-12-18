@@ -103,7 +103,8 @@ const SKIP_CONTAINERS: ReadonlySet<string> = new Set(["Ui", "TestE2E"]);
  *  single node.  `.name` is a *declaration* on every node EXCEPT `NameRef`,
  *  where it is the reference under validation — collecting it there would
  *  add the very typo to the universe and mask the report. */
-function collectDeclNames(node: AstNode, into: Set<string>): void {
+function collectDeclNames(node: AstNode, into: Set<string>, skip?: ReadonlySet<string>): void {
+  if (skip?.has(node.$type)) return;
   if (node.$type !== "NameRef" && "name" in node && typeof node.name === "string") {
     into.add(node.name);
   }
@@ -115,7 +116,11 @@ function collectDeclNames(node: AstNode, into: Set<string>): void {
 /** Build the resolvable-name universe: every declaration / binding name in
  *  every loaded document, plus the cross-file exported symbol names from the
  *  workspace index, plus the magic identifiers. */
-function buildNameUniverse(model: Model, services?: DddServices): Set<string> {
+export function buildNameUniverse(
+  model: Model,
+  services?: DddServices,
+  skip?: ReadonlySet<string>,
+): Set<string> {
   const names = new Set<string>(MAGIC_NAMES);
   // Ambient std prelude (stdlib) — its top-level functions are callable
   // in every `.ddd` with nothing imported, so their names are always resolvable.
@@ -130,12 +135,12 @@ function buildNameUniverse(model: Model, services?: DddServices): Set<string> {
   }
   // The built-in declarations the model's contexts see (`builtin-libraries.ts`).
   for (const m of builtinsUsedIn(roots)) {
-    collectDeclNames(m, names);
-    for (const node of AstUtils.streamAllContents(m)) collectDeclNames(node, names);
+    collectDeclNames(m, names, skip);
+    for (const node of AstUtils.streamAllContents(m)) collectDeclNames(node, names, skip);
   }
   for (const root of roots) {
-    collectDeclNames(root, names);
-    for (const node of modelContents(root)) collectDeclNames(node, names);
+    collectDeclNames(root, names, skip);
+    for (const node of modelContents(root)) collectDeclNames(node, names, skip);
   }
   // Cross-file exported declarations that may not be among the loaded
   // document roots (kernel / library symbols surfaced through the index).

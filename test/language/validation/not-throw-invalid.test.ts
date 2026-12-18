@@ -4,8 +4,7 @@ import { parseString } from "../../_helpers/parse.js";
 const unit = (stmt: string): string => `
 system S {
   subdomain D { context C {
-    aggregate Thing with crudish { name: string  total: int }
-    repository Things for Thing { }
+    aggregate Thing has crud { name: string  total: int }
     test "matcher" for Thing {
       ${stmt}
     }

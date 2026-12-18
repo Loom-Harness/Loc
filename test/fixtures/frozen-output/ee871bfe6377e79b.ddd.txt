@@ -7,25 +7,24 @@ system BypassShop {
     filter this.tenantId == currentUser.tenantId
   }
   subdomain Sales {
-    context Catalog with scaffoldHandlers {
-      aggregate Deep with owned {
+    context Catalog has handlers {
+      aggregate Deep is owned {
         label: string
         filter this.label != ""
       }
-      repository Deeps for Deep
       criterion AllDeep of Deep = this.label != "y"
       criterion JustCap of Deep = this.label != "z"
       criterion DeepsScoped of Deep = this.label != "x"
       workflow Probe {
         create(x: int) {
-          if let a = Deeps.find(AllDeep()) ignoring * { }
-          if let b = Deeps.find(JustCap()) ignoring owned { }
-          if let c = Deeps.find(DeepsScoped()) { }
+          if let a = Deep.find(AllDeep()) ignoring * { }
+          if let b = Deep.find(JustCap()) ignoring owned { }
+          if let c = Deep.find(DeepsScoped()) { }
         }
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Sales)
+  api CatalogApi has routes(of: Sales)
   storage primary { type: postgres }
   resource catState { for: Catalog, kind: state, use: primary }
   deployable api {

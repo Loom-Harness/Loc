@@ -32,7 +32,6 @@ describe("field-access modifier keywords — soft-keyword admission", () => {
             ${name}: int
             derived doubled: int = ${name} + ${name}
           }
-          repository As for A { }
         }
       `);
     });
@@ -46,7 +45,6 @@ describe("field-access modifier keywords — soft-keyword admission", () => {
               balance := balance + ${name}
             }
           }
-          repository As for A { }
         }
       `);
     });
@@ -59,7 +57,6 @@ describe("field-access modifier keywords — soft-keyword admission", () => {
             n: int
             invariant n == ${name}
           }
-          repository As for A { }
         }
       `);
     });
@@ -77,7 +74,6 @@ describe("field-access modifier keywords — hard-keyword position", () => {
           label: string ${modifier === "token" ? "" : ""}
           payload: ${modifier === "token" ? "int" : "string"} ${modifier}
         }
-        repository As for A { }
       }
     `);
     expect(errors).toEqual([]);

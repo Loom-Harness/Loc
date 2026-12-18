@@ -13,7 +13,7 @@ system Demo {
   subdomain S {
     context C {
       ${decls}
-      aggregate Order with crudish {
+      aggregate Order has crud {
         price: Coin
         ${body}
       }

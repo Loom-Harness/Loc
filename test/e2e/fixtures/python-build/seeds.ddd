@@ -5,7 +5,7 @@
 // Everything is ship-once via the _seed marker table.
 system SeedSys {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
+    context Catalog has handlers {
       enum Tier { Free, Pro }
 
       valueObject Price {
@@ -21,7 +21,6 @@ system SeedSys {
         stock: int
         invariant sku.length > 0
       }
-      repository Products for Product { }
 
       seed {
         Product { sku: "BASE-1", tier: Free, price: Price { amount: 1.0, currency: "USD" }, stock: 1 }
@@ -33,13 +32,11 @@ system SeedSys {
       }
 
       aggregate Supplier { name: string }
-      repository Suppliers for Supplier { }
 
       aggregate Listing {
         supplierId: Supplier id
         sku: string
       }
-      repository Listings for Listing { }
 
       // Raw path (D-SEED-XREF): explicit ids + literal FK columns,
       // bypassing the domain create.
@@ -50,7 +47,7 @@ system SeedSys {
     }
   }
 
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has routes(of: Catalog)
 
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }

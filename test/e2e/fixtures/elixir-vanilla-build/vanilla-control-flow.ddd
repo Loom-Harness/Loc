@@ -16,29 +16,27 @@
 
 system ControlFlow {
   subdomain Shop {
-    context Shop with scaffoldHandlers, scaffoldPaged(of: OrdersByCode) {
+    context Shop has handlers, pagedHandler(of: OrdersByCode) {
       enum Stage { Draft, Placed }
 
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         stage: Stage
         derived display: string = code
       }
 
-      repository Orders for Order { }
 
-      aggregate Customer with crudish {
+      aggregate Customer has crud {
         name: string
         derived display: string = name
       }
 
-      repository Customers for Customer { }
 
       criterion OrdersByCode(c: string) of Order = this.code == c
     }
   }
 
-  api ShopApi with scaffoldApi(of: Shop), scaffoldPagedApi(of: OrdersByCode)
+  api ShopApi has routes(of: Shop), pagedRoute(of: OrdersByCode)
 
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary, index: [Order.code] }

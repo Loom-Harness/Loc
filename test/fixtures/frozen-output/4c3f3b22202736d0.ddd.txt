@@ -18,8 +18,8 @@
 //   - `touch` declares no result and must still answer 204 beside them.
 system WorkflowCreateResult {
   subdomain Banking {
-    context Banking with scaffoldHandlers {
-      aggregate Customer with crudish {
+    context Banking has handlers {
+      aggregate Customer has crud {
         name: string
       }
       aggregate Account {
@@ -37,8 +37,6 @@ system WorkflowCreateResult {
           balance := balance - amount
         }
       }
-      repository Customers for Customer { }
-      repository Accounts for Account { }
 
       workflow openAccount {
         create(owner: Customer id, number: string, opening: int): Account id {
@@ -49,8 +47,8 @@ system WorkflowCreateResult {
 
       workflow transfer transactional {
         create(fromAccount: Account id, toAccount: Account id, amount: int): int {
-          let source = Accounts.get(fromAccount)
-          let target = Accounts.get(toAccount)
+          let source = Account.get(fromAccount)
+          let target = Account.get(toAccount)
           source.withdraw(amount)
           target.deposit(amount)
           return source.balance
@@ -59,14 +57,14 @@ system WorkflowCreateResult {
 
       workflow topUp {
         create(acct: Account id, amount: int) {
-          let a = Accounts.get(acct)
+          let a = Account.get(acct)
           a.deposit(amount)
         }
       }
     }
   }
 
-  api BankApi with scaffoldApi(of: Banking)
+  api BankApi has routes(of: Banking)
   storage primary { type: postgres }
   resource bankState { for: Banking, kind: state, use: primary }
   deployable d {

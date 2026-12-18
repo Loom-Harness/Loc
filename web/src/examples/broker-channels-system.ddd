@@ -18,8 +18,8 @@
 
 system BrokerChannels {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Catalog has handlers {
+      aggregate Product has crud {
         sku: string check skuIsRequired: sku.trim().length > 0
         name: string check nameIsRequired: name.trim().length > 0
         operation launch() {
@@ -30,7 +30,7 @@ system BrokerChannels {
       }
 
       // One row per envelope a backend's consumers received.
-      aggregate Sighting with crudish {
+      aggregate Sighting has crud {
         channel: string
         sku: string
         invariant poisonSkuCannotArriveOverRabbitmq: channel != "rabbitmq" || sku != "POISON"
@@ -62,9 +62,9 @@ system BrokerChannels {
         }
       }
     }
-    context Storefront with scaffoldHandlers {
+    context Storefront has handlers {
       // One row per envelope the storefront's consumers received.
-      aggregate Sighting with crudish {
+      aggregate Sighting has crud {
         channel: string
         sku: string
         invariant poisonSkuCannotArriveOverRabbitmq: channel != "rabbitmq" || sku != "POISON"
@@ -104,7 +104,7 @@ system BrokerChannels {
   channelSource listingsBus { for: Listings, use: queues }
   channelSource historyBus { for: History, use: log }
 
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has routes(of: Catalog)
   deployable admin {
     platform: node
     contexts: [Catalog]

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 // timerSource → Hono scheduler emission (scheduling.md, M-T4.1 + Phase 2 durable).
 //
 // Pins the durable-driver shape at the lowest catching altitude: pure in-memory
@@ -13,7 +15,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const WITH_TIMERS = `
 system Reaping {
   subdomain Ops {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Sweep { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
@@ -29,7 +31,7 @@ system Reaping {
   }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api A with scaffoldApi(of: Ops)
+  api A has routes(of: Ops)
   deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
   timerSource sweep   { for: SweepTick, cron: "*/5 * * * *" }
   timerSource healthz { for: HealthTick, every: 15s }
@@ -38,13 +40,21 @@ system Reaping {
 
 const NO_TIMERS = `
 system Plain {
-  subdomain Ops { context Orders with scaffoldHandlers { aggregate Order { status: string } } }
+  subdomain Ops { context Orders has handlers { aggregate Order { status: string } } }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api A with scaffoldApi(of: Ops)
+  api A has routes(of: Ops)
   deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
 }
 `;
+
+/** A scheduler kit file as generation spells it: the `~/platform/…` alias
+ *  resolved to a relative import. */
+const kit = (name: string): string =>
+  readFileSync(join(__dirname, `../../kit/node/platform/scheduler/${name}.ts`), "utf8").replaceAll(
+    '"~/platform/',
+    '"../',
+  );
 
 describe("timerSource → Hono durable scheduler", () => {
   it("runs cron: on pg-boss (durable + retry + catch-up) and every: in-process", async () => {
@@ -109,7 +119,9 @@ describe("timerSource → Hono durable scheduler", () => {
     expect(scheduler).toContain(
       'opts.infra === "in-process"\n      ? createInProcessCronBoss()\n      : new PgBoss(',
     );
-    expect(scheduler).toContain('baseLogger.warn({ event: "timer_cron_in_process" });');
+    // The stand-in itself ships as kit source (tested in test/kit/node-scheduler.test.ts).
+    expect(get("d/platform/scheduler/cron-boss.ts")).toBe(kit("cron-boss"));
+    expect(get("d/platform/scheduler/interval-tick.ts")).toBe(kit("interval-tick"));
     expect(scheduler).not.toMatch(/if \(opts\.infra === "in-process"\) \{/);
 
     const pkg = get("d/package.json");
@@ -140,13 +152,11 @@ describe("timerSource → Hono durable scheduler", () => {
     const src = `
 system T {
   subdomain Up { context Clock {
-    aggregate Run with crudish { label: string }
-    repository Runs for Run { }
+    aggregate Run has crud { label: string }
     published event Tick { run: Run id, at: datetime }
     channel Ticks { carries: Tick } } }
   subdomain Down { context Billing {
-    aggregate Cut with crudish { at: datetime }
-    repository Cuts for Cut { }
+    aggregate Cut has crud { at: datetime }
     workflow OnTick { run: Clock.Run id  create(t: Clock.Tick) by t.run { let c = Cut.create(at: t.at) } } } }
   storage pg { type: postgres }
   storage bus { type: redis }

@@ -42,14 +42,12 @@ system VoXCtx {
     context Owner {
       published valueObject Code { value: string }
       published enum Grade { A, B }
-      aggregate Home with crudish { spot: Code  g: Grade }
-      repository RH for Home { }
+      aggregate Home has crud { spot: Code  g: Grade }
     }
   }
   subdomain S2 {
     context Consumer {
-      aggregate Away with crudish { spot: Owner.Code  g: Owner.Grade }
-      repository RA for Away { }
+      aggregate Away has crud { spot: Owner.Code  g: Owner.Grade }
     }
   }
   storage primary { type: postgres }
@@ -131,23 +129,21 @@ system EnumXCtx {
   subdomain S1 {
     context Owner {
       published enum Grade { A, B }
-      aggregate Home with crudish { name: string }
-      repository RH for Home { }
+      aggregate Home has crud { name: string }
     }
   }
   subdomain S2 {
     context Consumer {
-      aggregate Away with crudish {
+      aggregate Away has crud {
         g: Owner.Grade
         title: string
         invariant title.length > 2
         test "neg" { expect(Away.create(g: A, title: "x")).toThrow() }
         test "pos" { let a = Away.create(g: Grade.B, title: "abc")  expect(a.g).toBe(B) }
       }
-      repository RA for Away { }
       criterion AwaysByGrade(k: Owner.Grade) of Away = this.g == k
       queryHandler ListAwaysByGrade(k: Owner.Grade): Away[] {
-        let r = RA.all(AwaysByGrade(k))
+        let r = Away.all(AwaysByGrade(k))
         return r
       }
     }
