@@ -50,6 +50,10 @@ export const messages = {
     `\`has multitenancy\` (or mark it \`is tenantOwned\`).`,
   "loom.removed-implements": (p: { cap: unknown }) =>
     `\`implements\` is removed: write \`is ${p.cap}\` in the declaration header (\`aggregate Order is ${p.cap} { … }\`).`,
+  "loom.removed-layout": () =>
+    "`layout` is removed: a ui's shell is its `frame:` (`frame: Frame { banner: …, nav: …, footer: … }`, or `frame: none` for no shell), and a page takes no `layout:`.",
+  "loom.removed-menu": () =>
+    "`menu { … }` is removed: a ui's navigation is its frame's `nav:` (`frame: Frame { nav: Nav { NavLink { \"Orders\", to: Orders() } } }`).",
   "loom.removed-macro-name": (p: { name: unknown; replacement: unknown }) =>
     `The macro '${p.name}' is spelled '${p.replacement}'.`,
 } as const satisfies Record<string, MessageEntry>;

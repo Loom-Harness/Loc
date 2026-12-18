@@ -18,6 +18,8 @@
 //                an opaque id with no role and their access reason; their
 //                name, email, raw id and home org are nowhere in the response
 //                body                                           → HMAC id
+//   service      a declared service principal's entry names it `service:<Name>`
+//                with its declared role, from the declaration (no membership row)
 //   batched      one membership statement per history read, however many actors
 //   member switch an active membership in an org admits the switch into it,
 //                whatever the caller's home org; a member needs no reason,
@@ -177,6 +179,12 @@ export async function run() {
       asVera.status === 200 && by(asVera, "one")?.kind === "member" && by(asVera, "one")?.name === null && by(asVera, "four")?.name === null &&
         !asVera.text.includes("Carol") && !asVera.text.includes("Kim Kid") && by(asVera, "five")?.kind === "pseudonym",
       asVera.body?.map((e) => e.actor));
+
+    // service
+    const swept = await send(admin, "POST", "/api/sweep-account", { account: acct, label: "swept" });
+    const svc = by(await history(admin), "swept");
+    check("service: a service principal's entry names it service:<Name> with its declared role",
+      swept.status < 300 && svc?.kind === "service" && svc?.name === "service:Janitor" && svc?.role === "janitor", { status: swept.status, body: swept.body, actor: svc });
 
     // batched
     check("batched: one membership read per history read, however many actors", reads === 1, reads);

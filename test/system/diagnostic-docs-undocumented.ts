@@ -162,7 +162,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.match-non-union-subject",
   "loom.match-subject-not-simple",
   "loom.match-unknown-variant",
-  "loom.menu-link-unresolved",
   "loom.method-call-unresolved-receiver",
   // No language-reference chapter covers migration blocks (their home is
   // docs/migrations.md § Rename detection); #30 moved this code's text into

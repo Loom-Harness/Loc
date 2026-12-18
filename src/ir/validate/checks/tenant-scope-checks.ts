@@ -140,6 +140,7 @@ function checkTenantlessBody(
       case "if":
       case "not-found":
       case "variant-match":
+      case "with-user":
         return;
       default: {
         const _exhaustive: never = s;
