@@ -13,9 +13,7 @@ import type {
   FindIR,
   FunctionIR,
   InvariantIR,
-  LayoutIR,
   LoomModel,
-  MenuBlockIR,
   MenuMetaIR,
   OperationIR,
   PageIR,
@@ -51,8 +49,8 @@ import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtExprsDeep } from "./wa
 // domain sites, and skipped every find filter, criterion, retrieval, domain
 // service, command/query handler, seed value, field default, context filter
 // and stamp, every test, every value-object and entity-part member, and — on
-// the UI side it partly covered — every component, store, action, named
-// layout, menu and notification.
+// the UI side it partly covered — every component, store, action
+// and notification.
 // So "does this check reach every expression" had no answer anywhere in the
 // tree, and a check that reads as total was silently 36% partial.  That
 // number is an A/B measurement against this module, not an estimate: the
@@ -95,7 +93,7 @@ export interface ExprVisit {
    *  dynamically as well as statically. */
   readonly site: string;
   /** True when this expression sits on the UI side — a page, component, store,
-   *  menu, layout or notification — rather than in domain / application code.
+   *  frame or notification — rather than in domain / application code.
    *
    *  It is a fact only the WALK has: the same site id occurs on both sides
    *  (`DerivedIR.expr` is an aggregate's derived property and a page's
@@ -204,19 +202,13 @@ export const SITES = {
     "FunctionIR.params",
     "InvariantIR.expr",
     "InvariantIR.guard",
-    "LayoutIR.footer",
-    "LayoutIR.header",
-    "LayoutIR.sidebar",
     "LoomModel.backfillIntents",
     "LoomModel.components",
     "LoomModel.contexts",
     "LoomModel.rootPayloads",
     "LoomModel.rootValueObjects",
     "LoomModel.systems",
-    "MenuBlockIR.sections",
-    "MenuLinkIR.props",
     "MenuMetaIR.entries",
-    "MenuSectionIR.links",
     "OnIR.correlation",
     "OnIR.statements",
     "OperationIR.params",
@@ -274,7 +266,6 @@ export const SITES = {
     "SubdomainIR.contexts",
     "SubframeIR.markup",
     "SystemIR.e2eTests",
-    "SystemIR.layouts",
     "SystemIR.subdomains",
     "SystemIR.uis",
     "SystemIR.user",
@@ -285,7 +276,6 @@ export const SITES = {
     "UiIR.components",
     "UiIR.frames",
     "UiIR.functions",
-    "UiIR.menu",
     "UiIR.notifications",
     "UiIR.pages",
     "UiIR.stores",
@@ -599,17 +589,6 @@ function visitMenuMeta(m: MenuMetaIR | undefined, src: string, v: ExprVisitor) {
   for (const e of m?.entries ?? []) expr(e.value, `${src}/${e.name}`, "MenuMetaIR.entries", v);
 }
 
-function visitMenuBlock(m: MenuBlockIR | undefined, src: string, v: ExprVisitor) {
-  for (const sec of m?.sections ?? []) {
-    for (const link of sec.links) {
-      const ls = `${src}/${sec.label}`;
-      if ("props" in link) {
-        for (const p of link.props) expr(p.value, `${ls}/${p.name}`, "MenuLinkIR.props", v);
-      }
-    }
-  }
-}
-
 function visitPage(p: PageIR, src: string, v: ExprVisitor) {
   const s = `${src}/${p.name}`;
   visitParams(p.params, s, "PageIR.params", v);
@@ -652,7 +631,6 @@ function visitUi(u: UiIR, src: string, outer: ExprVisitor) {
   for (const p of u.pages) visitPage(p, s, v);
   for (const c of u.components) visitComponent(c, s, v);
   for (const st of u.stores) visitStore(st, s, v);
-  visitMenuBlock(u.menu, s, v);
   for (const f of u.frames ?? []) expr(f.markup, `${s}/frame`, "FrameIR.markup", v);
   for (const f of u.subframes ?? []) expr(f.markup, `${s}/subframe`, "SubframeIR.markup", v);
   for (const f of u.functions ?? [])
@@ -660,14 +638,6 @@ function visitUi(u: UiIR, src: string, outer: ExprVisitor) {
   for (const n of u.notifications ?? []) {
     for (const t of n.toasts) expr(t, `${s}/${n.paramName}`, "UiNotificationIR.toasts", v);
   }
-}
-
-function visitLayout(l: LayoutIR, src: string, outer: ExprVisitor) {
-  const v = asUi(outer);
-  const s = `${src}/${l.name}`;
-  expr(l.header, s, "LayoutIR.header", v);
-  expr(l.sidebar, s, "LayoutIR.sidebar", v);
-  expr(l.footer, s, "LayoutIR.footer", v);
 }
 
 function visitContext(c: BoundedContextIR, v: ExprVisitor) {
@@ -722,7 +692,6 @@ function visitSystem(sys: SystemIR, v: ExprVisitor) {
   const s = sys.name;
   for (const sub of sys.subdomains) for (const c of sub.contexts) visitContext(c, v);
   for (const u of sys.uis) visitUi(u, s, v);
-  for (const l of sys.layouts) visitLayout(l, s, v);
   if (sys.user) visitFields(sys.user.fields, `${s}/user`, v);
   for (const t of sys.e2eTests) {
     visitTestStmts(t.statements, `${s}/${t.name}`, "TestE2EIR.statements", v);
@@ -746,7 +715,7 @@ export function forEachContextExpr(ctx: BoundedContextIR, visit: ExprVisitor): v
   visitContext(ctx, visit);
 }
 
-/** Every expression a ui holds (pages, components, stores, menu, …), deep. */
+/** Every expression a ui holds (pages, components, stores, frames, …), deep. */
 export function forEachUiExpr(ui: UiIR, visit: ExprVisitor): void {
   visitUi(ui, ui.name, visit);
 }

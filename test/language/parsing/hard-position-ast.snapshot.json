@@ -1307,6 +1307,7 @@
           },
           {
             "$type": "MenuBlock",
+            "legacySpelling": true,
             "sections": [
               {
                 "$type": "MenuSection",
@@ -4490,6 +4491,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -4773,6 +4775,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -5056,6 +5059,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -5339,6 +5343,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -5622,6 +5627,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {

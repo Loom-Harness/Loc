@@ -643,7 +643,10 @@ function printUiNotification(node: import("../generated/ast.js").UiNotification)
 
 function printPage(node: Page): string {
   const params = node.params.length > 0 ? `(${node.params.map(printParameter).join(", ")})` : "";
-  return block(`page ${node.name}${params}`, () => node.props.map(printPageProp));
+  // The menu metadata the scaffold macros synthesise has no source spelling
+  // (`menu { … }` is a removed form), so an ejected page carries none.
+  const written = node.props.filter((p) => !(p.$type === "PageMenuMeta" && !p.legacySpelling));
+  return block(`page ${node.name}${params}`, () => written.map(printPageProp));
 }
 
 function printPageProp(node: PageProp): string {

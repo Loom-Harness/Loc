@@ -75,7 +75,6 @@ import {
   checkInheritance,
   checkIntegerLiteralPrecision,
   checkIntrinsicCalls,
-  checkLayout,
   checkLetAnnotations,
   checkLetRebindings,
   checkMacroExpansion,
@@ -735,8 +734,6 @@ export class DddValidator {
             );
           } else if (sm.$type === "Ui") {
             guard("ui", sm, () => checkUi(sm as Ui, m as System, accept));
-          } else if (sm.$type === "Layout") {
-            guard("layout", sm, () => checkLayout(sm, accept));
           }
         }
       }
