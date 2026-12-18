@@ -3530,22 +3530,21 @@ system S {
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
   deployable web { platform: reactt, targets: api, ui: WebApp, port: 3001 }
 }`,
-  // `partnership using` with no `tenancy by … of <Registry>`: there are no orgs to link.
+  // `partnership` with no tenancy block: there are no orgs to link.
   "loom.partnership-no-tenancy": `
 system S {
   user { id: string  permissions: string[] }
   subdomain M {
     permissions { manage }
-    tenancy using Org { partnership using Partner(manage: manage) }
-    context C { aggregate Org { name: string }  aggregate Partner { note: string? } }
+    context C { aggregate Org { name: string }  aggregate Partner has partnership(manage: manage) { note: string? } }
   }
 }`,
   // `partnership` applied by hand instead of through the tenancy block.
   "loom.partnership-not-bound": `
 system S {
   user { id: string  tenantId: string  permissions: string[] }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     permissions { manage }
     context C {
       aggregate Org { name: string }

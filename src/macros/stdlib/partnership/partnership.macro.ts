@@ -207,7 +207,7 @@ function partnershipMembers(
 
 /** `partnership using P(manage: M)` in the tenancy block: P's link field, its
  *  gated create and destroy and their events, and the admin's link and unlink
- *  beside it.  Refused without a `tenancy by`, on an aggregate that is not
+ *  beside it.  Refused without a tenancy, on an aggregate that is not
  *  `tenantOwned`, and on an aggregate no `partnership using` entry binds. */
 export default defineMacro({
   name: "partnership",

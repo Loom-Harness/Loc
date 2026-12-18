@@ -181,8 +181,8 @@ export const messages = {
   // `partnership` — src/macros/stdlib/partnership/partnership.macro.ts
   // ----------------------------------------------------------------------
   "loom.partnership-no-tenancy": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is bound by \`partnership using\`, but the system declares no \`tenancy by user.<claim> of <Registry>\`: ` +
-    `a partnership joins two orgs, and without a tenancy there are none.  Declare the tenancy, or drop the entry.`,
+    `aggregate '${p.name}' is a \`partnership\`, but the system declares no \`tenancy using <Registry>\` block: ` +
+    `a partnership joins two orgs, and without a tenancy there are none.  Declare the tenancy, or drop the partnership.`,
   "loom.partnership-not-bound": (p: { name: unknown; registry: unknown }) =>
     `aggregate '${p.name}' applies \`partnership\` by hand.  A partnership is a binding of the tenancy: write ` +
     `\`partnership using ${p.name}(manage: <permission>)\` in the \`tenancy using ${p.registry} { … }\` block.`,
