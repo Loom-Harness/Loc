@@ -111,7 +111,7 @@ function extendsClause(inh: Inheritance): string {
 /** Aggregate header modifiers (order-independent per the grammar, but emitted
  *  in a fixed order so the generated source is stable across runs).  The storage
  *  layout is not here: it is the binding's (`layoutClauses`). */
-function header(cap: Capability, shape: Shape, authz: Authz): string {
+function header(cap: Capability, shape: Shape): string {
   const parts: string[] = [];
   if (shape === "eventLog") parts.push("persistedAs: eventLog,");
   if (cap === "audited") parts.push("audited,");
@@ -278,7 +278,7 @@ export function composeSource(c: SourceCase): string {
   }
   L.push(...baseAggregate(inh));
   L.push(
-    `      aggregate Thing${extendsClause(inh)}${header(cap, shape, authz)}${withClause(cap, shape, authz)} {`,
+    `      aggregate Thing${extendsClause(inh)}${header(cap, shape)}${withClause(cap, shape, authz)} {`,
   );
   L.push(...members(shape, authz).map((m) => `  ${m}`));
   L.push("      }");
