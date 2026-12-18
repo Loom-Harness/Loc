@@ -24,16 +24,16 @@ const ACME = readFileSync(path.resolve(__dirname, "../../web/src/examples/acme.d
  *  hosting its own context (a context belongs to exactly one deployable), and a
  *  React frontend scaffolding the subdomain of the backend it targets. */
 const SHOP = `system Shop {
-  subdomain Sales { context Orders has scaffoldHandlers { aggregate Order has crudish { code: string } } }
-  subdomain Pricing { context Prices has scaffoldHandlers { aggregate PriceList has crudish { name: string } } }
-  subdomain Catalog { context Products has scaffoldHandlers { aggregate Product has crudish { sku: string } } }
+  subdomain Sales { context Orders has handlers { aggregate Order has crud { code: string } } }
+  subdomain Pricing { context Prices has handlers { aggregate PriceList has crud { name: string } } }
+  subdomain Catalog { context Products has handlers { aggregate Product has crud { sku: string } } }
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   resource pricesState { for: Prices, kind: state, use: primarySql }
   resource productsState { for: Products, kind: state, use: primarySql }
-  api SalesApi has scaffoldApi(of: Sales)
-  api PricingApi has scaffoldApi(of: Pricing)
-  api CatalogApi has scaffoldApi(of: Catalog)
+  api SalesApi has routes(of: Sales)
+  api PricingApi has routes(of: Pricing)
+  api CatalogApi has routes(of: Catalog)
   ui WebApp has scaffold(subdomains: [Sales]) { }
   deployable api { platform: dotnet, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
   deployable catalogApi { platform: dotnet, contexts: [Prices], dataSources: [pricesState], serves: PricingApi, port: 8081 }
@@ -103,12 +103,12 @@ describe("analyzeDeployables lists every frontend", () => {
     const source = `system Shop {
   subdomain Core {
     context Sales {
-      aggregate Item has crudish { title: string }
+      aggregate Item has crud { title: string }
     }
   }
   subdomain Back {
     context Stock {
-      aggregate Bin has crudish { label: string }
+      aggregate Bin has crud { label: string }
     }
   }
   ui WebApp has scaffold(subdomains: [Core]) { }
@@ -172,12 +172,12 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
     const source = `system Shop {
   subdomain Core {
     context Sales {
-      aggregate Item has crudish { title: string }
+      aggregate Item has crud { title: string }
     }
   }
   subdomain Back {
     context Stock {
-      aggregate Bin has crudish { label: string }
+      aggregate Bin has crud { label: string }
     }
   }
   ui WebApp has scaffold(subdomains: [Core]) { }

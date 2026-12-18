@@ -33,7 +33,7 @@ const SYS = `
 system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         total: money
         placedAt: datetime

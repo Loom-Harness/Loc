@@ -186,7 +186,7 @@ What changed and why:
 **Idioms that felt wrong or limiting:**
 
 - **"Make it its own aggregate"** is the only answer whenever a rule asks about a part from outside, here the group members. That changes the domain's consistency boundary for a tooling reason.
-- **`crudish` and `scaffold` don't fit** this behaviour-rich domain: every write is a named operation, so `crudish`'s generic update would be a bypass. The scaffolded UI was used only for screens.
+- **`crud` and `scaffold` don't fit** this behaviour-rich domain: every write is a named operation, so `crud`'s generic update would be a bypass. The scaffolded UI was used only for screens.
 - **Event sourcing** looks first-class, but on node an event-sourced aggregate cannot have a gated create or hold another context's id. Combined with `api from` serving every create, it was unsafe for Payments.
 - **`api from` cannot omit a route.** The only way to hide a create is to not declare one.
 

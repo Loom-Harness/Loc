@@ -10,14 +10,14 @@
 // Phoenix.PubSub) compiles cleanly against the vanilla context facade.
 system FulfillmentSys {
   subdomain Fulfillment {
-    context Fulfillment has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Fulfillment has handlers {
+      aggregate Order has crud {
         customerId: string
         status: string
         total: int
       }
 
-      aggregate Shipment has crudish {
+      aggregate Shipment has crud {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }
@@ -50,7 +50,7 @@ system FulfillmentSys {
       }
     }
   }
-  api FulfillmentApi has scaffoldApi(of: Fulfillment)
+  api FulfillmentApi has routes(of: Fulfillment)
   storage primary { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
   deployable api {

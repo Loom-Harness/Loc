@@ -44,7 +44,7 @@ async function codesFor(src: string): Promise<string[]> {
 const workflowVoDdd = (platform: string): string => `
 system S {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       valueObject Cost {
         amount: int
         currency: string
@@ -60,7 +60,7 @@ system S {
       }
     }
   }
-  api A has scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
@@ -71,7 +71,7 @@ system S {
 const projectionVoDdd = (platform: string): string => `
 system S {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       valueObject Cost {
         amount: int
         currency: string
@@ -92,7 +92,7 @@ system S {
       }
     }
   }
-  api A has scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
@@ -145,7 +145,7 @@ describe("java read-model VO fields (M-T6.4 implementation)", () => {
 const entityFieldDdd = (member: string): string => `
 system S {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order {
         entity Line { sku: string }
         code: string
@@ -160,7 +160,7 @@ system S {
 ${member}
     }
   }
-  api A has scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: java, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }

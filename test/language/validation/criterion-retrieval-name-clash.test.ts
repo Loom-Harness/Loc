@@ -2,7 +2,7 @@
 // loom.criterion-retrieval-name-clash (D-LIST-FIND-REMOVED).
 //
 // A criterion and a retrieval sharing a name in one context are an error:
-// `Repo.run(<Name>)`, `scaffoldPaged(of: <Name>)` and a retrieval's
+// `Repo.run(<Name>)`, `pagedHandler(of: <Name>)` and a retrieval's
 // `where: <Name>` all resolve the bare name, so a name meaning both would have
 // to pick one silently.
 
@@ -13,17 +13,17 @@ import { parseString } from "../../_helpers/parse.js";
 const SYS = (members: string): string => `
 system S {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order { code: string  region: string }
       criterion InRegion(rgn: string) of Order = region == rgn
       ${members}
     }
-    context Other has scaffoldHandlers {
+    context Other has handlers {
       aggregate Thing { code: string }
       ${members.includes("OtherCtx") ? 'retrieval InRegion of Thing = this.code == "x"' : ""}
     }
   }
-  api A has scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   resource t { for: Other, kind: state, use: pg }

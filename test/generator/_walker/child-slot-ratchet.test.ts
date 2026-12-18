@@ -252,11 +252,11 @@ describe("the default is load-bearing end to end", () => {
   const sys = (framework: string, body: string) => `
     system Shop {
       subdomain Sales {
-        context Orders has scaffoldHandlers {
+        context Orders has handlers {
           aggregate Order { code: string }
         }
       }
-      api SalesApi has scaffoldApi(of: Sales)
+      api SalesApi has routes(of: Sales)
       storage pg { type: postgres }
       resource ordersState { for: Orders, kind: state, use: pg }
       ui WebApp {

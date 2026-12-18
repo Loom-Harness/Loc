@@ -6,7 +6,7 @@
 // paged repository run.
 system Roster {
   subdomain Roster {
-    context Roster has scaffoldHandlers {
+    context Roster has handlers {
       aggregate Pokemon {
         species: string
         derived display: string = species
@@ -52,7 +52,7 @@ system Roster {
       }
     }
   }
-  api RosterApi has scaffoldApi(of: Roster)
+  api RosterApi has routes(of: Roster)
   storage primary { type: postgres }
   resource rosterState { for: Roster, kind: state, use: primary, shape: { Trainer: embedded } }
   deployable api {

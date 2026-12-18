@@ -4,11 +4,11 @@
 // `$lib/locale.svelte` import and the call.
 system S {
   subdomain Shop {
-    context Cart has scaffoldHandlers {
+    context Cart has handlers {
       aggregate Item { name: string  derived display: string = name }
     }
   }
-  api ShopApi has scaffoldApi(of: Shop)
+  api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource cartState { for: Cart, kind: state, use: primary }
 

@@ -30,10 +30,10 @@
 // JSON encoding that no cross-backend ruling has been asked for.
 system Crew {
   subdomain Field {
-    context Dispatch has scaffoldHandlers {
+    context Dispatch has handlers {
       enum Skill { Electrical, Plumbing, HVAC }
       enum Grade { Junior, Senior }
-      aggregate Tech has crudish {
+      aggregate Tech has crud {
         name: string
         // The SCALAR enum — the mapping that was always correct, pinned here so
         // the collection fix cannot regress it.
@@ -54,7 +54,7 @@ system Crew {
       }
     }
   }
-  api DispatchApi has scaffoldApi(of: Field)
+  api DispatchApi has routes(of: Field)
   storage primary { type: postgres }
   resource dispatchState { for: Dispatch, kind: state, use: primary }
   deployable d {

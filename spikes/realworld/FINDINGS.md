@@ -184,9 +184,9 @@ P19. **Rule-name collision text.** "Rule name 'emailLooksValid' is already used 
 
 P20. **Native-style refusals that block the obvious idiom:**
 - `allow write own` gives `loom.policy-target-not-tenant-owned` ("A write rule composes with the tenant floor, so it applies only to tenant-owned aggregates."). Ownership without tenancy has no row rule.
-- `crudish(requires: P)` gives `loom.default-deny-ungated` (a parameterless policy can't read the row).
+- `crud(requires: P)` gives `loom.default-deny-ungated` (a parameterless policy can't read the row).
 - `group by` over a `string[]` gives `loom.projection-columnless-source`.
-- `scaffoldPaged` requires `requires:` even when `read X requires true` is present.
+- `pagedHandler` requires `requires:` even when `read X requires true` is present.
 
 P21. **Docs nit.** target-language says a commandHandler "changes one aggregate type", but reads count too (`loom.command-handler-multi-aggregate`). "touches" would be the accurate word.
 
@@ -194,7 +194,7 @@ P21. **Docs nit.** target-language says a commandHandler "changes one aggregate 
 
 What changed:
 - **Identity.** Profiles use `auditable` `createdBy` as the owner. There are no `subject` fields or stamps, and `Follow`, `Favorite` and `Tagging` are their own aggregates with `unique (createdBy, X)`. This replaces `favoritedBy: Profile id[]` and `tagList: string[]`, so tag and favourite filters become `exists` criteria (`Tagged`, `FavoritedBy`), and the tag cloud and favourite counts become `projection`s with `group by`/`count`.
-- **Reads.** Five `scaffoldPaged(of: …)` + `scaffoldPagedApi` replace six hand-written queryHandlers and the extern list. The extern count drops from 4 to 2 (register/login are now just the IdP).
+- **Reads.** Five `pagedHandler(of: …)` + `pagedRoute` replace six hand-written queryHandlers and the extern list. The extern count drops from 4 to 2 (register/login are now just the IdP).
 - **Writes.** The lifecycle runs on the derived routes with `requires createdBy == currentUser.id` gates. There are no workflows, no unions and no envelopes.
 - **Auth.** `denyByDefault` with `policy Anyone()` / `SignedIn()`.
 
@@ -213,7 +213,7 @@ Effects:
 
 Idioms that felt wrong:
 - No `own` without tenancy (P20).
-- `crudish` couldn't take the ownership gate, so the lifecycle was written by hand anyway.
+- `crud` couldn't take the ownership gate, so the lifecycle was written by hand anyway.
 - `requires true` on every projection.
 - Modelling a tag as an aggregate (`Tagging`) just to make it queryable is a persistence decision leaking into the domain. `tagList` as a value list is the natural domain shape, and Loom can't query it.
 

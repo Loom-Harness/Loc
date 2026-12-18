@@ -61,15 +61,15 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string): string => `
 system S {
   subdomain D {
-    context C has scaffoldHandlers {
+    context C has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Customer has crudish {
+      aggregate Customer has crud {
         name: string
       }
-      aggregate Product has crudish {
+      aggregate Product has crud {
         sku: string
       }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customerId: Customer id
         placedAt: datetime
         contains lines: OrderLine[]
@@ -86,7 +86,7 @@ system S {
       }
     }
   }
-  api A has scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
@@ -98,13 +98,13 @@ system S {
 const refFree = (platform: string): string => `
 system S {
   subdomain D {
-    context C has scaffoldHandlers {
-      aggregate Customer has crudish {
+    context C has handlers {
+      aggregate Customer has crud {
         name: string
       }
     }
   }
-  api A has scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }

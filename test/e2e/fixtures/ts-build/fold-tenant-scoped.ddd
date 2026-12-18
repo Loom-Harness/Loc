@@ -17,13 +17,13 @@ system FoldTenancy {
   user { id: guid  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context Main has scaffoldHandlers {
+    context Main has handlers {
       event Paid { acct: Acct id, amount: int }
       event Opened { ledger: Ledger id, owner: string }
       event Deposited { ledger: Ledger id, acct: Acct id, amount: int }
       event Booked crossTenant { plan: Plan id, seats: int }
 
-      aggregate Acct is tenantOwned has crudish {
+      aggregate Acct is tenantOwned has crud {
         owner: string
         operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
       }
@@ -37,7 +37,7 @@ system FoldTenancy {
         apply(e: Opened) { owner := e.owner  balance := 0 }
         apply(e: Deposited) { balance := balance + e.amount }
       }
-      aggregate Plan crossTenant has crudish {
+      aggregate Plan crossTenant has crud {
         title: string
         operation book(seats: int) { emit Booked { plan: id, seats: seats } }
       }
@@ -63,15 +63,15 @@ system FoldTenancy {
         on(e: Booked) { seats := e.seats }
       }
     }
-    context Registry has scaffoldHandlers {
-      aggregate Org is tenantRegistry has crudish {
+    context Registry has handlers {
+      aggregate Org is tenantRegistry has crud {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.role == admin }
     }
   }
-  api MainApi has scaffoldApi(of: Core)
+  api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource mainState { for: Main, kind: state, use: pg }
   resource mainLog { for: Main, kind: eventLog, use: pg }

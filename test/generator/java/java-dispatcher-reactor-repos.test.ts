@@ -24,7 +24,7 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const FANOUT = `system S { subdomain D { context Community has scaffoldHandlers {
+const FANOUT = `system S { subdomain D { context Community has handlers {
   aggregate Member { handle: string  derived display: string = handle }
   aggregate Post { author: Member id  title: string  derived display: string = title }
   aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
@@ -46,7 +46,7 @@ const FANOUT = `system S { subdomain D { context Community has scaffoldHandlers 
       }
     }
   }
-} } api A has scaffoldApi(of: D) storage pg { type: postgres }
+} } api A has routes(of: D) storage pg { type: postgres }
   resource st { for: Community, kind: state, use: pg }
   deployable api { platform: java contexts: [Community] serves: A dataSources: [st] port: 8080 } }`;
 

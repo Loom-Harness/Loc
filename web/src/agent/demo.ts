@@ -27,7 +27,7 @@ export const TASK_TRACKER_DDD = `system TaskTracker {
     context Work {
       enum Status { Todo, Doing, Done }
 
-      aggregate Task has crudish {
+      aggregate Task has crud {
         title: string
         status: Status
         invariant title.length > 0

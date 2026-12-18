@@ -41,13 +41,13 @@ system SalesSystem {
   // design cannot honour is refused (`loom.theme-token-unsupported`).
 
   subdomain Sales {
-    context Sales has scaffoldHandlers {
+    context Sales has handlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer has crudish {
+      aggregate Customer has crud {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
@@ -55,7 +55,7 @@ system SalesSystem {
         derived display: string = name
       }
 
-      aggregate Product has crudish {
+      aggregate Product has crud {
         sku: string
         price: Money
         // `File` as an AGGREGATE FIELD — the shape whose Dart emission once
@@ -83,7 +83,7 @@ system SalesSystem {
         derived display: string = sku
       }
 
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -166,7 +166,7 @@ system SalesSystem {
   storage blobs { type: localDisk }
   resource salesFiles { for: Sales, kind: objectStore, use: blobs }
 
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   deployable api {
     platform: node
     contexts: [Sales]

@@ -4,7 +4,7 @@
 //
 // An aggregate's `update` operation whose body does nothing but assign each
 // parameter to the same-named field (`update(title, note) { title := title
-// note := note }` — what `has crudish` synthesises) is a request to SET
+// note := note }` — what `has crud` synthesises) is a request to SET
 // fields, so its body follows RFC 7396 on every backend:
 //
 //   - a key the body leaves out keeps the stored value;
@@ -18,7 +18,7 @@
 // exactly as for a full body.
 //
 // Recognised from the operation's shape, not from the macro that wrote it, so
-// a `crudish` update keeps its contract after `unfold` turns it into source,
+// a `crud` update keeps its contract after `unfold` turns it into source,
 // and a hand-written `update` of the same shape means the same thing.  Every
 // other operation is a command: positional parameters, every required one
 // required.

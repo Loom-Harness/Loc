@@ -8,7 +8,7 @@
 // `seq` index — all through `mix compile --warnings-as-errors`.
 system Banking {
   subdomain Core {
-    context Banking has scaffoldHandlers {
+    context Banking has handlers {
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
       event Withdrawn { account: Account id, amount: int }
@@ -76,7 +76,7 @@ system Banking {
     }
   }
 
-  api BankingApi has scaffoldApi(of: Core)
+  api BankingApi has routes(of: Core)
   storage pg { type: postgres }
   resource bankingLog { for: Banking, kind: eventLog, use: pg }
 

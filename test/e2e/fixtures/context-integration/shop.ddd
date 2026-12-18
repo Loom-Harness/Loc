@@ -12,7 +12,7 @@
 // (`rejectionPlan`).
 system Shop {
   subdomain Sales {
-    context Ordering has scaffoldHandlers {
+    context Ordering has handlers {
       aggregate Order {
         customerId: string
         status: string
@@ -46,7 +46,7 @@ system Shop {
       }
     }
   }
-  api ShopApi has scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
   deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }

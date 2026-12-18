@@ -42,7 +42,7 @@ import {
  * (unfoldable-api-derivation.md, A3 + A3.2).  The HTTP method and path depend on
  * the source kind:
  *
- *   api SalesApi has scaffoldApi(of: Sales)
+ *   api SalesApi has routes(of: Sales)
  *
  *   ↓ SalesApi gains
  *
@@ -55,24 +55,24 @@ import {
  *
  * Host-local: the routes splice into the api's own `routes[]`.  The route's
  * method, path, and handler segment are all derived from the SAME
- * `handlerTargets` selection + `target*` helpers that `scaffoldHandlers` uses,
+ * `handlerTargets` selection + `target*` helpers that `handlers` uses,
  * so a route always resolves to a handler that macro emitted.
  *
  * Each aggregate's finds are emitted BEFORE its get-by-id.  These routes own
  * their slots outright (D-EXPLICIT-ROUTE-WINS), and node, python and elixir
  * match in registration order — `GET /orders/{id}` registered first would
  * swallow `GET /orders/by_status`.
- * `scaffoldHandlers` must be applied to each targeted context
- * (`context X has scaffoldHandlers`) to supply those handlers. */
+ * `handlers` must be applied to each targeted context
+ * (`context X has handlers`) to supply those handlers. */
 export default defineMacro({
-  name: "scaffoldApi",
+  name: "routes",
   target: "api",
   late: true,
   apiVersion: 1,
   description:
     "Emits a route per operation, create, and get-by-id read of every " +
     "aggregate in the named subdomain — POST for writes, GET for reads — " +
-    "targeting the handler scaffoldHandlers emits for it.",
+    "targeting the handler handlers emits for it.",
   params: {
     of: { kind: "ref", of: "Subdomain" },
   },
@@ -85,7 +85,7 @@ export default defineMacro({
       ((target as Api).routes ?? []).map((r) => routeSlotOf(r.method, r.path)),
     );
     for (const ctx of sub.contexts ?? []) {
-      // A name an authored declaration holds is refused by `scaffoldHandlers`,
+      // A name an authored declaration holds is refused by `handlers`,
       // which emits nothing under it; the route to it is not emitted either.
       const taken = new Set(scaffoldNameConflicts(ctx).map((c) => c.name));
       for (const t of handlerTargets(ctx)) {

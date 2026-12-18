@@ -1,7 +1,7 @@
 // The teaching models — every `examples/*.ddd` and `journey/*.ddd` — validate
 // with zero errors AND zero warnings.  A warning in a model people copy from
 // teaches an inert or deprecated spelling (an unread `connection:`, a config
-// key no sourceType declares, a crudish field whose generic update skips its
+// key no sourceType declares, a crud field whose generic update skips its
 // operation's gate); keeping these at zero means a new warning code, or a
 // model edit, cannot quietly reintroduce one.  Advisory suggestions
 // (`isAdvisoryCode`, the CLI's `Suggestions:` channel) are not counted.

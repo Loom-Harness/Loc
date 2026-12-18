@@ -18,7 +18,7 @@ system Demo {
   subdomain S {
     context C {
       valueObject Coin { amount: decimal  currency: string  function scaled(f: int): decimal = amount * f }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         qty: int
         operation bump(n: int) { qty := qty + n }
       }
@@ -36,7 +36,7 @@ const sysWith = (finds: string, body: string) => `
 system Demo {
   subdomain S {
     context C {
-      aggregate Order has crudish {
+      aggregate Order has crud {
         qty: int
         code: string
         unique (code)

@@ -1,7 +1,7 @@
 // A merge-patch `update` (RS-47) served through a scaffolded handler judges
 // its gates exactly as the derived route does — the twin of the `Budget` and
 // `Vault` cells of `auth-simple.ddd`, spelled with `context … with
-// scaffoldHandlers` + `api … with scaffoldApi(of: …)` instead of the derived
+// handlers` + `api … with routes(of: …)` instead of the derived
 // routes of `api … from …`.
 //
 // The scaffolded `POST /<aggs>/{id}/update` handler loads the row and passes
@@ -19,7 +19,7 @@ system MergePatchGateScaffolded {
   roles { auditor }
   user { id: guid  role: string }
   subdomain Books {
-    context Ledger has scaffoldHandlers {
+    context Ledger has handlers {
       aggregate Budget {
         label: string
         amount: int
@@ -31,7 +31,7 @@ system MergePatchGateScaffolded {
         create(label: string, amount: int) { label := label  amount := amount }
       }
 
-      aggregate Vault has crudish {
+      aggregate Vault has crud {
         label: string
         secret: string mask unless currentUser.role == auditor
       }
@@ -39,7 +39,7 @@ system MergePatchGateScaffolded {
   }
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
-  api LedgerApi has scaffoldApi(of: Books)
+  api LedgerApi has routes(of: Books)
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Ledger]

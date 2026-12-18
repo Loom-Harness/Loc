@@ -17,7 +17,7 @@ function system(platform: string, channel: string): string {
   return `
 system RealtimeShop {
   subdomain Shipping {
-  context Fulfillment has scaffoldHandlers {
+  context Fulfillment has handlers {
     aggregate Order { customerId: string  status: string  total: int  derived display: string = customerId }
     aggregate Shipment {
       orderRef: Order id
@@ -41,7 +41,7 @@ ${channel}
     }
   }
   }
-  api FulfillmentApi has scaffoldApi(of: Shipping)
+  api FulfillmentApi has routes(of: Shipping)
   storage primary { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
   deployable backend {
@@ -125,19 +125,19 @@ system TenantShop {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Core {
-    context Fulfillment has scaffoldHandlers {
-      aggregate Order is tenantOwned has crudish { status: string }
-      aggregate Plan crossTenant has crudish { title: string }
+    context Fulfillment has handlers {
+      aggregate Order is tenantOwned has crud { status: string }
+      aggregate Plan crossTenant has crud { title: string }
       event OrderPlaced { order: Order id, at: datetime }
       event PlanPublished crossTenant { plan: Plan id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, PlanPublished]  delivery: broadcast  retention: ephemeral }
     }
-    context Accounts has scaffoldHandlers {
-      aggregate Organization has crudish { name: string }
+    context Accounts has handlers {
+      aggregate Organization has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }
-  api FulfillmentApi has scaffoldApi(of: Core)
+  api FulfillmentApi has routes(of: Core)
   storage primary { type: postgres }
   resource coreSt { for: Fulfillment, kind: state, use: primary }
   resource acctSt { for: Accounts, kind: state, use: primary }

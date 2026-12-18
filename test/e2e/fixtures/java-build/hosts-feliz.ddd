@@ -12,14 +12,14 @@
 // SpaWebConfig serves the bundle from UI_DIR with the index.html fallback.
 system HSF {
   subdomain D {
-    context Shop has scaffoldHandlers {
-      aggregate Product has crudish {
+    context Shop has handlers {
+      aggregate Product has crud {
         name: string
         price: money
       }
     }
   }
-  api A has scaffoldApi(of: D)
+  api A has routes(of: D)
   ui Store {
     framework: feliz
     page Products {

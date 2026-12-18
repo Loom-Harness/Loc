@@ -16,7 +16,7 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const model = (apps: string): string => `
 system Gw {
   subdomain Catalog { context Catalog {
-    aggregate Product has crudish { sku: string }
+    aggregate Product has crud { sku: string }
   } }
   ui Back has scaffold(subdomains: [Catalog]) { }
   ui Ops has scaffold(subdomains: [Catalog]) { }

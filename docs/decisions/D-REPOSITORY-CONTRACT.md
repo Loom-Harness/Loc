@@ -39,14 +39,14 @@ Product.remove(x)                           // the only explicit write verb
 - `all` in a workflow needs `page:`.
 - `remove` is legal in write positions only.
 - "Who may read X" is `policy { read X requires … }`; exposure gates
-  (`scaffoldPaged(requires:)`, route, handler `requires`) AND on top. A read
+  (`pagedHandler(requires:)`, route, handler `requires`) AND on top. A read
   gate never sits on the repository.
 - Removed, with every model in the repository rewritten: the `repository { find … }` body
   (including `find … requires`), the anonymous `retrieval { … }` literal,
   `run`, `findAll(C)`, `getById`, `findById`, `delete` as a repository verb,
   and per-platform reserved find names.
 - Unchanged: `Agg.create`, operation calls, `ignoring`, `projection`,
-  `scaffoldPaged`, `transactional`, the save at exit. Not now: `count` /
+  `pagedHandler`, `transactional`, the save at exit. Not now: `count` /
   `exists` (counts stay a `projection`).
 
 **The contract, as built.** `src/util/repository-contract.ts` is the one table

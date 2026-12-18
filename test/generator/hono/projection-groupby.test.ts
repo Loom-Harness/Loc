@@ -56,7 +56,7 @@ const GATED = `
   system S {
     roles { admin }
     user { id: string role: string }
-    subdomain D { context C has scaffoldHandlers {
+    subdomain D { context C has handlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order { status: OrderStatus  total: money }
       projection AdminSalesByStatus requires currentUser.role == admin {
@@ -69,7 +69,7 @@ const GATED = `
     }}
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    api Api has scaffoldApi(of: D)
+    api Api has routes(of: D)
     deployable api { platform: node  contexts: [C]  dataSources: [cState]  serves: Api  port: 3000  auth: required }
   }
 `;

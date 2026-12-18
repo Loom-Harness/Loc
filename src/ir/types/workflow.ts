@@ -122,7 +122,7 @@ export interface WorkflowIR extends Sourced, Correlating {
  *  `create`.  Every backend's explicit-handlers emitter reads these. */
 export interface CommandHandlerIR extends Answering {
   name: string;
-  /** The macro that wrote this handler (`scaffoldHandlers`); absent for one the
+  /** The macro that wrote this handler (`handlers`); absent for one the
    *  author wrote. */
   origin?: OriginRef;
   params: ParamIR[];
@@ -154,7 +154,7 @@ export interface CommandHandlerIR extends Answering {
  *  must not mutate/save (validator `loom.query-handler-saves`). */
 export interface QueryHandlerIR extends Answering {
   name: string;
-  /** The macro that wrote this handler (`scaffoldHandlers`); absent for one the
+  /** The macro that wrote this handler (`handlers`); absent for one the
    *  author wrote. */
   origin?: OriginRef;
   params: ParamIR[];

@@ -1,4 +1,4 @@
-// `scaffoldGet` / `scaffoldGetApi` — a single-row read on the wire without a
+// `getHandler` / `getRoute` — a single-row read on the wire without a
 // declared repository `find`: a criterion's first match (`ByCode`) and a
 // declared unique key (`Item`, `key: "sku"`).  The route answers where the find
 // `byCode` / `bySku` did — `GET /api/orders/by_code?code=…` → the row or 404 —
@@ -6,16 +6,16 @@
 // the two wire goldens must agree request for request.
 system SG {
   subdomain D {
-    context Shop has scaffoldHandlers, scaffoldGet(of: ByCode), scaffoldGet(of: Item, key: "sku") {
-      aggregate Order has crudish { code: string }
-      aggregate Item has crudish {
+    context Shop has handlers, getHandler(of: ByCode), getHandler(of: Item, key: "sku") {
+      aggregate Order has crud { code: string }
+      aggregate Item has crud {
         sku: string
         unique (sku)
       }
       criterion ByCode(code: string) of Order = this.code == code
     }
   }
-  api A has scaffoldApi(of: D), scaffoldGetApi(of: ByCode), scaffoldGetApi(of: Item, key: "sku")
+  api A has routes(of: D), getRoute(of: ByCode), getRoute(of: Item, key: "sku")
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d {

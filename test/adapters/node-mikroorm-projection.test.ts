@@ -19,11 +19,11 @@ async function emit(src: string): Promise<Map<string, string>> {
 // A folded projection folding two carried events into a per-order read-model row.
 const sys = (persistence: string) => `
 system M {
-  api A has scaffoldApi(of: O)
+  api A has routes(of: O)
   subdomain O {
-    context O has scaffoldHandlers {
+    context O has handlers {
       enum BoardStatus { Placed Shipped }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         status: string
         operation place() {
           precondition status == "Draft"

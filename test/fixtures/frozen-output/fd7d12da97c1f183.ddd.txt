@@ -1,7 +1,7 @@
 
 system Fl {
   subdomain S { context C {
-    aggregate Thing has crudish { name: string }
+    aggregate Thing has crud { name: string }
   } }
   ui App {
     framework: flutter

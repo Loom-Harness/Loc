@@ -26,8 +26,8 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const SRC = (platform: string) => `
   system S {
     subdomain D {
-      context C has scaffoldHandlers {
-        aggregate Article has crudish, is softDeletable {
+      context C has handlers {
+        aggregate Article has crud, is softDeletable {
           title: string
           viewCount: int
         }
@@ -43,7 +43,7 @@ const SRC = (platform: string) => `
         }
       }
     }
-    api Api has scaffoldApi(of: D)
+    api Api has routes(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary, shape: { Article: document } }
     deployable d {

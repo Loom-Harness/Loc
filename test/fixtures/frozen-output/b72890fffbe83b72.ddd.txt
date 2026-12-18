@@ -2,9 +2,9 @@
 system Storefront {
   roles { admin }
   user { id: string  role: string }
-  api ShopApi has scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
   subdomain Catalog {
-    context Cat has scaffoldHandlers {
+    context Cat has handlers {
       aggregate Product {
         name: string
         active: bool

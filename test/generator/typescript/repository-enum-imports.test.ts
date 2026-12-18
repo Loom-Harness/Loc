@@ -21,7 +21,7 @@ describe("repository enum imports", () => {
 context C {
   enum Effect { Points, Require }
   valueObject Rule { key: string  effect: Effect }
-  aggregate Set has crudish { name: string  rules: Rule[] }
+  aggregate Set has crud { name: string  rules: Rule[] }
 }`);
     const repo = out.get("c/set.repository.ts") ?? "";
     expect(repo).toContain("as Effect");

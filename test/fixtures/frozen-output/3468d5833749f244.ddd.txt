@@ -1,15 +1,15 @@
 
 system P {
   subdomain D {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         code: string
         status: string
         operation list() { status := "listed" }
       }
     }
   }
-  api SalesApi has scaffoldApi(of: D) { }
+  api SalesApi has routes(of: D) { }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }

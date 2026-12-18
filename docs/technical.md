@@ -165,7 +165,7 @@ shared IR vocabulary are exempt), and
 - `src/macros/api/` — the `defineMacro(...)` authoring API.
 - `src/macros/stdlib/` — stdlib macros: `scaffold` (+ `scaffoldSubdomain`
   / `scaffoldContext` / `scaffoldAggregate` /
-  `scaffoldWorkflow`), `softDelete` (+ `softDeleteByDefault`), `crudish`.
+  `scaffoldWorkflow`), `softDelete` (+ `softDeleteByDefault`), `crud`.
   The `auditable` / `softDeletable` capabilities are prelude mixins
   (`src/macros/prelude.ts`).
 - Wired by `bootMacros(shared)` in `src/language/ddd-module.ts`, which
@@ -191,7 +191,7 @@ shared IR vocabulary are exempt), and
 **Non-responsibilities**
 - The macro expander does NOT lower or interpret IR. It is purely
   an AST → AST' rewrite. Macros that need IR-level introspection
-  (e.g. `has crudish(...)`) inspect the host AST, not the IR.
+  (e.g. `has crud(...)`) inspect the host AST, not the IR.
 
 **Relationship to the capability surface.** The
 `softDelete` / etc. macros don't emit a parallel machinery — they

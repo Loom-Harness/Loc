@@ -9,10 +9,10 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helper
 
 const sys = (body: string, aggExtras = ""): string => `
   system S {
-    subdomain M { context C has scaffoldHandlers {
-      aggregate Order has crudish { customer: string  derived display: string = this.customer ${aggExtras} }
+    subdomain M { context C has handlers {
+      aggregate Order has crud { customer: string  derived display: string = this.customer ${aggExtras} }
     } }
-    api A has scaffoldApi(of: M)
+    api A has routes(of: M)
     ui WebApp {
       page OrderAdmin {
         route: "/orders/:id/admin"
@@ -74,7 +74,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
     const files = await generateSystemFilesUnchecked(
       `
       system S {
-        subdomain M { context C has scaffoldHandlers {
+        subdomain M { context C has handlers {
           aggregate Note { text: string }
         } }
         ui WebApp {

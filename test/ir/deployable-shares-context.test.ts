@@ -10,11 +10,11 @@ function system(resources: string, deployables: string): string {
   return `
 system P {
   subdomain D {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish { name: string }
+    context Orders has handlers {
+      aggregate Order has crud { name: string }
     }
   }
-  api OrdersApi has scaffoldApi(of: D)
+  api OrdersApi has routes(of: D)
   storage pg { type: postgres }
   storage pg2 { type: postgres }
 ${resources}

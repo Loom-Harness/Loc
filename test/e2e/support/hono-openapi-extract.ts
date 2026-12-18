@@ -124,8 +124,8 @@ system Helpdesk {
     claims: { role: "realm_access.roles" }
   }
   subdomain S {
-    context C has scaffoldHandlers {
-      aggregate Ticket has crudish {
+    context C has handlers {
+      aggregate Ticket has crud {
         subject: string
         operation close() {
           requires currentUser.role == agent
@@ -133,7 +133,7 @@ system Helpdesk {
       }
     }
   }
-  api SApi has scaffoldApi(of: S)
+  api SApi has routes(of: S)
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 auth: required }

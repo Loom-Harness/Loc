@@ -44,7 +44,7 @@ let agg: EnrichedAggregateIR;
 beforeAll(async () => {
   const { model, errors } = await parseString(`
     context Shop {
-      aggregate Item has crudish { sku: string  qty: int }
+      aggregate Item has crud { sku: string  qty: int }
     }
   `);
   expect(errors).toEqual([]);

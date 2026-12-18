@@ -32,7 +32,7 @@ toolchain does today.
 | --- | --- | --- |
 | Name a filter and reuse it | A `criterion`, or a `retrieval` with a sort | [`criterion.md`](criterion.md) |
 | Show a joined or aggregated view | A `projection` | [`language.md`](language.md) |
-| Put counts and sums on a home page | `scaffoldDashboard` | [`scaffold-macros.md`](scaffold-macros.md) |
+| Put counts and sums on a home page | `dashboard` | [`scaffold-macros.md`](scaffold-macros.md) |
 | Return a list in pages | The `paged` carrier | [`payloads.md`](payloads.md) |
 | Read one type through its base | An abstract aggregate and `find all <Base>` | [`inheritance.md`](inheritance.md) |
 
@@ -94,7 +94,7 @@ What Loom leaves to other systems is on [`boundaries.md`](boundaries.md).
 
 ```text
 context Storefront {                      // no multitenancy: anyone may read it
-  aggregate PublicProduct has crudish { shop: string  name: string  price: Money }
+  aggregate PublicProduct has crud { shop: string  name: string  price: Money }
 }
 workflow Publish { on(e: ProductPublished) by e.product { send UpsertPublicProduct { … } } }
 ```

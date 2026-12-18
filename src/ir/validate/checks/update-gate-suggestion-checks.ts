@@ -3,11 +3,11 @@ import { macroNameOf } from "../../types/origin.js";
 // Update-gate bypass lint (audit D3,
 // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/2026-09-10-claimshub-dev-experience.md; helpdesk eval H-01 for the `when` / `precondition` gates).
 //
-// THE SHAPE.  `crudish` synthesises a generic `update(...)` that assigns every
+// THE SHAPE.  `crud` synthesises a generic `update(...)` that assigns every
 // writable update field.  When the author then grows a guarded state-machine
 // operation on the same aggregate —
 //
-//     aggregate Claim has crudish {
+//     aggregate Claim has crud {
 //       status: ClaimStatus
 //       operation approve() {
 //         requires currentUser.permissions.contains(permissions.claimsApprove)
@@ -19,7 +19,7 @@ import { macroNameOf } from "../../types/origin.js";
 // — `POST /claims/{id}/update {"status":"Approved"}` writes `status` at
 // whatever gate the *update* carries, skipping both the `requires` on
 // `approve()` and its `precondition`.  It is a state-machine bypass, not only
-// an authorization one, and `has crudish(requires: <Policy>)` does not close
+// an authorization one, and `has crud(requires: <Policy>)` does not close
 // it: that gate is per-member and identical across create/update/destroy,
 // while the update still writes every field.
 //
@@ -92,12 +92,12 @@ import type {
 import { walkExprDeep, walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-/** The `update` operation `crudish` synthesised on this aggregate, if any.
+/** The `update` operation `crud` synthesised on this aggregate, if any.
  *  Identified by its macro origin rather than by name alone, so a HAND-WRITTEN
  *  `operation update(...)` — which the author gates themselves — is not
  *  mistaken for the generic mass-assigning one. */
 function crudishUpdate(agg: EnrichedAggregateIR): OperationIR | undefined {
-  return agg.operations.find((op) => op.name === "update" && macroNameOf(op.origin) === "crudish");
+  return agg.operations.find((op) => op.name === "update" && macroNameOf(op.origin) === "crud");
 }
 
 /** Aggregate-field names this body writes with a bare `field := …`.  Rides

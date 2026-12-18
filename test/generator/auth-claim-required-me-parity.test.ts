@@ -41,7 +41,7 @@ system Desk {
   }
   subdomain Support {
     context Agents {
-      aggregate Agent has crudish {
+      aggregate Agent has crud {
         name: string
       }
     }

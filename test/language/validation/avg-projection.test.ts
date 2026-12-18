@@ -25,11 +25,11 @@ const wrapAgg = (body: string) => `
 const uiAvg = (proj: string) => `
   system Shop {
     subdomain Sales {
-      context Sales has scaffoldHandlers {
-        aggregate Order has crudish { customerId: string }
+      context Sales has handlers {
+        aggregate Order has crud { customerId: string }
       }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     ui WebApp {
       api Sales: SalesApi
       component Averaged(amounts: int[]) {

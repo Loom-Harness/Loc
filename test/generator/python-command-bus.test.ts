@@ -13,7 +13,7 @@ import { pyFile } from "../_helpers/python-layout.js";
 const system = (handlers: string): string => `system Shop {
   subdomain Sales {
     context Ordering {
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         carrier: string = ""
         operation ship(c: string) { carrier := c }

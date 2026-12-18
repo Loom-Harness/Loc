@@ -16,7 +16,7 @@ system S {
   subdomain D {
     context Projects {
       enum Status { Draft, Done }
-      aggregate Task has crudish {
+      aggregate Task has crud {
         title: string
         status: Status
         operation complete() { status := Done }
@@ -26,7 +26,7 @@ system S {
       }
     }
     context Billing {
-      aggregate Customer has crudish { name: string }
+      aggregate Customer has crud { name: string }
     }
     ${extra}
   }
@@ -104,7 +104,7 @@ describe("label(…) / plural(…) validation", () => {
   it("loom.model-text-unresolved — a type two contexts declare, unqualified", async () => {
     const both = SYSTEM(
       `Text { label(Task) }`,
-      `context Other { aggregate Task has crudish { x: string }  }`,
+      `context Other { aggregate Task has crud { x: string }  }`,
     );
     const { diagnostics } = await parseString(both);
     const hit = diagnostics.find((d) => d.code === "loom.model-text-unresolved");
@@ -124,7 +124,7 @@ describe("label(…) / plural(…) validation", () => {
     const src = SYSTEM(
       `Text { "x" }`,
       `context Notes {
-        aggregate Note has crudish { body: string  derived caption: string = label(Note) }
+        aggregate Note has crud { body: string  derived caption: string = label(Note) }
       }`,
     );
     expect(await codesOf(src)).toEqual(["loom.model-text-outside-ui"]);

@@ -8,7 +8,7 @@
     "python",
     "vanilla"
   ],
-  "note": "the twin of `auth-simple`'s `Budget` / `Vault` cells spelled with `scaffoldHandlers` + `scaffoldApi(of:)`",
+  "note": "the twin of `auth-simple`'s `Budget` / `Vault` cells spelled with `handlers` + `routes(of:)`",
   "authzLadder": {
     "//": "The mask write gate's refusal: a body that carries the masked key is refused for every harness principal (neither is an auditor).  The admitted arm — the same patch without the key — is the fixture's `test e2e`.",
     "seed": {

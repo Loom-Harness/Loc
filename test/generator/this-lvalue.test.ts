@@ -38,7 +38,7 @@ import { javaFile } from "../_helpers/java-layout.js";
 const SHADOWED = `
 system Shop {
   subdomain Sales {
-    context Catalog has scaffoldHandlers {
+    context Catalog has handlers {
       aggregate Product {
         name: string
         total: money
@@ -51,7 +51,7 @@ system Shop {
       }
     }
   }
-  api ShopApi has scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   storage db { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: db }
   deployable honoApi   { platform: node   contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
@@ -137,7 +137,7 @@ describe("G3 — `this.` on the left of `:=`", () => {
   });
 
   it("does not blame an unresolved macro parameter type on the author (V4 follow-up)", async () => {
-    // crudish's `update(items: LineItem[]) { items := items }` types its
+    // crud's `update(items: LineItem[]) { items := items }` types its
     // parameter `unknown[]` in the language layer; once the bare head resolves
     // to the `LineItem[]` FIELD, that must stay suppressed like plain `unknown`
     // (it broke web/src/examples/subform-showcase.ddd and every corpus fixture
@@ -145,7 +145,7 @@ describe("G3 — `this.` on the left of `:=`", () => {
     const src = `
       system S { subdomain D { context C {
         valueObject LineItem { sku: string }
-        aggregate Order has crudish { reference: string  items: LineItem[] }
+        aggregate Order has crud { reference: string  items: LineItem[] }
       } } }`;
     const { diagnostics } = await parseString(src, { validate: true });
     expect(diagnostics.filter((d) => d.code === "loom.assign-type-mismatch")).toEqual([]);
