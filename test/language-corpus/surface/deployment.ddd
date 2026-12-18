@@ -37,7 +37,7 @@ system Fleet {
     for: Garage, kind: state, use: primarySql,
     schema: "garage", tablePrefix: "fl_", isolationLevel: serializable
   }
-  resource garageCache { for: Garage, kind: cache, use: hotCache, keyPrefix: "fleet", ttl: 30 }
+  resource garageCache { for: Garage, kind: cache, use: hotCache, keyPrefix: "fleet", ttl: 30s }
   resource depotState { for: Depot, kind: state, use: primarySql, isolationLevel: readCommitted }
   resource yardState { for: Yard, kind: state, use: primarySql, isolationLevel: readUncommitted }
   resource dockState { for: Dock, kind: state, use: primarySql, isolationLevel: repeatableRead }
