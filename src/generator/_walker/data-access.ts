@@ -287,7 +287,7 @@ export function renderRouteLink(
   // A placeholder and a query parameter carry their wire names; the call
   // names the record's fields.
   const fieldOfWire = (wire: string): string =>
-    op.params.find((p) => p.location === "path" && (p.wire ?? p.name) === wire)?.name ?? wire;
+    op.params.find((p) => p.location === "path" && p.wire === wire)?.name ?? wire;
   const path = rel.replace(/\{([^}]+)\}/g, (_m, wire: string) => {
     const v = argOf(fieldOfWire(wire));
     return `\${encodeURIComponent(String(${v ?? '""'}))}`;
@@ -296,7 +296,7 @@ export function renderRouteLink(
     .filter((p) => p.location === "query")
     .flatMap((p) => {
       const v = argOf(p.name);
-      return v === undefined ? [] : [`${JSON.stringify(p.wire ?? p.name)}: String(${v})`];
+      return v === undefined ? [] : [`${JSON.stringify(p.wire)}: String(${v})`];
     });
   const search = query.length > 0 ? `?\${new URLSearchParams({ ${query.join(", ")} })}` : "";
   return `\`\${API_BASE_URL}${path}${search}\``;
